@@ -401,7 +401,8 @@ describe('cardea receptionist add and list', () => {
 
     const bad = await cardea({ CARDEA_HOME: home }, 'receptionist', 'add', '.tmp-x', '--brand', 'B', '--blurb', 'b');
     expect(bad.exitCode).toBe(1);
-    expect(bad.err).toMatch(/^error: <slug>: slug "\.tmp-x" is a reserved name; choose another name/);
+    // The short name is optional at the command line (PANT-2741): the wizard suggests one when it is left out.
+    expect(bad.err).toMatch(/^error: \[slug\]: slug "\.tmp-x" is a reserved name; choose another name/);
 
     expect(snapshot(home)).toEqual(before);
   });

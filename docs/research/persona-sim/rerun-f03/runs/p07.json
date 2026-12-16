@@ -1,0 +1,381 @@
+{
+ "id": "p07",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 22,
+ "tokens": 20345,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "missing",
+     "severity": "blocker",
+     "text": "I was looking for a simple web page or button to click on my tablet. I do not know how to open a terminal or run code commands."
+    },
+    {
+     "step": "install",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what git, npm, or terminal mean."
+    },
+    {
+     "step": "install",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped reading all the code blocks and long text because I just wanted a quick setup page."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Name callers hear: Example Pipe Repair"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I didn't read the text about the short name or the description box. I just typed my business name and hit Next."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I almost left it on incoming-calls because it was already picked, but I saw the word screen under full and that is what I want."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.phone",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if I should skip this or do it now, but I need phone calls put through to me while working so I tapped Set up now."
+    }
+   ]
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Answer a phone number?: yes"
+   ],
+   "notes": [
+    {
+     "step": "reach",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "It defaulted to 'not now' for phone setup, but I need this thing to answer my calls."
+    }
+   ]
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [
+    "Carrier: twilio"
+   ],
+   "notes": [
+    {
+     "step": "carrier",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I didn't know what Plivo or Twilio were. I just picked Twilio because the text said it includes speech so it sounded simpler."
+    }
+   ]
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [],
+   "notes": [
+    {
+     "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I didn't read that paragraph about speech at the top. It was too long so I skipped right to the buttons."
+    }
+   ]
+  },
+  {
+   "step": "numbers.twilio.number",
+   "title": "Phone number",
+   "given": [
+    "Number: search_and_buy"
+   ],
+   "notes": [
+    {
+     "step": "numbers.twilio.number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "Too much text explaining three different options to read. I just want to buy a number so people can call."
+    }
+   ]
+  },
+  {
+   "step": "channel.phone-twilio.calls",
+   "title": "Phone calls",
+   "given": [
+    "Calls answered at once (default 3); the next caller hears busy: 1"
+   ],
+   "notes": [
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what a Twilio Auth Token is or why it is asking me about checking calls with it."
+    },
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I had to guess what to put for calls answered at once, so I just typed 1 since I am a solo guy in a van."
+    }
+   ]
+  },
+  {
+   "step": "phone_number",
+   "title": "Which number",
+   "given": [
+    "Number (empty: choose from a list):"
+   ],
+   "notes": [
+    {
+     "step": "phone_number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if I should put my cell number here or leave it blank to buy a new line. I left it blank like the text said so I can pick one later."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none): [number removed]"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "There is a massive paragraph explaining CLI verification commands and porting that I ignored because I do not read long texts."
+    },
+    {
+     "step": "existing_numbers",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what international form or VoIP line means, so I just typed my regular cell number."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none):"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "It showed a red error message because it didn't like what was in the box."
+    },
+    {
+     "step": "existing_numbers",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I cleared the box completely to leave it blank like the instructions said I could."
+    }
+   ]
+  },
+  {
+   "step": "public_address",
+   "title": "Public address",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": [
+    {
+     "step": "choice.where",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I saw local models and memory options, but I just want whatever is cheapest and easiest since I run this off my van laptop."
+    },
+    {
+     "step": "choice.where",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped this step because it said I could skip to use built-in memory."
+    }
+   ]
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": [
+    {
+     "step": "choice.integrations",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I don't use any online calendar or booking services for my plumbing work, so I skipped this step."
+    }
+   ]
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "pressed Use the recommended set"
+   ],
+   "notes": [
+    {
+     "step": "choice.stack",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "This whole screen is a wall of tech gibberish. I just want the default so I hit the recommended button."
+    }
+   ]
+  },
+  {
+   "step": "screening",
+   "title": "Screening",
+   "given": [
+    "Who should be put through (separate with \";\"): emergencies"
+   ],
+   "notes": [
+    {
+     "step": "screening",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I didn't type a custom greeting because it said Enter for the standard one, so I left it empty."
+    }
+   ]
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only): +1 202 555 0119"
+   ],
+   "notes": [
+    {
+     "step": "forward_target",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read the text to figure out what international form meant for my phone number."
+    }
+   ]
+  },
+  {
+   "step": "answers",
+   "title": "Answering callers' questions",
+   "given": [],
+   "notes": [
+    {
+     "step": "answers",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what terminal or cardea knowledge import slug means in all this text."
+    }
+   ]
+  },
+  {
+   "step": "recording",
+   "title": "Call recording",
+   "given": [],
+   "notes": [
+    {
+     "step": "recording",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "There was a whole bunch of text about rules and consent. I skipped all of it because it was too long to read."
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "There are way too many technical words like slug, adapters, and cloudflared on this screen."
+    },
+    {
+     "step": "review",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and look hard to find where my forwarding number was listed in all this text."
+    }
+   ]
+  }
+ ],
+ "refused": [
+  {
+   "step": "existing_numbers",
+   "try": 2,
+   "problems": [
+    "phone.existing: one entry is not a phone number in international form, like +15555550100."
+   ]
+  }
+ ],
+ "stuck": [],
+ "final": {
+  "create": true,
+  "expected_order": [
+   "phone",
+   "where",
+   "integrations",
+   "character",
+   "stack"
+  ],
+  "missing": "I expected to put in my business name somewhere, but it just says example-pipe-repair in code text.",
+  "confident": 5
+ }
+}

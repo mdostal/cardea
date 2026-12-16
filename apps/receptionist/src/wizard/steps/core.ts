@@ -8,6 +8,7 @@ import { blurbField, brandField, slugField } from '../../operations/ops/fields.j
 import { DEFAULT_TYPE as SETTINGS_DEFAULT_TYPE, TYPE_PRESETS as SETTINGS_PRESETS } from '../../settings/presets.js';
 import { TYPE_IDS } from '../../settings/schema.js';
 import type { CapabilityAsk, CoreWizardStep, PlanStep, StackRow, TypePreset } from '../plan.js';
+import { suggestShortName } from '../short-name.js';
 
 export const IDENTITY_STEP_ID = 'identity';
 export const TYPE_STEP_ID = 'type';
@@ -177,19 +178,34 @@ function firstIssue(result: { success: boolean; error?: { issues: { message: str
   return result.success ? undefined : (result.error?.issues[0]?.message ?? 'not valid');
 }
 
+/**
+ * Where the short name is used, said beside it in plain words (PANT-2741). A first wording that quoted
+ * a terminal command slowed 13 of 19 simulated personas, most of them in the browser.
+ */
+export const SHORT_NAME_HELP =
+  'Filled in from the name; most people keep it. Cardea uses it to tell your receptionists apart, in its settings and in its files on this machine. You can change it: lowercase letters, digits and "-".';
+
 export const IDENTITY_STEP: CoreWizardStep = {
   id: IDENTITY_STEP_ID,
   title: 'Your receptionist',
-  // The name callers hear comes first; the short name for commands (the slug) follows it, with an
-  // example made from such a name (persona simulation, PANT-2702: "slug" stopped two personas in three).
+  // The name callers hear comes first; the short name for commands (the slug) follows it, filled in
+  // from that name (persona simulation, PANT-2702 f03: "slug" stopped two personas in three, then
+  // turning the name into lowercase with dashes did; PANT-2741).
   help: [
     'First the name callers hear, usually your business name.',
-    'Then a short name for commands and folders, in lowercase letters, digits and "-": for "Example Tax Desk", example-tax-desk.',
+    'Then a short name for commands and folders, filled in from the name (for "Example Tax Desk", example-tax-desk); you can change it.',
     'Last, if you like, one line on what the receptionist is for.',
   ].join('\n'),
   fields: [
     { name: BRAND_KEY, label: 'Name callers hear', kind: 'text', required: true },
-    { name: SLUG_KEY, label: 'Short name for commands', kind: 'text', required: true },
+    {
+      name: SLUG_KEY,
+      label: 'Short name for commands',
+      kind: 'text',
+      required: true,
+      help: SHORT_NAME_HELP,
+      suggestedFrom: BRAND_KEY,
+    },
     { name: BLURB_KEY, label: 'What it is for, in one line', kind: 'text', required: false },
   ],
   // The same rules as `init` and `receptionist add`: the operations' own field schemas.
@@ -202,6 +218,21 @@ export const IDENTITY_STEP: CoreWizardStep = {
     return problems.length === 0 ? undefined : problems.join('; ');
   },
 };
+
+/**
+ * The identity step for these answers: once the name callers hear is answered, the short name is
+ * suggested from it, clear of the receptionists in `taken` (the next free one on a clash). The
+ * suggestion is preselected at the prompt and in the browser only; a script still has to give the
+ * short name, so an answers file reads as it did.
+ */
+export function identityStep(answers: Answers, taken: readonly string[] = []): CoreWizardStep {
+  const suggested = suggestShortName(answers[BRAND_KEY], taken);
+  if (suggested === undefined) return IDENTITY_STEP;
+  return {
+    ...IDENTITY_STEP,
+    fields: IDENTITY_STEP.fields.map((field) => (field.name === SLUG_KEY ? { ...field, suggested } : field)),
+  };
+}
 
 /**
  * Each type in plain words, with when to choose it. Nineteen of thirty simulated personas hesitated

@@ -17,7 +17,15 @@ export function registerCommands(program: Command): void {
     .description('Add, list, back up, restore and remove the receptionists of the instance.');
   registerOperationCommand(receptionist, receptionistAddOperation, {
     name: 'add',
-    arguments: [{ name: 'slug', field: 'slug', description: 'the slug of the new receptionist' }],
+    // Optional (PANT-2741): left out, the wizard suggests it from the name callers hear.
+    arguments: [
+      {
+        name: 'slug',
+        field: 'slug',
+        optional: true,
+        description: 'the short name (slug) of the new receptionist; left out, the wizard suggests one from its name',
+      },
+    ],
     options: SETUP_OPTIONS,
   });
   registerOperationCommand(receptionist, receptionistListOperation, { name: 'list' });

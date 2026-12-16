@@ -102,7 +102,11 @@ describe('registerOperationCommand', () => {
     await asked.run('receptionist', 'add', 'personal', '--brand', 'Example Studio');
     expect(asked.err).toEqual([]);
     // The front end got the flags as answers, and the operation got its answers and the typed values.
-    expect(collect).toHaveBeenCalledWith({ slug: 'personal', brand: 'Example Studio' });
+    // `receptionist add` names its home, whose short names the suggested one avoids (PANT-2741).
+    expect(collect).toHaveBeenCalledWith(
+      { slug: 'personal', brand: 'Example Studio' },
+      { wizard: 'add', home: process.env.CARDEA_HOME },
+    );
     expect(asked.runtime.services.createReceptionist).toHaveBeenCalledWith(process.env.CARDEA_HOME, {
       answers: {
         slug: 'personal',

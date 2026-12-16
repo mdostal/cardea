@@ -19,6 +19,7 @@ import {
 import { secretFieldOf, secretFields } from '../../wizard/secret-fields.js';
 import {
   APPLY_STEP_ID,
+  BRAND_KEY,
   presetOf,
   REVIEW_STEP_ID,
   reviewLines,
@@ -52,6 +53,8 @@ const fieldOutput = z.strictObject({
   help: z.string().optional(),
   default: z.union([z.string(), z.boolean()]).optional(),
   suggested: z.union([z.string(), z.boolean()]).optional(),
+  /** The field of the same step `suggested` is made from: ask again when its answer changes. */
+  suggestedFrom: z.string().optional(),
   silent: z.boolean().optional(),
   labels: z.strictObject({ yes: z.string(), no: z.string() }).optional(),
 });
@@ -143,6 +146,7 @@ function fieldView(field: PlanField): z.infer<typeof fieldOutput> {
   if (field.help !== undefined) view.help = field.help;
   if (field.default !== undefined) view.default = field.default;
   if (field.suggested !== undefined) view.suggested = field.suggested;
+  if (field.suggestedFrom !== undefined) view.suggestedFrom = field.suggestedFrom;
   if (field.silent !== undefined) view.silent = field.silent;
   if (field.labels !== undefined) view.labels = { ...field.labels };
   return view;
@@ -158,6 +162,23 @@ function stepView(step: PlanStep): z.infer<typeof stepOutput> {
     fields: step.fields.map(fieldView),
     ...(step.stack === undefined ? {} : { stack: step.stack.map((row) => ({ ...row })) }),
   };
+}
+
+/**
+ * The short names a new receptionist's suggestion avoids: those the caller may reach. Only read once
+ * the name callers hear is answered, the one answer a suggestion is made from.
+ */
+async function reachableSlugs(
+  ctx: OperationContext,
+  answers: Readonly<Record<string, AnswerValue>>,
+): Promise<string[]> {
+  if (typeof answers[BRAND_KEY] !== 'string' || answers[BRAND_KEY].trim() === '') return [];
+  try {
+    const rows = await ctx.services.listReceptionists(ctx.home);
+    return rows.map((row) => row.slug).filter((slug) => mayReach(ctx, slug));
+  } catch {
+    return [];
+  }
 }
 
 /** The protected values still to be typed once the receptionist exists, as empty answers. */
@@ -216,12 +237,15 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
     // another receptionist here, not even which of its protected values are held.
     if (row !== undefined && !mayReach(ctx, row.slug)) throw new ForbiddenOperationError('wizard.next', row.slug);
     const registered = row !== undefined;
+    // The suggested short name avoids the receptionists that exist; a limited caller's suggestion
+    // only avoids those it may reach, so it learns nothing of the others.
+    const options = { takenSlugs: await reachableSlugs(ctx, answers) };
 
     // Which protected values the plan asks for and whether each is held. The plan only grows as
     // answers are added, so settle it until no new protected field appears.
     const held = new Map<string, NextOutput['protected_values'][number]>();
     for (;;) {
-      const plan = buildWizardPlan(registry, presetOf(answers), answers);
+      const plan = buildWizardPlan(registry, presetOf(answers), answers, undefined, options);
       // A default-only step has no controls to show. The scripted apply takes the same defaults.
       if (
         input.capability === undefined &&
@@ -255,7 +279,7 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
     }
 
     const preset = presetOf(answers);
-    const plan = buildWizardPlan(registry, preset, answers);
+    const plan = buildWizardPlan(registry, preset, answers, undefined, options);
     const steps = input.capability === undefined ? plan.steps : capabilitySteps(registry, input.capability, plan.steps);
     const next =
       input.capability === undefined

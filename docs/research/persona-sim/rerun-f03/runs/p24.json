@@ -1,0 +1,515 @@
+{
+ "id": "p24",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 39,
+ "tokens": 35827,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to check if I have Node 24.15 and git installed on my laptop before running commands in the terminal."
+    },
+    {
+     "step": "install",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I looked for an initial language setting right away, but it seems I need to start the interactive setup first."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Name callers hear: Example Two Tongues",
+    "Short name for commands: example-two-tongues"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "missing",
+     "severity": "minor",
+     "text": "I looked for a place to select the languages my receptionist handles right away on this first screen, but there was only a name field."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": []
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.phone",
+     "kind": "missing",
+     "severity": "slowed",
+     "text": "I was looking for a language setting to select two languages, but there is no option for it on this screen."
+    }
+   ]
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Answer a phone number?: yes"
+   ],
+   "notes": [
+    {
+     "step": "reach",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to see language choices here since I need callers to be screened in two languages."
+    },
+    {
+     "step": "reach",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I paused because 'not now' was preselected even though I want my callers to reach me by phone."
+    }
+   ]
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [
+    "Carrier: twilio"
+   ],
+   "notes": [
+    {
+     "step": "carrier",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by the technical details about audio streaming to Deepgram versus Twilio including speech. Since I do not know what Deepgram is, I picked Twilio because it sounded simpler."
+    },
+    {
+     "step": "carrier",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I did not understand what Deepgram means in this context."
+    }
+   ]
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [],
+   "notes": [
+    {
+     "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+     "kind": "missing",
+     "severity": "minor",
+     "text": "I was looking for a setting to choose the greeting language here, but there were only generic audio options."
+    }
+   ]
+  },
+  {
+   "step": "numbers.twilio.number",
+   "title": "Phone number",
+   "given": [
+    "Number: search_and_buy"
+   ],
+   "notes": []
+  },
+  {
+   "step": "channel.phone-twilio.calls",
+   "title": "Phone calls",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "phone_number",
+   "title": "Which number",
+   "given": [
+    "Number (empty: choose from a list):"
+   ],
+   "notes": []
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none): +1 202 555 0119"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read carefully to make sure whether this was asking for my personal phone number or a business line, since I want to be reached by my phone."
+    },
+    {
+     "step": "existing_numbers",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I was not sure what 'port' meant in '--how port' when referring to moving a line."
+    }
+   ]
+  },
+  {
+   "step": "public_address",
+   "title": "Public address",
+   "given": [
+    "How the carrier reaches this machine: cloudflared"
+   ],
+   "notes": [
+    {
+     "step": "public_address",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to read carefully to understand what 'cloudflared' meant compared to having my own URL. Since it recommended keeping cloudflared if not sure, I decided to leave it selected."
+    }
+   ]
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "where.place",
+   "title": "Where Cardea runs",
+   "given": [
+    "Where Cardea runs: this-machine"
+   ],
+   "notes": []
+  },
+  {
+   "step": "where.start_at_boot",
+   "title": "Start at boot",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "where.models",
+   "title": "Where the model runs",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.memory",
+   "title": "Choose the memory",
+   "given": [
+    "Memory: memory.builtin"
+   ],
+   "notes": [
+    {
+     "step": "adapters.memory",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I did not know what stdio, Mnemosyne, or MCP memory server meant."
+    },
+    {
+     "step": "adapters.memory",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to read through the tech options carefully before sticking with the recommended built-in memory."
+    }
+   ]
+  },
+  {
+   "step": "adapters.llm",
+   "title": "Choose the conversation model",
+   "given": [
+    "Conversation model: llm.google"
+   ],
+   "notes": [
+    {
+     "step": "adapters.llm",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused to make sure I selected the hosted Google model recommended in the text since I want a hosted model setup."
+    }
+   ]
+  },
+  {
+   "step": "llm.google.model",
+   "title": "Google model",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.calendar",
+   "title": "Choose the calendar",
+   "given": [
+    "Calendar: calendar.calendly"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.booking",
+   "title": "Choose the booking service",
+   "given": [
+    "Booking service: booking.calendly"
+   ],
+   "notes": [
+    {
+     "step": "adapters.booking",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I was looking for a language or translation setting here since I finished setting up Calendly, but it just asked about booking services."
+    }
+   ]
+  },
+  {
+   "step": "adapters.translation",
+   "title": "Choose the translation",
+   "given": [
+    "Translation: translation.llm"
+   ],
+   "notes": [
+    {
+     "step": "adapters.translation",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because the option name 'translation.llm' sounds like a technical setting code rather than a clear description."
+    }
+   ]
+  },
+  {
+   "step": "adapters.notes_source",
+   "title": "Choose the meeting notes service",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.outreach_check",
+   "title": "Choose the sales outreach tool",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "invitations",
+   "title": "Which events are invitations",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "invite_address",
+   "title": "The address people invite",
+   "given": [
+    "Address invitations are sent to (for example desk@example.com): desk@example.com"
+   ],
+   "notes": [
+    {
+     "step": "invite_address",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure if I should invent a specific email address for this or use the example provided."
+    }
+   ]
+  },
+  {
+   "step": "meeting_opening_line",
+   "title": "Opening line in meetings",
+   "given": [
+    "Opening line: Hello, this is {name}, an AI assistant answering for Example Two Tongues."
+   ],
+   "notes": [
+    {
+     "step": "meeting_opening_line",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated because I wasn't sure if I should leave the {answers_for} tag or replace it with my actual business name. I decided to type the business name directly to be safe."
+    }
+   ]
+  },
+  {
+   "step": "booking.calendly.account",
+   "title": "Calendly booking",
+   "given": [
+    "Calendly plan (free: 5 bookings/day; paid: higher limit): free"
+   ],
+   "notes": [
+    {
+     "step": "booking.calendly.account",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The instructions tell me to copy the token into a browser field, but the box below says secrets must be typed in a terminal."
+    },
+    {
+     "step": "booking.calendly.account",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped adding the Calendly access token for now because it says I have to run a terminal command after the receptionist is created."
+    }
+   ]
+  },
+  {
+   "step": "translation.llm.languages",
+   "title": "Languages",
+   "given": [
+    "The language you read calls in (for example en): en",
+    "Show each line of a call translated into your language: yes",
+    "Answer callers in their own language when the voice can speak it: yes",
+    "The caller’s language: auto, or a code such as de: auto"
+   ],
+   "notes": [
+    {
+     "step": "translation.llm.languages",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't completely sure if I should write full language names or just short codes like en or auto, so I followed the examples in the prompt."
+    }
+   ]
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "pressed Use the recommended set"
+   ],
+   "notes": []
+  },
+  {
+   "step": "screening",
+   "title": "Screening",
+   "given": [
+    "Who should be put through (separate with \";\"): a client with an active project; someone asking for a quote"
+   ],
+   "notes": [
+    {
+     "step": "screening",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was unsure if I needed to write my own criteria or if leaving it blank meant no one gets through. I decided to type the examples provided to make sure callers actually reach me."
+    }
+   ]
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only): [number removed]"
+   ],
+   "notes": []
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only): +12025550144"
+   ],
+   "notes": [
+    {
+     "step": "forward_target",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and re-read the error message because '[number removed]' was pre-filled and failed validation."
+    }
+   ]
+  },
+  {
+   "step": "answers",
+   "title": "Answering callers' questions",
+   "given": [],
+   "notes": [
+    {
+     "step": "answers",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was confused by the word 'slug' in the terminal command instructions."
+    },
+    {
+     "step": "answers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read the warning carefully because it said setup in a browser cannot turn this feature on."
+    }
+   ]
+  },
+  {
+   "step": "recording",
+   "title": "Call recording",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "meeting_recording",
+   "title": "Meeting recording",
+   "given": [
+    "Record meeting audio?: yes"
+   ],
+   "notes": []
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was confused by technical code terms like adapters, slug, and voice_runtime listed on the final review page."
+    },
+    {
+     "step": "review",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated because the API key fields say 'not set' and I am not sure if it will work without them."
+    }
+   ]
+  }
+ ],
+ "refused": [
+  {
+   "step": "forward_target",
+   "try": 2,
+   "problems": [
+    "forward.number is not a valid phone number in international format, like +15555550123."
+   ]
+  }
+ ],
+ "stuck": [],
+ "final": {
+  "create": true,
+  "expected_order": [
+   "character",
+   "phone",
+   "integrations",
+   "where",
+   "stack"
+  ],
+  "missing": "I never saw a place to select the specific two languages I work with so the AI knows which ones to translate between.",
+  "confident": 7
+ }
+}

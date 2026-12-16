@@ -80,6 +80,8 @@ export interface WizardRunOptions {
   scripted: boolean;
   /** Answers already given: flags, or an answers document. */
   answers?: Answers;
+  /** The short names of the receptionists that exist, so the suggested short name avoids them. */
+  takenSlugs?: readonly string[];
   /** Protected values of a scripted run, read from files by the answers loader, keyed like their fields. */
   secrets?: ReadonlyMap<string, Secret>;
   /** Required unless `scripted`. */
@@ -105,9 +107,20 @@ function mayRespondProblem(answers: Answers): string | undefined {
 
 /** The plan of these answers: the whole setup, or the one capability of the run's scope. */
 function planFor(opts: WizardRunOptions, answers: Answers): WizardPlan {
+  const options = opts.takenSlugs === undefined ? undefined : { takenSlugs: opts.takenSlugs };
   return opts.scope === undefined
-    ? buildWizardPlan(opts.registry, presetOf(answers), answers)
-    : buildWizardPlan(opts.registry, opts.scope.preset, answers, opts.scope.capability);
+    ? buildWizardPlan(opts.registry, presetOf(answers), answers, undefined, options)
+    : buildWizardPlan(opts.registry, opts.scope.preset, answers, opts.scope.capability, options);
+}
+
+/**
+ * The field as the plan has it now: a suggestion made from an earlier answer of the same step (the
+ * short name from the name callers hear) is only there once that answer is given.
+ */
+function currentField(opts: WizardRunOptions, stepId: string, field: PlanField, answers: Answers): PlanField {
+  if (field.suggestedFrom === undefined) return field;
+  const step = planFor(opts, answers).steps.find((candidate) => candidate.id === stepId);
+  return step?.fields.find((candidate) => candidate.name === field.name) ?? field;
 }
 
 function problemsFor(opts: WizardRunOptions, stepId: string, answers: Answers): string[] {
@@ -265,7 +278,8 @@ async function askStep(
         );
         answers[field.name] = list[choices.indexOf(String(pick))]?.id ?? '';
       } else {
-        answers[field.name] = await prompter.ask(field, (value) => fieldProblem(field, value));
+        const asked = currentField(opts, step.id, field, answers);
+        answers[field.name] = await prompter.ask(asked, (value) => fieldProblem(asked, value));
       }
     }
     const problems = problemsFor(opts, step.id, answers);
