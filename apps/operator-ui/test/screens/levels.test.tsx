@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import type { Untrusted } from '../../src/api/operations';
 import { Levels } from '../../src/screens/Levels';
 import { createFakeClient } from '../support/fake-client';
 import { fakeServices } from '../support/render';
@@ -31,7 +32,7 @@ describe('Levels screen (PANT-2689)', () => {
           },
         ];
         const filtered = input.level ? allContacts.filter((c) => c.level === input.level) : allContacts;
-        const untrusted: Record<string, { text: string; source: string; truncated: boolean }> = {};
+        const untrusted: Untrusted = {};
         filtered.forEach((c, idx) => {
           untrusted[`contacts[${idx}].person_name`] = {
             text: c.level === 'public' ? 'Alex Example' : 'Sam Screened',

@@ -51,7 +51,7 @@ export function Levels() {
     return (
       <section className="stack">
         <h1>Levels</h1>
-        <EmptyState title="No receptionist selected" detail="Choose a receptionist in the top bar." />
+        <EmptyState title="No receptionist selected">Choose a receptionist in the top bar.</EmptyState>
       </section>
     );
   }
@@ -94,10 +94,9 @@ export function Levels() {
       </div>
 
       {!busy && contacts.length === 0 ? (
-        <EmptyState
-          title="No people waiting at this level"
-          detail="People handed over for screening or assigned a knowledge level appear here."
-        />
+        <EmptyState title="No people waiting at this level">
+          People handed over for screening or assigned a knowledge level appear here.
+        </EmptyState>
       ) : null}
 
       {contacts.length > 0 ? (
