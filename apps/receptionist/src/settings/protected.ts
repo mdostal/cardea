@@ -52,6 +52,8 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'booking.daily_limit': 'booking_settings',
   'booking.notice_hours': 'booking_settings',
   'booking.time_zone': 'booking_settings',
+  // Books a meeting the operator set up without a second look, and sends its invitations (PANT-2718).
+  'booking.create_mode': 'booking_settings',
   'sellers.signs.add': 'sellers',
   'sellers.signs.remove': 'sellers',
   'sellers.standing_offer': 'sellers',

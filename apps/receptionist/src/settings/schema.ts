@@ -407,6 +407,10 @@ const meetings = z.strictObject({
 export const BOOKING_MODES = ['off', 'hold', 'book'] as const;
 export type BookingMode = (typeof BOOKING_MODES)[number];
 
+/** What `booking.create` does with a meeting the operator sets up (PANT-2718): hold (default) or book. */
+export const BOOKING_CREATE_MODES = ['hold', 'book'] as const;
+export type BookingCreateMode = (typeof BOOKING_CREATE_MODES)[number];
+
 export const BOOKING_DAYS_AHEAD_DEFAULT = 14;
 export const BOOKING_DAYS_AHEAD_MAX = 90;
 export const BOOKING_DAILY_LIMIT_DEFAULT = 10;
@@ -436,6 +440,10 @@ const booking = z.strictObject({
     .max(BOOKING_NOTICE_HOURS_MAX)
     .optional(),
   time_zone: z.string().min(1).max(80).optional(),
+  meet_link: flag('booking.meet_link').optional(),
+  create_mode: z
+    .enum(BOOKING_CREATE_MODES, { error: () => 'booking.create_mode must be hold or book' })
+    .optional(),
 });
 
 const sellers = z.strictObject({
@@ -689,6 +697,10 @@ export interface BookingSettings {
   daily_limit: number;
   notice_hours: number;
   time_zone: string;
+  /** Add a video meeting link (Google Meet) unless a request says otherwise. */
+  meet_link: boolean;
+  /** `booking.create`: hold the meeting for approval, or book it straight away. */
+  create_mode: BookingCreateMode;
 }
 
 /** The booking settings of a document, each stored value or its default (`mode: 'hold'`). */
@@ -701,6 +713,8 @@ export function bookingOf(document: { booking?: z.infer<typeof booking> }): Book
     daily_limit: stored.daily_limit ?? BOOKING_DAILY_LIMIT_DEFAULT,
     notice_hours: stored.notice_hours ?? BOOKING_NOTICE_HOURS_DEFAULT,
     time_zone: stored.time_zone ?? 'UTC',
+    meet_link: stored.meet_link ?? true,
+    create_mode: stored.create_mode ?? 'hold',
   };
 }
 
