@@ -95,8 +95,10 @@
       if (!name || name.length > 80 || PLACEHOLDER.test(name) || names.has(name)) return;
       names.set(name, SPARE[spare++ % SPARE.length]);
     };
-    for (const el of live.querySelectorAll('[data-self-name]')) learn(el.getAttribute('data-self-name'));
-    for (const el of live.querySelectorAll('.NWpY1d, [data-speaker-name]')) learn(el.textContent);
+    for (const attr of NAME_ATTRS) {
+      for (const el of live.querySelectorAll(`[${attr}]`)) learn(el.getAttribute(attr));
+    }
+    for (const el of live.querySelectorAll('.NWpY1d, [data-speaker-name=""]')) learn(el.textContent);
     for (const el of live.querySelectorAll('[aria-label]')) learn(NAME_LABEL.exec(el.getAttribute('aria-label'))?.[1]);
     const ordered = [...names].sort((a, b) => b[0].length - a[0].length);
     const counts = { names: 0, emails: 0, links: 0, phones: 0, codes: 0, ids: 0, removed: 0 };
@@ -195,7 +197,13 @@
 
     // 6. A plain head; the title of a Meet tab is the meeting's name.
     const head = copy.querySelector('head');
-    if (head) head.innerHTML = '<meta charset="utf-8"><title>Meet</title>';
+    if (head) {
+      const charset = doc.createElement('meta');
+      charset.setAttribute('charset', 'utf-8');
+      const title = doc.createElement('title');
+      title.textContent = 'Meet';
+      head.replaceChildren(charset, title);
+    }
 
     // What is left for a person to read: capitalised phrases that might be names.
     const review = new Set();

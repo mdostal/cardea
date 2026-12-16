@@ -35,7 +35,7 @@ const STYLE = /\sstyle\s*=\s*"([^"]*)"/gi;
 const NAME_LABEL =
   /aria-label="(?:Admit|Deny entry to|Deny|Remove|Mute|Pin|Unpin|More options for|More actions for|View)\s+([^"]+?)(?:['’]s\b[^"]*)?"/g;
 const SPEAKER = /<[^>]*\b(?:class="[^"]*\bNWpY1d\b[^"]*"|data-speaker-name\b)[^>]*>([^<]*)</g;
-const SELF = /data-self-name="([^"]*)"/g;
+const NAME_ATTRIBUTE = /data-(?:self|speaker|participant)-name="([^"]*)"/g;
 
 /**
  * The findings for one fixture file: `{ line, rule }` (line 0 for the file as a whole). `dir` is the
@@ -67,7 +67,7 @@ export function checkFixture(text, { id, dir }) {
       if (!/^(?:display:none|visibility:hidden)$/.test(match[1])) add(at, 'style');
     }
     for (const match of line.matchAll(NAME_LABEL)) if (!isPlaceholderName(match[1])) add(at, 'name');
-    for (const match of line.matchAll(SELF)) if (!isPlaceholderName(match[1])) add(at, 'name');
+    for (const match of line.matchAll(NAME_ATTRIBUTE)) if (match[1] && !isPlaceholderName(match[1])) add(at, 'name');
   });
   // A speaker element may span lines (the capture breaks lines inside tags).
   for (const match of text.matchAll(SPEAKER)) {
