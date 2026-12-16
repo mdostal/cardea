@@ -6,8 +6,8 @@
 // The permission to manage calendars is given in the browser at a terminal, after the questions, and
 // a calendar left blank is created there for this receptionist (wizard/booking-google.ts).
 import type { AdapterDescriptor, Answers, Secret, WizardStep } from '@cardea/conversation';
-import { CalendarReadError } from '../../../contracts/calendar.js';
 import { type BookingAdapter, BookingError } from '../../../contracts/booking.js';
+import { CalendarReadError } from '../../../contracts/calendar.js';
 import { type GrantSeams, requestGrant } from '../../calendar/google/grant.js';
 import {
   createGoogleSecondaryBookingAdapter,
@@ -133,7 +133,9 @@ export function bookingGoogleDescriptor(options: GoogleBookingOptions = {}): Ada
           },
         ];
       }
-      return [{ level: 'ok', message: `${BOOKING_GOOGLE_ID}: the client and the permission to manage calendars are set.` }];
+      return [
+        { level: 'ok', message: `${BOOKING_GOOGLE_ID}: the client and the permission to manage calendars are set.` },
+      ];
     },
     async create(scope, rawSettings): Promise<BookingAdapter & GoogleBookingSetup> {
       const settings = SetupSettingsSchema.parse(rawSettings);

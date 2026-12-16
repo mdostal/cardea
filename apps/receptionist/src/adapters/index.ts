@@ -4,6 +4,7 @@
 import type { AdapterDescriptor } from '@cardea/conversation';
 import { bookingCalcomDescriptor } from './booking/calcom/descriptor.js';
 import { bookingCalendlyDescriptor } from './booking/calendly/descriptor.js';
+import { bookingGoogleDescriptor } from './booking/google/descriptor.js';
 import { calendarCalcomDescriptor } from './calendar/calcom/descriptor.js';
 import { calendarCaldavDescriptor } from './calendar/caldav/descriptor.js';
 import { calendarCalendlyDescriptor } from './calendar/calendly/descriptor.js';
@@ -109,6 +110,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   calendarCalendlyDescriptor(),
   bookingCalcomDescriptor(),
   bookingCalendlyDescriptor(),
+  bookingGoogleDescriptor(),
   meetBrowserUnwired,
   meetHostedUnwired,
   slackChannelDescriptor(),

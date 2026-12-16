@@ -29,6 +29,7 @@ import {
   reconfigurable,
   withoutSecretMarkers,
 } from './apply.js';
+import { settleBooking } from './booking-google.js';
 import { confirmPrivateCalendar, settleCalendar } from './calendar-read.js';
 import { adapterChoiceKey, adapterFieldKey, buildWizardPlan } from './plan.js';
 import { runWizard, type WizardApplyInput, WizardCancelled, type WizardPrompter } from './runner.js';
@@ -252,11 +253,19 @@ export async function collectAnswers(opts: {
     if (!calendar.ok) return { ok: false, reason: `${calendar.reason} Nothing was created.` };
     const chosen = await settleCalendar(opts.registry, opts.prompter, calendar.answers, secrets);
     if (!chosen.ok) return { ok: false, reason: `${chosen.reason} Nothing was created.` };
+    const booking = await settleBooking(
+      opts.registry,
+      opts.prompter,
+      calendar.answers,
+      chosen.secrets,
+      String(calendar.answers[SLUG_KEY] ?? ''),
+    );
+    if (!booking.ok) return { ok: false, reason: `${booking.reason} Nothing was created.` };
     const picked = await pickNumber(opts.registry, opts.prompter, plain, secrets);
     return {
       ok: true,
-      answers: picked === undefined ? calendar.answers : { ...calendar.answers, [PHONE_NUMBER_KEY]: picked },
-      secrets: chosen.secrets,
+      answers: picked === undefined ? booking.answers : { ...booking.answers, [PHONE_NUMBER_KEY]: picked },
+      secrets: booking.secrets,
       confirmed: true,
     };
   } catch (error) {
@@ -377,20 +386,23 @@ async function collectCapability(
   const { answers, secrets } = collected as WizardApplyInput;
   let calendar: Awaited<ReturnType<typeof confirmPrivateCalendar>>;
   let chosen: Awaited<ReturnType<typeof settleCalendar>>;
+  let booking: Awaited<ReturnType<typeof settleBooking>>;
   try {
     calendar = await confirmPrivateCalendar(opts.prompter, withoutSecretMarkers(answers, secrets), secrets);
     if (!calendar.ok) return { ok: false, reason: `${calendar.reason} Nothing was changed.` };
     chosen = await settleCalendar(opts.registry, opts.prompter, calendar.answers, secrets);
+    if (!chosen.ok) return { ok: false, reason: `${chosen.reason} Nothing was changed.` };
+    booking = await settleBooking(opts.registry, opts.prompter, calendar.answers, chosen.secrets, slug.slug);
   } catch (error) {
     if (error instanceof WizardCancelled)
       return { ok: false, reason: 'The wizard was cancelled. Nothing was changed.' };
     throw error;
   }
-  if (!chosen.ok) return { ok: false, reason: `${chosen.reason} Nothing was changed.` };
+  if (!booking.ok) return { ok: false, reason: `${booking.reason} Nothing was changed.` };
   return {
     ok: true,
-    answers: { ...calendar.answers, [SLUG_KEY]: slug.slug, [CAPABILITY_KEY]: capability },
-    secrets: chosen.secrets,
+    answers: { ...booking.answers, [SLUG_KEY]: slug.slug, [CAPABILITY_KEY]: capability },
+    secrets: booking.secrets,
     confirmed: true,
   };
 }
