@@ -29,11 +29,7 @@ export const LOCAL_MODEL_ADDRESS = 'http://localhost:11434/v1';
 export const PLACE_STEP: CoreWizardStep = {
   id: WHERE_PLACE_KEY,
   title: 'Where Cardea runs',
-  help: [
-    'this-machine: here, as now (the default). It can start at boot as a user service.',
-    'own-server: a server of yours that you already reach with ssh. Cardea is installed there and',
-    'this receptionist is copied over without its secrets; you approve the move at the terminal first.',
-  ].join('\n'),
+  help: 'On a server of yours, Cardea is installed there and this receptionist is copied over without its keys.',
   fields: [
     {
       name: WHERE_PLACE_KEY,
@@ -65,14 +61,11 @@ export const BOOT_STEP: CoreWizardStep = {
 export const SERVICE_STEP: CoreWizardStep = {
   id: WHERE_SERVICE_KEY,
   title: 'How it starts',
-  help: [
-    'systemd: a systemd user unit that runs Cardea with this Node (the default).',
-    "podman: a Podman container built from Cardea's Dockerfile, started by a systemd user unit.",
-  ].join('\n'),
+  help: 'Either way Cardea starts by itself when this machine does. Not sure? Keep the first.',
   fields: [
     {
       name: WHERE_SERVICE_KEY,
-      label: 'Service',
+      label: 'How Cardea starts',
       kind: 'choice',
       required: true,
       choices: [...SERVICE_KINDS],
@@ -87,7 +80,8 @@ export const HOST_STEP: CoreWizardStep = {
   help: [
     'The SSH host, as you type it after ssh: a name from your SSH config or user@host.',
     '"ssh <host> true" must already work without a password prompt. The server needs Node 24.15 or',
-    'newer with npm, or Podman, and a systemd user manager; the move checks before it installs anything.',
+    'newer with npm (or a container tool), and must let your user start services; the move checks before',
+    'it installs anything.',
   ].join('\n'),
   fields: [{ name: WHERE_HOST_KEY, label: 'SSH host', kind: 'text', required: true }],
   check(answers) {
@@ -99,15 +93,11 @@ export const HOST_STEP: CoreWizardStep = {
 export const MODELS_STEP: CoreWizardStep = {
   id: WHERE_MODELS_KEY,
   title: 'Where the model runs',
-  help: [
-    'hosted: a model provider you have a key for (Gemini first). Fast enough for calls.',
-    `local: a model server on the machine Cardea runs on that speaks the OpenAI API, such as Ollama at ${LOCAL_MODEL_ADDRESS}.`,
-    'A check call times it after setup (cardea where model check); one too slow for calls gets a warning.',
-  ].join('\n'),
+  help: 'The model is the AI the receptionist thinks and talks with. After setup Cardea times one call to it and warns you when it is too slow for calls.',
   fields: [
     {
       name: WHERE_MODELS_KEY,
-      label: 'Model',
+      label: 'Where the model runs',
       kind: 'choice',
       required: true,
       choices: [...MODEL_PLACES],

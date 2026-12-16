@@ -1,0 +1,308 @@
+// What every option of the setup wizard is called, in plain words (PANT-2740). The wizard, in the
+// browser and at the terminal, shows each option by its label and one line on what it is for; the
+// cost and speed come from `ADAPTER_NOTES` in stack.ts. The raw id stays the answer: it is what an
+// answers file holds, what `cardea settings` stores, and what the browser shows under "Technical
+// names" and the terminal on "?".
+//
+// The persona simulation (PANT-2702, f06, f09, f11, f27, f35) found that fourteen of thirty simulated
+// operators stopped at options shown as `cloudflared`, `llm.google` or `memory.mcp`. Every adapter
+// has an entry here (a test holds every registered one to it), and so does every choice of a wizard
+// field whose values are not plain words.
+//
+// Plain data: nothing is imported, so the docs, the wizard and the persona simulation read one table.
+
+/** An option as the operator reads it: a short label and one line on what it is for. */
+export interface OptionWords {
+  readonly label: string;
+  readonly about?: string;
+}
+
+/** Every adapter by its id. */
+export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.freeze({
+  'secrets.local': {
+    label: 'A protected file on this machine',
+    about: 'Keys are kept in a file only you can read, in the Cardea folder.',
+  },
+  'memory.builtin': {
+    label: 'Built-in memory',
+    about: 'Kept in the receptionist’s own file on this machine. Nothing else to install.',
+  },
+  'memory.mcp': {
+    label: 'A memory program you already run',
+    about: 'Only if you already run a separate memory program on this machine and want Cardea to use it.',
+  },
+  'memory.mnemosyne': {
+    label: 'Shared team memory (Mnemosyne)',
+    about: 'Only if your team already runs Mnemosyne; each receptionist sees only what it is allowed to.',
+  },
+  'llm.google': {
+    label: 'Google Gemini',
+    about: 'A model hosted by Google. You need a key from Google AI Studio; setup asks for it.',
+  },
+  'llm.openai': {
+    label: 'OpenAI (the models behind ChatGPT)',
+    about: 'A model hosted by OpenAI. You need an OpenAI key; setup asks for it.',
+  },
+  'llm.anthropic': {
+    label: 'Anthropic Claude',
+    about: 'A model hosted by Anthropic. You need an Anthropic key; setup asks for it.',
+  },
+  'llm.openai-compatible': {
+    label: 'A model on your own computer or server',
+    about: 'For example Ollama. Nothing leaves your machines, but a slow computer makes callers wait.',
+  },
+  'embeddings.google': {
+    label: 'Google',
+    about: 'Helps memory find related notes, using your Google key.',
+  },
+  'embeddings.openai': {
+    label: 'OpenAI',
+    about: 'Helps memory find related notes, using your OpenAI key.',
+  },
+  'embeddings.openai-compatible': {
+    label: 'A model on your own computer or server',
+    about: 'Helps memory find related notes without sending them anywhere, for example with Ollama.',
+  },
+  'tts.openai': { label: 'OpenAI voice', about: 'Speaks the replies with an OpenAI voice, using your OpenAI key.' },
+  'tts.google': {
+    label: 'Google Gemini voice',
+    about: 'Speaks the replies with a Google voice, using your Google key.',
+  },
+  'numbers.twilio': {
+    label: 'Twilio',
+    about: 'A phone company account that holds your number. It also handles the speech on calls.',
+  },
+  'numbers.plivo': {
+    label: 'Plivo',
+    about: 'A phone company account that holds your number; often a lower price per minute.',
+  },
+  'channel.phone-twilio': {
+    label: 'Phone line through Twilio',
+    about: 'Answers calls to your Twilio number, talks with the caller, then puts them through or takes a message.',
+  },
+  'channel.phone-plivo': {
+    label: 'Phone line through Plivo',
+    about: 'Answers calls to your Plivo number, talks with the caller, then puts them through or takes a message.',
+  },
+  'voice_runtime.carrier_speech': {
+    label: 'The phone company does the listening and speaking',
+    about: 'Nothing extra to run on this machine. Works with a phone number.',
+  },
+  'voice_runtime.livekit': {
+    label: 'Voice in a browser on this machine',
+    about: 'Talk to the receptionist in a browser to try it out. Runs a voice program on this machine.',
+  },
+  'translation.llm': {
+    label: 'Translate with your conversation model',
+    about: 'Uses the model you already chose; no other account. Off unless you choose it.',
+  },
+  'notes_source.circleback': {
+    label: 'Circleback',
+    about: 'A meeting notes service. Its notes are compared with the receptionist’s recordings.',
+  },
+  'outreach_check.instantly': {
+    label: 'Instantly',
+    about: 'Checks whether a contact is already in one of your Instantly campaigns before a reply is drafted.',
+  },
+  'outreach_check.heyreach': {
+    label: 'HeyReach',
+    about: 'Checks whether a contact is already in one of your HeyReach campaigns before a reply is drafted.',
+  },
+  'outreach_check.both': {
+    label: 'Instantly and HeyReach',
+    about: 'Checks both before a reply is drafted.',
+  },
+  'calendar.ics-feed': {
+    label: 'Private calendar link',
+    about: 'A private link to your calendar that most calendar apps can give you. Read only; no sign-up.',
+  },
+  'calendar.calcom': { label: 'Cal.com', about: 'Reads your Cal.com bookings with a key from Cal.com. Read only.' },
+  'calendar.caldav': {
+    label: 'Calendar account with a password',
+    about: 'For calendars such as Fastmail or Nextcloud: your user name and an app password. Read only.',
+  },
+  'calendar.google': {
+    label: 'Google Calendar',
+    about: 'Reads one Google calendar. Needs a Google Cloud sign-in client you set up first. Read only.',
+  },
+  'calendar.calendly': {
+    label: 'Calendly',
+    about: 'Reads your Calendly bookings with a token from Calendly. Read only.',
+  },
+  'booking.calcom': { label: 'Cal.com', about: 'Offers your free times on Cal.com and books them.' },
+  'booking.calendly': { label: 'Calendly', about: 'Offers your free times on Calendly and books them.' },
+  'channel.meet-browser': {
+    label: 'Meetings by link, from this machine',
+    about: 'Joins Zoom, Google Meet or Teams meetings by their link, from a browser on this machine.',
+  },
+  'channel.meet-hosted': {
+    label: 'Meetings by link, through a paid service',
+    about: 'Joins Zoom, Google Meet, Teams or Webex meetings by their link, through a paid service.',
+  },
+  'channel.slack': { label: 'Slack', about: 'Answers Slack direct messages.' },
+  'channel.gmail': { label: 'Gmail', about: 'Reads mail and prepares replies for you to check.' },
+  'channel.telegram': { label: 'Telegram', about: 'Answers Telegram direct messages.' },
+  'channel.discord': { label: 'Discord', about: 'Answers Discord direct messages.' },
+  'channel.a2a': {
+    label: 'Other AI agents',
+    about: 'Lets another AI agent leave a message, with a token you give it.',
+  },
+  'storage.local': {
+    label: 'This machine',
+    about: 'Backups, exports and recordings stay in the Cardea folder here.',
+  },
+  'storage.folder': {
+    label: 'Another folder or disk',
+    about: 'Backups, exports and recordings are copied to a folder or disk you name.',
+  },
+  'character.local': { label: 'A character folder', about: 'A character you made, from a folder on this machine.' },
+  'character.flayr': { label: 'Flayr', about: 'A character you made in Flayr, copied from your Flayr account.' },
+});
+
+/** "No adapter": the piece is left out. */
+export const NO_ADAPTER_WORDS: OptionWords = Object.freeze({
+  label: 'None',
+  about: 'Leave it out. You can add one later in settings.',
+});
+
+/**
+ * The choices of the wizard's own fields and of adapters' own fields whose values are not plain
+ * words, by the field's key in the answers (`where.place`, `numbers.twilio.number_choice`).
+ */
+export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string, OptionWords>>>> = Object.freeze({
+  type: {
+    'incoming-calls': {
+      label: 'Take messages',
+      about: 'Answers calls and takes a message. Choose it to start simply.',
+    },
+    full: {
+      label: 'Screen my calls',
+      about: 'Talks with each caller, then puts the ones who fit through to you or books a time.',
+    },
+    'internal-call-centre': {
+      label: 'Answer for a team',
+      about: 'Answers for a team from its own records; setup then asks which memory to use.',
+    },
+  },
+  'where.place': {
+    'this-machine': {
+      label: 'This machine',
+      about: 'Runs here, as now. It can start by itself when the machine does.',
+    },
+    'own-server': {
+      label: 'A server of yours',
+      about: 'A server you already log in to from here. You approve the move at the terminal first.',
+    },
+  },
+  'where.service': {
+    systemd: {
+      label: 'Start it directly (recommended)',
+      about: 'Cardea runs straight on this machine and starts with it. Nothing else to install.',
+    },
+    podman: {
+      label: 'Start it in a container',
+      about: 'Cardea runs sealed off in its own container. Only if you already use Podman.',
+    },
+  },
+  'where.models': {
+    hosted: {
+      label: 'Online, from a model provider (recommended)',
+      about: 'Fast enough for calls. You need a key from the provider; each call costs a little.',
+    },
+    local: {
+      label: 'On your own computer or server',
+      about: 'For example Ollama. Nothing per call, but a slow computer makes callers wait.',
+    },
+  },
+  'public_address.provider': {
+    cloudflared: {
+      label: 'A free temporary link (recommended)',
+      about: 'Through Cloudflare. No account and nothing to set up; the link changes each time Cardea starts.',
+    },
+    own_url: {
+      label: 'Your own web address',
+      about: 'An address of yours that already leads to this machine. Whoever runs your network can tell you.',
+    },
+  },
+  'phone.buy': {
+    named: { label: 'Only the number named', about: 'Nothing is bought unless the number is named.' },
+    first_match: { label: 'The first number found', about: 'A script buys the first number its search finds.' },
+  },
+  'reach.carrier': {
+    plivo: {
+      label: 'Plivo',
+      about: 'Often a lower price per minute and can share one number; speech needs a Deepgram key too.',
+    },
+    twilio: { label: 'Twilio', about: 'Handles the speech itself; one account, nothing else to connect.' },
+  },
+  'meetings.select': {
+    attendee: {
+      label: 'Only events that invite the receptionist (recommended)',
+      about: 'You name its address next. Every other event is dropped unread.',
+    },
+    every_event: {
+      label: 'Every event on the calendar',
+      about: 'Only for a calendar that belongs to the receptionist alone.',
+    },
+  },
+  'accounts.min_assurance': {
+    carrier_attested: {
+      label: 'The phone company vouches for the number',
+      about: 'Vouches for the calling number, not for who holds the phone.',
+    },
+    verified: { label: 'The caller is verified', about: 'Only callers who proved who they are.' },
+  },
+  'character.mode': {
+    none: { label: 'No character', about: 'A plain, neutral manner. You can add one later.' },
+    default: { label: 'Cardea’s plain character', about: 'The simple character that comes with Cardea.' },
+    folder: { label: 'A character folder', about: 'A character you made, from a folder on this machine.' },
+  },
+  stack: {
+    recommended: { label: 'The recommended set' },
+    custom: { label: 'Choose each piece' },
+  },
+  'numbers.twilio.number_choice': {
+    search_and_buy: {
+      label: 'Buy a new number',
+      about: 'Search numbers in your country and buy the one you pick; the phone company charges it monthly.',
+    },
+    use_existing: { label: 'Use a number the account already has' },
+    skip: { label: 'No number for now', about: 'The terminal and browser voice still work.' },
+  },
+  'numbers.plivo.number_choice': {
+    search_and_buy: {
+      label: 'Buy a new number',
+      about: 'Search numbers in your country and buy the one you pick; the phone company charges it monthly.',
+    },
+    use_existing: { label: 'Use a number the account already has' },
+    skip: { label: 'No number for now', about: 'The terminal and browser voice still work.' },
+  },
+  'voice_runtime.carrier_speech.greetingMode': {
+    welcome: { label: 'Greet the caller right away' },
+    silent: { label: 'Wait for the caller to speak first' },
+  },
+  'booking.calendly.plan': {
+    free: { label: 'Free plan', about: 'A daily limit on bookings.' },
+    paid: { label: 'Paid plan', about: 'A higher daily limit.' },
+  },
+  'memory.mcp.server': {
+    bundled: {
+      label: 'The one that comes with Cardea (recommended)',
+      about: 'Nothing to install or arrange.',
+    },
+    custom: { label: 'Your own memory program', about: 'Give the command that starts it next.' },
+  },
+  'voice_runtime.livekit.stt_provider': { openai: { label: 'OpenAI', about: 'Uses your OpenAI key.' } },
+});
+
+/** The answer that opens a free-text model name, as a model choice shows it. */
+export const OTHER_MODEL_WORDS: OptionWords = Object.freeze({
+  label: 'Another model',
+  about: 'Type its name on the next screen.',
+});
+
+/**
+ * Fields whose choices are names a provider gives its models and voices (`gemini-3.5-flash`, `alloy`):
+ * shown as the provider writes them, since that is how the operator finds them in its documents.
+ */
+export const PROVIDER_NAMED_FIELD = /^(llm|embeddings|tts)\.[^.]+\.(model|voice)$|^voice_runtime\.livekit\.tts_voice$/;

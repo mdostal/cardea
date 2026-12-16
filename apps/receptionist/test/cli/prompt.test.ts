@@ -118,7 +118,9 @@ describe('R0.16 wizard prompt wrapper', () => {
     const pending = required.prompter.askSecret(SECRET_FIELD);
     await required.type(['\r', 'a', 'b', '\r']);
     expect((await pending)?.reveal()).toBe('ab');
-    expect(required.screen.text).toContain('numbers.alpha.ACCOUNT_KEY is required.');
+    // The question is named by its label, never by its key (PANT-2741).
+    expect(required.screen.text).toContain('Account key is required.');
+    expect(required.screen.text).not.toContain('numbers.alpha.ACCOUNT_KEY');
   });
 
   it('a carrier key may be left empty at the masked prompt, which says how (PANT-2743)', async () => {
@@ -226,8 +228,11 @@ describe('R0.16 wizard prompt wrapper: input that is not a terminal', () => {
     expect(await prompter.ask(record, () => undefined)).toBe(false);
     expect(await prompter.confirm('Create this receptionist?')).toBe(true);
     expect(await prompter.ask(text('brand'), lower)).toBe('ok');
-    expect(screen.text).toContain('type must be one of: incoming-calls, full.');
-    expect(screen.text).toContain('Record call audio? (recording.audio_default) [record]: ');
+    expect(screen.text).toContain('Choose one of the numbers 1 to 2.');
+    // A question is named by its label only, never with its key beside it (PANT-2741).
+    expect(screen.text).toContain('Record call audio? [record]: ');
+    expect(screen.text).not.toContain('recording.audio_default');
+    expect(screen.text).not.toContain('(slug)');
     expect(screen.text).toContain('not usable');
 
     // The input has ended: the next question cancels instead of waiting or assuming an answer.
@@ -254,7 +259,7 @@ describe('R0.16 wizard prompt wrapper: input that is not a terminal', () => {
     const typed = 'placeholder-piped-value-0006';
     const { prompter, screen } = piped([typed]);
     expect(await prompter.askSecret({ ...SECRET_FIELD, later: 'numbers' })).toBeUndefined();
-    expect(screen.text).toContain('numbers.alpha.ACCOUNT_KEY is left empty.');
+    expect(screen.text).toContain('Account key is left empty.');
     expect(screen.text).not.toContain(typed);
     // No line was taken for it.
     expect(await prompter.ask({ name: 'slug', label: 'Slug', kind: 'text', required: true }, () => undefined)).toBe(

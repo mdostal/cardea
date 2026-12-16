@@ -51,7 +51,6 @@ export const PHONE_NUMBER_STEP: CoreWizardStep = {
     'To use a number the account already owns, type it. To buy one, leave this empty: after the',
     'review Cardea shows the numbers it found with the monthly price the carrier reports, and buys',
     'the one you pick only after you type it back.',
-    'In a script, name the number, or set phone.buy to first_match to buy the first number found.',
   ].join('\n'),
   fields: [
     { name: PHONE_NUMBER_KEY, label: 'Number (empty: choose from a list)', kind: 'text', required: false },
@@ -120,28 +119,23 @@ export const EXISTING_NUMBERS_STEP: CoreWizardStep = {
 export const PUBLIC_ADDRESS_STEP: CoreWizardStep = {
   id: PUBLIC_ADDRESS_STEP_ID,
   title: 'Public address',
-  // In plain words first; the technical names follow in brackets (PANT-2702, f06: fourteen of thirty
-  // simulated personas stopped at "https", "wss" and "reverse proxy").
+  // In plain words (PANT-2702, f06: fourteen of thirty simulated personas stopped at "https", "wss" and
+  // "reverse proxy"); each option reads by its label (PANT-2740), the ids only on request.
   help: [
-    'Your phone carrier has to reach Cardea over the internet, and this machine has no public internet',
-    'address of its own. Choose how the carrier reaches it:',
-    '  cloudflared  The easy choice. Cardea opens a free temporary link through Cloudflare each time it',
-    '               starts: no account, nothing to set up. The link changes at every start and Cardea',
-    '               points your number at the new one. Cloudflare does not promise it is always up.',
-    '  own_url      A web address of yours that already leads to this machine. Whoever runs your',
-    '               network can tell you if you have one. It stays the same across restarts.',
-    'Not sure? Keep cloudflared.',
+    'Your phone company has to reach Cardea over the internet, and this machine has no public internet',
+    'address of its own. With the free link, Cardea points your number at the new link each time it',
+    'starts; Cloudflare does not promise it is always up. Not sure? Keep the free link.',
   ].join('\n'),
   fields: [
     {
       name: PUBLIC_PROVIDER_KEY,
-      label: 'How the carrier reaches this machine',
+      label: 'How the phone company reaches this machine',
       kind: 'choice',
       required: true,
       choices: TUNNEL_PROVIDER_IDS,
       default: 'cloudflared',
     },
-    { name: PUBLIC_URL_KEY, label: 'Your https address (own_url only)', kind: 'text', required: false },
+    { name: PUBLIC_URL_KEY, label: 'Your web address (only with your own address)', kind: 'text', required: false },
   ],
   check(answers) {
     if (answers[PUBLIC_PROVIDER_KEY] !== 'own_url') return undefined;
