@@ -23,6 +23,7 @@ import type { HandWay } from '../meetings/ways.js';
 import type { Slug } from '../store/slug.js';
 import type { ReceptionistState } from '../store/system-store.js';
 import type { TakeoverAccess, TakeoverActor } from '../takeover/types.js';
+import type { WhereServices } from '../where/services.js';
 
 import type { OperationScope } from './scopes.js';
 
@@ -66,6 +67,8 @@ export interface SetupNotes {
    * number could not be found, bought or bound. A pending phone path keeps the receptionist.
    */
   phone?: PhoneSetupNote;
+  /** What "Where it runs" did, or left for a person at the terminal, in Cardea's own words (s11-where-it-runs). */
+  where?: readonly string[];
 }
 
 /** What phone setup did, in Cardea's own words; no number, address or credential. */
@@ -490,6 +493,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   callerCards?(home: HomePath, slug: Slug): Promise<CallerCardsAccess>;
   /** Copies caller cards and conversations to another memory adapter (`memory.move`). Absent in a stub. */
   memoryMove?(home: HomePath, slug: Slug): Promise<MemoryMoveAccess>;
+  /** Where Cardea runs: this machine's user service, a move to the operator's own server, the model check. Absent in a stub. */
+  where?: WhereServices;
   /** Repairs what can be recomputed, per receptionist, and reports it (`doctor --fix`). Absent in a stub. */
   doctorFix?(home: HomePath): Promise<DoctorFinding[]>;
   /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */

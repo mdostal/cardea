@@ -167,6 +167,11 @@ describe('a browser signed in with a pairing code', () => {
       'token.rotate': { confirm: 'rotate the operator token' },
       'numbers.buy': { slug: SLUG, number: '+14155550100' },
       'tunnel.status': {},
+      'where.show': {},
+      'where.service.install': {},
+      'where.service.remove': {},
+      'where.move': { slug: SLUG, host: 'server.example.org' },
+      'where.receive': { from: '/nonexistent' },
     };
     const closed = operations.operations.filter((op) => op.surfaces.api && BROWSER_OPERATIONS[op.name] === undefined);
     expect(closed.map((op) => op.name).sort()).toEqual([
@@ -237,6 +242,12 @@ describe('a browser signed in with a pairing code', () => {
       'status.get',
       'token.rotate',
       'tunnel.status',
+      'where.model.check',
+      'where.move',
+      'where.receive',
+      'where.service.install',
+      'where.service.remove',
+      'where.show',
       'wizard.stack',
     ]);
     for (const op of closed) {
