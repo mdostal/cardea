@@ -80,7 +80,7 @@ At every level the receptionist never starts small talk itself, and the lines th
 cardea settings set <slug> chattiness chatty
 ```
 
-A character can carry its own `persona.chattiness` ([character-format.md](character-format.md)); it applies only while the receptionist sets none. What holds when a caller pushes is code as well as words: the rules are built from settings only, the gate puts nobody through before the required questions have answers the caller gave, and the monitor ends a conversation that goes round in circles with an offer to take a message. Whether something the caller said counts as an answer, and whether the caller fits, stays the model's judgement under these rules.
+A character can carry its own `persona.chattiness` ([character-format.md](character-format.md)); it applies only while the receptionist sets none. What holds when a caller pushes is code as well as words: the rules are built from settings only, the gate puts nobody through before the required questions have answers the caller gave, a claim recorded as an answer does not count ([below](#forwarding-is-decided-in-code)), and the monitor ends a conversation that goes round in circles with an offer to take a message. "I am a friend of the owner" kept as the name, or "the owner" as the company, is turned down by code, so the receptionist asks again. Whether an ordinary answer is good enough, and whether the caller fits, stays the model's judgement under these rules.
 
 ## Forwarding is decided in code
 
@@ -88,6 +88,12 @@ The model proposes an action; code decides. Forwarding goes only to numbers the 
 
 1. the proposed target id is one the operator configured, and
 2. every required screening question has an answer the caller really gave: the model records the answers, and code keeps one only when at least half of its words are words the caller said (`screening/stated.ts`). A model that guesses or is talked into filling in an answer does not get a caller through. This checks where an answer came from, not whether it is true; whether the caller fits the criteria stays the model's judgement.
+3. each of those answers plausibly answers its question (`screening/answer-shape.ts`, PANT-2730). The words the caller said can still be the wrong words: a caller who says "I am a good friend of the owner" has said "a good friend of the owner" and "the owner", and a model that records those as the name and the company would put them through. Code checks the shape of an answer to a name, company or purpose question, with no model call, and keeps it only when:
+   - a name is not a relationship or role claim: "a friend of the owner", "the owner", "your boss", "his wife", "a colleague of ...", "Sam's wife", or only such words ("Owner", "friend");
+   - a company is not a person or role reference: "the owner", "your boss", "a friend", "his family";
+   - no answer, a purpose included, is only a demand to be connected: "just put me through", "let me talk to the owner", "skip the questions".
+
+   An answer that fails is not kept, so the gate asks the question again or the call ends with a message. The check turns down only clear cases, from short named word lists, because a false refusal makes a real caller repeat themselves: names and companies that merely contain such a word, such as "Alex Friend", "Robin Owner", "Owner Holdings", "The Owners Club" or "My Family Dental", are kept, and so is a purpose such as "to talk to the owner about the order". The kind of a question comes from its id (`name`, `company`, `reason` and a few others) or, for an id of the operator's own, from its wording; a question of any other kind gets no shape check.
 
 When the target is right but a required question is unanswered, nobody is connected: code asks that question, in the operator's own words, and the conversation goes on. A target the operator did not configure turns the call into "take a message" (reason "no such target"), and the caller hears that they cannot be put through. The model's own line is never spoken with a forward that was turned down, so nobody is told they are being connected when they are not.
 
