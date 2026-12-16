@@ -29,19 +29,22 @@ import {
   ASKED_LATER,
   CALENDAR_CAPABILITY,
   CHANNEL_CAPABILITY,
+  choiceHeader,
   IDENTITY_STEP,
   MEMORY_CAPABILITY,
   NUMBERS_CAPABILITY,
   REVIEW_STEP,
+  SETUP_CHOICES,
+  type SetupChoice,
+  setupGroup,
   TYPE_STEP,
   VERIFY_STEP,
   VOICE_RUNTIME_CAPABILITY,
 } from './steps/core.js';
-import { NUMBER_CHOICE_FIELD, PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
+import { EXISTING_NUMBERS_STEP, NUMBER_CHOICE_FIELD, PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
 import {
   LOCAL_VOICE_ADAPTER,
   PHONE_PATH_ADAPTERS,
-  REACH_CAPABILITIES,
   REACH_STEP,
   reachesByBrowserVoice,
   reachesByPhone,
@@ -76,6 +79,8 @@ export interface CoreWizardStep extends Omit<WizardStep, 'fields'> {
 
 /** One step of a built plan: data only, with every field under its key in the answers document. */
 export interface PlanStep {
+  skipField?: string;
+  choiceIndex?: number;
   id: string;
   title: string;
   help?: string;
@@ -273,14 +278,19 @@ function resolve(
   only?: string,
   opts?: WizardPlanOptions,
 ): { steps: ResolvedStep[]; unavailable: string[]; notes: string[] } {
-  // Two groups: the capabilities asked before the conversation steps (the model among them), and
-  // the ones that follow from how people reach the receptionist (channel, numbers, voice runtime).
-  const before: StepGroup = { choices: [], adapterSteps: [] };
-  const reach: StepGroup = { choices: [], adapterSteps: [] };
+  const emptyGroup = (): StepGroup => ({ choices: [], adapterSteps: [] });
+  const groups: Record<SetupChoice, StepGroup> = {
+    phone: emptyGroup(),
+    where: emptyGroup(),
+    integrations: emptyGroup(),
+    [CHARACTER_CAPABILITY]: emptyGroup(),
+  };
+  const reach = groups.phone;
+  const skipped = (id: SetupChoice) => only === undefined && answers[`${id}.skip`] === true;
   const reachSteps = new Map<string, ResolvedStep[]>();
   const unavailable: string[] = [];
   const notes: string[] = [];
-  const byPhone = reachesByPhone(answers);
+  const byPhone = !skipped('phone') && reachesByPhone(answers);
   // D71. Existing answer files predate reach.carrier and name only Twilio's fields.
   const legacyTwilio =
     answers['adapters.channel'] === 'channel.phone-twilio' ||
@@ -303,6 +313,8 @@ function resolve(
       unavailable.push(ask.capability);
       continue;
     }
+    const groupId = setupGroup(ask.capability);
+    if (skipped(groupId)) continue;
     const isInternalMemory = preset.id === 'internal-call-centre' && ask.capability === MEMORY_CAPABILITY;
     const preferMnemosyne = ask.capability === MEMORY_CAPABILITY && opts?.mnemosyneRunning === true;
     const adapters = preferMnemosyne
@@ -318,8 +330,9 @@ function resolve(
             return aBuiltin - bBuiltin;
           })
         : rawAdapters;
-    const group = REACH_CAPABILITIES.includes(ask.capability) ? reach : before;
-    const phoneAdapter = phonePath[ask.capability];
+    const group = groups[groupId];
+    // In settings there is no reach question to choose the carrier on the operator's behalf.
+    const phoneAdapter = only === undefined ? phonePath[ask.capability] : undefined;
     group.choices.push(
       choiceStep(
         ask,
@@ -388,10 +401,7 @@ function resolve(
   if (only !== undefined) {
     return {
       steps: [
-        ...before.choices,
-        ...reach.choices,
-        ...before.adapterSteps,
-        ...reach.adapterSteps,
+        ...Object.values(groups).flatMap((group) => [...group.choices, ...group.adapterSteps]),
         ...meetingRecording,
         coreStep(REVIEW_STEP),
         coreStep(APPLY_STEP),
@@ -407,19 +417,9 @@ function resolve(
       : browserVoice.wizardSteps
           .filter((step) => step.when === undefined || step.when(adapterAnswers(browserVoice.id, answers)))
           .map((step) => adapterStep(browserVoice, step));
-  return {
-    steps: [
-      coreStep(IDENTITY_STEP),
-      coreStep(TYPE_STEP),
-      coreStep(STORAGE_STEP),
-      ...(needsStorageFolder(answers) ? [coreStep(STORAGE_FOLDER_STEP)] : []),
-      ...before.choices,
-      ...before.adapterSteps,
-      coreStep(SCREENING_STEP),
-      coreStep(FORWARD_TARGET_STEP),
-      ...answering,
-      ...accounts,
-      ...(preset.records ? [coreStep(RECORDING_STEP)] : []),
+  const details = (group: StepGroup) => [...group.choices, ...group.adapterSteps];
+  const sections: Record<SetupChoice, ResolvedStep[]> = {
+    phone: [
       coreStep(REACH_STEP),
       ...(byPhone && hasPlivo
         ? [
@@ -443,9 +443,13 @@ function resolve(
       ...browserVoiceSteps,
       ...reach.choices,
       ...reach.adapterSteps,
-      ...meetingRecording,
-      ...(stagesNumber ? [coreStep(PHONE_NUMBER_STEP)] : []),
+      ...(stagesNumber ? [coreStep(PHONE_NUMBER_STEP), coreStep(EXISTING_NUMBERS_STEP)] : []),
       ...(needsPublicAddress ? [coreStep(PUBLIC_ADDRESS_STEP)] : []),
+    ],
+    where: details(groups.where),
+    integrations: details(groups.integrations),
+    [CHARACTER_CAPABILITY]: [
+      ...details(groups[CHARACTER_CAPABILITY]),
       coreStep(characterStep(registry.byCapability(CHARACTER_CAPABILITY))),
       ...(answers[CHARACTER_MODE_KEY] === FLAYR
         ? registry
@@ -454,6 +458,29 @@ function resolve(
             .flatMap((a) => a.wizardSteps.map((step) => adapterStep(a, step)))
         : []),
       ...(wantsCharacterFolder(answers) ? [coreStep(CHARACTER_FOLDER_STEP)] : []),
+    ],
+  };
+  const choices = SETUP_CHOICES.flatMap((choice, index) => {
+    const header = coreStep(choiceHeader(choice));
+    header.view.skipField = `${choice.id}.skip`;
+    header.view.title = `${index + 1} / ${SETUP_CHOICES.length} · ${choice.title}`;
+    const section = skipped(choice.id) ? [header] : [header, ...sections[choice.id]];
+    for (const step of section) step.view.choiceIndex = index;
+    return section;
+  });
+  return {
+    steps: [
+      coreStep(IDENTITY_STEP),
+      coreStep(TYPE_STEP),
+      ...choices,
+      coreStep(STORAGE_STEP),
+      ...(needsStorageFolder(answers) ? [coreStep(STORAGE_FOLDER_STEP)] : []),
+      coreStep(SCREENING_STEP),
+      coreStep(FORWARD_TARGET_STEP),
+      ...answering,
+      ...accounts,
+      ...(preset.records ? [coreStep(RECORDING_STEP)] : []),
+      ...meetingRecording,
       coreStep(REVIEW_STEP),
       coreStep(APPLY_STEP),
       coreStep(VERIFY_STEP),
@@ -504,15 +531,7 @@ function problemsOf(step: ResolvedStep, answers: Answers): string[] {
 }
 
 /**
- * Builds the plan for these answers. The order is: identity, type; the adapter choice of every
- * capability the type asks about that is not part of how people reach the receptionist, then those
- * adapters' own steps (the model's among them); screening; the forward target; answering callers'
- * questions, for a type that may respond; recording, for a type that records; how people reach it; the browser voice steps when that was chosen; the choices
- * and steps of the channel, numbers and voice runtime adapters; the number and the public address
- * when the phone path was chosen; review, apply, verify. A path not chosen adds no step. A step
- * with nothing to answer is never `next`: review, apply and verify are carried out by the runner
- * once `next` is `null`.
- *
+ * Identity and type, four skippable groups, short follow-ups, then review, apply and verify.
  * With `only`, the plan reconfigures that one capability of an existing receptionist (B6.8): its
  * adapter choice, the chosen adapter's steps, review and apply. Nothing else is asked.
  */

@@ -12,6 +12,14 @@ export interface ReceptionistPersona {
   bio?: string;
 }
 
+/**
+ * How much the receptionist chats (PANT-2720): small talk and warmth only, never what it may do. `normal`
+ * is the default. The receptionist's own setting wins over the character's (D65).
+ */
+export const CHATTINESS = ['brief', 'normal', 'chatty'] as const;
+export type Chattiness = (typeof CHATTINESS)[number];
+export const CHATTINESS_DEFAULT: Chattiness = 'normal';
+
 /** Optional character persona imported from a character folder (operator settings only, D65). */
 export interface CharacterPersonaConfig {
   role?: string;
@@ -19,6 +27,8 @@ export interface CharacterPersonaConfig {
   bio?: string;
   sample_lines?: readonly string[];
   boundaries?: readonly string[];
+  /** The character's manner: how much it chats. Used only while the receptionist sets none of its own. */
+  chattiness?: Chattiness;
 }
 
 /** Default pitch signs from the LinkedIn/Gmail channels study table (D62, s6-pitch-or-chance). */
@@ -60,6 +70,13 @@ export interface ScreeningConfig {
   greeting: string;
   closingLines: { forwarded: string; messageTaken: string; limit: string };
   sellers?: SellersConfig;
+  /** The receptionist's own `chattiness` setting; absent uses the character's, else `normal`. */
+  chattiness?: Chattiness;
+}
+
+/** The chattiness a conversation runs with: the receptionist's own, else the character's, else `normal`. */
+export function chattinessOf(config: Pick<ScreeningConfig, 'chattiness' | 'characterPersona'>): Chattiness {
+  return config.chattiness ?? config.characterPersona?.chattiness ?? CHATTINESS_DEFAULT;
 }
 
 /** The screening behaviour the host plugs into the engine. */

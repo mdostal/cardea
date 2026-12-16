@@ -17,8 +17,10 @@ cardea settings set <slug> booking.event_type <id>     # nothing is offered unti
 | `booking.daily_limit` | 10 | In `book` mode, after this many in a day the rest are held for you |
 | `booking.notice_hours` | 4 | Minimum notice before an offered time, in hours, 0 to 168 |
 | `booking.time_zone` | `UTC` | The zone times are said in, named to the caller |
+| `booking.meet_link` | `true` | Add a video meeting link to a booking when the request does not say |
+| `booking.create_mode` | `hold` | For meetings you create: `hold` keeps them for your approval, `book` books at once |
 
-`booking.mode` is approval-required: over the API or MCP a change only creates a pending approval.
+`booking.mode` and `booking.create_mode` are approval-required: over the API or MCP a change only creates a pending approval.
 
 ## What the caller hears
 
@@ -30,6 +32,19 @@ cardea settings set <slug> booking.event_type <id>     # nothing is offered unti
 If the time was taken meanwhile, they hear that and two others. A caller without an email address is not turned away: the time is held for you, in `book` mode too.
 
 The times are looked up while the caller hears the greeting, so a slow provider never delays the answer. Until they are there, the receptionist takes a message as it would without booking.
+
+## A link instead of a time
+
+A caller who would rather choose a time themselves can get a one-use booking link from your booking page (a Cal.com private link, or a Calendly single-use scheduling link). It is offered only in `book` mode, with an event type set and a way to deliver the link; in `hold` mode a link would let the caller book without you.
+
+1. The model asks for it with the action `send_link`. Like `select`, code allows it only after the required screening questions.
+2. The receptionist reads the email address back, as for a time. The link goes only to an address the caller said yes to, never to one they turned down.
+3. The link is never read aloud. The caller hears a fixed sentence: that a link was sent to the address they confirmed, or that it could not be sent.
+4. One link per call. Asked again, the caller hears that one was already sent.
+
+Every link appears under Meetings as a booking row with its address and expiry: `link_sent`, or `link_failed` when it could not be delivered, so you can send it yourself. A link is valid for 48 hours where the provider takes an expiry.
+
+Delivery is its own adapter (`LinkSender` in `apps/receptionist/src/booking/link.ts`). Cardea has no way to send mail or text messages yet, so no sender is wired and receptionists do not offer links until one is.
 
 ## Your side
 
@@ -57,9 +72,30 @@ Approving twice books once. A request in the state `booking` had no clear answer
 
 `contacts forget` erases a person's booking records here. It does not cancel the booking at the provider.
 
+## Meetings you create
+
+You can create a meeting yourself and have the calendar send the invitations: from the **New meeting** form on the Meetings screen, or with the command below. Give a title, a start, and one or more attendees; the first is the main attendee and the rest are guests.
+
+```sh
+cardea booking create <slug> --title "Project kickoff" --start 2026-12-18T14:00:00Z \
+  --attendee "Alex Example <alex@example.com>" --attendee "Sam Example <sam@example.com>" \
+  [--end <time>] [--event-type <id>] [--note <text>] [--meeting-link yes|no]
+cardea booking reschedule <slug> <id> --start <time> [--end <time>]
+```
+
+The meeting is held for your approval, like a caller's request, unless `booking.create_mode` is `book`. Over MCP it is always held, whatever the setting. Held meetings show the title, the attendees and whether invitations go out; approve them as any other request. A video meeting link is added when `--meeting-link` says so, otherwise when `booking.meet_link` is on.
+
+What each calendar does:
+
+- **Google** (secondary calendar): the invitation goes to every attendee, with the title and note, and with a Google Meet link unless switched off. Cancelling and moving send updates to them. Google sets the organiser itself: it is the booking calendar in the concierge account, not an address Cardea can choose.
+- **Cal.com**: guests are added to the booking; `reschedule` moves it and Cal.com tells the attendees.
+- **Calendly**: guests are added to the invitee. Calendly has no way to move a booking, so `reschedule` cancels it and gives you a new one-use booking link to send to the attendee; the command says so.
+
+Not done yet: the Google adapter is not offered in the wizard, so a receptionist cannot be set up with it, and on a call the receptionist does not yet send a one-use booking link to a caller who would rather choose for themselves.
+
 ## What the rules say
 
-With booking on, four sentences are added to the fixed rules (`BOOKING` in `apps/receptionist/src/screening/rules-text.ts`) and the list of actions gets one more. Without booking the rules do not change.
+With booking on, four sentences are added to the fixed rules (`BOOKING` in `apps/receptionist/src/screening/rules-text.ts`) and the list of actions gets `select`. When links can be delivered, the per-call notice that lists the free times also describes `send_link`; the fixed rules do not change for it. Without booking the rules do not change.
 
 | Sentence | Why |
 | --- | --- |

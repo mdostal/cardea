@@ -42,6 +42,7 @@ import {
   type RouteHandlers,
   type RuntimeEvent,
 } from '../../../contracts/index.js';
+import { JOIN_KEY, whisperLine } from '../../../phone/connect-whisper.js';
 import { publicRoutePath } from '../../../public/route-grammar.js';
 import { decodeInbound, HandoffDataSchema } from '../../voice-runtime/carrier-speech/codec.js';
 import type { CarrierSpeechRuntime } from '../../voice-runtime/carrier-speech/runtime.js';
@@ -78,10 +79,11 @@ export const PHONE_ROUTES = Object.freeze({
 } as const);
 
 /** The key the operator presses to take a forwarded call. */
-export const ACCEPT_DIGIT = '1';
+export const ACCEPT_DIGIT = JOIN_KEY;
 
 /** What the operator hears before a forwarded call is connected. Fixed: nothing the caller said is in it. */
-export const WHISPER_LINE = 'You have a call from your Cardea receptionist. Press 1 to accept it.';
+/** What the receptionist says to the operator's forwarding test call before hanging up. */
+export const FORWARD_TEST_LINE = 'Forwarding test received. Goodbye.';
 
 /** Spoken when the carrier reports that the relay session failed. */
 export const TROUBLE_LINE = 'Sorry, something went wrong on our side. Please call again later. Goodbye.';
@@ -185,6 +187,12 @@ export interface PhoneCallDeps {
    * never answered. Absent, nothing is announced.
    */
   recordingAnnouncement?(): Promise<string | undefined>;
+  /**
+   * Whether this call is the operator's forwarding test of an old line coming back through it
+   * (s11-one-phone): `from` is the caller, `forwardedFrom` the number that forwarded it when the
+   * carrier says. Records it and resolves true only then; any other call is screened as usual.
+   */
+  forwardTestArrived?(call: { from: string | undefined; forwardedFrom?: string | undefined }): Promise<boolean>;
   runtime: CarrierSpeechRuntime;
   /** The conversation host, once the channel runs. */
   host(): ConversationHost | undefined;
@@ -471,6 +479,17 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     // The carrier delivered the same webhook again: the same answer, and still one call.
     if (known?.phase === 'answered' && known.replay?.suffix === PHONE_ROUTES.voice) return xml(known.replay.body);
     if (known !== undefined) return xml(busyAndHangup());
+
+    // The operator's forwarding test of an old line, come back through it (s11-one-phone).
+    if (deps.forwardTestArrived !== undefined) {
+      const test = await deps
+        .forwardTestArrived({
+          from: formValue(auth.params, 'From'),
+          forwardedFrom: formValue(auth.params, 'ForwardedFrom'),
+        })
+        .catch(() => false);
+      if (test) return xml(sayAndHangup(FORWARD_TEST_LINE));
+    }
 
     const caller = phoneContact({
       salt: await deps.contactSalt(),
@@ -782,7 +801,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     void beginForward(call, target);
     const body = dialOperator({
       number: target.e164,
-      ...(settings.numberE164 === undefined ? {} : { callerId: settings.numberE164 }),
+      // No callerId: the operator's phone shows the caller's own number (s11-one-phone, D74).
       ...(settings.whisperAccept
         ? { whisperUrl: `${hookUrl(auth.base, req.routeId, PHONE_ROUTES.whisper)}?call=${call.callSid}` }
         : {}),
@@ -811,7 +830,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
       return xml(
         whisperPrompt({
           actionUrl: `${hookUrl(auth.base, req.routeId, PHONE_ROUTES.whisper)}?call=${call.callSid}`,
-          line: WHISPER_LINE,
+          line: whisperLine(call.live?.callerStated?.()),
           timeoutSeconds: WHISPER_TIMEOUT_SECONDS,
         }),
       );

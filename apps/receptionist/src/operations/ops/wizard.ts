@@ -54,6 +54,8 @@ const fieldOutput = z.strictObject({
 });
 
 const stepOutput = z.strictObject({
+  skipField: z.string().optional(),
+  choiceIndex: z.number().int().optional(),
   id: z.string(),
   title: z.string(),
   help: z.string().optional(),
@@ -63,7 +65,7 @@ const stepOutput = z.strictObject({
 const nextOutput = z.strictObject({
   next: stepOutput.nullable(),
   /** Every step of the plan in order, so a front end can show where `next` stands. */
-  steps: z.array(z.strictObject({ id: z.string(), title: z.string() })),
+  steps: z.array(z.strictObject({ id: z.string(), title: z.string(), skipField: z.string().optional() })),
   unavailable: z.array(z.string()),
   progress: z.strictObject({ index: z.number().int(), total: z.number().int() }),
   /** Why `next` is not answered yet, per field (`field` null for the step's own check). */
@@ -133,6 +135,8 @@ function fieldView(field: PlanField): z.infer<typeof fieldOutput> {
 function stepView(step: PlanStep): z.infer<typeof stepOutput> {
   return {
     id: step.id,
+    ...(step.skipField ? { skipField: step.skipField } : {}),
+    ...(step.choiceIndex === undefined ? {} : { choiceIndex: step.choiceIndex }),
     title: step.title,
     ...(step.help === undefined ? {} : { help: step.help }),
     fields: step.fields.map(fieldView),
@@ -199,6 +203,18 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
     const held = new Map<string, NextOutput['protected_values'][number]>();
     for (;;) {
       const plan = buildWizardPlan(registry, presetOf(answers), answers);
+      // A default-only step has no controls to show. The scripted apply takes the same defaults.
+      if (
+        input.capability === undefined &&
+        plan.next &&
+        plan.next.fields.length > 0 &&
+        plan.next.fields.every(
+          (field) => field.silent && field.default !== undefined && answers[field.name] === undefined,
+        )
+      ) {
+        for (const field of plan.next.fields) answers[field.name] = field.default;
+        continue;
+      }
       const asked = plan.steps.flatMap((step) => step.fields).filter((field) => secrets.has(field.name));
       const fresh = asked.filter((field) => !held.has(field.name));
       if (fresh.length === 0) break;
@@ -226,6 +242,10 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
       input.capability === undefined
         ? plan.next
         : (steps.find((step) => stepProblems(registry, preset, step.id, answers).length > 0) ?? null);
+    // An adapter chosen silently during setup must be editable when opened directly from settings.
+    if (input.capability && next?.id === adapterChoiceKey(input.capability)) {
+      for (const field of next.fields) delete field.silent;
+    }
     const index = next === null ? steps.length : steps.findIndex((step) => step.id === next.id);
     const problems =
       next === null ? [] : stepProblems(registry, preset, next.id, answers).map((problem) => attribute(next, problem));
@@ -233,7 +253,11 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
 
     return {
       next: next === null ? null : stepView(next),
-      steps: steps.map((step) => ({ id: step.id, title: step.title })),
+      steps: steps.map((step) => ({
+        id: step.id,
+        title: step.title,
+        ...(step.skipField ? { skipField: step.skipField } : {}),
+      })),
       unavailable: [...plan.unavailable],
       progress: { index, total: steps.length },
       problems,

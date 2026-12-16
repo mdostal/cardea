@@ -11,9 +11,11 @@ export { createGoogleReader, type GoogleReaderOptions } from './reader.js';
 export {
   type BusyInterval,
   createGoogleSecondaryBookingAdapter,
+  GOOGLE_SEND_UPDATES,
   type GoogleConciergeAuth,
   type GoogleSecondaryBookingOptions,
   type GoogleSecondaryCalendar,
+  googleEventBody,
   provisionSecondaryCalendar,
   querySecondaryFreeBusy,
 } from './secondary-calendar.js';

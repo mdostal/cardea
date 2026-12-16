@@ -41,10 +41,13 @@ export {
 export {
   ANSWERING_RULES_VERSION,
   type AnsweringRules,
+  CHATTINESS_RULES_SUFFIX,
   MEETING_RULES_SUFFIX,
   MEETING_STANCE_RULES_SUFFIX,
+  mannerText,
   RULES_VERSION,
   SELLERS_RULES_SUFFIX,
+  takingPartMannerText,
 } from './rules-text.js';
 export { type ConfigSource, fileConfigSource } from './source.js';
 export { isStated } from './stated.js';

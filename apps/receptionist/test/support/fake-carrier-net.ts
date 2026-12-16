@@ -84,7 +84,10 @@ export function loopbackTransport(localUrl: string): CarrierTransport & { close(
           sockets.add(socket);
           let closedByServer = false;
           const read = frameReader(
-            (text) => relay.socket.send(text),
+            // A frame still on the wire when the caller hung up is dropped, as a carrier would.
+            (text) => {
+              if (relay.socket.isOpen()) relay.socket.send(text);
+            },
             (code) => {
               closedByServer = true;
               relay.socket.close(code);

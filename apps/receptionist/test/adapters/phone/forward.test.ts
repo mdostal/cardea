@@ -1,7 +1,7 @@
 // S1.95: a fit caller is forwarded. The dial goes to the number resolved from the operator's
 // settings, the operator's leg asks for a key, and the accept key gives `forwarded`, cold, reached.
 import { describe, expect, it } from 'vitest';
-import { PhoneChannelError, WHISPER_LINE } from '../../../src/adapters/channel/phone-twilio/handlers.js';
+import { PhoneChannelError } from '../../../src/adapters/channel/phone-twilio/handlers.js';
 import { scriptedLlm } from '../../../src/channels/scripted.js';
 import { FICTIONAL_E164 } from '../../screening/fixtures.js';
 import { findAll, TEST_PUBLIC_URL, TEST_ROUTE_ID } from '../../support/fake-carrier.js';
@@ -36,10 +36,11 @@ describe('phone channel forward (S1.95)', () => {
     expect(dial?.number.text).toBe(FICTIONAL_E164);
     expect(dial?.node.attrs).toMatchObject({
       answerOnBridge: 'true',
-      callerId: FAKE_NUMBER,
       action: `${TEST_PUBLIC_URL}/hooks/${TEST_ROUTE_ID}/dial-result`,
       method: 'POST',
     });
+    // The operator's phone shows the caller's own number (s11-one-phone).
+    expect(dial?.node.attrs.callerId).toBeUndefined();
     expect(dial?.number.attrs.url).toBe(`${TEST_PUBLIC_URL}/hooks/${TEST_ROUTE_ID}/whisper?call=${call.callSid}`);
     // Nothing is recorded while the operator's phone rings.
     expect(rig.outcomes).toEqual([]);
@@ -48,7 +49,7 @@ describe('phone channel forward (S1.95)', () => {
     const operator = await call.operator({ kind: 'accept' });
     const gather = operator.whisper?.twiml ? findAll(operator.whisper.twiml, 'Gather')[0] : undefined;
     expect(gather?.attrs).toMatchObject({ numDigits: '1', input: 'dtmf' });
-    expect(gather && findAll(gather, 'Say')[0]?.text).toBe(WHISPER_LINE);
+    expect(gather && findAll(gather, 'Say')[0]?.text).toMatch(/^A call from .+; press 1 to take it\.$/);
     expect(operator.whisper?.twiml?.children.map((c) => c.name)).toEqual(['Gather', 'Hangup']);
     expect(operator.pressed?.twiml?.children).toEqual([]);
     expect(operator.bridged).toBe(true);

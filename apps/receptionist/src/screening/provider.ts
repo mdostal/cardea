@@ -3,12 +3,13 @@
 // config; facts, turns and memory are not parameters, so caller content
 // cannot reach the rules or change their hash (catalogue case 4).
 import { createRulesProvider, type RulesProvider, rulesHash, type TrustedRules } from '@cardea/conversation';
-import type { ScreeningConfig } from '../contracts/index.js';
+import { chattinessOf, type ScreeningConfig } from '../contracts/index.js';
 import {
   ACCOUNT_RULES_SUFFIX,
   ANSWERING_RULES_VERSION,
   type AnsweringRules,
   BOOKING_RULES_SUFFIX,
+  CHATTINESS_RULES_SUFFIX,
   fixedRulesText,
   MEETING_RULES_SUFFIX,
   MEETING_STANCE_RULES_SUFFIX,
@@ -25,15 +26,20 @@ export interface ScreeningRulesProvider extends RulesProvider {
   readonly version: string;
 }
 
-/** Builds the rules once, from the config as it is now. */
+/**
+ * Builds the rules once, from the config as it is now. The chattiness comes from the config (the receptionist's
+ * setting, else its character's) and adds its suffix to the version, so it is part of the rules hash.
+ */
 function provide(
   config: ScreeningConfig,
-  version: string,
+  base: string,
   answering?: AnsweringRules,
   place?: ScreeningPlace,
 ): ScreeningRulesProvider {
+  const chattiness = chattinessOf(config);
+  const version = `${base}${CHATTINESS_RULES_SUFFIX[chattiness]}`;
   const provider = createRulesProvider({
-    shipped: fixedRulesText(config.forwardTargets.length > 0, version, answering, place),
+    shipped: fixedRulesText(config.forwardTargets.length > 0, version, answering, place, chattiness),
     operator: [operatorBlockText(config)],
   });
   const rules: TrustedRules = provider.rules();

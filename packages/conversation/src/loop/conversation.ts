@@ -115,6 +115,13 @@ export interface ConversationConfig {
     optionId: string,
     state: Readonly<ConversationState>,
   ) => Promise<{ say: string; end?: boolean }> | { say: string; end?: boolean };
+  /**
+   * Handles a valid `send_link` action: the application sends the other party a link (for example to
+   * book a time themselves) and returns the fixed line to speak. The conversation always goes on.
+   * Without this hook a `send_link` is dropped and the model's line is replaced, so nobody is told a
+   * link is on its way.
+   */
+  onSendLink?: (state: Readonly<ConversationState>) => Promise<{ say: string }> | { say: string };
   gate?: ActionGate;
   /**
    * The keys a fact may have, for example the ids of the application's questions. The model is asked
@@ -585,6 +592,9 @@ export async function createConversation(
           invalidSelect = true;
           action = null;
         }
+      } else if (decision.action.type === 'send_link' && !cfg.onSendLink) {
+        invalidSelect = true;
+        action = null;
       } else {
         action = validate(decision.action);
       }
@@ -636,6 +646,20 @@ export async function createConversation(
         text = lines.handoff;
         action = TAKE_MESSAGE;
       }
+    } else if (action?.type === 'send_link' && cfg.onSendLink) {
+      try {
+        const sent = await abortable(Promise.resolve(cfg.onSendLink(state())), signal);
+        if (sent === ABORTED || signal.aborted) return;
+        text = sent.say;
+        action = null;
+      } catch {
+        text = lines.handoff;
+        action = TAKE_MESSAGE;
+      }
+    } else if (decision.action?.type === 'send_link' && action?.type === 'take_message') {
+      // The gate turned the link down: never in the model's words, which would promise one.
+      text = lines.invalidSelection ?? lines.refusal;
+      action = null;
     }
 
     // A forward that was turned down is never announced in the model's words: it would promise a connection.

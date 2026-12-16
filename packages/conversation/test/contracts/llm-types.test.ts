@@ -85,7 +85,7 @@ describe('the model port', () => {
     const withholding: ActionGate = () => null;
     expect(withholding({ type: 'end', reason: 'completed' }, {} as Parameters<ActionGate>[1])).toBeNull();
     expect(clock.now()).toBe(0);
-    expectTypeOf<DecisionAction['type']>().toEqualTypeOf<'forward' | 'select' | 'take_message' | 'end'>();
+    expectTypeOf<DecisionAction['type']>().toEqualTypeOf<'forward' | 'select' | 'send_link' | 'take_message' | 'end'>();
     expectTypeOf<keyof Extract<DecisionAction, { type: 'forward' }>>().toEqualTypeOf<'type' | 'targetId'>();
   });
 });

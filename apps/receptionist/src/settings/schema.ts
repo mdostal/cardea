@@ -9,6 +9,8 @@ import { z } from 'zod';
 import { ACCOUNTS_BLOCK, AccountRulesSchema } from '../answers/account-rules.js';
 import { ANSWERS_BLOCK, AnswerRulesSchema } from '../answers/rules.js';
 import {
+  CHATTINESS,
+  type Chattiness,
   SELLERS_DEFAULT_SIGNS,
   SELLERS_KEEP_LIMIT,
   SELLERS_SIGN_MAX,
@@ -24,6 +26,8 @@ import {
 } from '../speech/pronunciation.js';
 
 export {
+  CHATTINESS,
+  type Chattiness,
   PRONUNCIATION_SPOKEN_MAX,
   PRONUNCIATION_TERM_MAX,
   PRONUNCIATIONS_MAX,
@@ -416,6 +420,10 @@ const meetings = z.strictObject({
 export const BOOKING_MODES = ['off', 'hold', 'book'] as const;
 export type BookingMode = (typeof BOOKING_MODES)[number];
 
+/** What `booking.create` does with a meeting the operator sets up (PANT-2718): hold (default) or book. */
+export const BOOKING_CREATE_MODES = ['hold', 'book'] as const;
+export type BookingCreateMode = (typeof BOOKING_CREATE_MODES)[number];
+
 export const BOOKING_DAYS_AHEAD_DEFAULT = 14;
 export const BOOKING_DAYS_AHEAD_MAX = 90;
 export const BOOKING_DAILY_LIMIT_DEFAULT = 10;
@@ -445,6 +453,8 @@ const booking = z.strictObject({
     .max(BOOKING_NOTICE_HOURS_MAX)
     .optional(),
   time_zone: z.string().min(1).max(80).optional(),
+  meet_link: flag('booking.meet_link').optional(),
+  create_mode: z.enum(BOOKING_CREATE_MODES, { error: () => 'booking.create_mode must be hold or book' }).optional(),
 });
 
 const sellers = z.strictObject({
@@ -545,6 +555,11 @@ export const settingsDocument = z.strictObject({
   replies: replies.optional(),
   sellers: sellers.optional(),
   speech: speech.optional(),
+  /**
+   * How much the receptionist chats (PANT-2720): `brief`, `normal` or `chatty`. Absent: the character's, else
+   * `normal`. A protected key, since it changes the fixed rules text (D41).
+   */
+  chattiness: z.enum(CHATTINESS, { error: () => 'chattiness must be brief, normal or chatty' }).optional(),
 });
 
 export type SettingsDocument = z.infer<typeof settingsDocument>;
@@ -579,6 +594,12 @@ export function repliesExpireDaysOf(document: Pick<SettingsDocument, 'replies'>)
   return document.replies?.expire_days ?? REPLIES_EXPIRE_DAYS.default;
 }
 /** Whether the receptionist may speak of an earlier conversation before the caller does. Off until it is set. */
+/** The receptionist's own `chattiness`, or undefined when it sets none (the character's or `normal` applies). */
+export function chattinessSettingOf(document: object): Chattiness | undefined {
+  const value = (document as { chattiness?: unknown }).chattiness;
+  return (CHATTINESS as readonly unknown[]).includes(value) ? (value as Chattiness) : undefined;
+}
+
 export function mentionFirstOf(document: object): boolean {
   return (document as { memory?: { mention_first?: unknown } }).memory?.mention_first === true;
 }
@@ -704,6 +725,10 @@ export interface BookingSettings {
   daily_limit: number;
   notice_hours: number;
   time_zone: string;
+  /** Add a video meeting link (Google Meet) unless a request says otherwise. */
+  meet_link: boolean;
+  /** `booking.create`: hold the meeting for approval, or book it straight away. */
+  create_mode: BookingCreateMode;
 }
 
 /** The booking settings of a document, each stored value or its default (`mode: 'hold'`). */
@@ -716,6 +741,8 @@ export function bookingOf(document: { booking?: z.infer<typeof booking> }): Book
     daily_limit: stored.daily_limit ?? BOOKING_DAILY_LIMIT_DEFAULT,
     notice_hours: stored.notice_hours ?? BOOKING_NOTICE_HOURS_DEFAULT,
     time_zone: stored.time_zone ?? 'UTC',
+    meet_link: stored.meet_link ?? true,
+    create_mode: stored.create_mode ?? 'hold',
   };
 }
 

@@ -11,7 +11,7 @@ cardea init
 cardea doctor
 ```
 
-Choose a model, say who is put through to you, and answer yes to "Answer a phone number?": the receptionist joins meetings from that number. Leave the calendar at `none`; the next step adds it. [first-receptionist.md](first-receptionist.md#2-run-the-wizard) goes through every question. `doctor` names the command that fixes whatever is missing.
+Set up the phone provider and answer yes to “Answer a phone number?” so the receptionist can dial into meetings. Choose a model under **Where it runs**. Skip integrations for now. You’ll add the calendar in the next step. Choose who gets put through to you during screening. [first-receptionist.md](first-receptionist.md#2-run-the-wizard) goes through every question. `doctor` names the command that fixes whatever is missing.
 
 ## 2. Give it a calendar to read
 

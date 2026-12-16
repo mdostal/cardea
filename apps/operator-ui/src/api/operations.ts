@@ -133,6 +133,8 @@ export interface WizardFieldView {
 }
 
 export interface WizardStepView {
+  choiceIndex?: number;
+  skipField?: string;
   id: string;
   title: string;
   help?: string;
@@ -145,7 +147,7 @@ export type WizardAnswers = Record<string, string | boolean>;
 /** `wizard.next`: the next step of the one wizard plan for the answers so far (ui-wizard-settings). */
 export interface WizardNext {
   next: WizardStepView | null;
-  steps: { id: string; title: string }[];
+  steps: { id: string; title: string; skipField?: string }[];
   unavailable: string[];
   progress: { index: number; total: number };
   problems: { field: string | null; message: string }[];
@@ -253,7 +255,8 @@ export interface MeetingActed {
 }
 
 /** The states a booking request or Cardea-made booking is stored in. */
-export type BookingState = 'requested' | 'booking' | 'booked' | 'refused' | 'cancelled' | 'failed';
+export type BookingState =
+  'requested' | 'booking' | 'booked' | 'refused' | 'cancelled' | 'failed' | 'link_sent' | 'link_failed';
 
 /**
  * One booking as `booking.list` returns it. `attendee_name`, `attendee_email` and `note` are marked
@@ -266,12 +269,30 @@ export interface BookingRow {
   slot_end: string | null;
   state: BookingState;
   provider_booking_id: string | null;
+  /** The one-use booking link sent to the caller; set on `link_sent` and `link_failed` rows. */
+  link_url?: string | null;
+  link_expires_at?: string | null;
   attendee_time_zone: string;
   created_at: string;
   updated_at: string;
   attendee_name?: string;
   attendee_email?: string | null;
   note?: string | null;
+  /** Marked: arrives in `untrusted` (`bookings[<i>].title`). */
+  title?: string | null;
+  /** One entry per guest; each `name` and `email` arrives in `untrusted` (`bookings[<i>].guests[<j>].name`). */
+  guests?: Array<{ name?: string; email?: string }>;
+  meeting_link?: boolean | null;
+  meeting_url?: string | null;
+  origin?: 'caller' | 'operator';
+  /** Whether the calendar sends invites to the attendees when this is booked. */
+  invites_go_out?: boolean;
+}
+
+/** One attendee of a meeting the operator creates with `booking.create`. */
+export interface NewMeetingAttendee {
+  name: string;
+  email: string;
 }
 
 export type CardKind = 'identity' | 'contact' | 'preference' | 'project' | 'date' | 'promise' | 'other';
@@ -496,6 +517,23 @@ export interface Operations {
   'booking.approve': { input: { slug: string; id: string; email?: string }; output: { booking: BookingRow } };
   'booking.refuse': { input: { slug: string; id: string }; output: { booking: BookingRow } };
   'booking.cancel': { input: { slug: string; id: string }; output: { booking: BookingRow } };
+  'booking.create': {
+    input: {
+      slug: string;
+      title: string;
+      start: string;
+      end?: string;
+      event_type?: string;
+      attendees: NewMeetingAttendee[];
+      note?: string;
+      meeting_link?: boolean;
+    };
+    output: { booking: BookingRow };
+  };
+  'booking.reschedule': {
+    input: { slug: string; id: string; start: string; end?: string };
+    output: { booking: BookingRow; link: string | null; notice: string | null };
+  };
   'linkedin.paste': {
     input: { slug: string; profile: string; name: string; text: string };
     output: { reply: HeldReplyRow };
