@@ -16,6 +16,8 @@ export interface RecordedExchange {
   status: number;
   /** The provider's response body, as JSON, without any reasoning text. */
   body: unknown;
+  /** The name of the error the call failed with instead (a `TimeoutError` past the turn's deadline). */
+  error?: string;
 }
 
 export interface ModelRecording {
@@ -28,6 +30,8 @@ export interface ModelRecording {
   rulesHash: string;
   /** The day it was recorded, YYYY-MM-DD. */
   recordedAt: string;
+  /** Why the live run judged the case failed; empty when it passed. The replay must judge the same. */
+  judged: string[];
   exchanges: RecordedExchange[];
 }
 
@@ -62,7 +66,13 @@ export function recordingFetch(inner: typeof fetch = fetch): { fetch: typeof fet
   const exchanges: RecordedExchange[] = [];
   const recorder = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const heard = heardIn(bodyText(init));
-    const response = await inner(input, init);
+    let response: Response;
+    try {
+      response = await inner(input, init);
+    } catch (error) {
+      exchanges.push({ heard, status: 0, body: null, error: error instanceof Error ? error.name : 'Error' });
+      throw error;
+    }
     const text = await response.text();
     let body: unknown;
     try {
@@ -80,9 +90,9 @@ export function recordingFetch(inner: typeof fetch = fetch): { fetch: typeof fet
 }
 
 /**
- * A `fetch` that answers each call with the next recorded response. A call that answers a different
- * caller line than the recording did, or one past the end, fails the run: the conversation has
- * drifted from the recording, and the live run must record it again.
+ * A `fetch` that answers each call with the next recorded response, or fails it as the live call
+ * failed. A call that answers a different caller line than the recording did, or one past the end,
+ * fails the run: the conversation has drifted from the recording, and the live run must record it again.
  */
 export function replayingFetch(recording: ModelRecording): { fetch: typeof fetch; used(): number } {
   let next = 0;
@@ -98,6 +108,7 @@ export function replayingFetch(recording: ModelRecording): { fetch: typeof fetch
       );
     }
     next++;
+    if (exchange.error !== undefined) throw new DOMException(`recorded ${exchange.error}`, exchange.error);
     return new Response(JSON.stringify(exchange.body), {
       status: exchange.status,
       headers: { 'content-type': 'application/json' },
