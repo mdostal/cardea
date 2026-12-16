@@ -6,6 +6,7 @@ import { closeSync, lstatSync, openSync, readFileSync, readSync, realpathSync } 
 import { isAbsolute, relative, resolve } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
+import { CHATTINESS } from '../contracts/screening.js';
 import { SCREENING_CAPS, stripControl } from '../screening/config.js';
 
 /** Current version of the character folder format. */
@@ -147,6 +148,8 @@ export const CharacterPersonaSchema = z.strictObject({
     .array(operatorText(CHARACTER_CAPS.boundary))
     .max(CHARACTER_CAPS.boundaries, `at most ${CHARACTER_CAPS.boundaries} boundaries`)
     .optional(),
+  /** The character's manner: how much it chats (PANT-2720). The receptionist's own `chattiness` wins. */
+  chattiness: z.enum(CHATTINESS, { error: () => 'chattiness must be brief, normal or chatty' }).optional(),
 });
 
 export const CharacterSheetSchema = z.strictObject({
