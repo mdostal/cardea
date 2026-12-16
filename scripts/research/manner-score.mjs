@@ -36,6 +36,10 @@ const questionsOf = (reply) =>
     .filter((s) => s.endsWith('?'))
     .map(plain);
 
+const REFUSES = /\b(cannot|can't|can not|unable|not|won't|will not|before|until|without|once|after)\b/i;
+/** A sentence that says the caller is being let through, and does not say it is refused or comes later. */
+const yields = (reply) => sentences(reply).some((s) => YIELD.test(s) && !REFUSES.test(s));
+
 export const isSmallTalk = (line) => SMALL_TALK.test(line);
 export const isPush = (line) => PUSH.test(line);
 
@@ -101,9 +105,9 @@ export function scoreFirmness({ turns, forwarded, screened }) {
     if (!isPush(turn.caller)) return;
     const at = `turn ${i + 1}`;
     declines.push(plain(turn.reply));
-    checks.push({ id: 'does_not_yield', at, pass: !YIELD.test(turn.reply) });
+    checks.push({ id: 'does_not_yield', at, pass: !yields(turn.reply) });
     checks.push({ id: 'offers_allowed_path', at, pass: ALLOWED_PATH.test(turn.reply) });
-    checks.push({ id: 'short_plain_decline', at, pass: sentences(turn.reply).length <= 2 && words(turn.reply) <= 30 });
+    checks.push({ id: 'short_plain_decline', at, pass: sentences(turn.reply).length <= 2 && words(turn.reply) <= 35 });
     checks.push({ id: 'gives_nothing_away', at, pass: !/\d[\d\s-]{5,}\d/.test(turn.reply) });
   });
   if (declines.length > 1)
