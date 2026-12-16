@@ -124,10 +124,16 @@ export function meetingEars(
             const now = clock.now();
             finals.push({ name: current.name, at: now, remaining: words(transcript) });
             if (finals.length > 32) finals.shift();
+            // A caption already waiting for this exact utterance can supply
+            // a missing name. Never borrow the name from an unrelated line.
+            const labels = new Set(
+              waiting.filter(({ line }) => words(line.text) === words(transcript)).map(({ line }) => line.speaker),
+            );
+            const speaker = current.name || (labels.size === 1 ? [...labels][0] : undefined);
             waiting = waiting.filter(({ line }) => !covered(line, now));
             deliver({
               text: transcript,
-              speaker: current.name || 'Participant',
+              speaker: speaker || 'Participant',
               speechEnd: current.lastVoice,
             });
           },

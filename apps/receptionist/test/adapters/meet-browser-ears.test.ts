@@ -109,3 +109,19 @@ it('opens only for voice, feeds endpoint silence and retires idle streams even o
   expect(heard).not.toHaveBeenCalled();
   ears.close();
 });
+
+it('uses a matching queued caption for an unmapped voice without guessing the next speaker', () => {
+  const heard = vi.fn();
+  const ears = meetingEars(meetingClock(), heard, vi.fn(), vi.fn(), vi.fn());
+  let finish!: (text: string) => void;
+  ears.start((final) => {
+    finish = final;
+    return { push: vi.fn(), close: vi.fn() };
+  });
+  ears.frame({ id: 1, at: 100, audio: Buffer.from(new Int16Array(512).fill(1200).buffer).toString('base64') });
+  ears.captions([{ speaker: 'Guest A', text: 'Please wait.' }]);
+  finish('Please wait');
+  finish('Something else');
+  expect(heard.mock.calls.map(([line]) => line.speaker)).toEqual(['Guest A', 'Participant']);
+  ears.close();
+});

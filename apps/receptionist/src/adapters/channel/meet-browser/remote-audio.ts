@@ -78,12 +78,16 @@ export function installReceivers() {
         streams.some((s) => s.id === el.getAttribute('data-stream-id') || s.id === el.srcObject?.id) ||
         el.srcObject?.getAudioTracks?.().includes(track),
     );
-    const tile = matches.map((el) => el.closest('[data-participant-id], [data-speaker-name]')).find(Boolean);
-    const active = tile ? [] : Array.from(document.querySelectorAll('[data-participant-id][data-is-speaking="true"]'));
-    const owner = tile ?? (active.length === 1 ? active[0] : undefined);
+    // A stream can be shared. Never assign the loudest attendee to every
+    // receiver, or choose the first of multiple possible owners.
+    const tiles = new Set(
+      matches.map((el) => el.closest('[data-participant-id], [data-speaker-name]')).filter(Boolean),
+    );
+    if (tiles.size !== 1) return;
+    const [owner] = tiles;
     return (
       owner?.getAttribute('data-speaker-name') ||
-      owner?.querySelector('[data-self-name], [data-speaker-name], .zWGUib')?.textContent
+      owner?.querySelector('[data-self-name], [data-speaker-name]')?.textContent
     )
       ?.trim()
       .slice(0, 120);
