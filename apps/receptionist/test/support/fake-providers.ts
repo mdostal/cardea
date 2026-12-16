@@ -37,9 +37,9 @@ import { operations } from '../../src/operations/index.js';
 import type { OperationServices } from '../../src/operations/types.js';
 import { phoneStartHook } from '../../src/phone/start-hook.js';
 import { TEST_AUTH_TOKEN, TEST_PUBLIC_URL } from './fake-carrier.js';
-import { freePort } from './free-port.js';
 import { fakeProvider } from './fake-tunnel-seams.js';
 import { createFakeTwilioHttp, type FakeTwilioHttp, type FakeTwilioOptions, SENTINEL_SID } from './fake-twilio-http.js';
+import { freePort } from './free-port.js';
 
 /** The model key sentinel; it must appear in the secrets file and nowhere else. */
 export const MODEL_KEY = 'SENTINEL-MODEL-KEY-0000000000000000';
