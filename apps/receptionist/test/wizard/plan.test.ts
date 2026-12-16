@@ -82,7 +82,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     expect(walk(storage)).toBe('adapters.memory');
     const memory = { ...storage, 'adapters.memory': 'memory.builtin' };
     expect(walk(memory)).toBe('screening');
-    const screened = { ...memory, 'screening.fit_criteria': '', 'screening.greeting': '' };
+    const screened = { ...memory, 'screening.fit_criteria': '', 'screening.greeting': '', 'screening.chattiness': 'normal' };
     expect(walk(screened)).toBe('forward_target');
     const forwarded = { ...screened, 'forward.number': '', 'forward.label': 'the owner' };
     expect(walk(forwarded)).toBe('recording');

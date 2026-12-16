@@ -29,6 +29,8 @@ llm.openai-compatible.model: llama3.2
 # --- Screening: who is put through (separate several with ";"), and the greeting ---
 screening.fit_criteria: "A client with an active project; someone asking for a quote"
 screening.greeting: ""
+# How much small talk it makes: brief, normal or chatty. It never changes what a caller is allowed.
+screening.chattiness: normal
 
 # --- Where a fit caller is put through. Leave the number empty to take messages only. ---
 forward.number: "+12025550123"

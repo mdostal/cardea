@@ -229,6 +229,8 @@ export interface SeedChoices {
    * own `version`. The audit row names the block and holds none of it.
    */
   rules?: Readonly<Record<string, Record<string, unknown>>>;
+  /** The manner chosen in setup when it is not `normal` (D80). */
+  chattiness?: Chattiness;
   /** Who chose, for the audit rows of these values. */
   by?: { actor: AuditActor; surface?: AuditSurface; osUser?: string; confirmedVia?: ConfirmedVia };
 }
@@ -293,6 +295,10 @@ function withChoices(
     if (!RULE_BLOCK_NAME.test(name) || name === 'version' || name === 'may_respond') continue;
     document = { ...document, response_rules: { ...document.response_rules, [name]: block } };
     rows.push({ kind: SETTINGS_CHANGED, ...by, key: `response_rules.${name}` });
+  }
+  if (choices.chattiness !== undefined) {
+    document = { ...document, chattiness: choices.chattiness };
+    rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'chattiness', from: 'not_chosen', to: choices.chattiness });
   }
   return { document, rows };
 }

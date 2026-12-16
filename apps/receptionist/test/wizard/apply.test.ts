@@ -314,6 +314,7 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
         'numbers.alpha.plan': 'national',
         'screening.fit_criteria': '',
         'screening.greeting': '',
+        'screening.chattiness': 'normal',
         'forward.number': '',
         'forward.label': 'the owner',
         'reach.browser_voice': false,

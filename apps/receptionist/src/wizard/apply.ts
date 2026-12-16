@@ -101,7 +101,7 @@ import {
 import { NUMBER_CHOICE_FIELD, type PhoneIntent, phoneIntentFrom } from './steps/phone.js';
 import { LOCAL_VOICE_RULE, LOCAL_VOICE_RULE_VERSION } from './steps/reach.js';
 import { type RecordingChoice, recordingFromAnswers } from './steps/recording.js';
-import { screeningBlock } from './steps/screening.js';
+import { chattinessFrom, screeningBlock } from './steps/screening.js';
 import { type StorageWizardChoice, storageFromAnswers } from './steps/storage.js';
 
 /** The places apply can fail after the create path's own: tests inject a fault or a kill at one. */
@@ -412,6 +412,7 @@ export function planSetup(
     );
   }
   const storage = storageFromAnswers(answers);
+  const chattiness = chattinessFrom(answers);
   return {
     ok: true,
     receptionist: {
@@ -419,7 +420,13 @@ export function planSetup(
       brand: brand.data,
       blurb: blurb.data,
       type: type as TypeId,
-      choices: { ...(recording ? { recording } : {}), adapters, ...(invitations ? { invitations } : {}), rules },
+      choices: {
+        ...(recording ? { recording } : {}),
+        adapters,
+        ...(invitations ? { invitations } : {}),
+        rules,
+        ...(chattiness ? { chattiness } : {}),
+      },
     },
     secrets,
     storage,

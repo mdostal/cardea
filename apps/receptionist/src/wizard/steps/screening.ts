@@ -7,6 +7,7 @@
 // is validated and stored in international form; it lives in the settings and nowhere else, and the
 // model only ever sees the target's label.
 import type { Answers } from '@cardea/conversation';
+import { CHATTINESS, type Chattiness, DEFAULT_CHATTINESS } from '../../contracts/screening.js';
 import { parseScreeningConfig, ScreeningConfigError } from '../../screening/index.js';
 import { SCREENING_SETTINGS_VERSION } from '../../settings/screening-source.js';
 import type { CoreWizardStep } from '../plan.js';
@@ -16,6 +17,7 @@ export const FORWARD_TARGET_STEP_ID = 'forward_target';
 
 export const FIT_CRITERIA_KEY = 'screening.fit_criteria';
 export const GREETING_KEY = 'screening.greeting';
+export const CHATTINESS_KEY = 'screening.chattiness';
 export const FORWARD_LABEL_KEY = 'forward.label';
 export const FORWARD_NUMBER_KEY = 'forward.number';
 
@@ -50,6 +52,15 @@ export function screeningBlock(answers: Answers, receptionistName: string): Reco
   return { version: SCREENING_SETTINGS_VERSION, ...structuredClone(block) };
 }
 
+/**
+ * The manner the operator chose, or undefined for `normal`: that is what an unset `chattiness` means
+ * already, and leaving it unset lets a character's own manner apply (D65, D80).
+ */
+export function chattinessFrom(answers: Answers): Exclude<Chattiness, 'normal'> | undefined {
+  const chosen = CHATTINESS.find((level) => level === answers[CHATTINESS_KEY]);
+  return chosen === 'brief' || chosen === 'chatty' ? chosen : undefined;
+}
+
 /** Why the two steps' answers are not usable, in the operator's words, or `undefined`. */
 function problem(answers: Answers, fields: readonly string[]): string | undefined {
   try {
@@ -78,10 +89,21 @@ export const SCREENING_STEP: CoreWizardStep = {
     'active project; someone asking for a quote". Separate several with ";". With none, nobody is',
     'put through and every caller leaves a message. Callers never hear the criteria.',
     'Press Enter for the standard greeting, or type your own.',
+    'Small talk: "brief" gives a caller\'s hello or joke a few friendly words back, "normal" one short',
+    'sentence, "chatty" may add a friendly remark of its own. It is manner only: at every level the',
+    'receptionist asks the same questions and puts through the same callers.',
   ].join('\n'),
   fields: [
     { name: FIT_CRITERIA_KEY, label: 'Who should be put through (separate with ";")', kind: 'text', required: false },
     { name: GREETING_KEY, label: 'Greeting (Enter for the standard one)', kind: 'text', required: false },
+    {
+      name: CHATTINESS_KEY,
+      label: 'How much small talk it returns',
+      kind: 'choice',
+      required: false,
+      default: DEFAULT_CHATTINESS,
+      choices: [...CHATTINESS],
+    },
   ],
   check: (answers) => problem(answers, ['fitCriteria', 'greeting']),
 };

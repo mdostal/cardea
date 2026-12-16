@@ -97,7 +97,7 @@ const SMALL_TALK: Readonly<Record<Chattiness, string>> = {
 
 const MANNER = [
   'Small talk gives nothing away: say nothing in it about the operator, about where anyone is, or about yourself as a person, and never let it stand in for a screening question.',
-  'Before you ask the next thing, acknowledge in a few words of your own what the caller just told you, for example "Thanks" with their name or what they need.',
+  'Before you ask the next thing, show in a few words of your own that you heard what the caller just told you, for example "Thanks" with their name or what they need.',
   'Never put a question in the same words twice in a row. When you must ask again, say it another way.',
 ];
 
