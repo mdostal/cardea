@@ -1,0 +1,255 @@
+// PANT-2778: the built `cardea` binary, run as an operator runs it, against the test provider pack.
+// A fresh test home is set up with `cardea init --answers` and served with `cardea start` in its own
+// process; CARDEA_TEST_PACK points its carrier, tunnel and provider hosts at loopback fakes. A scripted
+// fake-carrier call is answered by the stub model server, and the caller is forwarded. The same switch
+// on a home without the test marker is refused before anything is written.
+import { type ChildProcess, execFile, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it } from 'vitest';
+import { TEST_HOME_MARKER, TEST_PACK_ENV } from '../../src/testing/pack.js';
+import { fixtureDecisions } from '../adapters/phone/helpers.js';
+import { FakeCarrier, TEST_AUTH_TOKEN, TEST_PUBLIC_URL } from '../support/fake-carrier.js';
+import { loopbackTransport, waitFor } from '../support/fake-carrier-net.js';
+import { SENTINEL_SID } from '../support/fake-twilio-http.js';
+import { freePort } from '../support/free-port.js';
+import { fakeCarrierServer, type LoopbackServer, recordingServer, stubModelServer } from '../support/pack-servers.js';
+
+const repoRoot = resolve(fileURLToPath(new URL('../../../..', import.meta.url)));
+const cliEntry = join(repoRoot, 'apps/receptionist/dist/cli/main.js');
+const SLUG = 'studio';
+const FORWARD_NUMBER = '+442079460123';
+
+const cleanups: Array<() => Promise<void> | void> = [];
+afterEach(async () => {
+  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+});
+
+function scratchDir(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+function track<T extends LoopbackServer>(server: T): T {
+  cleanups.push(() => server.close());
+  return server;
+}
+
+interface Run {
+  code: number;
+  out: string;
+  err: string;
+}
+
+/** Runs the built binary to completion; never blocks this process, which serves the fakes it calls. */
+function runCli(args: string[], env: NodeJS.ProcessEnv): Promise<Run> {
+  return new Promise((done) => {
+    execFile(
+      process.execPath,
+      [cliEntry, ...args],
+      { cwd: repoRoot, env: { ...process.env, CARDEA_TEST: '1', ...env }, encoding: 'utf8', timeout: 60_000 },
+      (error, out, err) => done({ code: error ? Number(error.code ?? 1) : 0, out, err }),
+    );
+  });
+}
+
+/** Starts `cardea start` in its own process; the cleanup stops exactly that process and waits for it. */
+function spawnStart(env: NodeJS.ProcessEnv): { child: ChildProcess; output: () => string } {
+  const child = spawn(process.execPath, [cliEntry, 'start'], {
+    cwd: repoRoot,
+    env: { ...process.env, CARDEA_TEST: '1', ...env },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const chunks: string[] = [];
+  child.stdout?.on('data', (c) => chunks.push(String(c)));
+  child.stderr?.on('data', (c) => chunks.push(String(c)));
+  cleanups.push(async () => {
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    const exited = new Promise<void>((done) => child.once('exit', () => done()));
+    child.kill('SIGTERM');
+    const timer = setTimeout(() => child.kill('SIGKILL'), 10_000);
+    await exited;
+    clearTimeout(timer);
+  });
+  return { child, output: () => chunks.join('') };
+}
+
+function answersFile(dir: string, modelUrl: string): string {
+  const secret = (name: string, value: string) => {
+    const file = join(dir, name);
+    writeFileSync(file, `${value}\n`, { mode: 0o600 });
+    return file;
+  };
+  const answers: Record<string, string | boolean> = {
+    slug: SLUG,
+    brand: 'Example Studio',
+    blurb: 'Design consulting.',
+    'adapters.llm': 'llm.openai-compatible',
+    'llm.openai-compatible.baseUrl': `${modelUrl}/v1`,
+    'llm.openai-compatible.model': 'llama3.2',
+    'screening.fit_criteria': 'Has a project starting within three months',
+    'forward.number': FORWARD_NUMBER,
+    'forward.label': 'Studio desk',
+    'recording.audio_default': true,
+    'reach.browser_voice': false,
+    'reach.phone': true,
+    'numbers.twilio.ACCOUNT_SID_FILE': secret('carrier.sid', SENTINEL_SID),
+    'numbers.twilio.AUTH_TOKEN_FILE': secret('carrier.token', TEST_AUTH_TOKEN),
+    'numbers.twilio.number_choice': 'search_and_buy',
+    'numbers.twilio.country': 'US',
+    'numbers.twilio.area_code': '415',
+    'channel.phone-twilio.same_account_as_number': true,
+    'phone.buy': 'first_match',
+    'public_address.provider': 'cloudflared',
+  };
+  const file = join(dir, 'answers.yaml');
+  const text = Object.entries(answers)
+    .map(([key, value]) => `${key}: ${typeof value === 'string' ? JSON.stringify(value) : value}`)
+    .join('\n');
+  writeFileSync(file, `${text}\n`, { mode: 0o600 });
+  return file;
+}
+
+/** The fixture's decisions, forwarding to the one target the wizard creates. */
+async function decisions(name: string) {
+  return (await fixtureDecisions(name)).map((decision) =>
+    decision.action?.type === 'forward' ? { ...decision, action: { ...decision.action, targetId: 'operator' } } : decision,
+  );
+}
+
+describe('the built cardea start on the test provider pack (PANT-2778)', () => {
+  it('answers a scripted fake-carrier call with the stub model and forwards the caller', async () => {
+    const carrierApi = track(await fakeCarrierServer());
+    const model = track(await stubModelServer());
+    const providers = track(await recordingServer());
+
+    const root = scratchDir('cardea-test-pack-');
+    const home = join(root, 'home');
+    mkdirSync(home, { mode: 0o700 });
+    writeFileSync(join(home, TEST_HOME_MARKER), '');
+    const files = join(root, 'operator-files');
+    mkdirSync(files, { mode: 0o700 });
+    const pack = join(root, 'pack.json');
+    writeFileSync(
+      pack,
+      JSON.stringify({
+        v: 1,
+        carrier: carrierApi.url,
+        publicUrl: TEST_PUBLIC_URL,
+        hosts: {
+          'api.openai.com': providers.url,
+          'api.cal.com': providers.url,
+          'api.calendly.com': providers.url,
+          'www.googleapis.com': providers.url,
+          'oauth2.googleapis.com': providers.url,
+        },
+      }),
+    );
+    const operatorPort = await freePort();
+    let publicPort = await freePort();
+    while (publicPort === operatorPort) publicPort = await freePort();
+    const env = {
+      CARDEA_HOME: home,
+      CARDEA_PORT: String(operatorPort),
+      CARDEA_PUBLIC_PORT: String(publicPort),
+      [TEST_PACK_ENV]: pack,
+    };
+
+    // Setup through the binary: the number is searched for and bought on the fake carrier.
+    const init = await runCli(['init', '--answers', answersFile(files, model.url)], env);
+    expect(init.err).toBe('');
+    expect(init.code).toBe(0);
+    expect(carrierApi.twilio.calls('incoming.create')).toHaveLength(1);
+
+    // `cardea start` in its own process: the fixed tunnel's address is bound to the bought number.
+    const started = spawnStart(env);
+    await waitFor(() => carrierApi.twilio.calls('incoming.update').length > 0 || started.child.exitCode !== null, 30_000);
+    expect(started.child.exitCode, started.output()).toBeNull();
+    const voiceUrl = String(carrierApi.twilio.calls('incoming.update').at(-1)?.data.VoiceUrl);
+    expect(voiceUrl.startsWith(`${TEST_PUBLIC_URL}/hooks/`)).toBe(true);
+    const routeId = voiceUrl.slice(`${TEST_PUBLIC_URL}/hooks/`.length, -'/voice'.length);
+
+    // The fake carrier calls the public listener of the spawned process.
+    const transport = loopbackTransport(`http://127.0.0.1:${publicPort}`);
+    cleanups.push(() => transport.close());
+    const carrier = new FakeCarrier({ transport, routeId });
+    expect(carrier.hookUrl('voice')).toBe(voiceUrl);
+    expect((await carrier.call({ send: { signature: null } })).answer.status).toBe(403);
+
+    model.script(await decisions('fit-forward.convo.yaml'));
+    const call = await carrier.call();
+    expect(call.answer.status).toBe(200);
+    const relay = await call.connect();
+    for (const line of [
+      'Hello, my name is Riley Sample.',
+      'I am calling from Example Publishing.',
+      'We have a book design project starting next month.',
+    ]) {
+      const before = relay.texts().length;
+      relay.say(line);
+      await waitFor(() => relay.texts().length > before, 20_000);
+    }
+    await waitFor(() => relay.handoff() !== undefined && !relay.isOpen(), 20_000);
+    expect(relay.handoff()).toEqual({ v: 1, kind: 'forward', targetId: 'operator' });
+    await call.sessionEnded();
+    expect(call.dial?.number.text).toBe(FORWARD_NUMBER);
+    const operator = await call.operator({ kind: 'accept' });
+    expect(operator.bridged).toBe(true);
+    await call.bridgedCallEnds();
+
+    // The answers came from the stub model server, asked over the wire with a JSON-schema response format,
+    // and the caller's words reached it.
+    expect(model.asked.length).toBeGreaterThan(0);
+    expect(model.asked.every((req) => req.model === 'llama3.2' && req.response_format?.type === 'json_schema')).toBe(
+      true,
+    );
+    expect(JSON.stringify(model.asked)).toContain('Example Publishing');
+
+    // `cardea calls list` on the same home, while the service runs, shows the forwarded call.
+    let outcomes: string[] = [];
+    for (let attempt = 0; attempt < 50 && outcomes.length === 0; attempt++) {
+      const listed = await runCli(['calls', 'list', SLUG, '--json'], env);
+      expect(listed.code, listed.err).toBe(0);
+      outcomes = (JSON.parse(listed.out).calls as { outcome: { kind: string } }[]).map((c) => c.outcome.kind);
+      if (outcomes.length === 0) await new Promise((done) => setTimeout(done, 100));
+    }
+    expect(outcomes).toEqual(['forwarded']);
+
+    // Nothing printed holds the carrier's credentials.
+    expect(started.output()).not.toContain(TEST_AUTH_TOKEN);
+    expect(started.output()).not.toContain(SENTINEL_SID);
+  }, 120_000);
+
+  it('refuses the switch on a home that is not a test home, and writes nothing', async () => {
+    const root = scratchDir('cardea-test-pack-refused-');
+    const pack = join(root, 'pack.json');
+    writeFileSync(pack, JSON.stringify({ v: 1, publicUrl: TEST_PUBLIC_URL }));
+    const home = join(root, 'home');
+    mkdirSync(home, { mode: 0o700 });
+    const env = { CARDEA_PORT: String(await freePort()), [TEST_PACK_ENV]: pack };
+
+    // An ordinary home: no marker.
+    for (const args of [['start'], ['init', '--slug', SLUG]]) {
+      const run = await runCli(args, { ...env, CARDEA_HOME: home });
+      expect(run.code).toBe(2);
+      expect(run.err).toContain('is not a test home');
+    }
+    expect(readdirSync(home)).toEqual([]);
+
+    // A marked home named with --home instead of CARDEA_HOME: the home must be unambiguous.
+    writeFileSync(join(home, TEST_HOME_MARKER), '');
+    const flagged = await runCli(['start', '--home', home], { ...env, CARDEA_HOME: '' });
+    expect(flagged.code).toBe(2);
+    expect(flagged.err).toContain('refused with --home');
+
+    // No home at all.
+    const none = await runCli(['start'], { ...env, CARDEA_HOME: '' });
+    expect(none.code).toBe(2);
+    expect(none.err).toContain('needs CARDEA_HOME');
+    expect(readdirSync(home)).toEqual([TEST_HOME_MARKER]);
+    expect(existsSync(join(home, 'cardea.sqlite'))).toBe(false);
+  }, 60_000);
+});
