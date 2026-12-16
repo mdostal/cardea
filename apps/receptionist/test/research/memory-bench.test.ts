@@ -50,7 +50,10 @@ const fake = {
       { changes: assistant === undefined ? [] : [{ ...line, value: assistant }] },
       { right: answer !== undefined && textOf(req, 'party').includes(answer) },
       { say: `I noted ${known.filter(Boolean).slice(0, 8).join(', ')}.`, action: null, facts: {} },
-    ].find((one) => req.schema.safeParse(one).success);
+    ]
+      // A turn on a receptionist with seller limits also says whether the caller is pitching.
+      .flatMap((one) => [one, { ...one, pitch: false }])
+      .find((one) => req.schema.safeParse(one).success);
     return { value, usage: { inputTokens: 100, outputTokens: 10 }, finishReason: 'stop', model: 'fake' };
   },
 };
