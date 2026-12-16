@@ -38,7 +38,7 @@ describe('PANT-2720 warm, never a pushover: the rules text', () => {
   it('says what the receptionist does: acknowledge, vary, small talk only back, hold the line, offer the allowed path', () => {
     const text = fixedRulesText(true);
     expect(text).toMatch(/like a friendly person at a front desk, not like a form/);
-    expect(text).toMatch(/acknowledge in a few words what the caller just said/);
+    expect(text).toMatch(/show in a few words that you heard what the caller just said/);
     expect(text).toMatch(/Never say the same sentence twice in a row/);
     expect(text).toMatch(/ask it in other words/);
     expect(text).toMatch(/Never start small talk yourself/);
