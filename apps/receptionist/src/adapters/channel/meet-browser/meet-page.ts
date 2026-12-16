@@ -100,6 +100,26 @@ export function installVoice(camera?: MeetCameraConfig) {
         };
         if (camera.background.startsWith('data:')) load('__bg__', camera.background);
         for (const [state, uri] of Object.entries(camera.states)) load(state, uri);
+        if (camera.layers) {
+          load('__layer_body__', camera.layers.body);
+          if (camera.layers.eyes) {
+            for (const [k, uri] of Object.entries(camera.layers.eyes)) load(`__layer_eyes_${k}__`, uri);
+          }
+          if (camera.layers.brows) {
+            for (const [k, uri] of Object.entries(camera.layers.brows)) load(`__layer_brows_${k}__`, uri);
+          }
+          if (camera.layers.mouth) {
+            for (const [k, uri] of Object.entries(camera.layers.mouth)) load(`__layer_mouth_${k}__`, uri);
+          }
+        }
+
+        const drawCentered = (img: PageImage, bounceY: number) => {
+          const maxH = 540;
+          const scale = Math.min(maxH / img.naturalHeight, 720 / img.naturalWidth);
+          const w = Math.round(img.naturalWidth * scale);
+          const h = Math.round(img.naturalHeight * scale);
+          ctx.drawImage(img, Math.round((canvas.width - w) / 2), Math.round((canvas.height - h) / 2) - bounceY, w, h);
+        };
 
         let tick = 0;
         const draw = () => {
@@ -132,47 +152,73 @@ export function installVoice(camera?: MeetCameraConfig) {
             ctx.stroke();
           }
 
-          const sprite = images.get(currentState) ?? images.get('idle');
-          if (sprite?.complete && sprite.naturalWidth > 0) {
-            const maxH = 540;
-            const scale = Math.min(maxH / sprite.naturalHeight, 720 / sprite.naturalWidth);
-            const w = Math.round(sprite.naturalWidth * scale);
-            const h = Math.round(sprite.naturalHeight * scale);
-            ctx.drawImage(
-              sprite,
-              Math.round((canvas.width - w) / 2),
-              Math.round((canvas.height - h) / 2) - bounce,
-              w,
-              h,
-            );
+          const bodyLayer = images.get('__layer_body__');
+          if (bodyLayer?.complete && bodyLayer.naturalWidth > 0) {
+            // Layered 2D compositing (D70): body -> brows -> eyes -> mouth (A-F, G, H, X).
+            drawCentered(bodyLayer, bounce);
+
+            const browKey =
+              currentState === 'pleased' || currentState === 'confused'
+                ? 'raised'
+                : currentState === 'sorry' || currentState === 'thinking'
+                  ? 'furrowed'
+                  : 'neutral';
+            const browImg = images.get(`__layer_brows_${browKey}__`) ?? images.get('__layer_brows_neutral__');
+            if (browImg?.complete && browImg.naturalWidth > 0) drawCentered(browImg, bounce);
+
+            const blinking = !current && tick % 60 >= 58;
+            const eyeKey = blinking
+              ? 'closed'
+              : currentState === 'confused' || currentState === 'pleased'
+                ? 'wide'
+                : 'open';
+            const eyeImg = images.get(`__layer_eyes_${eyeKey}__`) ?? images.get('__layer_eyes_open__');
+            if (eyeImg?.complete && eyeImg.naturalWidth > 0) drawCentered(eyeImg, bounce);
+
+            const speakingShapes = ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'A'];
+            const mouthShape =
+              level > 0.04
+                ? (speakingShapes[Math.min(speakingShapes.length - 1, Math.floor(level * speakingShapes.length))] ??
+                  'D')
+                : 'X';
+            const mouthImg =
+              images.get(`__layer_mouth_${mouthShape}__`) ??
+              images.get('__layer_mouth_X__') ??
+              images.get('__layer_mouth_A__');
+            if (mouthImg?.complete && mouthImg.naturalWidth > 0) drawCentered(mouthImg, bounce);
           } else {
-            // 2D fallback silhouette when images have not decoded yet.
-            ctx.fillStyle = '#334155';
-            ctx.beginPath();
-            ctx.arc(canvas.width / 2, canvas.height / 2 - bounce, 180, 0, Math.PI * 2);
-            ctx.fill();
-          }
+            const sprite = images.get(currentState) ?? images.get('idle');
+            if (sprite?.complete && sprite.naturalWidth > 0) {
+              drawCentered(sprite, bounce);
+            } else {
+              // 2D fallback silhouette when images have not decoded yet.
+              ctx.fillStyle = '#334155';
+              ctx.beginPath();
+              ctx.arc(canvas.width / 2, canvas.height / 2 - bounce, 180, 0, Math.PI * 2);
+              ctx.fill();
+            }
 
-          // Mouth openness driven by TTS audio loudness while speaking.
-          if (level > 0.04 && typeof ctx.ellipse === 'function') {
-            ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
-            ctx.beginPath();
-            ctx.ellipse(
-              canvas.width / 2,
-              canvas.height / 2 + 120 - bounce,
-              28 + Math.round(level * 14),
-              6 + Math.round(level * 22),
-              0,
-              0,
-              Math.PI * 2,
-            );
-            ctx.fill();
-          }
+            // Mouth openness driven by TTS audio loudness while speaking.
+            if (level > 0.04 && typeof ctx.ellipse === 'function') {
+              ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+              ctx.beginPath();
+              ctx.ellipse(
+                canvas.width / 2,
+                canvas.height / 2 + 120 - bounce,
+                28 + Math.round(level * 14),
+                6 + Math.round(level * 22),
+                0,
+                0,
+                Math.PI * 2,
+              );
+              ctx.fill();
+            }
 
-          // Periodic blink every ~4s (60 ticks at 15 fps) when not speaking.
-          if (!current && tick % 60 >= 58) {
-            ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
-            ctx.fillRect(canvas.width / 2 - 70, canvas.height / 2 - 40, 140, 8);
+            // Periodic blink every ~4s (60 ticks at 15 fps) when not speaking.
+            if (!current && tick % 60 >= 58) {
+              ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+              ctx.fillRect(canvas.width / 2 - 70, canvas.height / 2 - 40, 140, 8);
+            }
           }
         };
 

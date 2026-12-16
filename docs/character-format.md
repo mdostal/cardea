@@ -115,3 +115,14 @@ On Character, choose an image or a plain colour under Background, select **Reque
 Use `cardea character gallery <slug>` to list `backgrounds` and the selected `background`. Use `cardea character place <slug> background --image '<value>'` with an offered image ID or quoted hex colour. The API and MCP use `character.place` with state `background` and the same value in `image`. The terminal must approve the change. Meeting camera consumers should read `readInstalledCharacter(home, slug).defaultBackground` when starting a meeting. It resolves the approved ID to a checked relative image path or a palette colour, falling back to the manifest default if the selection is stale.
 
 For binary image responses, POST the slug and image ID to `/api/v1/operations/character.gallery` with `Accept: image/*` and the session bearer header on the operator listener. The response type comes from the checked bytes. JSON previews remain available for other clients.
+
+## Full open-character package (D70)
+
+A character package may include a full open-character profile alongside `states` and `persona`:
+
+- `sheet`: optional character sheet enforcing `age: "adult"` and `ai_labeled: true`, with optional `look` (500 chars), `tagline` (160 chars), and `pronouns` (40 chars).
+- `wiki`: optional list of up to 16 UTF-8 markdown/text pages (`{ slug, title, path }`), each at most 64 KiB and contained inside the character folder.
+- `layers`: optional layered 2D art (`body`, `eyes` with `open`/`closed`/`wide`/`squint`, `brows` with `neutral`/`raised`/`furrowed`, and `mouth` shapes `A`–`F` plus `G`, `H`, `X`). Every layer image is checked by its bytes like state images and drives both the Meet camera canvas and the operator UI live character panel.
+- `models`: optional list of up to 4 3D models (`{ format: "gltf" | "glb" | "vrm", path }`), each at most 50 MiB, verified by glTF 2.0 JSON (`asset.version`) or GLB/VRM binary header (`glTF` magic, version 2).
+
+All persona names, wiki pages, 2D layers, and 3D models live in the install under `<home>/receptionists/<slug>/character/`, never in the repository.

@@ -1,0 +1,32 @@
+name: cardea-s12-app
+title: 'The Cardea app: the operator UI as a PWA from your own install, with push and phone pairing'
+status: planned
+target_codebase: .
+methodology: bdd
+depends_on_epic: cardea-s11-install-and-launch
+version_bump: minor
+decisions:
+- D27
+- D41
+- D45
+- D46
+- D77
+done_when: The operator installs the Cardea app on a phone from their own install's operator listener, pairs it with a terminal approval, and receives push notifications for pending approvals, handovers and bookings, with no app store and no Cardea-run service.
+tracks:
+  A:
+    name: App
+    stories:
+    - s12-pwa-shell
+    - s12-phone-pairing
+    - s12-push
+critical_path:
+- s12-pwa-shell
+- s12-phone-pairing
+- s12-push
+grill:
+- challenge: Why a PWA and not native apps?
+  answer: The operator wants to push and pull their own app on their own network. A PWA is served by the install itself, needs no store review, and updates when the install updates.
+- challenge: Does reaching the operator UI from a phone weaken D27 (API and MCP only on the operator listener)?
+  answer: No. The phone reaches the same operator listener over the operator's own network; nothing moves to the public listener. A phone gets access only through a device token a human approves in the terminal (D41), and the token can be revoked.
+- challenge: Push messages pass through the browser vendor's push service. Could they leak caller data?
+  answer: Push bodies carry only a kind and an id ("1 approval waiting"); the app fetches details from the install after opening. Caller text never goes into a push.
