@@ -1,20 +1,65 @@
-// `cardea booking ...`: thin wrappers over the booking operations (d4-booking-contract, D27).
-import type { Command } from 'commander';
+// `cardea booking ...`: thin wrappers over the booking operations (d4-booking-contract, D27, PANT-2718).
+import { type Command, InvalidArgumentError } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import {
   bookingApproveOperation,
   bookingCancelOperation,
+  bookingCreateOperation,
   bookingListOperation,
   bookingRefuseOperation,
+  bookingRescheduleOperation,
 } from '../../operations/ops/booking.js';
 
 const slug = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
 const id = { name: 'id', field: 'id', description: 'the booking id, from cardea booking list' } as const;
 
+/** `--attendee "Name <name@example.com>"`, repeatable: the first is the main attendee. */
+export function parseAttendee(value: string, previous: unknown): { name: string; email: string }[] {
+  const match = /^\s*(.+?)\s*<\s*([^<>\s]+)\s*>\s*$/.exec(value);
+  if (!match?.[1] || !match[2]) {
+    throw new InvalidArgumentError(`write it as "Name <address>", not ${JSON.stringify(value)}`);
+  }
+  const list = Array.isArray(previous) ? (previous as { name: string; email: string }[]) : [];
+  return [...list, { name: match[1], email: match[2] }];
+}
+
+/** `--meeting-link yes|no`. */
+export function parseYesNo(value: string): boolean {
+  const v = value.trim().toLowerCase();
+  if (v === 'yes' || v === 'true') return true;
+  if (v === 'no' || v === 'false') return false;
+  throw new InvalidArgumentError(`write yes or no, not ${JSON.stringify(value)}`);
+}
+
 export function registerCommands(program: Command): void {
   const group = bookingListOperation.name.split('.')[0] ?? 'bookings';
-  const booking = program.command(group).description('List, approve, refuse and cancel booking requests.');
+  const booking = program
+    .command(group)
+    .description('List, create, approve, refuse, move and cancel booking requests and meetings.');
   registerOperationCommand(booking, bookingListOperation, { name: 'list', arguments: [slug] });
+  registerOperationCommand(booking, bookingCreateOperation, {
+    name: 'create',
+    arguments: [slug],
+    options: [
+      { flags: '--title <text>', field: 'title', description: 'the meeting title' },
+      { flags: '--start <time>', field: 'start', description: 'the start, e.g. 2027-01-05T15:00:00Z' },
+      { flags: '--end <time>', field: 'end', description: 'the end; without it the event type sets the length' },
+      { flags: '--event-type <id>', field: 'event_type', description: 'the event type (default booking.event_type)' },
+      {
+        flags: '--attendee <who>',
+        field: 'attendees',
+        description: 'an attendee as "Name <address>"; repeat it, the first is the main attendee',
+        parse: parseAttendee,
+      },
+      { flags: '--note <text>', field: 'note', description: 'the invitation description' },
+      {
+        flags: '--meeting-link <yes|no>',
+        field: 'meeting_link',
+        description: 'add a video meeting link (default booking.meet_link)',
+        parse: parseYesNo,
+      },
+    ],
+  });
   registerOperationCommand(booking, bookingApproveOperation, {
     name: 'approve',
     arguments: [slug, id],
@@ -23,5 +68,13 @@ export function registerCommands(program: Command): void {
     ],
   });
   registerOperationCommand(booking, bookingRefuseOperation, { name: 'refuse', arguments: [slug, id] });
+  registerOperationCommand(booking, bookingRescheduleOperation, {
+    name: 'reschedule',
+    arguments: [slug, id],
+    options: [
+      { flags: '--start <time>', field: 'start', description: 'the new start, e.g. 2027-01-05T15:00:00Z' },
+      { flags: '--end <time>', field: 'end', description: 'the new end; without it the length stays the same' },
+    ],
+  });
   registerOperationCommand(booking, bookingCancelOperation, { name: 'cancel', arguments: [slug, id] });
 }

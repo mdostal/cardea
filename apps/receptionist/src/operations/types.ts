@@ -543,6 +543,19 @@ export interface BookingServices {
   ): Promise<import('../booking/service.js').BookingActionResult>;
   refuse(home: HomePath, slug: string, id: string): Promise<import('../booking/service.js').BookingActionResult>;
   cancel(home: HomePath, slug: string, id: string): Promise<import('../booking/service.js').BookingActionResult>;
+  /** The operator's own meeting (PANT-2718); `holdOnly` keeps it held whatever `booking.create_mode` says. */
+  create(
+    home: HomePath,
+    slug: string,
+    meeting: import('../booking/service.js').NewMeeting,
+    opts?: { holdOnly?: boolean },
+  ): Promise<import('../booking/service.js').BookingActionResult>;
+  reschedule(
+    home: HomePath,
+    slug: string,
+    id: string,
+    to: { start: string; end?: string },
+  ): Promise<import('../booking/service.js').BookingRescheduleResult>;
 }
 
 /** One agent that may talk to a receptionist over A2A. `label` is text somebody typed. */

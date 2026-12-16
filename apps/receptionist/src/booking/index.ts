@@ -7,7 +7,14 @@ export {
   formatSlotTime,
   mentionsUnofferedTime,
 } from './format.js';
-export { type BookingActionResult, type BookingService, createBookingService } from './service.js';
+export {
+  type BookingActionResult,
+  type BookingRescheduleResult,
+  type BookingService,
+  createBookingService,
+  type NewMeeting,
+  RESCHEDULE_BY_LINK,
+} from './service.js';
 export {
   type BookingSession,
   type BookingSessionOptions,

@@ -122,6 +122,8 @@ export interface CommandOptionSpec {
    * `text`: the option names a UTF-8 file whose text becomes the field's value.
    */
   read?: 'json-file' | 'text';
+  /** Turns the typed text into the field's value; `previous` makes a repeatable option (`--attendee`). */
+  parse?: (value: string, previous: unknown) => unknown;
 }
 
 export interface CommandSpec {
@@ -202,6 +204,7 @@ export function registerOperationCommand(parent: Command, wrapped: AnyOperation,
   }
   const options = (spec.options ?? []).map((o) => {
     const option = new Option(o.flags, o.description);
+    if (o.parse) option.argParser(o.parse);
     command.addOption(option);
     labels.set(o.field, option.long ?? o.flags);
     return { option, field: o.field, read: o.read };
