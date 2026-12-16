@@ -86,7 +86,11 @@ async function doctor(
   env: NodeJS.ProcessEnv = {},
   probes: DoctorProbes = {},
 ): Promise<DoctorFinding[]> {
-  const port = env.CARDEA_PORT ?? String(await freePort());
+  // A freed port can be handed out again at once, so the operator port must not be the public one.
+  let port = env.CARDEA_PORT;
+  while (port === undefined || (env.CARDEA_PORT === undefined && port === env.CARDEA_PUBLIC_PORT)) {
+    port = String(await freePort());
+  }
   return runDoctor({ home, env: { CARDEA_PORT: port, ...env }, probes: { ...HEALTHY, ...probes } });
 }
 

@@ -69,7 +69,9 @@ describe('M6.20 a question about a call from long ago', () => {
       await stranger.hangUp();
     }
     expect(r.errors).toEqual([]);
-  }, 60_000);
+    // About 4 s alone, but each of the 40 calls waits for background indexing, and with scripts/verify's
+    // workers on a loaded machine that has run past 60 s (PANT-2712). The limit is for a stuck run, not speed.
+  }, 180_000);
 
   it('brings the last conversation in full on every turn, once, and not when it is too long', async () => {
     const r = await sharedMemoryRig();
