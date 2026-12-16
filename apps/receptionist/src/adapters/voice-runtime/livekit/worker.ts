@@ -21,6 +21,7 @@
 //   OPENAI_API_KEY                                     the speech provider's key
 //   CARDEA_STT_MODEL, CARDEA_TTS_MODEL, CARDEA_TTS_VOICE, CARDEA_ENDPOINTING_MS
 
+import { ReadableStream, type ReadableStreamDefaultController } from 'node:stream/web';
 import { fileURLToPath } from 'node:url';
 import type { Secret } from '@cardea/conversation';
 import {
