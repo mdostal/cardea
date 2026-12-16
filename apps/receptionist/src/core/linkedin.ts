@@ -57,7 +57,11 @@ function sellerTurn(model: LlmAdapter, config: SellersConfig, state: { pitch: bo
         } else {
           answer.say = controller.evaluateReply(answer.say).say;
           const action = ActionSchema.safeParse(answer.action);
-          if (action.success && (action.data.type === 'select' || action.data.type === 'forward')) answer.action = null;
+          if (
+            action.success &&
+            (action.data.type === 'select' || action.data.type === 'forward' || action.data.type === 'send_link')
+          )
+            answer.action = null;
         }
       }
       return { ...response, value: answer as T };
