@@ -1,7 +1,4 @@
-// S1.124: the wizard's plan, built over this build's own adapters, asks in the operator's order:
-// identity, the model, screening, the forward target, recording, how people reach it, browser voice,
-// the voice runtime, the carrier account, the number, the public address, then review, apply and verify. A
-// path that was not chosen adds no step, and the plan is plain data.
+// The S1 phone path under the S11 setup choices.
 import { describe, expect, it } from 'vitest';
 import { createAdapterMechanism } from '../../src/core/main.js';
 import { buildWizardPlan } from '../../src/wizard/plan.js';
@@ -55,11 +52,6 @@ describe('the wizard plan with the S1 steps (S1.124)', () => {
   it('step order and skipping', () => {
     const milestones = [
       'identity',
-      'llm.openai.model',
-      'llm.openai.api_key',
-      'screening',
-      'forward_target',
-      'recording',
       'reach',
       'voice_runtime.livekit.speech_provider',
       'voice_runtime.livekit.speech_key',
@@ -71,6 +63,11 @@ describe('the wizard plan with the S1 steps (S1.124)', () => {
       'channel.phone-twilio.calls',
       'phone_number',
       'public_address',
+      'llm.openai.model',
+      'llm.openai.api_key',
+      'screening',
+      'forward_target',
+      'recording',
       'review',
       'apply',
       'verify',
