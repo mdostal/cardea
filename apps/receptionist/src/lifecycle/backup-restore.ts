@@ -88,6 +88,9 @@ const DB_FILES_SKIP = new Set<string>([
   `${RECEPTIONIST_DB}-shm`,
   'secrets.env',
   MEMORY_SNAPSHOT,
+  `${MEMORY_SNAPSHOT}-wal`,
+  `${MEMORY_SNAPSHOT}-shm`,
+  `${MEMORY_SNAPSHOT}-journal`,
 ]);
 
 function formatTimestamp(date: Date): string {

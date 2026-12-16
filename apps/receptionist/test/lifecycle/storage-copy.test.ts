@@ -1,4 +1,5 @@
 // S8.32 — Given a folder store, When the schedule runs, Then a backup and the recordings are copied there.
+import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -63,6 +64,7 @@ describe('S8.32 scheduled copy to storage.folder', () => {
       const keys = entries.map((e) => e.key);
       expect(keys.some((k) => k.endsWith('/instance.db'))).toBe(true);
       expect(keys.some((k) => k.endsWith('/front-desk/cardea.db'))).toBe(true);
+      expect(keys).toContain(`backups/${result.stamp}/front-desk/install-memory.db`);
       expect(keys.some((k) => k.endsWith('/front-desk/manifest.json'))).toBe(true);
       expect(keys).toContain('recordings/front-desk/call-001.wav');
       expect(keys.some((k) => k.includes('secrets.env'))).toBe(false);
@@ -79,4 +81,22 @@ describe('S8.32 scheduled copy to storage.folder', () => {
       await store.dispose?.();
     }
   });
+});
+
+it('keeps the claim private, refuses unowned data and rechecks stale handles', async () => {
+  const path = tempDir('cardea-owner-');
+  const scope = testScope(randomUUID(), storageFolder.id);
+  const store = (await storageFolder.create(scope, { path })) as StorageAdapter;
+  await store.put('recordings/one', new Uint8Array([1]));
+  await expect(store.get('.cardea-owner')).rejects.toThrow(/Reserved/);
+  await expect(store.delete('.cardea-owner')).rejects.toThrow(/Reserved/);
+  expect((await store.list()).map((row) => row.key)).toEqual(['recordings/one']);
+  const marker = join(path, '.cardea-owner');
+  writeFileSync(marker, randomUUID());
+  await expect(store.get('recordings/one')).rejects.toThrow(/another install/);
+  await expect(store.list()).rejects.toThrow(/another install/);
+  await expect(store.put('recordings/one', new Uint8Array())).rejects.toThrow(/another install/);
+  await expect(store.delete('recordings/one')).rejects.toThrow(/another install/);
+  rmSync(marker);
+  await expect(storageFolder.create(scope, { path })).rejects.toThrow(/empty storage folder/);
 });
