@@ -54,6 +54,7 @@ const fieldOutput = z.strictObject({
 });
 
 const stepOutput = z.strictObject({
+  skipField: z.string().optional(),
   id: z.string(),
   title: z.string(),
   help: z.string().optional(),
@@ -63,7 +64,7 @@ const stepOutput = z.strictObject({
 const nextOutput = z.strictObject({
   next: stepOutput.nullable(),
   /** Every step of the plan in order, so a front end can show where `next` stands. */
-  steps: z.array(z.strictObject({ id: z.string(), title: z.string() })),
+  steps: z.array(z.strictObject({ id: z.string(), title: z.string(), skipField: z.string().optional() })),
   unavailable: z.array(z.string()),
   progress: z.strictObject({ index: z.number().int(), total: z.number().int() }),
   /** Why `next` is not answered yet, per field (`field` null for the step's own check). */
@@ -133,6 +134,7 @@ function fieldView(field: PlanField): z.infer<typeof fieldOutput> {
 function stepView(step: PlanStep): z.infer<typeof stepOutput> {
   return {
     id: step.id,
+    ...(step.skipField ? { skipField: step.skipField } : {}),
     title: step.title,
     ...(step.help === undefined ? {} : { help: step.help }),
     fields: step.fields.map(fieldView),
@@ -233,7 +235,11 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
 
     return {
       next: next === null ? null : stepView(next),
-      steps: steps.map((step) => ({ id: step.id, title: step.title })),
+      steps: steps.map((step) => ({
+        id: step.id,
+        title: step.title,
+        ...(step.skipField ? { skipField: step.skipField } : {}),
+      })),
       unavailable: [...plan.unavailable],
       progress: { index, total: steps.length },
       problems,

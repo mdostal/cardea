@@ -52,7 +52,7 @@ export function Wizard({ slug, capability }: WizardProps) {
   const [plan, setPlan] = useState<WizardNext | null>(null);
   /** The step on screen, or null for the review once the plan is complete. */
   const [shown, setShown] = useState<WizardStepView | null>(null);
-  const [history, setHistory] = useState<WizardStepView[]>([]);
+  const [history, setHistory] = useState<{ step: WizardStepView; answers: WizardAnswers; plan: WizardNext }[]>([]);
   const [problems, setProblems] = useState<WizardNext['problems']>([]);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -102,9 +102,9 @@ export function Wizard({ slug, capability }: WizardProps) {
     );
   }, [ask]);
 
-  const next = async () => {
-    if (shown === null) return;
-    const given = withEmpties(shown, answers);
+  const next = async (skip = false) => {
+    if (shown === null || !plan) return;
+    const given = shown.skipField ? { ...answers, [shown.skipField]: skip } : withEmpties(shown, answers);
     setBusy(true);
     setFailed(null);
     try {
@@ -116,7 +116,7 @@ export function Wizard({ slug, capability }: WizardProps) {
         setProblems(data.problems);
         return;
       }
-      setHistory((steps) => [...steps, shown]);
+      setHistory((steps) => [...steps, { step: shown, answers, plan }]);
       setProblems([]);
       show(data, given);
     } catch (error) {
@@ -131,7 +131,10 @@ export function Wizard({ slug, capability }: WizardProps) {
     if (previous === undefined) return;
     setHistory((steps) => steps.slice(0, -1));
     setProblems([]);
-    setShown(previous);
+    // Restore the draft at this step so skipping after Back drops abandoned branch answers.
+    setPlan(previous.plan);
+    setAnswers(previous.answers);
+    setShown(previous.step);
   };
 
   const apply = async (confirm: Confirm): Promise<CallResult<{ next?: string }>> => {
@@ -143,8 +146,11 @@ export function Wizard({ slug, capability }: WizardProps) {
     );
   };
 
-  const steps = plan?.steps ?? [];
-  const at = shown === null ? (plan?.progress.index ?? 0) : steps.findIndex((step) => step.id === shown.id);
+  const all = plan?.steps ?? [];
+  const choices = all.filter((step) => step.skipField);
+  const steps = choices.length ? choices : all;
+  const current = plan?.progress.index ?? 0;
+  const at = choices.length ? all.slice(0, current + 1).filter((step) => step.skipField).length - 1 : current;
   const title = capability ? `Reconfigure ${capability}` : 'Set up a receptionist';
 
   return (
@@ -154,7 +160,13 @@ export function Wizard({ slug, capability }: WizardProps) {
       {plan ? (
         <>
           <p className="small muted wizard-progress">
-            Step {Math.min(at + 1, steps.length)} / {steps.length}
+            {choices.length
+              ? shown === null
+                ? 'Review'
+                : at < 0
+                  ? 'Name and type'
+                  : steps[at]?.title
+              : `Step ${Math.min(at + 1, steps.length)} / ${steps.length}`}
           </p>
           <ol className="dots" aria-label="Progress">
             {steps.map((step, index) => (

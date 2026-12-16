@@ -133,6 +133,7 @@ export interface WizardFieldView {
 }
 
 export interface WizardStepView {
+  skipField?: string;
   id: string;
   title: string;
   help?: string;
@@ -145,7 +146,7 @@ export type WizardAnswers = Record<string, string | boolean>;
 /** `wizard.next`: the next step of the one wizard plan for the answers so far (ui-wizard-settings). */
 export interface WizardNext {
   next: WizardStepView | null;
-  steps: { id: string; title: string }[];
+  steps: { id: string; title: string; skipField?: string }[];
   unavailable: string[];
   progress: { index: number; total: number };
   problems: { field: string | null; message: string }[];
