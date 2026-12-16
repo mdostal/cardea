@@ -37,6 +37,7 @@ import { operations } from '../../src/operations/index.js';
 import type { OperationServices } from '../../src/operations/types.js';
 import { phoneStartHook } from '../../src/phone/start-hook.js';
 import { TEST_AUTH_TOKEN, TEST_PUBLIC_URL } from './fake-carrier.js';
+import { freePort } from './free-port.js';
 import { fakeProvider } from './fake-tunnel-seams.js';
 import { createFakeTwilioHttp, type FakeTwilioHttp, type FakeTwilioOptions, SENTINEL_SID } from './fake-twilio-http.js';
 
@@ -282,6 +283,12 @@ export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
       return file;
     },
     async run(argv, runOpts = {}) {
+      // `doctor` checks the operator port: one chosen here, never the default a real Cardea may hold.
+      if (opts.env?.CARDEA_PORT === undefined) {
+        while (env.CARDEA_PORT === undefined || env.CARDEA_PORT === env.CARDEA_PUBLIC_PORT) {
+          env.CARDEA_PORT = String(await freePort());
+        }
+      }
       const out: string[] = [];
       const err: string[] = [];
       let exitCode = 0;
