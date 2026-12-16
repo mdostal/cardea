@@ -65,6 +65,7 @@ import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
 import { createRepliesService } from '../replies/service.js';
+import { writeWav } from '../room-sound/pcm.js';
 import { meetingsOf, repliesExpireDaysOf, roomSoundOf, sellersOf, textLimitsOf } from '../settings/schema.js';
 import {
   createSettingsChooser,
@@ -886,6 +887,8 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     bySlug.set(slug, owners);
     return owners;
   };
+  /** The rate of the loop handed to the meeting page, which resamples it to its own. */
+  const MEET_ROOM_SOUND_RATE = 16000;
   /**
    * The room sound of one call or meeting of a receptionist (D79): its stored choice, played by the
    * room sound adapter chosen for it, or by this build's own when none is. Undefined for none.
@@ -981,6 +984,26 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       return bus.subscribe({ scopeId: scope.id }, (event) => {
         if (event.type === 'character.state') onState(event.data.state);
       });
+    },
+    roomSound(scope) {
+      const origin = made.get(scope);
+      if (origin === undefined) return undefined;
+      return {
+        // Read at each join, so a change of setting holds from the next meeting on.
+        async resolve() {
+          const bed = await roomSoundFor(origin.home, scope.id, MEET_ROOM_SOUND_RATE, origin.runtime);
+          return bed === undefined ? undefined : writeWav(bed.mixer.loop(), MEET_ROOM_SOUND_RATE);
+        },
+        subscribeTaken(fn) {
+          const bus = origin.live?.bus;
+          if (bus === undefined) return () => {};
+          return bus.subscribe({ scopeId: scope.id }, (event) => {
+            if (event.type !== 'takeover.state') return;
+            if (event.data.action === 'take') fn(true);
+            else if (event.data.action === 'release') fn(false);
+          });
+        },
+      };
     },
   });
   const wired = new Map<AdapterDescriptor<string>, AdapterDescriptor<string>>([

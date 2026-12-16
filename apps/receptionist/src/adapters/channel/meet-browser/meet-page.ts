@@ -6,6 +6,7 @@ import type { MeetCameraConfig } from './camera.js';
 // These globals exist only inside the serialized page callbacks. Keep the server's Node types intact.
 interface AudioSource {
   buffer: unknown;
+  loop?: boolean;
   connect(destination: unknown): void;
   start(): void;
   stop(): void;
@@ -271,6 +272,18 @@ export function installVoice(camera?: MeetCameraConfig & { displayName?: string 
     current?.stop();
     current = undefined;
   };
+  // Room sound (D79): one looping source into the same output as the voice, never into the analyser
+  // (the character's mouth moves with the voice only). The clip arrives at its set, low level.
+  let room: AudioSource | undefined;
+  let roomGeneration = 0;
+  const stopRoomSound = () => {
+    roomGeneration++;
+    try {
+      room?.stop();
+      room?.disconnect();
+    } catch {}
+    room = undefined;
+  };
   const stopCamera = () => {
     if (cameraTimer !== undefined) {
       clearInterval(cameraTimer);
@@ -281,6 +294,21 @@ export function installVoice(camera?: MeetCameraConfig & { displayName?: string 
   Object.assign(window, {
     cardeaVoice: {
       stop,
+      stopRoomSound,
+      async roomSound(encoded: string) {
+        stopRoomSound();
+        const token = roomGeneration;
+        await context.resume();
+        const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+        const buffer = await context.decodeAudioData(bytes.buffer);
+        if (token !== roomGeneration) return;
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        source.connect(output);
+        source.start();
+        room = source;
+      },
       async play(encoded: string) {
         stop();
         const token = generation;
@@ -319,7 +347,12 @@ export function installVoice(camera?: MeetCameraConfig & { displayName?: string 
 
 interface MeetWindow {
   top: MeetWindow;
-  cardeaVoice: { play(encoded: string): Promise<void>; stop(): void };
+  cardeaVoice: {
+    play(encoded: string): Promise<void>;
+    stop(): void;
+    roomSound(encoded: string): Promise<void>;
+    stopRoomSound(): void;
+  };
   cardeaCamera?: { setState(state: string): void; state(): string; stop(): void };
   captionIds?: WeakMap<CaptionElement, number>;
   lastId?: number;
@@ -422,9 +455,14 @@ export function meetPage(page: Page) {
     play: (audio: Uint8Array) =>
       page.evaluate((data) => window.cardeaVoice.play(data), Buffer.from(audio).toString('base64')),
     stop: () => page.evaluate(() => window.cardeaVoice.stop()),
+    /** Starts the room sound: `wav` is one seamless loop at its level, played until stopped. */
+    roomSound: (wav: Uint8Array) =>
+      page.evaluate((data) => window.cardeaVoice.roomSound(data), Buffer.from(wav).toString('base64')),
+    stopRoomSound: () => page.evaluate(() => window.cardeaVoice.stopRoomSound()),
     setCameraState: (state: CharacterState) => page.evaluate((next) => window.cardeaCamera?.setState(next), state),
     async leave() {
       if (admitted && new URL(page.url()).origin === 'https://meet.google.com') {
+        await page.evaluate(() => window.cardeaVoice?.stopRoomSound()).catch(() => {});
         await page.evaluate(() => window.cardeaCamera?.stop()).catch(() => {});
         if (await hangup.isVisible()) await hangup.click({ timeout: 2000 });
       }

@@ -264,3 +264,109 @@ it('renders the receptionist name and concierge title on the virtual camera stre
   const both = (await mediaDevices.getUserMedia({ audio: true, video: true })) as { tracks: unknown[] };
   expect(both.tracks).toEqual([audioTrack, videoTrack]);
 });
+
+it('D79 plays the room sound as one loop in the meeting, stops it while an operator has it and on leaving', async () => {
+  const clock = meetingClock();
+  const calls: string[] = [];
+  const voice: TtsAdapter = {
+    id: 'fake',
+    formats: ['wav'],
+    maxChars: 4000,
+    speak: async ({ text }) => ({ audio: Buffer.from(text), format: 'wav' }),
+  };
+  const none = { first: () => none, or: () => none, isVisible: async () => false, waitFor: async () => {} };
+  const some = {
+    ...none,
+    isVisible: async () => true,
+    click: async () => {},
+    innerText: async () => 'Join now',
+    first: () => some,
+    or: () => some,
+  };
+  const page = {
+    getByRole: (_: string, o: { name: RegExp }) =>
+      ['Leave call', 'Join now', 'Turn on captions'].some((x) => o.name.test(x)) ? some : none,
+    getByText: () => none,
+    addInitScript: vi.fn(),
+    goto: vi.fn(),
+    url: () => target.link,
+    async evaluate(fn: (data?: string) => unknown, data?: string) {
+      // Run the page callback against a stand-in for the page's voice object.
+      const cardeaVoice = {
+        roomSound: async (encoded: string) => void calls.push(`on:${Buffer.from(encoded, 'base64').toString()}`),
+        stopRoomSound: () => void calls.push('off'),
+        stop: () => {},
+        play: async () => {},
+      };
+      vi.stubGlobal('window', { cardeaVoice });
+      try {
+        return fn === snapshot ? { count: 2, captions: [] } : await fn(data);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  };
+  let taken: ((taken: boolean) => void) | undefined;
+  const unsubscribe = vi.fn();
+  const open = vi.fn(async () => ({ close: async () => {}, newPage: async () => page }) as unknown as BrowserContext);
+  const meet = googleMeet('/desk', async () => voice, clock, open, undefined, {
+    resolve: () => Buffer.from('loop'),
+    subscribeTaken(fn) {
+      taken = fn;
+      return unsubscribe;
+    },
+  });
+  const result = await meet.enter({
+    meetingId: MEETING_ID,
+    target,
+    signal: new AbortController().signal,
+    onWaiting: vi.fn(),
+  });
+  expect(result.state).toBe('joined');
+  await settle();
+  expect(calls).toEqual(['on:loop']);
+  taken?.(true);
+  await settle();
+  expect(calls).toEqual(['on:loop', 'off']);
+  taken?.(false);
+  await settle();
+  expect(calls).toEqual(['on:loop', 'off', 'on:loop']);
+  await meet.leave(MEETING_ID);
+  expect(calls.at(-1)).toBe('off');
+  expect(unsubscribe).toHaveBeenCalledOnce();
+  // After leaving, a late takeover event starts nothing.
+  const count = calls.length;
+  taken?.(false);
+  await settle();
+  expect(calls).toHaveLength(count);
+});
+
+it('D79 loops the room sound into the voice output and stops it on request', async () => {
+  const top = {} as { cardeaVoice: { roomSound(encoded: string): Promise<void>; stopRoomSound(): void } };
+  const destination = { stream: { clone: vi.fn() } };
+  const source = { connect: vi.fn(), start: vi.fn(), stop: vi.fn(), disconnect: vi.fn(), loop: false };
+  const analyser = { fftSize: 0, getByteTimeDomainData: vi.fn() };
+  vi.stubGlobal('window', Object.assign(top, { top }));
+  vi.stubGlobal('location', { origin: 'https://meet.google.com' });
+  vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: vi.fn() } });
+  vi.stubGlobal(
+    'AudioContext',
+    class {
+      createMediaStreamDestination = () => destination;
+      createAnalyser = () => analyser;
+      async resume() {}
+      decodeAudioData = async (data: ArrayBuffer) => data;
+      createBufferSource = () => source;
+    },
+  );
+  installVoice();
+  await top.cardeaVoice.roomSound('AQID');
+  expect(source.loop).toBe(true);
+  expect(source.connect).toHaveBeenCalledWith(destination);
+  // The bed never drives the character's mouth.
+  expect(source.connect).not.toHaveBeenCalledWith(analyser);
+  expect(source.start).toHaveBeenCalledOnce();
+  top.cardeaVoice.stopRoomSound();
+  expect(source.stop).toHaveBeenCalledOnce();
+  expect(source.disconnect).toHaveBeenCalledOnce();
+});
