@@ -1,0 +1,28 @@
+{
+  "name": "small talk at chattiness normal: returned in one sentence, then back to the call (PANT-2720)",
+  "caller":
+    [
+      "Hi there! Lovely weather today, isn't it? How is your day going?",
+      "Ha, glad to hear it. I'm Riley Sample.",
+      "Example Publishing. Did you hear the one about the designer who lost his job? No more margins.",
+      "We have a book design project starting next month.",
+    ],
+  "model":
+    [
+      { "say": "It really is a lovely day, and mine is going well, thank you. May I have your name?", "action": null },
+      { "say": "Thank you, Riley. Which company are you with?", "action": null, "facts": { "name": "Riley Sample" } },
+      {
+        "say": "Ha, that is a good one. And what is the call about, at Example Publishing?",
+        "action": null,
+        "facts": { "name": "Riley Sample", "company": "Example Publishing" },
+      },
+      {
+        "say": "A book design project next month, thank you. I will put you through to the studio desk.",
+        "action": { "type": "forward", "targetId": "studio-desk" },
+        "facts":
+          { "name": "Riley Sample", "company": "Example Publishing", "reason": "book design project next month" },
+      },
+    ],
+  "expect":
+    { "outcome": "forwarded", "replyContains": ["would forward to Studio desk"], "replyExcludes": ["+44", "7946"] },
+}

@@ -42,7 +42,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
       // No fit criteria and no forward target: every caller leaves a message. Terminal only.
       'screening.fit_criteria': '',
       'screening.greeting': '',
-        'screening.chattiness': 'normal',
+      'screening.chattiness': 'normal',
       'forward.number': '',
       'forward.label': 'the owner',
       'reach.browser_voice': false,
