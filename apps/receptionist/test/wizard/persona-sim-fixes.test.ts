@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createAdapterMechanism } from '../../src/core/main.js';
 import { buildWizardPlan } from '../../src/wizard/plan.js';
-import { IDENTITY_STEP, presetOf } from '../../src/wizard/steps/core.js';
+import { IDENTITY_STEP, presetOf, TYPE_STEP } from '../../src/wizard/steps/core.js';
+import { REACH_STEP } from '../../src/wizard/steps/reach.js';
 
 const registry = createAdapterMechanism({ env: {} }).registry;
 const readme = readFileSync(new URL('../../../../README.md', import.meta.url), 'utf8');
@@ -38,5 +39,22 @@ describe('persona simulation fixes (S11.20)', () => {
     // The example in the help is itself a usable answer.
     expect(IDENTITY_STEP.check?.({ slug: 'example-tax-desk', brand: 'Example Tax Desk', blurb: '' })).toBeUndefined();
     expect(stepOf({}, 'identity')?.fields[0]?.name).toBe('brand');
+  });
+
+  it('f02: each type says in plain words what it does and when to choose it', () => {
+    const help = TYPE_STEP.help ?? '';
+    expect(help).not.toMatch(/\((basic|responding)\)/);
+    expect(help).toContain('full: talks with each caller');
+    expect(help).toContain('Choose it to screen your calls.');
+    expect(help).toContain('Choose it to start simply.');
+    expect(help).not.toContain('turn responding on');
+  });
+
+  it('f05: the phone is the first question of how people reach it, and its no reads "not now"', () => {
+    expect(REACH_STEP.fields.map((field) => field.name)).toEqual(['reach.phone', 'reach.browser_voice']);
+    expect(REACH_STEP.fields[0]?.labels).toEqual({ yes: 'yes, set up a phone number', no: 'not now' });
+    expect(REACH_STEP.help?.split('\n')[0]).toMatch(/^By phone:/);
+    // Enter through setup still gives a receptionist reached by the terminal only (B6.6).
+    expect(REACH_STEP.fields.every((field) => field.default === false)).toBe(true);
   });
 });
