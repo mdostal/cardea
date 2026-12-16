@@ -7,6 +7,8 @@
 // - Handles `{ type: 'select', optionId }`: books (in `book` mode) or holds (in `hold` mode),
 //   and on `slot_taken` refreshes free slots and offers two other times.
 // - Reads an email address back, and uses it only after the caller's own yes (`heard`).
+// - Handles `{ type: 'send_link' }` (PANT-2727): in `book` mode with a `LinkSender`, mints one one-use
+//   link and sends it to the confirmed address, at most once per call, and records it on a booking row.
 import {
   type ContactRef,
   type ContentPart,
@@ -15,9 +17,18 @@ import {
   type ReplyEvent,
   systemNotice,
 } from '@cardea/conversation';
-import { type BookingAdapter, BookingError, type BookingSlot } from '../contracts/booking.js';
+import { type BookingAdapter, BookingError, BookingLinkSchema, type BookingSlot } from '../contracts/booking.js';
 import { FREE_TIMES } from '../screening/free-times.js';
 import { emailFrom, givesNone, yesOrNo } from './email.js';
+import {
+  LINK_ALREADY_SENT,
+  LINK_NEEDS_EMAIL,
+  LINK_NOT_SENT,
+  LINK_SENT,
+  LINK_UNAVAILABLE,
+  LINK_VALID_HOURS,
+  type LinkSender,
+} from './link.js';
 import {
   formatBookedLine,
   formatEmailReadback,
@@ -62,6 +73,8 @@ export interface BookingSessionOptions {
   attestedPhone?: string;
   /** Optional confirmed email address (after read-back). */
   confirmedEmail?: string;
+  /** Delivers a one-use booking link. Without it, and outside `book` mode, no link is offered. */
+  linkSender?: LinkSender;
 }
 
 export interface BookingSession {
@@ -79,7 +92,12 @@ export interface BookingSession {
   wrapGuard(base: OutputGuard): OutputGuard;
   /** Handles a valid `select` action from the conversation engine. */
   onSelect(optionId: string, state: Readonly<ConversationState>): Promise<{ say: string; end?: boolean }>;
+  /** Handles a valid `send_link` action: one one-use link per call, to the confirmed address only. */
+  onSendLink(state: Readonly<ConversationState>): Promise<{ say: string }>;
 }
+
+/** What the caller asked for while something about their address is still open. */
+type Pending = { kind: 'select'; optionId: string } | { kind: 'link' };
 
 const MAX_INITIAL_OFFERS = 3;
 const MAX_RETRY_OFFERS = 2;
@@ -100,8 +118,11 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
   let availableSlots: BookingSlot[] = [];
   let currentOffers: OfferedOption[] = [];
   let offerSeq = 0;
-  /** The time the caller chose, while something about their address is still open. */
-  let chosenId: string | undefined;
+  /** The time or the link the caller asked for, while something about their address is still open. */
+  let pending: Pending | undefined;
+  /** A link was minted on this call: the caller gets no second one. */
+  let linkTried = false;
+  const linkOffered = settings.mode === 'book' && Boolean(settings.event_type) && opts.linkSender !== undefined;
   let emailAsks = 0;
   let askedLast = false;
   let declined = false;
@@ -148,11 +169,11 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
   }
 
   /** The address to book with, undefined when there is none to be had, or what to say to get it. */
-  function settleEmail(optionId: string, noted: string | undefined): { say: string } | { address?: string } {
+  function settleEmail(wanted: Pending, noted: string | undefined): { say: string } | { address?: string } {
     const address = noted === undefined ? undefined : emailFrom(noted);
     const usable = address !== undefined && !refused.has(address) ? address : undefined;
     if (confirmed !== undefined && (usable === undefined || usable === confirmed)) return { address: confirmed };
-    chosenId = optionId;
+    pending = wanted;
     if (usable !== undefined) {
       const again = readBack === usable;
       if (again) opts.onSignal?.('ask_again');
@@ -217,12 +238,22 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
             ...lines,
             tzNote,
             'When the caller chooses one of these times, respond with action { "type": "select", "optionId": "<id>" }.',
+            ...(linkOffered && !linkTried
+              ? [
+                  'If the caller would rather choose a time themselves, respond with action { "type": "send_link" }. The system then sends a one-use booking link to an email address the caller confirms. Never say, spell or invent a link yourself.',
+                ]
+              : []),
             'Write their email address in the fact "email" when they say it, corrected when they correct it.',
-            ...(chosenId === undefined
-              ? []
-              : [
-                  `The caller has chosen ${chosenId}. Unless they now want another time or none, respond again with action { "type": "select", "optionId": "${chosenId}" }, also when they only gave or confirmed their email address, or said they have none.`,
-                ]),
+            ...(pending?.kind === 'select'
+              ? [
+                  `The caller has chosen ${pending.optionId}. Unless they now want another time or none, respond again with action { "type": "select", "optionId": "${pending.optionId}" }, also when they only gave or confirmed their email address, or said they have none.`,
+                ]
+              : []),
+            ...(pending?.kind === 'link'
+              ? [
+                  'The caller has asked for a booking link. Unless they now want one of the times or no link, respond again with action { "type": "send_link" }, also when they only gave or confirmed their email address, or said they have none.',
+                ]
+              : []),
           ].join('\n'),
         ),
       ];
@@ -271,7 +302,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
         };
       }
 
-      const email = settleEmail(chosen.optionId, state.facts.email);
+      const email = settleEmail({ kind: 'select', optionId: chosen.optionId }, state.facts.email);
       if ('say' in email) return { say: email.say, end: false };
 
       // Never the internal contactId (ct_...) as a phone number; only the channel-attested number.
@@ -327,7 +358,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
       } catch (error) {
         if (error instanceof BookingError && error.reason === 'slot_taken') {
           await store.dropClaim(id);
-          chosenId = undefined;
+          pending = undefined;
           const fresh = await fetchSlots(AbortSignal.timeout(10_000));
           const alternatives = fresh.filter(
             (s) => new Date(s.start).getTime() !== new Date(chosen.slot.start).getTime(),
@@ -352,6 +383,64 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
         currentOffers = [];
         return held;
       }
+    },
+    async onSendLink(state: Readonly<ConversationState>): Promise<{ say: string }> {
+      if (linkTried) return { say: LINK_ALREADY_SENT };
+      const sender = opts.linkSender;
+      if (!linkOffered || sender === undefined || settings.event_type === undefined) {
+        pending = undefined;
+        return { say: LINK_UNAVAILABLE };
+      }
+
+      // The same read-back as for a chosen time: only an address the caller said yes to.
+      const email = settleEmail({ kind: 'link' }, state.facts.email);
+      if ('say' in email) return { say: email.say };
+      pending = undefined;
+      if (email.address === undefined) return { say: LINK_NEEDS_EMAIL };
+      linkTried = true;
+
+      const nowIso = new Date(opts.now()).toISOString();
+      let link: { url: string; expiresAt?: string };
+      try {
+        const minted = await adapter.link(
+          {
+            eventType: settings.event_type,
+            expiresAt: new Date(opts.now() + LINK_VALID_HOURS * 3_600_000).toISOString(),
+          },
+          AbortSignal.timeout(10_000),
+        );
+        // The provider's answer is data: only a well-formed one-use link goes out.
+        link = BookingLinkSchema.parse(minted);
+      } catch {
+        return { say: LINK_UNAVAILABLE };
+      }
+
+      const name = state.facts.name?.trim() || state.facts.caller_name?.trim() || 'Caller';
+      let delivered = true;
+      try {
+        await sender.send(
+          { to: email.address, url: link.url, name, ...(link.expiresAt ? { expiresAt: link.expiresAt } : {}) },
+          AbortSignal.timeout(10_000),
+        );
+      } catch {
+        delivered = false;
+      }
+      // The operator sees every link on a booking row; one not delivered they can send themselves.
+      await store.create({
+        contactId: contact.contactId,
+        eventTypeId: settings.event_type,
+        slotStart: nowIso,
+        state: delivered ? 'link_sent' : 'link_failed',
+        attendeeName: name,
+        attendeeEmail: email.address,
+        attendeePhone: opts.attestedPhone,
+        attendeeTimeZone: displayTimeZone,
+        note: state.facts.reason?.trim() || state.facts.topic?.trim() || undefined,
+        linkUrl: link.url,
+        ...(link.expiresAt ? { linkExpiresAt: link.expiresAt } : {}),
+        now: nowIso,
+      });
+      return { say: delivered ? LINK_SENT : LINK_NOT_SENT };
     },
   };
 }
