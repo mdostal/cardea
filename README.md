@@ -2,6 +2,21 @@
 
 Cardea is an open-source AI receptionist that you pull down and run yourself. It joins phone calls and meetings, screens the other party in a back-and-forth conversation, then forwards the call, books a time or takes a message. It runs standalone, with no other services (D9): one install holds several receptionists, each with its own settings, secrets, memory and store (D10), and every outside capability (phone numbers, models, speech, memory, calendar) sits behind interchangeable adapters chosen in a setup wizard (D16, D17). There are no customer accounts, billing or metering here; hosting many customers is a separate wrapper product (D8). Pantheon, the operator's agent platform, is an optional later tie-in, not a requirement.
 
+## Install in five minutes
+
+Prerequisites: **Node 24.15 or newer** and **git**.
+
+```sh
+npm ci --ignore-scripts && npm run build
+cardea() { npm run -s cardea -- "$@"; }
+cardea --version
+cardea setup --answers answers.example.yaml
+cardea doctor
+cardea talk example-studio --script apps/receptionist/test/fixtures/conversations/fit-forward.convo.yaml
+```
+
+For an interactive setup with your own model key and phone number, run `cardea setup` (or `cardea init`) without `--answers` and follow [`docs/first-receptionist.md`](docs/first-receptionist.md).
+
 The rest of this introduction is the original product vision, written when Cardea was planned as a Pantheon service. Its goals still hold; where it names a Pantheon sibling (Rolodex, Mnemosyne, Consus, Janus, Portunus, Heimdall, Echo), read it as the Pantheon-mode connector for a capability that standalone Cardea provides itself.
 
 In Pantheon, **Cardea** is the front desk that takes the first call 100% of the time. She conducts the initial conversation with inbound visitors, vets who they are and what they actually want, files pure networking/partner/vendor contacts cleanly into **Rolodex** with zero calendar time burned, and only graduates verified VIPs, active pipeline contacts, or genuinely qualified buyers onto your calendar — complete with instant **Call Openers**, a **1-screen Cheatsheet**, and an internal-only **Pre-Call Dossier** copied straight into your linked calendar description or inbox.
