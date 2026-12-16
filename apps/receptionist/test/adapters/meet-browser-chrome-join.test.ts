@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { googleMeet } from '../../src/adapters/channel/meet-browser/google-meet.js';
 import { createMeetBrowserJoiner } from '../../src/adapters/channel/meet-browser/joiner.js';
 import { installVoice, snapshot } from '../../src/adapters/channel/meet-browser/meet-page.js';
-import { MEETING_ID, meetingClock, meetingRig, settle } from '../meetings/rig.js';
+import { MEETING_ID, meetingClock, meetingRig, SCOPE, settle } from '../meetings/rig.js';
 
 const target = {
   platform: 'google_meet' as const,
@@ -265,7 +265,7 @@ it('renders the receptionist name and concierge title on the virtual camera stre
   expect(both.tracks).toEqual([audioTrack, videoTrack]);
 });
 
-it('D79 plays the room sound as one loop in the meeting, stops it while an operator has it and on leaving', async () => {
+function roomBrowser() {
   const clock = meetingClock();
   const calls: string[] = [];
   const voice: TtsAdapter = {
@@ -306,39 +306,53 @@ it('D79 plays the room sound as one loop in the meeting, stops it while an opera
       }
     },
   };
-  let taken: ((taken: boolean) => void) | undefined;
-  const unsubscribe = vi.fn();
   const open = vi.fn(async () => ({ close: async () => {}, newPage: async () => page }) as unknown as BrowserContext);
   const meet = googleMeet('/desk', async () => voice, clock, open, undefined, {
     resolve: () => Buffer.from('loop'),
-    subscribeTaken(fn) {
-      taken = fn;
-      return unsubscribe;
-    },
   });
-  const result = await meet.enter({
-    meetingId: MEETING_ID,
-    target,
-    signal: new AbortController().signal,
-    onWaiting: vi.fn(),
-  });
-  expect(result.state).toBe('joined');
+  const joiner = createMeetBrowserJoiner({ botUrl: 'http://127.0.0.1:8765', clock, meet });
+  return { calls, joiner };
+}
+
+it('D79 taking meeting A pauses only A and leaves meeting B playing for the same receptionist', async () => {
+  const a = roomBrowser();
+  const b = roomBrowser();
+  const id = 'channel.meet-browser';
+  const first = meetingRig([{ id, joiner: a.joiner }]);
+  const second = meetingRig([{ id, joiner: b.joiner }], { events: first.bus, host: first.fake.host });
+  const subscribe = vi.spyOn(first.bus, 'subscribe');
+  const runA = first.runner.start({ meetingId: MEETING_ID, source: { eventUid: 'a' }, target });
   await settle();
-  expect(calls).toEqual(['on:loop']);
-  taken?.(true);
+  const runB = second.runner.start({ meetingId: 'meeting-0000-0002', source: { eventUid: 'b' }, target });
   await settle();
-  expect(calls).toEqual(['on:loop', 'off']);
-  taken?.(false);
+  expect(first.fake.conversations).toHaveLength(2);
+  const takeover = (index: number, action: 'take' | 'release') =>
+    first.bus.publish({
+      scopeId: SCOPE,
+      sessionId: first.fake.conversations[index]?.sessionId ?? '',
+      channel: { id, kind: 'live' },
+      type: 'takeover.state',
+      data: { action, mode: action === 'take' ? 'operator' : 'model', operatorSessionId: 'operator' },
+    });
+  takeover(0, 'take');
   await settle();
-  expect(calls).toEqual(['on:loop', 'off', 'on:loop']);
-  await meet.leave(MEETING_ID);
-  expect(calls.at(-1)).toBe('off');
-  expect(unsubscribe).toHaveBeenCalledOnce();
-  // After leaving, a late takeover event starts nothing.
-  const count = calls.length;
-  taken?.(false);
+  expect(a.calls).toEqual(['on:loop', 'off']);
+  expect(b.calls).toEqual(['on:loop']);
+  takeover(1, 'take');
+  takeover(0, 'release');
   await settle();
-  expect(calls).toHaveLength(count);
+  expect(a.calls).toEqual(['on:loop', 'off', 'on:loop']);
+  expect(b.calls).toEqual(['on:loop', 'off']);
+  await runA.leave('handed_over');
+  await runB.leave('handed_over');
+  expect(a.calls.at(-1)).toBe('off');
+  const count = b.calls.length;
+  takeover(1, 'release');
+  await settle();
+  expect(b.calls).toHaveLength(count);
+  expect(subscribe).toHaveBeenCalledTimes(2);
+  await a.joiner.dispose();
+  await b.joiner.dispose();
 });
 
 it('D79 loops the room sound into the voice output and stops it on request', async () => {

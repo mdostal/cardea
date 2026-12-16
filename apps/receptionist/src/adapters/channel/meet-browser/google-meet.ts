@@ -23,8 +23,6 @@ export interface GoogleMeetCameraOptions {
 export interface GoogleMeetRoomSound {
   /** One seamless loop as a WAV file at its set level, or undefined for none. */
   resolve(): Promise<Uint8Array | undefined> | Uint8Array | undefined;
-  /** Tells when an operator takes the conversation (true) and gives it back (false). */
-  subscribeTaken?(fn: (taken: boolean) => void): () => void;
 }
 
 type Controls = ReturnType<typeof meetPage>;
@@ -174,6 +172,7 @@ export function googleMeet(
       }
       // Room sound never holds up or fails a join; it stops while a person has the conversation.
       const bed = await Promise.resolve(roomSound?.resolve()).catch(() => undefined);
+      const media = mediaFor(page, voice, clock, close, left.signal);
       if (bed !== undefined && !left.signal.aborted) {
         const joinedPage = page;
         const play = (on: boolean) => {
@@ -181,10 +180,9 @@ export function googleMeet(
           void (on ? joinedPage.roomSound(bed) : joinedPage.stopRoomSound()).catch(() => {});
         };
         play(true);
-        const untaken = roomSound?.subscribeTaken?.((taken) => play(!taken));
-        if (untaken) left.signal.addEventListener('abort', untaken, { once: true });
+        media.pauseRoomSound = (paused) => play(!paused);
       }
-      return { state: 'joined', media: mediaFor(page, voice, clock, close, left.signal) };
+      return { state: 'joined', media };
     } catch {
       return left.signal.aborted ? stopped : { state: 'failed', reason: 'provider_error' };
     } finally {

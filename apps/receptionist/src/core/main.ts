@@ -1003,15 +1003,6 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
           const bed = await roomSoundFor(origin.home, scope.id, MEET_ROOM_SOUND_RATE, origin.runtime);
           return bed === undefined ? undefined : writeWav(bed.mixer.loop(), MEET_ROOM_SOUND_RATE);
         },
-        subscribeTaken(fn) {
-          const bus = origin.live?.bus;
-          if (bus === undefined) return () => {};
-          return bus.subscribe({ scopeId: scope.id }, (event) => {
-            if (event.type !== 'takeover.state') return;
-            if (event.data.action === 'take') fn(true);
-            else if (event.data.action === 'release') fn(false);
-          });
-        },
       };
     },
   });
