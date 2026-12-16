@@ -86,7 +86,7 @@ function planOver(steps: WizardStepView[], held = () => false) {
       steps: steps.map(({ id, title, skipField }) => ({ id, title, ...(skipField ? { skipField } : {}) })),
       next,
       progress: { index: next ? steps.indexOf(next) : steps.length, total: steps.length },
-      protected_values: [{ field: 'key', present: held(), after_apply: false }],
+      protected_values: [{ field: 'key', present: held(), after_apply: false, command: 'cardea wizard set-value key' }],
       unavailable: [],
       problems,
       review: next ? [] : [`slug: ${String(answers.slug)}`, `type: ${String(answers.type)}`],
