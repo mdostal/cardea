@@ -134,6 +134,7 @@
   { "method": "POST", "url": "/api/v1/operations/where.service.remove" },
   { "method": "POST", "url": "/api/v1/operations/where.show" },
   { "method": "POST", "url": "/api/v1/operations/wizard.next" },
+  { "method": "POST", "url": "/api/v1/operations/wizard.stack" },
   { "method": "GET", "url": "/api/v1/status" },
   { "method": "GET", "url": "/health" }
 ]

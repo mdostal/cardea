@@ -248,6 +248,7 @@ describe('a browser signed in with a pairing code', () => {
       'where.service.install',
       'where.service.remove',
       'where.show',
+      'wizard.stack',
     ]);
     for (const op of closed) {
       const answer = await browser.confirmed(op.name, inputs[op.name] ?? { slug: SLUG });

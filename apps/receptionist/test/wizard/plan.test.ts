@@ -45,6 +45,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'choice.integrations',
       'choice.character',
       'character',
+      'choice.stack',
       'storage_destination',
       'screening',
       'forward_target',
@@ -74,6 +75,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'choice.integrations',
       'choice.character',
       'character',
+      'choice.stack',
       'storage_destination',
       'screening',
       'forward_target',
@@ -116,8 +118,11 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     const integrations = { ...memory, 'integrations.skip': false };
     expect(walk(integrations)).toBe('choice.character');
     const character = { ...integrations, 'character.skip': false, 'character.mode': 'none' };
-    expect(walk(character)).toBe('storage_destination');
-    const storage = { ...character, 'storage.adapter': 'storage.local' };
+    expect(walk(character)).toBe('choice.stack');
+    // How it is built: Enter takes the recommended set, and the storage it recommends is filled in silently.
+    const stack = { ...character, 'stack.recommended': true };
+    expect(walk(stack)).toBe('storage_destination');
+    const storage = { ...stack, 'storage.adapter': 'storage.local' };
     expect(walk(storage)).toBe('screening');
     const screened = { ...storage, 'screening.fit_criteria': '', 'screening.greeting': '' };
     expect(walk(screened)).toBe('forward_target');
