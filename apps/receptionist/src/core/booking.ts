@@ -4,6 +4,8 @@ import { BOOKING_CAPABILITY } from '../capabilities.js';
 import type { BookingAdapter } from '../contracts/booking.js';
 import type { HomePath } from '../home/resolve.js';
 import type { BookingServices } from '../operations/types.js';
+import { type BookingCreateMode, bookingOf } from '../settings/schema.js';
+import { readSettings } from '../settings/service.js';
 import { parseSlug } from '../store/slug.js';
 import type { HomeRuntime } from './adapters.js';
 import { withReceptionistFile } from './meetings-access.js';
@@ -16,7 +18,7 @@ export function createBookingServices(deps: BookingServicesDeps): BookingService
   async function withService<T>(
     home: HomePath,
     rawSlug: string,
-    fn: (service: ReturnType<typeof createBookingService>) => Promise<T>,
+    fn: (service: ReturnType<typeof createBookingService>, mode: BookingCreateMode) => Promise<T>,
   ): Promise<T> {
     const parsed = parseSlug(rawSlug);
     if (!parsed.ok) throw new Error(parsed.reason);
@@ -32,7 +34,15 @@ export function createBookingServices(deps: BookingServicesDeps): BookingService
         } catch {
           adapter = undefined;
         }
-        return await fn(createBookingService(store, adapter));
+        const settings = bookingOf((await readSettings(db)).document);
+        return await fn(
+          createBookingService(store, adapter, {
+            ...(settings.event_type ? { event_type: settings.event_type } : {}),
+            time_zone: settings.time_zone,
+            meet_link: settings.meet_link,
+          }),
+          settings.create_mode,
+        );
       } finally {
         await runtime.close();
       }
@@ -44,5 +54,9 @@ export function createBookingServices(deps: BookingServicesDeps): BookingService
     approve: (home, slug, id, email) => withService(home, slug, (svc) => svc.approve(id, email)),
     refuse: (home, slug, id) => withService(home, slug, (svc) => svc.refuse(id)),
     cancel: (home, slug, id) => withService(home, slug, (svc) => svc.cancel(id)),
+    // MCP only ever holds: `holdOnly` overrides the receptionist's `booking.create_mode`.
+    create: (home, slug, meeting, opts) =>
+      withService(home, slug, (svc, mode) => svc.create(meeting, { mode: opts?.holdOnly ? 'hold' : mode })),
+    reschedule: (home, slug, id, to) => withService(home, slug, (svc) => svc.reschedule(id, to)),
   };
 }

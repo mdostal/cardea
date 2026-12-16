@@ -73,10 +73,12 @@ import {
 import {
   type AdapterChoice,
   AUTO_JOIN,
+  BOOKING_CREATE_MODES,
   BOOKING_DAILY_LIMIT_MAX,
   BOOKING_DAYS_AHEAD_MAX,
   BOOKING_MODES,
   BOOKING_NOTICE_HOURS_MAX,
+  type BookingCreateMode,
   type BookingMode,
   bookingOf,
   CHANNELS_MAX,
@@ -781,6 +783,18 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => bookingOf(document).time_zone,
     write: (document, value) => ({ ...document, booking: { ...document.booking, time_zone: value } }),
   } satisfies Settable<string>,
+  'booking.meet_link': {
+    allowed: 'true or false',
+    parse: bool,
+    read: (document) => bookingOf(document).meet_link,
+    write: (document, value) => ({ ...document, booking: { ...document.booking, meet_link: value } }),
+  } satisfies Settable<boolean>,
+  'booking.create_mode': {
+    allowed: BOOKING_CREATE_MODES.join(', '),
+    parse: oneOf(BOOKING_CREATE_MODES),
+    read: (document) => bookingOf(document).create_mode,
+    write: (document, value) => ({ ...document, booking: { ...document.booking, create_mode: value } }),
+  } satisfies Settable<BookingCreateMode>,
   'sellers.signs.add': {
     allowed: `a pitch sign of 1 to ${SELLERS_SIGN_MAX} characters on one line`,
     parse: (value, document) => {
@@ -901,6 +915,8 @@ function bookingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'booking.daily_limit', value: b.daily_limit },
     { setting: 'booking.notice_hours', value: b.notice_hours },
     { setting: 'booking.time_zone', value: b.time_zone },
+    { setting: 'booking.meet_link', value: b.meet_link },
+    { setting: 'booking.create_mode', value: b.create_mode },
   ];
 }
 

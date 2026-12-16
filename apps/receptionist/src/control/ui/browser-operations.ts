@@ -61,6 +61,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'booking.approve': 'run',
   'booking.refuse': 'run',
   'booking.cancel': 'run',
+  // The "New meeting" form (PANT-2718). `booking.reschedule` has no screen yet, so it stays off.
+  'booking.create': 'run',
   // Waiting replies screen (s6-replies-that-wait).
   'linkedin.paste': 'run',
   'linkedin.mark_sent': 'run',

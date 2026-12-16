@@ -278,6 +278,21 @@ export interface BookingRow {
   attendee_name?: string;
   attendee_email?: string | null;
   note?: string | null;
+  /** Marked: arrives in `untrusted` (`bookings[<i>].title`). */
+  title?: string | null;
+  /** One entry per guest; each `name` and `email` arrives in `untrusted` (`bookings[<i>].guests[<j>].name`). */
+  guests?: Array<{ name?: string; email?: string }>;
+  meeting_link?: boolean | null;
+  meeting_url?: string | null;
+  origin?: 'caller' | 'operator';
+  /** Whether the calendar sends invites to the attendees when this is booked. */
+  invites_go_out?: boolean;
+}
+
+/** One attendee of a meeting the operator creates with `booking.create`. */
+export interface NewMeetingAttendee {
+  name: string;
+  email: string;
 }
 
 export type CardKind = 'identity' | 'contact' | 'preference' | 'project' | 'date' | 'promise' | 'other';
@@ -502,6 +517,23 @@ export interface Operations {
   'booking.approve': { input: { slug: string; id: string; email?: string }; output: { booking: BookingRow } };
   'booking.refuse': { input: { slug: string; id: string }; output: { booking: BookingRow } };
   'booking.cancel': { input: { slug: string; id: string }; output: { booking: BookingRow } };
+  'booking.create': {
+    input: {
+      slug: string;
+      title: string;
+      start: string;
+      end?: string;
+      event_type?: string;
+      attendees: NewMeetingAttendee[];
+      note?: string;
+      meeting_link?: boolean;
+    };
+    output: { booking: BookingRow };
+  };
+  'booking.reschedule': {
+    input: { slug: string; id: string; start: string; end?: string };
+    output: { booking: BookingRow; link: string | null; notice: string | null };
+  };
   'linkedin.paste': {
     input: { slug: string; profile: string; name: string; text: string };
     output: { reply: HeldReplyRow };

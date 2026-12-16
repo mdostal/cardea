@@ -4,6 +4,7 @@
 // Each receptionist owns one secondary calendar inside the shared concierge account. Bookings
 // made by a receptionist are written only to its own secondary calendar, and free/busy checks
 // query only that secondary calendar, so one receptionist's bookings never block another's time.
+import { randomUUID } from 'node:crypto';
 import type { Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import {
@@ -12,6 +13,8 @@ import {
   BookingError,
   type BookingErrorReason,
   type BookingEventType,
+  type BookingRequest,
+  type BookingRescheduleRequest,
   type BookingSlot,
 } from '../../../contracts/booking.js';
 import { type CalendarErrorReason, CalendarReadError } from '../../../contracts/calendar.js';
@@ -43,6 +46,8 @@ export interface GoogleSecondaryBookingOptions extends GoogleConciergeAuth {
   receptionistSlug: string;
   /** Default slot length in minutes (default 30). */
   slotMinutes?: number;
+  /** Add a Google Meet link when the request does not say (setting `booking.meet_link`, default true). */
+  meetLink?: boolean;
 }
 
 const CreatedCalendarSchema = z.object({
@@ -71,7 +76,54 @@ const CreatedEventSchema = z.object({
   status: z.enum(['confirmed', 'tentative', 'cancelled']).default('confirmed'),
   start: z.object({ dateTime: z.iso.datetime({ offset: true }) }),
   end: z.object({ dateTime: z.iso.datetime({ offset: true }) }),
+  hangoutLink: z.string().optional(),
 });
+
+type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+
+/** Every write tells the attendees: Google sends the invitation, the change and the cancellation by email. */
+export const GOOGLE_SEND_UPDATES = 'all';
+
+/** The Meet link of a created or changed event, only when it is a plain https address on meet.google.com. */
+function meetUrlOf(raw: string | undefined): string | undefined {
+  if (raw === undefined) return undefined;
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'https:' && url.hostname === 'meet.google.com' ? url.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The event body for a new booking: title, description, attendees and, when asked, a Meet link. */
+export function googleEventBody(
+  request: BookingRequest,
+  endIso: string,
+  meetLink: boolean,
+  requestId: string = randomUUID(),
+): Record<string, unknown> {
+  const emails = new Set<string>();
+  const attendees: { email: string; displayName?: string }[] = [];
+  const add = (email: string | undefined, name: string) => {
+    if (email === undefined) return;
+    const key = email.toLowerCase();
+    if (emails.has(key)) return;
+    emails.add(key);
+    attendees.push({ email, displayName: name });
+  };
+  add(request.attendee.email, request.attendee.name);
+  for (const guest of request.guests ?? []) add(guest.email, guest.name);
+  return {
+    summary: request.title ?? `Meeting with ${request.attendee.name}`,
+    ...(request.note === undefined ? {} : { description: request.note }),
+    start: { dateTime: request.slot.start, timeZone: request.attendee.timeZone },
+    end: { dateTime: endIso, timeZone: request.attendee.timeZone },
+    ...(attendees.length === 0 ? {} : { attendees }),
+    ...(meetLink
+      ? { conferenceData: { createRequest: { requestId, conferenceSolutionKey: { type: 'hangoutsMeet' } } } }
+      : {}),
+  };
+}
 
 const apiReason = (status: number): CalendarErrorReason => (status === 401 ? 'unauthorised' : 'provider_error');
 
@@ -110,13 +162,7 @@ function makeAuthorizedRequest(auth: GoogleConciergeAuth) {
     ...(auth.now === undefined ? {} : { now: auth.now }),
   });
 
-  const runOnce = async (
-    url: URL,
-    method: 'GET' | 'POST' | 'DELETE',
-    body: unknown | undefined,
-    token: Secret,
-    signal: AbortSignal,
-  ) =>
+  const runOnce = async (url: URL, method: Method, body: unknown | undefined, token: Secret, signal: AbortSignal) =>
     fetchIcsFeed(url, {
       ...limits,
       signal,
@@ -133,7 +179,7 @@ function makeAuthorizedRequest(auth: GoogleConciergeAuth) {
       },
     });
 
-  return async (url: URL, method: 'GET' | 'POST' | 'DELETE', body: unknown | undefined, signal: AbortSignal) => {
+  return async (url: URL, method: Method, body: unknown | undefined, signal: AbortSignal) => {
     const token = await tokens.get(signal);
     try {
       return await runOnce(url, method, body, token, signal);
@@ -218,6 +264,51 @@ export function createGoogleSecondaryBookingAdapter(options: GoogleSecondaryBook
     requiresEmail: false,
   };
 
+  const eventsUrl = (eventId?: string): URL =>
+    new URL(
+      `${GOOGLE_CALENDARS_URL}${encodeURIComponent(options.calendarId)}/events${
+        eventId === undefined ? '' : `/${encodeURIComponent(eventId)}`
+      }`,
+    );
+
+  /**
+   * Checks free/busy on this receptionist's secondary calendar only. Moving an event checks the new time
+   * against everything but the event itself, which Google reports as busy at its old time only.
+   */
+  async function ensureFree(fromIso: string, toIso: string, signal: AbortSignal, moving?: string): Promise<void> {
+    const startMs = Date.parse(fromIso);
+    const endMs = Date.parse(toIso);
+    const busy = await querySecondaryFreeBusy(options, {
+      calendarId: options.calendarId,
+      from: fromIso,
+      to: toIso,
+      signal,
+    });
+    if (busy.some((b) => overlaps(startMs, endMs, Date.parse(b.start), Date.parse(b.end)))) {
+      if (moving === undefined) throw new BookingError('slot_taken');
+      // Free/busy does not say which event is busy: ask for the moved event and ignore its own interval.
+      const own = parseAnswer(CreatedEventSchema, await send(eventsUrl(moving), 'GET', undefined, signal));
+      const ownStart = Date.parse(own.start.dateTime);
+      const ownEnd = Date.parse(own.end.dateTime);
+      const others = busy.filter((b) => !(Date.parse(b.start) === ownStart && Date.parse(b.end) === ownEnd));
+      if (others.some((b) => overlaps(startMs, endMs, Date.parse(b.start), Date.parse(b.end)))) {
+        throw new BookingError('slot_taken');
+      }
+    }
+  }
+
+  const appointment = (event: z.infer<typeof CreatedEventSchema>, eventTypeId: string): BookedAppointment => {
+    const meetingUrl = meetUrlOf(event.hangoutLink);
+    return {
+      bookingId: event.id,
+      eventTypeId,
+      start: new Date(event.start.dateTime).toISOString(),
+      end: new Date(event.end.dateTime).toISOString(),
+      status: event.status === 'confirmed' ? 'confirmed' : 'pending',
+      ...(meetingUrl === undefined ? {} : { meetingUrl }),
+    };
+  };
+
   return Object.freeze({
     async eventTypes(signal: AbortSignal): Promise<BookingEventType[]> {
       if (signal.aborted) throw new BookingError('aborted');
@@ -257,41 +348,15 @@ export function createGoogleSecondaryBookingAdapter(options: GoogleSecondaryBook
       try {
         const startMs = Date.parse(request.slot.start);
         const endIso = request.slot.end ?? new Date(startMs + slotMs).toISOString();
-        const endMs = Date.parse(endIso);
 
-        // Verify availability on this receptionist's secondary calendar only.
-        const busy = await querySecondaryFreeBusy(options, {
-          calendarId: options.calendarId,
-          from: request.slot.start,
-          to: endIso,
-          signal,
-        });
-        if (busy.some((b) => overlaps(startMs, endMs, Date.parse(b.start), Date.parse(b.end)))) {
-          throw new BookingError('slot_taken');
-        }
+        await ensureFree(request.slot.start, endIso, signal);
 
-        const url = new URL(`${GOOGLE_CALENDARS_URL}${encodeURIComponent(options.calendarId)}/events`);
-        const attendees = request.attendee.email ? [{ email: request.attendee.email }] : [];
-        const answer = await send(
-          url,
-          'POST',
-          {
-            summary: `Booking with ${request.attendee.name}`,
-            ...(request.note === undefined ? {} : { description: request.note }),
-            start: { dateTime: request.slot.start, timeZone: request.attendee.timeZone },
-            end: { dateTime: endIso, timeZone: request.attendee.timeZone },
-            ...(attendees.length === 0 ? {} : { attendees }),
-          },
-          signal,
-        );
-        const created = parseAnswer(CreatedEventSchema, answer);
-        return {
-          bookingId: created.id,
-          eventTypeId: request.slot.eventTypeId,
-          start: new Date(created.start.dateTime).toISOString(),
-          end: new Date(created.end.dateTime).toISOString(),
-          status: created.status === 'confirmed' ? 'confirmed' : 'pending',
-        };
+        const meet = request.meetingLink ?? options.meetLink ?? true;
+        const url = eventsUrl();
+        url.searchParams.set('sendUpdates', GOOGLE_SEND_UPDATES);
+        if (meet) url.searchParams.set('conferenceDataVersion', '1');
+        const answer = await send(url, 'POST', googleEventBody(request, endIso, meet), signal);
+        return appointment(parseAnswer(CreatedEventSchema, answer), request.slot.eventTypeId);
       } catch (error) {
         throw toBookingError(error);
       }
@@ -303,10 +368,29 @@ export function createGoogleSecondaryBookingAdapter(options: GoogleSecondaryBook
 
     async cancel(bookingId: string, signal: AbortSignal): Promise<void> {
       try {
-        const url = new URL(
-          `${GOOGLE_CALENDARS_URL}${encodeURIComponent(options.calendarId)}/events/${encodeURIComponent(bookingId)}`,
-        );
+        const url = eventsUrl(bookingId);
+        url.searchParams.set('sendUpdates', GOOGLE_SEND_UPDATES);
         await send(url, 'DELETE', undefined, signal);
+      } catch (error) {
+        throw toBookingError(error);
+      }
+    },
+
+    async reschedule(request: BookingRescheduleRequest, signal: AbortSignal): Promise<BookedAppointment> {
+      try {
+        const startMs = Date.parse(request.slot.start);
+        const endIso = request.slot.end ?? new Date(startMs + slotMs).toISOString();
+        await ensureFree(request.slot.start, endIso, signal, request.bookingId);
+        const url = eventsUrl(request.bookingId);
+        url.searchParams.set('sendUpdates', GOOGLE_SEND_UPDATES);
+        const zone = request.timeZone === undefined ? {} : { timeZone: request.timeZone };
+        const answer = await send(
+          url,
+          'PATCH',
+          { start: { dateTime: request.slot.start, ...zone }, end: { dateTime: endIso, ...zone } },
+          signal,
+        );
+        return appointment(parseAnswer(CreatedEventSchema, answer), request.slot.eventTypeId);
       } catch (error) {
         throw toBookingError(error);
       }

@@ -177,6 +177,7 @@ describe('a browser signed in with a pairing code', () => {
       'adapters.check',
       'adapters.list',
       'adapters.show',
+      'booking.reschedule',
       'channels.audience',
       'channels.connect',
       'channels.disconnect',
