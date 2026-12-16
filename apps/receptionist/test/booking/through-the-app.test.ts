@@ -30,7 +30,20 @@ interface Step {
   say?: string;
 }
 
-async function receptionist(mode: 'hold' | 'book', adapter: BookingAdapter) {
+async function receptionist(mode: 'hold' | 'book', given: BookingAdapter) {
+  // The call waits until the times have been fetched, not a fixed time, so a loaded machine does not
+  // start the caller's turns before the offer exists.
+  let fetched = 0;
+  const adapter: BookingAdapter = {
+    ...given,
+    slots: async (...args: Parameters<BookingAdapter['slots']>) => {
+      try {
+        return await given.slots(...args);
+      } finally {
+        fetched += 1;
+      }
+    },
+  };
   const h = await channelsHome([]);
   onCleanup(() => h.close());
   const { operatorSegments: _segments, ...screening } = baseInput();
@@ -86,9 +99,13 @@ async function receptionist(mode: 'hold' | 'book', adapter: BookingAdapter) {
     approve: (id: string, email?: string) => services.approve(h.home, 'studio', id, email),
     refuse: (id: string) => services.refuse(h.home, 'studio', id),
     begin: () => app.host.begin({ channelSessionRef: 'line-1', contact: CALLER }),
-    async call(steps: readonly Step[]): Promise<string[]> {
+    async call(steps: readonly Step[], waitForTimes = true): Promise<string[]> {
       const live = await app.host.begin({ channelSessionRef: 'line-1', contact: CALLER });
-      await new Promise((done) => setTimeout(done, 100)); // The greeting: the times arrive meanwhile.
+      // The greeting: the times arrive meanwhile.
+      for (const until = Date.now() + 20_000; waitForTimes && fetched === 0 && Date.now() < until; ) {
+        await new Promise((done) => setTimeout(done, 10));
+      }
+      await new Promise((done) => setTimeout(done, 20));
       const said: string[] = [];
       for (const step of steps) {
         decide = () => ({
@@ -203,7 +220,7 @@ describe('booking through the app', () => {
     const live = await r.begin(); // Waiting for the times would end this test at its time limit.
     expect(live.openingLine).toContain('Example Studio');
     await live.finish({ by: 'caller_hung_up' });
-    expect(await r.call([WHO])).toEqual(['One moment.']);
+    expect(await r.call([WHO], false)).toEqual(['One moment.']);
   }, 5_000);
 
   it.each(['book', 'approve'] as const)(
