@@ -71,6 +71,7 @@ export interface OrderedJoiner {
 /** One log entry: ids and enums only. */
 export interface MeetingLogEntry {
   msg: 'meeting.state';
+  audio?: import('../contracts/meeting.js').MeetingAudioMetric;
   meetingId: string;
   state: MeetingState;
   joinerId?: string;
@@ -204,9 +205,10 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
       let leaveNow: ((reason: LeaveReason) => Promise<MeetingRunResult>) | undefined;
       let inside: MeetingMedia | undefined;
 
-      const publish = (state: MeetingState, extra: { joinerId?: string; reason?: string } = {}) => {
+      const publish = (state: MeetingState, extra: Pick<MeetingLogEntry, 'joinerId' | 'reason' | 'audio'> = {}) => {
         const data = {
           state,
+          ...(extra.audio ? { audio: extra.audio } : {}),
           ...(extra.joinerId === undefined ? {} : { joinerId: extra.joinerId }),
           ...(extra.reason === undefined ? {} : { reason: extra.reason }),
         };
@@ -471,6 +473,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           if (media.kind === 'text') {
             session = startTextSession({
               media,
+              onAudio: (audio) => publish('in_meeting', { joinerId: entry.id, audio }),
               conversation: first,
               contact,
               timers: deps.clock,

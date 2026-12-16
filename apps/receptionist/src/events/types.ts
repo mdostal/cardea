@@ -18,6 +18,7 @@ import {
   JoinRefusalSchema,
   type LeaveReason,
   LeaveReasonSchema,
+  MeetingAudioMetricSchema,
   POLICY_REASONS,
   type PolicyReason,
 } from '../contracts/meeting.js';
@@ -415,6 +416,7 @@ export const MEETING_STATE_REASONS = [
 export const MEETING_STATE_SCHEMAS = {
   data: z.strictObject({
     state: z.enum(MEETING_STATES),
+    audio: MeetingAudioMetricSchema.optional(),
     joinerId: eventId().optional(),
     reason: z.enum(MEETING_STATE_REASONS).optional(),
   }),

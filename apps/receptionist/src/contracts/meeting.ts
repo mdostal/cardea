@@ -82,10 +82,19 @@ export type MeetingStateSignal = z.infer<typeof MeetingStateSignalSchema>;
  * also delivers the meeting's chat marks such a line `chat`; it is dropped before anything reads it.
  */
 export interface MeetingUtterance {
+  /** Local page clock only. Never part of a model turn. */
+  speechEnd?: number;
   text: string;
   speaker?: string;
   kind?: 'speech' | 'chat';
 }
+
+export const MeetingAudioMetricSchema = z.strictObject({
+  fallback: z.enum(['capture_failed', 'no_audio', 'stt_failed', 'stt_unavailable']).optional(),
+  replyMs: z.number().nonnegative().optional(),
+  bargeMs: z.number().nonnegative().optional(),
+});
+export type MeetingAudioMetric = z.infer<typeof MeetingAudioMetricSchema>;
 
 const mediaBase = {
   onState: fn<(cb: (signal: MeetingStateSignal) => void) => void>(),
@@ -97,7 +106,8 @@ export const TextMeetingMediaSchema = z.object({
   ...mediaBase,
   kind: z.literal('text'),
   onUtterance: fn<(cb: (utterance: MeetingUtterance) => void) => void>(),
-  speak: fn<(text: string) => Promise<void>>(),
+  listen: fn<(mayInterrupt: () => boolean, report: (metric: MeetingAudioMetric) => void) => void>().optional(),
+  speak: fn<(text: string, speechEnd?: number) => Promise<void>>(),
   interrupt: fn<() => void>(),
 });
 

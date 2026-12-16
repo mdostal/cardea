@@ -135,7 +135,7 @@ export function installReceivers() {
   window.RTCPeerConnection = new Proxy(window.RTCPeerConnection, {
     construct(target, args, newTarget) {
       const peer = Reflect.construct(target, args, newTarget);
-      peer.addEventListener('track', ({ track, streams }) => {
+      peer.addEventListener('track', ({ track, streams }: { track: Track; streams: Stream[] }) => {
         try {
           tap(track, streams);
         } catch {

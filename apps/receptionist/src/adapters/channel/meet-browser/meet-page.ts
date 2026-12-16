@@ -1,5 +1,6 @@
 import type { Page } from 'playwright-core';
 import type { JoinRefusal, MeetingUtterance } from '../../../contracts/meeting.js';
+import { installReceivers, toggleCapture } from './remote-audio.js';
 
 // These globals exist only inside the serialized page callbacks. Keep the server's Node types intact.
 interface AudioSource {
@@ -38,8 +39,10 @@ export function installVoice() {
   let generation = 0;
   const stop = () => {
     generation++;
+    const playing = !!current;
     current?.stop();
     current = undefined;
+    return playing ? performance.now() : undefined;
   };
   Object.assign(window, {
     cardeaVoice: {
@@ -55,11 +58,12 @@ export function installVoice() {
         source.buffer = buffer;
         source.connect(output);
         current = source;
-        await new Promise<void>((resolve) => {
+        return new Promise<number>((resolve) => {
+          const started = performance.now();
           source.onended = () => {
             source.disconnect();
             if (current === source) current = undefined;
-            resolve();
+            resolve(started);
           };
           source.start();
         });
@@ -70,7 +74,7 @@ export function installVoice() {
 
 interface MeetWindow {
   top: MeetWindow;
-  cardeaVoice: { play(encoded: string): Promise<void>; stop(): void };
+  cardeaVoice: { play(encoded: string): Promise<number | undefined>; stop(): number | undefined };
   captionIds?: WeakMap<CaptionElement, number>;
   lastId?: number;
 }
@@ -116,7 +120,7 @@ export function captionReader() {
   };
 }
 
-export function meetPage(page: Page) {
+export function meetPage(page: Page, capture = false) {
   const button = (name: RegExp) => page.getByRole('button', { name }).first();
   const hangup = button(/^leave call/i);
   const join = button(/^(join now|ask to join)$/i);
@@ -129,9 +133,23 @@ export function meetPage(page: Page) {
   const captions = button(/^turn on captions/i);
 
   let admitted = false;
+  let receive: ((packet: unknown) => void) | undefined;
+  let installed = false;
   return {
     async enter(url: string, waiting: () => void): Promise<JoinRefusal | undefined> {
       await page.addInitScript(installVoice);
+      if (capture) {
+        try {
+          await page.exposeBinding('cardeaFrame', ({ frame }, packet: unknown) => {
+            if (frame === page.mainFrame() && new URL(frame.url()).origin === 'https://meet.google.com')
+              receive?.(packet);
+          });
+          await page.addInitScript(installReceivers);
+          installed = true;
+        } catch {
+          /* Captions remain available. */
+        }
+      }
       await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
       if (new URL(page.url()).origin !== 'https://meet.google.com') return 'sign_in_required';
       await join.or(guest).or(denied).or(signIn).first().waitFor({ timeout: 30000 });
@@ -156,6 +174,10 @@ export function meetPage(page: Page) {
         .first()
         .waitFor({ timeout: 10000 });
       if (await captions.isVisible()) await captions.click({ timeout: 3000 });
+    },
+    async capture(cb?: (packet: unknown) => void) {
+      receive = cb;
+      return installed && page.evaluate(toggleCapture, !!cb);
     },
     async read() {
       if (!(await hangup.isVisible())) return undefined;

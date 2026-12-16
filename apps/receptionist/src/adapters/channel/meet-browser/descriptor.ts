@@ -139,7 +139,7 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
       const joiner = createMeetBrowserJoiner({
         botUrl,
         clock,
-        meet: googleMeet(scope.dir, tts, clock),
+        meet: googleMeet(scope.dir, tts, clock, undefined, async () => opts.stt?.(scope)),
         ...(openWire === undefined ? {} : { openWire }),
       });
       const login = () => signInCommand(scope.dir);
