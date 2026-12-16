@@ -37,6 +37,7 @@
     'aria-description',
     'aria-valuetext',
   ]);
+  const NAME_ATTRS = new Set(['data-self-name', 'data-speaker-name', 'data-participant-name']);
   const KEEP_ATTRS = new Set([
     'class',
     'role',
@@ -165,9 +166,14 @@
           ].includes(name)
         ) {
           el.removeAttribute(name);
-        } else if (TEXT_ATTRS.has(name)) {
+        } else if (TEXT_ATTRS.has(name) || NAME_ATTRS.has(name)) {
           el.setAttribute(name, clean(value));
-        } else if (KEEP_ATTRS.has(name) || value === '' || SAFE_VALUE.test(value)) {
+        } else if (KEEP_ATTRS.has(name) || value === '') {
+          // kept as it is
+        } else if (clean(value) !== value) {
+          // A name, address, link, number or the meeting code inside any other attribute.
+          el.setAttribute(name, clean(value));
+        } else if (SAFE_VALUE.test(value)) {
           // kept as it is
         } else if (name === 'value') {
           el.setAttribute(name, '');

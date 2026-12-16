@@ -8,13 +8,14 @@
 //                                                    copy them into the recorded directory
 //
 // Findings print as `path:line rule`, never the matched text.
-import { copyFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkFixture, FIXTURE_DIR, FIXTURE_IDS, PROVENANCES, STATES } from './meet-capture/rules.mjs';
 
 const top = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const root = join(top, FIXTURE_DIR);
+// CARDEA_MEET_FIXTURE_ROOT points the commands at another fixture directory (the tool's own test uses it).
+const root = process.env.CARDEA_MEET_FIXTURE_ROOT || join(top, FIXTURE_DIR);
 const [command = 'check', ...rest] = process.argv.slice(2);
 
 const listed = (dir) => (existsSync(join(root, dir)) ? readdirSync(join(root, dir)).sort() : []);
@@ -76,6 +77,7 @@ function importFiles(files) {
       bad++;
       continue;
     }
+    mkdirSync(join(root, 'recorded'), { recursive: true });
     copyFileSync(file, join(root, 'recorded', `${id}.html`));
     console.log(`imported ${FIXTURE_DIR}/recorded/${id}.html`);
   }

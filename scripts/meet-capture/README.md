@@ -1,0 +1,66 @@
+# Meet page capture (PANT-2802)
+
+The Meet adapter (`apps/receptionist/src/adapters/channel/meet-browser/meet-page.ts`) reads Google
+Meet's page. Its tests run against saved copies of that page in
+`apps/receptionist/test/fixtures/meet/`:
+
+- `recorded/<id>.html`: a real Meet page, captured and scrubbed with this tool.
+- `synthetic/<id>.html`: a hand-written stand-in, used only while no recording of that id exists.
+
+A recording always wins over the stand-in with the same id. `node scripts/meet-fixtures.mjs status`
+prints how many states have a recording.
+
+## Recording a state
+
+Use your own, ordinary Chrome with your own session. Never run this from a headless, Playwright or
+other test browser that holds a Google session.
+
+1. Bring Meet to the state to record. `states.json` lists the 14 states, the fixture ids each one
+   needs and how to reach it. Most need a second participant; some need a second account.
+2. Open DevTools, paste the whole of `capture.js` into the console and press Enter.
+3. Run, with the real names on the page mapped to placeholders:
+
+   ```js
+   cardeaCapture('guests-waiting', { names: { 'Real Name': 'Example Person' } })
+   ```
+
+   The placeholders allowed are `You`, `Example Desk`, `Example Person`, `Example Guest`,
+   `Example Visitor` and `Example Host`. The tool also finds the signed-in name, caption speakers
+   and "Admit <name>" labels by itself.
+4. Read the `review` list it prints: capitalised phrases left in the text that it could not judge.
+   If one is a name, run it again with that name in `names`.
+5. The browser downloads `<id>.html`. Import it:
+
+   ```sh
+   node scripts/meet-fixtures.mjs import ~/Downloads/guests-waiting.html
+   ```
+
+   Import runs the same checks as `npm run scan` and writes nothing when one fails.
+
+The script reads the page once and downloads a file. It clicks nothing and sends nothing.
+
+## What the scrub removes
+
+Scripts, styles, frames, media, every URL (avatars included), inline handlers, the names above,
+addresses, phone numbers and the meeting code (in text and in attributes). Id-like attribute values
+become `id-N`. Elements that were hidden or had no box get an inline `display:none` or
+`visibility:hidden`, because the stylesheets are not kept.
+
+`scripts/meet-fixtures.mjs check` (part of `npm run scan`, so part of `scripts/verify`) checks
+every fixture again with `rules.mjs`. For names it cannot know, put them in `CARDEA_SCAN_DENYLIST`
+before you commit.
+
+## After importing
+
+- Run `npx vitest run apps/receptionist/test/adapters/meet-browser apps/receptionist/test/conformance/meeting-join.google-meet.test.ts --maxWorkers=2`.
+- If a real page reads differently from its stand-in, the `READINGS` table in
+  `meet-page-fixtures.test.ts` fails. That is the finding: fix `meet-page.ts` (PANT-2805,
+  PANT-2806), not the recording.
+- When all states are recorded, `node scripts/meet-fixtures.mjs status --require-recorded` exits 0
+  and `CARDEA_MEET_REQUIRE_RECORDED=1` makes the DOM test fail on any stand-in.
+
+## Browser for the tests
+
+The DOM tests load the fixtures in Chromium through `playwright-core`, with the network refused.
+They look for `CARDEA_MEET_CHROMIUM`, then Playwright's cache, then a system Chrome or Chromium,
+and fail with an install hint when there is none.
