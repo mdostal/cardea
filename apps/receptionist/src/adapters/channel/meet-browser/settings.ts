@@ -38,6 +38,10 @@ function isBotAddress(value: string): boolean {
   return isLoopbackUrl(url) && url.pathname === '/' && url.search === '' && url.hash === '';
 }
 
+/** `attach`: a normal Chrome Cardea steers over a loopback port. `launch`: a Chrome under test control. */
+export const GOOGLE_MEET_CHROME_MODES = ['attach', 'launch'] as const;
+export type GoogleMeetChromeMode = (typeof GOOGLE_MEET_CHROME_MODES)[number];
+
 export const MeetBrowserSettingsSchema = z.strictObject({
   /** Where the bot listens. The name says the rule, because a refusal names the setting only. */
   loopback_url: z
@@ -45,6 +49,12 @@ export const MeetBrowserSettingsSchema = z.strictObject({
     .max(100)
     .refine(isBotAddress, 'must be an http loopback address of this machine, such as http://127.0.0.1:8765')
     .default(DEFAULT_BOT_URL),
+  /**
+   * How Google Meet is opened. `attach` (the default): Cardea opens the receptionist's own Google Chrome,
+   * an ordinary one with no test switches, and steers it through a control port only this machine can
+   * reach. `launch`: Chrome is started under test control, which Google turns away; for tests only.
+   */
+  google_meet_chrome: z.enum(GOOGLE_MEET_CHROME_MODES).default('attach'),
 });
 export type MeetBrowserSettings = z.infer<typeof MeetBrowserSettingsSchema>;
 
