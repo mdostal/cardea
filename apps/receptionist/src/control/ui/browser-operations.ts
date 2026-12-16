@@ -88,6 +88,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'contacts.card.show': 'run',
   'contacts.card.set': 'run',
   'contacts.card.remove': 'run',
+  // Contact levels list (D55, D58, D68): people waiting at each level.
+  'contacts.levels.list': 'run',
 };
 
 /** True when a browser session with `scopes` may send `op` at all. */

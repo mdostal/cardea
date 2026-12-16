@@ -31,6 +31,7 @@ import { contactsImportOperation } from './ops/contacts-import.js';
 import { CONTACTS_LINKS_OPERATIONS } from './ops/contacts-links.js';
 import { contactsForgetOperation, memoryExportOperation, retentionRunOperation } from './ops/data-handling.js';
 import { doctorFixOperation, doctorRunOperation } from './ops/doctor.js';
+import { HANDOVER_OPERATIONS } from './ops/handover.js';
 import { initOperation } from './ops/init.js';
 import { KNOWLEDGE_OPERATIONS, knowledgePublicOperation } from './ops/knowledge.js';
 import {
@@ -147,6 +148,7 @@ export const ALL_OPERATIONS = [
   linkedinPasteOperation,
   linkedinMarkSentOperation,
   meetingsSyncOperation,
+  ...HANDOVER_OPERATIONS,
 ] as const;
 
 export const operations = createOperationRegistry(ALL_OPERATIONS);
