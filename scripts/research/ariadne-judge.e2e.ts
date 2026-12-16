@@ -1,0 +1,395 @@
+// The Ariadne judge (PANT-2703, S11.22): a test install with invented data, a browser signed in as the operator,
+// and Ariadne mapping and measuring the operator UI at desktop and phone sizes. Run it with
+// `scripts/research/ariadne-judge`, which says what it needs; this file is the part that needs Vitest.
+//
+// Nothing here reaches a network: the carrier, the tunnel and the model are the fakes of the receptionist's test
+// support, the service listens on loopback ports of its own, and the crawler only ever reaches that origin.
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { type Browser, chromium, type Page } from 'playwright-core';
+import { afterAll, expect, it } from 'vitest';
+import { pairingCode } from '../../apps/receptionist/test/support/browser-session.js';
+import { waitFor } from '../../apps/receptionist/test/support/fake-carrier-net.js';
+import { SLUG } from '../../apps/receptionist/test/support/fake-providers.js';
+import { type LivePhone, livePhone, sayAll, until } from '../../apps/receptionist/test/support/live-phone.js';
+import {
+  type ContrastResult,
+  crawlConfig,
+  liveCrawlConfig,
+  type Phase,
+  PRIORITIES,
+  SIZES,
+  summarize,
+  type ViewportRun,
+} from './ariadne-judge-lib.mjs';
+
+const scratch = process.env.ARIADNE_JUDGE_SCRATCH ?? '';
+const ariadne = process.env.ARIADNE_DIR ?? '';
+const out = process.env.ARIADNE_JUDGE_OUT ?? '';
+const hold = process.env.ARIADNE_JUDGE_HOLD === '1';
+const viewports = (process.env.ARIADNE_JUDGE_VIEWPORTS ?? 'desktop,mobile').split(',');
+
+const say = (text: string) => process.stdout.write(`ariadne-judge: ${text}\n`);
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+let phone: LivePhone | undefined;
+const closers: Array<() => Promise<void> | void> = [];
+
+afterAll(async () => {
+  for (const close of closers.reverse()) await close();
+  await phone?.close();
+});
+
+/** Runs one Ariadne command in its own checkout, through its host-rule wrapper, and returns what it printed. */
+function runAriadne(args: string[], lock: string, log: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(join(ariadne, 'scripts/env.sh'), ['npx', 'tsx', 'src/cli.ts', ...args], {
+      cwd: ariadne,
+      env: { ...process.env, ARIADNE_RUNS: join(scratch, 'runs'), ARIADNE_LOCK: lock, CARDEA_TEST: undefined },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let text = '';
+    const keep = (chunk: Buffer) => {
+      text += chunk.toString();
+      writeFileSync(log, chunk, { flag: 'a' });
+    };
+    child.stdout.on('data', keep);
+    child.stderr.on('data', keep);
+    child.on('error', reject);
+    child.on('close', (code) =>
+      code === 0 ? resolve(text) : reject(new Error(`ariadne ${args[0]} exited ${code}:\n${text.slice(-2000)}`)),
+    );
+  });
+}
+
+const CALLER_LINES = [
+  'Hello, this is Alex Example.',
+  'Is the studio free on Thursday?',
+  'We are planning a spring catalogue.',
+  'It would be about forty pages.',
+  'The deadline is in March.',
+  'Could someone call me back today?',
+  'I have worked with a studio before.',
+  'Our budget is set already.',
+  'The photos are ready.',
+  'We need help with the layout.',
+  'A short meeting would be enough.',
+  'The printer is booked for April.',
+  'We want a matte finish.',
+  'There are three product lines.',
+  'Each line has its own colours.',
+  'The cover needs a new photo.',
+  'We can send the copy next week.',
+  'The last catalogue was too long.',
+  'Our team is small.',
+  'I can come to the studio.',
+  'Mornings suit me best.',
+  'I will wait for your call.',
+];
+const REPLIES = ['Noted.', 'Thank you.', 'I see.', 'Understood.', 'Good to know.', 'All right.'];
+const TOPICS = ['the dates', 'the catalogue', 'the pages', 'the deadline', 'the call back'];
+
+/**
+ * One live call for the live phase: a caller who says a new line every twelve seconds, so neither the silence
+ * limit nor the repeat guard ends it. The safety limits of a phone call still end it after five minutes, which
+ * is longer than the live crawl.
+ */
+async function startALiveCall(p: LivePhone): Promise<() => Promise<void>> {
+  const replies = REPLIES.flatMap((reply) => TOPICS.map((topic) => `${reply} About ${topic}.`));
+  p.h.script([
+    { say: 'Hello, you have reached Example Studio. How can I help?', action: null },
+    ...replies.map((say) => ({ say, action: null })),
+  ]);
+  const call = await p.carrier.call();
+  const relay = await call.connect();
+  await waitFor(() => relay.isOpen());
+  let stopped = false;
+  const talking = (async () => {
+    for (const line of CALLER_LINES) {
+      if (stopped || !relay.isOpen()) break;
+      relay.say(line);
+      for (let wait = 0; wait < 12 && !stopped && relay.isOpen(); wait += 1) await sleep(1000);
+    }
+  })();
+  await until(async () => (await p.live()).length > 0, 30_000);
+  return async () => {
+    stopped = true;
+    await talking;
+    if (relay.isOpen()) relay.hangUp();
+    await call.sessionEnded().catch(() => {});
+  };
+}
+
+/** A change that waits for the terminal (D41). One expires after fifteen minutes; a crawl takes longer. */
+async function askForAnApproval(p: LivePhone): Promise<void> {
+  const asked = await p.api('settings.install.set', { key: 'public_base_url', value: 'https://studio.example.com' });
+  expect(asked.status).toBe(202);
+}
+
+/** Keeps a change waiting for approval for as long as the run goes on, so no screen changes under the crawler. */
+function keepAnApprovalWaiting(p: LivePhone): () => void {
+  const timer = setInterval(() => void askForAnApproval(p).catch(() => {}), 5 * 60_000);
+  return () => clearInterval(timer);
+}
+
+/** Invented data for every screen the five flows pass through. Every name and number is fictional. */
+async function seed(p: LivePhone): Promise<void> {
+  // A finished call that left a message.
+  p.h.script([
+    { say: 'Hello, you have reached Example Studio. Who is calling?', action: null },
+    {
+      say: 'Thank you. I will pass your message on.',
+      action: {
+        type: 'take_message',
+        message: {
+          callerName: 'Riley Sample',
+          callbackNumber: '+15555550101',
+          note: 'Would like a quote for the spring catalogue.',
+        },
+      },
+    },
+  ]);
+  const first = await p.carrier.call();
+  const relay = await first.connect();
+  await sayAll(relay, ['Hello, this is Riley Sample.', 'Please ask them to call me back about the catalogue.']);
+  await until(async () => (await p.api('messages.list', { slug: SLUG })).body.data?.messages?.length > 0);
+  say('seeded a message');
+
+  await askForAnApproval(p);
+  closers.push(keepAnApprovalWaiting(p));
+  say('seeded a pending approval');
+
+  // The operator's event type, set at the terminal as a person would, and a held booking request.
+  const set = await p.h.run(['settings', 'set', SLUG, 'booking.event_type', '101'], {
+    confirm: true,
+    isTerminal: true,
+  });
+  say(`settings set booking.event_type: exit ${set.exitCode}${set.err ? `: ${set.err.trim()}` : ''}`);
+  const start = new Date(Date.now() + 2 * 24 * 3600_000);
+  start.setUTCHours(10, 0, 0, 0);
+  const booked = await p.api('booking.create', {
+    slug: SLUG,
+    title: 'Portfolio review',
+    start: start.toISOString(),
+    attendees: [{ name: 'Sam Example', email: 'sam@example.com' }],
+  });
+  say(`booking.create answered ${booked.status}${booked.status >= 400 ? `: ${booked.body.error?.message}` : ''}`);
+}
+
+/** Signs in through the real sign-in screen with a code from `cardea ui pair`, staying signed in. */
+async function signIn(browser: Browser, p: LivePhone, statePath: string): Promise<void> {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(`${new URL(p.operatorUrl).origin}/ui/`);
+  await page.getByLabel('Pairing code').fill(await pairingCode(p.h.home, '--name', 'Ariadne judge'));
+  await page.getByLabel(/stay signed in/i).check();
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('navigation').first().waitFor();
+  await context.storageState({ path: statePath });
+  await context.close();
+}
+
+/** axe-core from Ariadne's own install: the rule its contrast pass runs. */
+function axeSource(): string {
+  return readFileSync(join(ariadne, 'node_modules/axe-core/axe.min.js'), 'utf8');
+}
+
+/** The screens a click opens on the same address, which a load of the address alone never shows. */
+const OPENED: Array<{ name: string; phase: Phase; path: string; open(page: Page): Promise<void> }> = [
+  {
+    name: 'take over confirmation',
+    phase: 'live',
+    path: '/ui/live',
+    async open(page) {
+      await page.getByRole('region', { name: 'Call controls' }).getByRole('button', { name: 'Take over' }).click();
+      await page.getByRole('alertdialog').waitFor();
+    },
+  },
+  {
+    name: 'new meeting form',
+    phase: 'main',
+    path: '/ui/meetings',
+    async open(page) {
+      await page.getByRole('button', { name: 'New meeting' }).click({ timeout: 10_000 });
+      await page.getByRole('form', { name: 'New meeting' }).waitFor();
+    },
+  },
+  {
+    name: 'wizard review',
+    phase: 'main',
+    path: '/ui/settings/setup',
+    async open(page) {
+      await page.getByLabel('Slug', { exact: true }).fill('front-desk');
+      await page.getByLabel('Brand', { exact: true }).fill('Front Desk');
+      for (let i = 0; i < 20; i += 1) {
+        if (await page.getByRole('button', { name: /^Create the receptionist/ }).count()) return;
+        const review = page.getByRole('button', { name: /^Skip to review/ });
+        const next = page.getByRole('button', { name: /^(Next|Skip for now)$/ });
+        await ((await review.count()) ? review : next).first().click();
+        await sleep(400);
+      }
+    },
+  },
+];
+
+/**
+ * Contrast in light and dark, with the rule Ariadne's contrast pass runs (axe `color-contrast`, WCAG 2 AA). That
+ * pass sends GET requests only, and every read of the operator API is a POST, so it would audit each screen's
+ * error state; this one loads each crawled address in a signed-in browser that may send the same reads.
+ */
+async function contrast(browser: Browser, origin: string, statePath: string, paths: string[], phase: Phase) {
+  const source = axeSource();
+  const results: ContrastResult[] = [];
+  for (const size of viewports) {
+    const viewport = SIZES[size as keyof typeof SIZES];
+    for (const theme of ['light', 'dark'] as const) {
+      const context = await browser.newContext({
+        storageState: statePath,
+        viewport,
+        colorScheme: theme,
+        reducedMotion: 'reduce',
+        bypassCSP: true,
+        hasTouch: size !== 'desktop',
+      });
+      const page = await context.newPage();
+      const audit = async (screen: string) => {
+        await page.evaluate(source);
+        // A string runs in the page, so this file needs no DOM types.
+        const found = (await page.evaluate(
+          "window.axe.run(document, { runOnly: ['color-contrast'], resultTypes: ['violations'] })",
+        )) as { violations: Array<{ nodes: Array<{ target: string[]; any: Array<{ data: unknown }> }> }> };
+        const nodes = found.violations.flatMap((v) => v.nodes);
+        results.push({
+          phase,
+          size,
+          theme,
+          screen,
+          failures: nodes.length,
+          nodes: nodes.slice(0, 10).map((node) => ({ target: node.target.join(' '), data: node.any[0]?.data ?? null })),
+        });
+      };
+      for (const path of paths) {
+        await page.goto(`${origin}${path}`);
+        await sleep(1200);
+        await audit(path);
+      }
+      for (const opened of OPENED.filter((item) => item.phase === phase)) {
+        await page.goto(`${origin}${opened.path}`);
+        await sleep(1200);
+        try {
+          await opened.open(page);
+          await sleep(500);
+          await audit(`${opened.path} (${opened.name})`);
+        } catch (error) {
+          results.push({
+            phase,
+            size,
+            theme,
+            screen: `${opened.path} (${opened.name})`,
+            failures: -1,
+            nodes: [],
+            error: String(error).slice(0, 200),
+          });
+        }
+      }
+      await context.close();
+    }
+  }
+  return results;
+}
+
+it('maps and measures the operator UI', async () => {
+  expect(scratch.startsWith('/'), 'ARIADNE_JUDGE_SCRATCH').toBe(true);
+  expect(existsSync(join(ariadne, 'scripts/env.sh')), 'ARIADNE_DIR').toBe(true);
+  mkdirSync(scratch, { recursive: true });
+
+  // The crawler asks the operator API far more often than a person, so the install's own limit is raised
+  // (the test install sees only the env it is given, not this process's).
+  phone = await livePhone({ env: { CARDEA_API_RATE_LIMIT: '100000' } });
+  const origin = new URL(phone.operatorUrl).origin;
+  say(`test install at ${origin}`);
+  await seed(phone);
+
+  const browser = await chromium.launch({ executablePath: process.env.CARDEA_UI_E2E_CHROMIUM || undefined });
+  closers.push(() => browser.close());
+  const statePath = join(scratch, 'operator-state.json');
+  await signIn(browser, phone, statePath);
+  say('signed in as the operator');
+
+  const configPath = join(scratch, 'cardea-operator.json');
+  writeFileSync(configPath, `${JSON.stringify(crawlConfig({ origin, statePath }), null, 2)}\n`);
+  const liveConfigPath = join(scratch, 'cardea-operator-live.json');
+  writeFileSync(liveConfigPath, `${JSON.stringify(liveCrawlConfig({ origin, statePath }), null, 2)}\n`);
+  if (hold) {
+    const stop = join(scratch, 'stop');
+    say(`holding; configs ${configPath} and ${liveConfigPath}; touch ${stop} to stop`);
+    while (!existsSync(stop)) await sleep(2000);
+    return;
+  }
+
+  /** One crawl per size, side by side (each its own crawl set and lock), then Ariadne's digest of each. */
+  const crawl = async (phase: Phase, config: string, extra: string[]): Promise<ViewportRun[]> => {
+    const before = new Set(readdirSync(join(scratch, 'runs'), { withFileTypes: false }).map(String));
+    await Promise.all(
+      viewports.map((size) =>
+        runAriadne(
+          ['crawl', '--config', config, '--viewport', size, ...extra],
+          join(scratch, `${phase}-${size}.lock`),
+          join(scratch, `crawl-${phase}-${size}.log`),
+        ),
+      ),
+    );
+    const runs: ViewportRun[] = [];
+    for (const id of readdirSync(join(scratch, 'runs')).filter((name) => !before.has(name))) {
+      const run = join(scratch, 'runs', id);
+      if (!existsSync(join(run, 'graph.json'))) continue;
+      const size = viewports.find((name) => id.includes(`-${name}-`)) ?? id;
+      await runAriadne(
+        ['digest', '--config', config, run, '--md', join(run, 'digest.md')],
+        join(scratch, `${phase}-${size}.lock`),
+        join(scratch, `digest-${phase}-${size}.log`),
+      );
+      runs.push({
+        phase,
+        size,
+        graph: JSON.parse(readFileSync(join(run, 'graph.json'), 'utf8')),
+        measures: JSON.parse(readFileSync(join(run, 'measures.json'), 'utf8')),
+      });
+    }
+    return runs;
+  };
+  mkdirSync(join(scratch, 'runs'), { recursive: true });
+
+  // The whole UI, with nothing changing under the crawler: no call comes in while it maps.
+  say(`crawling every screen at ${viewports.join(' and ')}; logs in ${scratch}`);
+  const runs = await crawl(
+    'main',
+    configPath,
+    PRIORITIES.flatMap((rule) => ['--priority', rule]),
+  );
+  const paths = [
+    ...new Set(
+      runs.flatMap((run) =>
+        (run.graph.states as Array<{ entryUrl: string | null }>)
+          .map((state) => state.entryUrl)
+          .filter((url): url is string => typeof url === 'string' && url.startsWith(origin))
+          .map((url) => new URL(url).pathname),
+      ),
+    ),
+  ].sort();
+  say(`crawled and digested ${paths.length} addresses; checking contrast`);
+  const checked = await contrast(browser, origin, statePath, paths, 'main');
+
+  // The live panel with a call in progress, inside one call; the call banner shows on every other screen.
+  const endCall = await startALiveCall(phone);
+  say('a call is live; crawling the live panel');
+  runs.push(...(await crawl('live', liveConfigPath, [])));
+  checked.push(...(await contrast(browser, origin, statePath, ['/ui/live', '/ui/messages'], 'live')));
+  await endCall();
+
+  const target = out || join(scratch, 'out');
+  mkdirSync(target, { recursive: true });
+  for (const [name, text] of Object.entries(summarize(runs, checked, { origin })))
+    writeFileSync(join(target, name), text);
+  say(`wrote the map and the numbers to ${target}`);
+});
