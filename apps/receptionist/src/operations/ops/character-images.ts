@@ -26,7 +26,19 @@ const galleryLayers = z.strictObject({
       furrowed: imageId.optional(),
     })
     .optional(),
-  mouth: z.record(z.enum(MOUTH_SHAPES), imageId).optional(),
+  mouth: z
+    .strictObject({
+      A: imageId.optional(),
+      B: imageId.optional(),
+      C: imageId.optional(),
+      D: imageId.optional(),
+      E: imageId.optional(),
+      F: imageId.optional(),
+      G: imageId.optional(),
+      H: imageId.optional(),
+      X: imageId.optional(),
+    })
+    .optional(),
 });
 const gallery = z.strictObject({ slug: slugField, image: imageId.optional() });
 const view = z.strictObject({

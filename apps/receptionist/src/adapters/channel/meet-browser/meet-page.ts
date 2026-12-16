@@ -118,13 +118,7 @@ export function installVoice(camera?: MeetCameraConfig) {
           const scale = Math.min(maxH / img.naturalHeight, 720 / img.naturalWidth);
           const w = Math.round(img.naturalWidth * scale);
           const h = Math.round(img.naturalHeight * scale);
-          ctx.drawImage(
-            img,
-            Math.round((canvas.width - w) / 2),
-            Math.round((canvas.height - h) / 2) - bounceY,
-            w,
-            h,
-          );
+          ctx.drawImage(img, Math.round((canvas.width - w) / 2), Math.round((canvas.height - h) / 2) - bounceY, w, h);
         };
 
         let tick = 0;

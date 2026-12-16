@@ -44,7 +44,8 @@ const showOutput = z.strictObject({
 /** Shows the character currently installed on a receptionist, if any. */
 export const characterShowOperation: Operation<typeof showInput, typeof showOutput> = {
   name: 'character.show',
-  description: 'Show the character installed on a receptionist, its source, states, fallbacks and open-character profile.',
+  description:
+    'Show the character installed on a receptionist, its source, states, fallbacks and open-character profile.',
   input: showInput,
   output: showOutput,
   surfaces: { cli: true, api: true, mcp: true },

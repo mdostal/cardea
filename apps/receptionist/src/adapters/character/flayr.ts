@@ -5,13 +5,13 @@ import type { AdapterDescriptor, Secret } from '@cardea/conversation';
 import { stringify } from 'yaml';
 import { z } from 'zod';
 import {
-  CHARACTER_CAPS as caps,
   CHARACTER_MODEL_MAX_COUNT,
   CHARACTER_WIKI_MAX_BYTES,
   CHARACTER_WIKI_MAX_PAGES,
   type CharacterLayers,
   type CharacterModelEntry,
   type CharacterWikiPage,
+  CHARACTER_CAPS as caps,
   inspectImageBytes,
   inspectModelBytes,
   isHexColor,
@@ -188,10 +188,7 @@ const EYE_PARTS = new Set(['open', 'closed', 'wide', 'squint']);
 const BROW_PARTS = new Set(['neutral', 'raised', 'furrowed']);
 const MOUTH_SET = new Set<string>(MOUTH_SHAPES);
 
-async function copyLayers(
-  folder: string,
-  approved: z.infer<typeof asset>[],
-): Promise<CharacterLayers | undefined> {
+async function copyLayers(folder: string, approved: z.infer<typeof asset>[]): Promise<CharacterLayers | undefined> {
   const byTag = new Map<string, string>();
   for (const a of approved) {
     const tag = a.canonical ?? a.role;

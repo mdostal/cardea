@@ -74,9 +74,7 @@ export function cameraConfigFromCharacter(
             ...(dataUriForPath(manifestLayers.eyes?.closed)
               ? { closed: dataUriForPath(manifestLayers.eyes?.closed) }
               : {}),
-            ...(dataUriForPath(manifestLayers.eyes?.wide)
-              ? { wide: dataUriForPath(manifestLayers.eyes?.wide) }
-              : {}),
+            ...(dataUriForPath(manifestLayers.eyes?.wide) ? { wide: dataUriForPath(manifestLayers.eyes?.wide) } : {}),
             ...(dataUriForPath(manifestLayers.eyes?.squint)
               ? { squint: dataUriForPath(manifestLayers.eyes?.squint) }
               : {}),

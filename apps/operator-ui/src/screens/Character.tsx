@@ -105,81 +105,81 @@ function Editor({ slug }: { slug: string }) {
         </article>
       )}
       <div className="character-grid">
-      {background && (
-        <article className="character-card stack">
-          <h2>Background</h2>
-          {background.startsWith('#') ? (
-            <div className="colour-preview" style={{ backgroundColor: background }} />
-          ) : images[background] ? (
-            <img src={images[background]} alt="Background preview" />
-          ) : (
-            <p>Loading image…</p>
-          )}
-          <select
-            className="field"
-            aria-label="Background"
-            value={background}
-            disabled={busy || !!requests.background}
-            onChange={(event) => choose({ ...choices, background: event.target.value })}
-          >
-            {gallery.backgrounds.map((id) => (
-              <option key={id} value={id}>
-                {id.startsWith('#') ? `Colour ${id}` : `Image ${gallery.images.indexOf(id) + 1}`}
-                {id === gallery.background ? ' (current)' : ''}
-              </option>
-            ))}
-          </select>
-          {requests.background ? (
-            <code>cardea approve {requests.background}</code>
-          ) : (
-            <Button
-              disabled={
-                busy || background === gallery.background || (!background.startsWith('#') && !images[background])
-              }
-              onClick={() => request('background', background)}
-            >
-              Request background
-            </Button>
-          )}
-        </article>
-      )}
-      {gallery.states.map(({ state, image, fallback }) => {
-        const selected = choices[state] ?? image;
-        const changed = selected !== image || (fallback && choices[state] !== undefined);
-        return (
-          <article className="character-card stack" key={state}>
-            <h2>{state}</h2>
-            {images[selected] ? <img src={images[selected]} alt={state} /> : <p>Loading image…</p>}
-            <span className="muted">{changed ? 'Preview' : fallback ? 'Uses idle' : 'Installed'}</span>
+        {background && (
+          <article className="character-card stack">
+            <h2>Background</h2>
+            {background.startsWith('#') ? (
+              <div className="colour-preview" style={{ backgroundColor: background }} />
+            ) : images[background] ? (
+              <img src={images[background]} alt="Background preview" />
+            ) : (
+              <p>Loading image…</p>
+            )}
             <select
               className="field"
-              aria-label={`Image for ${state}`}
-              value={fallback && !changed ? '' : selected}
-              disabled={busy || !!requests[state]}
-              onChange={(e) => choose({ ...choices, [state]: e.target.value })}
+              aria-label="Background"
+              value={background}
+              disabled={busy || !!requests.background}
+              onChange={(event) => choose({ ...choices, background: event.target.value })}
             >
-              {fallback && (
-                <option value="" disabled>
-                  Use idle
-                </option>
-              )}
-              {gallery.images.map((id, i) => (
-                <option value={id} key={id}>
-                  Image {i + 1}
-                  {id === image && !fallback ? ' (current)' : ''}
+              {gallery.backgrounds.map((id) => (
+                <option key={id} value={id}>
+                  {id.startsWith('#') ? `Colour ${id}` : `Image ${gallery.images.indexOf(id) + 1}`}
+                  {id === gallery.background ? ' (current)' : ''}
                 </option>
               ))}
             </select>
-            {requests[state] ? (
-              <code>cardea approve {requests[state]}</code>
+            {requests.background ? (
+              <code>cardea approve {requests.background}</code>
             ) : (
-              <Button disabled={busy || !changed || !images[selected]} onClick={() => request(state, selected)}>
-                Request change
+              <Button
+                disabled={
+                  busy || background === gallery.background || (!background.startsWith('#') && !images[background])
+                }
+                onClick={() => request('background', background)}
+              >
+                Request background
               </Button>
             )}
           </article>
-        );
-      })}
+        )}
+        {gallery.states.map(({ state, image, fallback }) => {
+          const selected = choices[state] ?? image;
+          const changed = selected !== image || (fallback && choices[state] !== undefined);
+          return (
+            <article className="character-card stack" key={state}>
+              <h2>{state}</h2>
+              {images[selected] ? <img src={images[selected]} alt={state} /> : <p>Loading image…</p>}
+              <span className="muted">{changed ? 'Preview' : fallback ? 'Uses idle' : 'Installed'}</span>
+              <select
+                className="field"
+                aria-label={`Image for ${state}`}
+                value={fallback && !changed ? '' : selected}
+                disabled={busy || !!requests[state]}
+                onChange={(e) => choose({ ...choices, [state]: e.target.value })}
+              >
+                {fallback && (
+                  <option value="" disabled>
+                    Use idle
+                  </option>
+                )}
+                {gallery.images.map((id, i) => (
+                  <option value={id} key={id}>
+                    Image {i + 1}
+                    {id === image && !fallback ? ' (current)' : ''}
+                  </option>
+                ))}
+              </select>
+              {requests[state] ? (
+                <code>cardea approve {requests[state]}</code>
+              ) : (
+                <Button disabled={busy || !changed || !images[selected]} onClick={() => request(state, selected)}>
+                  Request change
+                </Button>
+              )}
+            </article>
+          );
+        })}
       </div>
     </div>
   );

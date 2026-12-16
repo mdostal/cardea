@@ -18,6 +18,7 @@ import { importCharacterFromFolder, readInstalledCharacter } from '../../src/cha
 import type { HomePath } from '../../src/home/resolve.js';
 import { characterShowOperation, characterValidateOperation } from '../../src/operations/ops/character.js';
 import { characterGalleryOperation } from '../../src/operations/ops/character-images.js';
+import type { Slug } from '../../src/store/slug.js';
 
 // Minimal valid 1x1 PNG buffer (67 bytes).
 const TINY_PNG = Buffer.from(
@@ -162,7 +163,8 @@ describe('full open-character package (PANT-2691, D70)', () => {
     expect(installed?.models).toHaveLength(2);
 
     const ctx = { home } as Parameters<typeof characterShowOperation.handler>[0];
-    const shown = await characterShowOperation.handler(ctx, { slug: 'front-desk' });
+    const slug = 'front-desk' as Slug;
+    const shown = await characterShowOperation.handler(ctx, { slug });
     expect(shown.installed).toBe(true);
     expect(shown.sheet?.age).toBe('adult');
     expect(shown.sheet?.ai_labeled).toBe(true);
@@ -177,7 +179,7 @@ describe('full open-character package (PANT-2691, D70)', () => {
     expect(validated.layers).toBe(true);
     expect(validated.models).toBe(2);
 
-    const gallery = await characterGalleryOperation.handler(ctx, { slug: 'front-desk' });
+    const gallery = await characterGalleryOperation.handler(ctx, { slug });
     expect(gallery.layers?.body).toMatch(/^[a-f0-9]{64}$/);
     expect(gallery.layers?.eyes?.open).toMatch(/^[a-f0-9]{64}$/);
     expect(gallery.layers?.brows?.neutral).toMatch(/^[a-f0-9]{64}$/);
