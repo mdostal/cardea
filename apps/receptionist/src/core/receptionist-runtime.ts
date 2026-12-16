@@ -49,6 +49,7 @@ import {
   elevationOf,
   mentionFirstOf,
   recallOf,
+  sellersOf,
   type TypeId,
 } from '../settings/schema.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
@@ -104,8 +105,13 @@ export interface ReceptionistRuntimeDeps {
    * the caller closes after this. Without it the runtime opens its own.
    */
   store?: ReceptionistStore;
-  /** Optional channel-specific screening applied before the normal output guard. */
+  /**
+   * The seller handling in place of the stored `sellers.*` settings (a LinkedIn paste reads them with
+   * its own policy). Absent, they are read from settings for every conversation but a meeting's.
+   */
   sellers?: import('../contracts/index.js').SellersConfig;
+  /** The seller state of each conversation; a LinkedIn thread seeds it with the replies already kept. */
+  sellerState?(): import('../screening/seller-turn.js').SellerTurnState;
   turnModel?(model: LlmAdapter): LlmAdapter;
   threadHistory?: import('../calls/recall.js').RecallHook;
   /** The path the conversations arrive on, for the recording decision and the call record. */
@@ -452,7 +458,10 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         async loadConfig() {
           await refreshForbidden();
           const config = await screening();
-          return deps.sellers ? { ...config, sellers: deps.sellers } : config;
+          // Nobody in a meeting is held to the seller limits: several may speak, and none is vouched for.
+          if (meeting !== undefined) return config;
+          const sellers = deps.sellers ?? storedSellers(await deps.settings.document(store));
+          return { ...config, sellers };
         },
         async llm() {
           const model = await storedModel();
@@ -460,6 +469,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           warmUp(model);
           return deps.turnModel?.(model) ?? model;
         },
+        ...(deps.sellerState === undefined ? {} : { sellerState: deps.sellerState }),
         summaryLlm: storedModel,
         answers,
         accounts,
@@ -676,4 +686,14 @@ function randomSuffix(): string {
   return Math.floor(Math.random() * 36 ** 4)
     .toString(36)
     .padStart(4, '0');
+}
+
+/** The stored `sellers.*` settings as the seller limits read them (screening/seller-turn.ts). */
+function storedSellers(document: ScreeningSettingsDocument): import('../contracts/index.js').SellersConfig {
+  const stored = sellersOf(document as Parameters<typeof sellersOf>[0]);
+  return {
+    signs: stored.signs,
+    keepLimit: stored.keep_limit,
+    ...(stored.standing_offer ? { standingOffer: stored.standing_offer } : {}),
+  };
 }
