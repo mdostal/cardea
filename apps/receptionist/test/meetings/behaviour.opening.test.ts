@@ -29,7 +29,9 @@ describe('the first words in a meeting (J3.79)', () => {
     for (const line of [meetingAnnouncement(NAMES, NOTES_ONLY), meetingOpening(NAMES, NOTES_ONLY, false)]) {
       expect(line).toContain('an AI assistant answering for Example Studio');
     }
-    expect(opening.indexOf('AI assistant')).toBeLessThan(opening.indexOf('find out what this meeting is about'));
+    expect(opening.indexOf('AI assistant')).toBeLessThan(opening.indexOf('take notes for'));
+    // Taking part in the meeting (the default stance), it asks nobody who they are.
+    expect(opening).not.toContain('Who is here');
     // Neither the operator's words nor the lines of a call are in it.
     expect(opening).not.toContain('Robin');
     expect(opening).not.toMatch(/\bcall\b/);

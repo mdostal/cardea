@@ -77,6 +77,7 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
         signal: conversation.signal,
         tick: () => conversation.tick(),
         outcome: () => conversation.outcome(),
+        facts: () => conversation.state().facts,
         noteInterrupted: (heardText: string) => conversation.noteInterrupted(heardText),
         noteActivity: () => conversation.noteActivity(),
         noteExchange: (line: ExchangedLine) => conversation.noteExchange(line),

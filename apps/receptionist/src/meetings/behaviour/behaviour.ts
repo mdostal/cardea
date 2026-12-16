@@ -10,16 +10,32 @@
 // A speaker label is the meeting service's text. Here it is only counted: a second one means a group.
 import type { ContentPart, ReplyEvent, Turn } from '@cardea/conversation';
 import type { ConversationHost, LiveConversation } from '../../contracts/channel.js';
-import { FOLLOW_UP_MS, isAddressed, type OwnTurn } from './addressed.js';
+import { NAME_FACT } from '../../screening/policy.js';
+import { FOLLOW_UP_MS, isAddressed, isDirectQuestion, type OwnTurn } from './addressed.js';
 import { asksToLeave } from './leave-phrase.js';
 import {
   type Kept,
+  MEETING_DEAF_LINE,
   type MeetingNames,
   meetingAnnouncement,
   meetingForwardFailedLine,
   meetingLeavingLine,
+  meetingNameReadBack,
   meetingOpening,
+  meetingRecordingAnswer,
+  type Stance,
 } from './lines.js';
+import {
+  asks,
+  asksAboutRecording,
+  asksForName,
+  deniesName,
+  isFarewell,
+  isFragment,
+  readableName,
+  sameQuestion,
+  sentencesOf,
+} from './turns.js';
 
 /** The reason of the `end` event a request to leave gives; the runner leaves with it. */
 export const ASKED_TO_LEAVE = 'asked_to_leave';
@@ -29,6 +45,12 @@ export const CONVERSATION_PEOPLE = 2;
 export const REPEAT_EVERY_MS = 15 * 60_000;
 /** Whoever came in so soon after the announcement began has heard most of it, or hears the next one. */
 export const REPEAT_GAP_MS = 10_000;
+/** How long nothing may be heard, while people are there, before it says it cannot hear anyone (`meetings.deaf_notice_seconds`). */
+export const DEAF_NOTICE_MS = 90_000;
+/** How many of its own last turns a question is not asked again after (PANT-2716). */
+export const REPEAT_QUESTION_TURNS = 2;
+/** The most of the fragments heard before a turn that is carried into it, in characters. */
+const HELD_MAX_CHARS = 300;
 /** Where nobody reports who joins, the first words to the receptionist this soon are from who was there. */
 const FIRST_WORDS_MS = 60_000;
 /** Roughly how long one character takes to say, for a way in that does not report the end of speech. */
@@ -39,6 +61,10 @@ export interface MeetingBehaviourDeps {
   clock: { now(): number };
   /** `meetings.listen`. */
   listen: 'conversation' | 'addressed';
+  /** `meetings.stance`: take part in the meeting (the default), or screen it as a call. */
+  stance?: Stance;
+  /** `meetings.deaf_notice_seconds`, in ms; 0 never says it. */
+  deafNoticeMs?: number;
   /** How many people besides the receptionist the invitation names; undefined when nobody knows. */
   otherAttendees?: number;
   /** The invitation names the operator. */
@@ -49,6 +75,7 @@ export interface MeetingBehaviourDeps {
 
 export interface MeetingBehaviour {
   readonly names: MeetingNames;
+  readonly stance: Stance;
   /** The rules around the engine of every conversation held in this meeting. */
   wrap(host: ConversationHost): ConversationHost;
   /** The first line of a conversation: the fixed opening, or the offer to take a message. */
@@ -59,13 +86,27 @@ export interface MeetingBehaviour {
   participantJoined(): void;
   /** The announcement that has to be said again now, if any. Saying it is up to the caller. */
   dueAnnouncement(): string | undefined;
+  /**
+   * The line that says it cannot hear anyone, when it is due now (PANT-2716): it heard people before, they
+   * are still there (`alone` is false), and nothing has been heard for `deafNoticeMs` (captions or audio
+   * lost). Said once until somebody is heard again. Saying it is up to the caller.
+   */
+  dueDeafNotice(alone: boolean): string | undefined;
 }
 
 const textOf = (parts: readonly ContentPart[]): string =>
   parts.map((part) => (part.type === 'text' ? part.text : '')).join(' ');
 
+/**
+ * Where the one read-back of a name stands: not given yet, read back and waiting for the answer, the answer
+ * said no and the correction may follow, or settled (never asked for again).
+ */
+type NameState = 'none' | 'asked' | 'correcting' | 'confirmed';
+
 export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehaviour {
   const { names, clock } = deps;
+  const stance = deps.stance ?? 'meeting';
+  const deafNoticeMs = deps.deafNoticeMs ?? DEAF_NOTICE_MS;
   const keptNow = (): Kept => deps.kept?.() ?? { notes: true, audio: false };
   const voices = new Set<string>();
   let onlyAddressed =
@@ -77,11 +118,54 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   let announcedAt = Number.NEGATIVE_INFINITY;
   let somebodyCame = false;
   let last: OwnTurn | undefined;
+  /** When somebody was last heard, or it came in; and whether it already said it cannot hear anyone since. */
+  let heardAt = clock.now();
+  let deafSaid = false;
+  /** The questions of its own last turns, newest last; a question among them is not asked again. */
+  const recent: string[][] = [];
+  /** How often it asked for a name. Taking part, it asks at most once. */
+  let nameAsks = 0;
+  let name: NameState = 'none';
+  /** The opening line last given, which waits for the first answer. */
+  let opening: string | undefined;
 
   const again = (): string => {
     announcedAt = clock.now();
     somebodyCame = false;
-    return heard ? meetingAnnouncement(names, keptNow()) : meetingOpening(names, keptNow(), !onlyAddressed);
+    return heard ? meetingAnnouncement(names, keptNow()) : meetingOpening(names, keptNow(), !onlyAddressed, stance);
+  };
+
+  /** Remembers what it said: for the follow-up window, the repeated questions and the name asks. */
+  const said = (text: string): void => {
+    last = { said: text, until: clock.now() + text.length * SPEECH_MS_PER_CHAR + FOLLOW_UP_MS };
+    const questions = sentencesOf(text).filter(asks);
+    nameAsks += questions.filter(asksForName).length;
+    recent.push(questions);
+    if (recent.length > REPEAT_QUESTION_TURNS) recent.shift();
+  };
+
+  /** Whether a request for a name may still be said. */
+  const mayAskName = (): boolean =>
+    name === 'correcting' || (name === 'none' && (stance === 'screen' || nameAsks === 0));
+
+  /**
+   * What of a reply is said (PANT-2716): not a question it asked in its last two turns, not a request for
+   * a name it may no longer ask for, and no goodbye unless the conversation ends with it.
+   */
+  const shape = (text: string, ending: boolean): string => {
+    const kept: string[] = [];
+    let askedName = false;
+    for (const sentence of sentencesOf(text)) {
+      if (!ending && isFarewell(sentence)) continue;
+      if (asks(sentence)) {
+        if (recent.some((turn) => turn.some((question) => sameQuestion(question, sentence)))) continue;
+        if (kept.some((question) => asks(question) && sameQuestion(question, sentence))) continue;
+        if (asksForName(sentence) && (!mayAskName() || askedName)) continue;
+        askedName ||= asksForName(sentence);
+      }
+      kept.push(sentence);
+    }
+    return kept.join(' ');
   };
 
   const wrapped = (inner: LiveConversation): LiveConversation => {
@@ -89,21 +173,39 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     let speaker: string | undefined;
     /** It said that it leaves: what is still heard on the way out is not answered. */
     let leaving = false;
+    /** Fragments heard since the last turn it answered; they go to the model with the next one. */
+    let held = '';
     const line = (text: string): ReplyEvent => ({
       type: 'reply',
       reply: { sessionId, parts: [{ type: 'text', text, origin: 'system_notice' }] },
     });
 
+    /** Says one of its own lines as an answer: the announcement first where it is due. */
+    async function* answer(text: string): AsyncGenerator<ReplyEvent> {
+      // Just before its own first answer, and so never over an operator who holds the conversation.
+      if (!reportsParticipants && !spokenTo && clock.now() - announcedAt >= FIRST_WORDS_MS) yield line(again());
+      spokenTo = true;
+      said(text);
+      yield line(text);
+      // Where `yield` returns once the line was said, the time counts from there.
+      if (last !== undefined) last.until = Math.max(last.until, clock.now() + FOLLOW_UP_MS);
+    }
+
+    /** The name the engine recorded, as it may be read back. */
+    const nameNow = (): string | undefined => readableName(inner.facts?.()[NAME_FACT]);
+
     async function* handler(turn: Turn, signal: AbortSignal): AsyncGenerator<ReplyEvent> {
-      const said = textOf(turn.parts);
+      const text = textOf(turn.parts);
       if (leaving) return;
       if (speaker !== undefined) voices.add(speaker);
       speaker = undefined;
       // A second person speaks: from here on it is a group, and it does not talk over it.
       if (voices.size > 1) onlyAddressed = true;
       heard = true;
+      heardAt = clock.now();
+      deafSaid = false;
 
-      if (asksToLeave(said, { receptionistName: names.receptionistName, group: onlyAddressed })) {
+      if (asksToLeave(text, { receptionistName: names.receptionistName, group: onlyAddressed })) {
         leaving = true;
         yield line(meetingLeavingLine(names.receptionistName, names.openingLine !== undefined));
         yield { type: 'end', sessionId, reason: ASKED_TO_LEAVE };
@@ -111,27 +213,76 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       }
       // Decided already (the operator was asked to come): nothing is answered, and nothing is counted.
       if (inner.outcome() !== undefined) return;
-      if (onlyAddressed && !isAddressed(said, names.receptionistName, last, clock.now())) {
+      if (onlyAddressed && !isAddressed(text, names.receptionistName, last, clock.now())) {
         inner.noteActivity?.();
         return;
       }
-      for await (const event of inner.handler(turn, signal)) {
+      // Asked to record, or whether it records: the setting answers, truthfully (D51), not the model.
+      if (asksAboutRecording(text)) {
+        const reply = meetingRecordingAnswer(keptNow(), names.answersFor);
+        inner.noteExchange?.({ party: turn });
+        inner.noteExchange?.({ said: reply });
+        yield* answer(reply);
+        return;
+      }
+      // A fragment gets no reply of its own: it is kept for the next turn that is answered.
+      // Before its first answer it waits for one to its opening line.
+      const asked =
+        last === undefined
+          ? (opening ?? '')
+          : clock.now() <= last.until && isDirectQuestion(last.said)
+            ? last.said
+            : undefined;
+      if (isFragment(text, { receptionistName: names.receptionistName, asked })) {
+        held = `${held} ${text}`.trim().slice(-HELD_MAX_CHARS);
+        inner.noteActivity?.();
+        return;
+      }
+      const whole: Turn =
+        held === '' ? turn : { ...turn, parts: [{ type: 'text', text: held, origin: 'party' }, ...turn.parts] };
+      held = '';
+      if (name === 'asked') name = deniesName(text) ? 'correcting' : 'confirmed';
+      else if (name === 'correcting') name = 'confirmed';
+      const nameBefore = nameNow();
+
+      let reply: string | undefined;
+      let ended = false;
+      for await (const event of inner.handler(whole, signal)) {
         if (event.type === 'reply') {
-          // Just before its own first answer, and so never over an operator who holds the conversation.
-          if (!reportsParticipants && !spokenTo && clock.now() - announcedAt >= FIRST_WORDS_MS) yield line(again());
-          spokenTo = true;
-          const reply = textOf(event.reply.parts);
-          last = { said: reply, until: clock.now() + reply.length * SPEECH_MS_PER_CHAR + FOLLOW_UP_MS };
-          yield event;
-          // Where `yield` returns once the line was said, the time counts from there.
-          last.until = Math.max(last.until, clock.now() + FOLLOW_UP_MS);
-        } else {
-          if (event.type === 'end' && inner.outcome()?.action.type !== 'forward') {
+          const earlier = reply === undefined ? '' : shape(reply, false);
+          if (earlier !== '') yield* answer(earlier);
+          reply = textOf(event.reply.parts);
+          continue;
+        }
+        if (event.type === 'end') {
+          ended = true;
+          // The last words of a conversation that ends here are said as they are.
+          if (reply !== undefined) {
+            const closing = shape(reply, true);
+            if (closing !== '') yield* answer(closing);
+            reply = undefined;
+          }
+          if (inner.outcome()?.action.type !== 'forward') {
             yield line(meetingLeavingLine(names.receptionistName, names.openingLine !== undefined));
           }
-          yield event;
         }
+        yield event;
       }
+      if (ended || signal.aborted) return;
+
+      // A name given now is read back once: the captions mishear names. A correction is taken as it is.
+      const given = nameNow();
+      if (name === 'correcting' && given !== undefined && given !== nameBefore) name = 'confirmed';
+      let out = reply === undefined ? '' : shape(reply, false);
+      if (name === 'none' && given !== undefined) {
+        name = 'asked';
+        // One question at a time: the read-back is it.
+        const statements = sentencesOf(out).filter((sentence) => !asks(sentence));
+        out = [...statements, meetingNameReadBack(given)].join(' ');
+      }
+      if (reply !== undefined && out !== reply) inner.noteInterrupted?.(out);
+      else if (reply === undefined && out !== '') inner.noteExchange?.({ said: out });
+      if (out !== '') yield* answer(out);
     }
 
     return {
@@ -146,12 +297,19 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
 
   return {
     names,
+    stance,
     wrap: (host) => ({ begin: async (init) => wrapped(await host.begin(init)) }),
-    openingLine: (mode, kept = keptNow()) =>
-      mode === 'screen' ? meetingOpening(names, kept, !onlyAddressed) : meetingForwardFailedLine(names.answersFor),
+    openingLine: (mode, kept = keptNow()) => {
+      opening =
+        mode === 'screen'
+          ? meetingOpening(names, kept, !onlyAddressed, stance)
+          : meetingForwardFailedLine(names.answersFor);
+      return opening;
+    },
     joined(way) {
       reportsParticipants = way.reportsParticipants;
       announcedAt = clock.now();
+      heardAt = clock.now();
     },
     participantJoined() {
       somebodyCame = true;
@@ -160,6 +318,12 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       const since = clock.now() - announcedAt;
       const due = reportsParticipants ? somebodyCame && since >= REPEAT_GAP_MS : since >= REPEAT_EVERY_MS;
       return due ? again() : undefined;
+    },
+    dueDeafNotice(alone) {
+      // It went deaf: it heard people before, they are still there, and nothing has come in since.
+      if (deafNoticeMs <= 0 || alone || !heard || deafSaid || clock.now() - heardAt < deafNoticeMs) return undefined;
+      deafSaid = true;
+      return MEETING_DEAF_LINE;
     },
   };
 }

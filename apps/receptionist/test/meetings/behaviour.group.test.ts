@@ -45,16 +45,18 @@ describe('several people in a meeting (J3.140)', () => {
     expect(await h.say('Example Studio, did you get that?', 'Riley')).toEqual(['Yes, I have it.']);
     await h.leave();
 
-    // The operator is one of the guests: they are not fetched, and a message is taken instead.
+    // The operator is one of the guests: they are not fetched, and a message is taken instead. Screened as a
+    // call (`meetings.stance` `screen`), since taking part in a meeting takes no message.
     const { caller, decisions } = await fitCaller();
     h.script(decisions);
+    await h.set('meetings.stance', 'screen');
     const heldBefore = h.conversation.length;
     await h.inviteAgain({
       uid: 'event-0003@example.com',
       attendees: [...guests('riley'), { address: OPERATOR }],
     });
     await h.arrive();
-    expect(h.spoken()).toEqual([meetingOpening(NAMES, NOTES_ONLY, false)]);
+    expect(h.spoken()).toEqual([meetingOpening(NAMES, NOTES_ONLY, false, 'screen')]);
     expect(await h.say(caller[0] as string)).toEqual([]);
     await h.say(`Example Studio. ${caller[0]}`);
     for (const line of caller.slice(1)) await h.say(line);

@@ -1,4 +1,4 @@
-// J3.80: a meeting with one other person is screened as a call is. The same words reach the same outcome;
+// J3.80: with `meetings.stance` `screen`, a meeting with one other person is screened as a call is. The same words reach the same outcome;
 // the model works by the meeting's own text of the rules, and the record says which text that was.
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -19,7 +19,7 @@ describe('screening in a meeting (J3.80)', () => {
     const script = await loadConvoScript(fixture);
     const onCall = await runScriptedConversation(fixture);
 
-    h = await behaviourHome({ decisions: script.model });
+    h = await behaviourHome({ settings: { 'meetings.stance': 'screen' }, decisions: script.model });
     await h.arrive();
     for (const line of script.caller) {
       h.media().hear(line);
