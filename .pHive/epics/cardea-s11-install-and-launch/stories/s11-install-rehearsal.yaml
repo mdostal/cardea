@@ -1,0 +1,43 @@
+id: s11-install-rehearsal
+epic: cardea-s11-install-and-launch
+title: "Clean-machine install rehearsal: from the README to a first test call"
+status: pending
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: S11-W1
+action_id: S11-01
+ticket: PANT-2697
+description: |
+  WHAT. Install Cardea on a clean machine user (a fresh container user or VM with only Node 24 and git) by following the README and `docs/first-receptionist.md` word for word, time each step to a first console conversation and a first phone test call, and fix every snag found in the install path.
+  WHY. The operator wants to test the whole install themselves this week; every snag a newcomer hits there must already be gone.
+
+  IN SCOPE.
+  - A script `scripts/install-rehearsal` that builds a clean container user, runs the documented install commands, and checks that `cardea --version`, `cardea setup --answers <example>` and a console conversation work; it reports seconds per step.
+  - Fix each snag found (missing prerequisites in the README, unclear commands, errors without a next step, slow steps), each with a test where it is code.
+  - A short "Install in five minutes" section at the top of the README, kept in step with the rehearsal script.
+  - Record in `docs/research/install-rehearsal.md` every snag found, its fix, and the before and after timings.
+
+  OUT OF SCOPE. The wizard's new four-choice shape (s11-wizard-four-choices). Phone carrier sign-up flows (s11-one-phone). Hosting on another server (s11-where-it-runs).
+
+  SHARED RULES. Text from outside (callers, transcripts, scraped pages, persona output) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Never commit personal names, real addresses, real numbers or secrets (D60). Providers, keys and numbers come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `pant-2697-s11-install-rehearsal` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`), plus the rehearsal's per-step timings. There is no GitHub Actions workflow and no CI. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- "S11.01 \u2014 Given a clean machine user with only Node 24 and git, When `scripts/install-rehearsal` runs the README's commands, Then Cardea installs, `cardea setup` with the example answers creates a receptionist, and a console conversation gets a reply, with seconds per step printed. Test: `scripts/install-rehearsal` (run in the PR) + `apps/receptionist/test/e2e/install-rehearsal.test.ts` for the scripted part"
+- "S11.02 \u2014 Given each snag recorded in `docs/research/install-rehearsal.md`, When the rehearsal runs again, Then the snag no longer happens and every error on the path names its next step. Test: `scripts/verify` + rehearsal output in the PR"
+- "S11.03 \u2014 Given the README, When a reader follows only \"Install in five minutes\", Then the commands match the rehearsal script exactly. Test: `scripts/docs-check.mjs` rule comparing the README block with the script"
+context:
+  key_files:
+  - README.md
+  - docs/first-receptionist.md
+  - apps/receptionist/src/cli/
+  - scripts/smoke.mjs
+  - scripts/container-check
+design_decisions:
+- "Rehearse in a container user, not on the dragon host, so nothing installed earlier hides a missing step."
+risks:
+- "Native modules (audio, sqlite) may need build tools a clean machine lacks; prefer prebuilt packages or name the one command that adds them."
+references:
+- docs/first-receptionist.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D9, D45, D75)

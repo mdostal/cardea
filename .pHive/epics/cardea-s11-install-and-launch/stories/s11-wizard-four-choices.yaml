@@ -1,0 +1,45 @@
+id: s11-wizard-four-choices
+epic: cardea-s11-install-and-launch
+title: "The wizard opens with four choices, each with skip: phone, where it runs, integrations, characters"
+status: pending
+complexity: large
+methodology: bdd
+depends_on: []
+wave: S11-W1
+action_id: S11-02
+ticket: PANT-2698
+description: |
+  WHAT. Reshape the setup wizard, in the CLI and the operator UI over the same plan, so that after naming the receptionist and choosing its type it asks four choices in order: phone provider, where it runs, integrations, character. Each choice offers "skip for now". The existing capability steps move under these four, and the review lists what was skipped with the settings command that does it later.
+  WHY. D75: the operator wants a slick wizard a newcomer can finish. Four obvious choices with skip reach a working receptionist fast; the rest waits in settings (D19).
+
+  IN SCOPE.
+  - Wizard plan: group the existing steps (phone, public address, calendar, mail and other channels, character, storage, recording, screening) under four choices; screening, recording and storage stay as short follow-ups with good defaults.
+  - "Skip for now" on each choice, in the CLI (a choice in the prompt) and the UI (a button), recorded in the plan; skipped choices are listed on the review with the `cardea settings wizard <slug> <capability>` command for each.
+  - Progress shows the four choices, not every sub-step.
+  - An answers file can skip a choice (`skip: true`), so scripted setup and the persona simulation can use it.
+  - Update `docs/first-receptionist.md` and the operator UI wizard screens.
+
+  OUT OF SCOPE. The new "where it runs" options themselves (s11-where-it-runs). New adapters. Copy changes beyond the four choices (they come from s11-persona-sim).
+
+  SHARED RULES. Text from outside (callers, transcripts, scraped pages, persona output) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Never commit personal names, real addresses, real numbers or secrets (D60). Providers, keys and numbers come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `pant-2698-s11-wizard-four-choices` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- "S11.04 \u2014 Given a new install, When the wizard runs in the CLI, Then after the name and type it asks phone, where it runs, integrations and character in that order, each with \"skip for now\". Test: `apps/receptionist/test/settings/wizard-four-choices.test.ts`"
+- "S11.05 \u2014 Given every choice skipped, When the wizard finishes, Then a console-only receptionist exists and the review lists the four skipped choices with the settings command for each. Test: `apps/receptionist/test/settings/wizard-skip-all.test.ts`"
+- "S11.06 \u2014 Given the operator UI wizard, When a choice is skipped and later done with `settings wizard`, Then the result equals choosing it in the first run. Test: `apps/operator-ui/test/wizard/four-choices.test.tsx` + `apps/receptionist/test/settings/wizard-skip-later.test.ts`"
+- "S11.07 \u2014 Given an answers file with `skip: true` on a choice, When `cardea setup --answers` runs, Then that choice is skipped without a prompt. Test: `apps/receptionist/test/settings/wizard-answers-skip.test.ts`"
+context:
+  key_files:
+  - apps/receptionist/src/wizard/
+  - apps/receptionist/src/wizard/steps/
+  - apps/receptionist/src/operations/ops/wizard.ts
+  - apps/operator-ui/src/wizard/
+  - docs/first-receptionist.md
+design_decisions:
+- "Keep one plan for CLI, UI and answers file (D27); the four choices are groups in the plan, not a second wizard."
+risks:
+- "Existing answers files and snapshots change shape; keep old answers files working with a migration note."
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D16, D19, D27, D75)
+- apps/receptionist/src/wizard/runner.ts
