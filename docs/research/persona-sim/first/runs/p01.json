@@ -1,0 +1,636 @@
+{
+ "id": "p01",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 33,
+ "tokens": 33105,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "unclear_word",
+     "severity": "blocker",
+     "text": "I do not know what Node, git, npm, or terminal commands mean. I expected to just enter my phone number and sign up."
+    },
+    {
+     "step": "install",
+     "kind": "missing",
+     "severity": "blocker",
+     "text": "I was looking for a simple button or web form to start, but I only see code blocks and technical file paths."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Slug: example-tax-desk",
+    "Brand: Example Tax Desk",
+    "Blurb: Tax consulting"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I had no idea what a 'slug' was until I read the small text explaining it is a short name."
+    },
+    {
+     "step": "identity",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to be asked for my phone number right away since this is a call answering service."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I almost left it on basic incoming calls, but I skimmed the descriptions and saw 'full' mentions screening callers and forwarding them."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.phone",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected it to ask me for my phone number on this phone screen instead of talking about browser voice and public addresses."
+    }
+   ]
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Answer a phone number?: yes"
+   ],
+   "notes": [
+    {
+     "step": "reach",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "I almost missed changing the second question because I only skim text, but I saw 'phone number' and realized it was set to no."
+    },
+    {
+     "step": "reach",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected the page to just ask for my phone number directly instead of asking me to select an option."
+    }
+   ]
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [
+    "Carrier: twilio"
+   ],
+   "notes": [
+    {
+     "step": "carrier",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what Plivo or Deepgram mean. I just picked Twilio because it says it includes speech."
+    },
+    {
+     "step": "carrier",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected it to ask for my phone number here instead of technical carrier names."
+    }
+   ]
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [],
+   "notes": [
+    {
+     "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I did not understand what transcription means or why carrier speech is being explained here."
+    },
+    {
+     "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I wasn't sure if 'welcome' meant it would say a specific greeting or just say hello, but I left it selected."
+    }
+   ]
+  },
+  {
+   "step": "numbers.twilio.number",
+   "title": "Phone number",
+   "given": [
+    "Number: search_and_buy"
+   ],
+   "notes": [
+    {
+     "step": "numbers.twilio.number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by technical code-like options like search_and_buy instead of plain English options."
+    }
+   ]
+  },
+  {
+   "step": "channel.phone-twilio.calls",
+   "title": "Phone calls",
+   "given": [
+    "Calls answered at once (default 3); the next caller hears busy: 1"
+   ],
+   "notes": [
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and figure out what number to type for calls answered at once. Since I work alone, I typed 1 so I don't get multiple calls at the same time."
+    },
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what a Twilio Auth Token is, so I just left that option on Yes."
+    }
+   ]
+  },
+  {
+   "step": "phone_number",
+   "title": "Which number",
+   "given": [
+    "Number (empty: choose from a list):"
+   ],
+   "notes": [
+    {
+     "step": "phone_number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by the long text explaining buying numbers versus scripts. I just want to pick a number from a list like it says."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none): [number removed]"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by all the talk about international forms and commands. I just typed my regular cell phone number here."
+    },
+    {
+     "step": "existing_numbers",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what carrier or port means in this context."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none): +12025550188"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "I did not notice it needed an international format with a plus sign when I typed my number earlier."
+    },
+    {
+     "step": "existing_numbers",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what VoIP line or --how port means in these instructions."
+    }
+   ]
+  },
+  {
+   "step": "public_address",
+   "title": "Public address",
+   "given": [
+    "Public address: cloudflared"
+   ],
+   "notes": [
+    {
+     "step": "public_address",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what https, wss, or reverse proxy mean."
+    },
+    {
+     "step": "public_address",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The text says quick tunnels carry no uptime guarantee, which sounds risky, but I do not have my own url address to use instead."
+    }
+   ]
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": [
+    {
+     "step": "choice.where",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what a hosted or local model means in this context."
+    },
+    {
+     "step": "choice.where",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because I am not sure if skipping this step will break the phone answering service."
+    }
+   ]
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.calendar",
+   "title": "Choose the calendar adapter",
+   "given": [
+    "Adapter for calendar: calendar.google"
+   ],
+   "notes": [
+    {
+     "step": "adapters.calendar",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to look through all these technical code names to find Google Calendar."
+    }
+   ]
+  },
+  {
+   "step": "adapters.booking",
+   "title": "Choose the booking adapter",
+   "given": [
+    "Adapter for booking: none"
+   ],
+   "notes": [
+    {
+     "step": "adapters.booking",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was looking for Google Calendar here since I picked that on the last step, but it only shows Cal.com and Calendly."
+    }
+   ]
+  },
+  {
+   "step": "adapters.translation",
+   "title": "Choose the translation adapter",
+   "given": [],
+   "notes": [
+    {
+     "step": "adapters.translation",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what a translation adapter or llm means."
+    },
+    {
+     "step": "adapters.translation",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I read the bold words about translation adapter and just left it on none since I only take calls in English."
+    }
+   ]
+  },
+  {
+   "step": "adapters.notes_source",
+   "title": "Choose the notes_source adapter",
+   "given": [],
+   "notes": [
+    {
+     "step": "adapters.notes_source",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I have no idea what notes_source or Circleback means here."
+    },
+    {
+     "step": "adapters.notes_source",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I just left it as none and clicked next so I can get through this setup."
+    }
+   ]
+  },
+  {
+   "step": "adapters.outreach_check",
+   "title": "Choose the outreach_check adapter",
+   "given": [],
+   "notes": [
+    {
+     "step": "adapters.outreach_check",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I have no idea what outreach_check, Instantly, or HeyReach mean."
+    },
+    {
+     "step": "adapters.outreach_check",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I just left it on none and clicked Next because I don't use these services for my tax business."
+    }
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "title": "Google Calendar",
+   "given": [
+    "Client id (ends with .apps.googleusercontent.com):"
+   ],
+   "notes": [
+    {
+     "step": "calendar.google.client",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "I have no idea how to follow these four Google developer steps to get a client id. It looks like complicated coding stuff."
+    },
+    {
+     "step": "calendar.google.client",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what terminal or client secret means here."
+    },
+    {
+     "step": "calendar.google.client",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to just sign into my Google account with a standard login button."
+    }
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "title": "Google Calendar",
+   "given": [
+    "Client id (ends with .apps.googleusercontent.com): example.apps.googleusercontent.com"
+   ],
+   "notes": [
+    {
+     "step": "calendar.google.client",
+     "kind": "unclear_word",
+     "severity": "blocker",
+     "text": "I have no idea what a client id or client secret is, nor how to use Google Cloud Console."
+    },
+    {
+     "step": "calendar.google.client",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "This calls for opening developer consoles and running terminal commands, which is way too complex."
+    },
+    {
+     "step": "calendar.google.client",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to just log into my Google account to connect my calendar."
+    }
+   ]
+  },
+  {
+   "step": "invitations",
+   "title": "Which events are invitations",
+   "given": [
+    "Events that are invitations: attendee"
+   ],
+   "notes": [
+    {
+     "step": "invitations",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by all the small text explaining attendees and dropped calendar events, so I just kept what was already chosen."
+    }
+   ]
+  },
+  {
+   "step": "invite_address",
+   "title": "The address people invite",
+   "given": [
+    "Address invitations are sent to (for example desk@example.com): desk@example.com"
+   ],
+   "notes": [
+    {
+     "step": "invite_address",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to read the tiny example in parentheses to guess what address to type in this box."
+    }
+   ]
+  },
+  {
+   "step": "meeting_opening_line",
+   "title": "Opening line in meetings",
+   "given": [
+    "Opening line: Hello, this is {name}, an AI assistant answering for {answers_for}."
+   ],
+   "notes": [
+    {
+     "step": "meeting_opening_line",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I got confused by why it is talking about joining meetings when I just wanted a phone receptionist to screen calls."
+    },
+    {
+     "step": "meeting_opening_line",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped reading the fine print about EU regulations since I only skimmed the bold heading and the box."
+    }
+   ]
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": [
+    {
+     "step": "choice.character",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure why an AI phone receptionist needs a character. I just want it to screen my business calls."
+    }
+   ]
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "pressed Use the recommended set"
+   ],
+   "notes": [
+    {
+     "step": "choice.stack",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "There are lots of technical words like voice runtime and storage local that I don't understand. I just want the recommended option so I don't break anything."
+    }
+   ]
+  },
+  {
+   "step": "screening",
+   "title": "Screening",
+   "given": [
+    "Who should be put through (separate with \";\"): paying clients"
+   ],
+   "notes": [
+    {
+     "step": "screening",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by how to format the list of who gets put through, so I just typed what I wanted in plain words."
+    },
+    {
+     "step": "screening",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped typing a greeting because it said Enter uses the standard one."
+    }
+   ]
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only): +1 202 555 0119"
+   ],
+   "notes": [
+    {
+     "step": "forward_target",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read the small text carefully to make sure I formatted my phone number correctly with the plus sign."
+    }
+   ]
+  },
+  {
+   "step": "answers",
+   "title": "Answering callers' questions",
+   "given": [],
+   "notes": [
+    {
+     "step": "answers",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what 'slug' or 'terminal' means here. It sounds like technical developer stuff instead of simple settings for a phone service."
+    }
+   ]
+  },
+  {
+   "step": "recording",
+   "title": "Call recording",
+   "given": [],
+   "notes": [
+    {
+     "step": "recording",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "There is a lot of text about laws and consent. I skimmed past it to find the yes or no question at the bottom."
+    }
+   ]
+  },
+  {
+   "step": "meeting_recording",
+   "title": "Meeting recording",
+   "given": [
+    "Record meeting audio?: no"
+   ],
+   "notes": [
+    {
+     "step": "meeting_recording",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated because I only want phone calls screened, but this screen talks about meeting audio recording."
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "would not create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "expected_else",
+     "severity": "blocker",
+     "text": "The summary says 'Conversation model: not set' because I skipped 'Where it runs'. I expected the recommended setup to pick a model for me so it would work out of the box."
+    },
+    {
+     "step": "review",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I don't know what words like 'slug', 'blurb', or 'adapters' mean on this review screen."
+    }
+   ]
+  }
+ ],
+ "refused": [
+  {
+   "step": "existing_numbers",
+   "try": 2,
+   "problems": [
+    "phone.existing: one entry is not a phone number in international form, like +15555550100."
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "try": 2,
+   "problems": [
+    "calendar.google.clientId is required (Client id (ends with .apps.googleusercontent.com))."
+   ]
+  }
+ ],
+ "stuck": [],
+ "final": {
+  "create": false,
+  "expected_order": [
+   "phone",
+   "integrations",
+   "character",
+   "where",
+   "stack"
+  ],
+  "missing": "I skipped a step earlier so now it says the conversation model is 'not set'. I expected it to just pick a working model automatically or ask me simply, but now I don't think it can actually answer calls without a model.",
+  "confident": 2
+ }
+}

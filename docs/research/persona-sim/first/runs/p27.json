@@ -1,0 +1,264 @@
+{
+ "id": "p27",
+ "front_end": "terminal",
+ "model": "gemini-3.5-flash",
+ "calls": 17,
+ "tokens": 12415,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I ignored all the commands and technical background text because I just want to get to the step where I enter my details."
+    },
+    {
+     "step": "install",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what Pantheon or Rolodex mean in this context."
+    },
+    {
+     "step": "install",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to see a button or simple link to connect my Cal.com account right away."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Slug: example-growth-coaching",
+    "Brand: Example Growth Coaching",
+    "Blurb: I help clients schedule coaching calls and book appointments directly through C…"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure if I should type my full business name or a shortened version since it asked for a 'slug'."
+    },
+    {
+     "step": "identity",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "The prompt just says 'Blurb (blurb):' without explaining what this blurb is actually used for."
+    },
+    {
+     "step": "identity",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to set up my phone number or calendar integration right after the business name instead of writing a blurb."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if I should choose incoming-calls or full, but full mentions booking which is what I want."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "Skip for now?: no"
+   ],
+   "notes": [
+    {
+     "step": "choice.phone",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to connect my Cal.com calendar right after setting up the name, but now it is asking about a phone provider."
+    }
+   ]
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Talk to it by voice in a browser on this machine?: no",
+    "Answer a phone number?: yes"
+   ],
+   "notes": [
+    {
+     "step": "reach",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to set up the phone line right after typing my business details, but it asked about browser voice first."
+    }
+   ]
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [
+    "Carrier: twilio"
+   ],
+   "notes": [
+    {
+     "step": "carrier",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to set up my calendar booking link right after giving the phone information, but it is asking about backend phone carriers instead."
+    },
+    {
+     "step": "carrier",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I paused because I do not really care about carrier features, but Twilio sounded easier since it includes speech directly."
+    }
+   ]
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [
+    "Greet the caller as soon as the call is answered: welcome",
+    "Let the caller talk over a reply: yes"
+   ],
+   "notes": [
+    {
+     "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected the calendar or booking connection to happen right after setting up the phone option. This technical speech and greeting mode setting felt out of place."
+    },
+    {
+     "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I was not totally sure what voice_runtime.carrier_speech.interruptible meant in technical terms. I just assumed it means callers can interrupt the AI while it speaks."
+    }
+   ]
+  },
+  {
+   "step": "numbers.twilio.account",
+   "title": "Twilio account",
+   "given": [
+    "Account SID: left empty",
+    "Auth Token: left empty",
+    "Account SID: left empty",
+    "Auth Token: left empty",
+    "Account SID: left empty",
+    "Auth Token: left empty"
+   ],
+   "notes": [
+    {
+     "step": "numbers.twilio.account",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to set up my Cal.com calendar right after asking for phone details, but now it is asking for Twilio credentials."
+    },
+    {
+     "step": "numbers.twilio.account",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what an 'Account SID' is."
+    },
+    {
+     "step": "numbers.twilio.account",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I skipped the Account SID on the last screen, so I am not sure if I should be entering this token or skipping it too."
+    },
+    {
+     "step": "numbers.twilio.account",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to connect my Cal.com calendar right after setting up the phone option instead of dealing with these Twilio keys again."
+    },
+    {
+     "step": "numbers.twilio.account",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "It asked for the Account SID again right after telling me it was required, so I stopped to see if I needed to go find it now."
+    },
+    {
+     "step": "numbers.twilio.account",
+     "kind": "missing",
+     "severity": "blocker",
+     "text": "I do not have a Twilio Auth Token to paste in here."
+    },
+    {
+     "step": "numbers.twilio.account",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to connect my Cal.com calendar right after setting up the phone option."
+    },
+    {
+     "step": "numbers.twilio.account",
+     "kind": "missing",
+     "severity": "blocker",
+     "text": "I do not have my Twilio keys handy right now while sitting at my laptop trying to set this up. I expected to connect my calendar first or skip this step to fill it in later."
+    },
+    {
+     "step": "numbers.twilio.account",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "I do not have this Auth Token ready to type in right now."
+    },
+    {
+     "step": "numbers.twilio.account",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to set up my Cal.com calendar right after entering the phone number details."
+    }
+   ]
+  }
+ ],
+ "refused": [
+  {
+   "step": "numbers.twilio.account",
+   "try": 1,
+   "problems": [
+    "numbers.twilio.ACCOUNT_SID is required (Account SID).",
+    "numbers.twilio.AUTH_TOKEN is required (Auth Token)."
+   ]
+  },
+  {
+   "step": "numbers.twilio.account",
+   "try": 2,
+   "problems": [
+    "numbers.twilio.ACCOUNT_SID is required (Account SID).",
+    "numbers.twilio.AUTH_TOKEN is required (Auth Token)."
+   ]
+  },
+  {
+   "step": "numbers.twilio.account",
+   "try": 3,
+   "problems": [
+    "numbers.twilio.ACCOUNT_SID is required (Account SID).",
+    "numbers.twilio.AUTH_TOKEN is required (Auth Token)."
+   ]
+  }
+ ],
+ "stuck": [
+  {
+   "step": "numbers.twilio.account",
+   "problems": [
+    "numbers.twilio.ACCOUNT_SID is required (Account SID).",
+    "numbers.twilio.AUTH_TOKEN is required (Auth Token)."
+   ]
+  }
+ ],
+ "ended": "left the wizard at Twilio account"
+}

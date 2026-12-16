@@ -1,0 +1,477 @@
+{
+ "id": "p12",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 29,
+ "tokens": 27417,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "unclear_word",
+     "severity": "blocker",
+     "text": "I do not know what 'Node 24.15', 'git', or terminal commands like 'npm ci' mean. I was expecting a simple web page download button."
+    },
+    {
+     "step": "install",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The text mentions filing contacts into 'Rolodex' and creating dossiers, but I just want gentle phone screening without recording anything."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Slug: example-calm-practice",
+    "Brand: Example Calm Practice",
+    "Blurb: Gentle new client enquiries"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was not sure what a slug meant here, so I just typed the practice name with dashes."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated because the basic option just takes a message, but I want Cardea to screen callers gently in conversation. The note about 'responding' being turned on later made me pause."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.phone",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped to check if setting up a public address meant call recordings would be stored somewhere online. I decided to press Set up now to get my phone connected."
+    }
+   ]
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Answer a phone number?: yes"
+   ],
+   "notes": [
+    {
+     "step": "reach",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The phone option was set to 'no' by default, but I specifically want Cardea to answer phone calls for my practice."
+    }
+   ]
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [
+    "Carrier: twilio"
+   ],
+   "notes": [
+    {
+     "step": "carrier",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because it says Plivo streams audio to another service, which makes me worry about privacy and recording."
+    }
+   ]
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [],
+   "notes": [
+    {
+     "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I had to stop and read the text about Twilio and Plivo speech to make sure it wasn't saying caller voice conversations would be recorded."
+    }
+   ]
+  },
+  {
+   "step": "numbers.twilio.number",
+   "title": "Phone number",
+   "given": [
+    "Number: search_and_buy"
+   ],
+   "notes": [
+    {
+     "step": "numbers.twilio.number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped when I saw buying a number is charged monthly, but I wasn't told how much it actually costs here."
+    }
+   ]
+  },
+  {
+   "step": "channel.phone-twilio.calls",
+   "title": "Phone calls",
+   "given": [
+    "Calls answered at once (default 3); the next caller hears busy: 1"
+   ],
+   "notes": [
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by 'calls answered at once'. Since I only work by myself and want to answer gently one by one, I typed 1 so I do not get overwhelmed."
+    },
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what 'Twilio Auth Token' means here, but since 'Yes' was selected, I left it alone so the technical connection works."
+    }
+   ]
+  },
+  {
+   "step": "phone_number",
+   "title": "Which number",
+   "given": [
+    "Number (empty: choose from a list):"
+   ],
+   "notes": [
+    {
+     "step": "phone_number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by the text mentioning scripts and 'phone.buy to first_match'. I just want to choose a number from a list like the instructions said earlier, so I left it empty."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none): [number removed]"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to read the command line instructions like 'cardea numbers existing add' twice to see if I needed to type that here or just enter my phone number."
+    },
+    {
+     "step": "existing_numbers",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I was not sure what '--how port' or 'carrier' meant in this context, so I just typed my current business phone number."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none):"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "I didn't realize putting text like [number removed] would trigger an error message about international phone formatting."
+    },
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "All the instructions about CLI commands like 'cardea numbers existing verify' and '--how port' were confusing and overwhelming."
+    }
+   ]
+  },
+  {
+   "step": "public_address",
+   "title": "Public address",
+   "given": [
+    "Public address: cloudflared"
+   ],
+   "notes": [
+    {
+     "step": "public_address",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by technical terms like https, wss, reverse proxy, and quick tunnels, which I do not understand."
+    },
+    {
+     "step": "public_address",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "It says quick tunnels have no uptime guarantee, which makes me worry the phone line might go down."
+    }
+   ]
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.where",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated because I want a local model for privacy, but the earlier text said my computer might not be strong enough. I decided to click Set up now to see what the actual options are."
+    }
+   ]
+  },
+  {
+   "step": "where.place",
+   "title": "Where Cardea runs",
+   "given": [
+    "Where Cardea runs: this-machine"
+   ],
+   "notes": []
+  },
+  {
+   "step": "where.start_at_boot",
+   "title": "Start at boot",
+   "given": [
+    "Start Cardea at boot?: yes"
+   ],
+   "notes": []
+  },
+  {
+   "step": "where.service",
+   "title": "How it starts",
+   "given": [],
+   "notes": [
+    {
+     "step": "where.service",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what systemd or podman mean. I am just leaving it on the default systemd choice because I do not understand technical jargon."
+    }
+   ]
+  },
+  {
+   "step": "where.models",
+   "title": "Where the model runs",
+   "given": [
+    "Model: hosted"
+   ],
+   "notes": [
+    {
+     "step": "where.models",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I really wanted to pick local so no data leaves my machine, but the text says my laptop might be too slow for calls. I picked hosted reluctantly so the system will actually work."
+    }
+   ]
+  },
+  {
+   "step": "adapters.memory",
+   "title": "Choose the memory adapter",
+   "given": [
+    "Adapter for memory: memory.builtin"
+   ],
+   "notes": [
+    {
+     "step": "adapters.memory",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what an adapter, stdio, or Mnemosyne is. I just kept the recommended choice because it said it stays inside Cardea."
+    }
+   ]
+  },
+  {
+   "step": "adapters.llm",
+   "title": "Choose the llm adapter",
+   "given": [
+    "Adapter for llm: llm.google"
+   ],
+   "notes": [
+    {
+     "step": "adapters.llm",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I really wanted to choose a local model for privacy, but it says a slow server makes callers wait and my laptop isn't very powerful."
+    }
+   ]
+  },
+  {
+   "step": "llm.google.model",
+   "title": "Google model",
+   "given": [
+    "Model: gemini-3.5-flash"
+   ],
+   "notes": []
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": [
+    {
+     "step": "choice.integrations",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I do not use an online calendar or booking service since I keep everything in a paper appointment book. I clicked skip so I don't set up any digital calendar."
+    }
+   ]
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "pressed Use the recommended set"
+   ],
+   "notes": [
+    {
+     "step": "choice.stack",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I was not sure what 'Embeddings' or 'llm.google' meant in technical terms here."
+    }
+   ]
+  },
+  {
+   "step": "screening",
+   "title": "Screening",
+   "given": [
+    "Who should be put through (separate with \";\"): new client enquiry",
+    "Greeting (Enter for the standard one): Hello, thank you for calling Example Calm Practice. You are speaking with an au…"
+   ],
+   "notes": [
+    {
+     "step": "screening",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused on question 1 because it says without criteria everyone leaves a message, but I want urgent phone calls put through to me directly."
+    },
+    {
+     "step": "screening",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I typed a custom greeting because I need to make sure callers immediately know they are talking to an AI receptionist and not a real person."
+    }
+   ]
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only): +1 202 555 0119"
+   ],
+   "notes": [
+    {
+     "step": "forward_target",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and make sure the prompt meant an actual phone number in international format, as I do not want callers seeing my private number."
+    }
+   ]
+  },
+  {
+   "step": "answers",
+   "title": "Answering callers' questions",
+   "given": [],
+   "notes": [
+    {
+     "step": "answers",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was confused by the text about terminal commands like cardea settings rules set. I don't know how to use a terminal on my laptop."
+    }
+   ]
+  },
+  {
+   "step": "recording",
+   "title": "Call recording",
+   "given": [
+    "Record call audio?: no"
+   ],
+   "notes": [
+    {
+     "step": "recording",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to read the text very carefully to make sure turning audio recording off completely prevents any recordings from being made or stored."
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to pause and carefully read all the lines about recording and voice runtime to make sure audio wouldn't be saved anywhere."
+    },
+    {
+     "step": "review",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not understand what 'cloudflared' or 'systemd' mean under the technical details."
+    }
+   ]
+  }
+ ],
+ "refused": [
+  {
+   "step": "existing_numbers",
+   "try": 2,
+   "problems": [
+    "phone.existing: one entry is not a phone number in international form, like +15555550100."
+   ]
+  }
+ ],
+ "stuck": [],
+ "final": {
+  "create": true,
+  "expected_order": [
+   "character",
+   "phone",
+   "where",
+   "integrations",
+   "stack"
+  ],
+  "missing": "I skipped the character screen earlier and was hoping to see a place to explicitly set the prompt instructions so callers know they aren't talking to a human, but I see the automated greeting is listed here so that gives me some comfort.",
+  "confident": 7
+ }
+}
