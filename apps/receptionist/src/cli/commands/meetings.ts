@@ -2,6 +2,7 @@
 // number and digits of `join` are typed at the prompt or read from a file: never on a command line,
 // which stays in the shell's history and shows in the list of processes.
 import type { Command } from 'commander';
+import { CHAT_IMPORT_MAX_BYTES } from '../../meetings/chat/types.js';
 import { registerOperationCommand } from '../../operations/commander.js';
 import {
   meetingsApproveOperation,
@@ -14,6 +15,7 @@ import {
   meetingsOpenOperation,
   meetingsShowOperation,
 } from '../../operations/ops/meetings.js';
+import { meetingsChatImportOperation, meetingsChatListOperation } from '../../operations/ops/meetings-chat.js';
 import { meetingsSyncOperation } from '../../operations/ops/meetings-sync.js';
 
 const slug = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
@@ -68,4 +70,51 @@ export function registerCommands(program: Command): void {
     ],
   });
   registerOperationCommand(joiners, meetingsJoinersRemoveOperation, { name: 'remove', arguments: [slug, adapter] });
+
+  const chat = meetings.command('chat').description('Import a saved meeting chat, and read the chat of a meeting.');
+  registerOperationCommand(chat, meetingsChatImportOperation, {
+    name: 'import',
+    arguments: [
+      slug,
+      {
+        name: 'file',
+        field: 'chat',
+        description: 'the saved or copied chat, as a text file; - reads what is piped in',
+        read: 'text-file',
+        maxBytes: CHAT_IMPORT_MAX_BYTES,
+      },
+    ],
+    options: [
+      {
+        flags: '--meeting <id>',
+        field: 'meeting',
+        description: 'the meeting it belongs to, from cardea meetings list',
+      },
+      { flags: '--title <title>', field: 'title', description: 'a new meeting for it: its title' },
+      {
+        flags: '--date <day>',
+        field: 'date',
+        description: 'a new meeting for it: its day, 2026-12-16, or with its start, 2026-12-16T18:30',
+      },
+      { flags: '--format <format>', field: 'format', description: 'auto (the default), meet, zoom or teams' },
+      {
+        flags: '--time-zone <zone>',
+        field: 'time_zone',
+        description: "the zone of the chat's clock times, such as Europe/Berlin; booking.time_zone or this machine's",
+      },
+      {
+        flags: '--dry-run',
+        field: 'dry_run',
+        description: 'read the chat and say what would be stored; store nothing',
+      },
+    ],
+  });
+  registerOperationCommand(chat, meetingsChatListOperation, {
+    name: 'list',
+    arguments: [slug, id],
+    options: [
+      { flags: '--limit <n>', field: 'limit', description: 'at most this many messages (default 500)', parse: Number },
+      { flags: '--after <seq>', field: 'after', description: 'start after this message number', parse: Number },
+    ],
+  });
 }
