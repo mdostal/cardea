@@ -26,7 +26,13 @@ import {
   inviteAddressStep,
   openingLineStep,
 } from './steps/calendar.js';
-import { CHARACTER_FOLDER_STEP, CHARACTER_MODE_KEY, characterStep, wantsCharacterFolder } from './steps/character.js';
+import {
+  CHARACTER_FOLDER_STEP,
+  CHARACTER_MODE_KEY,
+  characterReviewNote,
+  characterStep,
+  wantsCharacterFolder,
+} from './steps/character.js';
 import {
   APPLY_STEP,
   ASKED_LATER,
@@ -613,7 +619,7 @@ function resolve(
     integrations: details(groups.integrations),
     [CHARACTER_CAPABILITY]: [
       ...details(groups[CHARACTER_CAPABILITY]),
-      coreStep(characterStep(registry.byCapability(CHARACTER_CAPABILITY))),
+      coreStep(characterStep(registry.byCapability(CHARACTER_CAPABILITY), hasCalendar)),
       ...(answers[CHARACTER_MODE_KEY] === FLAYR
         ? registry
             .byCapability(CHARACTER_CAPABILITY)
@@ -623,6 +629,8 @@ function resolve(
       ...(wantsCharacterFolder(answers) ? [coreStep(CHARACTER_FOLDER_STEP)] : []),
     ],
   };
+  const characterNote = characterReviewNote(answers, hasCalendar);
+  if (characterNote !== undefined) notes.push(characterNote);
   preferLocalModel(
     sections.where.map((step) => step.view),
     answers,
