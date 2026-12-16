@@ -98,7 +98,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
   let wake: () => void = () => {};
   /** Nothing heard is a turn: the opening line has not been spoken, or the session is over. */
   let deaf = true;
-  let speaking: 'line' | 'whole' | undefined;
+  let speaking: 'reply' | 'line' | 'whole' | undefined;
   let mouth: Promise<void> = Promise.resolve();
   let gone = false;
   let endEvent = false;
@@ -114,10 +114,10 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
   const resolvePronunciations = (): PronunciationMap | undefined =>
     typeof deps.pronunciations === 'function' ? deps.pronunciations() : deps.pronunciations;
 
-  function say(text: string, opts: { whole?: boolean; speechEnd?: number } = {}): Promise<void> {
+  function say(text: string, opts: { whole?: boolean; reply?: boolean; speechEnd?: number } = {}): Promise<void> {
     const said = mouth.then(async () => {
       if (gone) return;
-      speaking = opts.whole === true ? 'whole' : 'line';
+      speaking = opts.whole ? 'whole' : opts.reply ? 'reply' : 'line';
       try {
         deps.onSpeech?.(current.sessionId, 'agent');
         const line = applyPronunciations(text, resolvePronunciations());
@@ -132,13 +132,24 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
     return said;
   }
 
+  // Browser TTS supplies no word offsets. Drop the interrupted reply from model
+  // history instead of assuming the caller heard a complete answer.
+  function interruptible() {
+    if (deaf || stopper.signal.aborted || !speaking || speaking === 'whole') return false;
+    if (speaking === 'reply') {
+      speaking = 'line';
+      current.noteInterrupted?.('');
+    }
+    return true;
+  }
+
   media.onUtterance((utterance) => {
     if (deaf || stopper.signal.aborted || utterance.kind === 'chat') return;
     const text = utterance.text.trim();
     if (text.length === 0) return;
     deps.onSpeech?.(current.sessionId, 'caller');
     current.noteActivity?.();
-    if (speaking === 'line') media.interrupt();
+    if (interruptible()) media.interrupt();
     queue.push({
       text,
       speechEnd: utterance.speechEnd,
@@ -168,10 +179,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
       markAnnounced();
     }
     if (!stopper.signal.aborted && held === conversation) {
-      media.listen?.(
-        () => !deaf && !stopper.signal.aborted && speaking === 'line',
-        (metric) => deps.onAudio?.(metric),
-      );
+      media.listen?.(interruptible, (metric) => deps.onAudio?.(metric));
     }
     const timer = timers.setInterval(() => {
       held.tick();
@@ -207,7 +215,10 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
       let speechEnd = heard.speechEnd;
       for await (const event of current.handler(turn, stop)) {
         if (event.type === 'reply') {
-          await say(event.reply.parts.map((part) => (part.type === 'text' ? part.text : '')).join(''), { speechEnd });
+          await say(event.reply.parts.map((part) => (part.type === 'text' ? part.text : '')).join(''), {
+            reply: true,
+            speechEnd,
+          });
           speechEnd = undefined;
         } else if (event.type === 'end') {
           endEvent = true;

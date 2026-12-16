@@ -1,6 +1,9 @@
 import { expect, it, vi } from 'vitest';
 import { mediaFor } from '../../src/adapters/channel/meet-browser/google-meet.js';
+import { startTextSession } from '../../src/meetings/text-session.js';
 import { meetingClock, settle } from '../meetings/rig.js';
+import { createScriptedConversation } from '../support/scripted-conversation.js';
+import { scriptedTextMedia } from '../support/scripted-joiner.js';
 
 it('S10.06 stops active playback before transcription, keeps the interrupting turn and measures reply onset', async () => {
   let send!: (packet: unknown) => void;
@@ -72,4 +75,33 @@ it('S10.06 stops active playback before transcription, keeps the interrupting tu
   final('Please wait');
   expect(heard).toHaveBeenCalledWith({ text: 'Please wait', speaker: 'Participant', speechEnd: 346 });
   await media.close();
+});
+
+it('S10.06 removes an interrupted reply from history and processes the next final once', async () => {
+  const clock = meetingClock();
+  const media = scriptedTextMedia();
+  let barge!: () => boolean;
+  media.listen = (allowed) => {
+    barge = allowed;
+  };
+  const conversation = createScriptedConversation(() => ({ say: 'Long reply' }), 'meeting-test');
+  const session = startTextSession({
+    media,
+    conversation,
+    timers: clock,
+    contact: { contactId: 'meeting:test', assurance: 'claimed' },
+  });
+  await session.announced;
+  media.holdSpeech = true;
+  media.hear('First');
+  await settle();
+  expect(barge()).toBe(true);
+  media.interrupt();
+  media.holdSpeech = false;
+  media.hear('Second');
+  await settle();
+  expect(conversation.interrupted).toEqual(['']);
+  expect(conversation.turns).toHaveLength(2);
+  await media.close();
+  await session.done;
 });
