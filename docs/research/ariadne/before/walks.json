@@ -1,0 +1,80 @@
+[
+ {
+  "name": "finish the wizard",
+  "size": "desktop",
+  "found": true,
+  "reason": null,
+  "steps": 13,
+  "clicks": 13,
+  "typingFields": 2,
+  "screens": 3,
+  "wizardSteps": [
+   "Your receptionist",
+   "What kind of receptionist",
+   "1 / 4 · Phone provider",
+   "2 / 4 · Where it runs",
+   "3 / 4 · Integrations",
+   "4 / 4 · Character",
+   "How it is built",
+   "Screening",
+   "Where a fit caller is put through",
+   "Call recording"
+  ],
+  "path": [
+   "click link \"Settings\"",
+   "click link \"Set up another receptionist\"",
+   "type in textbox \"Slug\"",
+   "type in textbox \"Brand\"",
+   "click button \"Next\"",
+   "click button \"Next\"",
+   "click button \"Skip for now\"",
+   "click button \"Skip for now\"",
+   "click button \"Skip for now\"",
+   "click button \"Skip for now\"",
+   "click button \"Use the recommended set\"",
+   "click button \"Next\"",
+   "click button \"Next\"",
+   "click button \"Next\"",
+   "click button \"Create the receptionist\" (not pressed)"
+  ]
+ },
+ {
+  "name": "finish the wizard",
+  "size": "mobile",
+  "found": true,
+  "reason": null,
+  "steps": 13,
+  "clicks": 13,
+  "typingFields": 2,
+  "screens": 3,
+  "wizardSteps": [
+   "Your receptionist",
+   "What kind of receptionist",
+   "1 / 4 · Phone provider",
+   "2 / 4 · Where it runs",
+   "3 / 4 · Integrations",
+   "4 / 4 · Character",
+   "How it is built",
+   "Screening",
+   "Where a fit caller is put through",
+   "Call recording"
+  ],
+  "path": [
+   "click link \"Settings\"",
+   "click link \"Set up another receptionist\"",
+   "type in textbox \"Slug\"",
+   "type in textbox \"Brand\"",
+   "click button \"Next\"",
+   "click button \"Next\"",
+   "click button \"Skip for now\"",
+   "click button \"Skip for now\"",
+   "click button \"Skip for now\"",
+   "click button \"Skip for now\"",
+   "click button \"Use the recommended set\"",
+   "click button \"Next\"",
+   "click button \"Next\"",
+   "click button \"Next\"",
+   "click button \"Create the receptionist\" (not pressed)"
+  ]
+ }
+]

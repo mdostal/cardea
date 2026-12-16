@@ -923,6 +923,13 @@ textarea.field {
   font-weight: var(--weight-bold);
 }
 
+/* A secondary button on the amber banner (Dismiss) takes the banner's own text colour: the primary teal on the
+   accent measured 3.5:1 in light and 1.2:1 in dark (PANT-2703, WCAG 2 AA needs 4.5:1). */
+.call-alert .btn-secondary {
+  color: var(--color-on-accent);
+  border-color: var(--color-on-accent);
+}
+
 .alert-switch {
   display: flex;
   flex-direction: column;

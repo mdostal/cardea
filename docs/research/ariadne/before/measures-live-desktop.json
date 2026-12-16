@@ -1,0 +1,91 @@
+{
+ "phase": "live",
+ "viewport": "desktop",
+ "screens": [
+  {
+   "state": "04147edd1b2fbb95",
+   "route": "/ui/live",
+   "dialogs": [
+    "Take over this call?"
+   ],
+   "score": 27.9,
+   "controls": 25,
+   "controlsAboveFold": 25,
+   "words": 198,
+   "fields": 2,
+   "requiredFields": 0,
+   "depth": 1,
+   "heavy": false,
+   "heavyReasons": [],
+   "deadEnd": false,
+   "actions": 18
+  },
+  {
+   "state": "2bf20e4144f91981",
+   "route": "/ui/live",
+   "dialogs": [],
+   "score": 27.1,
+   "controls": 23,
+   "controlsAboveFold": 23,
+   "words": 284,
+   "fields": 2,
+   "requiredFields": 0,
+   "depth": 2,
+   "heavy": false,
+   "heavyReasons": [],
+   "deadEnd": false,
+   "actions": 17
+  },
+  {
+   "state": "b38c862e6cb272e6",
+   "route": "/ui/live",
+   "dialogs": [],
+   "score": 24.4,
+   "controls": 23,
+   "controlsAboveFold": 23,
+   "words": 137,
+   "fields": 2,
+   "requiredFields": 0,
+   "depth": 0,
+   "heavy": false,
+   "heavyReasons": [],
+   "deadEnd": false,
+   "actions": 18
+  },
+  {
+   "state": "801cf3d859ca78e4",
+   "route": "/ui/live",
+   "dialogs": [],
+   "score": 17.3,
+   "controls": 18,
+   "controlsAboveFold": 18,
+   "words": 41,
+   "fields": 1,
+   "requiredFields": 0,
+   "depth": 1,
+   "heavy": false,
+   "heavyReasons": [],
+   "deadEnd": false,
+   "actions": 17
+  }
+ ],
+ "flows": [
+  {
+   "name": "take over a live call",
+   "found": true,
+   "reason": null,
+   "steps": 2,
+   "clicks": 2,
+   "typingFields": 0,
+   "screens": 1,
+   "branches": 4,
+   "deadEnds": 0,
+   "long": false,
+   "path": [
+    "click button \"Take over\"",
+    "click button \"Take over\""
+   ]
+  }
+ ],
+ "deadEnds": []
+}

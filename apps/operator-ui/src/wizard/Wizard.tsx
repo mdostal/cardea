@@ -13,6 +13,7 @@ import type { CallResult, Confirm } from '../api/client';
 import type { WizardAnswers, WizardNext, WizardStepView } from '../api/operations';
 import { useServices } from '../app/services';
 import { StatusLine } from '../components/StatusLine';
+import { waitsForProtectedValue } from './protected-values';
 import { Review } from './Review';
 import { StepForm } from './StepForm';
 
@@ -43,6 +44,14 @@ function withEmpties(step: WizardStepView, answers: WizardAnswers): WizardAnswer
   }
   return next;
 }
+
+/** What Next sends for a step: a choice step's skip answer, else the answers with untouched text fields empty. */
+function answered(step: WizardStepView, answers: WizardAnswers, skip: boolean): WizardAnswers {
+  return step.skipField ? { ...answers, [step.skipField]: skip } : withEmpties(step, answers);
+}
+
+/** "Skip to review" passes at most this many steps; a plan is far shorter. */
+const MAX_SKIPPED_STEPS = 60;
 
 const text = (value: string | boolean | undefined) => (typeof value === 'string' ? value : '');
 
@@ -104,7 +113,7 @@ export function Wizard({ slug, capability }: WizardProps) {
 
   const next = async (skip = false) => {
     if (shown === null || !plan) return;
-    const given = shown.skipField ? { ...answers, [shown.skipField]: skip } : withEmpties(shown, answers);
+    const given = answered(shown, answers, skip);
     setBusy(true);
     setFailed(null);
     try {
@@ -119,6 +128,56 @@ export function Wizard({ slug, capability }: WizardProps) {
       setHistory((steps) => [...steps, { step: shown, answers, plan }]);
       setProblems([]);
       show(data, given);
+    } catch (error) {
+      setFailed(error instanceof Error ? error.message : 'Not taken; try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /**
+   * "Skip to review": this step and every one after it answered as pressing Next through them would, with each
+   * step's starting answers and the optional parts skipped for now (PANT-2703; the help says "press Enter through
+   * the rest"). It stops at the first step that needs the operator: one whose answers the plan refuses, shown
+   * with its messages, or one waiting for a protected value at the terminal. Back still goes one step at a time.
+   */
+  const toReview = async () => {
+    if (shown === null || !plan) return;
+    setBusy(true);
+    setFailed(null);
+    const passed: typeof history = [];
+    let step = shown;
+    let before = answers;
+    let current = plan;
+    try {
+      for (let hops = 0; hops < MAX_SKIPPED_STEPS; hops += 1) {
+        const given = answered(step, before, true);
+        const data = await ask(given);
+        if (data.next?.id === step.id) {
+          setHistory((steps) => [...steps, ...passed]);
+          setPlan(data);
+          setShown(step);
+          setAnswers(given);
+          setProblems(data.problems);
+          return;
+        }
+        passed.push({ step, answers: before, plan: current });
+        if (data.next === null || waitsForProtectedValue(data.next, data)) {
+          setHistory((steps) => [...steps, ...passed]);
+          setProblems([]);
+          show(data, given);
+          return;
+        }
+        step = data.next;
+        before = withStarts(data.next, given);
+        current = data;
+      }
+      // A plan that never ends: show where it got to.
+      setHistory((steps) => [...steps, ...passed.slice(0, -1)]);
+      setProblems([]);
+      setPlan(current);
+      setShown(step);
+      setAnswers(before);
     } catch (error) {
       setFailed(error instanceof Error ? error.message : 'Not taken; try again.');
     } finally {
@@ -189,6 +248,7 @@ export function Wizard({ slug, capability }: WizardProps) {
           protectedValues={plan.protected_values}
           refresh={refresh}
           onNext={next}
+          onReview={toReview}
           onBack={history.length > 0 ? back : undefined}
           busy={busy}
         />
