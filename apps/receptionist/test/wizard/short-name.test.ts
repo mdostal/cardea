@@ -58,9 +58,10 @@ describe('the short name from the name callers hear (PANT-2741)', () => {
     expect(before?.suggested).toBeUndefined();
     expect(before?.suggestedFrom).toBe('brand');
     expect(before?.help).toBe(SHORT_NAME_HELP);
-    expect(SHORT_NAME_HELP).toContain('cardea settings wizard <short name>');
-    expect(SHORT_NAME_HELP).toContain('folder');
-    expect(SHORT_NAME_HELP).toContain('change it');
+    expect(SHORT_NAME_HELP).toContain('to tell your receptionists apart, in its settings and in its files');
+    expect(SHORT_NAME_HELP).toContain('You can change it');
+    // Plain words: no terminal command in the browser (the first wording slowed 13 of 19 personas).
+    expect(SHORT_NAME_HELP).not.toMatch(/cardea |slug/);
 
     expect(slugField({ brand: 'Example Tax Desk' })?.suggested).toBe('example-tax-desk');
     expect(slugField({ brand: 'Example Tax Desk' }, ['example-tax-desk'])?.suggested).toBe('example-tax-desk-2');
