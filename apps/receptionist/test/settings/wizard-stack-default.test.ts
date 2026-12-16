@@ -14,10 +14,10 @@ const REVIEW = [
   'Voice · Voice runtime: none (recommended)',
   'Voice · Speech to text: none (recommended)',
   'Voice · Text to speech: none (recommended)',
-  'Thinking · Conversation model: llm.google (recommended)',
-  'Remembering · Memory: memory.builtin (recommended)',
+  'Thinking · Conversation model: Google (recommended)',
+  'Remembering · Memory: Built-in memory (recommended)',
   'Remembering · Embeddings: none (recommended)',
-  'Storing · Storage: storage.local (recommended)',
+  'Storing · Storage: This machine (local home folder) (recommended)',
 ];
 
 it('S11.25 Enter at "How it is built" sets the recommended adapter of every piece and the review lists them', async () => {

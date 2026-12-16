@@ -65,9 +65,12 @@ describe('a carrier key given later at the terminal', () => {
     expect(shown).toContain('answers no phone calls');
 
     // The review says it, with the command, before anything is created.
-    expect(shown).toContain('numbers.twilio.ACCOUNT_SID: given later — cardea settings wizard studio numbers');
-    expect(shown).toContain('numbers.twilio.AUTH_TOKEN: given later — cardea settings wizard studio numbers');
-    expect(shown).toMatch(/Until they are given, studio answers no phone calls/);
+    expect(shown).toContain(
+      'Account SID (Twilio numbers): lets Cardea use your phone carrier account for the number. Setup finishes without it; until it is given, studio answers no phone calls. Type it in the terminal: cardea settings wizard studio numbers',
+    );
+    expect(shown).toContain('Auth Token (Twilio numbers): lets Cardea use your phone carrier account');
+    expect(shown).toContain('Then finish the phone: cardea settings wizard studio phone');
+    expect(shown).not.toContain('numbers.twilio.');
     expect(shown).not.toContain(MODEL_KEY);
 
     // Nothing reached the carrier: no account check, no number listed, bought or bound.

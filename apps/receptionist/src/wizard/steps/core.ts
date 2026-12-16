@@ -308,25 +308,25 @@ export function stackRowLine(row: StackRow): string {
 const KEY_PURPOSE: Readonly<Record<string, { for: string; without: string }>> = Object.freeze({
   [NUMBERS_CAPABILITY]: {
     for: 'lets Cardea use your phone carrier account for the number',
-    without: 'it answers no phone calls',
+    without: 'answers no phone calls',
   },
   [CHANNEL_CAPABILITY]: {
     for: 'lets Cardea take calls through your phone carrier',
-    without: 'it answers no phone calls',
+    without: 'answers no phone calls',
   },
-  [VOICE_RUNTIME_CAPABILITY]: { for: 'lets it hear and speak on calls', without: 'it answers no phone calls' },
+  [VOICE_RUNTIME_CAPABILITY]: { for: 'lets it hear and speak on calls', without: 'answers no phone calls' },
   llm: {
     for: 'lets the receptionist think and talk with the model you chose',
-    without: 'it cannot hold a conversation',
+    without: 'cannot hold a conversation',
   },
-  stt: { for: 'turns what callers say into text', without: 'it cannot understand callers' },
-  tts: { for: 'gives the receptionist its voice', without: 'it speaks with no voice of its own' },
+  stt: { for: 'turns what callers say into text', without: 'cannot understand callers' },
+  tts: { for: 'gives the receptionist its voice', without: 'speaks with no voice of its own' },
   [CALENDAR_CAPABILITY]: {
     for: 'lets it read your free times and book in your calendar',
-    without: 'it books nothing in your calendar',
+    without: 'books nothing in your calendar',
   },
-  [MEMORY_CAPABILITY]: { for: 'connects the memory you chose', without: 'it remembers nothing between conversations' },
-  embeddings: { for: 'lets it search what it remembers', without: 'it cannot search what it remembers' },
+  [MEMORY_CAPABILITY]: { for: 'connects the memory you chose', without: 'remembers nothing between conversations' },
+  embeddings: { for: 'lets it search what it remembers', without: 'cannot search what it remembers' },
 });
 
 /** The capability of an adapter field: an adapter id starts with its capability (`llm.google`). */
@@ -380,9 +380,9 @@ function keyLines(steps: readonly PlanStep[], answers: Answers, named: (value: s
     const adapter = field.name.split('.').slice(0, 2).join('.');
     const purpose = KEY_PURPOSE[capability] ?? {
       for: `connects ${named(adapter)}`,
-      without: `${named(adapter)} is not used`,
+      without: `does not use ${named(adapter)}`,
     };
-    return `${plainLabel(field.label)} (${named(adapter)}): ${purpose.for}. Setup finishes without it; until it is given, ${purpose.without}. Type it in the terminal: ${laterCommand(slug, capability)}`;
+    return `${plainLabel(field.label)} (${named(adapter)}): ${purpose.for}. Setup finishes without it; until it is given, ${String(slug)} ${purpose.without}. Type it in the terminal: ${laterCommand(slug, capability)}`;
   });
   const later = missing.some((field) => answers[field.name] === SECRET_LATER);
   return [
