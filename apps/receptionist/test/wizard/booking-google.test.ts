@@ -128,7 +128,7 @@ async function rigWith(google: ReturnType<typeof fakeConcierge>) {
 describe('PANT-2726 booking.google in the wizard', () => {
   const closers: Array<() => Promise<void>> = [];
   afterEach(async () => {
-    while (closers.length > 0) await closers.pop()!();
+    while (closers.length > 0) await closers.pop()?.();
   });
 
   it('is offered for booking, asks to manage calendars and creates the receptionist its own calendar', async () => {
