@@ -130,6 +130,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "room_sound.add",
+          "when": "always",
+        },
+        {
           "operation": "settings.adapter",
           "when": "always",
         },

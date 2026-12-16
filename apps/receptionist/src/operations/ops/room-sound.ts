@@ -76,7 +76,8 @@ const setOutput = z.strictObject({ ...state, changed: z.array(z.string()), next:
 /** Sets the room sound of one receptionist. */
 export const roomSoundSetOperation: Operation<typeof setInput, typeof setOutput> = {
   name: 'room_sound.set',
-  description: `Set a receptionist's room sound. choice: ${ROOM_SOUND_CHOICES.join(', ')} (random plays one of the ticked kinds per call). kinds: the kinds random picks from, comma-separated (${ROOM_SOUND_KINDS.join(', ')}). level: ${ROOM_SOUND_LEVEL.min} to ${ROOM_SOUND_LEVEL.max} dBFS (default ${ROOM_SOUND_LEVEL.default}). It applies from the next call or meeting.`,
+  description:
+    "Set a receptionist's room sound. choice: none, home, coffee_shop, traffic, music, office, call_centre, random (random plays one of the ticked kinds per call). kinds: the kinds random picks from, comma-separated (home, coffee_shop, traffic, music, office, call_centre). level: -60 to -20 dBFS (default -30). It applies from the next call or meeting.",
   input: setInput,
   output: setOutput,
   surfaces: { cli: true, api: true, mcp: true },
