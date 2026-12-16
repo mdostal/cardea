@@ -16,6 +16,7 @@
     "lint": "biome check .",
     "typecheck": "tsc -b && tsc -p tsconfig.test.json && tsc -p apps/operator-ui/tsconfig.test.json",
     "test": "vitest run",
+    "test:verify": "node scripts/test-rerun-crashed.mjs",
     "verify": "scripts/verify",
     "smoke:service": "node scripts/smoke.mjs",
     "acceptance:memory": "node scripts/acceptance-memory.mjs",

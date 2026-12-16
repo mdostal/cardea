@@ -24,16 +24,17 @@ cardea init
 
 Enter a slug (the short name used in commands), the brand callers hear and a one-line description. Choose a type or press Enter for `incoming-calls`.
 
-The terminal and operator UI show four choices. For each one, choose **Set up now** or **Skip for now**. Review lists each skipped choice with a command to get started later.
+The terminal and operator UI show four main choices, then a fifth. For each of the four, choose **Set up now** or **Skip for now**. Review lists each skipped choice with a command to get started later.
 
 1. **Phone provider.** Choose browser voice, phone calls or both. For calls, choose Plivo (the default) or Twilio. The wizard masks credentials. Plivo uses a Deepgram key for speech. Choose an owned number, buy one or skip the number. Leave the number empty to pick from a list after review. For the public address, choose a quick tunnel (`cloudflared`) or an HTTPS address already forwarding to this machine (`own_url`). See [Plivo setup and shared lines](phone.md#plivo-setup-and-acceptance).
 2. **Where it runs.** Choose memory and a hosted model or a local model server (`llm.openai-compatible`). The wizard shows where to create a key and masks it as you type. Skipping keeps built-in memory and leaves the model unset.
 3. **Integrations.** Choose a calendar, booking service and other available connections. For messaging accounts see [channels](channels.md).
 4. **Character.** Use the default, import a character or leave the receptionist without one.
+5. **How it is built.** The technical pieces under the receptionist, in four groups: voice (voice runtime, speech to text, text to speech), thinking (the conversation model), remembering (memory, embeddings) and storing (storage). The screen lists each piece with what it is set to, marks the recommended ones and notes what each costs and how fast it is. Press Enter, or **Use the recommended set** in the operator UI, to keep the recommended set. Choose **Choose each piece** to pick each one with the same questions and checks as `cardea settings wizard`. A piece that cannot run beside an earlier choice is refused with the reason, and the earlier choice is kept. For example, LiveKit voice runs only on the browser voice page in this version, so it is refused beside a phone number. Pieces a section already chose (the voice runtime under **Phone provider**, the model and memory under **Where it runs**) are listed as chosen there. The pieces of a skipped section stay unset under the recommended set. [adapters.md](adapters.md#recommended-stack) lists the recommended set.
 
-Choose storage (local by default), then enter screening criteria separated by `;` and a forwarding number in international form. Leave the criteria or number empty to take messages only. Choose whether to record audio. The terminal preselects record and explains the announcement and how to stop recording. Meeting recording is asked separately when supported.
+Choose where backups and exports are stored (this machine by default; ask for it with **Choose each piece**), then enter screening criteria separated by `;` and a forwarding number in international form. Leave the criteria or number empty to take messages only. Choose whether to record audio. The terminal preselects record and explains the announcement and how to stop recording. Meeting recording is asked separately when supported.
 
-Review the settings and confirm to create the receptionist. Keys appear only as set or unset. Skipping all four creates a console-only receptionist. Add a model with `cardea settings wizard <slug> llm` before trying a conversation.
+Review the settings and confirm to create the receptionist. Keys appear only as set or unset. Review also lists the stack, one line per piece, and how to change one piece later: `cardea settings wizard <slug> <piece>` (for example `llm` or `tts`), or `cardea settings install set storage_adapter <adapter>` for storage. `cardea wizard stack --slug <slug>` shows the pieces, what each is set to and the recommended adapter. Skipping all four creates a console-only receptionist. Add a model with `cardea settings wizard <slug> llm` before trying a conversation.
 
 When the phone path was chosen and no number was named, the wizard then checks the carrier account with the key you just typed (held in memory, not stored yet), lists the numbers on offer with the monthly price exactly as the carrier reports it, and buys the one you pick only after you type it back. A number typed back wrongly buys nothing and creates nothing.
 
@@ -60,6 +61,17 @@ integrations.skip: true
 character.skip: true
 recording.audio_default: false
 ```
+
+`stack: recommended` keeps the recommended set. To choose pieces, name them in a `stack:` block, with each adapter's own answers beside it as usual. Pieces you leave out stay recommended:
+
+```yaml
+stack:
+  llm: llm.openai-compatible
+  tts: none
+llm.openai-compatible.baseUrl: http://127.0.0.1:11434/v1
+```
+
+A piece key is the same answer as `adapters.<piece>` (`storage.adapter` for storage). Keys that contradict each other are refused, naming them: `stack: recommended` beside a piece, or `stack.llm` and `adapters.llm` with different adapters.
 
 `cardea init --answers <file>` takes every answer from a file and asks nothing. [`answers.example.yaml`](../answers.example.yaml) lists every key. A key or token is never written in the file: a key ending in `_FILE` names a file that holds it, for example `llm.openai.API_KEY_FILE: /run/secrets/model-key`. A scripted run is held to the same rules as the terminal: it is refused, naming the field, if it sets `may_respond`, leaves out `recording.audio_default`, or carries a key or token inline. A script buys a number only when it names the number (`phone.number`) or sets `phone.buy: first_match`.
 

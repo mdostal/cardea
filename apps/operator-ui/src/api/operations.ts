@@ -132,6 +132,20 @@ export interface WizardFieldView {
   labels?: { yes: string; no: string };
 }
 
+/** One piece of "How it is built" as `wizard.next` returns it: what it is set to and what is recommended. */
+export interface WizardStackRow {
+  group: string;
+  capability: string;
+  label: string;
+  adapter: string | null;
+  recommended: string | null;
+  state: 'recommended' | 'chosen' | 'skipped';
+  /** The section that chose it, when one did. */
+  from?: string;
+  /** What the adapter is known to cost and how fast it is. */
+  note?: string;
+}
+
 export interface WizardStepView {
   choiceIndex?: number;
   skipField?: string;
@@ -139,6 +153,8 @@ export interface WizardStepView {
   title: string;
   help?: string;
   fields: WizardFieldView[];
+  /** The stack, on the "How it is built" step only. */
+  stack?: WizardStackRow[];
 }
 
 /** One answer of the wizard: text (numbers as text) or a yes/no. */

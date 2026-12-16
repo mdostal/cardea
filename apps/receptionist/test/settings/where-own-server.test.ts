@@ -1,0 +1,198 @@
+// S11.09 (s11-where-it-runs): "your own server" with a reachable SSH host. Nothing moves until a person
+// approves at the terminal; then Cardea is installed and started there, the settings arrive, no secret
+// crosses in clear, and the operator listener's address is printed. The server is a fake SSH host whose
+// disk is a folder in the test's scratch space; `cardea where receive` runs there for real.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
+import { Secret } from '@cardea/conversation';
+import { describe, expect, it } from 'vitest';
+import { withApprovalsStore } from '../../src/control/approvals/store.js';
+import type { HomePath } from '../../src/home/resolve.js';
+import { createOperationContext } from '../../src/operations/context.js';
+import { operations } from '../../src/operations/index.js';
+import { openSystemStore } from '../../src/store/system-store.js';
+import { localShell } from '../../src/where/host.js';
+import { type FakeHost, fakeHost } from '../support/fake-host.js';
+import { ACCOUNT_KEY, alphaAnswers, request } from '../wizard/setup-support.js';
+import { SERVER, serverDisk, whereHome } from './where-harness.js';
+
+/** An invented carrier key, typed at setup on this machine; it must never reach the server. */
+const HANDED = 'test-account-key-0000-never-on-the-server';
+
+/** The server: Node 24 or Podman as asked; its `$HOME/.local/share/cardea` is a scratch folder. */
+function server(opts: Parameters<typeof fakeHost>[0] = {}): { host: FakeHost; base: string; home: HomePath } {
+  const base = serverDisk('server-cardea');
+  const home = join(base, 'home') as HomePath;
+  const tar = localShell();
+  const host = fakeHost({
+    where: SERVER,
+    node: { path: '/usr/local/bin/node', version: 'v24.18.1' },
+    ...opts,
+    async script(script, args, input) {
+      // The settings, unpacked into the server's incoming folder.
+      if (script.includes('/incoming/') && script.includes('tar -xzf -')) {
+        const dir = join(base, 'incoming', args[0] ?? '');
+        mkdirSync(dir, { recursive: true, mode: 0o700 });
+        const file = join(base, 'settings.tar.gz');
+        writeFileSync(file, input ?? new Uint8Array(), { mode: 0o600 });
+        return tar.run(['tar', '-xzf', file, '-C', dir]);
+      }
+      // `cardea where receive` on the server's own home, through the real operation.
+      if (script.includes('where receive')) {
+        const ctx = createOperationContext({ home, via: 'cli', services: {} as never });
+        const out = await operations.invoke(ctx, 'where.receive', { from: join(base, 'incoming', args[1] ?? '') });
+        return { code: 0, stdout: JSON.stringify(out), stderr: '' };
+      }
+      return undefined;
+    },
+  });
+  return { host, base, home };
+}
+
+/** The JSON `cardea approve --json` prints after the pending approval it shows. */
+function approvedJson(out: string) {
+  return JSON.parse(out.slice(out.indexOf('\n{') + 1));
+}
+
+async function serverRows(home: HomePath) {
+  const registry = await openSystemStore(home);
+  try {
+    return (await registry.listReceptionists()).map(({ slug, state }) => ({ slug, state }));
+  } finally {
+    await registry.close();
+  }
+}
+
+/** Sets up `studio` with a carrier key, choosing "your own server"; returns the pending approval's id. */
+async function setUpForServer(h: ReturnType<typeof whereHome>): Promise<string> {
+  const made = await h.services.initInstance(
+    h.home,
+    request(
+      { ...alphaAnswers('studio'), 'where.place': 'own-server', 'where.ssh_host': SERVER },
+      { [ACCOUNT_KEY]: Secret.of(HANDED) },
+    ),
+  );
+  expect(made).toMatchObject({ ok: true });
+  const notes = made.ok ? (made.where ?? []) : [];
+  const id = notes.join('\n').match(/cardea approve (\S+)/)?.[1];
+  expect(id).toBeDefined();
+  return id ?? '';
+}
+
+describe('S11.09 your own server', () => {
+  it('moves only when approved at the terminal: installed, started, settings there, no secret in clear', async () => {
+    const remote = server();
+    const h = whereHome({ remote: remote.host });
+    const id = await setUpForServer(h);
+
+    // Before the approval nothing has reached the server, and the receptionist answers here.
+    expect(remote.host.calls).toEqual([]);
+    const pending = await withApprovalsStore(h.home, (store) => store.listPending());
+    expect(pending).toMatchObject([{ id, operation: 'where.move', receptionistSlug: 'studio' }]);
+    expect(pending[0]?.summary).toContain(`Move receptionist studio to ${SERVER}`);
+
+    // A person approves at the terminal.
+    const approved = await h.cli(['approve', id, '--json']);
+    expect(approved.err).toBe('');
+    expect(approved.code).toBe(0);
+    const { output } = approvedJson(approved.out);
+    // The operator listener's address and the way to reach it are printed.
+    expect(approved.out).toContain(`http://127.0.0.1:8752 on ${SERVER}`);
+    expect(output.reach).toBe(`ssh -N -L 18752:127.0.0.1:8752 ${SERVER}, then http://127.0.0.1:18752/ui/`);
+
+    // Installed: the source copied and built with the server's Node, then the service started.
+    expect(remote.host.calls[0]?.argv[2]).toContain('node_version=');
+    const scripts = remote.host.calls.map((call) => call.argv[2] ?? '');
+    expect(scripts.some((s) => s.includes('npm ci --ignore-scripts'))).toBe(true);
+    expect(remote.host.calls.map((call) => call.argv.join(' '))).toEqual(
+      expect.arrayContaining([
+        'systemctl --user daemon-reload',
+        'systemctl --user enable cardea.service',
+        'systemctl --user restart cardea.service',
+      ]),
+    );
+    const unit = remote.host.files.get('systemd/user/cardea.service') ?? '';
+    expect(unit).toContain('Environment=CARDEA_HOME=%h/.local/share/cardea/home');
+    expect(unit).toContain(
+      'ExecStart=/usr/local/bin/node %h/.local/share/cardea/app/apps/receptionist/dist/cli/main.js start',
+    );
+
+    // The settings arrived: studio is there, blocked until its key is typed in on the server.
+    expect(await serverRows(remote.home)).toEqual([{ slug: 'studio', state: 'blocked' }]);
+    expect(output).toMatchObject({
+      receptionist: 'studio',
+      host: SERVER,
+      runtime: 'node',
+      answering: true,
+      operator_address: `http://127.0.0.1:8752 on ${SERVER}`,
+      service: { kind: 'systemd', enabled: true, active: true },
+      secrets_to_enter: ['numbers.alpha:ACCOUNT_KEY', 'numbers.alpha:SIGNING_KEY'],
+    });
+    expect(output.lines.join('\n')).toContain(
+      `ssh -t ${SERVER} .local/share/cardea/bin/cardea settings wizard studio numbers`,
+    );
+
+    // No secret crossed: not in any command, not in any input, not in the unpacked settings archive.
+    expect(remote.host.everything()).not.toContain(HANDED);
+    for (const call of remote.host.calls) {
+      if (call.input === undefined || call.input[0] !== 0x1f) continue;
+      expect(gunzipSync(call.input).toString('latin1')).not.toContain(HANDED);
+    }
+    const serverSecrets = readFileSync(join(remote.home, 'secrets.env'), 'utf8');
+    expect(serverSecrets).not.toContain(HANDED);
+    expect(serverSecrets).toMatch(/^CARDEA_OPERATOR_TOKEN=/m);
+    // The copy here is unchanged.
+    expect((await h.rows()).map(({ slug, state }) => ({ slug, state }))).toEqual([{ slug: 'studio', state: 'ready' }]);
+  });
+
+  it('a server with Podman and no Node runs the container', async () => {
+    const remote = server({ node: undefined, podman: true });
+    const h = whereHome({ remote: remote.host });
+    const id = await setUpForServer(h);
+    const approved = await h.cli(['approve', id, '--json']);
+    expect(approved.err).toBe('');
+    const { output } = approvedJson(approved.out);
+    expect(output).toMatchObject({ runtime: 'podman', service: { kind: 'podman', enabled: true } });
+    const scripts = remote.host.calls.map((call) => call.argv[2] ?? '');
+    expect(scripts.some((s) => s.includes('podman build -t "$1" app.new'))).toBe(true);
+    expect(scripts.some((s) => s.includes('podman run --rm --userns=keep-id'))).toBe(true);
+    const quadlet = remote.host.files.get('containers/systemd/cardea.container') ?? '';
+    expect(quadlet).toContain('Volume=%h/.local/share/cardea/home:/data:Z');
+    expect(quadlet).toContain('PublishPort=127.0.0.1:8752:8752');
+    expect(await serverRows(remote.home)).toEqual([{ slug: 'studio', state: 'blocked' }]);
+  });
+
+  it('says clearly when the server has neither Node 24 nor Podman, and installs nothing', async () => {
+    const remote = server({ node: { path: '/usr/bin/node', version: 'v20.11.0' } });
+    const h = whereHome({ remote: remote.host });
+    const id = await setUpForServer(h);
+    const refused = await h.cli(['approve', id]);
+    expect(refused.code).toBe(1);
+    expect(refused.err).toContain(
+      `${SERVER} has neither Node 24.15 or newer with npm nor Podman (found Node 20.11.0). Install one of them there`,
+    );
+    expect(remote.host.calls).toHaveLength(1);
+  });
+
+  it('says clearly when the server cannot be reached over SSH', async () => {
+    const unreachable = fakeHost({ where: SERVER });
+    unreachable.run = async () => ({ code: 255, stdout: '', stderr: 'ssh: connect to host: Connection refused' });
+    const h = whereHome({ remote: unreachable });
+    const id = await setUpForServer(h);
+    const refused = await h.cli(['approve', id]);
+    expect(refused.code).toBe(1);
+    expect(refused.err).toContain(`Could not reach ${SERVER} over SSH`);
+    expect(refused.err).toContain('without a password prompt');
+  });
+
+  it('the SSH host is a host, never an option', async () => {
+    const h = whereHome();
+    await h.services.initInstance(h.home, request(alphaAnswers('studio'), { [ACCOUNT_KEY]: Secret.of(HANDED) }));
+    for (const host of ['-oProxyCommand=touch x', 'a b', 'host;reboot', '']) {
+      const refused = await h.cli(['where', 'move', 'studio', '--host', host]);
+      expect(refused.code, host).toBe(1);
+    }
+    expect(h.remote.calls).toEqual([]);
+  });
+});

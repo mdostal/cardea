@@ -1,0 +1,144 @@
+// S11.08 (s11-where-it-runs): "this machine" and "start at boot" write a user service, and `cardea
+// status` shows it enabled. The service manager is a fake host: no unit reaches this machine's systemd.
+import { describe, expect, it } from 'vitest';
+import { createOperationContext } from '../../src/operations/context.js';
+import { operations } from '../../src/operations/index.js';
+import { fakeHost } from '../support/fake-host.js';
+import { plainAnswers, request } from '../wizard/setup-support.js';
+import { CLI, NODE, whereHome } from './where-harness.js';
+
+const UNIT = 'systemd/user/cardea.service';
+const QUADLET = 'containers/systemd/cardea.container';
+
+describe('S11.08 this machine, started at boot', () => {
+  it('writes a systemd user unit and cardea status shows it enabled', async () => {
+    const h = whereHome();
+    const made = await h.services.initInstance(
+      h.home,
+      request({ ...plainAnswers('studio'), 'where.place': 'this-machine', 'where.start_at_boot': true }),
+    );
+    expect(made).toMatchObject({ ok: true });
+    if (!made.ok) return;
+    expect(made.where).toEqual([`where: Wrote ${UNIT} on this machine and started cardea.service (systemd).`]);
+
+    // The unit runs this home with this Node and CLI, and carries no secret, only the home.
+    const unit = h.local.files.get(UNIT) ?? '';
+    expect(unit).toContain(`Environment=CARDEA_HOME=${h.home}`);
+    expect(unit).toContain(`ExecStart=${NODE} ${CLI} start`);
+    expect(unit).toContain('WantedBy=default.target');
+    expect(unit).not.toMatch(/TOKEN|KEY|SECRET|PASSWORD/);
+    expect(h.local.calls.map((call) => call.argv.join(' '))).toEqual(
+      expect.arrayContaining([
+        'systemctl --user daemon-reload',
+        'systemctl --user enable cardea.service',
+        'systemctl --user restart cardea.service',
+      ]),
+    );
+
+    // `cardea status` (status.get) shows it.
+    const status = await h.cli(['status', '--json']);
+    expect(status.err).toBe('');
+    expect(JSON.parse(status.out)).toMatchObject({
+      receptionists: [{ slug: 'studio', state: 'ready' }],
+      service: { kind: 'systemd', installed: true, enabled: true, active: true, starts_at_boot: true },
+    });
+    const text = await h.cli(['status']);
+    expect(text.out).toMatch(/service: .*"enabled":true/);
+    expect((await h.cli(['where', 'show', '--json'])).out).toContain('"enabled": true');
+  });
+
+  it('this machine stays the default: Enter installs nothing and status shows no service', async () => {
+    const h = whereHome();
+    const made = await h.services.initInstance(h.home, request(plainAnswers('studio')));
+    expect(made).toMatchObject({ ok: true });
+    expect(made).not.toHaveProperty('where');
+    expect(h.local.files.size).toBe(0);
+    expect(h.local.calls.filter((call) => call.argv[0] === 'systemctl' && call.argv[2] !== 'is-enabled')).toEqual([]);
+    const status = JSON.parse((await h.cli(['status', '--json'])).out);
+    expect(status).not.toHaveProperty('service');
+  });
+
+  it('podman: a Quadlet container from the image, the home at /data, published on loopback only', async () => {
+    const h = whereHome({ local: fakeHost({ podman: true }) });
+    const made = await h.services.initInstance(
+      h.home,
+      request({
+        ...plainAnswers('studio'),
+        'where.start_at_boot': true,
+        'where.service': 'podman',
+      }),
+    );
+    expect(made).toMatchObject({ ok: true });
+    expect(h.local.calls.map((call) => call.argv.join(' '))).toContain(
+      'podman build -t localhost/cardea:0.0.0-test -f /opt/cardea/Dockerfile /opt/cardea',
+    );
+    const quadlet = h.local.files.get(QUADLET) ?? '';
+    expect(quadlet).toContain('Image=localhost/cardea:0.0.0-test');
+    expect(quadlet).toContain(`Volume=${h.home}:/data:Z`);
+    expect(quadlet).toContain('PublishPort=127.0.0.1:8752:8752');
+    expect(quadlet).toContain('ReadOnly=true');
+    expect(quadlet).toContain('DropCapability=ALL');
+    const status = JSON.parse((await h.cli(['status', '--json'])).out);
+    expect(status.service).toMatchObject({ kind: 'podman', enabled: true, active: true });
+  });
+
+  it('says how to start at boot when the user services wait for a login', async () => {
+    const lingering = whereHome({ local: fakeHost({ linger: false }) });
+    const made = await lingering.services.initInstance(
+      lingering.home,
+      request({ ...plainAnswers('studio'), 'where.start_at_boot': true }),
+    );
+    expect(made.ok && made.where?.join('\n')).toContain('sudo loginctl enable-linger');
+    expect(JSON.parse((await lingering.cli(['status', '--json'])).out).service).toMatchObject({
+      enabled: true,
+      starts_at_boot: false,
+    });
+  });
+
+  it('says clearly when this machine has no systemd user manager, and keeps the receptionist', async () => {
+    const bare = whereHome({ local: fakeHost({ systemd: false }) });
+    const kept = await bare.services.initInstance(
+      bare.home,
+      request({ ...plainAnswers('studio'), 'where.start_at_boot': true }),
+    );
+    expect(kept).toMatchObject({ ok: true });
+    const note = kept.ok ? (kept.where ?? []).join('\n') : '';
+    expect(note).toContain('has no systemd user manager');
+    expect(note).toContain('cardea where service install --kind systemd');
+    expect(bare.local.files.size).toBe(0);
+  });
+
+  it('a remote client gets the command; only a person at the terminal installs a service', async () => {
+    const h = whereHome();
+    const made = await h.services.initInstance(h.home, {
+      ...request({ ...plainAnswers('studio'), 'where.start_at_boot': true }),
+      by: { actor: 'operator', via: 'api' },
+    });
+    expect(made.ok && made.where).toEqual([
+      'where: a person installs the service at the terminal: cardea where service install --kind systemd',
+    ]);
+    expect(h.local.files.size).toBe(0);
+  });
+
+  it('where.service.install and where.service.remove, and the refused path', async () => {
+    const h = whereHome();
+    await h.services.initInstance(h.home, request(plainAnswers('studio')));
+    const ctx = createOperationContext({ home: h.home, via: 'cli', services: h.services });
+    await expect(operations.invoke(ctx, 'where.service.install', {})).resolves.toMatchObject({
+      service: { kind: 'systemd', enabled: true },
+      next: 'cardea status',
+    });
+    const removed = await h.cli(['where', 'service', 'remove', '--yes']);
+    expect(removed.err).toBe('');
+    expect(removed.out).toContain('removed: true');
+    expect(h.local.files.size).toBe(0);
+  });
+
+  it('refuses a path a unit file cannot hold, naming why', async () => {
+    const homeWithSpace = whereHome({ deps: { node: '/opt/my node/bin/node' } });
+    await homeWithSpace.services.initInstance(homeWithSpace.home, request(plainAnswers('studio')));
+    const refused = await homeWithSpace.cli(['where', 'service', 'install']);
+    expect(refused.code).toBe(1);
+    expect(refused.err).toContain('a space, a quote');
+  });
+});
