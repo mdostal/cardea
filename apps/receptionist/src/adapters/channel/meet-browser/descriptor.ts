@@ -53,7 +53,6 @@ export interface MeetBrowserOptions {
 interface BotHealth {
   status?: unknown;
   tts?: {
-    stt?: (scope: Scope) => Promise<StreamingStt | undefined>;
     provider?: unknown;
     voice_name?: unknown;
     model_name?: unknown;
