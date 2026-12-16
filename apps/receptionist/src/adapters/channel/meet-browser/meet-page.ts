@@ -1,5 +1,5 @@
 import type { Page } from 'playwright-core';
-import type { CharacterState } from '../../../character/format.js';
+import { CHARACTER_DEFAULT_BACKGROUND, type CharacterState } from '../../../character/format.js';
 import type { JoinRefusal, MeetingUtterance } from '../../../contracts/meeting.js';
 import type { MeetCameraConfig } from './camera.js';
 
@@ -25,6 +25,9 @@ interface PageCanvasContext {
   strokeStyle: string;
   lineWidth: number;
   fillRect(x: number, y: number, w: number, h: number): void;
+  font: string;
+  textAlign: string;
+  fillText(text: string, x: number, y: number, maxWidth: number): void;
   drawImage(img: unknown, x: number, y: number, w: number, h: number): void;
   beginPath(): void;
   arc(x: number, y: number, r: number, start: number, end: number): void;
@@ -68,7 +71,7 @@ declare const document: CaptionElement & {
 };
 
 // Serialized by Playwright before Meet's first script. Never fall back to a physical device.
-export function installVoice(camera?: MeetCameraConfig) {
+export function installVoice(camera?: MeetCameraConfig & { displayName?: string }) {
   if (location.origin !== 'https://meet.google.com' || window !== window.top) return;
   const context = new AudioContext();
   const output = context.createMediaStreamDestination();
@@ -121,6 +124,9 @@ export function installVoice(camera?: MeetCameraConfig) {
           ctx.drawImage(img, Math.round((canvas.width - w) / 2), Math.round((canvas.height - h) / 2) - bounceY, w, h);
         };
 
+        const [name, ...parts] = (camera.displayName ?? '').split('·');
+        const persona = name?.trim();
+        const title = parts.join('·').trim();
         let tick = 0;
         const draw = () => {
           tick++;
@@ -218,6 +224,20 @@ export function installVoice(camera?: MeetCameraConfig) {
             if (!current && tick % 60 >= 58) {
               ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
               ctx.fillRect(canvas.width / 2 - 70, canvas.height / 2 - 40, 140, 8);
+            }
+          }
+
+          // Redraw after the sprite and speech effects so every frame carries the label.
+          if (persona) {
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+            ctx.fillRect(0, 590, canvas.width, 130);
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 50px sans-serif';
+            ctx.fillText(persona, canvas.width / 2, title ? 646 : 672, canvas.width - 80);
+            if (title) {
+              ctx.font = '36px sans-serif';
+              ctx.fillText(title, canvas.width / 2, 694, canvas.width - 80);
             }
           }
         };
@@ -360,19 +380,26 @@ export function meetPage(page: Page) {
 
   let admitted = false;
   return {
-    async enter(url: string, waiting: () => void, camera?: MeetCameraConfig): Promise<JoinRefusal | undefined> {
-      if (camera) await page.addInitScript(installVoice, camera);
-      else await page.addInitScript(installVoice);
+    async enter(
+      url: string,
+      displayName: string,
+      waiting: () => void,
+      camera?: MeetCameraConfig,
+    ): Promise<JoinRefusal | undefined> {
+      await page.addInitScript(installVoice, {
+        ...(camera ?? { background: CHARACTER_DEFAULT_BACKGROUND, states: {} }),
+        displayName,
+      });
       await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
       if (new URL(page.url()).origin !== 'https://meet.google.com') return 'sign_in_required';
       await join.or(guest).or(denied).or(signIn).first().waitFor({ timeout: 30000 });
       if (await denied.isVisible()) return 'not_admitted';
-      if (
-        (await guest.isVisible()) ||
-        (await signIn.isVisible()) ||
-        !(await page.evaluate(() => Boolean(window.cardeaVoice)))
-      )
+      if ((await signIn.isVisible()) || !(await page.evaluate(() => Boolean(window.cardeaVoice))))
         return 'sign_in_required';
+      if (await guest.isVisible()) {
+        await guest.fill(displayName, { timeout: 5000 });
+        await join.waitFor({ timeout: 10000 });
+      }
       if (await muted.isVisible()) await muted.click({ timeout: 3000 });
       const knock = await join.innerText();
       await join.click({ timeout: 5000 });

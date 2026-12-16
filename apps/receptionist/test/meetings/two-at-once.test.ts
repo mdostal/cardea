@@ -343,8 +343,14 @@ describe('S10.16: two receptionists in two overlapping meetings at once', () => 
     await settle();
 
     // Both receptionists are in_meeting concurrently with distinct browser processes, profiles, and audio paths.
-    expect(alphaChrome.page.addInitScript).toHaveBeenCalledWith(installVoice);
-    expect(betaChrome.page.addInitScript).toHaveBeenCalledWith(installVoice);
+    expect(alphaChrome.page.addInitScript).toHaveBeenCalledWith(
+      installVoice,
+      expect.objectContaining({ displayName: 'Alpha (AI assistant)' }),
+    );
+    expect(betaChrome.page.addInitScript).toHaveBeenCalledWith(
+      installVoice,
+      expect.objectContaining({ displayName: 'Beta (AI assistant)' }),
+    );
     expect(alphaChrome.openedDirs).toEqual([alphaChrome.profileDir]);
     expect(betaChrome.openedDirs).toEqual([betaChrome.profileDir]);
     expect(alphaChrome.profileDir).not.toBe(betaChrome.profileDir);
