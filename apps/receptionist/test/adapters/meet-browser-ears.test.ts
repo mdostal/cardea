@@ -1,0 +1,80 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { meetingEars } from '../../src/adapters/channel/meet-browser/ears.js';
+import { installReceivers, toggleCapture } from '../../src/adapters/channel/meet-browser/remote-audio.js';
+import { meetingClock } from '../meetings/rig.js';
+
+afterEach(() => vi.unstubAllGlobals());
+
+it('S10.05 isolates simultaneous peer tracks, starts after disclosure and drops ended receivers', () => {
+  const deliver = vi.fn();
+  const ears = meetingEars(meetingClock(), deliver, vi.fn(), vi.fn(), vi.fn());
+  const streams: { push: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn>; final: (text: string) => void }[] =
+    [];
+  ears.start((final) => {
+    const stream = { push: vi.fn(), close: vi.fn(), final };
+    streams.push(stream);
+    return stream;
+  });
+  const processors: { onaudioprocess?: (e: unknown) => void }[] = [];
+  class Peer {
+    track!: (event: unknown) => void;
+    addEventListener(_key: string, fn: (event: unknown) => void) {
+      this.track = fn;
+    }
+  }
+  const top = { RTCPeerConnection: Peer, cardeaFrame: async (p: unknown) => ears.frame(p) };
+  vi.stubGlobal('window', Object.assign(top, { top }));
+  vi.stubGlobal('location', { origin: 'https://meet.google.com' });
+  vi.stubGlobal('document', {
+    querySelectorAll: () =>
+      ['a', 'b'].map((id) => ({
+        getAttribute: (key: string) => (key === 'data-track-id' ? id : null),
+        closest: () => ({ getAttribute: () => `Guest ${id}` }),
+      })),
+  });
+  vi.stubGlobal('MediaStream', class {});
+  vi.stubGlobal(
+    'AudioContext',
+    class {
+      async resume() {}
+      async close() {}
+      createMediaStreamSource() {
+        return { connect: vi.fn(), disconnect: vi.fn() };
+      }
+      createScriptProcessor() {
+        const node = { ...this.createMediaStreamSource(), onaudioprocess: undefined };
+        processors.push(node);
+        return node;
+      }
+    },
+  );
+  installReceivers();
+  const peer = new top.RTCPeerConnection();
+  const ended: (() => void)[] = [];
+  for (const id of ['a', 'b'])
+    peer.track({
+      track: { kind: 'audio', id, addEventListener: (_: string, fn: () => void) => ended.push(fn) },
+      streams: [],
+    });
+  const send = () =>
+    processors.forEach((p, i) => {
+      p.onaudioprocess?.({ inputBuffer: { getChannelData: () => new Float32Array(512).fill(i ? -0.25 : 0.5) } });
+    });
+  send();
+  expect(streams).toHaveLength(0);
+  toggleCapture(true);
+  send();
+  expect(streams.map((s) => s.push.mock.calls[0]?.[0][0])).toEqual([16384, -8192]);
+  streams[1]?.final('Second');
+  streams[0]?.final('First');
+  expect(deliver.mock.calls.map(([line]) => [line.speaker, line.text])).toEqual([
+    ['Guest b', 'Second'],
+    ['Guest a', 'First'],
+  ]);
+  ended[0]?.();
+  streams[0]?.final('late');
+  ears.close();
+  toggleCapture(false);
+  expect(deliver).toHaveBeenCalledTimes(2);
+  for (const stream of streams) expect(stream.close).toHaveBeenCalledOnce();
+});
