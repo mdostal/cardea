@@ -2,7 +2,6 @@
 import { chmodSync, copyFileSync, linkSync, lstatSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { installSharedMemory } from '../settings/install.js';
 import {
   INSTALL_DIR,
   INSTALL_MEMORY_APPLICATION_ID,
@@ -18,14 +17,14 @@ export const MEMORY_SNAPSHOT = 'install-memory.db';
 
 export async function snapshotMemory(dir: string, store: ReceptionistStore, sys: SystemStore) {
   const dest = join(dir, MEMORY_SNAPSHOT);
-  if (!store.installMemory?.vacuumInto) throw new Error('Install memory snapshot unavailable.');
+  if (!store.installMemory?.vacuumInto || !store.sharedMemory) throw new Error('Install memory snapshot unavailable.');
   await store.installMemory.vacuumInto(dest);
   chmodSync(dest, 0o600);
   const copy = await openStore(dest, { applicationId: INSTALL_MEMORY_APPLICATION_ID });
   try {
     await copy.run("insert into meta (key,value) values ('recovery_salt',?), ('recovery_shared',?)", [
       sys.contactSalt,
-      String(installSharedMemory(await sys.installSettings())),
+      String(await store.sharedMemory()),
     ]);
   } finally {
     await copy.close();
