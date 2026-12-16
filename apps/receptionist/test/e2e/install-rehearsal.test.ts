@@ -13,10 +13,7 @@ import { version } from '../../src/core/version.js';
 const repoRoot = resolve(fileURLToPath(new URL('../../../..', import.meta.url)));
 const cliEntry = join(repoRoot, 'apps/receptionist/dist/cli/main.js');
 const answersExample = join(repoRoot, 'answers.example.yaml');
-const conversationFixture = join(
-  repoRoot,
-  'apps/receptionist/test/fixtures/conversations/fit-forward.convo.yaml',
-);
+const conversationFixture = join(repoRoot, 'apps/receptionist/test/fixtures/conversations/fit-forward.convo.yaml');
 
 const tempDirs: string[] = [];
 
