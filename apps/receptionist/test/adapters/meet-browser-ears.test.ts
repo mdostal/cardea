@@ -65,6 +65,7 @@ it('S10.05 isolates simultaneous peer tracks, starts after disclosure and drops 
   toggleCapture(true);
   send();
   expect(streams.map((s) => s.push.mock.calls[0]?.[0][0])).toEqual([16384, -8192]);
+  for (const stream of streams) expect(stream.push.mock.calls[0]?.[0].buffer.byteLength).toBe(1024);
   streams[1]?.final('Second');
   streams[0]?.final('First');
   expect(deliver.mock.calls.map(([line]) => [line.speaker, line.text])).toEqual([

@@ -20,7 +20,9 @@
 //   CARDEA_VOICE_LINK_PORT, CARDEA_VOICE_LINK_KEY      the loopback link back to Cardea
 //   OPENAI_API_KEY                                     the speech provider's key
 //   CARDEA_STT_MODEL, CARDEA_TTS_MODEL, CARDEA_TTS_VOICE, CARDEA_ENDPOINTING_MS
+
 import { fileURLToPath } from 'node:url';
+import type { Secret } from '@cardea/conversation';
 import {
   cli,
   defineAgent,
@@ -36,6 +38,9 @@ import {
 } from '@livekit/agents';
 import * as openai from '@livekit/agents-plugin-openai';
 import * as silero from '@livekit/agents-plugin-silero';
+import { AudioFrame } from '@livekit/rtc-node';
+import type { StreamingStt } from '../../../contracts/meeting.js';
+import type { LiveKitSettings } from './descriptor.js';
 import { type CardeaMessage, connectLink, speechChange, type WorkerLink } from './link.js';
 
 /** The worker's settings, read once from its environment. */
@@ -245,11 +250,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }),
   );
 }
-
-import type { Secret } from '@cardea/conversation';
-import { AudioFrame } from '@livekit/rtc-node';
-import type { StreamingStt } from '../../../contracts/meeting.js';
-import type { LiveKitSettings } from './descriptor.js';
 
 // Browser meetings already supply isolated audio, so no room or agent job is needed.
 export function meetingStt(key: Secret, settings: LiveKitSettings): StreamingStt {

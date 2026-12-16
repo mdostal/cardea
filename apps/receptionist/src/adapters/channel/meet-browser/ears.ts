@@ -33,7 +33,7 @@ export function meetingEars(
   let closed = false;
   let lastFrame = 0;
   let lastVoice = -Infinity;
-  let lastFinal = -Infinity;
+  const finals: { name?: string; at: number }[] = [];
   const waiting: { line: MeetingUtterance; since: number }[] = [];
 
   function clear() {
@@ -61,7 +61,8 @@ export function meetingEars(
     }
     const bytes = Buffer.from(data.audio, 'base64');
     if (bytes.length !== 1024) return fallback('capture_failed');
-    const samples = new Int16Array(bytes.buffer, bytes.byteOffset, 512);
+    // LiveKit forwards frame.data.buffer. Never expose the surrounding Node buffer pool.
+    const samples = new Int16Array(Uint8Array.from(bytes).buffer);
     lastFrame = clock.now();
     try {
       if (!receiver) {
@@ -70,9 +71,13 @@ export function meetingEars(
           (text) => {
             const current = receivers.get(data.id);
             if (!current || current.stream !== stream || closed || !text.trim()) return;
-            lastFinal = clock.now();
+
             const index = waiting.findIndex(({ line }) => line.speaker === current.name || !current.name);
             if (index >= 0) waiting.splice(index, 1);
+            else {
+              finals.push({ name: current.name, at: clock.now() });
+              if (finals.length > 32) finals.shift();
+            }
             deliver({
               text: text.trim().slice(0, 4000),
               speaker: current.name || 'Participant',
@@ -89,7 +94,7 @@ export function meetingEars(
       const power = samples.reduce((sum, x) => sum + x * x, 0) / samples.length;
       if (power >= 520 ** 2) {
         lastVoice = lastFrame;
-        receiver.name = data.name || receiver.name;
+        receiver.name = data.name || (receiver.talking ? receiver.name : undefined);
         receiver.lastVoice = data.at;
         if (!receiver.talking && receiver.onset !== undefined) {
           receiver.talking = true;
@@ -122,7 +127,11 @@ export function meetingEars(
       const now = clock.now();
       for (const line of lines) {
         // Captions usually settle just after their matching STT final.
-        if (now - lastFinal > 1600 || lastVoice > lastFinal) waiting.push({ line, since: now });
+        const match = finals.findIndex(
+          (final) => now - final.at <= 1800 && (!final.name || final.name === line.speaker),
+        );
+        if (match >= 0) finals.splice(match, 1);
+        else waiting.push({ line, since: now });
       }
       if (now - lastFrame >= 2500 || (waiting.length && now - lastVoice > 2500)) fallback('no_audio');
       else if (waiting[0] && now - waiting[0].since >= 3500) fallback('stt_failed');
