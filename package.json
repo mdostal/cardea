@@ -19,7 +19,7 @@
     "test:verify": "node scripts/test-rerun-crashed.mjs",
     "verify": "scripts/verify",
     "smoke:service": "node scripts/smoke.mjs",
-    "acceptance:memory": "node scripts/acceptance-memory.mjs",
+    "acceptance:memory": "node scripts/acceptance-memory.mjs && node scripts/acceptance-recovery.mjs",
     "scan": "node scripts/scan.mjs",
     "docs-check": "node scripts/docs-check.mjs",
     "smoke": "scripts/smoke",

@@ -1613,7 +1613,15 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
             if (!preservesLevels(catalogue((await system.installSettings()).knowledge_levels), catalogue(value)))
               throw new SettingsError('Existing levels can only be renamed.');
           }
-          if (key === 'storage_folder') claimFolder(value, system.instanceId);
+          if (key === 'storage_folder') {
+            try {
+              claimFolder(value, system.instanceId);
+            } catch {
+              throw new SettingsError(
+                'Storage folder unavailable or owned by another install. Choose a dedicated empty folder.',
+              );
+            }
+          }
           const changed = await system.setInstallSetting(key, value, { surface: by.via, osUser: osUser() });
           return { ok: true as const, setting: key, changed };
         } finally {
