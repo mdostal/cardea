@@ -2,7 +2,8 @@
 // through CARDEA_TEST_PACK. Each listens on 127.0.0.1 on a port the system hands out.
 //   fakeCarrierServer  Twilio REST: the pack's carrier client posts { method, uri, params, data } to /twilio
 //   stubModelServer    an OpenAI-compatible chat completions endpoint that answers with scripted JSON
-//   recordingServer    any other provider host (speech, Cal.com, Calendly, Google): records and answers 200
+//   fetchFakeServer    an in-process fetch fake (Cal.com, Calendly, Google, speech) served on loopback
+//   recordingServer    any other provider host: records and answers 200
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createFakeTwilioHttp, type FakeTwilioHttp, type FakeTwilioOptions } from './fake-twilio-http.js';
@@ -126,6 +127,38 @@ export async function recordingServer(): Promise<LoopbackServer & { seen: { meth
     await readBody(req);
     seen.push({ method: req.method ?? '', path: req.url ?? '' });
     sendJson(res, 200, {});
+  });
+  return { ...server, seen };
+}
+
+/**
+ * Serves an existing in-process fetch fake (fakeCalcom, fakeCalendly, fakeGoogle, fakeSpeech) on loopback:
+ * each request is replayed against `origin` (the provider's real address) through `fetchImpl`, so the fake
+ * sees the same URL, method, headers and body it would in process.
+ */
+export async function fetchFakeServer(
+  fetchImpl: (input: string | URL, init?: RequestInit) => Promise<Response>,
+  origin: string,
+): Promise<LoopbackServer & { seen: { method: string; path: string }[] }> {
+  const seen: { method: string; path: string }[] = [];
+  const server = await listen(async (req, res) => {
+    const body = await readBody(req);
+    const method = req.method ?? 'GET';
+    seen.push({ method, path: req.url ?? '' });
+    const headers = new Headers();
+    for (const [name, value] of Object.entries(req.headers)) {
+      if (typeof value === 'string' && name !== 'host' && name !== 'connection' && name !== 'content-length') {
+        headers.set(name, value);
+      }
+    }
+    const answer = await fetchImpl(new URL(req.url ?? '/', origin), {
+      method,
+      headers,
+      ...(method === 'GET' || method === 'HEAD' ? {} : { body }),
+    });
+    const out = Buffer.from(await answer.arrayBuffer());
+    res.writeHead(answer.status, { 'content-type': answer.headers.get('content-type') ?? 'application/octet-stream' });
+    res.end(out);
   });
   return { ...server, seen };
 }

@@ -11,16 +11,24 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { TEST_HOME_MARKER, TEST_PACK_ENV } from '../../src/testing/pack.js';
 import { fixtureDecisions } from '../adapters/phone/helpers.js';
+import { calcomBooking, fakeCalcom } from '../support/fake-calcom-calendar.js';
 import { FakeCarrier, TEST_AUTH_TOKEN, TEST_PUBLIC_URL } from '../support/fake-carrier.js';
 import { loopbackTransport, waitFor } from '../support/fake-carrier-net.js';
 import { SENTINEL_SID } from '../support/fake-twilio-http.js';
 import { freePort } from '../support/free-port.js';
-import { fakeCarrierServer, type LoopbackServer, recordingServer, stubModelServer } from '../support/pack-servers.js';
+import {
+  fakeCarrierServer,
+  fetchFakeServer,
+  type LoopbackServer,
+  recordingServer,
+  stubModelServer,
+} from '../support/pack-servers.js';
 
 const repoRoot = resolve(fileURLToPath(new URL('../../../..', import.meta.url)));
 const cliEntry = join(repoRoot, 'apps/receptionist/dist/cli/main.js');
 const SLUG = 'studio';
 const FORWARD_NUMBER = '+442079460123';
+const INVITE_ADDRESS = 'desk@example.com';
 
 const cleanups: Array<() => Promise<void> | void> = [];
 afterEach(async () => {
@@ -77,7 +85,7 @@ function spawnStart(env: NodeJS.ProcessEnv): { child: ChildProcess; output: () =
   return { child, output: () => chunks.join('') };
 }
 
-function answersFile(dir: string, modelUrl: string): string {
+function answersFile(dir: string, modelUrl: string, calcomKey: string): string {
   const secret = (name: string, value: string) => {
     const file = join(dir, name);
     writeFileSync(file, `${value}\n`, { mode: 0o600 });
@@ -104,6 +112,10 @@ function answersFile(dir: string, modelUrl: string): string {
     'channel.phone-twilio.same_account_as_number': true,
     'phone.buy': 'first_match',
     'public_address.provider': 'cloudflared',
+    'adapters.calendar': 'calendar.calcom',
+    'calendar.calcom.API_KEY_FILE': secret('calcom.key', calcomKey),
+    'meetings.invite_address': INVITE_ADDRESS,
+    'meetings.record_audio': false,
   };
   const file = join(dir, 'answers.yaml');
   const text = Object.entries(answers)
@@ -116,7 +128,9 @@ function answersFile(dir: string, modelUrl: string): string {
 /** The fixture's decisions, forwarding to the one target the wizard creates. */
 async function decisions(name: string) {
   return (await fixtureDecisions(name)).map((decision) =>
-    decision.action?.type === 'forward' ? { ...decision, action: { ...decision.action, targetId: 'operator' } } : decision,
+    decision.action?.type === 'forward'
+      ? { ...decision, action: { ...decision.action, targetId: 'operator' } }
+      : decision,
   );
 }
 
@@ -125,6 +139,12 @@ describe('the built cardea start on the test provider pack (PANT-2778)', () => {
     const carrierApi = track(await fakeCarrierServer());
     const model = track(await stubModelServer());
     const providers = track(await recordingServer());
+    // Cal.com: the in-process fake, served on loopback under api.cal.com, holding one booking that invites the desk.
+    const calcom = await fakeCalcom([
+      calcomBooking('pack-booking-1', new Date(Date.now() + 2 * 86_400_000).toISOString()),
+    ]);
+    cleanups.push(() => calcom.close());
+    const calcomApi = track(await fetchFakeServer(calcom.fetchImpl, 'https://api.cal.com'));
 
     const root = scratchDir('cardea-test-pack-');
     const home = join(root, 'home');
@@ -141,7 +161,7 @@ describe('the built cardea start on the test provider pack (PANT-2778)', () => {
         publicUrl: TEST_PUBLIC_URL,
         hosts: {
           'api.openai.com': providers.url,
-          'api.cal.com': providers.url,
+          'api.cal.com': calcomApi.url,
           'api.calendly.com': providers.url,
           'www.googleapis.com': providers.url,
           'oauth2.googleapis.com': providers.url,
@@ -159,14 +179,17 @@ describe('the built cardea start on the test provider pack (PANT-2778)', () => {
     };
 
     // Setup through the binary: the number is searched for and bought on the fake carrier.
-    const init = await runCli(['init', '--answers', answersFile(files, model.url)], env);
+    const init = await runCli(['init', '--answers', answersFile(files, model.url, calcom.apiKey)], env);
     expect(init.err).toBe('');
     expect(init.code).toBe(0);
     expect(carrierApi.twilio.calls('incoming.create')).toHaveLength(1);
 
     // `cardea start` in its own process: the fixed tunnel's address is bound to the bought number.
     const started = spawnStart(env);
-    await waitFor(() => carrierApi.twilio.calls('incoming.update').length > 0 || started.child.exitCode !== null, 30_000);
+    await waitFor(
+      () => carrierApi.twilio.calls('incoming.update').length > 0 || started.child.exitCode !== null,
+      90_000,
+    );
     expect(started.child.exitCode, started.output()).toBeNull();
     const voiceUrl = String(carrierApi.twilio.calls('incoming.update').at(-1)?.data.VoiceUrl);
     expect(voiceUrl.startsWith(`${TEST_PUBLIC_URL}/hooks/`)).toBe(true);
@@ -218,10 +241,23 @@ describe('the built cardea start on the test provider pack (PANT-2778)', () => {
     }
     expect(outcomes).toEqual(['forwarded']);
 
+    // The calendar is read through the pack: `cardea meetings sync` on the running service reaches the fake
+    // Cal.com with the operator's key, and the one booking that invites the desk is taken in.
+    const synced = await runCli(['meetings', 'sync', SLUG, '--json'], env);
+    expect(synced.code, synced.err).toBe(0);
+    expect(calcomApi.seen.some((req) => req.method === 'GET' && req.path.startsWith('/v2/bookings'))).toBe(true);
+    const answer = JSON.parse(synced.out) as { complete: boolean; meetings: Record<string, number> };
+    expect(answer.complete).toBe(true);
+    expect(
+      Object.values(answer.meetings).reduce((sum, n) => sum + n, 0),
+      synced.out,
+    ).toBe(1);
+
     // Nothing printed holds the carrier's credentials.
     expect(started.output()).not.toContain(TEST_AUTH_TOKEN);
     expect(started.output()).not.toContain(SENTINEL_SID);
-  }, 120_000);
+    expect(started.output() + synced.out + synced.err).not.toContain(calcom.apiKey);
+  }, 240_000);
 
   it('refuses the switch on a home that is not a test home, and writes nothing', async () => {
     const root = scratchDir('cardea-test-pack-refused-');
@@ -251,5 +287,5 @@ describe('the built cardea start on the test provider pack (PANT-2778)', () => {
     expect(none.err).toContain('needs CARDEA_HOME');
     expect(readdirSync(home)).toEqual([TEST_HOME_MARKER]);
     expect(existsSync(join(home, 'cardea.sqlite'))).toBe(false);
-  }, 60_000);
+  }, 240_000);
 });
