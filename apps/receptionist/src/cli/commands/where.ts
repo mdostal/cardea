@@ -30,7 +30,7 @@ export function registerCommands(program: Command): void {
       {
         flags: '--host <host>',
         field: 'host',
-        description: 'an SSH host you already use: a name from ~/.ssh/config or user@host',
+        description: 'an SSH host you already use: a name from your SSH config or user@host',
       },
     ],
   });

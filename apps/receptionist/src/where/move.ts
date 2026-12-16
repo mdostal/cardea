@@ -226,7 +226,8 @@ export function wrapperScript(runtime: ServerRuntime, node?: string): string {
 
 /** The command that runs `cardea <args>` on the server from this machine. */
 export function onServer(host: string, args: string): string {
-  return `ssh -t ${host} ~/${REMOTE_BASE}/bin/cardea ${args}`;
+  // An SSH command starts in the home folder there, so the relative path is the one under it.
+  return `ssh -t ${host} ${REMOTE_BASE}/bin/cardea ${args}`;
 }
 
 const HEALTH_JS =
@@ -284,7 +285,7 @@ export async function moveReceptionist(home: HomePath, input: MoveInput, deps: M
       'sh',
       runtime === 'node' ? (node ?? '').replace(/\/[^/]*$/, '') : image,
     ]);
-    lines.push(`Installed Cardea ${deps.version} in ~/${REMOTE_BASE}/app on ${input.host}.`);
+    lines.push(`Installed Cardea ${deps.version} in $HOME/${REMOTE_BASE}/app on ${input.host}.`);
 
     // 3. The receptionist's settings, without secrets.
     const backup = await backupReceptionist(home, {

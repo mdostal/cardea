@@ -10,7 +10,7 @@ export type ServiceKind = (typeof SERVICE_KINDS)[number];
 
 /** The unit both kinds end up as. */
 export const SERVICE_UNIT = 'cardea.service';
-/** Where each kind's file lives, below the user's config folder (`$XDG_CONFIG_HOME`, else `~/.config`). */
+/** Where each kind's file lives, below the user's config folder (`$XDG_CONFIG_HOME`, else `$HOME/.config`). */
 export const UNIT_FILES: Readonly<Record<ServiceKind, string>> = Object.freeze({
   systemd: 'systemd/user/cardea.service',
   podman: 'containers/systemd/cardea.container',

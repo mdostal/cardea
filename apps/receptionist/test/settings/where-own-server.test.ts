@@ -20,7 +20,7 @@ import { SERVER, serverDisk, whereHome } from './where-harness.js';
 /** An invented carrier key, typed at setup on this machine; it must never reach the server. */
 const HANDED = 'test-account-key-0000-never-on-the-server';
 
-/** The server: Node 24 or Podman as asked; its `~/.local/share/cardea` is a scratch folder. */
+/** The server: Node 24 or Podman as asked; its `$HOME/.local/share/cardea` is a scratch folder. */
 function server(opts: Parameters<typeof fakeHost>[0] = {}): { host: FakeHost; base: string; home: HomePath } {
   const base = serverDisk('server-cardea');
   const home = join(base, 'home') as HomePath;
@@ -130,7 +130,7 @@ describe('S11.09 your own server', () => {
       secrets_to_enter: ['numbers.alpha:ACCOUNT_KEY', 'numbers.alpha:SIGNING_KEY'],
     });
     expect(output.lines.join('\n')).toContain(
-      `ssh -t ${SERVER} ~/.local/share/cardea/bin/cardea settings wizard studio numbers`,
+      `ssh -t ${SERVER} .local/share/cardea/bin/cardea settings wizard studio numbers`,
     );
 
     // No secret crossed: not in any command, not in any input, not in the unpacked settings archive.

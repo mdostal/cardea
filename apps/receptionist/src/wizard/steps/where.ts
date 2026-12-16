@@ -85,7 +85,7 @@ export const HOST_STEP: CoreWizardStep = {
   id: WHERE_HOST_KEY,
   title: 'Your server',
   help: [
-    'The SSH host, as you type it after ssh: a name from ~/.ssh/config or user@host.',
+    'The SSH host, as you type it after ssh: a name from your SSH config or user@host.',
     '"ssh <host> true" must already work without a password prompt. The server needs Node 24.15 or',
     'newer with npm, or Podman, and a systemd user manager; the move checks before it installs anything.',
   ].join('\n'),

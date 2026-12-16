@@ -6,8 +6,8 @@ Cardea runs on the machine where you set it up. The setup wizard asks where it s
 
 Press Enter at "Where Cardea runs" (`this-machine`) and it stays here. "Start Cardea at boot?" defaults to no: you run `cardea start` yourself. Answer yes and the next question picks the service; setup writes it and starts it:
 
-- **systemd** (the default): `~/.config/systemd/user/cardea.service`, running this machine's Node and Cardea.
-- **Podman**: a Quadlet file, `~/.config/containers/systemd/cardea.container`, running an image built from this checkout's `Dockerfile`. The container is read-only, drops every capability and publishes the operator port on 127.0.0.1 only.
+- **systemd** (the default): `$HOME/.config/systemd/user/cardea.service`, running this machine's Node and Cardea.
+- **Podman**: a Quadlet file, `$HOME/.config/containers/systemd/cardea.container`, running an image built from this checkout's `Dockerfile`. The container is read-only, drops every capability and publishes the operator port on 127.0.0.1 only.
 
 ```sh
 cardea where service install --kind systemd     # or --kind podman
@@ -33,7 +33,7 @@ The move:
 
 1. Connects with `ssh -o BatchMode=yes`, so the host must be one you reach without a password prompt and with a known host key.
 2. Checks the server for Node 24.15 or newer with npm, or Podman, and for a systemd user manager. If none fits, it stops and says what it found.
-3. Copies this checkout of Cardea and builds it there (`npm ci` and the build, or `podman build`), under `~/.local/share/cardea`.
+3. Copies this checkout of Cardea and builds it there (`npm ci` and the build, or `podman build`), under `$HOME/.local/share/cardea` on the server.
 4. Copies the receptionist's settings and data as a backup **without secrets**, and restores it there (`cardea where receive`, run on the server). No key, token or password crosses: the restored receptionist stays blocked until you enter its secrets on the server.
 5. Installs and starts the user service on the server, and waits for its health check.
 
@@ -41,8 +41,8 @@ It then prints the operator listener's address on the server (127.0.0.1:8752 the
 
 ```sh
 ssh -N -L 18752:127.0.0.1:8752 <host>             # then open http://127.0.0.1:18752/ui/
-ssh -t <host> ~/.local/share/cardea/bin/cardea settings wizard <slug> <capability>
-ssh -t <host> ~/.local/share/cardea/bin/cardea doctor
+ssh -t <host> .local/share/cardea/bin/cardea settings wizard <slug> <capability>
+ssh -t <host> .local/share/cardea/bin/cardea doctor
 ```
 
 The copy on this machine is not changed or removed; remove it with `cardea receptionist remove <slug>` once the server copy is ready. A request to move over the API or MCP only creates the pending approval (D41).
