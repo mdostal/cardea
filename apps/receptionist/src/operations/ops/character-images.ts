@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CHARACTER_STATES, resolveStateImage } from '../../character/format.js';
+import { CHARACTER_STATES, MOUTH_SHAPES, type MouthShape, resolveStateImage } from '../../character/format.js';
 import { backgroundId, backgroundOptions, placeImage, readInstalledCharacter } from '../../character/store.js';
 import { OperationError } from '../registry.js';
 import type { Operation } from '../types.js';
@@ -9,6 +9,25 @@ const imageId = z.string().regex(/^[a-f0-9]{64}$/);
 const stateName = z.enum(CHARACTER_STATES);
 const target = z.union([stateName, z.literal('background')]);
 const asset = z.union([imageId, z.string().regex(/^#(?:[a-f0-9]{3}|[a-f0-9]{6})$/i)]);
+const galleryLayers = z.strictObject({
+  body: imageId,
+  eyes: z
+    .strictObject({
+      open: imageId,
+      closed: imageId.optional(),
+      wide: imageId.optional(),
+      squint: imageId.optional(),
+    })
+    .optional(),
+  brows: z
+    .strictObject({
+      neutral: imageId,
+      raised: imageId.optional(),
+      furrowed: imageId.optional(),
+    })
+    .optional(),
+  mouth: z.record(z.enum(MOUTH_SHAPES), imageId).optional(),
+});
 const gallery = z.strictObject({ slug: slugField, image: imageId.optional() });
 const view = z.strictObject({
   backgrounds: z.array(asset),
@@ -16,6 +35,16 @@ const view = z.strictObject({
   images: z.array(imageId),
   states: z.array(z.strictObject({ state: stateName, image: imageId, fallback: z.boolean() })),
   preview: z.string().nullable(),
+  layers: galleryLayers.optional(),
+  profile: z
+    .strictObject({
+      age: z.literal('adult'),
+      ai_labeled: z.literal(true),
+      wiki: z.array(z.strictObject({ slug: z.string(), title: z.string() })),
+      models: z.array(z.strictObject({ format: z.string(), bytes: z.number() })),
+      mouthShapes: z.array(z.enum(MOUTH_SHAPES)),
+    })
+    .optional(),
 });
 export const characterGalleryOperation: Operation<typeof gallery, typeof view> = {
   name: 'character.gallery',
@@ -41,12 +70,70 @@ export const characterGalleryOperation: Operation<typeof gallery, typeof view> =
       if (!entry) throw new OperationError('Invalid character image.');
       return { state, image: entry.id, fallback: manifest.states[state] === undefined };
     });
+    const idForPath = (path: string | undefined) => (path ? images.find((i) => i.path === path)?.id : undefined);
+    let layers: z.infer<typeof galleryLayers> | undefined;
+    if (manifest.layers) {
+      const body = idForPath(manifest.layers.body);
+      if (body) {
+        const eyesOpen = idForPath(manifest.layers.eyes?.open);
+        const eyesClosed = idForPath(manifest.layers.eyes?.closed);
+        const eyesWide = idForPath(manifest.layers.eyes?.wide);
+        const eyesSquint = idForPath(manifest.layers.eyes?.squint);
+        const browsNeutral = idForPath(manifest.layers.brows?.neutral);
+        const browsRaised = idForPath(manifest.layers.brows?.raised);
+        const browsFurrowed = idForPath(manifest.layers.brows?.furrowed);
+        const mouth: Partial<Record<MouthShape, string>> = {};
+        if (manifest.layers.mouth) {
+          for (const shape of MOUTH_SHAPES) {
+            const id = idForPath(manifest.layers.mouth[shape]);
+            if (id) mouth[shape] = id;
+          }
+        }
+        layers = {
+          body,
+          ...(eyesOpen
+            ? {
+                eyes: {
+                  open: eyesOpen,
+                  ...(eyesClosed ? { closed: eyesClosed } : {}),
+                  ...(eyesWide ? { wide: eyesWide } : {}),
+                  ...(eyesSquint ? { squint: eyesSquint } : {}),
+                },
+              }
+            : {}),
+          ...(browsNeutral
+            ? {
+                brows: {
+                  neutral: browsNeutral,
+                  ...(browsRaised ? { raised: browsRaised } : {}),
+                  ...(browsFurrowed ? { furrowed: browsFurrowed } : {}),
+                },
+              }
+            : {}),
+          ...(Object.keys(mouth).length > 0 ? { mouth } : {}),
+        };
+      }
+    }
+    const hasProfile = Boolean(manifest.sheet || installed.wiki.length > 0 || installed.models.length > 0 || layers);
+    const mouthShapes = layers?.mouth ? (Object.keys(layers.mouth) as MouthShape[]) : [];
     return {
       backgrounds: backgroundOptions(installed).map((value) => backgroundId(installed, value)),
       background: backgroundId(installed, installed.defaultBackground),
       images: images.map((i) => i.id),
       states,
       preview: selected && preview ? `data:image/${selected.format};base64,${preview}` : null,
+      ...(layers ? { layers } : {}),
+      ...(hasProfile
+        ? {
+            profile: {
+              age: manifest.sheet?.age ?? 'adult',
+              ai_labeled: manifest.sheet?.ai_labeled ?? true,
+              wiki: installed.wiki.map((p) => ({ slug: p.slug, title: p.title })),
+              models: installed.models.map((m) => ({ format: m.format, bytes: m.bytes })),
+              mouthShapes,
+            },
+          }
+        : {}),
     };
   },
 };

@@ -88,7 +88,23 @@ function Editor({ slug }: { slug: string }) {
       <EmptyState title="No character installed">Import a character from the terminal to assign images.</EmptyState>
     );
   return (
-    <div className="character-grid">
+    <div className="stack">
+      {gallery.profile && (
+        <article className="character-card stack" aria-label="Character profile">
+          <h2>Open-character profile</h2>
+          <p className="muted">
+            {gallery.profile.ai_labeled ? 'AI-labeled' : ''} · {gallery.profile.age}
+            {gallery.layers ? ` · 2D layers (${gallery.profile.mouthShapes.length} mouth shapes)` : ''}
+            {gallery.profile.models.length > 0
+              ? ` · 3D models: ${gallery.profile.models.map((m) => m.format.toUpperCase()).join(', ')}`
+              : ''}
+          </p>
+          {gallery.profile.wiki.length > 0 && (
+            <p className="muted">Wiki pages: {gallery.profile.wiki.map((p) => p.title).join(', ')}</p>
+          )}
+        </article>
+      )}
+      <div className="character-grid">
       {background && (
         <article className="character-card stack">
           <h2>Background</h2>
@@ -164,6 +180,7 @@ function Editor({ slug }: { slug: string }) {
           </article>
         );
       })}
+      </div>
     </div>
   );
 }

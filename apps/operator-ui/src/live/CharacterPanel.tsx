@@ -16,9 +16,15 @@ export function CharacterPanel({ slug, state }: { slug: string; state: string })
       if (signal.aborted || result.kind !== 'done') return;
       const data = result.data;
       setGallery(data);
-      // Load each distinct frame once for this session, including shared idle fallbacks.
+      // Load each distinct frame once for this session, including shared idle fallbacks and 2D layers.
       const ids = new Set(data.states.map((row) => row.image));
       if (data.background && !data.background.startsWith('#')) ids.add(data.background);
+      if (data.layers) {
+        ids.add(data.layers.body);
+        if (data.layers.eyes) for (const id of Object.values(data.layers.eyes)) if (id) ids.add(id);
+        if (data.layers.brows) for (const id of Object.values(data.layers.brows)) if (id) ids.add(id);
+        if (data.layers.mouth) for (const id of Object.values(data.layers.mouth)) if (id) ids.add(id);
+      }
       for (const id of ids) {
         if (signal.aborted) return;
         const src = await client.characterImage(slug, id, signal).catch(() => null);
@@ -31,11 +37,43 @@ export function CharacterPanel({ slug, state }: { slug: string; state: string })
   }, [slug, client]);
   if (!gallery) return null;
   const frame = gallery.states.find((row) => row.state === state) ?? gallery.states.find((row) => row.state === 'idle');
-  const src = frame && images.get(frame.image);
-  if (!src || !frame) return null;
   const background = gallery.background;
   const colour = background?.startsWith('#') ? background : undefined;
   const backdrop = background && images.get(background);
+
+  if (gallery.layers) {
+    const bodySrc = images.get(gallery.layers.body);
+    if (bodySrc) {
+      const browKey =
+        state === 'pleased' || state === 'confused'
+          ? 'raised'
+          : state === 'sorry' || state === 'thinking'
+            ? 'furrowed'
+            : 'neutral';
+      const browId = gallery.layers.brows?.[browKey] ?? gallery.layers.brows?.neutral;
+      const eyeKey = state === 'confused' || state === 'pleased' ? 'wide' : 'open';
+      const eyeId = gallery.layers.eyes?.[eyeKey] ?? gallery.layers.eyes?.open;
+      const mouthId =
+        state === 'speaking'
+          ? (gallery.layers.mouth?.D ?? gallery.layers.mouth?.A ?? gallery.layers.mouth?.X)
+          : (gallery.layers.mouth?.X ?? gallery.layers.mouth?.A);
+      const browSrc = browId ? images.get(browId) : undefined;
+      const eyeSrc = eyeId ? images.get(eyeId) : undefined;
+      const mouthSrc = mouthId ? images.get(mouthId) : undefined;
+      return (
+        <div className="character-panel" style={{ backgroundColor: colour }}>
+          {backdrop && <img className="backdrop" src={backdrop} alt="" />}
+          <img className="layer-body" src={bodySrc} alt={`Character ${frame?.state ?? state}`} />
+          {browSrc && <img className="layer-part" src={browSrc} alt="" />}
+          {eyeSrc && <img className="layer-part" src={eyeSrc} alt="" />}
+          {mouthSrc && <img className="layer-part" src={mouthSrc} alt="" />}
+        </div>
+      );
+    }
+  }
+
+  const src = frame && images.get(frame.image);
+  if (!src || !frame) return null;
   return (
     <div className="character-panel" style={{ backgroundColor: colour }}>
       {backdrop && <img className="backdrop" src={backdrop} alt="" />}

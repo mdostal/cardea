@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { z } from 'zod';
 import { CHARACTER_LOCAL_ID } from '../../adapters/character/local.js';
 import { defaultCharacterDir } from '../../character/default.js';
-import { CHARACTER_STATES, validateCharacterFolder } from '../../character/format.js';
+import { CHARACTER_STATES, MOUTH_SHAPES, validateCharacterFolder } from '../../character/format.js';
 import { importCharacterFromFolder, readInstalledCharacter, removeInstalledCharacter } from '../../character/store.js';
 import { untrusted } from '../../control/untrusted.js';
 import { characterGalleryOperation, characterPlaceOperation } from './character-images.js';
@@ -26,12 +26,25 @@ const showOutput = z.strictObject({
   states: z.array(z.string()),
   fallbacks: z.array(z.string()),
   defaultBackground: z.string().nullable(),
+  sheet: z
+    .strictObject({
+      age: z.literal('adult'),
+      ai_labeled: z.literal(true),
+      look: untrusted(z.string(), { source: 'operator' }).nullable(),
+      tagline: untrusted(z.string(), { source: 'operator' }).nullable(),
+      pronouns: untrusted(z.string(), { source: 'operator' }).nullable(),
+    })
+    .nullable(),
+  wiki: z.array(z.strictObject({ slug: z.string(), title: untrusted(z.string(), { source: 'operator' }) })),
+  hasLayers: z.boolean(),
+  mouthShapes: z.array(z.string()),
+  models: z.array(z.strictObject({ format: z.string(), bytes: z.number() })),
 });
 
 /** Shows the character currently installed on a receptionist, if any. */
 export const characterShowOperation: Operation<typeof showInput, typeof showOutput> = {
   name: 'character.show',
-  description: 'Show the character installed on a receptionist, its source, states and fallbacks.',
+  description: 'Show the character installed on a receptionist, its source, states, fallbacks and open-character profile.',
   input: showInput,
   output: showOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -50,9 +63,26 @@ export const characterShowOperation: Operation<typeof showInput, typeof showOutp
         states: [],
         fallbacks: [],
         defaultBackground: null,
+        sheet: null,
+        wiki: [],
+        hasLayers: false,
+        mouthShapes: [],
+        models: [],
       };
     }
     const providedStates = CHARACTER_STATES.filter((s) => installed.manifest.states[s] !== undefined);
+    const sheet = installed.manifest.sheet
+      ? {
+          age: installed.manifest.sheet.age,
+          ai_labeled: installed.manifest.sheet.ai_labeled,
+          look: installed.manifest.sheet.look ?? null,
+          tagline: installed.manifest.sheet.tagline ?? null,
+          pronouns: installed.manifest.sheet.pronouns ?? null,
+        }
+      : null;
+    const mouthShapes = installed.manifest.layers?.mouth
+      ? MOUTH_SHAPES.filter((shape) => installed.manifest.layers?.mouth?.[shape] !== undefined)
+      : [];
     return {
       receptionist: slug,
       installed: true,
@@ -62,6 +92,11 @@ export const characterShowOperation: Operation<typeof showInput, typeof showOutp
       states: [...providedStates],
       fallbacks: [...installed.fallbacks],
       defaultBackground: installed.defaultBackground,
+      sheet,
+      wiki: installed.wiki.map((p) => ({ slug: p.slug, title: p.title })),
+      hasLayers: Boolean(installed.manifest.layers),
+      mouthShapes: [...mouthShapes],
+      models: installed.models.map((m) => ({ format: m.format, bytes: m.bytes })),
     };
   },
 };
@@ -74,6 +109,9 @@ const validateOutput = z.strictObject({
   fallbacks: z.array(z.string()),
   defaultBackground: z.string().nullable(),
   images: z.number(),
+  wiki: z.number(),
+  layers: z.boolean(),
+  models: z.number(),
   errors: z.array(z.strictObject({ file: z.string(), message: z.string() })),
 });
 
@@ -96,6 +134,9 @@ export const characterValidateOperation: Operation<typeof validateInput, typeof 
         fallbacks: [],
         defaultBackground: null,
         images: 0,
+        wiki: 0,
+        layers: false,
+        models: 0,
         errors: result.errors,
       };
     }
@@ -107,6 +148,9 @@ export const characterValidateOperation: Operation<typeof validateInput, typeof 
       fallbacks: [...result.fallbacks],
       defaultBackground: result.defaultBackground,
       images: result.images.length,
+      wiki: result.wiki.length,
+      layers: Boolean(result.manifest.layers),
+      models: result.models.length,
       errors: [],
     };
   },
