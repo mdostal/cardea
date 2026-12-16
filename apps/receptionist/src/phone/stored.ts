@@ -34,6 +34,7 @@ import type { Slug } from '../store/slug.js';
 import { openSystemStore } from '../store/system-store.js';
 import { callOutput } from '../takeover/service.js';
 import { storedMeetingDial, storedTwilioAccount } from './meeting-dial.js';
+import { recordForwardArrival } from './existing-numbers.js';
 import { forwardFailedLine, phoneWiring } from './wiring.js';
 
 /** The install setting that holds the address the carrier reaches Cardea at. */
@@ -180,6 +181,15 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<PhoneTwi
     ...(meetings === undefined ? {} : { meetings }),
     ...(deps.owners === undefined ? {} : { owners: deps.owners }),
     host: receptionist.host,
+    // A forwarding test call of an old line came back to this number (s11-one-phone).
+    forwardTestArrived: async () => {
+      const file = await openReceptionistFile(home, slug);
+      try {
+        return await recordForwardArrival(file.store);
+      } finally {
+        await file.close();
+      }
+    },
     opened: (opened) => {
       channel = opened;
       unhold = deps.live?.hold(slug, opened);

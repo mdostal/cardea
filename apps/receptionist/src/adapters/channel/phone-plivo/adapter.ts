@@ -11,7 +11,8 @@ import type {
 import type { PublicHttpHandler, PublicSocket, PublicSocketHandler } from '../../../contracts/public-routes.js';
 import { publicRoutePath } from '../../../public/route-grammar.js';
 import type { PhoneTwilioWiring } from '../phone-twilio/descriptor.js';
-import { phoneContact, WHISPER_LINE } from '../phone-twilio/handlers.js';
+import { whisperLine } from '../../../phone/connect-whisper.js';
+import { FORWARD_TEST_LINE, phoneContact } from '../phone-twilio/handlers.js';
 import { mediaBridge, type Speech } from './media.js';
 import { escapeXml, validSignature, verifiedForm, xml } from './protocol.js';
 
@@ -132,7 +133,14 @@ export function plivoChannel(
     if (!params) return refused;
     const route = req.pathSuffix;
     const hook = (suffix: string) => escapeXml(base + publicRoutePath('http', req.routeId, suffix));
-    if (route === 'confirm') return xml(`<Speak>${WHISPER_LINE}</Speak>`);
+    if (route === 'confirm') {
+      // The operator's leg answered: the whisper names the caller and their reason (s11-one-phone).
+      // Plivo's confirmKey is the only way in; nothing the caller said is a key or an instruction.
+      const leg = params.get('DialALegUUID') ?? params.get('ALegUUID');
+      const dialling = [...calls.values()].filter((c) => c.owner === self && c.phase === 'dialling');
+      const call = (leg ? calls.get(leg) : undefined) ?? (dialling.length === 1 ? dialling[0] : undefined);
+      return xml(`<Speak>${escapeXml(whisperLine(call?.live?.callerStated?.()))}</Speak>`);
+    }
     const id = (route === 'result' ? params.get('DialALegUUID') : null) ?? params.get('CallUUID');
     if (!id || !/^[-a-f\d]{32,36}$/i.test(id)) return refused;
     const current = calls.get(id);
@@ -169,6 +177,10 @@ export function plivoChannel(
     if (current || full(self)) return busy;
     if (!settings.numberE164 || international(params.get('To')) !== settings.numberE164) return refused;
     const from = international(params.get('From'));
+    // The forwarding test call of an old line, back at its own number (s11-one-phone).
+    if (from === settings.numberE164 && wiring.forwardTestArrived !== undefined) {
+      if (await wiring.forwardTestArrived().catch(() => false)) return xml(`<Speak>${FORWARD_TEST_LINE}</Speak><Hangup/>`);
+    }
     const now = wiring.clock.now();
     for (const [key, m] of menus) if (m.expires <= now) menus.delete(key);
     let selected = settings.callers[from];
