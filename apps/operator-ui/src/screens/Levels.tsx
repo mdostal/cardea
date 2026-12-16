@@ -111,7 +111,12 @@ export function Levels() {
                 <div className="row spread">
                   <strong>
                     {nameEntry && nameEntry.text !== '' ? (
-                      <UntrustedText value={nameEntry} />
+                      <UntrustedText
+                        text={nameEntry.text}
+                        source={nameEntry.source}
+                        truncated={nameEntry.truncated}
+                        inline
+                      />
                     ) : (
                       <span>{contact.contact_key}</span>
                     )}
@@ -125,7 +130,11 @@ export function Levels() {
                 </div>
                 {reasonEntry ? (
                   <p className="small">
-                    <UntrustedText value={reasonEntry} />
+                    <UntrustedText
+                      text={reasonEntry.text}
+                      source={reasonEntry.source}
+                      truncated={reasonEntry.truncated}
+                    />
                   </p>
                 ) : null}
               </li>
