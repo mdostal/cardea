@@ -210,6 +210,7 @@ export function createRelaySession(
     inFlight = abort;
     const lines: string[] = [];
     let engineEnded = false;
+    let blank = false;
     // A slow model is not silence (PANT-2780): past the wait, the caller hears one fixed line, once.
     const waiting = opts.timers.setInterval(() => {
       opts.timers.clearInterval(waiting);
@@ -220,6 +221,7 @@ export function createRelaySession(
         if (event.type === 'reply') {
           const text = spokenText(event.reply.parts);
           if (text) lines.push(text);
+          else blank = true;
         } else if (event.type === 'end') {
           engineEnded = true;
         }
@@ -239,8 +241,9 @@ export function createRelaySession(
       endFromEngine(lines.length > 0 ? lines : [conversation.outcome()?.finalLine ?? NEVER_SILENT_LINES.farewell]);
       return;
     }
-    // A turn that produced no words still answers (PANT-2780).
-    if (lines.length === 0) lines.push(NEVER_SILENT_LINES.empty);
+    // A reply with no words in it still answers (PANT-2780). A turn with no reply at all stays quiet: the
+    // operator holds the call, or a filter took the turn.
+    if (lines.length === 0 && blank) lines.push(NEVER_SILENT_LINES.empty);
     lines.forEach((line, i) => {
       say(line, i === lines.length - 1);
     });

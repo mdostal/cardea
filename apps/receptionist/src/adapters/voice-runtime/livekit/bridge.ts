@@ -67,6 +67,7 @@ export function createEngineLlmNode(conversation: LiveConversation, opts: Engine
     });
     let engineEnded = false;
     let spoke = false;
+    let blank = false;
     try {
       for await (const event of runTurnWithSession(conversation.handler, turn, ctx, abort)) {
         if (abort.aborted) return;
@@ -75,6 +76,8 @@ export function createEngineLlmNode(conversation: LiveConversation, opts: Engine
           if (said) {
             spoke = true;
             yield { type: 'text', text: said };
+          } else {
+            blank = true;
           }
         } else if (event.type === 'end') {
           engineEnded = true;
@@ -89,12 +92,11 @@ export function createEngineLlmNode(conversation: LiveConversation, opts: Engine
     // An interrupted turn says nothing more; the caller has moved on.
     if (abort.aborted) return;
     const ending = engineEnded || conversation.signal.aborted;
-    // A turn that produced no words still answers (PANT-2780). A forward speaks its own line below.
-    if (!spoke && !(ending && conversation.outcome()?.action.type === 'forward'))
-      yield {
-        type: 'text',
-        text: ending ? (conversation.outcome()?.finalLine ?? NEVER_SILENT_LINES.farewell) : NEVER_SILENT_LINES.empty,
-      };
+    // A call never ends, and a blank reply never passes, without words (PANT-2780). A forward speaks its own
+    // line below; a turn with no reply at all stays quiet (the operator holds the call, or a filter took it).
+    if (!spoke && ending && conversation.outcome()?.action.type !== 'forward')
+      yield { type: 'text', text: conversation.outcome()?.finalLine ?? NEVER_SILENT_LINES.farewell };
+    else if (!spoke && !ending && blank) yield { type: 'text', text: NEVER_SILENT_LINES.empty };
     if (ending) yield* closing();
   };
 }
