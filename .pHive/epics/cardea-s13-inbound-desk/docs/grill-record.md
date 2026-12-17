@@ -15,13 +15,13 @@ Every finding is open. Per the grill loop, the planner does not close a finding 
 
 Summary: 9 vocabulary, 14 hidden assumptions, 12 tensions, 8 conventions, 4 posture. Severity: 11 blockers, 28 should-fix, 8 notes.
 
-Paths below are relative to the worktree root unless they start with `/pantheon`. `src/` means `apps/receptionist/src/`.
+Paths below are relative to the worktree root unless they name another repo. `src/` means `apps/receptionist/src/`.
 
 ## 1. Vocabulary mismatches
 
 **G1. "Contact level" means three different things.** (blocker)
 - Finding: The plan keys booking links on a "contact level" with the values `outsiders`, `clients` and `insiders` (S13.5). In the code a contact's level is a knowledge level id from the install catalogue (`public`, `role`, `receptionist`, `private`, which the operator renames under D58). It is stored in `contact_levels.level` and set by `contacts.levels.set`. CONTEXT names a third set for booking tiers (`intro`/`15m-screen`, `30m-discovery`, `client`, `vip`). The operator's rules file uses a fourth key, `insiders_only`.
-- Evidence: plan.md:25, plan.md:80; src/handover/store.ts:48-57; src/knowledge/catalogue.ts:25-28; src/operations/ops/handover.ts:317, :363; .pHive/CONTEXT.md:47; /pantheon/state/gigradar/today/CARDEA-PERSONAL-CALENDAR-RULES.md:61-64.
+- Evidence: plan.md:25, plan.md:80; src/handover/store.ts:48-57; src/knowledge/catalogue.ts:25-28; src/operations/ops/handover.ts:317, :363; .pHive/CONTEXT.md:47; the operator's calendar rules file (outside the repo):61-64.
 - Question: Is the booking tier a new per-contact attribute, a mapping from knowledge level to tier held in the imported policy, or a rename of the knowledge level? What is its one name (for example `booking_tier`), and which story migrates it? The leak guard cannot be specified until this is fixed.
 
 **G2. "Autonomy" overlaps five existing switches and D3's rollout mode.** (blocker)
@@ -76,7 +76,7 @@ Paths below are relative to the worktree root unless they start with `/pantheon`
 
 **G10. One receptionist cannot hold several Gmail accounts today.** (blocker)
 - Finding: The plan's "Listener per receptionist and account" assumes one receptionist watches several operator inboxes; the operator's rules name three Google accounts. The settings allow one connection per adapter id ("connected twice; one connection per adapter") and at most eight channels. `GMAIL_GRANT` is a single receptionist-only secret name, and the cursor and seen keys are per address, but only one address is ever polled.
-- Evidence: plan.md:37, plan.md:52; src/settings/schema.ts:165, :204-216; src/adapters/channel/gmail/settings.ts:7-8; src/adapters/channel/gmail/descriptor.ts:23-26; /pantheon/state/gigradar/today/CARDEA-PERSONAL-CALENDAR-RULES.md:41.
+- Evidence: plan.md:37, plan.md:52; src/settings/schema.ts:165, :204-216; src/adapters/channel/gmail/settings.ts:7-8; src/adapters/channel/gmail/descriptor.ts:23-26; the operator's calendar rules file (outside the repo):41.
 - Question: Is it one receptionist per inbox (and then how do three inboxes share one triage and one policy), or a multi-account channel entry (secret name per account, schema change, conformance)? Which story does it?
 
 **G11. "Free/busy across all bound calendars" assumes a binding and a contract that do not exist.** (blocker)
@@ -95,7 +95,7 @@ Paths below are relative to the worktree root unless they start with `/pantheon`
 
 **G13. `Authentication-Results` can be forged and is often absent.** (should-fix)
 - Finding: With `gmail.readonly` and `format=full` the headers do arrive (`threads/<id>?format=full`). But only the header stamped by the receiving server (its authserv-id) can be trusted; a sender can add its own "dkim=pass" lines below it. Mail forwarded between the operator's own accounts fails SPF and DMARC unless ARC is read. IMAP servers vary, and the DM bridge has none.
-- Evidence: src/adapters/channel/gmail/api.ts:104-108; plan.md:20, :84; /pantheon/state/gigradar/today/CARDEA-PERSONAL-CALENDAR-RULES.md:41.
+- Evidence: src/adapters/channel/gmail/api.ts:104-108; plan.md:20, :84; the operator's calendar rules file (outside the repo):41.
 - Question: Which authserv-id does each adapter trust? Does "absent" or "unreadable" mean `unknown` (never a scam signal)? Is forwarded mail handled?
 
 **G14. Gmail `candidate()` hides exactly the threads this desk needs.** (should-fix)
@@ -115,12 +115,12 @@ Paths below are relative to the worktree root unless they start with `/pantheon`
 
 **G17. The GigRadar MCP tools the plan names do not exist, and the ones that do can send mail.** (blocker)
 - Finding: GigRadar's MCP has no scam-incident tool, no touchpoint tool and no thread-ownership tool. `list_inbox_mail` returns mail-sweep outcomes and leads, not threads. Its scheduling writes `review_scheduling_requests` and `approve_scheduling_reply` are `WRITE_OPEN_WORLD` and send through GigRadar's own Gmail send grant, outside Cardea's D41 and D88. "Write scheduling answers" could therefore send mail with no terminal approval.
-- Evidence: plan.md:84, plan.md:88; /pantheon/code/gigradar/src/mcp/tools/scheduling.ts:14-70 (`WRITE_OPEN_WORLD` at :32 and :42); /pantheon/code/gigradar/src/mcp/tools/gigs.ts:444-456; /pantheon/code/gigradar/docs/mcp-setup.md:24-37.
+- Evidence: plan.md:84, plan.md:88; gigradar repo: src/mcp/tools/scheduling.ts:14-70 (`WRITE_OPEN_WORLD` at :32 and :42); gigradar repo: src/mcp/tools/gigs.ts:444-456; gigradar repo: docs/mcp-setup.md:24-37.
 - Question: List the exact GigRadar tools `crm.gigradar` may call, as an allowlist in code that refuses open-world and send tools. Name the GigRadar tickets (scam incidents, touchpoints, thread ownership) that S13.10 and S13.13 depend on.
 
 **G18. Stdio MCP to GigRadar should reuse the `memory.mcp` client.** (note)
 - Finding: Cardea already has an MCP stdio client: the SDK is imported in one file, the process starts without a shell, and its environment comes only from named secrets. GigRadar itself marks email-derived fields as untrusted. The draft does not say the crm adapter reuses this client, or that every string it returns is wrapped as untrusted before it reaches the cheatsheet or the router.
-- Evidence: src/adapters/memory/mcp/client.ts; docs/adapters.md:510-512; /pantheon/code/gigradar/src/mcp/tools/gigs.ts:449; plan.md:88.
+- Evidence: src/adapters/memory/mcp/client.ts; docs/adapters.md:510-512; gigradar repo: src/mcp/tools/gigs.ts:449; plan.md:88.
 - Question: Add both to S13.10, with a test that a crm string cannot reach the rules or the classifier as an instruction.
 
 **G19. DealFrame: an invented API, and a webhook that cannot reach the operator listener.** (should-fix)
@@ -161,7 +161,7 @@ Paths below are relative to the worktree root unless they start with `/pantheon`
   - what happens between GigRadar's reply and the handoff (GigRadar's own auto-send rules may still fire);
   - what happens when GigRadar is unreachable;
   - how ownership works with no crm adapter at all (D9, D87).
-- Evidence: plan.md:56, plan.md:88; decisions:100 (D54), :156 (D86); src/operations/ops/outreach.ts:41-58; src/adapters/channel/gmail/channel.ts:50; docs/channels.md:45-51; /pantheon/code/gigradar/src/mcp/tools/scheduling.ts:55-60.
+- Evidence: plan.md:56, plan.md:88; decisions:100 (D54), :156 (D86); src/operations/ops/outreach.ts:41-58; src/adapters/channel/gmail/channel.ts:50; docs/channels.md:45-51; gigradar repo: src/mcp/tools/scheduling.ts:55-60.
 - Question: Is a GigRadar-owned thread a `stayOut` answer (fail closed when GigRadar does not answer)? Does a handoff need the terminal approval that `outreach.unmark` needs today? Is ownership per thread or per person?
 
 **G25. D41 and D88 grants need a protected-key shape, and they touch D61.** (should-fix)
@@ -219,7 +219,7 @@ Paths below are relative to the worktree root unless they start with `/pantheon`
 
 **G35. Booking through a screener call with another receptionist.** (note)
 - Finding: The fallback "a screener call at least N days out" books a call between the counterparty and a different receptionist of the same install. Nothing in booking supports booking another receptionist's time, and the input names a receptionist persona that must not enter the repo.
-- Evidence: plan.md:81; /pantheon/state/gigradar/today/CARDEA-PERSONAL-CALENDAR-RULES.md:20, :75; decisions:112 (D60: persona names live in the install).
+- Evidence: plan.md:81; the operator's calendar rules file (outside the repo):20, :75; decisions:112 (D60: persona names live in the install).
 - Question: Is this fallback an offer line only (no booking), or a cross-receptionist booking within D58's wall?
 
 ## 4. Convention violations
@@ -300,7 +300,7 @@ Paths below are relative to the worktree root unless they start with `/pantheon`
 
 **G45. Observe-only on a personal inbox sends all of its mail to the model provider and stores it.** (should-fix)
 - Finding: Vetting runs a classification call on every inbound message, including family and medical mail. D64 requires the wizard to say that the model provider reads the mail; D59 governs what is kept. Observe-only is presented as harmless, but it is the widest read the product has.
-- Evidence: plan.md:75, :84; decisions:110 (D59), :120 (D64); /pantheon/state/gigradar/today/CARDEA-PERSONAL-CALENDAR-RULES.md:11-13.
+- Evidence: plan.md:75, :84; decisions:110 (D59), :120 (D64); the operator's calendar rules file (outside the repo):11-13.
 - Question: Does observe-only classify with the model, or only with code rules? Is a label or sender filter required before linking a personal inbox? What is the retention of observed mail?
 
 **G46. Untrusted data entering through the crm adapters and the bridge must not raise trust.** (should-fix)
