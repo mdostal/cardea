@@ -28,6 +28,10 @@ This page describes how a change gets from a branch into `dev` (decisions D11, D
    Push the merge it made, then paste the block into the body. The block goes stale when `dev` moves or you push again: re-run `scripts/gate-summary` and replace the block.
 5. Save the body to a file and run `scripts/check-pr-body <body-file>`. It passes only when the body names a `PANT-<n>` ticket and carries a `GATE-PASS` block whose head equals your local `HEAD` and whose `verify` row is `pass`. It reads only the file and your local `HEAD`; it calls no network.
 
+## Tests never take over the desktop
+
+`scripts/verify`, the gate and every builder run without opening a window or taking focus, even when a desktop is present. A test that needs a visible window (for example the real-Chrome meeting join test) runs only when you set `CARDEA_DESKTOP_TESTS=1` yourself; otherwise it is skipped. `test/boundary/no-desktop-takeover.test.ts` fails when a test looks for a desktop or launches a headed browser without checking that flag.
+
 ## How a pull request merges
 
 - On merge, the Pantheon gate pulls the branch, runs the registered gate steps against the current `dev` and writes the gate summary into the pull request.
