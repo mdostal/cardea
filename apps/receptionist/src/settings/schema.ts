@@ -6,6 +6,16 @@
 // changes either of them (B5.24, B5.27); see the settings service and src/settings/safety.ts.
 import { isSupportedCountry } from 'libphonenumber-js';
 import { z } from 'zod';
+import { accountLabel, connectionKey } from '../channels/connection.js';
+
+export {
+  ACCOUNT_LABEL,
+  ACCOUNT_LABEL_MAX,
+  accountLabel,
+  connectionKey,
+  parseConnectionKey,
+} from '../channels/connection.js';
+
 import { ACCOUNTS_BLOCK, AccountRulesSchema } from '../answers/account-rules.js';
 import { ANSWERS_BLOCK, AnswerRulesSchema } from '../answers/rules.js';
 import {
@@ -169,18 +179,6 @@ export const CHANNELS_MAX = 8;
  * Whether the id names a `message` channel of this build is checked against the registry
  * (`channelsProblem` in src/settings/channels.ts), which this schema cannot see.
  */
-/**
- * An account label (PANT-2937): a second account on the same adapter, such as a second Gmail inbox.
- * Lower case letters and digits, single underscores between; it becomes part of the connection key
- * and, upper cased, the suffix of that connection's own secret names, so it never holds `__`.
- */
-export const ACCOUNT_LABEL = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
-export const ACCOUNT_LABEL_MAX = 24;
-export const accountLabel = z
-  .string()
-  .max(ACCOUNT_LABEL_MAX, `an account label is at most ${ACCOUNT_LABEL_MAX} characters`)
-  .regex(ACCOUNT_LABEL, 'an account label is lower case letters and digits, with single _ between (work, sales_2)');
-
 const channelEntry = z.strictObject({
   id: adapterId.refine((id) => id.startsWith('channel.'), 'a connected channel is a channel adapter'),
   /** Absent for the adapter's first (default) account; existing installs keep theirs with no change. */
@@ -189,20 +187,6 @@ const channelEntry = z.strictObject({
   audience: z.enum(AUDIENCES, { error: () => 'audience must be operator_only or guests' }),
   replies_hold: z.boolean().optional(),
 });
-
-/**
- * The key of one connection (PANT-2937): the adapter id for its default account, `<adapter>:<account>`
- * for another. Sessions, events, held replies and thread owners name the connection by it.
- */
-export function connectionKey(entry: { id: string; account?: string | undefined }): string {
-  return entry.account === undefined ? entry.id : `${entry.id}:${entry.account}`;
-}
-
-/** The adapter id and account of a connection key; the account is absent for the default one. */
-export function parseConnectionKey(key: string): { id: string; account?: string } {
-  const at = key.indexOf(':');
-  return at === -1 ? { id: key } : { id: key.slice(0, at), account: key.slice(at + 1) };
-}
 
 /** Mail and LinkedIn channels start with `replies.hold` on; existing chat channels keep it off (D61). */
 const HOLD_BY_DEFAULT = /^channel\.(gmail|mail|email|linkedin)([._-]|$)/;

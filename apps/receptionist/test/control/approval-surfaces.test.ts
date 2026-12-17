@@ -150,6 +150,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "threads.owner.set",
+          "when": "always",
+        },
+        {
           "operation": "token.rotate",
           "when": "always",
         },

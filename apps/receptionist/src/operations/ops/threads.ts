@@ -5,8 +5,8 @@
 // running channel publishes the change as `thread.owner_changed` on the session of the thread's
 // next message. A thread id is the platform's, returned under `untrusted`.
 import { z } from 'zod';
+import { ACCOUNT_LABEL } from '../../channels/connection.js';
 import { untrusted } from '../../control/untrusted.js';
-import { ACCOUNT_LABEL } from '../../settings/schema.js';
 import { openReceptionistFile } from '../../store/receptionist-store.js';
 import {
   listThreadOwners,

@@ -11,8 +11,8 @@
 // - `channels.disconnect` is confirmed: the channel's open sessions finish first, then the entry,
 //   its secrets and its route binding are removed.
 import { z } from 'zod';
+import { accountLabel, connectionKey } from '../../channels/connection.js';
 import { untrusted } from '../../control/untrusted.js';
-import { accountLabel, connectionKey } from '../../settings/schema.js';
 import { OperationError } from '../registry.js';
 import type { ChangeBy, ChannelsServices, Operation, OperationContext, OperationServices } from '../types.js';
 import { slugField } from './fields.js';
