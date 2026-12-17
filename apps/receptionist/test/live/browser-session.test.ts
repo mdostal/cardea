@@ -231,6 +231,8 @@ describe('a browser signed in with a pairing code', () => {
       'numbers.search',
       'outreach.mark',
       'outreach.unmark',
+      'policy.import',
+      'policy.show',
       'receptionist.backup',
       'receptionist.release',
       'receptionist.remove',
