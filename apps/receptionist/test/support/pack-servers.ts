@@ -3,7 +3,6 @@
 //   fakeCarrierServer  Twilio REST: the pack's carrier client posts { method, uri, params, data } to /twilio
 //   stubModelServer    an OpenAI-compatible chat completions endpoint that answers with scripted JSON
 //   fetchFakeServer    an in-process fetch fake (Cal.com, Calendly, Google, speech) served on loopback
-//   recordingServer    any other provider host: records and answers 200
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createFakeTwilioHttp, type FakeTwilioHttp, type FakeTwilioOptions } from './fake-twilio-http.js';
