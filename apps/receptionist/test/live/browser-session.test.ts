@@ -245,6 +245,8 @@ describe('a browser signed in with a pairing code', () => {
       'settings.rules.set',
       'settings.rules.show',
       'status.get',
+      'threads.owner.set',
+      'threads.owner.show',
       'token.rotate',
       'tunnel.status',
       'where.model.check',

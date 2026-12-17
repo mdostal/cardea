@@ -23,12 +23,15 @@ import { channelProblem } from '../settings/channels.js';
 import {
   type Audience,
   type ChannelEntry,
+  connectionKey,
   effectiveRepliesHold,
   TEXT_LIMITS,
   type TextLimits,
 } from '../settings/schema.js';
 import { storeForScopeStorage } from '../store/storage.js';
+import { threadOwners } from '../threads/owners.js';
 import type { HomeRuntime } from './adapters.js';
+import { accountDescriptor, accountScope } from './connection-secrets.js';
 import { outreachGuard } from './outreach.js';
 
 /** `connecting` is a channel that is started and has no connection to its platform: it keeps trying. */
@@ -36,6 +39,7 @@ export type ChannelState = 'running' | 'connecting' | 'failed' | 'not_started';
 
 /** One connected channel as `status`, `doctor` and `channels.list` show it. */
 export interface ConnectedChannelView {
+  /** The connection key: the adapter id, or `<adapter>:<account>` for another account (PANT-2937). */
   readonly id: string;
   readonly kind: 'message' | 'live';
   readonly audience: Audience;
@@ -108,14 +112,17 @@ export interface ConnectedChannels {
   readonly slug: string;
   /** Every connected channel in settings order. */
   list(): ConnectedChannelView[];
-  /** The running instance of `adapterId`, or undefined when it is not connected or not running. */
-  instance(adapterId: string): ChannelInstance | undefined;
+  /**
+   * The running instance of a connection, by its key (the adapter id for the default account), or
+   * undefined when it is not connected or not running.
+   */
+  instance(key: string): ChannelInstance | undefined;
   /** The running channels whose audience is `audience`. */
   running(audience?: Audience): { id: string; instance: ChannelInstance }[];
   /** Reads the settings again and starts, stops or re-audiences channels to match. */
   sync(): Promise<void>;
-  /** Stops one channel: aborts its signal, waits for `run` to finish, disposes it. */
-  stop(adapterId: string): Promise<void>;
+  /** Stops one connection, by its key: aborts its signal, waits for `run` to finish, disposes it. */
+  stop(key: string): Promise<void>;
   /** Stops every channel; a second call waits for the first. */
   close(): Promise<void>;
 }
@@ -172,7 +179,7 @@ function shown(item: Held): { state: ChannelState; reason?: string } {
     return { state: item.state, ...(item.reason === undefined ? {} : { reason: item.reason }) };
   }
   if (connection === 'stopped')
-    return { state: 'failed', reason: item.trouble ?? `${item.entry.id} stopped by itself` };
+    return { state: 'failed', reason: item.trouble ?? `${connectionKey(item.entry)} stopped by itself` };
   return { state: 'connecting', ...(item.trouble === undefined ? {} : { reason: item.trouble }) };
 }
 
@@ -206,20 +213,23 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
       item.reason = problem ?? `unknown adapter ${item.entry.id}`;
       return;
     }
+    const key = connectionKey(item.entry);
+    const { account } = item.entry;
     try {
       const onHoldReply = deps.onHoldReply;
       const context: ChannelContext = {
         salt: await deps.salt(),
         audience: () => item.audience,
         repliesHold: () => item.repliesHold,
-        ...(onHoldReply === undefined ? {} : { onHoldReply: (draft) => onHoldReply(item.entry.id, draft) }),
+        ...(onHoldReply === undefined ? {} : { onHoldReply: (draft) => onHoldReply(key, draft) }),
         limits: () => runnerLimits(limits),
         clock,
         resolveContact,
         ...(deps.pairing === undefined ? {} : { pairing: deps.pairing }),
         ...(deps.peers === undefined ? {} : { peers: deps.peers }),
         ...(deps.publicAddress === undefined ? {} : { publicAddress: deps.publicAddress }),
-        ...(deps.bus === undefined ? {} : { events: { bus: deps.bus, scopeId: deps.slug, channelId: item.entry.id } }),
+        ...(deps.bus === undefined ? {} : { events: { bus: deps.bus, scopeId: deps.slug, channelId: key } }),
+        ...(account === undefined ? {} : { account }),
         onError: (error) => {
           if (connectionOf(item) !== 'running') item.trouble = reasonOf(error);
           warn(error, 'a text channel could not deliver or record');
@@ -227,14 +237,16 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
       };
       const settings = adapter.settingsSchema.parse(item.entry.settings);
       const create = adapter.create as (scope: Scope, settings: unknown, context: ChannelContext) => Promise<unknown>;
-      const scope = await deps.scopeFor(adapter);
+      // Another account of the adapter reads its own secrets under the adapter's names (PANT-2937).
+      const scope = accountScope(await deps.scopeFor(accountDescriptor(adapter, account)), account);
       if (adapter.id === 'channel.gmail' && scope.storage) {
         const store = storeForScopeStorage(scope.storage);
         if (store && deps.runtime) context.stayOut = outreachGuard(deps.runtime(), deps.slug, store, adapter.id);
-        if (store) context.mailbox = mailboxReplies(store, adapter.id, (await deps.read()).expireDays ?? 7);
+        if (store) context.mailbox = mailboxReplies(store, key, (await deps.read()).expireDays ?? 7);
+        if (store) context.threads = threadOwners(store, key);
       }
       const instance = await create(scope, settings, context);
-      if (!isInstance(instance)) throw new Error(`${item.entry.id} did not create a channel`);
+      if (!isInstance(instance)) throw new Error(`${key} did not create a channel`);
       const opened = await deps.host(item.entry);
       const abort = new AbortController();
       item.instance = instance;
@@ -247,7 +259,7 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
       item.running = instance.run(counted(item, opened.host), abort.signal).then(
         () => {
           // A channel that returns before it is stopped is no longer running.
-          if (!abort.signal.aborted) failed(item, `${item.entry.id} stopped by itself`);
+          if (!abort.signal.aborted) failed(item, `${key} stopped by itself`);
         },
         (error: unknown) => {
           if (abort.signal.aborted) return;
@@ -306,7 +318,7 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
       return;
     }
     limits = stored.text;
-    const wanted = new Map(stored.channels.map((entry) => [entry.id, entry]));
+    const wanted = new Map(stored.channels.map((entry) => [connectionKey(entry), entry]));
     for (const [id, item] of held) {
       if (!wanted.has(id)) {
         await stopHeld(item);
@@ -318,7 +330,7 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
         entry,
         stored.repliesHoldDefault === undefined ? undefined : { replies: { hold: stored.repliesHoldDefault } },
       );
-      const item = held.get(entry.id);
+      const item = held.get(connectionKey(entry));
       if (item === undefined) {
         const fresh: Held = {
           entry,
@@ -327,7 +339,7 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
           state: 'not_started',
           sessions: { day: today(), count: 0 },
         };
-        held.set(entry.id, fresh);
+        held.set(connectionKey(entry), fresh);
         await start(fresh);
         continue;
       }
@@ -347,7 +359,7 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
           state: 'not_started',
           sessions: item.sessions,
         };
-        held.set(entry.id, fresh);
+        held.set(connectionKey(entry), fresh);
         await start(fresh);
       }
     }
@@ -358,29 +370,29 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
     list() {
       const day = today();
       return [...held.values()].map((item) => ({
-        id: item.entry.id,
+        id: connectionKey(item.entry),
         kind: channelKind(deps.registry, item.entry.id),
         audience: item.audience,
         ...shown(item),
         sessionsToday: item.sessions.day === day ? item.sessions.count : 0,
       }));
     },
-    instance(adapterId) {
-      const item = held.get(adapterId);
+    instance(key) {
+      const item = held.get(key);
       return item?.state === 'running' ? item.instance : undefined;
     },
     running(audience) {
       return [...held.values()]
         .filter((item) => item.state === 'running' && item.instance !== undefined)
         .filter((item) => audience === undefined || item.audience === audience)
-        .map((item) => ({ id: item.entry.id, instance: item.instance as ChannelInstance }));
+        .map((item) => ({ id: connectionKey(item.entry), instance: item.instance as ChannelInstance }));
     },
     sync() {
       syncing = syncing.then(doSync, doSync);
       return syncing;
     },
-    async stop(adapterId) {
-      const item = held.get(adapterId);
+    async stop(key) {
+      const item = held.get(key);
       if (item !== undefined) await stopHeld(item);
     },
     close() {

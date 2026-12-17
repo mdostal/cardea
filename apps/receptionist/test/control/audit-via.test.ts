@@ -284,6 +284,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   },
   'outreach.mark': { input: { slug: 'studio', person: 'guest@example.com' }, output: { marked: true } },
   'outreach.unmark': { input: { slug: 'studio', person: 'guest@example.com' }, output: { marked: false } },
+  'threads.owner.set': {
+    input: { slug: 'studio', thread: 'thread1', owner: 'operator' },
+    output: { receptionist: 'studio', connection: 'channel.gmail', owner: 'operator', from: 'none', changed: true },
+  },
   'quarantine.release': {
     input: { slug: 'studio', id: 'qrn_0000000000000001' },
     output: { id: 'qrn_0000000000000001', state: 'released' },

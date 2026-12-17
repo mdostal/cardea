@@ -19,11 +19,18 @@ export function registerCommands(program: Command): void {
     field: 'adapter',
     description: 'the text channel adapter id, for example channel.example',
   };
+  const account = {
+    flags: '--account <label>',
+    field: 'account',
+    description:
+      'another account of the same adapter, for example work (a second Gmail inbox); leave out for the first',
+  };
   registerOperationCommand(channels, channelsListOperation, { name: 'list', arguments: [slug] });
   registerOperationCommand(channels, channelsConnectOperation, {
     name: 'connect',
     arguments: [slug, adapter],
     options: [
+      account,
       {
         flags: '--settings <file>',
         field: 'settings',
@@ -35,6 +42,11 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(channels, channelsAudienceOperation, {
     name: 'audience',
     arguments: [slug, adapter, { name: 'audience', field: 'audience', description: 'operator_only or guests' }],
+    options: [account],
   });
-  registerOperationCommand(channels, channelsDisconnectOperation, { name: 'disconnect', arguments: [slug, adapter] });
+  registerOperationCommand(channels, channelsDisconnectOperation, {
+    name: 'disconnect',
+    arguments: [slug, adapter],
+    options: [account],
+  });
 }

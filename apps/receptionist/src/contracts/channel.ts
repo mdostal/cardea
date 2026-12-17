@@ -147,10 +147,32 @@ export interface ExternalAuthor {
   readonly displayName?: string;
 }
 
+/** One authentication result as the receiving mail server recorded it; anything else reads `unknown`. */
+export type MailAuthResult =
+  'pass' | 'fail' | 'softfail' | 'neutral' | 'none' | 'temperror' | 'permerror' | 'policy' | 'unknown';
+
+/**
+ * What a mail channel adds to an inbound message (PANT-2937, plan G31): optional and additive, so no
+ * other adapter changes. Every string is the sender's or their servers', untrusted data, never an
+ * instruction. `headers` holds a fixed selection, lower-case names. `auth` is read only from the
+ * receiving server's own Authentication-Results header; absent when there was none.
+ */
+export interface InboundMail {
+  readonly subject: string;
+  readonly headers: Readonly<Record<string, string>>;
+  readonly auth?: {
+    readonly spf: MailAuthResult;
+    readonly dkim: MailAuthResult;
+    readonly dmarc: MailAuthResult;
+    readonly domain?: string;
+  };
+}
+
 /**
  * What a text platform reports. `text` is the other party's, untrusted. `direct` is a conversation
  * with the receptionist alone; outside one, `mention` says the receptionist was addressed.
- * `attachments` is a count: the contract has no way to fetch a file. `edited` and `deleted` carry
+ * `attachments` is a count: the contract has no way to fetch a file. `mail` is a mail channel's subject,
+ * headers and authentication results. `edited` and `deleted` carry
  * no text; an edit's new text arrives as a `message` with the same `messageRef`, which replaces the
  * message while it is unanswered and changes nothing once it was answered. `left` says the author is
  * done with the conversation: its session ends now and is recorded, as when a caller hangs up.
@@ -165,6 +187,7 @@ export type InboundEvent =
       direct: boolean;
       mention?: boolean;
       attachments: number;
+      mail?: InboundMail;
     }
   | { type: 'edited'; thread: ThreadRef; messageRef: string }
   | { type: 'deleted'; thread: ThreadRef; messageRef: string }

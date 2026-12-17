@@ -71,6 +71,7 @@ import {
   SHIPPED_RULES_VERSIONS,
 } from './safety.js';
 import {
+  ACCOUNT_LABEL,
   type AdapterChoice,
   AUTO_JOIN,
   BOOKING_CREATE_MODES,
@@ -86,6 +87,7 @@ import {
   type ChannelEntry,
   type Chattiness,
   chattinessSettingOf,
+  connectionKey,
   DIAL_IN_COUNTRIES_MAX,
   defaultRepliesHold,
   describeIssues,
@@ -1051,7 +1053,10 @@ function view(
     ...Object.entries(recallOf(document)).map(([key, value]) => ({ setting: `memory.${key}`, value })),
     ...Object.entries(textLimitsOf(document)).map(([key, value]) => ({ setting: `text.${key}`, value })),
     // Each connected text channel: its adapter id and audience; its settings are shown by `channels list`.
-    ...(document.channels ?? []).map((entry) => ({ setting: `channels.${entry.id}`, value: entry.audience })),
+    ...(document.channels ?? []).map((entry) => ({
+      setting: `channels.${connectionKey(entry)}`,
+      value: entry.audience,
+    })),
     ...meetingRows(document),
     ...bookingRows(document),
     ...sellersRows(document),
@@ -1366,13 +1371,15 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         };
       }),
 
-    setChannel: (home, { slug, adapter: adapterId, change }, by) =>
+    setChannel: (home, { slug, adapter: adapterId, account, change }, by) =>
       apply(home, slug, (current) => {
-        const setting = `channels.${ADAPTER_ID.test(adapterId) ? adapterId : 'that'}`;
-        const named = ADAPTER_ID.test(adapterId) ? adapterId : 'that';
+        const validAccount = account === undefined || ACCOUNT_LABEL.test(account);
+        const key = connectionKey({ id: adapterId, account });
+        const named = ADAPTER_ID.test(adapterId) && validAccount ? key : 'that';
+        const setting = `channels.${named}`;
         const byPerson = by.via === 'cli' && by.confirmedVia === 'prompt';
         const channels: readonly ChannelEntry[] = current.channels ?? [];
-        const index = channels.findIndex((entry) => entry.id === adapterId);
+        const index = channels.findIndex((entry) => connectionKey(entry) === key);
         const entry = index === -1 ? undefined : channels[index];
         const audited =
           (key: string, from: string, to: string, confirmed: boolean) =>
@@ -1393,8 +1400,10 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
           if (channels.length >= CHANNELS_MAX) {
             throw new SettingsError(`a receptionist has at most ${CHANNELS_MAX} connected channels`);
           }
+          if (!validAccount) throw new SettingsError('an account label is lower case letters and digits, like work');
           const added: ChannelEntry = {
             id: adapterId,
+            ...(account === undefined ? {} : { account }),
             settings: change.settings,
             audience: 'operator_only',
             ...(defaultRepliesHold(adapterId) ? { replies_hold: true } : {}),
@@ -1411,7 +1420,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
           return {
             setting,
             next: { ...current, channels: [...channels, { ...added, settings: parsed }] },
-            audit: audited('channels', NO_ADAPTER, adapterId, true),
+            audit: audited('channels', NO_ADAPTER, key, true),
           };
         }
 
@@ -1434,7 +1443,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         return {
           setting,
           next: { ...current, channels: channels.filter((_, at) => at !== index) },
-          audit: audited('channels', adapterId, NO_ADAPTER, true),
+          audit: audited('channels', key, NO_ADAPTER, true),
         };
       }),
 

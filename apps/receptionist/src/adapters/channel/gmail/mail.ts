@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { InboundMail, MailAuthResult } from '../../../contracts/index.js';
 import type { MailSettings } from './settings.js';
 
 const headers = z.array(z.object({ name: z.string(), value: z.string() }));
@@ -48,14 +49,87 @@ function plain(p: Part): string {
   );
 }
 
-export function candidate(messages: Message[], address: string, s: MailSettings) {
+/** Why a message is read and kept in its session but never drafted for (PANT-2937). */
+export type ObserveReason = 'operator' | 'other_tool' | 'spam' | 'drafting';
+
+/** The headers a mail message carries on its `mail` metadata, lower-case; nothing else is kept. */
+export const MAIL_HEADERS = [
+  'from',
+  'to',
+  'cc',
+  'reply-to',
+  'date',
+  'message-id',
+  'in-reply-to',
+  'return-path',
+  'list-id',
+  'list-unsubscribe',
+  'precedence',
+  'auto-submitted',
+] as const;
+const HEADER_MAX = 998;
+const RESULTS: readonly MailAuthResult[] = [
+  'pass',
+  'fail',
+  'softfail',
+  'neutral',
+  'none',
+  'temperror',
+  'permerror',
+  'policy',
+];
+const oneLine = (value: string) => value.replace(/[\p{C}]+/gu, ' ').slice(0, HEADER_MAX);
+
+/**
+ * The receiving server's results: only the topmost Authentication-Results header, and only when its
+ * authserv-id is `server`. A sender can write that header too, lower down; those are never read.
+ */
+export function authResults(p: Part, server: string): InboundMail['auth'] {
+  const top = p.headers?.find((h) => h.name.toLowerCase() === 'authentication-results');
+  if (!top) return undefined;
+  const [authserv, ...clauses] = top.value.replace(/\([^()]*\)/g, ' ').split(';');
+  if (authserv?.trim().split(/\s+/)[0]?.toLowerCase() !== server) return undefined;
+  const found: Partial<Record<'spf' | 'dkim' | 'dmarc', MailAuthResult>> = {};
+  let domain: string | undefined;
+  for (const clause of clauses) {
+    const m = /^\s*(spf|dkim|dmarc)\s*=\s*([a-z]+)/i.exec(clause);
+    if (!m) continue;
+    const method = m[1]?.toLowerCase() as 'spf' | 'dkim' | 'dmarc';
+    const result = (m[2]?.toLowerCase() ?? '') as MailAuthResult;
+    // Several DKIM signatures: one that passes is enough, as receivers read them.
+    if (found[method] === undefined || (method === 'dkim' && result === 'pass'))
+      found[method] = RESULTS.includes(result) ? result : 'unknown';
+    if (method === 'dmarc') domain = /header\.from=([a-z0-9.-]{1,253})/i.exec(clause)?.[1]?.toLowerCase();
+  }
+  return {
+    spf: found.spf ?? 'none',
+    dkim: found.dkim ?? 'none',
+    dmarc: found.dmarc ?? 'none',
+    ...(domain === undefined ? {} : { domain }),
+  };
+}
+
+/** The `mail` metadata of one message: subject, the selected headers, the authentication results. */
+export function metadata(p: Part, s: Pick<MailSettings, 'auth_server'>): InboundMail {
+  const headers: Record<string, string> = {};
+  for (const name of MAIL_HEADERS) {
+    const value = header(p, name);
+    if (value) headers[name] = oneLine(value);
+  }
+  const auth = authResults(p, s.auth_server);
+  return { subject: oneLine(header(p, 'subject')), headers, ...(auth === undefined ? {} : { auth }) };
+}
+
+/**
+ * How one thread reads now (PANT-2937): its last message when that is new inbound mail, and whether
+ * it may only be observed. `ours(parent)` says whether Cardea drafted the reply to that message, so a
+ * sent draft of Cardea's is not taken for the operator's. Undefined: nothing to read at all.
+ */
+export function inspect(messages: Message[], address: string, s: MailSettings, ours: (parent: string) => boolean) {
   const last = messages.at(-1);
-  if (
-    !last ||
-    !last.labelIds.includes(s.label) ||
-    messages.some((m) => m.labelIds.some((l) => ['SENT', 'DRAFT', 'SPAM', 'TRASH'].includes(l)))
-  )
-    return;
+  if (!last || messages.some((m) => m.labelIds.includes('TRASH'))) return;
+  const spam = last.labelIds.includes('SPAM');
+  if (!spam && !last.labelIds.includes(s.label)) return;
   const p = last.payload;
   const from = header(p, 'from');
   const sender = (/^[^<>,\r\n]*<([^<>]+)>$/.exec(from)?.[1] ?? from).toLowerCase();
@@ -73,9 +147,18 @@ export function candidate(messages: Message[], address: string, s: MailSettings)
     return;
   const text = plain(p);
   if (!text) return;
-  return { sender, parent, subject, text, thread: last.threadId, ref: last.id };
+  const sent = messages.filter((m) => m !== last && m.labelIds.includes('SENT'));
+  const operatorSent = sent.some((m) => !ours(header(m.payload, 'in-reply-to')));
+  const observe: ObserveReason | undefined = spam
+    ? 'spam'
+    : messages.some((m) => m.labelIds.includes('DRAFT'))
+      ? 'drafting'
+      : undefined;
+  const mail = { sender, parent, subject, text, thread: last.threadId, ref: last.id, meta: metadata(p, s) };
+  return { mail, observe, operatorSent, cardeaSent: sent.length > 0 && !operatorSent };
 }
-export type Mail = NonNullable<ReturnType<typeof candidate>>;
+
+export type Mail = NonNullable<ReturnType<typeof inspect>>['mail'];
 
 export function draft(mail: Mail, address: string, text: string) {
   const raw = [

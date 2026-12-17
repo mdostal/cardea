@@ -112,8 +112,19 @@ export const TEXT_CHANNEL_NOTES = [
   'edit_replaced',
   'edited_after_answer',
   'deleted_after_answer',
+  'observed',
 ] as const;
 export type TextChannelNote = (typeof TEXT_CHANNEL_NOTES)[number];
+
+/**
+ * Why a message was only observed (`channel.note` `observed`, PANT-2937): read into its session and
+ * never answered or drafted for. `observe_only` is the connection's mode; the others are the thread's.
+ */
+export const OBSERVE_REASONS = ['observe_only', 'operator', 'other_tool', 'spam', 'drafting'] as const;
+export type ObserveReasonNote = (typeof OBSERVE_REASONS)[number];
+
+/** Who answers a thread (PANT-2937), as `thread.owner_changed` carries it. */
+const THREAD_OWNER = z.enum(['cardea', 'other_tool', 'operator']);
 
 const by = z.enum(['model', 'operator']);
 
@@ -253,6 +264,17 @@ export const EVENT_SCHEMAS = {
       note: z.enum(TEXT_CHANNEL_NOTES),
       /** For `reply_cut`, how many messages were sent before the cut. */
       parts: count().optional(),
+      /** For `observed`, why the message gets no answer. */
+      why: z.enum(OBSERVE_REASONS).optional(),
+    }),
+    untrusted: untrusted({}),
+  },
+  'thread.owner_changed': {
+    // Who answers this session's thread now (PANT-2937, plan G24): ids and enums only.
+    data: z.strictObject({
+      owner: THREAD_OWNER,
+      from: z.union([THREAD_OWNER, z.literal('none')]),
+      by: z.enum(['detected', 'operator', 'dispatch']),
     }),
     untrusted: untrusted({}),
   },
