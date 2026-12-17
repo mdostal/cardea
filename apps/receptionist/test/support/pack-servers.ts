@@ -120,17 +120,6 @@ export async function stubModelServer(): Promise<
   };
 }
 
-/** Records every request (host header, method, path) and answers 200 with `{}`. */
-export async function recordingServer(): Promise<LoopbackServer & { seen: { method: string; path: string }[] }> {
-  const seen: { method: string; path: string }[] = [];
-  const server = await listen(async (req, res) => {
-    await readBody(req);
-    seen.push({ method: req.method ?? '', path: req.url ?? '' });
-    sendJson(res, 200, {});
-  });
-  return { ...server, seen };
-}
-
 /**
  * Serves an existing in-process fetch fake (fakeCalcom, fakeCalendly, fakeGoogle, fakeSpeech) on loopback:
  * each request is replayed against `origin` (the provider's real address) through `fetchImpl`, so the fake

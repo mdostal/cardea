@@ -8,7 +8,7 @@ It is for tests only. An operator never sets it.
 
 There is one switch: the environment variable `CARDEA_TEST_PACK`, set to the path of a pack file. Without it the pack code does nothing.
 
-`cardea` refuses the switch, with exit code 2, before it reads or writes anything:
+`cardea` refuses the switch, with exit code 2, before opening the install or writing to the home:
 
 - when `CARDEA_HOME` is not set (the home must come from `CARDEA_HOME`, never from the default place);
 - when the command has `--home` (set `CARDEA_HOME` instead);
@@ -51,4 +51,4 @@ A model on this machine needs no host entry. Give the wizard `llm.openai-compati
 - `fakeCarrierServer`: the fake carrier's REST side. Its `twilio` field records every request, such as the number bought and the voice address set at start. The call side is `FakeCarrier` over `loopbackTransport`, aimed at the public listener (`CARDEA_PUBLIC_PORT`).
 - `stubModelServer`: an OpenAI-compatible chat completions endpoint. `script(decisions)` queues its answers. `asked` records every request.
 - `fetchFakeServer`: serves an existing in-process fake (`fakeCalcom`, `fakeCalendly`, `fakeGoogle`, `fakeSpeech`) on loopback under its real host name.
-- `recordingServer`: answers 200 to anything and records it. Use it for a host the test does not check.
+- For Google, map both the calendar and OAuth hosts to the origin of `google.server.httpUrl` after `const google = await fakeGoogle()`. The same server handles token refresh and calendar reads.

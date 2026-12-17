@@ -9,20 +9,17 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { TEST_HOME_MARKER, TEST_PACK_ENV } from '../../src/testing/pack.js';
+import { packFetch, readTestPack, TEST_HOME_MARKER, TEST_PACK_ENV } from '../../src/testing/pack.js';
 import { fixtureDecisions } from '../adapters/phone/helpers.js';
 import { calcomBooking, fakeCalcom } from '../support/fake-calcom-calendar.js';
+import { fakeCalendly } from '../support/fake-calendly-calendar.js';
 import { FakeCarrier, TEST_AUTH_TOKEN, TEST_PUBLIC_URL } from '../support/fake-carrier.js';
 import { loopbackTransport, waitFor } from '../support/fake-carrier-net.js';
+import { CLIENT_ID, fakeGoogle } from '../support/fake-google-calendar.js';
+import { AUDIO, fakeSpeech } from '../support/fake-speech.js';
 import { SENTINEL_SID } from '../support/fake-twilio-http.js';
 import { freePort } from '../support/free-port.js';
-import {
-  fakeCarrierServer,
-  fetchFakeServer,
-  type LoopbackServer,
-  recordingServer,
-  stubModelServer,
-} from '../support/pack-servers.js';
+import { fakeCarrierServer, fetchFakeServer, type LoopbackServer, stubModelServer } from '../support/pack-servers.js';
 
 const repoRoot = resolve(fileURLToPath(new URL('../../../..', import.meta.url)));
 const cliEntry = join(repoRoot, 'apps/receptionist/dist/cli/main.js');
@@ -138,7 +135,12 @@ describe('the built cardea start on the test provider pack (PANT-2778)', () => {
   it('answers a scripted fake-carrier call with the stub model and forwards the caller', async () => {
     const carrierApi = track(await fakeCarrierServer());
     const model = track(await stubModelServer());
-    const providers = track(await recordingServer());
+    const speechApi = track(await fetchFakeServer(fakeSpeech().fetch, 'https://api.openai.com'));
+    const calendly = fakeCalendly();
+    const calendlyApi = track(await fetchFakeServer(calendly.fetchImpl, 'https://api.calendly.com'));
+    const google = await fakeGoogle();
+    cleanups.push(() => google.close());
+    const googleApi = new URL(google.server.httpUrl).origin;
     // Cal.com: the in-process fake, served on loopback under api.cal.com, holding one booking that invites the desk.
     const calcom = await fakeCalcom([
       calcomBooking('pack-booking-1', new Date(Date.now() + 2 * 86_400_000).toISOString()),
@@ -160,14 +162,40 @@ describe('the built cardea start on the test provider pack (PANT-2778)', () => {
         carrier: carrierApi.url,
         publicUrl: TEST_PUBLIC_URL,
         hosts: {
-          'api.openai.com': providers.url,
+          'api.openai.com': speechApi.url,
           'api.cal.com': calcomApi.url,
-          'api.calendly.com': providers.url,
-          'www.googleapis.com': providers.url,
-          'oauth2.googleapis.com': providers.url,
+          'api.calendly.com': calendlyApi.url,
+          'www.googleapis.com': googleApi,
+          'oauth2.googleapis.com': googleApi,
         },
       }),
     );
+    // Relay and Cal.com handle this call. Exercise the remaining routes over HTTP with the same pack.
+    const request = packFetch(fetch, readTestPack(pack).hosts ?? {});
+    const audio = await request('https://api.openai.com/v1/audio/speech', {
+      method: 'POST',
+      body: JSON.stringify({ input: 'Welcome', response_format: 'mp3' }),
+    });
+    expect(new Uint8Array(await audio.arrayBuffer())).toEqual(AUDIO.mp3);
+    const me = await request('https://api.calendly.com/users/me', {
+      headers: { authorization: `Bearer ${calendly.token}` },
+    });
+    expect(await me.json()).toEqual({ resource: { uri: calendly.userUri } });
+    const token = await request('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      body: new URLSearchParams({
+        grant_type: 'refresh_token',
+        client_id: CLIENT_ID,
+        client_secret: google.clientSecret,
+        refresh_token: google.refreshToken,
+      }),
+    });
+    const grant = (await token.json()) as { access_token: string };
+    const events = await request('https://www.googleapis.com/calendar/v3/calendars/primary/events', {
+      headers: { authorization: `Bearer ${grant.access_token}` },
+    });
+    expect(await events.json()).toMatchObject({ kind: 'calendar#events', items: [] });
+
     const operatorPort = await freePort();
     let publicPort = await freePort();
     while (publicPort === operatorPort) publicPort = await freePort();

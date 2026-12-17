@@ -72,7 +72,8 @@ export type TestPack = z.infer<typeof testPackSchema>;
 export function testHomeProblem(home: string | undefined): string | undefined {
   if (home === undefined || home === '') return `${TEST_PACK_ENV} needs CARDEA_HOME set to a test home`;
   const dir = resolve(home);
-  if (!statSync(dir, { throwIfNoEntry: false })?.isDirectory()) return `${TEST_PACK_ENV}: the home ${dir} does not exist`;
+  if (!statSync(dir, { throwIfNoEntry: false })?.isDirectory())
+    return `${TEST_PACK_ENV}: the home ${dir} does not exist`;
   if (!lstatSync(join(dir, TEST_HOME_MARKER), { throwIfNoEntry: false })?.isFile()) {
     return `${TEST_PACK_ENV} is refused: ${dir} is not a test home (it has no ${TEST_HOME_MARKER} file)`;
   }
