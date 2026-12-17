@@ -98,9 +98,10 @@ export function mediaBridge(
   callId: string,
   speech: Speech,
   interruptible = true,
-  roomSound?: RoomSoundMixer,
+  /** Speech recognition or synthesis failed and the stream is closing: the channel speaks for it (PANT-2780). */
+  onSpeechFailure: () => void = () => {},
 ) {
-  let bed = roomSound;
+  let bed: RoomSoundMixer | undefined;
   let bedTimer: ReturnType<typeof setInterval> | undefined;
   const controller = new AbortController();
   const play = (bytes: Buffer) =>
@@ -131,7 +132,6 @@ export function mediaBridge(
     bedTimer = setInterval(pump, BED_CHUNK_MS / 2);
     bedTimer.unref();
   };
-  startBed(bed);
   /** Fades the bed out; with `fade`, the last piece is sent so the sound does not cut off. */
   const stopBed = (fade: boolean) => {
     ended = true;
@@ -153,7 +153,9 @@ export function mediaBridge(
   let queued = 0;
   let generation = 0;
   const fail = () => {
-    if (socket.isOpen()) socket.close(1011);
+    if (!socket.isOpen()) return;
+    onSpeechFailure();
+    socket.close(1011);
   };
   const listener = speech.listen((voicePrompt, last) => {
     if (closing) return;

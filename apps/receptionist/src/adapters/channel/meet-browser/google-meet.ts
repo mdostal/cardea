@@ -1,5 +1,5 @@
 import type { TtsAdapter } from '@cardea/conversation';
-import type { BrowserContext } from 'playwright-core';
+import type { Page } from 'playwright-core';
 import type { CharacterState } from '../../../character/format.js';
 import type {
   JoinRequest,
@@ -8,11 +8,17 @@ import type {
   MeetingUtterance,
   TextMeetingMedia,
 } from '../../../contracts/meeting.js';
+import { openAttachedChrome } from './attach.js';
 import type { MeetCameraConfig } from './camera.js';
-import { openChrome } from './chrome.js';
 import type { JoinerClock } from './joiner.js';
 import { captionReader, meetPage } from './meet-page.js';
 import { createEchoGuard } from './speech.js';
+
+/** The browser one meeting runs in: a launched context, or a Chrome attached to (attach.ts). */
+export interface MeetBrowser {
+  newPage(): Promise<Page>;
+  close(): Promise<void>;
+}
 
 export interface GoogleMeetCameraOptions {
   resolveCamera?: () => Promise<MeetCameraConfig | undefined> | MeetCameraConfig | undefined;
@@ -108,7 +114,7 @@ export function googleMeet(
   dir: string,
   resolveVoice: () => Promise<TtsAdapter | undefined>,
   clock: JoinerClock,
-  open: (dir: string) => Promise<BrowserContext> = openChrome,
+  open: (dir: string) => Promise<MeetBrowser> = openAttachedChrome,
   cameraOpts?: GoogleMeetCameraOptions,
   roomSound?: GoogleMeetRoomSound,
 ) {
@@ -128,7 +134,7 @@ export function googleMeet(
     if (signal.aborted || active) return stopped;
     const left = new AbortController();
     let page: Controls | undefined;
-    let browser: BrowserContext | undefined;
+    let browser: MeetBrowser | undefined;
     let unsubscribeState: (() => void) | undefined;
     let closing: Promise<void> | undefined;
     const close = () => {

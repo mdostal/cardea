@@ -19,7 +19,7 @@ A capability is one kind of outside service. There are eleven capability ids. Th
 | `numbers` | application | Searching for, buying and binding phone numbers at a carrier. | `numbers.twilio` |
 | `voice_runtime` | application | The runtime that turns a live call into engine turns. | `voice_runtime.carrier_speech`, `voice_runtime.livekit` |
 | `calendar` | application | Reading a calendar (see [calendar.md](calendar.md)). | `calendar.calcom`, `calendar.calendly`, `calendar.ics-feed`, `calendar.caldav`, `calendar.google` |
-| `booking` | application | Free times and booking one (see [booking.md](booking.md)). Separate from `calendar`, which never writes. | `booking.calcom`, `booking.calendly` |
+| `booking` | application | Free times and booking one (see [booking.md](booking.md)). Separate from `calendar`, which never writes. | `booking.calcom`, `booking.calendly`, `booking.google` |
 | `email` | application | Sending and reading mail. | none |
 | `translation` | application | Translating what is said, for the operator or the other party. | `translation.llm` |
 | `room_sound` | application | A quiet looping room sound under the voice (see [room-sound.md](room-sound.md)). | `room_sound.clips` |
@@ -535,6 +535,7 @@ The first `numbers` adapter (s1-numbers-twilio). It wraps the official `twilio` 
 Joins a meeting by its link through a browser bot on the operator's machine (j3-browser-join, D29, D33): [joinly](https://github.com/joinly-ai/joinly) 0.5.4 (MIT), a separate service the operator starts with one printed command. What the operator sees is in [meetings.md](meetings.md#joining-by-link-with-a-browser-bot).
 
 - **Only meetings.** It is added with `cardea meetings joiners add` and is never offered, or accepted, as the channel people call.
+- **Google Meet in the operator's Chrome.** Meet does not go through joinly. `google_meet_chrome` is `attach` by default: Cardea starts `google-chrome-stable` on the receptionist's profile (`<adapter dir>/chrome`, signed in by hand) with `--remote-debugging-address=127.0.0.1 --remote-debugging-port=0` and no automation or test switch, reads the chosen port from `DevToolsActivePort` in the profile, and attaches with `playwright-core`'s `connectOverCDP` (`attach.ts`). A debugging address that is not loopback is refused. Leaving the meeting sends `Browser.close` and stops the process, which closes the port. `launch` keeps the earlier Playwright-launched Chrome for tests.
 - **Only this machine.** `loopback_url` (default `http://127.0.0.1:8765`) must be an `http` address of the loopback interface without a path. Every request passes one function that refuses any other address and follows no redirect.
 - **The wire.** MCP over HTTP through `@modelcontextprotocol/client` (`2.5.0`, Apache-2.0), imported in `apps/receptionist/src/adapters/channel/meet-browser/client.ts` only. One connection is one meeting and one browser. It calls `join_meeting`, `leave_meeting`, `speak_text` and `get_participants`, reads `transcript://live`, and calls nothing else the bot offers.
 - **No secret.** The bot's interface takes none.

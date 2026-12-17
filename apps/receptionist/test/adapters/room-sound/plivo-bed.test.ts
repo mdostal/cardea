@@ -90,7 +90,8 @@ describe('D79 room sound on a Plivo call', () => {
   it('mixes the bed under a spoken line without clipping or covering it', async () => {
     const { socket, audio, sent } = fakeSocket();
     const voice = tone(0.5, 440, 30000);
-    const bridge = mediaBridge(socket, 's1', 'c1', fakeSpeech(voice), true, mixer(-20));
+    const bridge = mediaBridge(socket, 's1', 'c1', fakeSpeech(voice));
+    bridge.roomSound(mixer(-20));
     bridge.relay.onMessage(() => undefined);
     const before = audio().length;
     bridge.relay.send(JSON.stringify({ type: 'text', token: 'Hello.' }));
@@ -116,7 +117,8 @@ describe('D79 room sound on a Plivo call', () => {
   it('stops the bed when the stream closes, as on a handover to a person', async () => {
     const { socket, audio } = fakeSocket();
     const bed = mixer();
-    const bridge = mediaBridge(socket, 's1', 'c1', fakeSpeech(tone(0.2, 440, 12000)), true, bed);
+    const bridge = mediaBridge(socket, 's1', 'c1', fakeSpeech(tone(0.2, 440, 12000)));
+    bridge.roomSound(bed);
     await vi.advanceTimersByTimeAsync(500);
     bridge.relay.close(1000);
     await vi.advanceTimersByTimeAsync(10);
