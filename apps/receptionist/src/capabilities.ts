@@ -32,6 +32,8 @@ export const CAPABILITY_IDS: readonly CapabilityId[] = Object.freeze([
 export type CapabilityId = EngineCapabilityId | ApplicationCapabilityId;
 
 export const BOOKING_CAPABILITY: CapabilityId = 'booking';
+/** The read-only calendar (j3-calendar-contract-ics); its busy times count for booking (S13.6). */
+export const CALENDAR_READ_CAPABILITY: CapabilityId = 'calendar';
 
 /** What the operator reads of a capability this build has no adapter for. */
 export const NOT_AVAILABLE = 'not available in this version';

@@ -133,6 +133,8 @@ export interface ConversationHostDeps {
   booking?(info: {
     contact: ContactRef;
     sessionId: string;
+    /** `message_only` books only where the factory says so: on a typed channel, never on a call. */
+    mode: HostMode;
     calendarPolicy?: SessionPolicy;
   }): Promise<BookingSession | undefined>;
   /**
@@ -278,14 +280,13 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         contact,
         ...(identity === undefined ? {} : { identity }),
       });
-      const bookingSession =
-        mode === 'screen'
-          ? await deps.booking?.({
-              contact,
-              sessionId,
-              ...(sessionPolicy === undefined ? {} : { calendarPolicy: sessionPolicy }),
-            })
-          : undefined;
+      // On a call only a screening books; a typed conversation books in either mode (S13.6): the factory decides.
+      const bookingSession = await deps.booking?.({
+        contact,
+        sessionId,
+        mode,
+        ...(sessionPolicy === undefined ? {} : { calendarPolicy: sessionPolicy }),
+      });
       // The caller's stated facts as of the last action the engine proposed (s11-one-phone whisper).
       let stated: Readonly<Record<string, string>> = {};
       const policy = makePolicy(

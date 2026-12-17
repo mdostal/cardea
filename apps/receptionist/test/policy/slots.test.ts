@@ -54,13 +54,22 @@ const overlaps = (a: { start: string; end: string }, b: { start: string; end: st
 
 /** Minutes after midnight in Chicago. */
 const ctMinutes = (iso: string) => {
-  const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hourCycle: 'h23', hour: 'numeric', minute: 'numeric' }).formatToParts(new Date(iso));
+  const p = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Chicago',
+    hourCycle: 'h23',
+    hour: 'numeric',
+    minute: 'numeric',
+  }).formatToParts(new Date(iso));
   return Number(p.find((x) => x.type === 'hour')?.value) * 60 + Number(p.find((x) => x.type === 'minute')?.value);
 };
 
 describe('S13.6 discrete times across calendars', () => {
   it('two calendars and a weekday 06:00-10:00 block give 2-3 one-hour segments clear of both, named in CT and their zone', async () => {
-    const busy = await busyAcross([{ reader: answersBusy }, { reader: listsEvents }], WINDOW, AbortSignal.timeout(5_000));
+    const busy = await busyAcross(
+      [{ reader: answersBusy }, { reader: listsEvents }],
+      WINDOW,
+      AbortSignal.timeout(5_000),
+    );
     expect(busy.complete).toBe(true);
     expect(JSON.stringify(busy)).not.toContain('Private appointment');
 
@@ -112,7 +121,12 @@ describe('S13.6 discrete times across calendars', () => {
   });
 
   it('a time asked for that is free is offered first', () => {
-    const proposal = proposeSlots({ policy: examplePolicy(), busy: [], now: NOW, requested: '2026-12-15T20:00:00.000Z' });
+    const proposal = proposeSlots({
+      policy: examplePolicy(),
+      busy: [],
+      now: NOW,
+      requested: '2026-12-15T20:00:00.000Z',
+    });
     expect(proposal.requested).toEqual({ allowed: true });
     expect(proposal.segments[0]?.start).toBe('2026-12-15T20:00:00.000Z');
   });
@@ -125,7 +139,12 @@ describe('S13.6 discrete times across calendars', () => {
     };
     const busy = await busyAcross([{ reader: answersBusy }, { reader: failing }], WINDOW, AbortSignal.timeout(5_000));
     expect(busy.complete).toBe(false);
-    const proposal = proposeSlots({ policy: examplePolicy(), busy: busy.intervals, busyComplete: busy.complete, now: NOW });
+    const proposal = proposeSlots({
+      policy: examplePolicy(),
+      busy: busy.intervals,
+      busyComplete: busy.complete,
+      now: NOW,
+    });
     expect(proposal.segments).toEqual([]);
     expect(proposal.fallbacks.map((f) => f.kind)).toEqual(['async_video', 'screener_call']);
   });

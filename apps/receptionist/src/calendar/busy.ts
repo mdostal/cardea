@@ -3,7 +3,13 @@
 // A calendar reader may answer `busy(window)` itself (Google asks freebusy.query for every listed
 // calendar); for the others busy times are worked out from `list`: every event that is not cancelled
 // is busy for its whole length. Only start and end leave this file: never a title, a person or a place.
-import type { BusyInterval, BusyResult, CalendarListResult, CalendarReader, CalendarWindow } from '../contracts/calendar.js';
+import type {
+  BusyInterval,
+  BusyResult,
+  CalendarListResult,
+  CalendarReader,
+  CalendarWindow,
+} from '../contracts/calendar.js';
 
 /** The busy intervals of a list result: every event not cancelled. */
 export function busyFromEvents(result: CalendarListResult): BusyResult {

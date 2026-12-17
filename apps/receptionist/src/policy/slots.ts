@@ -7,7 +7,14 @@
 // morning, an async video, or a screener call no sooner than the policy's lead days. A time someone asked for
 // inside a hard block is refused, whoever asks; the block always holds.
 import type { BusyInterval } from '../contracts/calendar.js';
-import { type CalendarPolicy, minutesOf, type PolicyFallback, type PolicyWindow, WEEKDAYS, type Weekday } from './schema.js';
+import {
+  type CalendarPolicy,
+  minutesOf,
+  type PolicyFallback,
+  type PolicyWindow,
+  WEEKDAYS,
+  type Weekday,
+} from './schema.js';
 
 /** One offered segment: UTC instants and its words in both zones. */
 export interface OfferedSegment {
@@ -159,7 +166,8 @@ function checker(opts: ProposeOptions): Checker {
       if (opts.counterpartyZone !== undefined) {
         const theirs = partsIn(start, opts.counterpartyZone);
         const hours = policy.counterparty_hours;
-        if (theirs.minutes < minutesOf(hours.start) || theirs.minutes + seg > minutesOf(hours.end)) return 'outside_hours';
+        if (theirs.minutes < minutesOf(hours.start) || theirs.minutes + seg > minutesOf(hours.end))
+          return 'outside_hours';
       }
       return undefined;
     },
@@ -207,6 +215,22 @@ function spread(candidates: readonly number[], zone: string, count: number): num
   return picked.sort((a, b) => a - b);
 }
 
+/**
+ * Why one start cannot be offered under the policy (blocks, approval-only, notice, busy, the other side's
+ * hours, outside working hours), or undefined when it can. Used on a provider's own free times too.
+ */
+export function refusalOf(opts: ProposeOptions, start: number): RequestRefusal | undefined {
+  const { policy } = opts;
+  const why = checker(opts).why(start);
+  if (why !== undefined) return why;
+  const local = partsIn(start, policy.time_zone);
+  const wh = policy.working_hours;
+  if (!wh.days.includes(local.weekday)) return 'outside_hours';
+  if (local.minutes < minutesOf(wh.start) || local.minutes + policy.segment_minutes > minutesOf(wh.end))
+    return 'outside_hours';
+  return undefined;
+}
+
 /** Proposes discrete segments, and the fallbacks when fewer than two fit. */
 export function proposeSlots(opts: ProposeOptions): Proposal {
   const { policy } = opts;
@@ -225,15 +249,7 @@ export function proposeSlots(opts: ProposeOptions): Proposal {
   let first: number | undefined;
   if (opts.requested !== undefined) {
     const at = Date.parse(opts.requested);
-    const local = partsIn(at, policy.time_zone);
-    const wh = policy.working_hours;
-    const why =
-      check.why(at) ??
-      (!wh.days.includes(local.weekday) ||
-      local.minutes < minutesOf(wh.start) ||
-      local.minutes + policy.segment_minutes > minutesOf(wh.end)
-        ? 'outside_hours'
-        : undefined);
+    const why = refusalOf(opts, at);
     requested = why === undefined ? { allowed: true } : { allowed: false, why };
     if (why === undefined && busyComplete) first = at;
   }
@@ -241,7 +257,10 @@ export function proposeSlots(opts: ProposeOptions): Proposal {
   const ordinary = busyComplete
     ? starts(opts, policy.working_hours, daysAhead).filter((s) => s !== first && check.why(s) === undefined)
     : [];
-  const picked = first === undefined ? spread(ordinary, policy.time_zone, count) : [first, ...spread(ordinary, policy.time_zone, count - 1)];
+  const picked =
+    first === undefined
+      ? spread(ordinary, policy.time_zone, count)
+      : [first, ...spread(ordinary, policy.time_zone, count - 1)];
   const segments = picked.map(segment);
   if (segments.length >= MIN_SEGMENTS)
     return { segments, fallbacks: [], busyComplete, ...(requested ? { requested } : {}) };

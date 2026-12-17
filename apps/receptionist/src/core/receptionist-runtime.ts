@@ -13,6 +13,7 @@ import type { Clock, ConversationLimits, LlmAdapter, LlmError, Registry } from '
 import { createAccountsProvider } from '../answers/accounts-provider.js';
 import { createAnswersProvider } from '../answers/provider.js';
 import { createBookingSession, openBookingStore } from '../booking/index.js';
+import { busyAcross } from '../calendar/busy.js';
 import { createCardQueue } from '../calls/card-queue.js';
 import { createRecallIndex, lastConversation } from '../calls/recall-index.js';
 import { type CallFacts, createSqliteOutcomeSink, UNKNOWN_CALL_FACTS } from '../calls/sqlite-store.js';
@@ -23,7 +24,8 @@ import type { PhonePairing } from '../channels/pairing.js';
 import { createPairingFilter, type PairingFilter } from '../channels/pairing-filter.js';
 import { meetingSpeakingName } from '../character/meeting-name.js';
 import { readInstalledCharacter } from '../character/store.js';
-import type { BookingAdapter } from '../contracts/booking.js';
+import type { BookingAdapter, BookingSlot } from '../contracts/booking.js';
+import type { BusyResult, CalendarReader } from '../contracts/calendar.js';
 import type { EmbeddingsAdapter } from '../contracts/embeddings.js';
 import type { ConversationHost, OutcomeSink } from '../contracts/index.js';
 import { composeEvents, emitSafely, type HostEventMeta, recordingReports } from '../events/index.js';
@@ -31,7 +33,14 @@ import type { HomePath } from '../home/resolve.js';
 import { levelSearchFor, publicKnowledgeFor } from '../knowledge/public-knowledge.js';
 import { writeAudit } from '../log/audit.js';
 import type { RecordingAccess } from '../operations/types.js';
-import { createSessionPolicy, readCalendarPolicy, recipientTier, storedContactLevels } from '../policy/index.js';
+import {
+  type CalendarPolicy,
+  createSessionPolicy,
+  readCalendarPolicy,
+  recipientTier,
+  storedContactLevels,
+} from '../policy/index.js';
+import { refusalOf } from '../policy/slots.js';
 import {
   type CallRecorder,
   createHostRecording,
@@ -60,6 +69,7 @@ import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import { withTakeover } from '../takeover/host-wrapper.js';
 import { createTakeoverService, type OperatorOutput, type TakeoverService } from '../takeover/service.js';
+import { CALENDAR_CAPABILITY } from '../wizard/steps/core.js';
 import type { ChooseAdapter, HomeRuntime } from './adapters.js';
 import type { LiveSide } from './live-side.js';
 import { reportingModel } from './model-failures.js';
@@ -452,6 +462,37 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       if (bus && ref && ref.scopeId === slug)
         emitSafely(bus, { ...ref, type: 'conversation.signal', data: { signal } });
     };
+    /**
+     * The provider's free times the calendar policy lets through (S13.6): busy times are read across the
+     * receptionist's calendar and the policy's `busy_calendars`; when one cannot be read, nothing is offered.
+     */
+    const allowedByPolicy = async (
+      policy: CalendarPolicy,
+      slots: readonly BookingSlot[],
+      signal: AbortSignal,
+      noticeHours: number | undefined,
+      daysAhead: number | undefined,
+    ): Promise<BookingSlot[]> => {
+      const now = clock.now();
+      const window = {
+        from: new Date(now).toISOString(),
+        to: new Date(now + (daysAhead ?? 14) * 86_400_000 + 86_400_000).toISOString(),
+      };
+      let busy: BusyResult = { intervals: [], complete: true };
+      const calendar = await Promise.resolve()
+        .then(() => runtime.resolver.get(slug, CALENDAR_READ_CAPABILITY))
+        .catch(() => undefined);
+      if (calendar?.ok) {
+        busy = await busyAcross(
+          [{ reader: calendar.instance as CalendarReader, calendars: policy.busy_calendars }],
+          window,
+          signal,
+        );
+      }
+      if (!busy.complete) return [];
+      const opts = { policy, busy: busy.intervals, now, ...(noticeHours === undefined ? {} : { noticeHours }) };
+      return slots.filter((slot) => refusalOf(opts, Date.parse(slot.start)) === undefined);
+    };
     const buildHost = (outcomeSink: OutcomeSink): HostedConversationHost =>
       createConversationHost({
         recording,
@@ -495,8 +536,10 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
               }),
           });
         },
-        booking: async ({ contact, sessionId, calendarPolicy }) => {
+        booking: async ({ contact, sessionId, mode, calendarPolicy }) => {
           if (meeting !== undefined) return undefined; // Nobody in a meeting is vouched for, and several may speak.
+          // A typed conversation books in either mode (S13.6); a call that only takes a message does not.
+          if (mode !== 'screen' && deps.path.channelKind !== 'message') return undefined;
           const doc = (await deps.settings.document(store)) as { booking?: Parameters<typeof bookingOf>[0]['booking'] };
           const cfg = bookingOf(doc);
           if (cfg.mode === 'off' || !cfg.event_type) return undefined;
@@ -519,7 +562,11 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             now: () => clock.now(),
             ...(calendarPolicy === undefined
               ? {}
-              : { guardLink: (url: string) => calendarPolicy.guardText(url, 'booking_link') }),
+              : {
+                  guardLink: (url: string) => calendarPolicy.guardText(url, 'booking_link'),
+                  allowSlots: (slots: readonly BookingSlot[], signal: AbortSignal) =>
+                    allowedByPolicy(calendarPolicy.policy, slots, signal, cfg.notice_hours, cfg.days_ahead),
+                }),
           });
           // Not awaited: the caller is answered at once, and the times join the conversation when they are
           // there. Without them it runs as one that does not book.
