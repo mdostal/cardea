@@ -87,7 +87,7 @@ check_tarball "@cardea/receptionist" "$rec_tgz" 1
 (
   cd "$install_dir"
   npm init -y >/dev/null 2>&1
-  npm install --no-audit --no-fund --ignore-scripts "$conv_tgz" "$rec_tgz" >/dev/null
+  npm install --prefer-offline --no-audit --no-fund --ignore-scripts "$conv_tgz" "$rec_tgz" >/dev/null
 )
 
 actual_version="$("$install_dir/node_modules/.bin/cardea" version)"
