@@ -111,6 +111,41 @@ The event type is `google-secondary-<minutes>m` (`google-secondary-30m` by defau
 
 Not done yet: Google has no one-use booking link, so on a call the receptionist does not send one to a caller who would rather choose for themselves.
 
+## Calendar policy and booking tiers
+
+Each receptionist can hold a calendar policy: your time zone, hard blocks per weekday, approval-only windows, booking tiers with their pages, the segment size to offer, fallbacks and the minimum lead days of a screener call. It is your own file, never part of this repository; [`examples/calendar-policy.example.yaml`](../examples/calendar-policy.example.yaml) shows every key with invented values.
+
+```sh
+cardea policy import <slug> --file my-policy.yaml   # you confirm it at the terminal
+cardea policy show <slug>
+```
+
+Over the operator API or MCP, `policy.import` only creates a pending approval that stores the text as it was sent; nothing changes until a person runs `cardea approve <id>` at the terminal. Each receptionist has its own policy; an import into one never touches another. A level a tier names must be one of the install's knowledge levels.
+
+| Key | What it is |
+| --- | --- |
+| `version` | Always `1` |
+| `time_zone` | Your IANA time zone; blocks and windows are in it |
+| `segment_minutes` | The length of the times offered, 15 to 240 in steps of 15 (default 60) |
+| `hard_blocks` | `{ days, start, end, reason? }` windows that are never offered, whoever asks |
+| `approval_only` | Windows offered only after you approve that one meeting |
+| `booking_tiers` | `outsiders`, `clients` (optional), `insiders` (optional): each `{ levels, link?, other_links? }` |
+| `evening_window` | `{ start, end }`: your evening, offered as the other side's morning |
+| `fallbacks` | In order, from `evening_window`, `async_video`, `screener_call` |
+| `screener_call_min_lead_days` | A screener call is offered no sooner than this (default 7) |
+
+A file that could not be enforced is refused, naming the key: a page that is not `https://`, a level in two tiers, a tier's page that is the same as or under another tier's, a window that ends before it starts.
+
+### Booking tiers and verified identity
+
+A **booking tier** (`outsiders`, `clients`, `insiders`) is a list of knowledge-level ids and an optional static booking page. A recipient is in the tier of their contact's level only when their identity is verified; everyone else is an outsider. For mail that means both: DMARC passed for the domain of the From address, and the address is a contact of this receptionist (`cardea contacts levels set`). A forged From, a message with no authentication result, a stranger and a caller on the phone are outsiders, whatever they say about themselves. The mail listener hands over the DMARC result; the check is `apps/receptionist/src/policy/identity.ts`.
+
+Cardea's own offers stay one-use links and discrete times (D6). A tier's static page (D7) goes only to a verified recipient of that tier or above; the outsiders page is the public default. On a typed channel the model is told the one page the recipient may be given, and nothing else of the policy. On a call no page is put in front of it: a link is never read aloud.
+
+### The leak guard
+
+Every outbound text passes the leak guard with the recipient's tier: each reply and draft (the session's output guard, outermost), and each booking link the booking flow sends. A page of a higher tier than the recipient's is replaced with the recipient's own tier page, or with `(link removed)` when their tier has none, and a `policy.refused` event is recorded on the conversation with severity 1, the surface, both tiers and a count; never the link or the text. Pages are found with or without `https://`, with `www.`, in any case, under a trailing slash, query or deeper path, and with zero-width characters taken out; `other_links` (for example the provider's own address of the same page) are found the same way. A page spelled out in words is not. The dispatch outcomes of S13.10 and any new outbound surface call the same `guardOutbound` (`apps/receptionist/src/policy/leak-guard.ts`).
+
 ## What the rules say
 
 With booking on, four sentences are added to the fixed rules (`BOOKING` in `apps/receptionist/src/screening/rules-text.ts`) and the list of actions gets `select`. When links can be delivered, the per-call notice that lists the free times also describes `send_link`; the fixed rules do not change for it. Without booking the rules do not change.

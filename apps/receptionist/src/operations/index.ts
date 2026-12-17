@@ -59,6 +59,7 @@ import {
   numbersSearchOperation,
   tunnelStatusOperation,
 } from './ops/numbers.js';
+import { POLICY_OPERATIONS } from './ops/policy.js';
 import { receptionistAddOperation, receptionistListOperation } from './ops/receptionist.js';
 import { REPLIES_OPERATIONS } from './ops/replies.js';
 import { RULES_OPERATIONS } from './ops/rules.js';
@@ -156,6 +157,7 @@ export const ALL_OPERATIONS = [
   ...MEETINGS_CHAT_OPERATIONS,
   ...BOOKING_OPERATIONS,
   ...CHARACTER_OPERATIONS,
+  ...POLICY_OPERATIONS,
   ...REPLIES_OPERATIONS,
   outreachMark,
   outreachUnmark,
