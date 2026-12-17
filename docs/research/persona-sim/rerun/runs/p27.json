@@ -1,0 +1,246 @@
+{
+ "id": "p27",
+ "front_end": "terminal",
+ "model": "gemini-3.5-flash",
+ "calls": 17,
+ "tokens": 12300,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped the block of code lines because I just want to set up my own receptionist right away."
+    },
+    {
+     "step": "install",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped for a moment to figure out which command to actually type in my terminal to start creating my receptionist."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Name callers hear: Example Growth Coaching",
+    "Short name for commands: example-growth-coaching",
+    "What it is for, in one line: AI receptionist for scheduling coaching calls via Cal.com"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure what a slug meant here or if I needed to type something specific. I just typed the business name with dashes."
+    },
+    {
+     "step": "identity",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what the word 'slug' means in this context."
+    },
+    {
+     "step": "identity",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to connect my Cal.com calendar right after setting up the name, but it asked for a blurb instead."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't completely sure which option to pick because incoming-calls said it takes a message, but full mentioned booking a time. I had to read through the descriptions twice to find the one that does booking."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "Skip for now?: no"
+   ],
+   "notes": [
+    {
+     "step": "choice.phone",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to set up my Cal.com booking link right after doing the basic setup, but it went to phone providers instead."
+    }
+   ]
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Answer a phone number?: yes",
+    "Also talk to it by voice in a browser on this machine?: no"
+   ],
+   "notes": [
+    {
+     "step": "reach",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to set up my Cal.com calendar right after deciding to answer phone calls, but it is asking about browser voice instead."
+    }
+   ]
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [
+    "Carrier: plivo"
+   ],
+   "notes": [
+    {
+     "step": "carrier",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to connect my Cal.com calendar right after setting up the phone option, but it's asking about phone carriers instead."
+    },
+    {
+     "step": "carrier",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I am not sure what the difference between Plivo and Twilio really means for me, so I just hit Enter to take the default."
+    }
+   ]
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [
+    "Greet the caller as soon as the call is answered: welcome",
+    "Let the caller talk over a reply: yes"
+   ],
+   "notes": [
+    {
+     "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop for a second because it mentioned Twilio and Deepgram, but I already chose Plivo. I just hit Enter to leave the default option."
+    }
+   ]
+  },
+  {
+   "step": "numbers.plivo.account",
+   "title": "Plivo account",
+   "given": [
+    "Plivo Auth ID: left empty",
+    "Plivo Auth Token: left empty",
+    "Plivo Auth ID: left empty",
+    "Plivo Auth Token: left empty",
+    "Plivo Auth ID: left empty",
+    "Plivo Auth Token: left empty"
+   ],
+   "notes": [
+    {
+     "step": "numbers.plivo.account",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to connect my Cal.com calendar right after setting up the phone option."
+    },
+    {
+     "step": "numbers.plivo.account",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I do not have a Plivo account open yet, so I had to stop and figure out what it was asking for."
+    },
+    {
+     "step": "numbers.plivo.account",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I do not have the Plivo Auth Token ready right now, so I am skipping past this prompt."
+    },
+    {
+     "step": "numbers.plivo.account",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to set up my Cal.com calendar right after setting up the phone connection, but it is asking for more carrier tech details first."
+    },
+    {
+     "step": "numbers.plivo.account",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "It asked for the Auth ID again after rejecting my blank entry, but I still do not have these credentials on hand."
+    },
+    {
+     "step": "numbers.plivo.account",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I do not have Plivo API tokens ready since I was hoping to just connect my phone line and calendar."
+    },
+    {
+     "step": "numbers.plivo.account",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "I do not have a Plivo Auth ID or Token ready to paste into the command line."
+    },
+    {
+     "step": "numbers.plivo.account",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to set up my Cal.com calendar link right after entering the phone number setup, rather than filling out carrier credentials."
+    },
+    {
+     "step": "numbers.plivo.account",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I do not have a Plivo token ready to type right now. I just want callers to be directed to my Cal.com link."
+    }
+   ]
+  }
+ ],
+ "refused": [
+  {
+   "step": "numbers.plivo.account",
+   "try": 1,
+   "problems": [
+    "numbers.plivo.AUTH_ID is required (Plivo Auth ID).",
+    "numbers.plivo.AUTH_TOKEN is required (Plivo Auth Token)."
+   ]
+  },
+  {
+   "step": "numbers.plivo.account",
+   "try": 2,
+   "problems": [
+    "numbers.plivo.AUTH_ID is required (Plivo Auth ID).",
+    "numbers.plivo.AUTH_TOKEN is required (Plivo Auth Token)."
+   ]
+  },
+  {
+   "step": "numbers.plivo.account",
+   "try": 3,
+   "problems": [
+    "numbers.plivo.AUTH_ID is required (Plivo Auth ID).",
+    "numbers.plivo.AUTH_TOKEN is required (Plivo Auth Token)."
+   ]
+  }
+ ],
+ "stuck": [
+  {
+   "step": "numbers.plivo.account",
+   "problems": [
+    "numbers.plivo.AUTH_ID is required (Plivo Auth ID).",
+    "numbers.plivo.AUTH_TOKEN is required (Plivo Auth Token)."
+   ]
+  }
+ ],
+ "ended": "left the wizard at Plivo account"
+}

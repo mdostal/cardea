@@ -8,10 +8,16 @@
 // line by line: an empty line is Enter and takes the preselected answer, and the end of the input
 // before the last question cancels setup with nothing created. A protected value is never read
 // this way: it is typed at a terminal or named as a file, so a required one stops the run.
+//
+// A question reads by its label only, and each option by its plain label and what it is for
+// (PANT-2740). The raw ids stay available: in the terminal list they are the dim hint of the option
+// under the cursor, and over plain lines "?" lists them; an id, a label or the option's number is
+// taken as the answer.
 import { createInterface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
 import { Secret } from '@cardea/conversation';
 import { confirm, isCancel, log, note, password, select, text } from '@clack/prompts';
+import { answerFor, type ChoiceOption, choiceOptions } from '../wizard/options.js';
 import type { PlanField } from '../wizard/plan.js';
 import { WizardCancelled, type WizardPrompter } from '../wizard/runner.js';
 import { inert } from './output.js';
@@ -34,8 +40,29 @@ function answered<T>(value: T): Exclude<T, symbol> {
   return value as Exclude<T, symbol>;
 }
 
+/** A question as it is shown: its label only, never its key in the answers (PANT-2741, PANT-2740). */
 function label(field: PlanField): string {
-  return inert(`${field.label} (${field.name})`);
+  return inert(field.label);
+}
+
+/** The options of a choice field: its own, or made from its choices. */
+function optionsOf(field: PlanField): ChoiceOption[] {
+  return field.options ?? choiceOptions(field);
+}
+
+/** What an option is for and what it costs, on one line. */
+function detail(option: ChoiceOption): string {
+  return [option.about, option.note].filter((part) => part !== undefined && part !== '').join(' ');
+}
+
+/** True when some option reads differently from its id, so that "?" has something to show. */
+function hasTechnicalNames(options: readonly ChoiceOption[]): boolean {
+  return options.some(isTechnical);
+}
+
+/** True when an option's id differs from its label by more than case ("none" reads as "None"). */
+function isTechnical(option: ChoiceOption): boolean {
+  return option.label.toLowerCase() !== option.value.toLowerCase();
 }
 
 /** Hands out the lines of `input` one at a time; `undefined` once the input has ended. */
@@ -99,6 +126,39 @@ export function createLinePrompter(streams: { input: Readable; output: Writable 
     }
   };
 
+  /** A choice over plain lines: the options numbered, by label; "?" lists the technical names. */
+  const askChoice = async (
+    field: PlanField,
+    initial: string | boolean | undefined,
+    validate: (value: string | boolean) => string | undefined,
+  ): Promise<string> => {
+    const options = optionsOf(field);
+    // The same preselection as the terminal prompt: the declared one, or the first choice.
+    const start = Math.max(
+      0,
+      options.findIndex((option) => option.value === initial),
+    );
+    const technical = hasTechnicalNames(options);
+    write(`${label(field)}\n`);
+    options.forEach((option, index) => {
+      const more = detail(option);
+      write(`  ${index + 1}. ${inert(option.label)}${more === '' ? '' : `: ${inert(more)}`}\n`);
+    });
+    for (;;) {
+      const help = technical ? 'Type a number, or ? for the technical names' : 'Type a number';
+      write(`${help}${options.length === 0 ? '' : ` [${start + 1}]`}: `);
+      const line = await read();
+      if (line === '?' && technical) {
+        write(`${options.map((option, index) => `  ${index + 1}. ${inert(option.value)}`).join('\n')}\n`);
+        continue;
+      }
+      const value = line === '' ? options[start]?.value : answerFor(options, line);
+      const problem = value === undefined ? `Choose one of the numbers 1 to ${options.length}.` : validate(value);
+      if (problem === undefined && value !== undefined) return value;
+      write(`${plain([problem ?? ''])}\n`);
+    }
+  };
+
   return {
     step(title, help) {
       write(`\n${inert(title)}\n${help === undefined ? '' : `${plain([help])}\n`}`);
@@ -114,25 +174,13 @@ export function createLinePrompter(streams: { input: Readable; output: Writable 
       if (field.kind === 'boolean') {
         return yesNo(label(field), typeof initial === 'boolean' ? initial : true, field.labels?.yes, field.labels?.no);
       }
-      const choices = field.choices ?? [];
-      // The same preselection as the terminal prompt: the declared one, or the first choice.
-      const preselected =
-        field.kind !== 'choice'
-          ? typeof initial === 'string'
-            ? initial
-            : ''
-          : typeof initial === 'string' && choices.includes(initial)
-            ? initial
-            : (choices[0] ?? '');
+      if (field.kind === 'choice') return askChoice(field, initial, validate);
+      const preselected = typeof initial === 'string' ? initial : '';
       for (;;) {
-        const hint = field.kind === 'choice' ? ` (${choices.map(inert).join(', ')})` : '';
-        write(`${label(field)}${hint}${preselected === '' ? '' : ` [${inert(preselected)}]`}: `);
+        write(`${label(field)}${preselected === '' ? '' : ` [${inert(preselected)}]`}: `);
         const line = await read();
         const value = line === '' ? preselected : line;
-        const problem =
-          field.kind === 'choice' && !choices.includes(value)
-            ? `${field.name} must be one of: ${choices.join(', ')}.`
-            : validate(value);
+        const problem = validate(value);
         if (problem === undefined) return value;
         write(`${plain([problem])}\n`);
       }
@@ -142,8 +190,9 @@ export function createLinePrompter(streams: { input: Readable; output: Writable 
       write(
         `${label(field)}: a protected value is typed at a terminal or named as a file in an answers file; this input is not a terminal.\n`,
       );
-      if (field.required) throw new WizardCancelled();
-      write(`${inert(field.name)} is left empty.\n`);
+      // A carrier key may wait (PANT-2743): the wizard asks next whether it is given later.
+      if (field.required && field.later === undefined) throw new WizardCancelled();
+      write(`${label(field)} is left empty.\n`);
       return undefined;
     },
     confirm: (message) => yesNo(inert(message), true),
@@ -186,13 +235,19 @@ export function createPrompter(streams: PromptStreams = {}): WizardPrompter {
         );
       }
       if (field.kind === 'choice') {
-        const choices = field.choices ?? [];
+        const options = optionsOf(field);
+        // The option under the cursor shows what it is for, its cost, and its technical name last.
         return answered(
           await select<string>({
             ...io,
             message: label(field),
-            options: choices.map((choice) => ({ value: choice, label: inert(choice) })),
-            initialValue: typeof initial === 'string' && choices.includes(initial) ? initial : choices[0],
+            options: options.map((option) => {
+              const more = [detail(option), isTechnical(option) ? `[${option.value}]` : '']
+                .filter((part) => part !== '')
+                .join(' ');
+              return { value: option.value, label: inert(option.label), ...(more === '' ? {} : { hint: inert(more) }) };
+            }),
+            initialValue: options.some((option) => option.value === initial) ? String(initial) : options[0]?.value,
           }),
         );
       }
@@ -206,11 +261,14 @@ export function createPrompter(streams: PromptStreams = {}): WizardPrompter {
       );
     },
     async askSecret(field) {
+      // A carrier key may be left empty (PANT-2743): the wizard asks next whether it is given later.
+      const mayWait = field.later !== undefined;
       const value = answered(
         await password({
           ...io,
-          message: label(field),
-          validate: (typed) => (field.required && (typed ?? '') === '' ? `${field.name} is required.` : undefined),
+          message: mayWait ? `${label(field)} ${inert('(Enter: give it later)')}` : label(field),
+          validate: (typed) =>
+            field.required && !mayWait && (typed ?? '') === '' ? `${field.label} is required.` : undefined,
         }),
       );
       return value === undefined || value === '' ? undefined : Secret.of(value);

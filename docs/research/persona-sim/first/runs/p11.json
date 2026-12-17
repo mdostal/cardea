@@ -1,0 +1,603 @@
+{
+ "id": "p11",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 38,
+ "tokens": 34809,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "unclear_word",
+     "severity": "blocker",
+     "text": "I do not know what terminal commands like 'npm ci' or 'git' mean. I was expecting a simple download button or website setup for my laptop."
+    },
+    {
+     "step": "install",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "There are so many technical codenames mentioned here like Rolodex and Mnemosyne that I do not understand."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Slug: example-homes-realty",
+    "Brand: Example Homes Realty",
+    "Blurb: Book viewings and screen buyer calls fast"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I had no idea what a 'slug' was supposed to be. I just guessed and typed the business name with dashes."
+    },
+    {
+     "step": "identity",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "The page said three answers set it up and to press Enter through the rest, so I wasn't sure if I was doing too much by filling in the optional line."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "It defaulted to basic incoming calls, but I need it to screen callers and book viewings right away. I had to read the descriptions to realize 'full' was the one that books."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.phone",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if I needed to set this up right away or if I should just click skip to get to the viewing booking settings."
+    }
+   ]
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Answer a phone number?: yes"
+   ],
+   "notes": [
+    {
+     "step": "reach",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I almost missed changing Question 2 because it defaulted to 'no, terminal only for now' even though I specifically want phone calls."
+    }
+   ]
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [
+    "Carrier: twilio"
+   ],
+   "notes": [
+    {
+     "step": "carrier",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I do not know what Plivo or Deepgram mean. I just want the option that says it includes speech so it works for phone calls."
+    }
+   ]
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [],
+   "notes": [
+    {
+     "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to set up viewing bookings here, but it is asking about speech settings instead."
+    }
+   ]
+  },
+  {
+   "step": "numbers.twilio.number",
+   "title": "Phone number",
+   "given": [
+    "Number: search_and_buy"
+   ],
+   "notes": [
+    {
+     "step": "numbers.twilio.number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to pause because the text says I have to search for numbers and then type one back to buy it, but there is no list showing yet."
+    }
+   ]
+  },
+  {
+   "step": "channel.phone-twilio.calls",
+   "title": "Phone calls",
+   "given": [
+    "Calls answered at once (default 3); the next caller hears busy: 3"
+   ],
+   "notes": [
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure if I needed to type 3 in the box even though it said default 3, so I just typed 3 to be safe."
+    },
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what Twilio Auth Token means in question 3."
+    }
+   ]
+  },
+  {
+   "step": "phone_number",
+   "title": "Which number",
+   "given": [
+    "Number (empty: choose from a list):"
+   ],
+   "notes": [
+    {
+     "step": "phone_number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if leaving this blank would really let me pick a number on the next screen, so I had to read the paragraph twice."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none): +1 202 555 0144"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what VoIP or porting a line means in this context."
+    },
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The instructions talk about running command lines like 'cardea numbers existing verify' which seems really technical for a web page."
+    }
+   ]
+  },
+  {
+   "step": "public_address",
+   "title": "Public address",
+   "given": [
+    "Public address: cloudflared"
+   ],
+   "notes": [
+    {
+     "step": "public_address",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I have no idea what wss, reverse proxy, or cloudflared mean."
+    },
+    {
+     "step": "public_address",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because it talks about address changing on every start, but I don't have my own URL setup so I just left it on cloudflared."
+    }
+   ]
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.where",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure if I should click Skip for now or Set up now since it mentions models and memory instead of just hosted AI."
+    }
+   ]
+  },
+  {
+   "step": "where.place",
+   "title": "Where Cardea runs",
+   "given": [
+    "Where Cardea runs: this-machine"
+   ],
+   "notes": []
+  },
+  {
+   "step": "where.start_at_boot",
+   "title": "Start at boot",
+   "given": [
+    "Start Cardea at boot?: yes"
+   ],
+   "notes": [
+    {
+     "step": "where.start_at_boot",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure what a 'user service' or 'root' meant here. I just want this to turn on automatically so I don't forget to launch it when my laptop starts."
+    }
+   ]
+  },
+  {
+   "step": "where.service",
+   "title": "How it starts",
+   "given": [
+    "Service: systemd"
+   ],
+   "notes": [
+    {
+     "step": "where.service",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I have no idea what systemd or podman mean. I am just leaving it on systemd so I can keep moving."
+    },
+    {
+     "step": "where.service",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to pause and re-read because this sounds like computer programmer jargon rather than setting up real estate appointments."
+    }
+   ]
+  },
+  {
+   "step": "where.models",
+   "title": "Where the model runs",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.memory",
+   "title": "Choose the memory adapter",
+   "given": [],
+   "notes": [
+    {
+     "step": "adapters.memory",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I have no idea what a memory adapter, stdio, or Mnemosyne is. I just left it on recommended so I can move on."
+    }
+   ]
+  },
+  {
+   "step": "adapters.llm",
+   "title": "Choose the llm adapter",
+   "given": [
+    "Adapter for llm: llm.google"
+   ],
+   "notes": [
+    {
+     "step": "adapters.llm",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure which model to pick because there are so many technical options."
+    },
+    {
+     "step": "adapters.llm",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what an llm adapter is."
+    }
+   ]
+  },
+  {
+   "step": "llm.google.model",
+   "title": "Google model",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.calendar",
+   "title": "Choose the calendar adapter",
+   "given": [
+    "Adapter for calendar: calendar.calendly"
+   ],
+   "notes": [
+    {
+     "step": "adapters.calendar",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to skim through a lot of technical options like CalDAV and ics-feed before finding Calendly."
+    }
+   ]
+  },
+  {
+   "step": "adapters.booking",
+   "title": "Choose the booking adapter",
+   "given": [
+    "Adapter for booking: booking.calendly"
+   ],
+   "notes": [
+    {
+     "step": "adapters.booking",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused why I had to pick Calendly again for booking after just choosing it for calendar on the previous step."
+    }
+   ]
+  },
+  {
+   "step": "adapters.translation",
+   "title": "Choose the translation adapter",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.notes_source",
+   "title": "Choose the notes_source adapter",
+   "given": [
+    "Adapter for notes_source: none"
+   ],
+   "notes": [
+    {
+     "step": "adapters.notes_source",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what a notes_source adapter or Circleback is. I am just leaving it on none so I can move on."
+    }
+   ]
+  },
+  {
+   "step": "adapters.outreach_check",
+   "title": "Choose the outreach_check adapter",
+   "given": [],
+   "notes": [
+    {
+     "step": "adapters.outreach_check",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I have no idea what outreach_check or these campaign tools are for. I just skimmed it and left it on none since it does not sound like booking viewings."
+    }
+   ]
+  },
+  {
+   "step": "invitations",
+   "title": "Which events are invitations",
+   "given": [
+    "Events that are invitations: every_event"
+   ],
+   "notes": [
+    {
+     "step": "invitations",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to read the technical explanation twice because 'attendee' versus 'every_event' sounds complicated. I just selected every event so it doesn't miss any calendar appointments."
+    }
+   ]
+  },
+  {
+   "step": "meeting_opening_line",
+   "title": "Opening line in meetings",
+   "given": [],
+   "notes": [
+    {
+     "step": "meeting_opening_line",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I skipped past all the stuff about EU regulations and Article 50. I do not know or care what those mean for my real estate business."
+    }
+   ]
+  },
+  {
+   "step": "booking.calendly.account",
+   "title": "Calendly booking",
+   "given": [],
+   "notes": [
+    {
+     "step": "booking.calendly.account",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was looking for a box to paste the Calendly token right here on the page, but it tells me to use a terminal command instead."
+    },
+    {
+     "step": "booking.calendly.account",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped the terminal command steps because it says setup can just go on without it right now."
+    }
+   ]
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.character",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure if setting up a character meant setting up how the agent talks to buyers or just extra fluff. I clicked set up now just in case it controls the booking tone."
+    }
+   ]
+  },
+  {
+   "step": "character",
+   "title": "Character",
+   "given": [],
+   "notes": [
+    {
+     "step": "character",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what a character or a Flayr file is in this context. I just want the system to answer calls and book viewings."
+    },
+    {
+     "step": "character",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to set up how the receptionist talks or books viewings, not import external character files."
+    }
+   ]
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "pressed Use the recommended set"
+   ],
+   "notes": [
+    {
+     "step": "choice.stack",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I got confused seeing all these technical terms like embeddings and runtimes. I just want it to book viewings fast, so I am hoping the recommended setup works."
+    }
+   ]
+  },
+  {
+   "step": "screening",
+   "title": "Screening",
+   "given": [
+    "Who should be put through (separate with \";\"): buyers looking for viewings; clients asking about properties"
+   ],
+   "notes": [
+    {
+     "step": "screening",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to read the example twice because I just want buyers who want to book viewings to get through, so I wasn't sure if I needed to use semi-colons or just type it out."
+    },
+    {
+     "step": "screening",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped typing a custom greeting because it said pressing Enter gives the standard one and I want to get through this fast."
+    }
+   ]
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only): +1 202 555 0119"
+   ],
+   "notes": [
+    {
+     "step": "forward_target",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if I should leave it as 'the owner' or type my business name there."
+    }
+   ]
+  },
+  {
+   "step": "answers",
+   "title": "Answering callers' questions",
+   "given": [],
+   "notes": [
+    {
+     "step": "answers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read the paragraph about terminal commands because I do not use a terminal and just want it to answer property questions."
+    },
+    {
+     "step": "answers",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what a slug is in the knowledge import line."
+    }
+   ]
+  },
+  {
+   "step": "recording",
+   "title": "Call recording",
+   "given": [],
+   "notes": [
+    {
+     "step": "recording",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "There is a long wall of text about consent laws and audio storage that I skimmed through quickly to find the setting."
+    }
+   ]
+  },
+  {
+   "step": "meeting_recording",
+   "title": "Meeting recording",
+   "given": [
+    "Record meeting audio?: yes"
+   ],
+   "notes": []
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not understand technical jargon like llm.google, memory.builtin, or cloudflared on this final page."
+    },
+    {
+     "step": "review",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because it shows API keys and account tokens as 'not set', so I'm not totally sure if it will actually work right away."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "final": {
+  "create": true,
+  "expected_order": [
+   "phone",
+   "integrations",
+   "character",
+   "where",
+   "stack"
+  ],
+  "missing": "I expected to see a place to connect Calendly directly or test booking viewings on this summary screen.",
+  "confident": 7
+ }
+}

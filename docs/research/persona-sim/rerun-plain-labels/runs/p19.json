@@ -1,0 +1,516 @@
+{
+ "id": "p19",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 32,
+ "tokens": 30474,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected a web page setup form, but this is asking me to open a terminal and run command lines."
+    },
+    {
+     "step": "install",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped reading the block of code commands since I just want to set up my own receptionist."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Name callers hear: Example Talent Search",
+    "What it is for, in one line: Screen candidate calls and put clients through"
+   ],
+   "notes": []
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The page defaulted to 'Take messages', so I had to stop and switch it to screen my calls since that is what I actually need."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.phone",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure whether to click 'Set up now' or skip it since I just want phone calls handled, but I want to get the real phone part done."
+    }
+   ]
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Answer a phone number?: yes"
+   ],
+   "notes": [
+    {
+     "step": "reach",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected the system to just connect to my existing phone or ask for my provider, but now it's defaulting to 'not now' for phone numbers."
+    },
+    {
+     "step": "reach",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to pause and re-read because I explicitly want candidate calls screened by phone, so leaving 'not now' selected felt wrong."
+    }
+   ]
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [
+    "Carrier: twilio"
+   ],
+   "notes": [
+    {
+     "step": "carrier",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I switched to Twilio because Plivo mentioned needing an extra Deepgram key, and I do not want to set up multiple accounts."
+    }
+   ]
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [
+    "Greet the caller as soon as the call is answered: welcome"
+   ],
+   "notes": [
+    {
+     "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was confused why there was text about Plivo and Deepgram at the top when I picked Twilio in the previous step."
+    }
+   ]
+  },
+  {
+   "step": "numbers.twilio.number",
+   "title": "Phone number",
+   "given": [
+    "Number: search_and_buy"
+   ],
+   "notes": [
+    {
+     "step": "numbers.twilio.number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure if I needed to type an area code to find a local number, but it said optional so I left it blank."
+    }
+   ]
+  },
+  {
+   "step": "channel.phone-twilio.calls",
+   "title": "Phone calls",
+   "given": [
+    "Calls answered at once (default 3); the next caller hears busy: 3"
+   ],
+   "notes": [
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The prompt says default 3 for calls answered at once, but the text box was completely empty. I typed 3 just to be safe so it doesn't mess up."
+    },
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I wasn't sure what Twilio Auth Token verification really meant here, so I just left it on Yes."
+    }
+   ]
+  },
+  {
+   "step": "phone_number",
+   "title": "Which number",
+   "given": [
+    "Number (empty: choose from a list):"
+   ],
+   "notes": []
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none): +1 202 555 0119"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and figure out if international format meant putting a plus sign and country code in front of my mobile number."
+    },
+    {
+     "step": "existing_numbers",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I wasn't sure what VoIP line meant, so I just ignored that detail and put my regular cell phone number."
+    }
+   ]
+  },
+  {
+   "step": "public_address",
+   "title": "Public address",
+   "given": [
+    "How the phone company reaches this machine: cloudflared"
+   ],
+   "notes": []
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "where.place",
+   "title": "Where Cardea runs",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "where.start_at_boot",
+   "title": "Start at boot",
+   "given": [
+    "Start Cardea at boot?: yes"
+   ],
+   "notes": [
+    {
+     "step": "where.start_at_boot",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused why it defaulted to starting by hand. If it is an AI receptionist, it should just turn on when I turn on my laptop."
+    }
+   ]
+  },
+  {
+   "step": "where.service",
+   "title": "How it starts",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "where.models",
+   "title": "Where the model runs",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.memory",
+   "title": "Choose the memory",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.llm",
+   "title": "Choose the conversation model",
+   "given": [
+    "Conversation model: llm.google"
+   ],
+   "notes": [
+    {
+     "step": "adapters.llm",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to skim through the text carefully to find the Google option because 'None' was selected by default."
+    }
+   ]
+  },
+  {
+   "step": "llm.google.model",
+   "title": "Google model",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.calendar",
+   "title": "Choose the calendar",
+   "given": [
+    "Calendar: calendar.google"
+   ],
+   "notes": [
+    {
+     "step": "adapters.calendar",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated when reading the Google Calendar option because it mentions setting up a Google Cloud sign-in client first, which sounds like extra work."
+    }
+   ]
+  },
+  {
+   "step": "adapters.booking",
+   "title": "Choose the booking service",
+   "given": [
+    "Booking service: none"
+   ],
+   "notes": [
+    {
+     "step": "adapters.booking",
+     "kind": "missing",
+     "severity": "slowed",
+     "text": "I was looking for Google Calendar booking here since I chose Google Calendar earlier, but only Cal.com and Calendly are listed."
+    }
+   ]
+  },
+  {
+   "step": "adapters.translation",
+   "title": "Choose the translation",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.notes_source",
+   "title": "Choose the meeting notes service",
+   "given": [
+    "Meeting notes service: none"
+   ],
+   "notes": [
+    {
+     "step": "adapters.notes_source",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to see other common meeting note tools here instead of just Circleback."
+    }
+   ]
+  },
+  {
+   "step": "adapters.outreach_check",
+   "title": "Choose the sales outreach tool",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "calendar.google.client",
+   "title": "Google Calendar",
+   "given": [
+    "Client id (ends with .apps.googleusercontent.com): [number removed]-example.apps.googleusercontent.com"
+   ],
+   "notes": [
+    {
+     "step": "calendar.google.client",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "This step requires opening a developer console and performing multiple multi-step instructions that take several minutes, which was very frustrating to read."
+    },
+    {
+     "step": "calendar.google.client",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not understand what 'calendar.ics-feed' means or why it was mentioned as an alternative without showing where to use it."
+    },
+    {
+     "step": "calendar.google.client",
+     "kind": "expected_else",
+     "severity": "blocker",
+     "text": "I expected a simple button to log into my Google account directly like other normal apps instead of creating developer tools."
+    }
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "title": "Google Calendar",
+   "given": [
+    "Client id (ends with .apps.googleusercontent.com): [number removed]-abcd1234efgh5678.apps.googleusercontent.com"
+   ],
+   "notes": [
+    {
+     "step": "calendar.google.client",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "The red error message is confusing because the field already had example text ending with .apps.googleusercontent.com. I had to fake a proper-looking ID string to fix it."
+    },
+    {
+     "step": "calendar.google.client",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what a secret iCal address or calendar.ics-feed means or if I should be using that instead of this long setup."
+    },
+    {
+     "step": "calendar.google.client",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to just sign into my Google account with a button instead of setting up developer projects and terminal client secrets."
+    }
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "title": "Google Calendar",
+   "given": [
+    "Client id (ends with .apps.googleusercontent.com): [number removed]-abcd1234efgh5678.apps.googleusercontent.com"
+   ],
+   "notes": [
+    {
+     "step": "calendar.google.client",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not understand why the error message keeps showing up when there is already a full client id typed into the text box."
+    },
+    {
+     "step": "calendar.google.client",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "These instructions asking me to open developer consoles and run commands in a terminal are way too complicated and take way more than five minutes."
+    }
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "title": "Google Calendar",
+   "given": [
+    "Client id (ends with .apps.googleusercontent.com): [number removed]-abcd1234efgh5678.apps.googleusercontent.com"
+   ],
+   "notes": [
+    {
+     "step": "calendar.google.client",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what an iCal address or calendar.ics-feed means, so I am hoping I am following the right set of instructions."
+    },
+    {
+     "step": "calendar.google.client",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "The box says client secrets need to be typed in a terminal and tells me to run a command later, which makes me unsure if I can finish setup right now."
+    }
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "title": "Google Calendar",
+   "given": [
+    "Client id (ends with .apps.googleusercontent.com): [number removed]-abcd1234efgh5678.apps.googleusercontent.com"
+   ],
+   "notes": [
+    {
+     "step": "calendar.google.client",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "I do not understand why it keeps rejecting the client ID text when I try to put something in. I am just putting numbers in front to make it look right."
+    },
+    {
+     "step": "calendar.google.client",
+     "kind": "missing",
+     "severity": "slowed",
+     "text": "I was looking for a simple Google sign-in button instead of having to create developer apps and copy secrets in a terminal."
+    }
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "title": "Google Calendar",
+   "given": [
+    "Client id (ends with .apps.googleusercontent.com): [number removed]-abcd1234efgh5678.apps.googleusercontent.com"
+   ],
+   "notes": [
+    {
+     "step": "calendar.google.client",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "I am totally stuck on this Google developer stuff and just typed numbers at the start of the client id hoping it lets me pass."
+    },
+    {
+     "step": "calendar.google.client",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to just sign in with Google directly instead of creating a developer project and copying secrets."
+    }
+   ]
+  }
+ ],
+ "refused": [
+  {
+   "step": "calendar.google.client",
+   "try": 2,
+   "problems": [
+    "clientId must be a client id that ends with .apps.googleusercontent.com."
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "try": 3,
+   "problems": [
+    "clientId must be a client id that ends with .apps.googleusercontent.com."
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "try": 1,
+   "problems": [
+    "clientId must be a client id that ends with .apps.googleusercontent.com."
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "try": 2,
+   "problems": [
+    "clientId must be a client id that ends with .apps.googleusercontent.com."
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "try": 3,
+   "problems": [
+    "clientId must be a client id that ends with .apps.googleusercontent.com."
+   ]
+  }
+ ],
+ "stuck": [
+  {
+   "step": "calendar.google.client",
+   "problems": [
+    "clientId must be a client id that ends with .apps.googleusercontent.com."
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "problems": [
+    "clientId must be a client id that ends with .apps.googleusercontent.com."
+   ]
+  }
+ ],
+ "ended": "could not get past calendar.google.client"
+}

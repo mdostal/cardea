@@ -286,14 +286,16 @@ export function Settings() {
     <section aria-labelledby="screen-title" className="settings-screen">
       <h1 id="screen-title">Settings</h1>
       {slug ? <p className="small muted">Receptionist {slug}</p> : null}
-      {slug ? <ReceptionistSettings key={slug} slug={slug} /> : <EmptyState title="No receptionist selected" />}
-      <p className="small muted">
-        <Lock /> = {PROTECTED_NOTE} (see <Link href={APPROVALS_PATH}>pending approvals</Link>).
-      </p>
+      {/* Above the settings list, which runs to dozens of rows: at the end of it, the way into the
+          wizard sat about ten thousand pixels down (PANT-2703, Ariadne's map). */}
       <nav className="actions" aria-label="More settings">
         <Link href={SETUP_PATH}>Set up another receptionist</Link>
         <Link href={DEVICES_PATH}>Devices</Link>
       </nav>
+      {slug ? <ReceptionistSettings key={slug} slug={slug} /> : <EmptyState title="No receptionist selected" />}
+      <p className="small muted">
+        <Lock /> = {PROTECTED_NOTE} (see <Link href={APPROVALS_PATH}>pending approvals</Link>).
+      </p>
     </section>
   );
 }

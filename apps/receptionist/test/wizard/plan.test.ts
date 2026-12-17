@@ -10,7 +10,7 @@ import {
   type TypePreset,
 } from '../../src/wizard/plan.js';
 import { presetOf, TYPE_PRESETS } from '../../src/wizard/steps/core.js';
-import { IDENTITY, testRegistry } from './support.js';
+import { IDENTITY, testRegistry, WHERE_DEFAULTS } from './support.js';
 
 const ids = (steps: readonly PlanStep[]) => steps.map((step) => step.id);
 const preset = (id: string): TypePreset => presetOf({ type: id });
@@ -38,10 +38,14 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'reach',
       'adapters.numbers',
       'choice.where',
+      'where.place',
+      'where.start_at_boot',
+      'where.models',
       'adapters.memory',
       'choice.integrations',
       'choice.character',
       'character',
+      'choice.stack',
       'storage_destination',
       'screening',
       'forward_target',
@@ -51,7 +55,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'verify',
     ]);
     expect(first.next?.id).toBe('identity');
-    expect(first.next?.fields.map((f) => f.name)).toEqual(['slug', 'brand', 'blurb']);
+    expect(first.next?.fields.map((f) => f.name)).toEqual(['brand', 'slug', 'blurb']);
 
     const full = buildWizardPlan(registry, incoming, { ...CHOSEN, 'numbers.alpha.plan': 'local' });
     expect(ids(full.steps)).toEqual([
@@ -63,11 +67,15 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'numbers.alpha.account',
       'numbers.alpha.region',
       'choice.where',
+      'where.place',
+      'where.start_at_boot',
+      'where.models',
       'adapters.memory',
       'memory.builtin.info',
       'choice.integrations',
       'choice.character',
       'character',
+      'choice.stack',
       'storage_destination',
       'screening',
       'forward_target',
@@ -98,14 +106,23 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     const region = { ...account, 'numbers.alpha.region': 'ny' };
     expect(walk(region)).toBe('choice.where');
     const where = { ...region, 'where.skip': false };
-    expect(walk(where)).toBe('adapters.memory');
-    const memory = { ...where, 'adapters.memory': 'memory.builtin' };
+    expect(walk(where)).toBe('where.place');
+    const place = { ...where, 'where.place': 'this-machine' };
+    expect(walk(place)).toBe('where.start_at_boot');
+    const boot = { ...place, 'where.start_at_boot': false };
+    expect(walk(boot)).toBe('where.models');
+    const models = { ...boot, 'where.models': 'hosted' };
+    expect(walk(models)).toBe('adapters.memory');
+    const memory = { ...models, 'adapters.memory': 'memory.builtin' };
     expect(walk(memory)).toBe('choice.integrations');
     const integrations = { ...memory, 'integrations.skip': false };
     expect(walk(integrations)).toBe('choice.character');
     const character = { ...integrations, 'character.skip': false, 'character.mode': 'none' };
-    expect(walk(character)).toBe('storage_destination');
-    const storage = { ...character, 'storage.adapter': 'storage.local' };
+    expect(walk(character)).toBe('choice.stack');
+    // How it is built: Enter takes the recommended set, and the storage it recommends is filled in silently.
+    const stack = { ...character, 'stack.recommended': true };
+    expect(walk(stack)).toBe('storage_destination');
+    const storage = { ...stack, 'storage.adapter': 'storage.local' };
     expect(walk(storage)).toBe('screening');
     const screened = { ...storage, 'screening.fit_criteria': '', 'screening.greeting': '' };
     expect(walk(screened)).toBe('forward_target');
@@ -204,6 +221,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       type: 'internal-call-centre',
       'phone.skip': true,
       'where.skip': false,
+      ...WHERE_DEFAULTS,
       'storage.adapter': 'storage.local',
     });
     const memory = field(centre.steps, 'adapters.memory');

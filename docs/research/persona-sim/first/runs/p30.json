@@ -1,0 +1,97 @@
+{
+ "id": "p30",
+ "front_end": "answers-file",
+ "model": "gemini-3.5-flash",
+ "calls": 4,
+ "tokens": 7178,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I was confused by all the internal project names like Rolodex, Mnemosyne, and Consus. I skipped over that paragraph since standalone Cardea provides those things itself anyway."
+    }
+   ]
+  },
+  {
+   "step": "answers-file.1",
+   "title": "Answers file, attempt 1",
+   "given": [
+    "refused"
+   ],
+   "notes": [
+    {
+     "step": "answers-file.1",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to read carefully to see how to specify a hosted model instead of the default local llama setup, since I needed OpenAI for my client."
+    },
+    {
+     "step": "answers-file.1",
+     "kind": "missing",
+     "severity": "minor",
+     "text": "I didn't see an explicit place in this example file to configure the .ics calendar feed for appointment requests."
+    }
+   ]
+  },
+  {
+   "step": "answers-file.2",
+   "title": "Answers file, attempt 2",
+   "given": [
+    "accepted"
+   ],
+   "notes": [
+    {
+     "step": "answers-file.2",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to adjust the model name to gpt-5.4-mini since my previous guess was not in the allowed list printed by the error."
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected the final review screen to list the specific settings I configured, like the dental practice name and calendar link, rather than just showing unavailable features."
+    }
+   ]
+  }
+ ],
+ "refused": [
+  {
+   "step": "answers-file",
+   "try": 1,
+   "problems": [
+    "Setup stopped at llm.openai.model: llm.openai.model must be one of: gpt-5.4-mini, gpt-6-luna, gpt-5.4-nano, gpt-5.5, other. For any other, answer \"other\" and set llm.openai.model_other to its name. Nothing was created."
+   ]
+  }
+ ],
+ "stuck": [],
+ "final": {
+  "create": true,
+  "expected_order": [
+   "phone",
+   "where",
+   "integrations",
+   "character",
+   "stack"
+  ],
+  "missing": "I expected to see a summary of the calendar feed URL and the practice phone number details before clicking confirm.",
+  "confident": 7
+ }
+}

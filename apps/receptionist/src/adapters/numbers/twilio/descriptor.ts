@@ -55,10 +55,8 @@ export const NUMBER_STEP: WizardStep = {
   id: 'number',
   title: 'Phone number',
   help: [
-    'search_and_buy: search numbers in a country (and area code), then buy one by typing it back; it is charged monthly.',
-    'use_existing: pick a number this account already owns.',
-    'skip: continue without a phone number; the console and browser voice still work.',
-    'Prices are shown when the carrier reports them; otherwise the price is shown by the carrier at purchase.',
+    'To buy one, Cardea searches in the country (and area code) you give and buys the number only after you type it back.',
+    'Prices are shown when the phone company reports them; otherwise it shows the price at purchase.',
   ].join('\n'),
   fields: [
     { name: 'number_choice', label: 'Number', kind: 'choice', required: true, choices: NUMBER_CHOICES },

@@ -1,0 +1,634 @@
+{
+ "id": "p05",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 43,
+ "tokens": 41258,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "The setup instructions mention needing a 'model key', which sounds like an API key for a cloud service. I need to be certain this will run strictly local without sending client data outside."
+    },
+    {
+     "step": "install",
+     "kind": "missing",
+     "severity": "blocker",
+     "text": "I am looking for clear instructions on how to install and configure this for a local server in our office, but this screen assumes I know how to run command-line terminal scripts."
+    },
+    {
+     "step": "install",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "The text references several third-party names like Pantheon, Rolodex, and Mnemosyne. It is confusing whether these are external cloud services that process data."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Slug: example-counsel",
+    "Brand: Example Counsel",
+    "Blurb: Screens new client enquiries for conflicts before calling back"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was not sure what 'slug' meant in this context until I read the explanation about commands and paths."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped to read all three option descriptions carefully to make sure no caller data would be processed unexpectedly. The description for full responding mentions screening callers, which fits screening for conflicts, so I selected it over basic."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.phone",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused when I saw 'public address' because I need to be completely sure no client data or audio leaves our local server."
+    }
+   ]
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Answer a phone number?: yes"
+   ],
+   "notes": [
+    {
+     "step": "reach",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to check Question 2 carefully because I want Cardea to answer phone calls, but the default selection was set to no."
+    }
+   ]
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [
+    "Carrier: twilio"
+   ],
+   "notes": [
+    {
+     "step": "carrier",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused to read the warning about audio streaming. Plivo mentioning Deepgram made me worry data was being sent outside our office, so I selected Twilio instead."
+    }
+   ]
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [
+    "Greet the caller as soon as the call is answered: welcome",
+    "Let the caller talk over a reply: yes"
+   ],
+   "notes": [
+    {
+     "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped to read the note about speech processing. It mentions Twilio handling speech directly or Plivo using Deepgram, but it does not specify whether Twilio sends voice data to a third-party cloud service."
+    }
+   ]
+  },
+  {
+   "step": "numbers.twilio.number",
+   "title": "Phone number",
+   "given": [
+    "Number: skip"
+   ],
+   "notes": [
+    {
+     "step": "numbers.twilio.number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because buying a number here implies ongoing charges and connecting to an outside carrier service, which I am cautious about."
+    },
+    {
+     "step": "numbers.twilio.number",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to just enter our existing firm phone number directly rather than selecting options to buy or use a carrier account number."
+    }
+   ]
+  },
+  {
+   "step": "channel.phone-twilio.calls",
+   "title": "Phone calls",
+   "given": [
+    "Calls answered at once (default 3); the next caller hears busy: 1"
+   ],
+   "notes": [
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused at the carrier converting speech to text description to ensure no sensitive client voice data was stored externally long-term."
+    },
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I changed the simultaneous calls limit from 3 to 1 so callers do not queue up or get screened while we are already on a confidential intake call."
+    }
+   ]
+  },
+  {
+   "step": "public_address",
+   "title": "Public address",
+   "given": [
+    "Public address: own_url",
+    "Your https address (own_url only): https://example.com"
+   ],
+   "notes": [
+    {
+     "step": "public_address",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The cloudflared option uses a third-party Cloudflare quick tunnel, which makes me uneasy about external data routing."
+    },
+    {
+     "step": "public_address",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected clearer guidance on how to keep all web traffic strictly internal or on our own server without external dependencies."
+    }
+   ]
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.where",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and evaluate if skipping meant agreeing to an online AI model by default. Since my firm requires local-only processing for confidentiality, I pressed Set up now to ensure I configure a local model."
+    }
+   ]
+  },
+  {
+   "step": "where.place",
+   "title": "Where Cardea runs",
+   "given": [
+    "Where Cardea runs: this-machine"
+   ],
+   "notes": [
+    {
+     "step": "where.place",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read carefully to make sure 'this-machine' meant the office server I am currently sitting at, rather than sending data to an outside host."
+    }
+   ]
+  },
+  {
+   "step": "where.start_at_boot",
+   "title": "Start at boot",
+   "given": [
+    "Start Cardea at boot?: yes"
+   ],
+   "notes": []
+  },
+  {
+   "step": "where.service",
+   "title": "How it starts",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "where.models",
+   "title": "Where the model runs",
+   "given": [
+    "Model: local"
+   ],
+   "notes": [
+    {
+     "step": "where.models",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The default selection was set to 'hosted', which would send client data to an outside model provider like Gemini. I had to stop and carefully switch it to 'local' to ensure client confidentiality."
+    }
+   ]
+  },
+  {
+   "step": "adapters.memory",
+   "title": "Choose the memory adapter",
+   "given": [
+    "Adapter for memory: memory.builtin"
+   ],
+   "notes": [
+    {
+     "step": "adapters.memory",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I had to pause at 'MCP' and 'Mnemosyne' because these technical server terms are completely unfamiliar to me."
+    },
+    {
+     "step": "adapters.memory",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I carefully read each option to ensure no client memory or contact logs would be sent off-site or outside Cardea."
+    }
+   ]
+  },
+  {
+   "step": "adapters.llm",
+   "title": "Choose the llm adapter",
+   "given": [
+    "Adapter for llm: llm.openai-compatible"
+   ],
+   "notes": [
+    {
+     "step": "adapters.llm",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to check the options carefully because the default recommended option was Google, which would send client data off-site. I selected OpenAI-compatible to ensure our local server is used."
+    }
+   ]
+  },
+  {
+   "step": "llm.openai-compatible.base_url",
+   "title": "Endpoint address",
+   "given": [
+    "Endpoint address: http://localhost:11434/v1"
+   ],
+   "notes": []
+  },
+  {
+   "step": "llm.openai-compatible.model",
+   "title": "OpenAI-compatible endpoint model",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.calendar",
+   "title": "Choose the calendar adapter",
+   "given": [
+    "Adapter for calendar: calendar.caldav"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.booking",
+   "title": "Choose the booking adapter",
+   "given": [],
+   "notes": [
+    {
+     "step": "adapters.booking",
+     "kind": "missing",
+     "severity": "slowed",
+     "text": "I was looking for a specific CalDAV booking adapter to match the self-hosted CalDAV calendar selected in the previous step, but only Cal.com and Calendly are listed."
+    }
+   ]
+  },
+  {
+   "step": "adapters.translation",
+   "title": "Choose the translation adapter",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.notes_source",
+   "title": "Choose the notes_source adapter",
+   "given": [],
+   "notes": [
+    {
+     "step": "adapters.notes_source",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I read the description for Circleback carefully because it mentions recordings. I do not want any call recording or third-party service handling notes, so keeping none is the right choice."
+    }
+   ]
+  },
+  {
+   "step": "adapters.outreach_check",
+   "title": "Choose the outreach_check adapter",
+   "given": [],
+   "notes": [
+    {
+     "step": "adapters.outreach_check",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I had to read this carefully to understand what 'outreach_check' meant in this context. It appears to refer to cold sales campaign tools, which our law practice does not use."
+    }
+   ]
+  },
+  {
+   "step": "calendar.caldav.account",
+   "title": "CalDAV account",
+   "given": [
+    "Server address ([link removed]): https://calendar.example.com/dav"
+   ],
+   "notes": [
+    {
+     "step": "calendar.caldav.account",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read the terminal boxes carefully to make sure I wasn't skipping mandatory fields, but it says credentials can be added later via the terminal for security."
+    }
+   ]
+  },
+  {
+   "step": "invitations",
+   "title": "Which events are invitations",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "invite_address",
+   "title": "The address people invite",
+   "given": [
+    "Address invitations are sent to (for example desk@example.com): desk@example.com"
+   ],
+   "notes": []
+  },
+  {
+   "step": "meeting_opening_line",
+   "title": "Opening line in meetings",
+   "given": [
+    "Opening line: Hello, this is {name}, an AI assistant calling on behalf of Example Counsel."
+   ],
+   "notes": [
+    {
+     "step": "meeting_opening_line",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused to make sure the opening line explicitly identifies Cardea as an AI assistant to maintain transparency and comply with legal standard warnings."
+    }
+   ]
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": [
+    {
+     "step": "choice.character",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I paused to consider if giving the AI a character might compromise our professional tone with prospective clients."
+    },
+    {
+     "step": "choice.character",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I chose to skip this optional persona setup so the AI remains neutral and straightforward."
+    }
+   ]
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "pressed Choose each piece"
+   ],
+   "notes": [
+    {
+     "step": "choice.stack",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop when I saw 'carrier_speech' as the recommended voice runtime because it says the carrier does the speech, which sounds like sending audio externally."
+    },
+    {
+     "step": "choice.stack",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected all voice processing defaults to be completely local to match our strict confidentiality requirement, so I need to choose each piece manually."
+    }
+   ]
+  },
+  {
+   "step": "adapters.tts",
+   "title": "Choose the tts adapter",
+   "given": [
+    "Adapter for tts: none"
+   ],
+   "notes": [
+    {
+     "step": "adapters.tts",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to see a local text-to-speech option listed here. Both choices listed send data to third-party companies."
+    }
+   ]
+  },
+  {
+   "step": "adapters.embeddings",
+   "title": "Choose the embeddings adapter",
+   "given": [
+    "Adapter for embeddings: embeddings.openai-compatible"
+   ],
+   "notes": [
+    {
+     "step": "adapters.embeddings",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to check carefully to make sure neither of the cloud options were chosen. The OpenAI-compatible option mentions local Ollama on your own server, which fits our strict confidentiality requirement."
+    }
+   ]
+  },
+  {
+   "step": "embeddings.openai-compatible.base_url",
+   "title": "Endpoint address",
+   "given": [
+    "Endpoint address: http://localhost:11434/v1"
+   ],
+   "notes": [
+    {
+     "step": "embeddings.openai-compatible.base_url",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused to make sure 'localhost' meant the data stays strictly inside our office cupboard server. The prompt example confirms it is for a local Ollama server, so no client data leaves the building."
+    }
+   ]
+  },
+  {
+   "step": "embeddings.openai-compatible.model",
+   "title": "OpenAI-compatible endpoint embeddings model",
+   "given": [],
+   "notes": [
+    {
+     "step": "embeddings.openai-compatible.model",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped to carefully check the note confirming that data stays on this machine when using local Ollama, given our strict client confidentiality requirements."
+    }
+   ]
+  },
+  {
+   "step": "embeddings.openai-compatible.reuse",
+   "title": "OpenAI-compatible endpoint API key for embeddings",
+   "given": [],
+   "notes": [
+    {
+     "step": "embeddings.openai-compatible.reuse",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused to make sure leaving this as No wouldn't secretly default to using an external OpenAI service. Since I'm using a local localhost endpoint, I don't have a key to reuse."
+    }
+   ]
+  },
+  {
+   "step": "storage_destination",
+   "title": "Where your data is kept",
+   "given": [],
+   "notes": [
+    {
+     "step": "storage_destination",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused to carefully check the reading about recordings and data storage to ensure no backups or files leave this machine."
+    }
+   ]
+  },
+  {
+   "step": "screening",
+   "title": "Screening",
+   "given": [
+    "Who should be put through (separate with \";\"): a caller asking about legal representation; a prospective client seeking a cons…"
+   ],
+   "notes": [
+    {
+     "step": "screening",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused to make sure I did not write anything here that would allow arbitrary callers through without screening them first."
+    }
+   ]
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only): +12025550199"
+   ],
+   "notes": [
+    {
+     "step": "forward_target",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I read the privacy note carefully to ensure this forward number wouldn't be exposed to third-party services or callers before entering it."
+    }
+   ]
+  },
+  {
+   "step": "answers",
+   "title": "Answering callers' questions",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "recording",
+   "title": "Call recording",
+   "given": [
+    "Record call audio?: no"
+   ],
+   "notes": [
+    {
+     "step": "recording",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped to carefully read the consent and carrier retention rules to ensure client confidentiality wouldn't be compromised."
+    }
+   ]
+  },
+  {
+   "step": "meeting_recording",
+   "title": "Meeting recording",
+   "given": [
+    "Record meeting audio?: no"
+   ],
+   "notes": [
+    {
+     "step": "meeting_recording",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped to read the recording and consent warning carefully because of client confidentiality rules. I immediately switched the option to 'do not record' to ensure no meeting audio is captured."
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "would not create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "I cannot create this receptionist yet because key credentials for Twilio and CalDAV show as 'not set'. I hesitated to proceed because without authentication, the assistant will fail to take calls or access the calendar."
+    },
+    {
+     "step": "review",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to set up the character step fully earlier, but the top line says 'Skipped Character', which makes me concerned that essential persona or conflict screening instructions were omitted."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "final": {
+  "create": false,
+  "expected_order": [
+   "phone",
+   "where",
+   "integrations",
+   "character",
+   "stack"
+  ],
+  "missing": "The review summary indicates Twilio account credentials and CalDAV login details are 'not set'. I expected a clear prompt or input field to enter our calendar password and phone credentials so the system can actually connect and function.",
+  "confident": 4
+ }
+}

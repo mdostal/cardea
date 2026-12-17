@@ -1,0 +1,507 @@
+{
+ "id": "p16",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 35,
+ "tokens": 31836,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "The long paragraph about Pantheon siblings like Rolodex, Mnemosyne, and Consus was very confusing to listen to through my screen reader."
+    },
+    {
+     "step": "install",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected simple step-by-step terminal commands rather than code snippets mixed with project history."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Slug: example-access",
+    "Brand: Example Access Consulting",
+    "Blurb: Accessibility consulting call screening"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I had to listen to the explanation twice to understand what a 'slug' meant in this context."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to listen to all three descriptions carefully to make sure 'full' was the option that lets the AI screen callers before transferring them to me."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Answer a phone number?: yes"
+   ],
+   "notes": [
+    {
+     "step": "reach",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to listen carefully through all the long explanation paragraphs before getting to the questions about phone settings."
+    },
+    {
+     "step": "reach",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected phone answering to be turned on by default since I chose to set up a phone provider on the previous step."
+    }
+   ]
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [],
+   "notes": [
+    {
+     "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "The intro text talked about speech handling, Plivo, Deepgram, and transcription keys, which had nothing to do with the two greeting options below it."
+    }
+   ]
+  },
+  {
+   "step": "numbers.plivo.number",
+   "title": "Phone number",
+   "given": [
+    "Number: search_and_buy"
+   ],
+   "notes": [
+    {
+     "step": "numbers.plivo.number",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "The phrase 'search_and_buy' sounded like a code variable rather than plain English when my screen reader read the option list."
+    }
+   ]
+  },
+  {
+   "step": "channel.phone-plivo.calls",
+   "title": "Plivo calls",
+   "given": [
+    "Use the number account’s Plivo Auth Token to verify calls: yes"
+   ],
+   "notes": [
+    {
+     "step": "channel.phone-plivo.calls",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I had to listen to the explanation of 'slug' and routing pairs several times to figure out if it applied to me, but since I want a dedicated line I am leaving those text fields blank."
+    },
+    {
+     "step": "channel.phone-plivo.calls",
+     "kind": "misread",
+     "severity": "minor",
+     "text": "The page says to create a key at Deepgram, but then the box below says secrets are typed in the terminal later. Hearing both instructions confused me about whether I needed to stop right now."
+    }
+   ]
+  },
+  {
+   "step": "phone_number",
+   "title": "Which number",
+   "given": [
+    "Number (empty: choose from a list):"
+   ],
+   "notes": [
+    {
+     "step": "phone_number",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "The explanation mentioned phone.buy and set to first_match in a script, which was confusing technical jargon I did not need."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none): [number removed]"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The long paragraph about terminal commands like cardea numbers existing verify and flags like --how port was very tedious to listen to through a screen reader. I just want to enter my existing business line number."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none): +12025550144"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "The box previously filled in [number removed] caused a red validation error because it was not in full international format."
+    },
+    {
+     "step": "existing_numbers",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I was confused by technical setup commands like --from and --how port mentioned in the help text."
+    }
+   ]
+  },
+  {
+   "step": "public_address",
+   "title": "Public address",
+   "given": [],
+   "notes": [
+    {
+     "step": "public_address",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I had to listen to the explanation twice because terms like 'wss', 'quick tunnel', and 're-binds' were confusing."
+    }
+   ]
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "where.place",
+   "title": "Where Cardea runs",
+   "given": [],
+   "notes": [
+    {
+     "step": "where.place",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The long paragraph explaining 'own-server' took a while to listen through completely with my screen reader."
+    }
+   ]
+  },
+  {
+   "step": "where.start_at_boot",
+   "title": "Start at boot",
+   "given": [
+    "Start Cardea at boot?: yes"
+   ],
+   "notes": []
+  },
+  {
+   "step": "where.service",
+   "title": "How it starts",
+   "given": [],
+   "notes": [
+    {
+     "step": "where.service",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "My screen reader read out podman and systemd without explaining what either mean for my daily use. I had to listen to the whole description line to figure out which one was default."
+    }
+   ]
+  },
+  {
+   "step": "where.models",
+   "title": "Where the model runs",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.memory",
+   "title": "Choose the memory adapter",
+   "given": [
+    "Adapter for memory: memory.builtin"
+   ],
+   "notes": [
+    {
+     "step": "adapters.memory",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I had to listen through terms like stdio, mcp, and mnemosyne without knowing what they meant. I just stayed with the recommended option."
+    }
+   ]
+  },
+  {
+   "step": "adapters.llm",
+   "title": "Choose the llm adapter",
+   "given": [
+    "Adapter for llm: llm.google"
+   ],
+   "notes": [
+    {
+     "step": "adapters.llm",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The technical adapter names like llm.google and llm.openai were read aloud by my screen reader alongside the plain English provider names, making the options sound repetitive."
+    }
+   ]
+  },
+  {
+   "step": "llm.google.model",
+   "title": "Google model",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.integrations",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to see Outlook listed right on this screen instead of just a general set up button."
+    }
+   ]
+  },
+  {
+   "step": "adapters.calendar",
+   "title": "Choose the calendar adapter",
+   "given": [
+    "Adapter for calendar: none"
+   ],
+   "notes": [
+    {
+     "step": "adapters.calendar",
+     "kind": "missing",
+     "severity": "slowed",
+     "text": "I looked for an Outlook or Microsoft 365 calendar option in the list, but it is not listed."
+    },
+    {
+     "step": "adapters.calendar",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "Since my calendar is Outlook and none of the choices match it, I am leaving this set to none."
+    }
+   ]
+  },
+  {
+   "step": "adapters.booking",
+   "title": "Choose the booking adapter",
+   "given": [
+    "Adapter for booking: none"
+   ],
+   "notes": [
+    {
+     "step": "adapters.booking",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to see Outlook listed as a booking option since that is the calendar system I use. Since only Cal.com and Calendly were described, I left it set to none."
+    }
+   ]
+  },
+  {
+   "step": "adapters.translation",
+   "title": "Choose the translation adapter",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.notes_source",
+   "title": "Choose the notes_source adapter",
+   "given": [],
+   "notes": [
+    {
+     "step": "adapters.notes_source",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "The abbreviation or term notes_source adapter is not explained, so I am not sure if my caller notes or transcriptions need this."
+    }
+   ]
+  },
+  {
+   "step": "adapters.outreach_check",
+   "title": "Choose the outreach_check adapter",
+   "given": [],
+   "notes": [
+    {
+     "step": "adapters.outreach_check",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "The phrase outreach_check adapter sounds like sales email outreach terms. I do not do cold outreach campaigns for my consultancy, so the option none makes sense to keep."
+    }
+   ]
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "character",
+   "title": "Character",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "pressed Use the recommended set"
+   ],
+   "notes": [
+    {
+     "step": "choice.stack",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "The technical codes like voice_runtime.carrier_speech and memory.builtin sounded very cluttered and technical when my screen reader read them out."
+    }
+   ]
+  },
+  {
+   "step": "screening",
+   "title": "Screening",
+   "given": [
+    "Who should be put through (separate with \";\"): a client with an active project; someone asking for a quote"
+   ],
+   "notes": [
+    {
+     "step": "screening",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The instructions mention pressing Enter for a standard greeting, but it was read out right after the fit criteria instructions, which was slightly confusing."
+    }
+   ]
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only): +12025550119"
+   ],
+   "notes": [
+    {
+     "step": "forward_target",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to listen carefully to the example format +15555550123 to make sure I typed the international code without spaces or dashes."
+    }
+   ]
+  },
+  {
+   "step": "answers",
+   "title": "Answering callers' questions",
+   "given": [],
+   "notes": [
+    {
+     "step": "answers",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I had to listen through terminal commands like cardea knowledge import slug file, which are confusing to hear read out by my screen reader."
+    }
+   ]
+  },
+  {
+   "step": "recording",
+   "title": "Call recording",
+   "given": [
+    "Record call audio?: yes"
+   ],
+   "notes": [
+    {
+     "step": "recording",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "My screen reader read out several dense paragraphs of recording consent, retention rules, and protected change warnings before reaching the question."
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "would not create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "expected_else",
+     "severity": "blocker",
+     "text": "The summary lists adapters.calendar as none, even though I need it connected to my Outlook calendar."
+    },
+    {
+     "step": "review",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "Hearing all the technical configuration lines read out in sequence made it hard to tell if key setup steps like API credentials were missing."
+    }
+   ]
+  }
+ ],
+ "refused": [
+  {
+   "step": "existing_numbers",
+   "try": 2,
+   "problems": [
+    "phone.existing: one entry is not a phone number in international form, like +15555550100."
+   ]
+  }
+ ],
+ "stuck": [],
+ "final": {
+  "create": false,
+  "expected_order": [
+   "phone",
+   "where",
+   "integrations",
+   "character",
+   "stack"
+  ],
+  "missing": "I expected to connect my Outlook calendar so the receptionist knows my schedule, but the summary shows adapters.calendar: none. Also, my Plivo auth keys and Google API key say 'not set', so calls won't actually work yet.",
+  "confident": 3
+ }
+}

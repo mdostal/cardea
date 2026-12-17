@@ -7,7 +7,8 @@ import { CHARACTER_CAPABILITY } from '../../contracts/character.js';
 import { blurbField, brandField, slugField } from '../../operations/ops/fields.js';
 import { DEFAULT_TYPE as SETTINGS_DEFAULT_TYPE, TYPE_PRESETS as SETTINGS_PRESETS } from '../../settings/presets.js';
 import { TYPE_IDS } from '../../settings/schema.js';
-import type { CapabilityAsk, CoreWizardStep, PlanStep, TypePreset } from '../plan.js';
+import type { CapabilityAsk, CoreWizardStep, PlanStep, StackRow, TypePreset } from '../plan.js';
+import { suggestShortName } from '../short-name.js';
 
 export const IDENTITY_STEP_ID = 'identity';
 export const TYPE_STEP_ID = 'type';
@@ -16,6 +17,24 @@ export const APPLY_STEP_ID = 'apply';
 export const VERIFY_STEP_ID = 'verify';
 
 export const SLUG_KEY = 'slug';
+
+/**
+ * What an answers document holds for a carrier key the person chose to give after setup (PANT-2743).
+ * It is not a value: nothing is stored for the key, and the receptionist answers no phone calls until
+ * the key is typed with `cardea settings wizard <slug> <capability>`. Only a field with `later` takes it.
+ */
+export const SECRET_LATER = '[later]';
+
+/** True when the answers leave a carrier key for later: the phone path then waits for it. */
+export function keysLeftForLater(answers: Answers, prefix = ''): boolean {
+  return Object.entries(answers).some(([key, value]) => value === SECRET_LATER && key.startsWith(prefix));
+}
+
+/** The command that gives a key left for later, at a terminal. */
+export function laterCommand(slug: unknown, capability: string): string {
+  const named = typeof slug === 'string' && slug !== '' ? slug : '<slug>';
+  return `cardea settings wizard ${named} ${capability}`;
+}
 export const BRAND_KEY = 'brand';
 export const BLURB_KEY = 'blurb';
 export const TYPE_KEY = 'type';
@@ -38,7 +57,7 @@ export const SETUP_CHOICES = [
     id: 'phone',
     title: 'Phone provider',
     capability: NUMBERS_CAPABILITY,
-    help: 'Set up calls, browser voice and a public address.',
+    help: 'Set up phone calls, or voice in a browser to try it out first.',
   },
   {
     id: 'where',
@@ -56,7 +75,9 @@ export const SETUP_CHOICES = [
     id: CHARACTER_CAPABILITY,
     title: 'Character',
     capability: CHARACTER_CAPABILITY,
-    help: 'Give the receptionist a character or leave it without one.',
+    // What a character is and that it is optional (PANT-2702, f07: thirteen of thirty simulated personas
+    // did not know why a phone receptionist would have one).
+    help: 'Optional. A character gives the receptionist a name, a voice and a manner, made in another tool and brought in here. Without one it answers in a plain, neutral manner. Skip it if you are not sure; you can add one later.',
   },
 ] as const;
 export type SetupChoice = (typeof SETUP_CHOICES)[number]['id'];
@@ -96,6 +117,16 @@ export function setupGroup(capability: string): SetupChoice {
       return 'integrations';
   }
 }
+
+/**
+ * The stack pieces (D75) a main choice asks while it is set up: the voice runtime with the phone, the
+ * model and memory with where it runs. Every other piece is asked by "How it is built".
+ */
+export const SECTION_PIECES: Readonly<Record<string, SetupChoice>> = Object.freeze({
+  [VOICE_RUNTIME_CAPABILITY]: 'phone',
+  llm: 'where',
+  [MEMORY_CAPABILITY]: 'where',
+});
 
 /** Whether setup asks about `capability` per receptionist: `secrets` is always local, and `storage` is install-level. */
 export function isSetupCapability(capability: string): boolean {
@@ -147,18 +178,35 @@ function firstIssue(result: { success: boolean; error?: { issues: { message: str
   return result.success ? undefined : (result.error?.issues[0]?.message ?? 'not valid');
 }
 
+/**
+ * Where the short name is used, said beside it in plain words (PANT-2741). A first wording that quoted
+ * a terminal command slowed 13 of 19 simulated personas, most of them in the browser.
+ */
+export const SHORT_NAME_HELP =
+  'Filled in from the name; most people keep it. Cardea uses it to tell your receptionists apart, in its settings and in its files on this machine. You can change it: lowercase letters, digits and "-".';
+
 export const IDENTITY_STEP: CoreWizardStep = {
   id: IDENTITY_STEP_ID,
   title: 'Your receptionist',
+  // The name callers hear comes first; the short name for commands (the slug) follows it, filled in
+  // from that name (persona simulation, PANT-2702 f03: "slug" stopped two personas in three, then
+  // turning the name into lowercase with dashes did; PANT-2741).
   help: [
-    'Three answers set it up; press Enter through the rest.',
-    'The slug is its short name in commands and paths: a-z, 0-9 and "-".',
-    'The brand is the name callers hear. The blurb is one line on what it is for.',
+    'First the name callers hear, usually your business name.',
+    'Then a short name for commands and folders, filled in from the name (for "Example Tax Desk", example-tax-desk); you can change it.',
+    'Last, if you like, one line on what the receptionist is for.',
   ].join('\n'),
   fields: [
-    { name: SLUG_KEY, label: 'Slug', kind: 'text', required: true },
-    { name: BRAND_KEY, label: 'Brand', kind: 'text', required: true },
-    { name: BLURB_KEY, label: 'Blurb', kind: 'text', required: false },
+    { name: BRAND_KEY, label: 'Name callers hear', kind: 'text', required: true },
+    {
+      name: SLUG_KEY,
+      label: 'Short name for commands',
+      kind: 'text',
+      required: true,
+      help: SHORT_NAME_HELP,
+      suggestedFrom: BRAND_KEY,
+    },
+    { name: BLURB_KEY, label: 'What it is for, in one line', kind: 'text', required: false },
   ],
   // The same rules as `init` and `receptionist add`: the operations' own field schemas.
   check(answers) {
@@ -171,13 +219,27 @@ export const IDENTITY_STEP: CoreWizardStep = {
   },
 };
 
+/**
+ * The identity step for these answers: once the name callers hear is answered, the short name is
+ * suggested from it, clear of the receptionists in `taken` (the next free one on a clash). The
+ * suggestion is preselected at the prompt and in the browser only; a script still has to give the
+ * short name, so an answers file reads as it did.
+ */
+export function identityStep(answers: Answers, taken: readonly string[] = []): CoreWizardStep {
+  const suggested = suggestShortName(answers[BRAND_KEY], taken);
+  if (suggested === undefined) return IDENTITY_STEP;
+  return {
+    ...IDENTITY_STEP,
+    fields: IDENTITY_STEP.fields.map((field) => (field.name === SLUG_KEY ? { ...field, suggested } : field)),
+  };
+}
+
+// Each type reads by its label and what it does, from adapters/labels.ts. Nineteen of thirty simulated
+// personas hesitated between the types when they were listed by level (PANT-2702, f02).
 export const TYPE_STEP: CoreWizardStep = {
   id: TYPE_STEP_ID,
   title: 'What kind of receptionist',
-  help: [
-    ...TYPE_PRESETS.map((preset) => `${preset.id} (${preset.level}): ${preset.title}`),
-    'No type answers on its own until you turn responding on yourself, after setup.',
-  ].join('\n'),
+  help: 'Whichever you choose, it does not reply to anyone on its own until you switch that on yourself after setup, so you can try it first.',
   fields: [
     {
       name: TYPE_KEY,
@@ -209,11 +271,57 @@ export const VERIFY_STEP: CoreWizardStep = {
   fields: [],
 };
 
+/** What an adapter answer reads as: its id, or "none". */
+export function shownAdapter(adapter: string | null | undefined): string {
+  return adapter === null || adapter === undefined || adapter === 'none' ? 'none' : adapter;
+}
+
+/** One piece of the stack as the "How it is built" step and the review list it: group, piece, adapter, why. */
+export function stackRowLine(row: StackRow): string {
+  const value = row.adapterLabel;
+  const why =
+    row.state === 'recommended'
+      ? ' (recommended)'
+      : row.state === 'skipped'
+        ? ` (${row.from} skipped)`
+        : ` (chosen${row.from === undefined ? '' : ` in ${row.from}`}; recommended: ${row.recommendedLabel})`;
+  return `${row.group} · ${row.label}: ${value}${why}`;
+}
+
+/** The review's stack: how it was set, one line per piece, and how to change one piece later. */
+function stackReview(steps: readonly PlanStep[], answers: Answers): string[] {
+  const rows = steps.find((step) => step.stack !== undefined)?.stack;
+  if (rows === undefined) return [];
+  const how = answers['stack.recommended'] === false ? 'chosen piece by piece' : 'the recommended set';
+  return [
+    `How it is built: ${how}`,
+    ...rows.map(stackRowLine),
+    `Change one piece later: cardea settings wizard ${answers.slug} <piece>, or for storage cardea settings install set storage_adapter <adapter>`,
+  ];
+}
+
 /**
  * The review page: one line per answered field of the plan, in plan order. A protected value is
  * shown as set or not set; its value is not in the answers and cannot be printed from here. One that is
  * never asked is left out: it is settled after the review.
  */
+/**
+ * What the review says when carrier keys are left for later (PANT-2743): that the receptionist answers
+ * no phone calls until they are given, each command that gives them, and how the phone is finished.
+ */
+function laterLines(steps: readonly PlanStep[], answers: Answers): string[] {
+  const waiting = steps
+    .flatMap((step) => step.fields)
+    .filter((field) => field.later !== undefined && answers[field.name] === SECRET_LATER);
+  if (waiting.length === 0) return [];
+  const slug = answers[SLUG_KEY];
+  const commands = [...new Set(waiting.map((field) => laterCommand(slug, field.later ?? '')))];
+  return [
+    `Keys given later: ${waiting.map((field) => field.label).join(', ')}. Until they are given, ${String(slug)} answers no phone calls; cardea doctor names each one.`,
+    `Give them at this terminal: ${commands.join(' and ')}; then finish the phone with cardea settings wizard ${String(slug)} phone.`,
+  ];
+}
+
 export function reviewLines(steps: readonly PlanStep[], answers: Answers): string[] {
   const skipped = SETUP_CHOICES.filter((choice) => answers[`${choice.id}.skip`] === true);
   const lines = skipped.map(
@@ -221,6 +329,8 @@ export function reviewLines(steps: readonly PlanStep[], answers: Answers): strin
   );
   return [
     ...lines,
+    ...laterLines(steps, answers),
+    ...stackReview(steps, answers),
     ...steps
       .filter((step) => !step.skipField)
       .flatMap((step) =>
@@ -228,6 +338,9 @@ export function reviewLines(steps: readonly PlanStep[], answers: Answers): strin
           const value = answers[field.name];
           const empty = value === undefined || value === '';
           if (field.kind !== 'secret') return [`${field.name}: ${empty ? '-' : String(value)}`];
+          if (value === SECRET_LATER && field.later !== undefined) {
+            return [`${field.name}: given later — ${laterCommand(answers[SLUG_KEY], field.later)}`];
+          }
           return field.silent === true && empty ? [] : [`${field.name}: ${empty ? 'not set' : 'set'}`];
         }),
       ),

@@ -17,6 +17,7 @@ import type { LlmAdapter } from '@cardea/conversation';
 import { A2A_CHANNEL_ID } from '../adapters/channel/a2a/settings.js';
 import { MEET_HOSTED_ID } from '../adapters/channel/meet-hosted/settings.js';
 import { PHONE_TWILIO_ID } from '../adapters/channel/phone-twilio/adapter.js';
+import { warmForCalls } from '../adapters/llm/latency.js';
 import type { NumbersAdapter } from '../contracts/numbers.js';
 import type { StartHook, StartHookContext } from '../core/start-hooks.js';
 import type { HomePath } from '../home/resolve.js';
@@ -97,7 +98,14 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
         try {
           const llm = await runtime.resolver.get(slug, 'llm');
           // A model that is not set up is doctor's to report.
-          if (llm.ok) await (llm.instance as LlmAdapter).warm?.(signal);
+          if (!llm.ok) return;
+          // A model on this machine is loaded, then timed with one more short call (s11-where-it-runs):
+          // one too slow for a live call is said here, before a caller waits through it.
+          await warmForCalls(llm.instance as LlmAdapter, {
+            receptionist: slug,
+            signal,
+            warn: (fields, message) => log.warn(fields, message),
+          });
         } catch (error) {
           if (!signal.aborted) {
             log.warn({ err: error, receptionist: slug }, 'the model could not be loaded ahead of the first call');

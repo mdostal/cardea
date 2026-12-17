@@ -30,6 +30,7 @@ import { registerCommands as registerStatus } from './commands/status.js';
 import { registerCommands as registerTalk } from './commands/talk.js';
 import { registerCommands as registerToken } from './commands/token.js';
 import { registerCommands as registerUi } from './commands/ui.js';
+import { registerCommands as registerWhere } from './commands/where.js';
 import { registerCommands as registerWizard } from './commands/wizard.js';
 
 export function createProgram(runtime: CliRuntime): Command {
@@ -77,5 +78,6 @@ export function createProgram(runtime: CliRuntime): Command {
   registerBooking(program);
   registerCharacter(program);
   registerHandover(program);
+  registerWhere(program);
   return program;
 }

@@ -6,6 +6,8 @@ Cardea is an open-source AI receptionist that you pull down and run yourself. It
 
 Prerequisites: **Node 24.15 or newer** and **git**.
 
+Open a terminal in the folder you cloned Cardea into and run these lines. They build Cardea, set up an example receptionist from a ready-made answers file, check it, and hold one typed test conversation with it. Nothing is bought and no key is needed.
+
 ```sh
 npm ci --ignore-scripts && npm run build
 cardea() { npm run -s cardea -- "$@"; }
@@ -15,7 +17,9 @@ cardea doctor
 cardea talk example-studio --script apps/receptionist/test/fixtures/conversations/fit-forward.convo.yaml
 ```
 
-For an interactive setup with your own model key and phone number, run `cardea setup` (or `cardea init`) without `--answers` and follow [`docs/first-receptionist.md`](docs/first-receptionist.md).
+To set up your own receptionist, run `cardea setup` (or `cardea init`) without `--answers`. It asks one question at a time and, where it needs a key or a phone number, says where to get it. [`docs/first-receptionist.md`](docs/first-receptionist.md) walks through it.
+
+## The original vision
 
 The rest of this introduction is the original product vision, written when Cardea was planned as a Pantheon service. Its goals still hold; where it names a Pantheon sibling (Rolodex, Mnemosyne, Consus, Janus, Portunus, Heimdall, Echo), read it as the Pantheon-mode connector for a capability that standalone Cardea provides itself.
 
@@ -116,7 +120,7 @@ On a Node older than 24.15 the `cardea` command stops at once with "Cardea needs
 
 [`docs/first-receptionist.md`](docs/first-receptionist.md) is the operator guide: one run of the wizard to a receptionist you can talk to by typing and call on a real phone number, what each path records, and the known limits. [`docs/first-meeting.md`](docs/first-meeting.md) goes on from there to the first meeting it joins from a calendar invitation. To let people write to it as well, connect a text channel with `cardea channels connect <slug> channel.telegram` (or `channel.slack`, `channel.discord`): [the short path](docs/first-receptionist.md#5-add-a-text-channel).
 
-`cardea init` is the setup wizard: it creates the instance home, the registry, the operator token and the first receptionist. Three answers set it up (the slug, the brand callers hear and a one-line blurb); press Enter through the rest. `cardea receptionist add <slug>` runs the same wizard for another receptionist and `cardea receptionist list` lists them. Run them after the Quickstart build, with the instance home outside any git repository:
+`cardea init` is the setup wizard: it creates the instance home, the registry, the operator token and the first receptionist. Three answers set it up (the name callers hear, a short name for commands that is filled in from that name, and a one-line blurb); press Enter through the rest. `cardea receptionist add` runs the same wizard for another receptionist, suggesting a short name no other receptionist uses, and `cardea receptionist list` lists them. Run them after the Quickstart build, with the instance home outside any git repository:
 
 ```sh
 export CARDEA_HOME="$(mktemp -d)"
@@ -220,6 +224,10 @@ cardea doctor --json                             # the same as a JSON array; exi
 What it checks: the Node version; that this Node's SQLite has FTS5 (a `warn` without it) and enforces foreign keys; that the home exists, is initialised, is writable and is outside any git work tree; the modes of every `.db`, `.db-wal`, `.db-shm` and `secrets.env` in the home and in each receptionist directory; that the operator port (and the public port, when the public listener is on) is free; that every registry entry has its directory and every receptionist directory has its registry entry; the listener settings; whether the repository hooks are installed when Cardea runs from a checkout; and each receptionist's adapter checks.
 
 Loose modes block: a database, journal or `secrets.env` that group or other can read (anything other than `0600`) is a `fail`, never a `warn`, and the fix is the `chmod 600` command for that file. A port in use is a `fail` naming `CARDEA_PORT` or `CARDEA_PUBLIC_PORT`. `CARDEA_HOST=0.0.0.0` outside a container (without `CARDEA_IN_CONTAINER=1`) is a `warn`; any other non-loopback bind is a `note` that the port must never be published to the internet. When the public listener is on, `CARDEA_PUBLIC_BASE_URL` must be a plain `https` URL: unset is a `warn`, and a value that is not `https` or holds a user name, password, query or fragment is a `fail`. `doctor` never prints that value, a secret or the operator token. Each check runs on its own, so one failure never hides another; a check that cannot run is a `fail` naming it.
+
+## Where it runs
+
+Cardea runs on this machine by default. Setup can also install a user service so it starts at boot (systemd or Podman, no root), move a receptionist to a server of yours over SSH once you approve it at the terminal (settings cross, secrets never do), and point the model at a local OpenAI-compatible server with a check call that warns when it is too slow for calls. `cardea where show` prints the current state. See [docs/where-it-runs.md](docs/where-it-runs.md).
 
 ## Container
 
@@ -390,7 +398,9 @@ cardea ui pair --receptionist studio --name Phone  # one receptionist, a device 
 
 The code lives in three npm workspaces: the engine `packages/conversation` (`@cardea/conversation`), the application `apps/receptionist` (`@cardea/receptionist`), and the operator UI `apps/operator-ui` (`@cardea/operator-ui`).
 
-`npm run verify` runs `scripts/verify`, every local check in order, and stops at the first failure: `npm ci --ignore-scripts`, lint (Biome), typecheck, build, then the tests of all workspaces, then `npm run scan`, `npm run docs-check`, `npm run smoke` (`scripts/smoke`, the clean-clone first-run check), `npm run smoke:service` (`scripts/smoke.mjs`: the built `cardea` binary on a fresh home below `TMPDIR` and a free loopback port runs `init`, `start`, gets 401 from `/api/v1/status` without the token and 200 with it, is refused a second `start`, then stops the service) and `npm run acceptance:memory` (`scripts/acceptance-memory.mjs`: knowledge, answering, the three types, a memory swap, erasing, backup and removal on a fresh home with a fake model and no network, one PASS or FAIL line for each). On success its last line is `VERIFY OK <commit> <date>`.
+`npm run verify` runs `scripts/verify`, every local check in order, and stops at the first failure: `npm ci --ignore-scripts`, lint (Biome), typecheck, build, then the tests of all workspaces (`npm run test:verify`, see below), then `npm run scan`, `npm run docs-check`, `npm run smoke` (`scripts/smoke`, the clean-clone first-run check), `npm run smoke:service` (`scripts/smoke.mjs`: the built `cardea` binary on a fresh home below `TMPDIR` and a free loopback port runs `init`, `start`, gets 401 from `/api/v1/status` without the token and 200 with it, is refused a second `start`, then stops the service) and `npm run acceptance:memory` (`scripts/acceptance-memory.mjs`: knowledge, answering, the three types, a memory swap, erasing, backup and removal on a fresh home with a fake model and no network, one PASS or FAIL line for each). On success its last line is `VERIFY OK <commit> <date>`.
+
+The test step (`npm run test:verify`, `scripts/test-rerun-crashed.mjs`) runs `vitest run` once with a small reporter, `scripts/vitest-run-report.mjs`, that writes the state of every test file and the run's errors to a JSON report. When a test worker crashes (it exits on SIGSEGV, SIGBUS, SIGABRT, SIGILL, SIGFPE, SIGTRAP or SIGKILL, and vitest reports "Worker exited unexpectedly with signal ..."), the step reruns, once, only the test files whose worker crashed. A file that failed a test or an assertion is never rerun, and nothing is rerun when any other file failed or the run had any other error. Each line it adds starts with `verify test:` and names the files rerun and why. The step passes when the rerun passes; a rerun that crashes again or fails fails the step, with the first run's output kept above. `npm test` is plain `vitest run` and never reruns anything.
 
 `scripts/gate-summary` merges `origin/dev` into the current branch (it stops on a conflict), runs `scripts/verify` and prints the Pantheon gate block with the full `origin/dev` and `HEAD` shas. It needs a clean working tree; push the merged `HEAD` afterwards so the PR head matches the block. Cardea runs no GitHub Actions (D44): `test/repo/no-workflows.test.ts` fails if a `.github/workflows` directory or any YAML file with a top-level `on:` key appears.
 

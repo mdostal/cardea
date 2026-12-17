@@ -1,0 +1,173 @@
+# Thirty simulated operators run the install and the wizard
+
+Status: research, 2026-12-16, for D76 (`docs/deep-dive/02-decisions-and-open-questions.md`) and story `s11-persona-sim` (PANT-2702).
+
+In short: the order of the four choices held up; the wording did not. Twenty of thirty personas stopped at Pantheon codenames in the README's install section, and most of the rest stumbled on technical words, raw adapter ids and defaults that did not follow their earlier answers. Five findings are fixed and confirmed by a rerun; the rest are listed below to be filed. The panel is simulated, so read the counts as a ranking of where to look, not as evidence about real people.
+
+## Method
+
+- **Personas.** Thirty invented operators (`scripts/research/persona-sim/personas.json`): a solo tax consultant, a physiotherapy clinic's office manager, an agency owner, a retired carpenter, a lawyer who wants local models only, a homelab owner, a plumber who wants the phone only, a sales coach who wants meetings only, a blind consultant with a screen reader, an IT contractor scripting a dental practice's setup, and twenty more. They differ in comfort with technology (1 to 5, every level used), what they want Cardea for, how they are reached, which calendar they use, privacy, patience, reading habits and language. Every business is called "Example …"; no card holds a real person, company, address or number.
+- **Front ends.** Each persona uses one of the three ways into the same wizard plan: 19 the browser wizard (the `wizard.next` operation the operator UI draws, rendered as the UI shows it), 6 the terminal wizard (`runWizard` with a prompter that prints what the line prompter prints) and 5 an answers file (the scripted `runWizard` of `cardea setup --answers`, starting from `answers.example.yaml`). Everyone first reads the README's "Install in five minutes" section. Nothing is created: apply is a stand-in, and protected values are placeholders.
+- **What each persona reports.** For every screen: its answers, and up to three notes on where it hesitated, what it misread, what it skipped and why, a word it did not know, what it expected instead, or what it looked for and did not find, each marked blocker, slowed or minor. At the review: whether it would create the receptionist, the order in which it expected the five choices, what it missed, and how sure it is (0 to 10) that the result does what it wanted.
+- **Findings.** The notes of each part of the setup are grouped into findings by one model call per part; a finding is counted by the number of personas behind it, never by how well a note is written. Ties are broken by how many were blocked, then by the worst severity.
+- **Stuck.** A persona refused three times on one screen takes what is preselected; refused again, or asked again for a key it does not have, it leaves, as a person would. Those runs are listed below.
+- **Model.** `gemini-3.5-flash` through Cardea's own model adapter (`createAiSdkLlm`), the operator's preferred model. First run, 2026-12-16: 850 calls, 817856 tokens. Rerun after the fixes, 2026-12-16: 765 calls, 713153 tokens. Notes and answers are persona output: they are stored as cleaned plain text (no markup, no address, link or number that is not a placeholder, nothing the personal-data scan flags), passed to the model only as marked data, and never written to a log line.
+
+`node scripts/research/persona-sim/run.mjs --provider google --model gemini-3.5-flash --key-file <file> --out <dir>` repeats the run after `npm run build`; `--rerun <dir> --findings f01,f02` reruns the personas behind the named findings. `apps/receptionist/test/research/persona-sim.test.ts` runs the whole runner with a fake model. Raw output: `docs/research/persona-sim/first/` (a run file per persona, every note, the ranked findings) and `docs/research/persona-sim/rerun/`.
+
+## Findings
+
+The fifteen most common of 261 findings, ranked by persona count:
+
+| Rank | Finding | Part | Personas | Blocked | Worst | Screens |
+|---|---|---|---|---|---|---|
+| f01 | Irrelevant background text and codenames distract users from completing setup | install | 20 | 0 | slowed | install |
+| f02 | Difficulty choosing between basic and full call type options | name and type | 19 | 0 | slowed | type |
+| f03 | Unclear term 'slug' in identity step | name and type | 19 | 0 | slowed | identity |
+| f04 | Non-technical users struggle with developer prerequisites and terminal commands instead of a simple installer | install | 15 | 13 | blocker | install |
+| f05 | Users missed changing reach Q2 because it defaulted to no or terminal only | phone | 15 | 0 | slowed | reach |
+| f06 | Unclear technical terms like https, wss, or reverse proxy on public_address screen | phone | 14 | 0 | slowed | public_address |
+| f07 | Unclear concept and purpose of character setting for phone receptionist | character | 13 | 0 | slowed | character, choice.character |
+| f08 | Unclear purpose and terms for adapters.outreach_check and sales tools | integrations | 13 | 0 | slowed | adapters.outreach_check |
+| f09 | Hesitation selecting LLM adapter based on cost recommendation or performance trade-offs | where it runs | 12 | 0 | slowed | adapters.llm |
+| f10 | Review summary displays technical jargon and code terms | review | 12 | 0 | slowed | review |
+| f11 | Jargon and technical memory server terms on adapters.memory screen | where it runs | 11 | 0 | slowed | adapters.memory |
+| f12 | Jargon and technical terms systemd podman Dockerfile on where.service screen | where it runs | 11 | 0 | slowed | where.service |
+| f13 | Unclear term Twilio Auth Token on channel.phone-twilio.calls screen | phone | 11 | 0 | slowed | channel.phone-twilio.calls |
+| f14 | Fear of unexpected charges when selecting numbers or carrier options | phone | 10 | 1 | blocker | carrier, choice.phone, numbers.twilio.number, … |
+| f15 | Confusing technical jargon on choice stack screen | how it is built | 10 | 0 | slowed | choice.stack |
+
+Measured by the runner, not by the model:
+
+- **Runs that did not reach the review (5).** Two browser personas could not get past the Google Calendar client screen (`calendar.google.client`): it asks for a Google Cloud client they did not have, and nothing on it offers another way. Three terminal personas left at a carrier key they did not have (Twilio account twice, Plivo once): the terminal asks for it again until it is typed, while the browser lets it wait until after the receptionist is created.
+- **Answers the wizard refused.** The existing numbers screen refused 7 personas, mostly over the number format; the Google Calendar client screen 4; the answers file 3 of 5 on the first try, each time over a model name the example file does not list (`llm.anthropic.model`, `llm.google.model`, `llm.openai.model`) or, for the internal call centre, a memory adapter it does not mention.
+- **Would create it.** 17 of the 25 who reached the review would create the receptionist; on average they were 5.4 of 10 sure it does what they wanted.
+
+### The order of the choices
+
+Where the 25 personas who reached the review expected each of the five choices (1 is first):
+
+| Choice | Named | Mean place expected | Expected first |
+|---|---|---|---|
+| phone | 25 | 1.6 | 19 |
+| where | 25 | 2.4 | 1 |
+| integrations | 25 | 3.2 | 1 |
+| character | 25 | 3.3 | 2 |
+| stack | 25 | 4.6 | 2 |
+
+12 of the 25 gave exactly the wizard's order. Phone first and "how it is built" last are clear; "where it runs", integrations and character sit close together, so the order of D75 stays. The rerun gave the same picture (phone first for 13 of 20, the stack last at 4.5).
+
+## Fixed in this story
+
+| Finding | Status | Change | Test |
+|---|---|---|---|
+| f01 | fixed | The Pantheon vision has its own heading after "Install in five minutes"; the section says in one line what the commands do. | `apps/receptionist/test/wizard/persona-sim-fixes.test.ts` |
+| f07 | fixed | The character choice says what a character is, that it is optional and can be added later. | same file |
+| f08 | fixed | Every adapter step names the piece in plain words ("Choose the sales outreach tool"), says what it is for, names the recommended adapter with why, and says when an optional one may stay on none. | same file |
+| f17 | fixed | The same change, for the meeting notes service. | same file |
+| f34 | fixed | The type step says in plain words that the receptionist replies to nobody on its own until the operator switches that on. | same file |
+| f02 | partly | Each type says what it does and when to choose it. Personas now pick the type they need; most still note that the basic type is preselected (see below). | same file |
+| f03 | fixed (PANT-2741) | The name callers hear comes first, then "Short name for commands"; the word "slug" is gone from the browser. The short name is now filled in from the name as it is typed (browser) or preselected once it is typed (terminal), avoids the receptionists that exist, and says in plain words what it is for. See "f03, second pass" below. | `apps/receptionist/test/wizard/short-name.test.ts`, `apps/operator-ui/test/wizard/short-name.test.tsx` |
+| f05 | not fixed | The phone question now comes first and its no reads "not now"; the rerun shows that the preselected no is the problem (see below). | same file |
+| f06 | fixed (PANT-2740) | The public address is explained in plain words; since PANT-2740 its options read "A free temporary link (recommended)" and "Your own web address" instead of `cloudflared` and `own_url`. See "f06, f09, f11, f27, f35: plain labels" below. | `apps/receptionist/test/wizard/plain-labels.test.ts` |
+| f09, f11 | mostly fixed (PANT-2740) | The model and memory steps lead with the recommended adapter; since PANT-2740 every option reads by a plain label, what it is for and its cost and speed. See below. | same file, `apps/operator-ui/test/wizard/plain-labels.test.tsx` |
+
+The rerun took the 26 personas behind these findings through the fixed install and wizard. A note counts only when it is on the finding's own screens and reports the same problem:
+
+| Finding | First run | Rerun after the fix |
+|---|---|---|
+| f01 Irrelevant background text and codenames distract users from completing setup | 20 of 26 | 0 of 26 |
+| f02 Difficulty choosing between basic and full call type options | 19 of 26 | 17 of 26 |
+| f03 Unclear term 'slug' in identity step | 19 of 26 | 24 of 26 |
+| f05 Users missed changing reach Q2 because it defaulted to no or terminal only | 15 of 26 | 18 of 26 |
+| f06 Unclear technical terms like https, wss, or reverse proxy on public_address screen | 14 of 26 | 13 of 26 |
+| f07 Unclear concept and purpose of character setting for phone receptionist | 13 of 26 | 4 of 26 |
+| f08 Unclear purpose and terms for adapters.outreach_check and sales tools | 13 of 26 | 1 of 26 |
+| f09 Hesitation selecting LLM adapter based on cost recommendation or performance trade-offs | 12 of 26 | 12 of 26 |
+| f11 Jargon and technical memory server terms on adapters.memory screen | 11 of 26 | 12 of 26 |
+| f17 Unclear purpose and terms for adapters.notes_source and Circleback | 10 of 26 | 2 of 26 |
+| f34 Confusing note about turning on responding later | 6 of 26 | 0 of 26 |
+
+Why the rest did not move, from the rerun's own notes:
+
+- **f02, f05 are defaults, not words.** In the rerun personas read the types correctly and say "I almost left it on incoming-calls"; they chose "Set up now" for the phone and then found "not now" preselected. Changing either default would break the tested promise that Enter through the whole setup gives a terminal-only receptionist that needs no key (B6.6), so it is the operator's call.
+- **f03 moved from the word to the work.** Nobody asked what a slug is any more; they stopped to type their business name again in lowercase with dashes. Suggesting the short name from the name needs the identity step split in two.
+- **f06, f09, f11 are the option names.** The browser shows each option as its raw id (`cloudflared`, `own_url`, `llm.google`, `memory.mcp`), and the adapters' own summaries name MCP, stdio and Mnemosyne. The help around them is now plain; the options are not. That needs display labels for choices, in the plan and the operator UI. Done in PANT-2740 (below).
+
+### f03, second pass (PANT-2741)
+
+The 19 personas behind f03 (18 browser, 1 terminal) were rerun twice on `gemini-3.5-flash` with `--rerun docs/research/persona-sim/first --findings f03`. The runner's browser screen now behaves as the operator UI does: a short-name box the persona leaves alone follows the name it typed.
+
+| Finding | First run | First rerun (PANT-2702) | Suggested, help quoting a command | Suggested, plain help |
+|---|---|---|---|---|
+| f03 on the identity screen | 19 of 19 | 19 of 19 | 1 of 19 | 0 of 19 |
+
+- **The suggestion took away the work.** In the second pass 11 of 19 left the box to the suggestion; the other 8 (the terminal persona among them) gave exactly the short name the suggestion makes, and none was refused at this step.
+- **The first help text added a new stop.** It named the command `cardea settings wizard <short name>`, and 13 of 19 noted terminal jargon on a browser page. The help now says only that Cardea uses the short name to tell receptionists apart in its settings and files, and that most people keep it.
+- **What is left is the simulation, mostly.** In the second pass 11 of 19 still mention the short name, nearly all to say they checked whether it fills in by itself: a simulated persona sees each screen once, before typing, so it cannot watch the box fill. Two found "commands" and "folders" unclear or worried that changing it might break something. The terminal persona still reads "slug", because the terminal prompt prints each field's key beside its label (`Short name for commands (slug)`).
+- Runs that ended, unrelated to this step: three browser personas at the Google Calendar client screen, one terminal persona at a model key it did not have (findings 7 and 8 below).
+- Cost: 665 calls and 616336 tokens, then 627 calls and 581685 tokens. Raw output of the second pass: `docs/research/persona-sim/rerun-f03/`.
+
+### f06, f09, f11, f27, f35: plain labels (PANT-2740)
+
+Every option of the wizard now reads by a plain label and one line on what it is for, with the cost and speed in words where the stack knows them; the raw id stays the answer. The words live in one table, `apps/receptionist/src/adapters/labels.ts`, next to the stack's notes. The browser keeps the ids behind a closed "Technical names" toggle; the terminal lists the options by number and label, shows the ids on "?" (and as the hint of the option under the cursor), and takes a number, a label or an id. Step help no longer repeats the options as "id: description" lines, and a terminal question no longer prints its key beside its label (`Short name for commands (slug)`, the PANT-2741 leftover). Model and voice names stay as the provider writes them.
+
+The 20 personas behind these findings were rerun on `gemini-3.5-flash` with `--rerun docs/research/persona-sim/first --findings f06,f09,f11,f27,f35`:
+
+| Finding | First run | Rerun after the fix |
+|---|---|---|
+| f06 Unclear technical terms like https, wss, or reverse proxy on public_address screen | 14 of 20 | 0 of 20 |
+| f09 Hesitation selecting LLM adapter based on cost recommendation or performance trade-offs | 12 of 20 | 4 of 20 |
+| f11 Jargon and technical memory server terms on adapters.memory screen | 11 of 20 | 1 of 20 |
+| f27 Hesitation selecting built-in memory adapter option based on recommendations or safety | 8 of 20 | 0 of 20 |
+| f35 Confusing technical terms and brand names on adapters.translation screen | 5 of 20 | 0 of 20 |
+
+- **What is left of f09 is the choice itself, not its words.** Three of the four weigh privacy against speed ("I wanted the local option for privacy, but a slow computer makes callers wait") or ask whether the hosted model is safe for patient data; one noticed the model choice preselects the local model after it had chosen a model on its own computer earlier. None stopped at an id or a term.
+- **f11:** one persona still did not know what Mnemosyne is; it kept built-in memory.
+- Runs that ended, unrelated to these screens: two browser personas at the Google Calendar client screen (ticket 8 below).
+- Cost: 670 calls and 628419 tokens. Raw output: `docs/research/persona-sim/rerun-plain-labels/`.
+
+## Remaining findings, to be filed
+
+Ranked by the personas behind them in the first run. Related findings are merged into one ticket.
+
+| # | Ticket | Findings | Personas |
+|---|---|---|---|
+| 1 | A non-technical operator cannot install from the README: it needs a terminal, Node and git. An installer or the PWA path (D77) is the fix; until then, name who should run it. | f04 | 15 (13 blocked) |
+| 2 | ~~Show options by a plain label, not their raw id, in the browser and the terminal.~~ Done in PANT-2740, see above. | f06, f09, f11, f27, f35 | 14 |
+| 3 | Operator decision: after "Set up now" on Phone provider, preselect "yes, set up a phone number"; this changes B6.6. | f05 | 15 |
+| 4 | Operator decision: the preselected type is the basic one, while most personas want screening (`full`). | f02 | 19 (17 in the rerun) |
+| 5 | ~~Suggest the short name from the name callers hear.~~ Done in PANT-2741, see above. | f03 | 19 |
+| 6 | Review in plain words: labels instead of field names, and for each key shown as "not set", when and how it is typed. | f10, f29 | 12 (3 blocked) |
+| 7 | The terminal cannot leave a required carrier key for later; three terminal personas left the wizard. Let it wait until after apply, as the browser does. | runs that ended | 3 |
+| 8 | The Google Calendar step needs a Google Cloud client nobody had; say so before it is chosen and offer going back to another calendar. Four browser personas could not get past it. | runs that ended, refusals | 4 |
+| 9 | The existing numbers screen: number format refused for 7 personas, command-line instructions in the browser, "port" and "VoIP". | f24, f43, refusals | 8 |
+| 10 | Start at boot and the service screen: systemd, podman and Dockerfile with no plain line. | f12, f40 | 11 |
+| 11 | The carrier and call screens: "Auth Token", Deepgram, "line owner (slug)", and the concurrent-calls box left empty. | f13, f22, f26, f37, f42, f45 | 11 |
+| 12 | Say what costs money before the number and carrier screens, and shorten the buying text of "Which number". | f14, f19 | 10 (1 blocked) |
+| 13 | "How it is built": the stack list in plain words. | f15 | 10 |
+| 14 | Forward target: show the number format with an example in the person's own country. | f16 | 10 |
+| 15 | Screening: "press Enter" in a browser, and the warning that empty criteria put nobody through. | f18, f36 | 9 |
+| 16 | Where it runs: what "this machine" and "own server" mean, and what skipping the choice costs. | f20, f25, f32 | 9 |
+| 17 | The answers step asks for terminal commands in the browser and uses "slug". | f21, f28 | 9 |
+| 18 | Meeting screens (invitations, invite address, opening line) are shown to phone-only operators and cite EU rules without saying what to do. | f23, f31, f33, f38 | 8 |
+| 19 | Recording: the legal text is long; patient and client data are not addressed. | f30, f41 | 7 |
+| 20 | `answers.example.yaml` lists no model names per provider and no memory answer for the internal call centre; 3 of 5 answers-file personas were refused on the first try. | refusals | 3 |
+| 21 | Booking does not refer to the calendar just chosen. | f39 | 5 |
+| 22 | "Blurb" (now "What it is for, in one line") had no purpose; check in the next run. | f44 | 5 |
+| 23 | The quick tunnel's missing uptime promise worries those who rely on their number; say what to move to when it matters. | f46 | 5 |
+
+The other 215 findings were each reported by four personas or fewer; they are in `docs/research/persona-sim/first/findings.json`.
+
+## Limits
+
+- **The panel is simulated.** It shows how the screens read to one model playing thirty roles. It is not evidence of how real people behave, and real user testing is out of scope (s11-persona-sim).
+- One model played everyone and grouped the notes. Another model might find other words hard, and grouping by a model is not exact: two runs can split or merge findings differently.
+- Personas almost always write a note. A fix therefore often moves the note to the next difficulty rather than removing it (f03); the rerun table counts any note on the same screen that the matcher calls the same problem.
+- The runner cannot press Back. A real person stuck on the Google Calendar screen could go back and choose another calendar.
+- The browser screens are rendered from `wizard.next` as text the way the operator UI draws them; layout, colour and focus are not seen. Ariadne (s11-ariadne-judge) judges the screens themselves.
+- Apply is a stand-in: nothing was created, no number bought, no key checked.
+
+## Cost
+
+Five live runs were made on `gemini-3.5-flash`: a three-persona trial (64 calls, 66652 tokens), a first full run that showed the runner looping on two screens (1134 calls, 1095140 tokens, discarded), the first run above, a first rerun that showed the matcher counting notes from other screens (746 calls, 718822 tokens, discarded) and the rerun above. Together about 3.4 million tokens in 3,559 calls; at flash-class prices, about two to four US dollars. The adapter reports tokens, not prices, so the price is an estimate.

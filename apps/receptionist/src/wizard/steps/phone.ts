@@ -51,7 +51,6 @@ export const PHONE_NUMBER_STEP: CoreWizardStep = {
     'To use a number the account already owns, type it. To buy one, leave this empty: after the',
     'review Cardea shows the numbers it found with the monthly price the carrier reports, and buys',
     'the one you pick only after you type it back.',
-    'In a script, name the number, or set phone.buy to first_match to buy the first number found.',
   ].join('\n'),
   fields: [
     { name: PHONE_NUMBER_KEY, label: 'Number (empty: choose from a list)', kind: 'text', required: false },
@@ -120,25 +119,23 @@ export const EXISTING_NUMBERS_STEP: CoreWizardStep = {
 export const PUBLIC_ADDRESS_STEP: CoreWizardStep = {
   id: PUBLIC_ADDRESS_STEP_ID,
   title: 'Public address',
+  // In plain words (PANT-2702, f06: fourteen of thirty simulated personas stopped at "https", "wss" and
+  // "reverse proxy"); each option reads by its label (PANT-2740), the ids only on request.
   help: [
-    'The phone carrier has to reach Cardea over the internet (https and wss), and this machine has no',
-    'public address of its own. Choose one of:',
-    '  cloudflared  Cardea starts a Cloudflare quick tunnel with the service: no account, nothing to set',
-    '               up. Its address is new each time Cardea starts, so Cardea re-binds your number on',
-    '               every start. Quick tunnels carry no uptime guarantee.',
-    '  own_url      An https address of your own that already forwards to this machine (a reverse proxy).',
-    '               It stays the same across restarts.',
+    'Your phone company has to reach Cardea over the internet, and this machine has no public internet',
+    'address of its own. With the free link, Cardea points your number at the new link each time it',
+    'starts; Cloudflare does not promise it is always up. Not sure? Keep the free link.',
   ].join('\n'),
   fields: [
     {
       name: PUBLIC_PROVIDER_KEY,
-      label: 'Public address',
+      label: 'How the phone company reaches this machine',
       kind: 'choice',
       required: true,
       choices: TUNNEL_PROVIDER_IDS,
       default: 'cloudflared',
     },
-    { name: PUBLIC_URL_KEY, label: 'Your https address (own_url only)', kind: 'text', required: false },
+    { name: PUBLIC_URL_KEY, label: 'Your web address (only with your own address)', kind: 'text', required: false },
   ],
   check(answers) {
     if (answers[PUBLIC_PROVIDER_KEY] !== 'own_url') return undefined;

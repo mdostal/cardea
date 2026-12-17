@@ -153,6 +153,14 @@ describe('R0.18 approval-required surfaces', () => {
           "operation": "token.rotate",
           "when": "always",
         },
+        {
+          "operation": "where.move",
+          "when": "always",
+        },
+        {
+          "operation": "where.receive",
+          "when": "always",
+        },
       ]
     `);
   });

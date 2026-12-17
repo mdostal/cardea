@@ -1,0 +1,423 @@
+{
+ "id": "p08",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 29,
+ "tokens": 26211,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to see a place to link my calendar or meetings right away, but this looks like raw code instructions for a computer install."
+    },
+    {
+     "step": "install",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what terms like npm ci, Pantheon mode, or Rolodex mean here."
+    },
+    {
+     "step": "install",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped the entire bottom section explaining the product vision and sibling apps because I only read the top line to get started."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Slug: example-close-coaching",
+    "Brand: Example Close Coaching",
+    "Blurb: Joins discovery meetings and books follow-ups"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was not sure what a 'slug' meant here, so I just typed my business name with dashes."
+    },
+    {
+     "step": "identity",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to set up video meeting links right away instead of technical naming fields."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to see an option for video meetings or link-based calls here. All the choices mention calls, so I picked full as the closest match."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": [
+    {
+     "step": "choice.phone",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated because I don't use a phone at all for my coaching business, only video meetings. I was looking for a way to select meeting setup instead."
+    }
+   ]
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.where",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to set up my calendar and video meetings by step 4, but it is asking about models and memory instead."
+    }
+   ]
+  },
+  {
+   "step": "where.place",
+   "title": "Where Cardea runs",
+   "given": [
+    "Where Cardea runs: this-machine"
+   ],
+   "notes": [
+    {
+     "step": "where.place",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if 'this-machine' meant my laptop, but the text said 'here, as now' so I assumed it was right."
+    }
+   ]
+  },
+  {
+   "step": "where.start_at_boot",
+   "title": "Start at boot",
+   "given": [
+    "Start Cardea at boot?: yes"
+   ],
+   "notes": [
+    {
+     "step": "where.start_at_boot",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I almost left it set to by hand, but since this is on my laptop I want it ready whenever my machine turns on."
+    }
+   ]
+  },
+  {
+   "step": "where.service",
+   "title": "How it starts",
+   "given": [
+    "Service: systemd"
+   ],
+   "notes": [
+    {
+     "step": "where.service",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what systemd or podman mean. I am just leaving it on systemd because it says it is the default."
+    },
+    {
+     "step": "where.service",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I was expecting to set up my calendar or meeting links by now instead of technical container options."
+    }
+   ]
+  },
+  {
+   "step": "where.models",
+   "title": "Where the model runs",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.memory",
+   "title": "Choose the memory adapter",
+   "given": [],
+   "notes": [
+    {
+     "step": "adapters.memory",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I don't know what a memory adapter or stdio is, so these options sound completely technical to me."
+    },
+    {
+     "step": "adapters.memory",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I was expecting to link my calendar or set up meeting links by now instead of picking database memory types."
+    }
+   ]
+  },
+  {
+   "step": "adapters.llm",
+   "title": "Choose the llm adapter",
+   "given": [
+    "Adapter for llm: llm.google"
+   ],
+   "notes": [
+    {
+     "step": "adapters.llm",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to check which one of these hosted options was cheapest and easiest since I do not want to set up my own local server."
+    }
+   ]
+  },
+  {
+   "step": "llm.google.model",
+   "title": "Google model",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.calendar",
+   "title": "Choose the calendar adapter",
+   "given": [
+    "Adapter for calendar: calendar.calendly"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.booking",
+   "title": "Choose the booking adapter",
+   "given": [
+    "Adapter for booking: booking.calendly"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.translation",
+   "title": "Choose the translation adapter",
+   "given": [],
+   "notes": [
+    {
+     "step": "adapters.translation",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I wasn't sure what a translation adapter meant here. The text mentions calls, but since I am not using phone calls anyway, I just kept it off."
+    }
+   ]
+  },
+  {
+   "step": "adapters.notes_source",
+   "title": "Choose the notes_source adapter",
+   "given": [
+    "Adapter for notes_source: notes_source.circleback"
+   ],
+   "notes": [
+    {
+     "step": "adapters.notes_source",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure if Circleback counts as my meeting notes tool, but since I use video meetings constantly I decided to pick it."
+    }
+   ]
+  },
+  {
+   "step": "adapters.outreach_check",
+   "title": "Choose the outreach_check adapter",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "invitations",
+   "title": "Which events are invitations",
+   "given": [
+    "Events that are invitations: attendee"
+   ],
+   "notes": []
+  },
+  {
+   "step": "invite_address",
+   "title": "The address people invite",
+   "given": [
+    "Address invitations are sent to (for example desk@example.com): desk@example.com"
+   ],
+   "notes": [
+    {
+     "step": "invite_address",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure what email address to put here, so I just typed the example address from the label."
+    }
+   ]
+  },
+  {
+   "step": "meeting_opening_line",
+   "title": "Opening line in meetings",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "booking.calendly.account",
+   "title": "Calendly booking",
+   "given": [
+    "Calendly plan (free: 5 bookings/day; paid: higher limit): paid"
+   ],
+   "notes": [
+    {
+     "step": "booking.calendly.account",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The box says I need to run a terminal command for the access token, but I am filling out this wizard in my browser."
+    }
+   ]
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": [
+    {
+     "step": "choice.character",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped character setup because I just want an assistant that books follow-up meetings without extra personality."
+    }
+   ]
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "pressed Use the recommended set"
+   ],
+   "notes": []
+  },
+  {
+   "step": "screening",
+   "title": "Screening",
+   "given": [
+    "Who should be put through (separate with \";\"): someone booking a discovery meeting; active coaching clients"
+   ],
+   "notes": [
+    {
+     "step": "screening",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "The text keeps referring to callers and calls, which made me pause since I am using this strictly for video meetings."
+    }
+   ]
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [],
+   "notes": [
+    {
+     "step": "forward_target",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I do not want phone calls at all, so I paused to figure out if leaving the number blank would mess anything up."
+    }
+   ]
+  },
+  {
+   "step": "answers",
+   "title": "Answering callers' questions",
+   "given": [],
+   "notes": [
+    {
+     "step": "answers",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what a slug is in 'cardea knowledge import '."
+    },
+    {
+     "step": "answers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The text mentions running terminal commands to turn this on later, which sounds overly technical for me."
+    }
+   ]
+  },
+  {
+   "step": "recording",
+   "title": "Call recording",
+   "given": [
+    "Record call audio?: no"
+   ],
+   "notes": [
+    {
+     "step": "recording",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped to figure out if meetings count as audio recording since the text says meetings are transcript only unless audio is turned on."
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "missing",
+     "severity": "slowed",
+     "text": "The review screen says my Calendly token is not set, but I was never given a box to paste it in."
+    },
+    {
+     "step": "review",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I don't know what 'systemd' or 'storage_adapter' mean in this summary list."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "final": {
+  "create": true,
+  "expected_order": [
+   "integrations",
+   "character",
+   "where",
+   "stack",
+   "phone"
+  ],
+  "missing": "I expected to see a place to enter my Calendly Personal Access Token or link my account during setup since it says 'not set' on this screen.",
+  "confident": 7
+ }
+}

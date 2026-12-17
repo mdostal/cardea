@@ -1,0 +1,149 @@
+// The `where` functions of `ctx.services` (s11-where-it-runs): the user service of this machine, the
+// move to the operator's own server and the check call of a local model. The composition root gives
+// the real shells; tests give fakes, so no test starts a service or reaches a host.
+
+import { fileURLToPath } from 'node:url';
+import type { LlmAdapter, Registry } from '@cardea/conversation';
+import { checkLocalModel, type ModelCheck } from '../adapters/llm/latency.js';
+import type { HomeRuntime } from '../core/adapters.js';
+import type { HomePath } from '../home/resolve.js';
+import type { Slug } from '../store/slug.js';
+import { type HostShell, inertShell, localShell, sshShell } from './host.js';
+import { checkoutRoot, gitArchive, type MoveDeps, type MoveInput, type MoveResult, moveReceptionist } from './move.js';
+import {
+  installedKind,
+  installService,
+  listenEnv,
+  literalPath,
+  removeService,
+  ServiceError,
+  type ServiceKind,
+  type ServiceLayout,
+  type ServiceView,
+  serviceState,
+} from './service.js';
+
+export interface ModelCheckResult {
+  /** The model adapter the receptionist uses, or null when it has none. */
+  adapter: string | null;
+  check: ModelCheck | { checked: false; reason: 'none' };
+}
+
+export interface WhereServices {
+  /** The Cardea user service of this machine, or null when there is none. */
+  serviceState(home: HomePath): Promise<ServiceView | null>;
+  /** Writes and starts the user service that runs this home at boot. */
+  installService(home: HomePath, kind: ServiceKind): Promise<{ service: ServiceView; lines: string[] }>;
+  /** Stops and removes it. */
+  removeService(home: HomePath): Promise<{ removed: boolean; lines: string[] }>;
+  /** Moves one receptionist to the operator's own server (where/move.ts). */
+  move(home: HomePath, input: MoveInput): Promise<MoveResult>;
+  /** Times the receptionist's model when it runs on this machine. */
+  checkModel(home: HomePath, slug: Slug): Promise<ModelCheckResult>;
+}
+
+export interface WhereDeps {
+  /** This machine; default `localShell()`. */
+  local?: HostShell;
+  /** A shell on an SSH host; default `sshShell` over `local`. */
+  ssh?(host: string): HostShell;
+  /** Opens a home with its resolver, for the model check. */
+  open?(home: HomePath): HomeRuntime;
+  adapters?: Registry;
+  /** The environment whose listener settings a unit carries. */
+  env?: Readonly<Record<string, string | undefined>>;
+  version: string;
+  /** The Node binary and the CLI entry a systemd unit runs; default this process's. */
+  node?: string;
+  cli?: string;
+  /** The checkout a Podman image is built from; default this one. */
+  root?: string;
+  packSource?: MoveDeps['packSource'];
+  /** The clock the model check times with; default `performance.now`. */
+  now?: () => number;
+}
+
+/** The CLI entry beside this module: `dist/cli/main.js` in a build. */
+function defaultCli(): string {
+  return fileURLToPath(new URL('../cli/main.js', import.meta.url));
+}
+
+export function createWhereServices(deps: WhereDeps): WhereServices {
+  // Under CARDEA_TEST=1 nothing reaches this machine's services or a host unless a test gives its fakes.
+  const testing = process.env.CARDEA_TEST === '1';
+  const local = deps.local ?? (testing ? inertShell() : localShell());
+  const ssh = deps.ssh ?? ((host: string) => (testing ? inertShell(host) : sshShell(host, local)));
+  const env = deps.env ?? {};
+  const image = `localhost/cardea:${deps.version}`;
+
+  async function layoutFor(home: HomePath, kind: ServiceKind): Promise<ServiceLayout> {
+    const listen = listenEnv(env);
+    if (kind === 'systemd') {
+      return {
+        home: literalPath(home),
+        node: literalPath(deps.node ?? process.execPath),
+        cli: literalPath(deps.cli ?? defaultCli()),
+        env: listen,
+      };
+    }
+    const root = deps.root ?? checkoutRoot();
+    const built = await local.run(['podman', 'build', '-t', image, '-f', `${root}/Dockerfile`, root]);
+    if (built.code !== 0) {
+      throw new ServiceError(
+        `podman build of ${image} failed (exit ${built.code}); run it by hand in the Cardea checkout to see why.`,
+      );
+    }
+    const port = Number(listen.CARDEA_PORT ?? 8752);
+    return { home: literalPath(home), image, port: Number.isInteger(port) ? port : 8752, env: listen };
+  }
+
+  return {
+    async serviceState() {
+      const kind = await installedKind(local);
+      return kind === undefined ? null : serviceState(local, kind);
+    },
+    async installService(home, kind) {
+      return installService(local, kind, await layoutFor(home, kind));
+    },
+    async removeService() {
+      const removed = await removeService(local);
+      return {
+        removed: removed.removed,
+        lines: removed.removed
+          ? [`Stopped and removed the ${removed.kind} user service on this machine.`]
+          : ['There was no Cardea user service on this machine.'],
+      };
+    },
+    move(home, input) {
+      return moveReceptionist(home, input, {
+        ssh,
+        local,
+        version: deps.version,
+        ...(deps.adapters ? { adapters: deps.adapters } : {}),
+        packSource: deps.packSource ?? gitArchive(local, deps.root ?? checkoutRoot()),
+      });
+    },
+    async checkModel(home, slug) {
+      if (deps.open === undefined) throw new Error('The model check is not available in this process.');
+      const runtime = deps.open(home);
+      try {
+        const choice = await runtime.choose(slug, 'llm');
+        if (choice === null || choice === undefined)
+          return { adapter: null, check: { checked: false, reason: 'none' } };
+        const resolved = await runtime.resolver.get(slug, 'llm');
+        if (!resolved.ok) {
+          return {
+            adapter: choice.adapterId,
+            check: { checked: false, reason: 'failed', message: `the model could not be set up (${resolved.reason})` },
+          };
+        }
+        return {
+          adapter: choice.adapterId,
+          check: await checkLocalModel(resolved.instance as LlmAdapter, deps.now ? { now: deps.now } : {}),
+        };
+      } finally {
+        await runtime.close();
+      }
+    },
+  };
+}

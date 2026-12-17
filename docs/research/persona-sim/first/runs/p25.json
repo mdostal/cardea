@@ -1,0 +1,74 @@
+{
+ "id": "p25",
+ "front_end": "answers-file",
+ "model": "gemini-3.5-flash",
+ "calls": 3,
+ "tokens": 4192,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I ignored the section about Pantheon services and calendar VIP routing. I only care about running the CLI tool locally using the provided answers file."
+    }
+   ]
+  },
+  {
+   "step": "answers-file.1",
+   "title": "Answers file, attempt 1",
+   "given": [
+    "accepted"
+   ],
+   "notes": [
+    {
+     "step": "answers-file.1",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I had to check whether forward.number accepts an empty string to disable call forwarding or if the key should be omitted entirely."
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected the stack and host environment configuration to come first in the setup order rather than phone settings."
+    },
+    {
+     "step": "review",
+     "kind": "missing",
+     "severity": "minor",
+     "text": "I looked for network binding details in the final summary to verify no public interfaces were listening, but it only showed missing feature stubs."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "final": {
+  "create": true,
+  "expected_order": [
+   "stack",
+   "where",
+   "phone",
+   "character",
+   "integrations"
+  ],
+  "missing": "I expected to see an explicit confirmation that all bound sockets default to localhost (127.0.0.1) rather than 0.0.0.0 before creating the instance.",
+  "confident": 6
+ }
+}

@@ -51,6 +51,7 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   },
   'memory.cards.build': { slug: 'studio', dry_run: false },
   'memory.move': { slug: 'studio', to: 'memory.mnemosyne' },
+  'where.service.remove': {},
 };
 
 const KNOWLEDGE_ENTRY = {
@@ -206,6 +207,9 @@ function makeRecordingRegistry(op: AnyOperation) {
           conversations_copied: 1,
           counts_match: true,
         };
+      }
+      if (op.name === 'where.service.remove') {
+        return { removed: true, lines: ['Stopped and removed the systemd user service on this machine.'] };
       }
       throw new Error(`Add sample output for ${op.name}`);
     },

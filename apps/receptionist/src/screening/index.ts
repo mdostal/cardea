@@ -1,4 +1,5 @@
 // The receptionist's screening behaviour (s1-screening-policy).
+export { type AnswerKind, answerKind, answersQuestion } from './answer-shape.js';
 export {
   DEFAULT_PERSONA_TONE,
   DEFAULT_QUESTIONS,
