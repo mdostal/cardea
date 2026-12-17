@@ -107,6 +107,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0028',
       '0029',
       '0030',
+      '0031',
     ]);
     expect(await tables(store)).toEqual([
       'a2a_peers',
@@ -161,6 +162,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       'pairing_attempts',
       'pairing_codes',
       'profile',
+      'quarantine',
       'schema_migrations',
       'settings',
     ]);

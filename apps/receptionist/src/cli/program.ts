@@ -22,6 +22,7 @@ import { registerCommands as registerMeetings } from './commands/meetings.js';
 import { registerCommands as registerMemoryServer } from './commands/memory-server.js';
 import { registerCommands as registerMessages } from './commands/messages.js';
 import { registerCommands as registerNumbers } from './commands/numbers.js';
+import { registerCommands as registerQuarantine } from './commands/quarantine.js';
 import { registerCommands as registerReceptionist } from './commands/receptionist.js';
 import { registerCommands as registerReplies } from './commands/replies.js';
 import { registerCommands as registerSettings } from './commands/settings.js';
@@ -57,6 +58,7 @@ export function createProgram(runtime: CliRuntime): Command {
   registerSettings(program);
   registerChannels(program);
   registerReplies(program);
+  registerQuarantine(program);
   registerStart(program);
   registerMcp(program);
   registerMemoryServer(program);
