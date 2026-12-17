@@ -1,11 +1,20 @@
+// One Gmail connection (PANT-2937): a history cursor per mailbox and account, read every
+// `poll_seconds` with jitter, in every audience. Each new inbound message becomes a turn in its
+// thread's text session. A message Cardea may not draft for (the connection only observes, the
+// thread is the operator's or another tool's, it is Spam, or somebody is drafting in it) is still
+// handed to the runner, marked as observed: it joins the session and nothing is drafted. Only the
+// first run of a connection reads back `rescan_days`; after that a cursor Gmail no longer knows
+// resumes from the newest message and leaves a gap note, and nothing older is read again.
 import { createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { ScopeStorage } from '@cardea/conversation';
 import type { ChannelContext } from '../../../channels/kind.js';
 import type { HeldReplyDraft } from '../../../channels/text/runner.js';
-import type { InboundSink, MessageChannelParts } from '../../../contracts/index.js';
+import type { InboundEvent, InboundSink, MessageChannelParts } from '../../../contracts/index.js';
+import type { ObserveReasonNote } from '../../../events/types.js';
+import { memoryThreadOwners, type OwnerChange, type ThreadOwners } from '../../../threads/owners.js';
 import type { GmailApi } from './api.js';
-import { candidate, header } from './mail.js';
+import { header, inspect } from './mail.js';
 import { type MailSettings, signed } from './settings.js';
 
 interface Waiting {
@@ -15,6 +24,18 @@ interface Waiting {
   held: string;
   parent: string;
 }
+
+/** What a connection may do with mail: the seam the autonomy modes fill in (PANT-2940). */
+export type MailAutonomy = 'observe_only' | 'draft_only';
+
+/** A stretch of history that could not be read: Gmail no longer knew the cursor. */
+export interface GapNote {
+  at: string;
+  from: string;
+  to: string;
+}
+const GAPS_KEPT = 20;
+
 export interface MailboxContext {
   stayOut: NonNullable<ChannelContext['stayOut']>;
   audience: ChannelContext['audience'];
@@ -23,13 +44,36 @@ export interface MailboxContext {
   settled(): Promise<void>;
   onError(error: Error): void;
   wait?(signal: AbortSignal): Promise<void>;
+  /** The connection's account label; absent for the default account. Keeps two links of one address apart. */
+  account?: string;
+  /** Who answers each thread of this connection; in memory when absent. */
+  threads?: ThreadOwners;
+  /** What the connection may do now; by default it drafts only while it serves guests. */
+  autonomy?(): MailAutonomy;
+  /** Publishes a change of who answers a thread on the session of the message that showed it. */
+  announce?(sessionId: string, change: OwnerChange): void;
+  /** Told when a gap was noted. */
+  gap?(note: GapNote): void;
+  /** For the jitter of the poll interval; Math.random by default. */
+  random?(): number;
 }
+
+const digest = (value: string) => createHash('sha256').update(value).digest('hex');
+
 export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettings, ctx: MailboxContext) {
   const stop = new AbortController();
+  const threads = ctx.threads ?? memoryThreadOwners();
+  const autonomy = ctx.autonomy ?? (() => (ctx.audience() === 'guests' ? 'draft_only' : 'observe_only'));
+  const drafts = () => autonomy() !== 'observe_only';
   let address = '';
   let prefix = '';
   let waiting: Waiting[] = [];
+  /** The messages being handed to the runner as observed, by reference, and why. */
+  const observing = new Map<string, ObserveReasonNote>();
+  const announcing = new Set<Promise<void>>();
   const save = () => storage.set(prefix + 'waiting', JSON.stringify(waiting));
+  const draftedKey = (parent: string) => prefix + 'drafted/' + digest(parent);
+
   async function reconcile() {
     for (const item of [...waiting]) {
       if (await api.exists(item.draft)) continue;
@@ -43,18 +87,44 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
       ctx.resume(item.session);
     }
   }
+
+  /** The thread as it reads now, with which of its sent replies were Cardea's drafts. */
+  async function look(thread: string) {
+    const messages = await api.thread(thread);
+    const ours = new Set<string>();
+    for (const m of messages) {
+      const parent = m.labelIds.includes('SENT') ? header(m.payload, 'in-reply-to') : '';
+      if (parent && (await storage.get(draftedKey(parent)))) ours.add(parent);
+    }
+    return inspect(messages, address, s, (parent) => ours.has(parent));
+  }
+  type Look = NonNullable<Awaited<ReturnType<typeof look>>>;
+
+  /** Why a thread may only be observed, or undefined when Cardea may draft in it. */
+  async function observeWhy(thread: string, seen: Look): Promise<ObserveReasonNote | undefined> {
+    if (seen.observe) return seen.observe;
+    let owner = await threads.get(thread);
+    // The operator wrote in it and Cardea had not been handed it: theirs from now on.
+    if (owner === undefined && seen.operatorSent) owner = await threads.detect(thread, 'operator');
+    if (owner === 'operator' || owner === 'other_tool') return owner;
+    return drafts() ? undefined : 'observe_only';
+  }
+
   async function current(thread: string) {
-    if (stop.signal.aborted || ctx.audience() !== 'guests' || waiting.some((w) => w.thread === thread)) return;
-    const mail = candidate(await api.thread(thread), address, s);
-    if (!mail || mail.thread !== thread || stop.signal.aborted || ctx.audience() !== 'guests') return;
-    if (await ctx.stayOut(mail.sender, thread)) return;
-    if (!stop.signal.aborted && ctx.audience() === 'guests') return mail;
+    if (stop.signal.aborted || !drafts() || waiting.some((w) => w.thread === thread)) return;
+    const seen = await look(thread);
+    if (!seen || seen.mail.thread !== thread || stop.signal.aborted) return;
+    if ((await observeWhy(thread, seen)) !== undefined) return;
+    if (await ctx.stayOut(seen.mail.sender, thread)) return;
+    if (!stop.signal.aborted && drafts()) return seen.mail;
   }
   async function write(thread: string, text: string, ref?: string) {
     // The operator may have replied or started drafting during the model turn.
     const mail = await current(thread);
     if (!mail || (ref && mail.ref !== ref)) return;
     const draft = await api.create(mail, address, text);
+    // A reply sent from this draft is Cardea's, not the operator's taking over the thread.
+    await storage.set(draftedKey(mail.parent), '1');
     return { draft, mail };
   }
   // The runner swallows delivery errors. Persist one turn before doing network I/O,
@@ -86,41 +156,82 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
     await storage.set(prefix + 'seen/' + input.inReplyTo, '1');
     await storage.delete(key);
   }
+
+  /** Gmail no longer knows the cursor: resume from the newest message and note what was skipped. */
+  async function noteGap(from: string, to: string) {
+    const note: GapNote = { at: new Date().toISOString(), from, to };
+    const gaps = JSON.parse((await storage.get(prefix + 'gaps')) ?? '[]') as GapNote[];
+    await storage.set(prefix + 'gaps', JSON.stringify([...gaps, note].slice(-GAPS_KEPT)));
+    ctx.gap?.(note);
+  }
+
   async function poll(sink: InboundSink) {
-    if (ctx.audience() !== 'guests' && !prefix) return;
     const profile = await api.profile();
     address = profile.emailAddress;
-    prefix = createHash('sha256').update(address).digest('hex') + '/';
+    prefix = digest(ctx.account === undefined ? address : `${address}\u0000${ctx.account}`) + '/';
     waiting = JSON.parse((await storage.get(prefix + 'waiting')) ?? '[]') as Waiting[];
     const key = prefix + 'cursor';
     const cursor = await storage.get(key);
-    // Snapshot before listing so changes during a rescan arrive in the next poll.
-    const changes = (cursor ? await api.changes(cursor) : undefined) ?? (await api.changes(undefined));
+    let changes: { refs: Map<string, string>; checkpoint: string | undefined } | undefined;
+    if (cursor) {
+      changes = await api.changes(cursor);
+      if (!changes) {
+        await noteGap(cursor, profile.historyId);
+        changes = { refs: new Map(), checkpoint: profile.historyId };
+      }
+    } else {
+      // The first run only. The profile was read first, so what lands meanwhile comes in the next poll.
+      changes = await api.changes(undefined);
+    }
     if (!changes) throw new Error('Gmail history unavailable');
-    if (ctx.audience() === 'guests') await flush();
+    if (drafts()) await flush();
     await reconcile();
-    if (ctx.audience() !== 'guests') return;
     for (const thread of new Set(changes.refs.values())) {
-      if (stop.signal.aborted || ctx.audience() !== 'guests') return;
-      const mail = await current(thread);
-      if (!mail || !changes.refs.has(mail.ref)) continue;
-      const seen = prefix + 'seen/' + mail.ref;
-      if (await storage.get(seen)) continue;
-      await sink({
-        type: 'message',
-        thread: { id: thread },
-        messageRef: mail.ref,
-        author: { id: mail.sender },
-        direct: true,
-        attachments: 0,
-        text: mail.text,
-      });
-      await ctx.settled();
-      await flush();
-      await storage.set(seen, '1');
+      if (stop.signal.aborted) return;
+      const seen = await look(thread);
+      if (!seen || !changes.refs.has(seen.mail.ref)) continue;
+      const { mail } = seen;
+      const seenKey = prefix + 'seen/' + mail.ref;
+      if (await storage.get(seenKey)) continue;
+      const why = await observeWhy(thread, seen);
+      if (why === undefined && (await ctx.stayOut(mail.sender, thread))) continue;
+      if (why !== undefined) observing.set(mail.ref, why);
+      try {
+        await sink({
+          type: 'message',
+          thread: { id: thread },
+          messageRef: mail.ref,
+          author: { id: mail.sender },
+          direct: true,
+          attachments: 0,
+          text: mail.text,
+          mail: mail.meta,
+        });
+        await ctx.settled();
+        await Promise.all(announcing);
+      } finally {
+        observing.delete(mail.ref);
+      }
+      if (why === undefined) await flush();
+      await storage.set(seenKey, '1');
     }
     await storage.set(key, changes.checkpoint ?? profile.historyId);
   }
+
+  /** The runner took a message into a session: publish a pending change of its thread's owner there. */
+  function taken(event: Extract<InboundEvent, { type: 'message' }>, sessionId: string) {
+    const work = threads.announce(event.thread.id).then(
+      (change) => {
+        if (change !== undefined) ctx.announce?.(sessionId, change);
+      },
+      () => ctx.onError(new Error('Gmail thread owner unavailable')),
+    );
+    const tracked = work.finally(() => announcing.delete(tracked));
+    announcing.add(tracked);
+  }
+
+  const interval = () => Math.round(s.poll_seconds * 1000 * (0.9 + 0.2 * (ctx.random ?? Math.random)()));
+
   const parts: MessageChannelParts = {
     traits: { kind: 'message', features: ['text', 'threads'] },
     identity: { kind: 'email', assurance: 'claimed', selfPairing: false },
@@ -134,7 +245,7 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
           if (!running.aborted) ctx.onError(new Error('Gmail synchronization failed'));
         }
         if (running.aborted) return;
-        await (ctx.wait?.(running) ?? delay(30000, undefined, { signal: running })).catch(() => {});
+        await (ctx.wait?.(running) ?? delay(interval(), undefined, { signal: running })).catch(() => {});
       }
     },
     async deliver(thread, text, ref) {
@@ -147,5 +258,13 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
       stop.abort();
     },
   };
-  return { parts, hold, poll };
+  return {
+    parts,
+    hold,
+    poll,
+    taken,
+    interval,
+    /** Why the runner should only observe this message, while it is being handed over. */
+    observing: (messageRef: string) => observing.get(messageRef),
+  };
 }

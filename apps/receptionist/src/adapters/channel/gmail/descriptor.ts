@@ -2,6 +2,7 @@ import type { Scope } from '@cardea/conversation';
 import { z } from 'zod';
 import type { ChannelContext, MessageChannelDescriptor } from '../../../channels/kind.js';
 import { runTextChannel, type TextChannel } from '../../../channels/text/runner.js';
+import { emitSafely } from '../../../events/bus.js';
 import { GOOGLE_CLIENT_SECRET } from '../../calendar/google/settings.js';
 import type { GoogleLimits } from '../../calendar/google/tokens.js';
 import { gmailApi } from './api.js';
@@ -15,7 +16,7 @@ export const gmailDescriptor: MessageChannelDescriptor<'channel'> = {
   channelKind: 'message',
   title: 'Gmail',
   identity: { kind: 'email', normalise: (value) => z.email().parse(value.trim().toLowerCase()) },
-  summary: 'Read mail and prepare held replies for review in Gmail.',
+  summary: 'Read mail from one or more accounts and prepare held replies for review in Gmail.',
   firstParty: true,
   needsStorage: true,
   settingsVersion: 1,
@@ -45,6 +46,7 @@ export async function createGmail(
   const stop = new AbortController();
   const s = GmailSettings.parse(settings);
   let runner: TextChannel;
+  const events = ctx.events;
   const mail = gmailChannel(gmailApi(scope, s, stop.signal, limits), scope.storage, s, {
     ...ctx,
     wait,
@@ -52,6 +54,17 @@ export async function createGmail(
     stayOut: ctx.stayOut,
     resume: (id) => runner.resumeHeldReply?.(id),
     settled: () => runner.settled(),
+    announce(sessionId, change) {
+      if (events === undefined) return;
+      emitSafely(events.bus, {
+        type: 'thread.owner_changed',
+        scopeId: events.scopeId,
+        sessionId,
+        channel: { id: events.channelId, kind: 'message' },
+        data: change,
+      });
+    },
+    gap: () => ctx.onError(new Error('Gmail history expired; reading resumed from the newest mail and a gap is noted')),
   });
   // Runner notices, takeover lines and generic approvals cannot create mail.
   runner = runTextChannel(
@@ -65,6 +78,8 @@ export async function createGmail(
       ...ctx,
       repliesHold: () => true,
       onHoldReply: mail.hold,
+      observe: (event) => mail.observing(event.messageRef),
+      taken: mail.taken,
     },
   );
   return {

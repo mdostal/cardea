@@ -15,7 +15,7 @@ import type { AgentPeers } from '../contracts/agent-peers.js';
 import type { ConversationHost } from '../contracts/channel.js';
 import type { HomePath } from '../home/resolve.js';
 import { createRouteBindings } from '../public/binding.js';
-import type { ChannelEntry } from '../settings/schema.js';
+import { type ChannelEntry, connectionKey } from '../settings/schema.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import { ReceptionistStores } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
@@ -70,7 +70,7 @@ export function createConnectedSide(deps: ConnectedSideDeps): ConnectedSide {
   const ownHost = (slug: Slug, entry: ChannelEntry) => {
     const operator = messageOutput({
       async send(sessionId, text) {
-        const channel = bySlug.get(slug)?.instance(entry.id);
+        const channel = bySlug.get(slug)?.instance(connectionKey(entry));
         if (channel?.send === undefined) throw new Error('the channel of this conversation is not running');
         await channel.send(sessionId, text);
       },
@@ -84,7 +84,12 @@ export function createConnectedSide(deps: ConnectedSideDeps): ConnectedSide {
           runtime: deps.runtime(),
           registry: deps.registry,
           settings: deps.settings,
-          path: { channelId: entry.id, channelKind: 'message', runtimeId: 'text', runtimeAudioRecording: false },
+          path: {
+            channelId: connectionKey(entry),
+            channelKind: 'message',
+            runtimeId: 'text',
+            runtimeAudioRecording: false,
+          },
           limits: TEXT_CONVERSATION_LIMITS,
           warn: (error, message) => deps.warn(slug, error, message),
           live: deps.live,
