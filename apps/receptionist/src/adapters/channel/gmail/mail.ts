@@ -189,7 +189,7 @@ function everyText(p: Part): string[] {
   if (p.filename || p.body?.attachmentId || /^attachment/i.test(header(p, 'content-disposition'))) return [];
   if (p.mimeType.startsWith('multipart/')) return (p.parts ?? []).flatMap(everyText);
   if (!p.mimeType.startsWith('text/') || !p.body?.data) return [];
-  return [Buffer.from(p.body.data, 'base64url').toString('utf8')];
+  return [Buffer.from(p.body.data, 'base64url').toString('utf8').replaceAll('\r', '')];
 }
 
 const ADDRESS = /[^\s<>,;:"'()[\]]+@[^\s<>,;:"'()[\]]+/g;
