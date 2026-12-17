@@ -108,8 +108,9 @@ export interface CommandArgumentSpec {
   description: string;
   optional?: boolean;
   /**
-   * `text-file`: the argument names a UTF-8 file; the field becomes `{ name, text }` (the file's base
-   * name and its content), so the operation never opens a path on the machine that runs it.
+   * `text-file`: the argument names a UTF-8 file, or is `-` for what is piped in; the field becomes
+   * `{ name, text }` (the file's base name and its content), so the operation never opens a path on the
+   * machine that runs it.
    */
   read?: 'text-file';
   /** Maximum file size in bytes when `read` is `text-file` (default 4 MB). */
@@ -359,9 +360,32 @@ export function registerProcessCommand(
 /** The largest file a `text-file` argument reads, in bytes. */
 const TEXT_FILE_MAX_BYTES = 4 * 1024 * 1024;
 
-/** The base name and UTF-8 content of the file `flag` names; a failure names the flag, never the content. */
-function textFile(flag: string, path: unknown, maxBytes = TEXT_FILE_MAX_BYTES): { name: string; text: string } {
+/** The name a `text-file` argument of `-` is given: the text was piped in, not read from a file. */
+export const PIPED_TEXT_NAME = 'pasted.txt';
+
+/**
+ * The base name and UTF-8 content of the file `flag` names, or of what is piped in when it is `-`; a
+ * failure names the flag, never the content.
+ */
+export function textFile(
+  flag: string,
+  path: unknown,
+  maxBytes = TEXT_FILE_MAX_BYTES,
+  readPiped: () => string = () => readFileSync(0, 'utf8'),
+): { name: string; text: string } {
   const file = String(path);
+  if (file === '-') {
+    let piped: string;
+    try {
+      piped = readPiped();
+    } catch {
+      throw new OperationError(`${flag}: nothing could be read from what was piped in`);
+    }
+    if (Buffer.byteLength(piped, 'utf8') > maxBytes) {
+      throw new OperationError(`${flag}: what was piped in is larger than ${maxBytes} bytes`);
+    }
+    return { name: PIPED_TEXT_NAME, text: piped };
+  }
   let text: string;
   try {
     if (statSync(file).size > maxBytes) {

@@ -114,6 +114,7 @@ import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } fro
 import { createLiveRemoval } from './live-removal.js';
 import { createLiveSide, type LiveSide } from './live-side.js';
 import { calendarDoctorFindings, createMeetingsServices, joinerDoctorFindings } from './meetings.js';
+import { createMeetingChatServices } from './meetings-chat.js';
 import { createLiveMeetings } from './meetings-live.js';
 import { createLiveMemory } from './memory.js';
 import { createPairingSide } from './pairing-side.js';
@@ -311,6 +312,7 @@ export function instanceServices(
       kinds: mechanism.joinerKinds,
       open: (home) => mechanism.open(home),
     }),
+    meetingChat: createMeetingChatServices(),
     booking: createBookingServices({
       open: (home) => mechanism.open(home),
     }),
