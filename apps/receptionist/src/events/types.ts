@@ -23,6 +23,7 @@ import {
 } from '../contracts/meeting.js';
 import { OUTBOUND_SURFACES } from '../policy/leak-guard.js';
 import { BOOKING_TIERS } from '../policy/schema.js';
+import { SCAM_SIGNALS, TRIAGE_ROUTES, TRIAGE_SIGNALS } from '../triage/types.js';
 
 /** The longest untrusted text an event carries, in characters (code points). */
 export const UNTRUSTED_TEXT_MAX = 2000;
@@ -280,6 +281,27 @@ export const EVENT_SCHEMAS = {
       recipientTier: z.enum(BOOKING_TIERS),
       linkTier: z.enum(BOOKING_TIERS),
       links: z.number().int().positive(),
+    }),
+    untrusted: untrusted({}),
+  },
+  'triage.routed': {
+    // The route triage picked for one inbound message (PANT-2942, G23): enums and flags, never its text.
+    data: z.strictObject({
+      route: z.enum(TRIAGE_ROUTES),
+      held: z.boolean(),
+      verified: z.boolean(),
+      seller: z.boolean(),
+      signals: z.array(z.enum(TRIAGE_SIGNALS)),
+      classifier: z.enum(['not_needed', 'used', 'failed', 'unavailable']),
+    }),
+    untrusted: untrusted({}),
+  },
+  'triage.quarantined': {
+    // A message stored in the quarantine for scam signals (G28); `knownContact` makes it reach the operator at once (D88).
+    data: z.strictObject({
+      quarantineId: eventId(),
+      signals: z.array(z.enum(SCAM_SIGNALS)),
+      knownContact: z.boolean(),
     }),
     untrusted: untrusted({}),
   },

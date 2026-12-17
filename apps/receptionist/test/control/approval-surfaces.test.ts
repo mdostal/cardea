@@ -122,6 +122,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "quarantine.release",
+          "when": "always",
+        },
+        {
           "operation": "receptionist.backup",
           "when": "always",
         },
