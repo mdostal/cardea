@@ -22,6 +22,10 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // The shell: the receptionist switcher, the approvals badge and screen, and the devices page.
   'character.gallery': 'run',
   'character.place': 'request',
+  // Hearing a voice on the character screen (PANT-2918): a sample spends the operator's own speech
+  // credits on one capped line and changes no setting.
+  'character.voices': 'run',
+  'character.sample': 'run',
   'receptionist.list': 'run',
   'approvals.list': 'run',
   'ui.sessions.list': 'run',

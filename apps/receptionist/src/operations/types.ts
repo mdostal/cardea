@@ -1,7 +1,7 @@
 // The operations layer (D27, R0.18). Every operator action is one `Operation` in one registry; the CLI,
 // the operator API and the MCP server (F6b) are thin surfaces over it. Operations live in the
 // application, never in the engine.
-import type { Answers, DoctorFinding, Registry, Secret } from '@cardea/conversation';
+import type { Answers, DoctorFinding, Registry, Secret, TtsAdapter } from '@cardea/conversation';
 import type { PublicKnowledgeReader } from '@cardea/conversation/public';
 import type { ZodTypeAny, z } from 'zod';
 import type { AccountRules, AccountRulesChange } from '../answers/account-rules.js';
@@ -498,6 +498,12 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   where?: WhereServices;
   /** Repairs what can be recomputed, per receptionist, and reports it (`doctor --fix`). Absent in a stub. */
   doctorFix?(home: HomePath): Promise<DoctorFinding[]>;
+  /**
+   * A speech adapter of one receptionist with the given settings and its own configured key, for a
+   * voice sample (PANT-2918). Fails with a message Cardea wrote when the adapter or settings are
+   * refused. Absent in a process built without the adapter mechanism.
+   */
+  speech?(home: HomePath, slug: Slug, adapterId: string, settings: Record<string, unknown>): Promise<TtsAdapter>;
   /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */
   doctor(home: HomePath): Promise<DoctorFinding[]>;
   /**

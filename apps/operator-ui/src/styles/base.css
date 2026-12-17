@@ -1335,6 +1335,24 @@ textarea.field {
 .character-card h2 {
   text-transform: capitalize;
 }
+.voice-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.voice-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--space-2);
+  overflow-wrap: anywhere;
+}
 .character-card .colour-preview,
 .character-card img {
   width: 100%;

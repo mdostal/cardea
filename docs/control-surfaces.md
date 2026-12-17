@@ -89,6 +89,7 @@ A browser signed in with a code from `cardea ui pair` holds a `ui` token: `read`
 | Shell, approvals, devices | `receptionist.list`, `approvals.list`, `ui.sessions.list`, `ui.sessions.revoke` |
 | Live call | `calls.live.list`, `calls.live.say`, `.take`, `.release`, `.forward`, `.end`, and the event stream |
 | Calls and messages | `calls.list`, `calls.show`, `calls.events`, `messages.list`, `messages.show`, `messages.mark_read` |
+| Character | `character.gallery`, `character.voices`, `character.sample`; `character.place` as a request only |
 | Settings and setup | `settings.show`, `settings.set`, `settings.install.show`, `wizard.next`, `wizard.stack`, `receptionist.add`; `settings.wizard` and `settings.install.set` as requests only |
 | Talk | `talk.start`, `talk.say`, `talk.end`, `talk.voice` |
 
@@ -304,6 +305,17 @@ The meetings of a receptionist ([meetings.md](meetings.md)). All twelve are on t
 | `meetings.chat.list` | `cardea meetings chat list <slug> <id> [--limit <n>] [--after <seq>]` | read; `read` | A meeting's chat in order: id, number, source (`import` or `live`) and time; every author and message under `untrusted`. `next` is the `after` of the next page |
 
 `settings.set` refuses the `meetings.joiners` key on every surface: only these operations write it.
+
+## Character voices
+
+Hearing a voice before choosing it ([character-format.md](character-format.md#hearing-a-voice-before-choosing-it)). Both are on the CLI, the operator API and MCP; none is excluded.
+
+| Operation | CLI | Scopes | Returns |
+| --- | --- | --- | --- |
+| `character.voices` | `cardea character voices <slug> [--provider <name>]` | `read` | The speech adapter's documented voices (name, short description, whether the character uses it) and the providers that have a list |
+| `character.sample` | `cardea character sample <slug> <voice> [--provider] [--model] [--text]` | `write` | The spoken line (quoted operator text), whether it came from the cache, the format, size and cached file; with `audio: true` (the operator UI) also the audio as a `data:audio/...` URL |
+
+`character.sample` spends the operator's own provider credits on one line of at most 300 characters and changes no setting, so it is not approval-required (D41). It needs `write`: the default read-only MCP server and `read` tokens do not list it, and each call writes an `operation_executed` audit row. The key comes from the receptionist's own secrets and is never an input or an output. A browser session may call both from the Character screen; the UI plays the sample from a `data:` URL, which the UI's `media-src 'self' data:` allows.
 
 ## Confirmation field
 
