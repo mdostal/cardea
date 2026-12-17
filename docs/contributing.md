@@ -70,6 +70,10 @@ Before a milestone or README rewrite lands, someone who did **not** write the RE
 4. Stop the stopwatch when the receptionist is listed (target: under 10 minutes / 600 seconds from clone to a listed receptionist).
 5. Record the elapsed time (in seconds) and every stumble, unclear step, or friction point in the pull request description.
 
+## End-to-end tests of the built program
+
+A test that runs the built `cardea` program (`cardea start` on a test home, with fake carrier, model, tunnel, speech and calendars) uses the test provider pack: one test-only switch, `CARDEA_TEST_PACK`, refused on any home that is not marked as a test home. See [the test provider pack](testing/test-pack.md).
+
 ## Manual checks
 
 Some things are checked by hand and recorded in the pull request where a story asks for it:

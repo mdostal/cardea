@@ -9,6 +9,16 @@ if (!check.ok) {
   process.exit(1);
 }
 
+// The test provider pack (src/testing/pack.ts): off unless CARDEA_TEST_PACK is set, and refused on a home that is
+// not marked as a test home, before anything is created.
+const { loadTestPack } = await import('../testing/pack.js');
+const pack = loadTestPack(process.env, process.argv.slice(2));
+if (!pack.ok) {
+  process.stderr.write(`${pack.message}\n`);
+  process.exit(2);
+}
+const seams = pack.seams;
+
 const { setPrivateUmask } = await import('../home/guards.js');
 const { startMcpStdio } = await import('../control/mcp/stdio.js');
 const { cliWiring, cliStartService, cliStartMemoryServer, cliOpenTalk } = await import('./services.js');
@@ -19,8 +29,8 @@ const { askAtTerminal, createPrompter } = await import('./prompt.js');
 // Before anything is created: every file and directory Cardea makes is private.
 setPrivateUmask();
 
-const start = cliStartService(process.env);
-const { services, collect } = cliWiring(process.env);
+const start = cliStartService(process.env, seams);
+const { services, collect } = cliWiring(process.env, seams);
 
 const program = createProgram({
   registry: operations,
@@ -53,7 +63,7 @@ const program = createProgram({
     return 0;
   },
   startMemoryServer: cliStartMemoryServer,
-  openTalk: cliOpenTalk(process.env),
+  openTalk: cliOpenTalk(process.env, seams),
   env: process.env,
   isTerminal: process.stdout.isTTY === true && process.stdin.isTTY === true,
   ask: askAtTerminal,
