@@ -406,11 +406,13 @@ describe.skipIf(CHROMIUM === undefined)('PANT-2801 character on camera in a scri
       });
 
       try {
-        const page = await until(
+        const found = await until(
           () => context?.pages()[0],
           (p): p is Page => p !== undefined,
           'the meeting page',
         );
+        if (!found) throw new Error('the meeting page is missing');
+        const page: Page = found;
         await until(
           () => page.evaluate(() => window.fake.tracks.length),
           (n) => n === 2,
