@@ -480,7 +480,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       };
       let busy: BusyResult = { intervals: [], complete: true };
       const calendar = await Promise.resolve()
-        .then(() => runtime.resolver.get(slug, CALENDAR_READ_CAPABILITY))
+        .then(() => runtime.resolver.get(slug, CALENDAR_CAPABILITY))
         .catch(() => undefined);
       if (calendar?.ok) {
         busy = await busyAcross(

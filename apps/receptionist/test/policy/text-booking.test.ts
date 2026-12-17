@@ -13,6 +13,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { storedSettings } from '../../src/cli/services.js';
 import type { BookingAdapter } from '../../src/contracts/booking.js';
+import type { BusyResult, CalendarReader } from '../../src/contracts/calendar.js';
 import type { HomeRuntime } from '../../src/core/adapters.js';
 import { createBookingServices } from '../../src/core/booking.js';
 import { openReceptionistRuntime } from '../../src/core/receptionist-runtime.js';
@@ -35,12 +36,30 @@ const SENDER: ContactRef = { contactId: 'ct_eeeeeeeeeeeeeeeeeeeeeeee', assurance
 
 type Step = { says: string; note?: Record<string, string>; pick?: boolean };
 
-async function receptionist(opts: { kind: 'message' | 'live'; policy: boolean; slots: string[] }) {
+async function receptionist(opts: {
+  kind: 'message' | 'live';
+  policy: boolean;
+  slots: string[];
+  /** A fake calendar that answers these busy times; without it the receptionist has no calendar. */
+  busy?: BusyResult;
+}) {
   const server = await fakeCalcomBooking(opts.slots);
   onCleanup(() => server.close());
   let fetched = 0;
   /** With a policy, the free times are ready only after the calendar's busy times were read. */
   let calendarRead = 0;
+  /** The calendars the busy times were asked for. */
+  const busyAsked: (readonly string[] | undefined)[] = [];
+  const busy = opts.busy;
+  const calendar: Partial<CalendarReader> | undefined =
+    busy === undefined
+      ? undefined
+      : {
+          busy: async (_window, _signal, options) => {
+            busyAsked.push(options?.calendars);
+            return busy;
+          },
+        };
   const given = calcomBookingAdapter(server);
   const adapter: BookingAdapter = {
     ...given,
@@ -83,6 +102,10 @@ async function receptionist(opts: { kind: 'message' | 'live'; policy: boolean; s
       ...opened.resolver,
       get: async (name: string, capability: string) => {
         if (capability === 'booking') return { ok: true, instance: adapter };
+        if (capability === 'calendar' && calendar !== undefined) {
+          calendarRead += 1;
+          return { ok: true, instance: calendar };
+        }
         try {
           return await opened.resolver.get(name as never, capability as never);
         } finally {
@@ -119,6 +142,7 @@ async function receptionist(opts: { kind: 'message' | 'live'; policy: boolean; s
 
   return {
     prompts,
+    busyAsked,
     list: () => services.list(h.home, 'studio'),
     /** A typed conversation as the text runner begins it: `message_only`. */
     async converse(steps: readonly Step[]): Promise<string[]> {
@@ -171,6 +195,31 @@ describe('S13.6 booking on a typed channel', () => {
     const r = await receptionist({ kind: 'message', policy: true, slots: [IN_BLOCK, AFTERNOON] });
     await r.converse([WHO, PICK, NO_ADDRESS]);
     expect((await r.list()).map(({ slotStart }) => slotStart)).toEqual([AFTERNOON]);
+  });
+
+  it('a busy time on the calendar keeps that free time from being offered; the policy’s busy calendars are asked', async () => {
+    const LATER = '2026-12-16T20:00:00.000Z';
+    const r = await receptionist({
+      kind: 'message',
+      policy: true,
+      slots: [AFTERNOON, LATER],
+      busy: { intervals: [{ start: '2026-12-15T19:30:00.000Z', end: '2026-12-15T20:30:00.000Z' }], complete: true },
+    });
+    await r.converse([WHO, PICK, NO_ADDRESS]);
+    expect(r.busyAsked).toEqual([['studio-team@example.com']]);
+    expect((await r.list()).map(({ slotStart }) => slotStart)).toEqual([LATER]);
+  });
+
+  it('a calendar that could not be read in full offers no time at all', async () => {
+    const r = await receptionist({
+      kind: 'message',
+      policy: true,
+      slots: [AFTERNOON],
+      busy: { intervals: [], complete: false },
+    });
+    await r.converse([WHO, PICK, NO_ADDRESS]);
+    expect(r.prompts.some((p) => p.includes('slot-1'))).toBe(false);
+    expect(await r.list()).toEqual([]);
   });
 
   it('a call that only takes a message still books nothing', async () => {
