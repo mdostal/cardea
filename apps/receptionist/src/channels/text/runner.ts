@@ -301,6 +301,9 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
     if (session.running || session.ended || session.waitingForReply) return;
     session.running = track(
       (async () => {
+        // Yield once, so `running` is set before the `finally` below clears it, even with nothing
+        // queued (a held reply resumed): otherwise it stayed set and the session took no next turn.
+        await undefined;
         try {
           while (
             session.queue.length > 0 &&

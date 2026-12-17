@@ -284,6 +284,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   },
   'outreach.mark': { input: { slug: 'studio', person: 'guest@example.com' }, output: { marked: true } },
   'outreach.unmark': { input: { slug: 'studio', person: 'guest@example.com' }, output: { marked: false } },
+  'threads.owner.set': {
+    input: { slug: 'studio', thread: 'thread1', owner: 'operator' },
+    output: { receptionist: 'studio', connection: 'channel.gmail', owner: 'operator', from: 'none', changed: true },
+  },
   'handover.in': {
     input: { slug: 'studio', source: 'gigradar', email: 'guest@example.com', asked_for: 'Intro call' },
     output: {

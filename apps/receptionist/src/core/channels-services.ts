@@ -23,7 +23,7 @@ import type {
   ReceptionistStatus,
   TerminalSecretField,
 } from '../operations/types.js';
-import { bookingOf, connectionKey } from '../settings/schema.js';
+import { ACCOUNT_LABEL, bookingOf, connectionKey } from '../settings/schema.js';
 import { receptionistSettings } from '../settings/service.js';
 import type { Slug } from '../store/slug.js';
 import { openSystemStore } from '../store/system-store.js';
@@ -152,6 +152,9 @@ export function createChannelsServices(deps: ChannelsServicesDeps): ChannelsServ
       const descriptor = messageAdapter(registry, adapter);
       if (descriptor === undefined) {
         return { ok: false, reason: 'that is not a text channel adapter; run cardea adapters list' };
+      }
+      if (account !== undefined && !ACCOUNT_LABEL.test(account)) {
+        return { ok: false, reason: 'an account label is lower case letters and digits, like work; nothing changed.' };
       }
       // The values are typed at the terminal by a person; nothing else may connect a channel.
       if (!(by.via === 'cli' && by.confirmedVia === 'prompt')) {

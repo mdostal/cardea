@@ -230,7 +230,7 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
     announcing.add(tracked);
   }
 
-  const interval = () => s.poll_seconds * 1000 * (0.9 + 0.2 * (ctx.random ?? Math.random)());
+  const interval = () => Math.round(s.poll_seconds * 1000 * (0.9 + 0.2 * (ctx.random ?? Math.random)()));
 
   const parts: MessageChannelParts = {
     traits: { kind: 'message', features: ['text', 'threads'] },

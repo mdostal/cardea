@@ -12,7 +12,10 @@ export async function mailRig(
   configure?: (fake: ReturnType<typeof fakeGmail>['fake']) => void,
   overrides = {},
   tool?: OutreachCheck,
-  opts: { audience?: 'guests' | 'operator_only'; before?: (rig: Awaited<ReturnType<typeof textRig>>) => Promise<void> } = {},
+  opts: {
+    audience?: 'guests' | 'operator_only';
+    before?: (rig: Awaited<ReturnType<typeof textRig>>) => Promise<void>;
+  } = {},
 ) {
   const channelId = 'channel.gmail';
   const rig = await textRig({ channelId, audience: opts.audience ?? 'guests' });
