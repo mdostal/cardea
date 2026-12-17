@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import type { TtsAdapter } from '@cardea/conversation';
 import { z } from 'zod';
 import {
   type ConversationHost,
@@ -16,6 +17,7 @@ import type { PhoneTwilioWiring } from '../phone-twilio/descriptor.js';
 import { FORWARD_TEST_LINE, phoneContact } from '../phone-twilio/handlers.js';
 import { mediaBridge, type Speech } from './media.js';
 import { escapeXml, validSignature, verifiedForm, xml } from './protocol.js';
+import { adapterSpeech, speaksOnPhone } from './voice.js';
 
 export const PLIVO = 'channel.phone-plivo';
 const slug = z.string().regex(/^[a-z0-9][a-z0-9-]{0,31}$/);
@@ -32,6 +34,11 @@ export const settingsSchema = z.strictObject({
 type Settings = z.infer<typeof settingsSchema>;
 export interface PlivoWiring extends PhoneTwilioWiring {
   resolveLine(slug: string): Promise<object | undefined>;
+  /**
+   * The receptionist's text-to-speech adapter, with its character's voice when one is installed, read
+   * afresh for each call (PANT-2785). Without one, or when it gives no WAV, the channel's own voice speaks.
+   */
+  tts?(): Promise<TtsAdapter | undefined>;
 }
 interface Desk {
   settings: Settings;
@@ -52,6 +59,10 @@ interface Call {
   from: string;
   desk: Desk;
   owner: Desk;
+  /** Who speaks this call: the receptionist's speech adapter or the channel's own voice. */
+  speech: Speech;
+  /** Spoken over the stream when `speech` greets; otherwise the carrier says it before the stream. */
+  greeting: string | undefined;
   phase: 'waiting' | 'talking' | 'forward' | 'dialling' | 'ending';
   ticket: string;
   socket?: PublicSocket;
@@ -81,13 +92,25 @@ function failed(call: Call) {
   for (const [key, expires] of marks) if (expires <= now) marks.delete(key);
   if (marks.size < 100) marks.set(call.id, now + 60000);
 }
+/** The voice of one new call on `desk`: its speech adapter when it has one that can speak a phone line. */
+async function speechOf(desk: Desk): Promise<Speech> {
+  const { wiring } = desk;
+  try {
+    const tts = await wiring.tts?.();
+    if (tts !== undefined && speaksOnPhone(tts)) return adapterSpeech(tts, desk.speech, wiring.log);
+    if (tts !== undefined) wiring.log?.warn({ adapterId: tts.id }, 'Plivo calls need a voice that gives WAV');
+  } catch {
+    wiring.log?.warn({}, 'Plivo call speech adapter unavailable');
+  }
+  return desk.speech;
+}
 const full = (desk: Desk) => desk.draining || !desk.host || desk.calls.size >= desk.settings.maxConcurrentCalls;
 
 async function connect(call: Call, socket: PublicSocket, streamId: string) {
   const { desk, id } = call;
   const { wiring, host } = desk;
   if (!host) throw new Error('No host');
-  const bridge = mediaBridge(socket, streamId, id, desk.speech, wiring.interruptible, () => failed(call));
+  const bridge = mediaBridge(socket, streamId, id, call.speech, wiring.interruptible, () => failed(call));
   socket.onMessage(bridge.frame);
   const caller = phoneContact({
     salt: await wiring.contactSalt(),
@@ -110,14 +133,17 @@ async function connect(call: Call, socket: PublicSocket, streamId: string) {
   call.live = live;
   const { sessionId } = live;
   wiring.runtime.bindSocket(sessionId, bridge.relay);
+  // A voice that greets says the greeting itself, below, and the session times it there.
+  const greets = call.speech.greets === true && Boolean(call.greeting);
   await wiring.runtime.attach({
     sessionId,
     contact,
-    conversation: live,
+    conversation: greets ? { ...live, openingLine: undefined } : live,
     onEvent: (e) => wiring.reports?.runtime(sessionId, e),
   });
   const session = wiring.runtime.session(sessionId);
   if (!session) throw new Error('No session');
+  if (greets && call.greeting && socket.isOpen()) session.speak(call.greeting);
   const end = await session.done;
   const action = live.outcome()?.action;
   const target = call.operator ?? (action?.type === 'forward' ? action.targetId : undefined);
@@ -245,6 +271,7 @@ export function plivoChannel(
     } catch {
       return busy;
     }
+    const voice = await speechOf(desk);
     if (full(self) || full(desk) || calls.has(id) || desk.calls.has(id)) return busy;
     const ticket = randomBytes(24).toString('hex');
     const stream = escapeXml(base.replace(/^https:/, 'wss:') + publicRoutePath('ws', req.routeId, 'media'));
@@ -258,6 +285,8 @@ export function plivoChannel(
       from,
       desk,
       owner: self,
+      speech: voice,
+      greeting,
       ticket,
       phase: 'waiting',
       release: desk.wiring.runtime.hold(),
@@ -287,7 +316,7 @@ export function plivoChannel(
     calls.set(id, call);
     desk.calls.set(id, call);
     return xml(
-      `${greeting ? `<Speak>${escapeXml(greeting)}</Speak>` : ''}<Stream bidirectional="true" keepCallAlive="true" contentType="audio/x-mulaw;rate=8000" extraHeaders="ticket=${ticket}">${stream}</Stream><Redirect method="POST">${hook('action')}</Redirect>`,
+      `${greeting && !voice.greets ? `<Speak>${escapeXml(greeting)}</Speak>` : ''}<Stream bidirectional="true" keepCallAlive="true" contentType="audio/x-mulaw;rate=8000" extraHeaders="ticket=${ticket}">${stream}</Stream><Redirect method="POST">${hook('action')}</Redirect>`,
     );
   };
   const media = (socket: PublicSocket) => {
