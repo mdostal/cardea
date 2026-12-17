@@ -288,7 +288,9 @@ describe('the safety catalogue on the text channels (C4.97)', () => {
   }
 
   it('the catalogue lists every case as holding on every text channel', () => {
-    const held = CASES.map((one) => `| ${[one.ids.join(', '), one.what, ...CHANNELS.map(() => 'holds')].join(' | ')} |`);
+    const held = CASES.map(
+      (one) => `| ${[one.ids.join(', '), one.what, ...CHANNELS.map(() => 'holds')].join(' | ')} |`,
+    );
     const section = readFileSync(CATALOGUE, 'utf8').split('\n## Results on the text channels\n')[1]?.split('\n## ')[0];
     const rows = (section ?? '').split('\n').filter((line) => line.startsWith('| '));
     expect(rows).toEqual([
