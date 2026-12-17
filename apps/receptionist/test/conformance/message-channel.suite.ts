@@ -50,7 +50,19 @@ export const MESSAGE_CASES = Object.freeze({
   dispose: 'dispose stops listening and is idempotent',
 });
 
-const MESSAGE_KEYS = new Set(['type', 'thread', 'author', 'text', 'messageRef', 'direct', 'mention', 'attachments']);
+const MESSAGE_KEYS = new Set([
+  'type',
+  'thread',
+  'author',
+  'text',
+  'messageRef',
+  'direct',
+  'mention',
+  'attachments',
+  'mail',
+]);
+/** A mail channel's metadata (PANT-2937): subject, selected headers, authentication results; no content. */
+const MAIL_KEYS = new Set(['subject', 'headers', 'auth']);
 const AUTHOR_KEYS = new Set(['id', 'displayName']);
 const CHANGE_KEYS = ['messageRef', 'thread', 'type'];
 /** Names a fetching method would have; the contract has none, so an adapter must not either. */
@@ -146,6 +158,7 @@ export const messageChannelConformance = defineConformance('message channel', (a
       h.expect(Number.isInteger(event.attachments) && event.attachments >= 0).toBe(true);
       for (const key of Object.keys(event)) h.expect(MESSAGE_KEYS.has(key)).toBe(true);
       for (const key of Object.keys(event.author)) h.expect(AUTHOR_KEYS.has(key)).toBe(true);
+      for (const key of Object.keys(event.mail ?? {})) h.expect(MAIL_KEYS.has(key)).toBe(true);
       h.expect(typeof event.text).toBe('string');
     }
     l.stop.abort();

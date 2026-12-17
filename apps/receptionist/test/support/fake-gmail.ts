@@ -104,6 +104,7 @@ export function fakeGmail() {
     fake,
     scope,
     storage,
+    kv,
     api: gmailApi(scope, settings, new AbortController().signal, { fetchImpl: fake.fetchImpl }),
   };
 }

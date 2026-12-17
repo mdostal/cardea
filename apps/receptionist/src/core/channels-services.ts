@@ -23,7 +23,7 @@ import type {
   ReceptionistStatus,
   TerminalSecretField,
 } from '../operations/types.js';
-import { bookingOf } from '../settings/schema.js';
+import { bookingOf, connectionKey } from '../settings/schema.js';
 import { receptionistSettings } from '../settings/service.js';
 import type { Slug } from '../store/slug.js';
 import { openSystemStore } from '../store/system-store.js';
@@ -37,6 +37,7 @@ import {
 } from './adapter-secrets.js';
 import type { HomeRuntime } from './adapters.js';
 import type { ConnectedChannels } from './connected-channels.js';
+import { accountDescriptor, accountTyped } from './connection-secrets.js';
 import { isInitialised } from './init.js';
 import { receptionistStatus } from './status.js';
 
@@ -129,12 +130,14 @@ export function createChannelsServices(deps: ChannelsServicesDeps): ChannelsServ
       const views = new Map((running?.list() ?? []).map((view) => [view.id, view]));
       const labels: Record<string, string> = {};
       const channels: ChannelRow[] = (stored.settings.document.channels ?? []).map((entry) => {
-        const view = views.get(entry.id);
+        const key = connectionKey(entry);
+        const view = views.get(key);
         const adapter = registry.get(entry.id);
-        const label = (running?.instance(entry.id) as Labelled | undefined)?.label?.();
-        if (typeof label === 'string' && label !== '') labels[entry.id] = label.slice(0, LABEL_MAX);
+        const label = (running?.instance(key) as Labelled | undefined)?.label?.();
+        if (typeof label === 'string' && label !== '') labels[key] = label.slice(0, LABEL_MAX);
         return {
           adapter: entry.id,
+          ...(entry.account === undefined ? {} : { account: entry.account }),
           kind: adapter === undefined ? 'message' : channelKindOf(adapter),
           audience: entry.audience,
           state: view?.state ?? 'not_started',
@@ -145,7 +148,7 @@ export function createChannelsServices(deps: ChannelsServicesDeps): ChannelsServ
       return { ok: true, receptionist: slug, channels, labels };
     },
 
-    async connect(home, { slug, adapter, settings, secrets }, by: ChangeBy): Promise<ChannelChangeResult> {
+    async connect(home, { slug, adapter, account, settings, secrets }, by: ChangeBy): Promise<ChannelChangeResult> {
       const descriptor = messageAdapter(registry, adapter);
       if (descriptor === undefined) {
         return { ok: false, reason: 'that is not a text channel adapter; run cardea adapters list' };
@@ -159,7 +162,9 @@ export function createChannelsServices(deps: ChannelsServicesDeps): ChannelsServ
       }
       // One that is already connected keeps the token it runs with: the change is refused as it is.
       const current = await receptionistSettings(home, slug);
-      const held = current.ok && (current.settings.document.channels ?? []).some((entry) => entry.id === adapter);
+      const key = connectionKey({ id: adapter, account });
+      const held =
+        current.ok && (current.settings.document.channels ?? []).some((entry) => connectionKey(entry) === key);
       const typed = new Map(secrets);
       if (adapter === GMAIL && !held) {
         try {
@@ -178,50 +183,67 @@ export function createChannelsServices(deps: ChannelsServicesDeps): ChannelsServ
       }
       const refused = missingSecrets(descriptor, typed) ?? refusedSecrets(descriptor, settings, typed);
       if (refused !== undefined) return { ok: false, reason: refused };
-      const change = () => deps.settings.setChannel(home, { slug, adapter, change: { kind: 'connect', settings } }, by);
+      const change = () =>
+        deps.settings.setChannel(home, { slug, adapter, account, change: { kind: 'connect', settings } }, by);
+      // Another account keeps its values under its own names (PANT-2937): never the default's.
       const result = held
         ? await change()
-        : await storedWith(deps.open, home, { slug, adapter: descriptor, typed }, change);
+        : await storedWith(
+            deps.open,
+            home,
+            { slug, adapter: accountDescriptor(descriptor, account), typed: accountTyped(typed, account) },
+            change,
+          );
       await deps.running?.(home, slug)?.sync();
-      return changed(result, adapter, [`${adapter} connected to ${slug} for the operator only.`]);
+      return changed(result, adapter, [`${key} connected to ${slug} for the operator only.`]);
     },
 
-    async audience(home, { slug, adapter, audience }, by): Promise<ChannelChangeResult> {
+    async audience(home, { slug, adapter, account, audience }, by): Promise<ChannelChangeResult> {
       const result = await deps.settings.setChannel(
         home,
-        { slug, adapter, change: { kind: 'audience', audience } },
+        { slug, adapter, account, change: { kind: 'audience', audience } },
         by,
       );
       // The running channel reads its audience live: the next message is answered under the new one.
       await deps.running?.(home, slug)?.sync();
       return changed(result, adapter, [
-        `${adapter} on ${slug} now serves ${audience === 'guests' ? 'guests' : 'the operator only'}.`,
+        `${connectionKey({ id: adapter, account })} on ${slug} now serves ${audience === 'guests' ? 'guests' : 'the operator only'}.`,
       ]);
     },
 
-    async disconnect(home, { slug, adapter }, by): Promise<ChannelChangeResult> {
+    async disconnect(home, { slug, adapter, account }, by): Promise<ChannelChangeResult> {
+      const key = connectionKey({ id: adapter, account });
       if (by.confirmedVia === undefined && by.typedConfirmation !== true) {
         return {
           ok: false,
-          reason: `disconnecting ${adapter} needs a confirmation from a person or --yes; nothing changed.`,
+          reason: `disconnecting ${key} needs a confirmation from a person or --yes; nothing changed.`,
         };
       }
       const running = deps.running?.(home, slug);
       // Finish first: the channel's open sessions end and are recorded before anything is removed.
-      await running?.stop(adapter);
-      const result = await deps.settings.setChannel(home, { slug, adapter, change: { kind: 'disconnect' } }, by);
+      await running?.stop(key);
+      const result = await deps.settings.setChannel(
+        home,
+        { slug, adapter, account, change: { kind: 'disconnect' } },
+        by,
+      );
       if (!result.ok || !result.changed) return changed(result, adapter, []);
       const descriptor = registry.get(adapter);
-      if (descriptor !== undefined) await deleteSecrets(deps.open, home, slug, descriptor);
-      const system = await openSystemStore(home);
-      try {
-        const row = await system.getReceptionist(slug);
-        if (row !== undefined) await system.deleteRouteBinding(row.id, adapter);
-      } finally {
-        await system.close();
+      // Only this connection's own secrets go; another account of the adapter keeps its own.
+      if (descriptor !== undefined) await deleteSecrets(deps.open, home, slug, accountDescriptor(descriptor, account));
+      const after = await receptionistSettings(home, slug);
+      const stillUsed = after.ok && (after.settings.document.channels ?? []).some((entry) => entry.id === adapter);
+      if (!stillUsed) {
+        const system = await openSystemStore(home);
+        try {
+          const row = await system.getReceptionist(slug);
+          if (row !== undefined) await system.deleteRouteBinding(row.id, adapter);
+        } finally {
+          await system.close();
+        }
       }
       await running?.sync();
-      return changed(result, adapter, [`${adapter} disconnected from ${slug}; its secrets and route are removed.`]);
+      return changed(result, adapter, [`${key} disconnected from ${slug}; its secrets and route are removed.`]);
     },
   };
 }

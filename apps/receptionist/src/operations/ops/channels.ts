@@ -12,6 +12,7 @@
 //   its secrets and its route binding are removed.
 import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';
+import { accountLabel, connectionKey } from '../../settings/schema.js';
 import { OperationError } from '../registry.js';
 import type { ChangeBy, ChannelsServices, Operation, OperationContext, OperationServices } from '../types.js';
 import { slugField } from './fields.js';
@@ -38,6 +39,14 @@ export const channelAdapterField = z
   .max(64)
   .regex(/^channel\.[a-z0-9][a-z0-9_-]*$/, 'a channel adapter id looks like channel.example; run cardea adapters list');
 
+/**
+ * A second account on the same adapter (PANT-2937), such as a second Gmail inbox: its label. Left out,
+ * the operation is about the adapter's first (default) account.
+ */
+export const channelAccountField = accountLabel.describe(
+  'the account label of another account on the same adapter, for example work; leave out for the first account',
+);
+
 /** A settings key that names a secret, or looks like it holds one, is never accepted in a payload. */
 const SECRET_LIKE = /(token|secret|password|passwd|credential|api[_-]?key|private[_-]?key|signing)/i;
 const SETTING_KEY = /^[a-z][a-z0-9_]{0,47}$/;
@@ -62,6 +71,7 @@ export const adapterSettingsField = z
 
 const rowSchema = z.strictObject({
   adapter: z.string(),
+  account: z.string().nullable(),
   kind: z.enum(['message', 'live']),
   audience: z.enum(['operator_only', 'guests']),
   state: z.enum(['running', 'connecting', 'failed', 'not_started']),
@@ -91,12 +101,13 @@ export const channelsListOperation: Operation<typeof listInput, typeof listOutpu
       receptionist: result.receptionist,
       channels: result.channels.map((row) => ({
         adapter: row.adapter,
+        account: row.account ?? null,
         kind: row.kind,
         audience: row.audience,
         state: row.state,
         reason: row.reason ?? null,
         sessions_today: row.sessions_today,
-        label: result.labels[row.adapter] ?? null,
+        label: result.labels[connectionKey({ id: row.adapter, account: row.account })] ?? null,
       })),
     };
   },
@@ -120,14 +131,17 @@ const changed = (result: Awaited<ReturnType<ChannelsServices['connect']>>) => {
 const connectInput = z.strictObject({
   slug: slugField,
   adapter: channelAdapterField,
+  account: channelAccountField.optional(),
   settings: adapterSettingsField.optional(),
 });
+
+const named = (adapter: string, account: string | undefined) => connectionKey({ id: adapter, account });
 
 /** Connects one text channel to one receptionist, for the operator only. */
 export const channelsConnectOperation: Operation<typeof connectInput, typeof changeOutput> = {
   name: 'channels.connect',
   description:
-    'Connect a text channel to a receptionist. It starts for the operator only. Its secrets are typed at the terminal: over the API and MCP this creates a pending approval, and the person who approves it with cardea approve types them. Never send a secret in the request.',
+    'Connect a text channel to a receptionist. It starts for the operator only. To link another account of the same adapter (a second Gmail inbox), give it an account label: it keeps its own secrets and grant. Its secrets are typed at the terminal: over the API and MCP this creates a pending approval, and the person who approves it with cardea approve types them. Never send a secret in the request.',
   input: connectInput,
   output: changeOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -137,17 +151,23 @@ export const channelsConnectOperation: Operation<typeof connectInput, typeof cha
   mutates: true,
   confirm: {
     required: () => true,
-    describe: ({ slug, adapter }) =>
-      `Connect ${adapter} to ${slug}: it starts for the operator only, and you type its secrets next, at this terminal.`,
+    describe: ({ slug, adapter, account }) =>
+      `Connect ${named(adapter, account)} to ${slug}: it starts for the operator only, and you type its secrets next, at this terminal.`,
     scriptable: false,
   },
   terminalSecrets: ({ adapter }, services) => services.channels?.secretFields(adapter) ?? [],
   terminalHelp: ({ adapter }, services) => services.channels?.connectHelp(adapter),
-  async handler(ctx, { slug, adapter, settings }) {
+  async handler(ctx, { slug, adapter, account, settings }) {
     return changed(
       await channelsOf(ctx.services).connect(
         ctx.home,
-        { slug, adapter, settings: settings ?? {}, secrets: ctx.secrets ?? new Map() },
+        {
+          slug,
+          adapter,
+          ...(account === undefined ? {} : { account }),
+          settings: settings ?? {},
+          secrets: ctx.secrets ?? new Map(),
+        },
         changedBy(ctx),
       ),
     );
@@ -158,6 +178,7 @@ const audienceInput = z.strictObject({
   slug: slugField,
   adapter: channelAdapterField,
   audience: z.enum(['operator_only', 'guests']),
+  account: channelAccountField.optional(),
 });
 
 /** Widens a text channel to guests, or narrows it to the operator only. */
@@ -175,19 +196,29 @@ export const channelsAudienceOperation: Operation<typeof audienceInput, typeof c
   approvalRequiredWhenLabel: 'audience=guests',
   confirm: {
     required: () => true,
-    describe: ({ slug, adapter, audience }) =>
+    describe: ({ slug, adapter, audience, account }) =>
       audience === 'guests'
-        ? `Let anyone who writes to ${adapter} talk with ${slug}: the channel then answers guests, not only you.`
-        : `Narrow ${adapter} on ${slug} to the operator only: guests who write to it are no longer answered.`,
+        ? `Let anyone who writes to ${named(adapter, account)} talk with ${slug}: the channel then answers guests, not only you.`
+        : `Narrow ${named(adapter, account)} on ${slug} to the operator only: guests who write to it are no longer answered.`,
     scriptable: ({ audience }) => audience !== 'guests',
   },
-  async handler(ctx, { slug, adapter, audience }) {
+  async handler(ctx, { slug, adapter, audience, account }) {
     // The registry ran this only after the confirmation (or, to widen, the approval) was given.
-    return changed(await channelsOf(ctx.services).audience(ctx.home, { slug, adapter, audience }, confirmedBy(ctx)));
+    return changed(
+      await channelsOf(ctx.services).audience(
+        ctx.home,
+        { slug, adapter, audience, ...(account === undefined ? {} : { account }) },
+        confirmedBy(ctx),
+      ),
+    );
   },
 };
 
-const disconnectInput = z.strictObject({ slug: slugField, adapter: channelAdapterField });
+const disconnectInput = z.strictObject({
+  slug: slugField,
+  adapter: channelAdapterField,
+  account: channelAccountField.optional(),
+});
 
 /** Disconnects one text channel: its open sessions finish, then its entry, secrets and route go. */
 export const channelsDisconnectOperation: Operation<typeof disconnectInput, typeof changeOutput> = {
@@ -202,12 +233,18 @@ export const channelsDisconnectOperation: Operation<typeof disconnectInput, type
   mutates: true,
   confirm: {
     required: () => true,
-    describe: ({ slug, adapter }) =>
-      `Disconnect ${adapter} from ${slug}: its open sessions finish, then its settings, secrets and route are removed.`,
+    describe: ({ slug, adapter, account }) =>
+      `Disconnect ${named(adapter, account)} from ${slug}: its open sessions finish, then its settings, secrets and route are removed.`,
     scriptable: true,
   },
-  async handler(ctx, { slug, adapter }) {
+  async handler(ctx, { slug, adapter, account }) {
     // The registry ran this only after the confirmation was given.
-    return changed(await channelsOf(ctx.services).disconnect(ctx.home, { slug, adapter }, confirmedBy(ctx)));
+    return changed(
+      await channelsOf(ctx.services).disconnect(
+        ctx.home,
+        { slug, adapter, ...(account === undefined ? {} : { account }) },
+        confirmedBy(ctx),
+      ),
+    );
   },
 };

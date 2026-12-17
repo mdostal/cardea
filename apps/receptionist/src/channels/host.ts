@@ -15,6 +15,7 @@ import {
   type ContentPart,
   type ConversationLimits,
   type ConversationMonitor,
+  type ExchangedLine,
   type LlmAdapter,
   LlmError,
   type OutputGuard,
@@ -372,6 +373,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             }
           : {}),
         noteActivity: () => live.noteActivity?.(),
+        // A line nobody answers here: an operator's takeover, or a message only observed (PANT-2937).
+        noteExchange: (line: ExchangedLine) => live.noteExchange?.(line),
         callerStated: () => callerStated(stated),
         noteSpeaker: (label: string) => {
           recording?.noteSpeaker(label);
