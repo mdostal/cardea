@@ -918,6 +918,27 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       next: 'cardea character show studio',
     },
   },
+  'policy.import': {
+    input: {
+      slug: 'studio',
+      yaml: 'version: 1\ntime_zone: UTC\nbooking_tiers:\n  outsiders:\n    link: https://book.example.com/meet\n',
+    },
+    output: {
+      receptionist: 'studio',
+      imported_at: '2026-12-17T00:00:00.000Z',
+      policy: {
+        time_zone: 'UTC',
+        segment_minutes: 60,
+        hard_blocks: [],
+        approval_only: [],
+        tiers: [{ tier: 'outsiders', levels: [], link: 'https://book.example.com/meet', other_links: 0 }],
+        evening_window: null,
+        fallbacks: [],
+        screener_call_min_lead_days: 7,
+      },
+      next: 'cardea policy show studio',
+    },
+  },
   'character.place': {
     input: { slug: 'studio', state: 'idle', image: 'a'.repeat(64) },
     output: { receptionist: 'studio', state: 'idle' },
