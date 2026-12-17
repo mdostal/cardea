@@ -52,7 +52,7 @@ it('starts stable Chrome on the receptionist profile with a port on 127.0.0.1 an
 
 it('refuses a debugging address that is not loopback, before anything starts', async () => {
   for (const address of ['127.0.0.1', '127.0.0.2', '::1']) expect(isLoopbackAddress(address), address).toBe(true);
-  const elsewhere = ['0.0.0.0', '::', '192.0.2.10', '10.0.0.1', 'localhost', '', '127.0.0.1.example', 'host.example'];
+  const elsewhere = ['0.0.0.0', '::', '192.0.2.10', '198.51.100.7', 'localhost', '', '127.0.0.1.example', 'host.example'];
   for (const address of elsewhere) {
     expect(isLoopbackAddress(address), address).toBe(false);
     expect(() => attachCommand('/desk', { binary: BINARY, address }), address).toThrow(NotLoopbackDebuggingError);
