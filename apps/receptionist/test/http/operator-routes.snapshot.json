@@ -132,6 +132,8 @@
   { "method": "POST", "url": "/api/v1/operations/talk.say" },
   { "method": "POST", "url": "/api/v1/operations/talk.start" },
   { "method": "POST", "url": "/api/v1/operations/talk.voice" },
+  { "method": "POST", "url": "/api/v1/operations/threads.owner.set" },
+  { "method": "POST", "url": "/api/v1/operations/threads.owner.show" },
   { "method": "POST", "url": "/api/v1/operations/token.rotate" },
   { "method": "POST", "url": "/api/v1/operations/tunnel.status" },
   { "method": "POST", "url": "/api/v1/operations/ui.sessions.list" },
