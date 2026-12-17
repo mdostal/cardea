@@ -78,6 +78,9 @@ describe('the test home', () => {
     expect(testHomeProblem('')).toContain('needs CARDEA_HOME');
     expect(testHomeProblem(join(root, 'missing'))).toContain('does not exist');
     expect(testHomeProblem(testHome(root, false))).toContain('is not a test home');
+    const disguised = testHome(scratch(), false);
+    mkdirSync(join(disguised, TEST_HOME_MARKER));
+    expect(testHomeProblem(disguised)).toContain('is not a test home');
     const marked = testHome(scratch(), true);
     expect(testHomeProblem(marked)).toBeUndefined();
   });

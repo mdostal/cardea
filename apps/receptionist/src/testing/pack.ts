@@ -12,7 +12,7 @@
 //   hosts      fetch to a named host (model, speech, Cal.com, Calendly, Google) goes to a loopback base
 // Every other connection to a non-loopback host is refused, so a test cannot reach the network.
 
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { lstatSync, readFileSync, statSync } from 'node:fs';
 import net from 'node:net';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
@@ -56,7 +56,7 @@ export const testPackSchema = z.strictObject({
     .refine((value) => {
       try {
         const url = new URL(value);
-        return url.protocol === 'https:' && url.pathname === '/' && url.search === '' && !value.endsWith('/');
+        return url.protocol === 'https:' && url.origin === value;
       } catch {
         return false;
       }
@@ -72,8 +72,8 @@ export type TestPack = z.infer<typeof testPackSchema>;
 export function testHomeProblem(home: string | undefined): string | undefined {
   if (home === undefined || home === '') return `${TEST_PACK_ENV} needs CARDEA_HOME set to a test home`;
   const dir = resolve(home);
-  if (!existsSync(dir) || !statSync(dir).isDirectory()) return `${TEST_PACK_ENV}: the home ${dir} does not exist`;
-  if (!existsSync(join(dir, TEST_HOME_MARKER))) {
+  if (!statSync(dir, { throwIfNoEntry: false })?.isDirectory()) return `${TEST_PACK_ENV}: the home ${dir} does not exist`;
+  if (!lstatSync(join(dir, TEST_HOME_MARKER), { throwIfNoEntry: false })?.isFile()) {
     return `${TEST_PACK_ENV} is refused: ${dir} is not a test home (it has no ${TEST_HOME_MARKER} file)`;
   }
   return undefined;
@@ -149,7 +149,8 @@ export function packFetch(inner: typeof fetch, hosts: Readonly<Record<string, st
 }
 
 function connectHost(args: unknown[]): string | undefined {
-  const [first, second] = args;
+  // net.connect and tls.connect pass an already normalized [options, callback] tuple.
+  const [first, second] = Array.isArray(args[0]) ? args[0] : args;
   if (typeof first === 'object' && first !== null) {
     const opts = first as { host?: string; path?: string };
     if (typeof opts.path === 'string') return undefined; // a local socket file
