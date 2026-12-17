@@ -21,6 +21,7 @@ import { createElevationFilter, type ElevationFilter } from '../channels/elevati
 import { createConversationHost, fixedLinesOf, type HostedConversationHost } from '../channels/host.js';
 import type { PhonePairing } from '../channels/pairing.js';
 import { createPairingFilter, type PairingFilter } from '../channels/pairing-filter.js';
+import { meetingSpeakingName } from '../character/meeting-name.js';
 import { readInstalledCharacter } from '../character/store.js';
 import type { BookingAdapter } from '../contracts/booking.js';
 import type { EmbeddingsAdapter } from '../contracts/embeddings.js';
@@ -189,12 +190,16 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     const screening = async (): Promise<ScreeningSetup> => {
       try {
         const setup = await source.load();
-        const persona = readInstalledCharacter(home, slug)?.manifest.persona;
+        const character = readInstalledCharacter(home, slug);
+        const persona = character?.manifest.persona;
         // The receptionist's own chattiness, read as each conversation starts; absent, the character's applies.
         const chattiness = chattinessSettingOf(await deps.settings.document(store));
         const withPersona = persona ? { ...setup, characterPersona: persona } : setup;
         const configured = chattiness === undefined ? withPersona : { ...withPersona, chattiness };
-        return meeting?.mayForward === false ? { ...configured, forwardTargets: [] } : configured;
+        if (meeting === undefined) return configured;
+        // A meeting hears the character's name, as the opening line and the shown name say (PANT-2801).
+        const named = { ...configured, receptionistName: meetingSpeakingName(configured.receptionistName, character) };
+        return meeting.mayForward === false ? { ...named, forwardTargets: [] } : named;
       } catch (error) {
         throw new ReceptionistNotReadyError(
           `${slug} has no usable screening settings (${(error as Error).message}); run the setup wizard for it.`,

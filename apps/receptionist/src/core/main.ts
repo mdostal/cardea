@@ -29,6 +29,7 @@ import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twil
 import { googleSpeech } from '../adapters/tts/google.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
+import { followCharacterState } from '../character/states.js';
 import { readInstalledCharacter } from '../character/store.js';
 import { meetingBotVoiceOf, withCharacterVoice, writeMeetingBotEnvFile } from '../character/voice.js';
 import { createApiPlugin } from '../control/api/plugin.js';
@@ -963,9 +964,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     subscribeCharacterState(scope, onState) {
       const bus = made.get(scope)?.live?.bus;
       if (bus === undefined) return () => {};
-      return bus.subscribe({ scopeId: scope.id }, (event) => {
-        if (event.type === 'character.state') onState(event.data.state);
-      });
+      return followCharacterState(bus, scope.id, onState);
     },
   });
   const wired = new Map<AdapterDescriptor<string>, AdapterDescriptor<string>>([

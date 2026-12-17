@@ -1349,8 +1349,33 @@ textarea.field {
 .character-panel .backdrop {
   object-fit: cover;
 }
+/* The state, as the meeting camera draws it: a ring and a labelled badge (PANT-2801). */
+.character-panel[data-state="listening"] {
+  box-shadow: inset 0 0 0 3px var(--color-primary);
+}
+.character-panel[data-state="speaking"],
+.character-panel[data-state="pleased"] {
+  box-shadow: inset 0 0 0 5px var(--color-accent);
+}
+.character-panel[data-state="thinking"],
+.character-panel[data-state="sorry"],
+.character-panel[data-state="confused"] {
+  box-shadow: inset 0 0 0 3px var(--color-border-strong);
+}
+.character-panel .character-state {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 1;
+  padding: 0 var(--space-2);
+  border-radius: var(--space-1);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
 @media (prefers-reduced-motion: no-preference) {
-  .character-panel img:last-child {
+  .character-panel img:last-of-type {
     animation: character-appear 120ms ease-out;
   }
 }
