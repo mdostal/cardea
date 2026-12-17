@@ -238,7 +238,7 @@ const END_NO_FIT: DecisionAction = Object.freeze({ type: 'end', reason: 'no_fit'
 const ASKS = /\?|\b(?:let me know|tell me|may i have|could you|can you|please (?:share|give|send|provide))\b/i;
 
 /** The history line for a party turn: its text, with DTMF digits marked as keypad input. */
-export function partyLine(turn: Turn): string {
+function partyLine(turn: Turn): string {
   return turn.parts
     .map((part) => (part.type === 'text' ? part.text : part.type === 'dtmf' ? `[keypad ${part.digits}]` : ''))
     .filter((text) => text.length > 0)

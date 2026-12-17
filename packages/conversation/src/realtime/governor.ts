@@ -17,7 +17,7 @@
 
 import type { HistoryMessage } from '../llm.js';
 import { ActionSchema, DECISION_CAPS, type DecisionAction } from '../loop/actions.js';
-import { CONTEXT_HOOK_MAX_CHARS, partyLine } from '../loop/conversation.js';
+import { CONTEXT_HOOK_MAX_CHARS } from '../loop/conversation.js';
 import { createLimitCounter } from '../loop/limit-counter.js';
 import type { ConversationCounters, ConversationOutcome, ConversationState } from '../loop/types.js';
 import { memoryPart } from '../parts.js';
@@ -86,6 +86,14 @@ function argumentsOf(given: unknown): unknown {
   } catch {
     return undefined;
   }
+}
+
+/** The history line for a heard turn: its text, with DTMF digits marked as keypad input, as in the turn loop. */
+function partyLine(turn: Turn): string {
+  return turn.parts
+    .map((part) => (part.type === 'text' ? part.text : part.type === 'dtmf' ? `[keypad ${part.digits}]` : ''))
+    .filter((text) => text.length > 0)
+    .join(' ');
 }
 
 /** One response being streamed: its guard, its text so far, and whether it was cut. */
