@@ -127,7 +127,8 @@ export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
 
   const changeLocal = <T>(home: HomePath, slug: Slug, id: string, change: (store: Store) => Promise<T>) =>
     withStore(home, slug, async (store) => {
-      if ((await getHeldReply(store, id))?.channelId === 'channel.gmail')
+      // Every Gmail connection, the default account's and another's (`channel.gmail:<account>`).
+      if (/^channel\.gmail(:|$)/.test((await getHeldReply(store, id))?.channelId ?? ''))
         return { ok: false as const, reason: 'Manage this draft in Gmail.' };
       return change(store);
     });

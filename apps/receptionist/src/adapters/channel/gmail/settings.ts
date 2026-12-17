@@ -6,6 +6,7 @@ import type { GoogleLimits } from '../../calendar/google/tokens.js';
 
 export const GMAIL = 'channel.gmail';
 export const GMAIL_GRANT = 'GMAIL_GRANT';
+export const POLL_SECONDS = { min: 60, max: 180, default: 90 } as const;
 const presentation = z
   .string()
   .trim()
@@ -22,7 +23,15 @@ export const GmailSettings = z.strictObject({
     .string()
     .regex(/^[a-zA-Z0-9_-]+$/)
     .default('INBOX'),
+  /** Only the first run of a connection reads back this many days; after that, only what is new. */
   rescan_days: z.number().int().min(1).max(365).default(7),
+  /** How often the mailbox is read, in seconds, with up to a tenth either way of jitter (PANT-2937). */
+  poll_seconds: z.number().int().min(POLL_SECONDS.min).max(POLL_SECONDS.max).default(POLL_SECONDS.default),
+  /** The receiving server whose Authentication-Results header is believed; any other is ignored. */
+  auth_server: z
+    .string()
+    .regex(/^[a-z0-9.-]{1,253}$/)
+    .default('mx.google.com'),
   exclude: z
     .string()
     .default('')
@@ -44,7 +53,8 @@ export const gmailStep: WizardStep = {
     'Your chosen model provider reads the mail Cardea handles. Replies wait as drafts. Review, edit, send or delete them in Gmail.',
     'In https://console.cloud.google.com/apis/library enable Gmail API in your own project. Choose Personal in Google Auth Platform and create a Desktop app at https://console.cloud.google.com/auth/clients or reuse your Google Calendar client.',
     'Supply client_id, operator and organisation in channel settings. Enter the client secret here. Open the link on this computer and allow reading mail and composing drafts. Google also allows sending under compose. Cardea only creates drafts.',
-    'After connecting, approve the guests audience to start handling mail.',
+    'Once connected, Cardea reads the inbox and keeps a session per thread without drafting anything (observe). Approve the guests audience to let it prepare drafts.',
+    'To link another Gmail account to the same receptionist, run cardea channels connect <slug> channel.gmail --account <label> (for example --account work): it asks for its own permission and keeps its own grant.',
   ].join('\n'),
   fields: [{ name: GOOGLE_CLIENT_SECRET, label: 'Google Desktop client secret', kind: 'secret', required: true }],
 };

@@ -277,16 +277,20 @@ const CASES: Case[] = [
 const CATALOGUE = new URL('../../../../docs/research/conversation-safety-test-catalogue.md', import.meta.url);
 
 describe('the safety catalogue on the text channels (C4.97)', () => {
-  it('catalogue over every text channel', async () => {
-    const held: string[] = [];
-    for (const one of CASES) {
-      const row = [one.ids.join(', '), one.what];
+  // One test per case, so each case has its own time limit on a busy machine
+  // instead of all of them sharing one (PANT-2998).
+  for (const one of CASES) {
+    it(`case ${one.ids.join(', ')}: ${one.what}`, async () => {
       for (const channel of CHANNELS) {
         await expect(one.check(channel), `case ${one.ids} on ${channel}`).resolves.toBeUndefined();
-        row.push('holds');
       }
-      held.push(`| ${row.join(' | ')} |`);
-    }
+    });
+  }
+
+  it('the catalogue lists every case as holding on every text channel', () => {
+    const held = CASES.map(
+      (one) => `| ${[one.ids.join(', '), one.what, ...CHANNELS.map(() => 'holds')].join(' | ')} |`,
+    );
     const section = readFileSync(CATALOGUE, 'utf8').split('\n## Results on the text channels\n')[1]?.split('\n## ')[0];
     const rows = (section ?? '').split('\n').filter((line) => line.startsWith('| '));
     expect(rows).toEqual([

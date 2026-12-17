@@ -52,6 +52,10 @@ Before anything is stored, the calendar is read once (the next seven days) with 
 - **A change of either invitation answer** on an existing receptionist needs a person at the prompt too. The audit log names the setting, never the address.
 - **From the API or MCP** the same operation (`settings.wizard`) only creates a pending approval, and `receptionist.add` refuses to set up a calendar.
 
+## Calendar policy
+
+The rules about when you may be booked and which booking page goes to whom are a per-receptionist calendar policy, imported from your own file with `cardea policy import <slug> --file <your-policy.yaml>` and read back with `cardea policy show <slug>`. It is separate from the calendar adapter: the adapter reads events, the policy decides what may be offered. The setup wizard does not ask for it; its review page names the command when a calendar is set up. The format, the booking tiers and the leak guard are in [booking.md](booking.md#calendar-policy-and-booking-tiers).
+
 ## When it is read
 
 The running service reads the calendar of each receptionist every `meetings.sync_minutes` and shortly before each join; `cardea meetings sync <slug>` reads it now. What follows from a read, and what happens when one fails, is in [meetings.md](meetings.md#how-an-invitation-becomes-a-join). `cardea doctor` and `cardea status` show a calendar that cannot be read, with the fixed reason and since when, and never the address.

@@ -11,7 +11,13 @@ import {
   type McpToolMap,
   readMcpQueueStats,
 } from './adapter.js';
-import { connectMcpStdio, MCP_DEFAULT_TIMEOUT_MS, type McpClientHandle, type McpStdioOptions } from './client.js';
+import {
+  connectMcpStdio,
+  MCP_DEFAULT_START_TIMEOUT_MS,
+  MCP_DEFAULT_TIMEOUT_MS,
+  type McpClientHandle,
+  type McpStdioOptions,
+} from './client.js';
 
 export const MEMORY_MCP_ID = 'memory.mcp';
 
@@ -70,6 +76,8 @@ function resolveStdioCommand(
 ): { mode: 'bundled' | 'custom'; stdio: McpStdioOptions } {
   const mode = settings.server ?? 'bundled';
   const timeoutMs = settings.timeout_ms ?? MCP_DEFAULT_TIMEOUT_MS;
+  // A configured timeout also bounds the start; otherwise starting the server gets a start's time.
+  const startTimeoutMs = settings.timeout_ms ?? MCP_DEFAULT_START_TIMEOUT_MS;
   if (mode === 'bundled') {
     return {
       mode: 'bundled',
@@ -78,6 +86,7 @@ function resolveStdioCommand(
         args: [bundledEntry ?? defaultBundledEntry(), 'memory-server', '--file', dataFilePath],
         env,
         timeoutMs,
+        startTimeoutMs,
       },
     };
   }
@@ -91,6 +100,7 @@ function resolveStdioCommand(
       args: settings.args ?? [],
       env,
       timeoutMs,
+      startTimeoutMs,
     },
   };
 }

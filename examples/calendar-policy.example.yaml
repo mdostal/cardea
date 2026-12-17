@@ -1,0 +1,63 @@
+# An example calendar policy for one receptionist (S13.5). Every value here is invented.
+#
+# Import your own with:   cardea policy import <slug> --file <your-policy.yaml>
+# and confirm it at the terminal (over the API or MCP it waits as a pending approval).
+# Read it back with:      cardea policy show <slug>
+#
+# Keep your own file outside this repository: it holds your booking pages and your reasons.
+version: 1
+
+# Your home time zone (IANA name). Blocks and windows below are in this zone.
+time_zone: America/Chicago
+
+# Offer discrete segments of this many minutes, never wide ranges.
+segment_minutes: 60
+
+# Never offered or booked, whoever asks. Split a window that runs past midnight in two.
+hard_blocks:
+  - days: [mon, tue, wed, thu, fri]
+    start: "06:00"
+    end: "10:00"
+    reason: Mornings are not for meetings
+  - days: [mon, tue, wed, thu, fri, sat, sun]
+    start: "00:00"
+    end: "06:00"
+    reason: Overnight
+
+# Offered only after you approve that one meeting.
+approval_only:
+  - days: [sat]
+    start: "10:00"
+    end: "12:00"
+    reason: Weekend, only for something that cannot wait
+
+# Booking tiers, lowest first. Each lists knowledge-level ids of your install (see
+# cardea settings install show; add your own with knowledge_levels). A recipient gets a tier above
+# outsiders only when their identity is verified: for mail, DMARC passes for the From domain and
+# the address is one of your contacts with that level. Everyone else is an outsider.
+# A tier's page goes only to verified recipients of that tier or above; the leak guard replaces
+# a higher tier's page with the recipient's own in every text Cardea writes.
+booking_tiers:
+  outsiders:
+    levels: [public]
+    link: https://book.example.com/meet
+  clients:
+    levels: [client]
+    link: https://example.com/book/clients
+    # Other addresses of the same page, guarded like the link but never offered.
+    other_links: [https://cal.example.com/example-studio/clients]
+  insiders:
+    levels: [insider]
+    link: https://example.com/book/internal
+    other_links: [https://cal.example.com/example-studio/internal]
+
+# Your evening, offered as the other side's morning when their day does not meet yours.
+evening_window:
+  start: "21:00"
+  end: "23:00"
+
+# When no ordinary window fits both sides, offer these in order.
+fallbacks: [evening_window, async_video, screener_call]
+
+# A screener call is offered no sooner than this many days out.
+screener_call_min_lead_days: 7

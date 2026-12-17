@@ -19,7 +19,7 @@ import type {
   ThreadRef,
 } from '../../contracts/index.js';
 import type { ConversationEventBus } from '../../events/bus.js';
-import type { TextChannelNote } from '../../events/types.js';
+import type { ObserveReasonNote, TextChannelNote } from '../../events/types.js';
 import { RecordingNotChosenError } from '../../recording/host.js';
 import type { TextPairing } from '../pairing.js';
 import { INBOUND_TEXT_CAP, type TextChannelLimits, textLimits } from './limits.js';
@@ -38,7 +38,7 @@ export type TextAudience = 'operator_only' | 'guests';
  * other party's text. Notes on a session are also published as `channel.note` events.
  */
 export type TextRunnerNote =
-  | { note: TextChannelNote; sessionId: string; parts?: number }
+  | { note: TextChannelNote; sessionId: string; parts?: number; why?: ObserveReasonNote }
   | { note: 'mention_answered' | 'ignored_shared'; threadId: string }
   | { note: 'audience_refused' | 'unavailable'; contactId: string }
   | {
@@ -87,6 +87,14 @@ export interface TextRunnerDeps {
   /** Where session notes are published as `channel.note`: the receptionist's bus and this channel's id. */
   events?: { bus: ConversationEventBus; scopeId: string; channelId: string };
   onNote?(note: TextRunnerNote): void;
+  /**
+   * Whether a message is only observed (PANT-2937), and why: it joins its thread's session as the
+   * other party's line, is published as heard, and gets no model turn, no reply and no fixed line.
+   * Asked before the audience, so a channel that serves the operator only still keeps its sessions.
+   */
+  observe?(event: Extract<InboundEvent, { type: 'message' }>): ObserveReasonNote | undefined;
+  /** The session a message was taken into, observed or queued for a turn. */
+  taken?(event: Extract<InboundEvent, { type: 'message' }>, sessionId: string): void;
   /** A failure the runner kept going past (a delivery or a record that failed). */
   onError?(error: unknown): void;
 }
@@ -177,7 +185,11 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
       scopeId: deps.events.scopeId,
       sessionId: n.sessionId,
       channel: { id: deps.events.channelId, kind: 'message' },
-      data: { note: n.note, ...(n.parts === undefined ? {} : { parts: n.parts }) },
+      data: {
+        note: n.note,
+        ...(n.parts === undefined ? {} : { parts: n.parts }),
+        ...(n.why === undefined ? {} : { why: n.why }),
+      },
     });
   };
   const failed = (error: unknown) => deps.onError?.(error);
@@ -289,6 +301,9 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
     if (session.running || session.ended || session.waitingForReply) return;
     session.running = track(
       (async () => {
+        // Yield once, so `running` is set before the `finally` below clears it, even with nothing
+        // queued (a held reply resumed): otherwise it stayed set and the session took no next turn.
+        await undefined;
         try {
           while (
             session.queue.length > 0 &&
@@ -494,6 +509,8 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
     if (clean.text.length === 0 && event.attachments <= 0) return answered(asked, TEXT_LINES.unavailable);
 
     const aliasId = aliasOf(event.author);
+    const why = deps.observe?.(event);
+    if (why !== undefined) return observed(event, asked, aliasId, clean.text, why);
     if (deps.audience() === 'operator_only') {
       note({ note: 'audience_refused', contactId: aliasId });
       return oncePerDay(`audience\u0000${aliasId}`, asked, TEXT_LINES.operatorOnly);
@@ -520,8 +537,85 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
       attachments: Math.max(0, Math.trunc(event.attachments)),
     });
     refs.set(refKey, { session, state: 'queued' });
+    tell(event, session);
     armIdle(session);
     pump(session);
+  }
+
+  function tell(event: Extract<InboundEvent, { type: 'message' }>, session: Session): void {
+    try {
+      deps.taken?.(event, session.live.sessionId);
+    } catch (error) {
+      failed(error);
+    }
+  }
+
+  /**
+   * A message only observed: kept in its thread's session as the other party's line, never answered.
+   * Nothing is delivered on any path here, not even a fixed line: an observed thread is not ours.
+   */
+  async function observed(
+    event: Extract<InboundEvent, { type: 'message' }>,
+    asked: Asked,
+    aliasId: string,
+    text: string,
+    why: ObserveReasonNote,
+  ): Promise<void> {
+    const key = `${event.thread.id}\u0000${aliasId}`;
+    let session = sessions.get(key);
+    if (session === undefined) {
+      if (host === undefined || !within(connection, limits().connectionSessionsPerDay, DAY_MS)) return answered(asked);
+      const contactId = await resolveContact(aliasId);
+      const contact = { contactId, assurance: parts.identity.assurance };
+      let live: LiveConversation;
+      try {
+        live = await host.begin({
+          channelSessionRef: `${event.thread.id}#${++sessionSeq}`,
+          contact,
+          mode: 'message_only',
+        });
+      } catch (error) {
+        if (!(error instanceof RecordingNotChosenError)) failed(error);
+        note({ note: 'unavailable', contactId: aliasId });
+        return answered(asked);
+      }
+      const opened: Session = {
+        key,
+        thread: event.thread,
+        live,
+        contact,
+        queue: [],
+        running: undefined,
+        waitingForReply: false,
+        idle: undefined,
+        ended: undefined,
+        endEvent: false,
+        left: new AbortController(),
+      };
+      session = opened;
+      sessions.set(key, opened);
+      live.signal.addEventListener('abort', () => {
+        if (!opened.running && !opened.ended) void end(opened, endedHow(opened)).catch(() => {});
+      });
+    }
+    refs.set(`${event.thread.id}\u0000${event.messageRef}`, { session, state: 'answered' });
+    const sessionId = session.live.sessionId;
+    try {
+      session.live.noteExchange?.({
+        party: {
+          sessionId,
+          contact: session.contact,
+          modality: 'text',
+          parts: text.length > 0 ? [{ type: 'text', text, origin: 'party' }] : [],
+        },
+      });
+    } catch (error) {
+      failed(error);
+    }
+    note({ note: 'observed', sessionId, why });
+    tell(event, session);
+    armIdle(session);
+    answered(asked);
   }
 
   const sink = (event: InboundEvent): Promise<void> => {
