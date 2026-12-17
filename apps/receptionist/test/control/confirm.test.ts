@@ -35,6 +35,7 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'a2a.peers.remove': { slug: 'studio', peer: 'peer_0123456789abcdef' },
   'contacts.identities.unlink': { slug: 'studio', account: 'ct_0123456789abcdef01234567' },
   'meetings.approve': { slug: 'studio', id: 'meeting-1' },
+  'quarantine.add': { slug: 'studio', thread: 'thread1' },
   'meetings.decline': { slug: 'studio', id: 'meeting-1' },
   'meetings.join': { slug: 'studio', way_in: 'https://example.zoom.us/j/00000000000' },
   'meetings.joiners.remove': { slug: 'studio', adapter: 'channel.test-meet' },
@@ -234,6 +235,7 @@ function makeRecordingRegistry(op: AnyOperation) {
           counts_match: true,
         };
       }
+      if (op.name === 'quarantine.add') return { id: 'qrn_0000000000000001', state: 'quarantined', created: true };
       if (op.name === 'where.service.remove') {
         return { removed: true, lines: ['Stopped and removed the systemd user service on this machine.'] };
       }
