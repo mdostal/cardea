@@ -1,12 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import type {
-  ConversationHost,
-  EndHow,
-  ForwardResult,
-  LiveChannelAdapter,
-  LiveConversation,
-  RoutedAdapterInstance,
+import {
+  type ConversationHost,
+  type EndHow,
+  type ForwardResult,
+  type LiveChannelAdapter,
+  type LiveConversation,
+  NEVER_SILENT_LINES,
+  type RoutedAdapterInstance,
 } from '../../../contracts/index.js';
 import type { PublicHttpHandler, PublicSocket, PublicSocketHandler } from '../../../contracts/public-routes.js';
 import { whisperLine } from '../../../phone/connect-whisper.js';
@@ -38,6 +39,12 @@ interface Desk {
   speech: Speech;
   host: ConversationHost | undefined;
   calls: Map<string, Call>;
+  /**
+   * Calls whose stream closed on a speech or session failure, and when to forget them (PANT-2780). The
+   * redirect that follows the stream speaks the failure line with the carrier's own voice, so the
+   * caller is told even when the speech provider is the part that failed.
+   */
+  failed: Map<string, number>;
   draining: boolean;
 }
 interface Call {
@@ -67,13 +74,20 @@ const hangup = xml('<Hangup/>');
 const refused = { status: 403 };
 const international = (value: string | null) =>
   value && /^\+?[1-9]\d{1,14}$/.test(value) ? `+${value.replace(/^\+/, '')}` : '';
+/** Remembers a failed call for the redirect that follows its stream; bounded, and forgotten after a minute. */
+function failed(call: Call) {
+  const { failed: marks, wiring } = call.owner;
+  const now = wiring.clock.now();
+  for (const [key, expires] of marks) if (expires <= now) marks.delete(key);
+  if (marks.size < 100) marks.set(call.id, now + 60000);
+}
 const full = (desk: Desk) => desk.draining || !desk.host || desk.calls.size >= desk.settings.maxConcurrentCalls;
 
 async function connect(call: Call, socket: PublicSocket, streamId: string) {
   const { desk, id } = call;
   const { wiring, host } = desk;
   if (!host) throw new Error('No host');
-  const bridge = mediaBridge(socket, streamId, id, desk.speech, wiring.interruptible);
+  const bridge = mediaBridge(socket, streamId, id, desk.speech, wiring.interruptible, () => failed(call));
   socket.onMessage(bridge.frame);
   const caller = phoneContact({
     salt: await wiring.contactSalt(),
@@ -124,7 +138,7 @@ export function plivoChannel(
   token: () => Promise<string | undefined>,
 ) {
   const calls = new Map<string, Call>();
-  const self: Desk = { settings, wiring, speech, host: wiring.host, calls, draining: false };
+  const self: Desk = { settings, wiring, speech, host: wiring.host, calls, failed: new Map(), draining: false };
   const menus = new Map<string, { from: string; expires: number }>();
   const bySession = (session: string) =>
     [...calls.values()].find((c) => c.desk === self && c.live?.sessionId === session);
@@ -156,6 +170,8 @@ export function plivoChannel(
     const current = calls.get(id);
     if (current && current.owner !== self) return refused;
     if (route === 'action') {
+      // The stream closed on a failure: say so with the carrier's own voice before hanging up (PANT-2780).
+      if (self.failed.delete(id)) return xml(`<Speak>${escapeXml(NEVER_SILENT_LINES.speechFailure)}</Speak><Hangup/>`);
       if (current?.phase !== 'forward' || !current.target) return hangup;
       current.phase = 'dialling';
       const target = await current.desk.wiring.forwardTargets.resolve(current.target);
@@ -296,6 +312,7 @@ export function plivoChannel(
         call.phase = 'talking';
         call.socket = socket;
         void connect(call, socket, frame.start.streamId).catch(() => {
+          failed(call);
           socket.close(1011);
           void call.finish({ by: 'engine' });
         });
