@@ -71,6 +71,8 @@
   { "method": "POST", "url": "/api/v1/operations/linkedin.mark_sent" },
   { "method": "POST", "url": "/api/v1/operations/linkedin.paste" },
   { "method": "POST", "url": "/api/v1/operations/meetings.approve" },
+  { "method": "POST", "url": "/api/v1/operations/meetings.chat.import" },
+  { "method": "POST", "url": "/api/v1/operations/meetings.chat.list" },
   { "method": "POST", "url": "/api/v1/operations/meetings.decline" },
   { "method": "POST", "url": "/api/v1/operations/meetings.join" },
   { "method": "POST", "url": "/api/v1/operations/meetings.joiners.add" },

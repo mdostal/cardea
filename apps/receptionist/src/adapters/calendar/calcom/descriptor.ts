@@ -24,7 +24,7 @@ const ACCOUNT_STEP: WizardStep = {
     '',
     '1. Open https://app.cal.com/settings/developer/api-keys (or Settings -> Developer -> API keys on a self-hosted Cal.com).',
     '2. Create a new API key and paste it here. What you type is not shown.',
-    `3. Leave the base address blank for Cal.com Cloud (${CALCOM_DEFAULT_BASE_URL}), or enter your self-hosted https:// address.`,
+    '3. Leave the base address blank for Cal.com Cloud, or enter the https:// address of your own Cal.com.',
     '   An address on this machine or a private network is used only when you confirm it.',
   ].join('\n'),
   fields: [

@@ -81,6 +81,10 @@ export interface ScriptedLines {
   invalidSelection?: string;
   /** When the conversation hands off to a message: a second model failure, or a monitor handoff. */
   handoff: string;
+  /** In place of a reply with no words in it (PANT-2780); the apology when absent. The conversation goes on. */
+  emptyReply?: string;
+  /** In place of a reply with no words that also ends the conversation, by the action it ends with (PANT-2780). */
+  emptyClose?: Partial<Record<DecisionAction['type'], string>>;
 }
 
 /** Read-only memory for one contact. The engine never writes memory. */
@@ -674,6 +678,9 @@ export async function createConversation(
       heldMessage = true;
       action = null;
     }
+
+    // A reply with no words is never sent (PANT-2780): the caller would hear nothing. A fixed line goes instead.
+    if (text.trim() === '') text = (action && lines.emptyClose?.[action.type]) ?? lines.emptyReply ?? lines.apology;
 
     // 5. Count the reply (repeats, output characters) and show it to the monitor.
     const replyBreach = counter.note({ type: 'reply', text });

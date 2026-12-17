@@ -26,6 +26,7 @@
 // adopted when it is complete and removed when it still holds `setup.pending`, both only after the
 // adoption checks pass. An adopted receptionist is what the dead run built: this run reports it as
 // recovered and writes none of its own settings or protected values.
+import { resolve } from 'node:path';
 import {
   type AdapterDescriptor,
   type Answers,
@@ -37,8 +38,10 @@ import {
   secretKey,
 } from '@cardea/conversation';
 import { createFlayrAdapter, FLAYR, FLAYR_KEY, FLAYR_PICK } from '../adapters/character/flayr.js';
+import { CHARACTER_LOCAL_ID } from '../adapters/character/local.js';
 import { createLocalSecretBackend } from '../adapters/secrets-local.js';
 import { ANSWERS_BLOCK, answerRulesOf, changedAnswerRules } from '../answers/rules.js';
+import { defaultCharacterDir } from '../character/default.js';
 import { importCharacterFromFolder } from '../character/store.js';
 import {
   createReceptionist,
@@ -87,7 +90,12 @@ import {
   answersChange,
 } from './steps/answers.js';
 import { invitationsFrom } from './steps/calendar.js';
-import { CHARACTER_MODE_KEY } from './steps/character.js';
+import {
+  CHARACTER_DEFAULT_MODE,
+  CHARACTER_FOLDER_KEY,
+  CHARACTER_MODE_KEY,
+  characterModeOf,
+} from './steps/character.js';
 import {
   BLURB_KEY,
   BRAND_KEY,
@@ -158,6 +166,9 @@ export interface PlannedSecret {
   value: Secret;
 }
 
+/** Where the wizard's character comes from: the bundled default or a local folder (PANT-2801). */
+type CharacterImport = { from: 'default' } | { from: 'folder'; folder: string };
+
 interface PlannedSetup {
   receptionist: Omit<ReceptionistInput, 'pendingSecrets'>;
   secrets: PlannedSecret[];
@@ -165,6 +176,8 @@ interface PlannedSetup {
   phone?: PhoneIntent;
   /** Install-level storage choice from the wizard. */
   storage: StorageWizardChoice;
+  /** The character imported once the receptionist exists: the bundled default or a local folder (PANT-2801). */
+  characterImport?: CharacterImport;
 }
 
 /** A failed run leaves the registry as it found it, audit included: its own rollback writes no row. */
@@ -389,6 +402,24 @@ export function planSetup(
     secrets.push(...setup.secrets);
   }
 
+  // A receptionist that joins meetings gets the default character unless the operator chose none
+  // (PANT-2801). A character is imported at the terminal only (D41), like the Flayr one above.
+  let characterImport: CharacterImport | undefined;
+  const characterMode = characterModeOf(answers, invitationsFrom(answers) !== undefined);
+  if (characterMode === CHARACTER_DEFAULT_MODE || characterMode === 'folder') {
+    if (by?.via !== 'cli') {
+      return refused(
+        `a character is imported at the terminal: leave ${CHARACTER_MODE_KEY} out here and run cardea character import ${slug.slug} --default afterwards.`,
+      );
+    }
+    const folder = answers[CHARACTER_FOLDER_KEY];
+    if (characterMode === 'folder' && (typeof folder !== 'string' || folder.trim() === '')) {
+      return refused(`${CHARACTER_FOLDER_KEY} names no folder.`);
+    }
+    characterImport =
+      characterMode === 'folder' && typeof folder === 'string' ? { from: 'folder', folder } : { from: 'default' };
+  }
+
   // Browser voice beside another active runtime: its settings are held in a rule block and its key
   // under its own adapter id, so `voice_runtime` stays the phone's runtime (the documented fallback).
   const rules: Record<string, Record<string, unknown>> = { screening };
@@ -443,6 +474,7 @@ export function planSetup(
     secrets,
     storage,
     ...(phone === undefined ? {} : { phone }),
+    ...(characterImport === undefined ? {} : { characterImport }),
   };
 }
 
@@ -553,6 +585,20 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
       }
       stage = 'marking the receptionist ready';
       await finishSetup(home, slug);
+    }
+
+    if (planned.characterImport !== undefined) {
+      const fromDefault = planned.characterImport.from === 'default';
+      stage = fromDefault ? 'importing the default character' : 'importing the character folder';
+      const folder =
+        planned.characterImport.from === 'folder' ? resolve(planned.characterImport.folder) : defaultCharacterDir();
+      const result = importCharacterFromFolder(home, slug, folder, {
+        adapter: fromDefault ? 'default' : CHARACTER_LOCAL_ID,
+        source: fromDefault ? 'default' : folder,
+      });
+      if (!result.ok) {
+        throw new Error(`Invalid character: ${result.errors.map((e) => `${e.file}: ${e.message}`).join('; ')}`);
+      }
     }
 
     stage = 'storing the install storage choice';

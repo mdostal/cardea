@@ -48,7 +48,12 @@ describe('migration 0011 (J3.28)', () => {
     const meetingTables = await store.all<{ name: string }>(
       "select name from sqlite_master where type = 'table' and name like 'meeting%' order by name",
     );
-    expect(meetingTables.map((row) => row.name)).toEqual(['meeting_states', 'meeting_targets', 'meetings']);
+    expect(meetingTables.map((row) => row.name)).toEqual([
+      'meeting_chat',
+      'meeting_states',
+      'meeting_targets',
+      'meetings',
+    ]);
     expect(await store.all('select * from calls')).toEqual(
       calls.map((row) => ({ ...row, meeting_id: null, leave_reason: null, caller_assurance: 'carrier_attested' })),
     );

@@ -27,7 +27,14 @@ import type { BookingSession } from '../booking/session.js';
 import { createCallHost } from '../calls/host.js';
 import type { MemoryCapability } from '../calls/memory-seam.js';
 import { type RecallDeps, type RecallHook, startRecall } from '../calls/recall.js';
-import type { ConversationHost, EndHow, LiveConversation, OutcomeSink, ScreeningConfig } from '../contracts/index.js';
+import {
+  type ConversationHost,
+  type EndHow,
+  type LiveConversation,
+  NEVER_SILENT_LINES,
+  type OutcomeSink,
+  type ScreeningConfig,
+} from '../contracts/index.js';
 import type { HostRecording } from '../recording/host.js';
 import {
   type AnsweringRules,
@@ -173,13 +180,20 @@ export function hostScriptedLines(config: ScreeningConfig): ScriptedLines {
     replyRedirect: 'Sorry, I am repeating myself. Could you put that another way, or shall I take a message?',
     notForwarded: `I cannot put you through right now, but I will take a message for ${config.receptionistName}.`,
     handoff: `I am having trouble right now, so I will take a message for ${config.receptionistName}.`,
+    emptyReply: NEVER_SILENT_LINES.empty,
+    emptyClose: Object.freeze({
+      forward: config.closingLines.forwarded,
+      take_message: config.closingLines.messageTaken,
+      end: NEVER_SILENT_LINES.farewell,
+    }),
   });
 }
 
 /** Everything the receptionist says in the same words in every conversation after its opening line. */
 export const fixedLinesOf = (config: ScreeningConfig): readonly string[] => [
-  ...Object.values(hostScriptedLines(config)),
+  ...Object.values(hostScriptedLines(config)).filter((line): line is string => typeof line === 'string'),
   ...Object.values(config.closingLines),
+  ...Object.values(NEVER_SILENT_LINES),
 ];
 
 /** A summary model that always fails, so the summary is the deterministic template. */

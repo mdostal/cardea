@@ -217,11 +217,17 @@ describe('booking through the app', () => {
     const { adapter } = await provider();
     const silent = { ...adapter, slots: () => new Promise<never>(() => {}) };
     const r = await receptionist('book', silent);
-    const live = await r.begin(); // Waiting for the times would end this test at its time limit.
+    // Only the opening line is timed, not building the provider and the receptionist above, so a busy
+    // machine does not fail this test. Waiting for the times (which never come) would hit this bound.
+    let bound: ReturnType<typeof setTimeout> | undefined;
+    const waited = new Promise<never>((_, reject) => {
+      bound = setTimeout(() => reject(new Error('the opening line waited for the booking provider')), 4_000);
+    });
+    const live = await Promise.race([r.begin(), waited]).finally(() => clearTimeout(bound));
     expect(live.openingLine).toContain('Example Studio');
     await live.finish({ by: 'caller_hung_up' });
     expect(await r.call([WHO], false)).toEqual(['One moment.']);
-  }, 5_000);
+  }, 60_000);
 
   it.each(['book', 'approve'] as const)(
     'a provider that may have booked is not asked a second time (%s)',

@@ -61,6 +61,20 @@ describe('what a signed-in browser may call', () => {
       expect([200, 400]).toContain(synced.status);
       expect(synced.body.error?.code).not.toBe('forbidden');
 
+      // A saved chat is imported as a new meeting and read back as outside text (PANT-2758).
+      const chat = { name: 'pasted.txt', text: 'Ada Example\n6:01 PM\nHello, ada@example.com' };
+      const imported = await browser.confirmed('meetings.chat.import', {
+        slug: SLUG,
+        chat,
+        title: 'Example networking',
+        date: '2026-12-10',
+        time_zone: 'UTC',
+      });
+      expect([imported.status, imported.body.data.added]).toEqual([200, 1]);
+      const read = await browser.call('meetings.chat.list', { slug: SLUG, id: imported.body.data.meeting });
+      expect(read.status).toBe(200);
+      expect(read.body.untrusted['messages[0].text'].text).toBe('Hello, ada@example.com');
+
       // A way in is only asked for: an approval waits for the terminal and nothing was added.
       const before = await browser.call('settings.show', { slug: SLUG });
       const asked = await browser.confirmed(ASKED_ONLY, { slug: SLUG, adapter: SPARE_JOINER });

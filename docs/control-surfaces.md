@@ -286,7 +286,7 @@ No operation returns a token. `cardea a2a peers token <slug> <peer-id>` makes on
 
 ## Meetings
 
-The meetings of a receptionist ([meetings.md](meetings.md)). All ten are on the CLI and the operator API. On MCP, `meetings.list` and `meetings.show` are on every scope, `meetings.sync`, `meetings.approve`, `meetings.join` (when `meetings.ai_clients_may_join` is true, the default) and the two `meetings.joiners` operations need `full`, and `meetings.decline`, `meetings.leave` and `meetings.open` are excluded (see [Exclusion list](#exclusion-list)).
+The meetings of a receptionist ([meetings.md](meetings.md)). All twelve are on the CLI and the operator API. On MCP, `meetings.list`, `meetings.show` and `meetings.chat.list` are on every scope, `meetings.chat.import` needs `full`, `meetings.sync`, `meetings.approve`, `meetings.join` (when `meetings.ai_clients_may_join` is true, the default) and the two `meetings.joiners` operations need `full`, and `meetings.decline`, `meetings.leave` and `meetings.open` are excluded (see [Exclusion list](#exclusion-list)).
 
 | Operation | CLI | Class and scope | Notes |
 |---|---|---|---|
@@ -300,6 +300,8 @@ The meetings of a receptionist ([meetings.md](meetings.md)). All ten are on the 
 | `meetings.leave` | `cardea meetings leave <slug> <id> [--handed-over]` | plain; `write`; not on MCP | Leaves now; asking again changes nothing |
 | `meetings.joiners.add` | `cardea meetings joiners add <slug> <adapter> [--settings <file>]` | approval-required; `admin` | Only a pending approval (`202`). Its secrets are typed, and what it needs is started, at the terminal by the person who runs `cardea approve <id>` |
 | `meetings.joiners.remove` | `cardea meetings joiners remove <slug> <adapter>` | confirmed; `admin` | Runs with `confirm` equal to its description; its secrets are deleted |
+| `meetings.chat.import` | `cardea meetings chat import <slug> <file> [--meeting <id> \| --title <title> --date <day>] [--format <format>] [--time-zone <zone>] [--dry-run]` | confirmed (not for a dry run); `write` | `chat` is `{ name, text }` (on the CLI a file, or `-` for what is piped in), at most 1 MB; the API takes a request of up to 3 MB for it. Answers with counts and the first five messages, whose authors and words are under `untrusted`. The description to confirm names the file and the meeting, never a word of the chat |
+| `meetings.chat.list` | `cardea meetings chat list <slug> <id> [--limit <n>] [--after <seq>]` | read; `read` | A meeting's chat in order: id, number, source (`import` or `live`) and time; every author and message under `untrusted`. `next` is the `after` of the next page |
 
 `settings.set` refuses the `meetings.joiners` key on every surface: only these operations write it.
 

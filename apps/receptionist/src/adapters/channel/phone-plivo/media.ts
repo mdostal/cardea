@@ -87,6 +87,8 @@ export function mediaBridge(
   callId: string,
   speech: Speech,
   interruptible = true,
+  /** Speech recognition or synthesis failed and the stream is closing: the channel speaks for it (PANT-2780). */
+  onSpeechFailure: () => void = () => {},
 ) {
   const controller = new AbortController();
   // Audio may arrive before host.begin has finished loading receptionist state.
@@ -102,7 +104,9 @@ export function mediaBridge(
   let queued = 0;
   let generation = 0;
   const fail = () => {
-    if (socket.isOpen()) socket.close(1011);
+    if (!socket.isOpen()) return;
+    onSpeechFailure();
+    socket.close(1011);
   };
   const listener = speech.listen((voicePrompt, last) => {
     if (closing) return;

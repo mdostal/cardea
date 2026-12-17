@@ -5,6 +5,8 @@
 // nothing is stored.
 import type { AdapterDescriptor, DoctorFinding, Registry } from '@cardea/conversation';
 import { MEET_BROWSER_ID } from '../adapters/index.js';
+import { NO_PICTURE_NOTE } from '../character/meeting-name.js';
+import { readInstalledCharacter } from '../character/store.js';
 import { removeMeetingBotEnvFile } from '../character/voice.js';
 import { askService } from '../home/ask-service.js';
 import type { HomePath } from '../home/resolve.js';
@@ -109,6 +111,24 @@ async function withJoinerCheck<T>(
   }
 }
 
+/** Whether a receptionist that joins meetings shows a picture there, for `cardea doctor` (PANT-2801). */
+export function pictureFinding(home: HomePath, slug: string): DoctorFinding {
+  let character: ReturnType<typeof readInstalledCharacter> = null;
+  try {
+    character = readInstalledCharacter(home, slug);
+  } catch {
+    // A character that cannot be read shows no picture either.
+  }
+  if (character === null) {
+    return {
+      level: 'warn',
+      message: `${slug}: ${NO_PICTURE_NOTE}`,
+      fix: `Run cardea character import ${slug} --default, or import a character of your own.`,
+    };
+  }
+  return { level: 'ok', message: `${slug}: joins meetings as ${character.manifest.name} on camera.` };
+}
+
 /** The joiners that run beside Cardea and are not there, for `cardea doctor`. */
 export async function joinerDoctorFindings(
   home: HomePath,
@@ -125,6 +145,7 @@ export async function joinerDoctorFindings(
       } catch {
         // A receptionist that cannot open is reported by its own check.
       }
+      if (joiners.length > 0) findings.push(pictureFinding(home, slug));
       for (const { id, settings } of joiners) {
         const adapter = linkJoiner(deps.registry, deps.kinds, id);
         if (adapter === undefined) {

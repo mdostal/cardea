@@ -76,3 +76,37 @@ it('requests a palette background and shows the terminal approval command', asyn
     input: { slug: 'front-desk', state: 'background', image: '#123' },
   });
 });
+it('PANT-2801 a character with one picture still shows each state, as the meeting camera draws it', async () => {
+  // The bundled default character: one picture (idle), every other state falls back to it.
+  const { client } = createFakeClient({
+    'character.gallery': ({ image }) => ({
+      images: ['idle'],
+      states: names.map((state) => ({ state, image: 'idle', fallback: state !== 'idle' })),
+      backgrounds: ['#1e242b'],
+      background: '#1e242b',
+      preview: image ? preview(image) : null,
+    }),
+  });
+  const services = fakeServices({ client });
+  const { container } = renderPanel({ services });
+  push(services, [start('first', 0)]);
+  await screen.findByAltText('Character idle');
+  const panel = () => container.querySelector('.character-panel');
+  const badge = () => panel()?.querySelector('[role="status"]') ?? null;
+  expect(badge()).toBeNull();
+  for (const [index, [state, label]] of [
+    ['listening', 'Listening'],
+    ['thinking', 'Thinking'],
+    ['speaking', 'Speaking'],
+    ['listening', 'Listening'],
+  ].entries()) {
+    push(services, [cue('first', index + 1, state ?? '')]);
+    await waitFor(() => expect(panel()?.getAttribute('data-state')).toBe(state));
+    expect(badge()?.textContent).toBe(label);
+    // The same picture throughout: the state is told by the badge and the ring.
+    expect(screen.getByAltText(`Character ${state}`).getAttribute('src')).toBe(preview('idle'));
+  }
+  push(services, [cue('first', 10, 'idle')]);
+  await waitFor(() => expect(panel()?.getAttribute('data-state')).toBe('idle'));
+  expect(badge()).toBeNull();
+});

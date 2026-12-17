@@ -132,6 +132,19 @@ export interface WizardFieldView {
   suggestedFrom?: string;
   silent?: boolean;
   labels?: { yes: string; no: string };
+  /**
+   * How each choice reads, in the order of `choices`: a plain label, what it is for and its cost and
+   * speed. `value` is the raw id the answer holds, shown only under "Technical names".
+   */
+  options?: WizardChoiceOption[];
+}
+
+/** One option of a choice field as `wizard.next` returns it. */
+export interface WizardChoiceOption {
+  value: string;
+  label: string;
+  about?: string;
+  note?: string;
 }
 
 /** One piece of "How it is built" as `wizard.next` returns it: what it is set to and what is recommended. */
@@ -146,6 +159,9 @@ export interface WizardStackRow {
   from?: string;
   /** What the adapter is known to cost and how fast it is. */
   note?: string;
+  /** The adapter and the recommended one in plain words; the ids are shown only on request. */
+  adapterLabel: string;
+  recommendedLabel: string;
 }
 
 export interface WizardStepView {
@@ -263,6 +279,41 @@ export interface MeetingRecord extends MeetingRow {
 export interface MeetingRef {
   slug: string;
   id: string;
+}
+
+/** The ways a saved chat can be laid out (`meetings.chat.import`). */
+export type ChatFormat = 'auto' | 'meet' | 'zoom' | 'teams';
+
+/**
+ * What an import answers. The preview's `author` and `text` are marked fields: the API moves them to
+ * `untrusted` (`preview[<i>].author`, `preview[<i>].text`).
+ */
+export interface ChatImported {
+  meeting: string | null;
+  created: boolean;
+  dry_run: boolean;
+  layout: string;
+  platform: string;
+  time_zone: string;
+  found: number;
+  added: number;
+  duplicates: number;
+  system_lines: number;
+  unread_lines: number;
+  shortened: number;
+  authors: number;
+  first_at: string;
+  last_at: string;
+  kept_until: string;
+  preview: { at: string }[];
+}
+
+/** One chat message; `author` and `text` arrive in `untrusted` (`messages[<i>].author`, `.text`). */
+export interface ChatMessageRow {
+  id: string;
+  seq: number;
+  source: 'import' | 'live';
+  at: string;
 }
 
 /** What approving, declining, joining and leaving answer. */
@@ -527,6 +578,23 @@ export interface Operations {
   'meetings.leave': { input: MeetingRef & { handed_over?: boolean }; output: MeetingActed };
   /** The way in comes back only in `untrusted` (`link`, `number`, `digits`). */
   'meetings.open': { input: MeetingRef; output: { id: string } };
+  'meetings.chat.import': {
+    input: {
+      slug: string;
+      chat: { name: string; text: string };
+      format?: ChatFormat;
+      meeting?: string;
+      title?: string;
+      date?: string;
+      time_zone?: string;
+      dry_run?: boolean;
+    };
+    output: ChatImported;
+  };
+  'meetings.chat.list': {
+    input: MeetingRef & { limit?: number; after?: number };
+    output: { meeting: string; total: number; messages: ChatMessageRow[]; next: number | null };
+  };
   'meetings.sync': {
     input: { slug: string };
     output: { read_at: string; complete: boolean; changed: number; meetings: Partial<Record<MeetingState, number>> };
