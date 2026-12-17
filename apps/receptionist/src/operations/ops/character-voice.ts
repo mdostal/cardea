@@ -83,7 +83,8 @@ const voicesOutput = z.strictObject({
   voices: z.array(
     z.strictObject({
       name: z.string(),
-      description: z.string().nullable(),
+      /** The provider's short note on how the voice sounds, where it documents one. */
+      note: z.string().nullable(),
       /** True for the voice the receptionist's character uses with this provider. */
       current: z.boolean(),
     }),
@@ -113,7 +114,7 @@ export const characterVoicesOperation: Operation<typeof voicesInput, typeof voic
       providers: listingProviders(ctx),
       voices: voices.map((v) => ({
         name: v.name,
-        description: v.description ?? null,
+        note: v.description ?? null,
         current: current !== undefined && v.name.toLowerCase() === current,
       })),
       next:

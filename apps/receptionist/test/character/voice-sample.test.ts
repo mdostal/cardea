@@ -138,15 +138,15 @@ describe('PANT-2918 voice list', () => {
     const out = (await invoker(home, stub)('character.voices', { slug: SLUG })) as {
       provider: string;
       providers: string[];
-      voices: { name: string; description: string | null; current: boolean }[];
+      voices: { name: string; note: string | null; current: boolean }[];
     };
     expect(out.provider).toBe(TTS_GOOGLE_ID);
     expect(out.voices).toHaveLength(30);
     expect(out.voices.map((v) => v.name)).toEqual([...GOOGLE_SPEECH_VOICES]);
-    expect(out.voices.find((v) => v.name === 'Puck')?.description).toBe('Upbeat');
+    expect(out.voices.find((v) => v.name === 'Puck')?.note).toBe('Upbeat');
     expect(out.voices.find((v) => v.name === 'Sulafat')).toEqual({
       name: 'Sulafat',
-      description: 'Warm',
+      note: 'Warm',
       current: true,
     });
     expect(out.voices.filter((v) => v.current)).toHaveLength(1);
@@ -161,7 +161,7 @@ describe('PANT-2918 voice list', () => {
     const out = (await invoker(home, services(fakeGoogle().fetchImpl).stub)('character.voices', {
       slug: SLUG,
       provider: 'openai',
-    })) as { provider: string; voices: { name: string; description: string | null }[] };
+    })) as { provider: string; voices: { name: string; note: string | null }[] };
     expect(out.provider).toBe('tts.openai');
     expect(out.voices.map((v) => v.name)).toEqual([...SPEECH_VOICES]);
     expect(voicesOf(openaiSpeech)).toHaveLength(SPEECH_VOICES.length);

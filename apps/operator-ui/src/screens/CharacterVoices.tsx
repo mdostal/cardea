@@ -121,7 +121,7 @@ export function CharacterVoices({ slug }: { slug: string }) {
             <li className="voice-row" key={voice.name}>
               <span>
                 <strong>{voice.name}</strong>
-                {voice.description ? <span className="muted"> · {voice.description}</span> : null}
+                {voice.note ? <span className="muted"> · {voice.note}</span> : null}
                 {voice.current ? <span className="muted"> · current</span> : null}
               </span>
               <Button

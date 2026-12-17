@@ -926,6 +926,23 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio' },
     output: { receptionist: 'studio', changed: ['voice'] },
   },
+  'character.sample': {
+    input: { slug: 'studio', voice: 'Puck', text: 'Hello.' },
+    output: {
+      receptionist: 'studio',
+      provider: 'tts.google',
+      model: 'gemini-3.8-flash-tts',
+      voice: 'Puck',
+      text: 'Hello.',
+      trimmed: false,
+      cached: true,
+      format: 'wav',
+      bytes: 48,
+      file: 'sample.wav',
+      audio: null,
+      next: 'cardea settings wizard studio tts',
+    },
+  },
   'character.remove': {
     input: { slug: 'studio' },
     output: { receptionist: 'studio', removed: true, next: 'cardea settings show studio' },

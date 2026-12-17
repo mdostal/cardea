@@ -529,7 +529,7 @@ export interface Operations {
       receptionist: string;
       provider: string;
       providers: string[];
-      voices: { name: string; description: string | null; current: boolean }[];
+      voices: { name: string; note: string | null; current: boolean }[];
       next: string;
     };
   };
