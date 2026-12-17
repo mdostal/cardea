@@ -15,12 +15,7 @@ export const STORAGE_ADAPTER_CHOICES = ['storage.local', 'storage.folder'] as co
 export const STORAGE_STEP: CoreWizardStep = {
   id: STORAGE_STEP_ID,
   title: 'Where your data is kept',
-  help: [
-    'Live SQLite databases always stay on this machine.',
-    'Choose where backups, exports and recordings are kept:',
-    '- storage.local: this machine (the Cardea home folder, default).',
-    '- storage.folder: another folder or mounted disk.',
-  ].join('\n'),
+  help: 'The receptionist’s working files always stay on this machine. Choose where backups, exports and recordings are kept.',
   fields: [
     {
       name: STORAGE_ADAPTER_KEY,

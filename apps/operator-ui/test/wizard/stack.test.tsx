@@ -19,6 +19,8 @@ const ROWS: WizardStackRow[] = [
     label: 'Voice runtime',
     adapter: null,
     recommended: null,
+    adapterLabel: 'None',
+    recommendedLabel: 'None',
     state: 'recommended',
   },
   {
@@ -27,6 +29,8 @@ const ROWS: WizardStackRow[] = [
     label: 'Conversation model',
     adapter: 'llm.openai',
     recommended: 'llm.google',
+    adapterLabel: 'OpenAI',
+    recommendedLabel: 'Google Gemini',
     state: 'chosen',
     from: 'Where it runs',
     note: 'paid per use; <img src=x> fast',
@@ -37,6 +41,8 @@ const ROWS: WizardStackRow[] = [
     label: 'Memory',
     adapter: 'memory.builtin',
     recommended: 'memory.builtin',
+    adapterLabel: 'Built-in memory',
+    recommendedLabel: 'Built-in memory',
     state: 'recommended',
     note: 'free, on this machine',
   },
@@ -46,6 +52,8 @@ const ROWS: WizardStackRow[] = [
     label: 'Storage',
     adapter: 'storage.local',
     recommended: 'storage.local',
+    adapterLabel: 'This machine',
+    recommendedLabel: 'This machine',
     state: 'recommended',
   },
 ];
@@ -123,12 +131,17 @@ it('S11.29 lists the stack with the recommended pieces marked, and one click kee
   // Every piece is listed once, the recommended ones marked, the chosen one with its recommendation.
   const list = screen.getByRole('list', { name: 'How it is built' });
   const rows = within(list).getAllByRole('listitem');
+  // Each adapter by its plain label (PANT-2740); the ids only under "Technical names", closed at first.
   expect(rows.map((row) => row.textContent)).toEqual([
-    'Voice · Voice runtime none Recommended',
-    'Thinking · Conversation model llm.openai Chosen in Where it runs; recommended: llm.googlepaid per use; <img src=x> fast',
-    'Remembering · Memory memory.builtin Recommendedfree, on this machine',
-    'Storing · Storage storage.local Recommended',
+    'Voice · Voice runtime None Recommended',
+    'Thinking · Conversation model OpenAI Chosen in Where it runs; recommended: Google Geminipaid per use; <img src=x> fast',
+    'Remembering · Memory Built-in memory Recommendedfree, on this machine',
+    'Storing · Storage This machine Recommended',
   ]);
+  expect(list.textContent).not.toMatch(/llm\.|memory\.builtin|storage\.local/);
+  const technical = screen.getByText('Technical names').closest('details');
+  expect(technical?.open).toBe(false);
+  expect(technical?.textContent).toContain('Conversation model: llm.openai');
   expect(within(list).getAllByText('Recommended')).toHaveLength(3);
   // A note is text: nothing in it becomes markup.
   expect(list.querySelector('img')).toBeNull();

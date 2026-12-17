@@ -46,10 +46,16 @@ describe('persona simulation fixes (S11.20)', () => {
   it('f02: each type says in plain words what it does and when to choose it', () => {
     const help = TYPE_STEP.help ?? '';
     expect(help).not.toMatch(/\((basic|responding)\)/);
-    expect(help).toContain('full: talks with each caller');
-    expect(help).toContain('Choose it to screen your calls.');
-    expect(help).toContain('Choose it to start simply.');
     expect(help).not.toContain('turn responding on');
+    // Since PANT-2740 each type is an option with a plain label and what it does.
+    const options = stepOf({}, 'type')?.fields[0]?.options ?? [];
+    expect(options.map((option) => [option.value, option.label])).toEqual([
+      ['incoming-calls', 'Take messages'],
+      ['full', 'Screen my calls'],
+      ['internal-call-centre', 'Answer for a team'],
+    ]);
+    expect(options[0]?.about).toContain('Choose it to start simply.');
+    expect(options[1]?.about).toMatch(/^Talks with each caller/);
   });
 
   it('f05: the phone is the first question of how people reach it, and its no reads "not now"', () => {
@@ -67,11 +73,11 @@ describe('persona simulation fixes (S11.20)', () => {
     expect(llm?.fields[0]?.label).toBe('Conversation model');
     const llmHelp = llm?.help?.split('\n') ?? [];
     expect(llmHelp[0]).toMatch(/^The AI model the receptionist thinks and talks with/);
-    expect(llmHelp[1]).toMatch(/^Not sure\? llm\.google is recommended: /);
+    expect(llmHelp[1]).toMatch(/^Not sure\? Google Gemini is recommended: /);
     const outreach = stepOf(answers, 'adapters.outreach_check');
     expect(outreach?.title).toBe('Choose the sales outreach tool');
     expect(outreach?.help).toContain('For people who run cold outreach campaigns');
-    expect(outreach?.help).toContain('Optional: leave it on none if you do not need it.');
+    expect(outreach?.help).toContain('Optional: leave it on None if you do not need it.');
     expect(stepOf(answers, 'adapters.notes_source')?.title).toBe('Choose the meeting notes service');
     expect(stepOf(answers, 'adapters.memory')?.help?.split('\n')[0]).toBe(
       'Where the receptionist keeps what it learns about each caller.',
@@ -87,11 +93,11 @@ describe('persona simulation fixes (S11.20)', () => {
     const help = PUBLIC_ADDRESS_STEP.help ?? '';
     expect(help).not.toContain('wss');
     expect(help).not.toContain('(https');
-    expect(help).toContain('Not sure? Keep cloudflared.');
-    expect(help).toContain('The link changes at every start');
+    expect(help).toContain('Not sure? Keep the free link.');
+    expect(help).toContain('points your number at the new link each time it');
     expect(help).toContain('Cloudflare does not promise it is always up.');
-    expect(help).not.toMatch(/reverse proxy|quick tunnel/);
-    expect(PUBLIC_ADDRESS_STEP.fields[0]?.label).toBe('How the carrier reaches this machine');
+    expect(help).not.toMatch(/reverse proxy|quick tunnel|cloudflared|own_url/);
+    expect(PUBLIC_ADDRESS_STEP.fields[0]?.label).toBe('How the phone company reaches this machine');
     expect(PUBLIC_ADDRESS_STEP.fields[0]?.default).toBe('cloudflared');
   });
 
