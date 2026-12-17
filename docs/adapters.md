@@ -262,7 +262,7 @@ The wizard's fifth choice, **How it is built**, groups the technical pieces unde
 | Voice | Voice runtime | `voice_runtime.carrier_speech` (phone only) | On a phone number the carrier hears and speaks for the receptionist, with nothing to run on this machine. Without a phone number, no voice runtime is recommended. |
 | Voice | Speech to text | none | The voice runtime turns the caller's speech into text itself. |
 | Voice | Text to speech | none | The voice runtime speaks the replies itself. |
-| Thinking | Conversation model | `llm.google` | Gemini Flash: fast, and the lowest cost per call of the hosted models. |
+| Thinking | Conversation model | `llm.google` | Gemini Flash is fast and has the lowest cost per call of the hosted models. |
 | Remembering | Memory | `memory.builtin` | Kept in the receptionist's own file, with nothing else to install. |
 | Remembering | Embeddings | none | Built-in memory finds its cards with its own search, so no embeddings are needed. |
 | Storing | Storage | `storage.local` | Backups, exports and recordings stay in the Cardea home on this machine. |

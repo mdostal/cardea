@@ -238,6 +238,20 @@ label.lbl {
   font-size: var(--scale-sm);
 }
 
+/* The raw ids of a choice or of the stack, closed until asked for (PANT-2740). */
+.technical-names {
+  margin: 0 0 var(--space-2);
+}
+
+.technical-names summary {
+  cursor: pointer;
+}
+
+.technical-names ul {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-4);
+}
+
 input.field,
 select.field,
 textarea.field {

@@ -30,7 +30,7 @@ export type InvitationsAsk = Pick<MeetingSettings, 'select' | 'invite_address' |
 
 const SINGLE_LINE = /^[^\p{Cc}]+$/u;
 
-const [ATTENDEE, EVERY_EVENT] = MEETING_SELECT;
+const [ATTENDEE] = MEETING_SELECT;
 
 /** Lower case, as it is stored and compared. */
 const addressOf = (value: Answers[string]): string => (typeof value === 'string' ? value.trim().toLowerCase() : '');
@@ -42,11 +42,7 @@ export function invitationsStep(kept?: InvitationsAsk): CoreWizardStep {
   return {
     id: INVITATIONS_STEP_ID,
     title: 'Which events are invitations',
-    help: [
-      `${ATTENDEE}: only events that invite an address you name next. Everything else on the calendar is`,
-      'dropped when it is read: it is not stored, logged or shown.',
-      `${EVERY_EVENT}: every event. Only for a calendar that belongs to the receptionist alone.`,
-    ].join('\n'),
+    help: 'An event that is not an invitation is dropped when the calendar is read: it is not stored, logged or shown.',
     fields: [
       {
         name: INVITATIONS_SELECT_KEY,
