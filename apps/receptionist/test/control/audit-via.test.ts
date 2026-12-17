@@ -284,6 +284,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   },
   'outreach.mark': { input: { slug: 'studio', person: 'guest@example.com' }, output: { marked: true } },
   'outreach.unmark': { input: { slug: 'studio', person: 'guest@example.com' }, output: { marked: false } },
+  'quarantine.release': {
+    input: { slug: 'studio', id: 'qrn_0000000000000001' },
+    output: { id: 'qrn_0000000000000001', state: 'released' },
+  },
   'handover.in': {
     input: { slug: 'studio', source: 'gigradar', email: 'guest@example.com', asked_for: 'Intro call' },
     output: {
