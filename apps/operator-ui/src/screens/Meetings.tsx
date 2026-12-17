@@ -12,6 +12,7 @@ import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine, type Tone } from '../components/StatusLine';
 import { BookingsSection } from '../meetings/BookingsSection';
+import { ChatImportForm } from '../meetings/ChatImportForm';
 import { JoinForm } from '../meetings/JoinForm';
 import { type MeetingAct, MeetingCard } from '../meetings/MeetingCard';
 import { OPENED, openMeeting } from '../meetings/open';
@@ -211,6 +212,7 @@ function ReceptionistMeetings({ slug }: { slug: string }) {
           )
         : null}
       <JoinForm ref={join} slug={slug} onJoined={() => void reload()} />
+      <ChatImportForm slug={slug} meetings={list?.meetings ?? []} onImported={() => void reload()} />
       {sheet}
     </>
   );

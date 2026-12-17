@@ -29,6 +29,7 @@ import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twil
 import { googleSpeech } from '../adapters/tts/google.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
+import { followCharacterState } from '../character/states.js';
 import { readInstalledCharacter } from '../character/store.js';
 import { meetingBotVoiceOf, withCharacterVoice, writeMeetingBotEnvFile } from '../character/voice.js';
 import { createApiPlugin } from '../control/api/plugin.js';
@@ -113,6 +114,7 @@ import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } fro
 import { createLiveRemoval } from './live-removal.js';
 import { createLiveSide, type LiveSide } from './live-side.js';
 import { calendarDoctorFindings, createMeetingsServices, joinerDoctorFindings } from './meetings.js';
+import { createMeetingChatServices } from './meetings-chat.js';
 import { createLiveMeetings } from './meetings-live.js';
 import { createLiveMemory } from './memory.js';
 import { createPairingSide } from './pairing-side.js';
@@ -310,6 +312,7 @@ export function instanceServices(
       kinds: mechanism.joinerKinds,
       open: (home) => mechanism.open(home),
     }),
+    meetingChat: createMeetingChatServices(),
     booking: createBookingServices({
       open: (home) => mechanism.open(home),
     }),
@@ -963,9 +966,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     subscribeCharacterState(scope, onState) {
       const bus = made.get(scope)?.live?.bus;
       if (bus === undefined) return () => {};
-      return bus.subscribe({ scopeId: scope.id }, (event) => {
-        if (event.type === 'character.state') onState(event.data.state);
-      });
+      return followCharacterState(bus, scope.id, onState);
     },
   });
   const wired = new Map<AdapterDescriptor<string>, AdapterDescriptor<string>>([

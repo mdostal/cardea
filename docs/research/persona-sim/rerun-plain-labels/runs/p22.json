@@ -1,0 +1,330 @@
+{
+ "id": "p22",
+ "front_end": "terminal",
+ "model": "gemini-3.5-flash",
+ "calls": 25,
+ "tokens": 19336,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skimmed past the line with all the example commands because I just want to set up my own receptionist right away."
+    },
+    {
+     "step": "install",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped for a second to figure out if I needed to run the answers.example.yaml command first or if I could jump straight to running cardea setup."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Name callers hear: Example Dorm Desk",
+    "Short name for commands: example-dorm-desk",
+    "What it is for, in one line: Dorm desk assistant for local terminal and browser chat"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I paused for a second to see if example-dorm-desk was fine as the default command shortcut. Pressing enter seemed easiest."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: incoming-calls"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated because none of these options mention just testing terminal or browser voice chat. I picked option 1 since it said to choose it to start simply."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "Skip for now?: yes"
+   ],
+   "notes": [
+    {
+     "step": "choice.phone",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read carefully because the intro text mentioned browser voice, but the option heading just said 'Phone provider'."
+    }
+   ]
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "Skip for now?: no"
+   ],
+   "notes": [
+    {
+     "step": "choice.where",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because the default option in brackets is 'set up now', but I actually want to run a small local model on my laptop without paying for hosted services."
+    }
+   ]
+  },
+  {
+   "step": "where.place",
+   "title": "Where Cardea runs",
+   "given": [
+    "Where Cardea runs: this-machine"
+   ],
+   "notes": []
+  },
+  {
+   "step": "where.start_at_boot",
+   "title": "Start at boot",
+   "given": [
+    "Start Cardea at boot?: no"
+   ],
+   "notes": []
+  },
+  {
+   "step": "where.models",
+   "title": "Where the model runs",
+   "given": [
+    "Where the model runs: local"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.memory",
+   "title": "Choose the memory",
+   "given": [
+    "Memory: memory.builtin"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.llm",
+   "title": "Choose the conversation model",
+   "given": [
+    "Conversation model: llm.openai-compatible"
+   ],
+   "notes": [
+    {
+     "step": "adapters.llm",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I paused to make sure option 4 was the default since I want to run Ollama locally for free."
+    }
+   ]
+  },
+  {
+   "step": "memory.builtin.info",
+   "title": "Built-in memory",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "llm.openai-compatible.base_url",
+   "title": "Endpoint address",
+   "given": [
+    "Endpoint address: http://localhost:11434/v1"
+   ],
+   "notes": [
+    {
+     "step": "llm.openai-compatible.base_url",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and make sure standard Ollama uses the /v1 path by default before hitting enter."
+    }
+   ]
+  },
+  {
+   "step": "llm.openai-compatible.model",
+   "title": "OpenAI-compatible endpoint model",
+   "given": [
+    "Model: llama3.2"
+   ],
+   "notes": [
+    {
+     "step": "llm.openai-compatible.model",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to pause because the prompt says llama3.2 is 'low cost', which made me worry it costs money even though I'm using a local Ollama server."
+    }
+   ]
+  },
+  {
+   "step": "llm.openai-compatible.api_key",
+   "title": "OpenAI-compatible endpoint API key",
+   "given": [
+    "API key: left empty"
+   ],
+   "notes": []
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "Skip for now?: yes"
+   ],
+   "notes": [
+    {
+     "step": "choice.integrations",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I noticed the brackets default to 'set up now', so I made sure to explicitly type 'skip for now' since I don't need a calendar or integrations."
+    }
+   ]
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "Skip for now?: no"
+   ],
+   "notes": []
+  },
+  {
+   "step": "character",
+   "title": "Character",
+   "given": [
+    "Does this receptionist have a character?: default"
+   ],
+   "notes": [
+    {
+     "step": "character",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if I should pick option 1 or 2 since I don't have a custom character made, but option 2 sounds like a safe default to start with."
+    }
+   ]
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "Use the recommended set?: yes"
+   ],
+   "notes": [
+    {
+     "step": "choice.stack",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The summary says the recommended conversation model is Google Gemini, but I thought I just picked my local model."
+    }
+   ]
+  },
+  {
+   "step": "screening",
+   "title": "Screening",
+   "given": [
+    "Who should be put through (separate with \";\"): anyone asking about dorm events; students needing help",
+    "Greeting (Enter for the standard one):"
+   ],
+   "notes": [
+    {
+     "step": "screening",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The text says 'Press Enter for the standard greeting, or type your own', but the prompt right below it asks 'Who should be put through'. I wasn't sure if pressing Enter skipped screening entirely or set a default greeting."
+    }
+   ]
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only):",
+    "What to call it: Example Dorm Desk"
+   ],
+   "notes": [
+    {
+     "step": "forward_target",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I stopped for a second to double-check if I needed to enter a number, but since I am only using terminal and browser voice without a phone, pressing Enter for messages-only makes sense."
+    },
+    {
+     "step": "forward_target",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The prompt says 'What to call it [the owner]' which confused me for a second because I wasn't sure if it meant my personal name or my desk name."
+    }
+   ]
+  },
+  {
+   "step": "recording",
+   "title": "Call recording",
+   "given": [
+    "Record call audio?: no"
+   ],
+   "notes": [
+    {
+     "step": "recording",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The default option in brackets was 'record', but the text above said browser voice and terminal only do transcripts anyway, so I hesitated about whether this setting applies to my setup."
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to set up terminal or browser voice interaction, but speech-to-text says not available in this version."
+    },
+    {
+     "step": "review",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "The summary lists type as incoming-calls even though I skipped the phone setup completely."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "final": {
+  "create": true,
+  "expected_order": [
+   "where",
+   "character",
+   "stack",
+   "integrations",
+   "phone"
+  ],
+  "missing": "I wanted a way to talk to it in the browser or terminal, but STT says 'not available in this version' and TTS/Voice are disabled.",
+  "confident": 4
+ }
+}

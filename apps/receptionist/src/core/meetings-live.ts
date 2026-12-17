@@ -7,6 +7,8 @@
 //
 // One receptionist's meetings only (D10): a meeting is left by the slug it was joined under.
 import { type ConversationLimits, firstNumberLimits, type Registry } from '@cardea/conversation';
+import { meetingSpeakingName } from '../character/meeting-name.js';
+import { readInstalledCharacter } from '../character/store.js';
 import type { ConversationHost } from '../contracts/channel.js';
 import type { LeaveReason } from '../contracts/meeting.js';
 import { forwardReports, runtimeEventSink } from '../events/index.js';
@@ -228,13 +230,15 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       if ((await runtime.choose(slug, 'llm')) === null) {
         throw new MeetingRefusal(`${slug} has no model yet; run the setup wizard for it, or cardea doctor.`);
       }
-      const { receptionistName } = await settingsConfigSource({
+      const { receptionistName: ownName } = await settingsConfigSource({
         readSettings: async () => document as unknown as ScreeningSettingsDocument,
       })
         .load()
         .catch(() => {
           throw new MeetingRefusal(`${slug} has no usable screening rules; run the setup wizard for it.`);
         });
+      // In a meeting the receptionist goes by its character's name when it has one (PANT-2801).
+      const receptionistName = meetingSpeakingName(ownName, readInstalledCharacter(home, slug));
       const salt = await ensureContactSalt(store);
       const joiners = await openedJoiners(slug, runtime, document, warn);
       opened.push(joiners.close);

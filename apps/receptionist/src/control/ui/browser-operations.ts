@@ -56,6 +56,9 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'meetings.leave': 'run',
   'meetings.open': 'run',
   'meetings.sync': 'run',
+  // A saved meeting chat, imported as data and read back as text (PANT-2758).
+  'meetings.chat.import': 'run',
+  'meetings.chat.list': 'run',
   // Booking requests beside held meetings on the Meetings screen.
   'booking.list': 'run',
   'booking.approve': 'run',

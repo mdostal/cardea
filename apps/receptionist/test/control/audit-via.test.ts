@@ -557,6 +557,28 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', id: 'meeting-1' },
     output: { id: 'meeting-1', state: 'ended', changed: true },
   },
+  'meetings.chat.import': {
+    input: { slug: 'studio', chat: { name: 'chat.txt', text: 'Ada Example\n10:00 AM\nHello' }, meeting: 'meeting-1' },
+    output: {
+      meeting: 'meeting-1',
+      created: false,
+      dry_run: false,
+      layout: 'panel_copy',
+      platform: 'zoom',
+      time_zone: 'UTC',
+      found: 1,
+      added: 1,
+      duplicates: 0,
+      system_lines: 0,
+      unread_lines: 0,
+      shortened: 0,
+      authors: 1,
+      first_at: '2026-12-14T10:00:00.000Z',
+      last_at: '2026-12-14T10:00:00.000Z',
+      kept_until: '2027-01-13T10:30:00.000Z',
+      preview: [{ author: 'Ada Example', at: '2026-12-14T10:00:00.000Z', text: 'Hello' }],
+    },
+  },
   'meetings.sync': {
     input: { slug: 'studio' },
     output: {
