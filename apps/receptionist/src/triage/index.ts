@@ -1,6 +1,19 @@
 // Inbound triage (PANT-2942, S13.7): vetting signals, the four-way router and the quarantine.
 export { type Classification, ClassificationSchema, classify, SENDER_KINDS } from './classify.js';
 export {
+  getInboxThread,
+  INBOUND_PREVIEW_MAX,
+  INBOX_LANES,
+  type InboxLane,
+  type InboxReply,
+  type InboxThread,
+  laneOf,
+  listInbox,
+  OPERATOR_QUARANTINE_NOTE,
+  quarantineThread,
+  recordInbound,
+} from './inbound.js';
+export {
   getQuarantined,
   listQuarantine,
   type QuarantineEntry,

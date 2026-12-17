@@ -78,6 +78,12 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'replies.approve': 'run',
   'replies.edit': 'run',
   'replies.drop': 'run',
+  // The Inbox page (PANT-2943): triage cards. Quarantining by hand only narrows what Cardea does;
+  // releasing a quarantine and handing a thread to another owner wait for the terminal (D41).
+  'inbound.list': 'run',
+  'quarantine.add': 'run',
+  'quarantine.release': 'request',
+  'threads.owner.set': 'request',
   // No screen offers it: the settings show the command. A browser that asks gets a pending approval.
   'meetings.joiners.add': 'request',
   // Settings and the setup wizard. A protected setting in `settings.set` becomes a pending approval.

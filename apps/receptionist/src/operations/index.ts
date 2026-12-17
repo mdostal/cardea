@@ -1,3 +1,4 @@
+import { INBOUND_OPERATIONS } from './ops/inbound.js';
 import { linkedinMarkSentOperation, linkedinPasteOperation } from './ops/linkedin.js';
 import { outreachMark, outreachUnmark } from './ops/outreach.js';
 import { QUARANTINE_OPERATIONS } from './ops/quarantine.js';
@@ -165,6 +166,7 @@ export const ALL_OPERATIONS = [
   outreachUnmark,
   ...THREADS_OPERATIONS,
   ...QUARANTINE_OPERATIONS,
+  ...INBOUND_OPERATIONS,
   linkedinPasteOperation,
   linkedinMarkSentOperation,
   meetingsSyncOperation,

@@ -113,6 +113,20 @@ async function runExpiry(
   return expired;
 }
 
+/** Why approving or editing a Gmail draft in Cardea is refused. */
+export const GMAIL_DRAFT_REASON = 'Manage this draft in Gmail.';
+
+/**
+ * Where a held reply of a channel is approved, edited and sent: `cardea` (the replies operations send
+ * it) or `in_gmail` (every Gmail connection, the default account's and another's,
+ * `channel.gmail:<account>`: the operator sends the draft from Gmail). The Inbox page (PANT-2943) reads
+ * the same answer, so it offers Approve exactly where `replies.approve` would send. Approve-before-send
+ * for Gmail (PANT-2940, S13.2b) changes this one place.
+ */
+export function heldReplySentFrom(channelId: string): 'cardea' | 'in_gmail' {
+  return /^channel\.gmail(:|$)/.test(channelId) ? 'in_gmail' : 'cardea';
+}
+
 export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
   const nowDate = () => new Date(deps.clock?.now() ?? Date.now());
 
@@ -127,9 +141,8 @@ export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
 
   const changeLocal = <T>(home: HomePath, slug: Slug, id: string, change: (store: Store) => Promise<T>) =>
     withStore(home, slug, async (store) => {
-      // Every Gmail connection, the default account's and another's (`channel.gmail:<account>`).
-      if (/^channel\.gmail(:|$)/.test((await getHeldReply(store, id))?.channelId ?? ''))
-        return { ok: false as const, reason: 'Manage this draft in Gmail.' };
+      if (heldReplySentFrom((await getHeldReply(store, id))?.channelId ?? '') === 'in_gmail')
+        return { ok: false as const, reason: GMAIL_DRAFT_REASON };
       return change(store);
     });
 

@@ -19,7 +19,7 @@ import type { Operation } from '../types.js';
 import { slugField } from './fields.js';
 
 /** A connection key: a channel adapter id, and `:<account>` for another account of it. */
-const connectionField = z
+export const connectionField = z
   .string()
   .max(96)
   .refine((value) => {
@@ -31,7 +31,10 @@ const connectionField = z
     );
   }, 'a connection is a channel adapter id, then :<account> for another account (channel.gmail:work)')
   .describe('the connection: channel.gmail for the first Gmail account, channel.gmail:<account> for another');
-const threadField = z.string().regex(THREAD_ID, 'a thread id is letters, digits, _ and -').describe('the thread id');
+export const threadField = z
+  .string()
+  .regex(THREAD_ID, 'a thread id is letters, digits, _ and -')
+  .describe('the thread id');
 
 const row = z.strictObject({
   connection: z.string(),
