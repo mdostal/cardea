@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ROOM_SOUND_CHOICES } from '../../src/room-sound/kinds.js';
+import { answerFor, choiceOptions } from '../../src/wizard/options.js';
 import { fieldProblem } from '../../src/wizard/plan.js';
 import {
   ROOM_SOUND_CHOICE_KEY,
@@ -26,7 +27,18 @@ describe('the wizard room sound step (D79)', () => {
       'random',
     ]);
     expect(choice?.silent).toBeUndefined();
-    for (const one of ROOM_SOUND_CHOICES) expect(ROOM_SOUND_STEP.help).toContain(`${one}:`);
+  });
+
+  it('describes every sound in plain words and accepts its label as the saved choice', () => {
+    if (choice === undefined) throw new Error('no choice field');
+    const options = choiceOptions(choice);
+    expect(options.map((option) => option.value)).toEqual(ROOM_SOUND_CHOICES);
+    for (const option of options) {
+      expect(option.label).not.toBe(option.value);
+      expect(option.about).toMatch(/\S/);
+      expect(answerFor(options, option.label)).toBe(option.value);
+    }
+    expect(ROOM_SOUND_STEP.help).not.toMatch(/room_sound|coffee_shop|call_centre/);
   });
 
   it('does not ask the ticked kinds or the level at the prompt; they take the defaults', () => {

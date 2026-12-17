@@ -8,7 +8,6 @@ import {
   ROOM_SOUND_CHOICES,
   ROOM_SOUND_DEFAULTS,
   ROOM_SOUND_KINDS,
-  ROOM_SOUND_LABELS,
   ROOM_SOUND_LEVEL,
   type RoomSoundKind,
   type RoomSoundSettings,
@@ -25,12 +24,10 @@ const KINDS_RULE = `${ROOM_SOUND_KINDS_KEY} must be one or more of ${ROOM_SOUND_
 const LEVEL_RULE = `${ROOM_SOUND_LEVEL_KEY} must be a whole number from ${ROOM_SOUND_LEVEL.min} to ${ROOM_SOUND_LEVEL.max}.`;
 
 export const ROOM_SOUND_HELP = [
-  "A quiet room sound can play under the receptionist's voice, so a call does not sound like a studio:",
-  ...ROOM_SOUND_CHOICES.map((choice) => `  ${choice}: ${ROOM_SOUND_LABELS[choice]}`),
-  'It stays low, never covers the voice, and stops when the call is handed to a person.',
+  'Room sound plays quietly behind the receptionist’s voice and stops when a person takes over.',
   'The receptionist still says it is not a person when sincerely asked.',
-  'Change it later with: cardea room_sound set <receptionist> --choice <choice>',
-].join('\n');
+  'You can change the sound later in settings.',
+].join(' ');
 
 function levelOf(value: unknown): number | undefined {
   const text = String(value);

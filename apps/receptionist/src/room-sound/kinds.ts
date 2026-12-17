@@ -9,18 +9,6 @@ export type RoomSoundKind = (typeof ROOM_SOUND_KINDS)[number];
 export const ROOM_SOUND_CHOICES = ['none', ...ROOM_SOUND_KINDS, 'random'] as const;
 export type RoomSoundChoice = (typeof ROOM_SOUND_CHOICES)[number];
 
-/** What each choice is, as the wizard and the settings show it. */
-export const ROOM_SOUND_LABELS: Readonly<Record<RoomSoundChoice, string>> = Object.freeze({
-  none: 'None (silence under the voice)',
-  home: 'Home (a fan, a computer running)',
-  coffee_shop: 'Light coffee shop',
-  traffic: 'Light traffic',
-  music: 'Very low background music',
-  office: 'Office with light chatter',
-  call_centre: 'Call centre with a lot of chatter',
-  random: 'Random (one per call from the ones ticked)',
-});
-
 /** The level of the room sound, in dBFS (RMS). It stays well under speech. */
 export const ROOM_SOUND_LEVEL = Object.freeze({ default: -30, min: -60, max: -20 });
 
