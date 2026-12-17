@@ -102,6 +102,8 @@
   { "method": "POST", "url": "/api/v1/operations/numbers.search" },
   { "method": "POST", "url": "/api/v1/operations/outreach.mark" },
   { "method": "POST", "url": "/api/v1/operations/outreach.unmark" },
+  { "method": "POST", "url": "/api/v1/operations/policy.import" },
+  { "method": "POST", "url": "/api/v1/operations/policy.show" },
   { "method": "POST", "url": "/api/v1/operations/quarantine.list" },
   { "method": "POST", "url": "/api/v1/operations/quarantine.release" },
   { "method": "POST", "url": "/api/v1/operations/quarantine.show" },

@@ -21,6 +21,8 @@ import {
   POLICY_REASONS,
   type PolicyReason,
 } from '../contracts/meeting.js';
+import { OUTBOUND_SURFACES } from '../policy/leak-guard.js';
+import { BOOKING_TIERS } from '../policy/schema.js';
 import { SCAM_SIGNALS, TRIAGE_ROUTES, TRIAGE_SIGNALS } from '../triage/types.js';
 
 /** The longest untrusted text an event carries, in characters (code points). */
@@ -267,6 +269,18 @@ export const EVENT_SCHEMAS = {
       method: z.enum(['passphrase', 'internal_call', 'outside_party']),
       attempts: count().optional(),
       maxAttempts: count().optional(),
+    }),
+    untrusted: untrusted({}),
+  },
+  'policy.refused': {
+    // The leak guard took a booking page of a higher tier out of an outbound text (S13.5, PANT-2938).
+    // Tiers, a surface and counts only: never the link or the text it was in.
+    data: z.strictObject({
+      severity: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+      surface: z.enum(OUTBOUND_SURFACES),
+      recipientTier: z.enum(BOOKING_TIERS),
+      linkTier: z.enum(BOOKING_TIERS),
+      links: z.number().int().positive(),
     }),
     untrusted: untrusted({}),
   },
