@@ -38,6 +38,7 @@ import type { HomePath } from '../home/resolve.js';
 import { levelSearchFor, publicKnowledgeFor } from '../knowledge/public-knowledge.js';
 import { writeAudit } from '../log/audit.js';
 import type { RecordingAccess } from '../operations/types.js';
+import { createSessionPolicy, readCalendarPolicy, recipientTier, storedContactLevels } from '../policy/index.js';
 import {
   type CallRecorder,
   createHostRecording,
@@ -482,7 +483,31 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         accounts,
         receptionistType: async () => ((await deps.settings.document(store)).type as TypeId) ?? 'incoming-calls',
         onSignal,
-        booking: async ({ contact, sessionId }) => {
+        calendarPolicy: async ({ sessionId, contact, identity }) => {
+          // Read as each conversation starts, so an import applies from the next one (S13.5).
+          const stored = readCalendarPolicy(home, slug);
+          if (stored === undefined) return undefined;
+          const decision = await recipientTier(
+            stored.policy,
+            identity ?? { kind: 'unknown' },
+            storedContactLevels(store),
+          );
+          return createSessionPolicy({
+            policy: stored.policy,
+            decision,
+            // A page is written only on a typed channel; a call never hears a link read out (PANT-2727).
+            offerPage: deps.path.channelKind === 'message' && meeting === undefined,
+            onRefused: (refusal) =>
+              deps.live?.bus.publish({
+                scopeId: slug,
+                sessionId,
+                channel: { id: deps.path.channelId, kind: deps.path.channelKind ?? 'live' },
+                type: 'policy.refused',
+                data: { ...refusal },
+              }),
+          });
+        },
+        booking: async ({ contact, sessionId, calendarPolicy }) => {
           if (meeting !== undefined) return undefined; // Nobody in a meeting is vouched for, and several may speak.
           const doc = (await deps.settings.document(store)) as { booking?: Parameters<typeof bookingOf>[0]['booking'] };
           const cfg = bookingOf(doc);
@@ -504,6 +529,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             settings: cfg,
             contact,
             now: () => clock.now(),
+            ...(calendarPolicy === undefined
+              ? {}
+              : { guardLink: (url: string) => calendarPolicy.guardText(url, 'booking_link') }),
           });
           // Not awaited: the caller is answered at once, and the times join the conversation when they are
           // there. Without them it runs as one that does not book.

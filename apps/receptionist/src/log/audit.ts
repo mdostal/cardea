@@ -285,7 +285,18 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^retention\.[a-z_]+$/, z.string().regex(/^(not_chosen|[1-9][0-9]{0,3})$/)],
   [/^safety\.(rules_version|operator_segments)$/, rulesHash],
   // A connected text channel (channels plan 4.2): its adapter id added or removed, never its settings.
-  [/^channels$/, z.union([adapterId, z.literal(NO_ADAPTER)])],
+  // Another account of the same adapter is `<adapter>:<account>` (PANT-2937): a label, never an address.
+  [
+    /^channels$/,
+    z.union([
+      adapterId,
+      z
+        .string()
+        .regex(/^channel\.[a-z0-9][a-z0-9_-]*:[a-z][a-z0-9]*(_[a-z0-9]+)*$/)
+        .max(64),
+      z.literal(NO_ADAPTER),
+    ]),
+  ],
   [/^channels\.audience$/, z.enum(['operator_only', 'guests'])],
   [/^notices\.include_summary$/, z.enum(BOOLEAN_VALUES)],
   [/^replies\.hold(\.channel\.[a-z0-9][a-z0-9_-]*)?$/, z.enum(BOOLEAN_VALUES)],

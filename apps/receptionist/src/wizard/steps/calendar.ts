@@ -15,6 +15,13 @@ import type { CoreWizardStep } from '../plan.js';
 import { MEETING_RECORD_AUDIO_KEY } from './recording.js';
 
 export const INVITATIONS_STEP_ID = 'invitations';
+
+/**
+ * On the review page of any setup with a calendar (S13.5, D16): the calendar policy is the operator's own
+ * file, imported after setup with a command a person approves at the terminal.
+ */
+export const CALENDAR_POLICY_NOTE =
+  'Calendar policy (hard blocks, booking tiers and their pages, fallbacks): not asked here. Write it in a file like examples/calendar-policy.example.yaml, then run: cardea policy import <slug> --file <your-policy.yaml> (you confirm it at the terminal).';
 export const INVITE_ADDRESS_STEP_ID = 'invite_address';
 export const OPENING_LINE_STEP_ID = 'meeting_opening_line';
 

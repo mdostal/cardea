@@ -660,6 +660,8 @@ export interface TerminalSecretField {
 /** One connected text channel as `channels.list` shows it (channels plan 4.2). */
 export interface ChannelRow {
   adapter: string;
+  /** The account label of a second account on the same adapter (PANT-2937); absent for the default. */
+  account?: string;
   kind: 'message' | 'live';
   audience: 'operator_only' | 'guests';
   /** `not_started` where no running service holds the channel (the CLI process). */
@@ -698,6 +700,7 @@ export interface ChannelsServices {
     input: {
       slug: Slug;
       adapter: string;
+      account?: string;
       settings: Record<string, unknown>;
       secrets: ReadonlyMap<string, Secret>;
     },
@@ -705,10 +708,14 @@ export interface ChannelsServices {
   ): Promise<ChannelChangeResult>;
   audience(
     home: HomePath,
-    input: { slug: Slug; adapter: string; audience: 'operator_only' | 'guests' },
+    input: { slug: Slug; adapter: string; account?: string; audience: 'operator_only' | 'guests' },
     by: ChangeBy,
   ): Promise<ChannelChangeResult>;
-  disconnect(home: HomePath, input: { slug: Slug; adapter: string }, by: ChangeBy): Promise<ChannelChangeResult>;
+  disconnect(
+    home: HomePath,
+    input: { slug: Slug; adapter: string; account?: string },
+    by: ChangeBy,
+  ): Promise<ChannelChangeResult>;
 }
 
 /** One change of a receptionist's connected text channels (channels plan 4.2, 4.9). */
@@ -726,7 +733,7 @@ export interface ChannelSettings {
    */
   setChannel(
     home: HomePath,
-    input: { slug: Slug; adapter: string; change: ChannelChange },
+    input: { slug: Slug; adapter: string; account?: string | undefined; change: ChannelChange },
     by: ChangeBy,
   ): Promise<SettingsChangeResult>;
 }

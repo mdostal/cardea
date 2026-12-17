@@ -284,6 +284,14 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   },
   'outreach.mark': { input: { slug: 'studio', person: 'guest@example.com' }, output: { marked: true } },
   'outreach.unmark': { input: { slug: 'studio', person: 'guest@example.com' }, output: { marked: false } },
+  'threads.owner.set': {
+    input: { slug: 'studio', thread: 'thread1', owner: 'operator' },
+    output: { receptionist: 'studio', connection: 'channel.gmail', owner: 'operator', from: 'none', changed: true },
+  },
+  'quarantine.release': {
+    input: { slug: 'studio', id: 'qrn_0000000000000001' },
+    output: { id: 'qrn_0000000000000001', state: 'released' },
+  },
   'handover.in': {
     input: { slug: 'studio', source: 'gigradar', email: 'guest@example.com', asked_for: 'Intro call' },
     output: {
@@ -916,6 +924,27 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       source: 'default',
       fallbacks: [],
       next: 'cardea character show studio',
+    },
+  },
+  'policy.import': {
+    input: {
+      slug: 'studio',
+      yaml: 'version: 1\ntime_zone: UTC\nbooking_tiers:\n  outsiders:\n    link: https://book.example.com/meet\n',
+    },
+    output: {
+      receptionist: 'studio',
+      imported_at: '2026-12-17T00:00:00.000Z',
+      policy: {
+        time_zone: 'UTC',
+        segment_minutes: 60,
+        hard_blocks: [],
+        approval_only: [],
+        tiers: [{ tier: 'outsiders', levels: [], link: 'https://book.example.com/meet', other_links: 0 }],
+        evening_window: null,
+        fallbacks: [],
+        screener_call_min_lead_days: 7,
+      },
+      next: 'cardea policy show studio',
     },
   },
   'character.place': {

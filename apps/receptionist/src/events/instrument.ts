@@ -11,6 +11,7 @@ import type {
   ContactRef,
   ContentPart,
   ConversationOutcome,
+  ExchangedLine,
   GuardVerdict,
   RecordingControl,
   ReplyEvent,
@@ -176,6 +177,25 @@ function instrumentConversation(
       return inner.signal;
     },
     handler,
+    // A party line nobody answers (an observed message, PANT-2937) is heard all the same. One that went
+    // through `handler` first (`counted`) was published there.
+    ...(inner.noteExchange === undefined
+      ? {}
+      : {
+          noteExchange(line: ExchangedLine) {
+            if ('party' in line && line.counted !== true) {
+              emitSafely(bus, {
+                ...ref,
+                type: 'turn.heard',
+                data: { turn: ++turns, modality: line.party.modality },
+                untrusted: {
+                  text: untrustedText(covered?.(ref.sessionId, line.party) ?? textOf(line.party.parts), 'party'),
+                },
+              });
+            }
+            return inner.noteExchange?.(line);
+          },
+        }),
     tick() {
       const verdict: GuardVerdict | undefined = inner.tick();
       const key = verdict && verdict.verdict !== 'allow' ? `${verdict.verdict}:${verdict.reason}` : undefined;
