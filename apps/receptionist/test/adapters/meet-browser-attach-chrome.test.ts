@@ -194,7 +194,7 @@ it.skipIf(!browser || !desktop)(
     // The page's own microphone and camera are the ones the meeting got. (navigator.webdriver is not
     // asserted: Chrome sets it on every page while a debugging port is open, with or without a client.)
     const fixture = () =>
-      page.evaluate(() => (window as unknown as { fixture: { tracks: string[]; left: boolean } }).fixture);
+      page.evaluate(() => (globalThis as unknown as { fixture: { tracks: string[]; left: boolean } }).fixture);
     expect((await fixture()).tracks).toEqual(['audio', 'video']);
 
     const media = (result as { media: TextMeetingMedia }).media;
