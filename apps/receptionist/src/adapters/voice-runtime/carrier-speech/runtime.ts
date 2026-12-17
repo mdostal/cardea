@@ -18,6 +18,7 @@ export const CARRIER_SPEECH_CAPABILITIES: RuntimeCapabilities = Object.freeze({
   textOnlyTurns: true,
   // The relay speaks a `text` message whenever one arrives; it does not have to answer a prompt.
   operatorSpeech: true,
+  speechToSpeech: false,
 });
 
 /** The socket a closed or draining runtime refuses gets this close code ("try again later"). */

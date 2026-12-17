@@ -7,6 +7,7 @@ import type {
   ConversationOutcome,
   ExchangedLine,
   GuardVerdict,
+  RealtimeGovernor,
   TurnHandler,
 } from '@cardea/conversation';
 import type { ContactIdKind } from './contact.js';
@@ -97,6 +98,13 @@ export interface LiveConversation {
    * turn (s1-console-channel). Optional for hosts that do not set one.
    */
   readonly openingLine?: string;
+  /**
+   * The engine's realtime governor for this session (PANT-2920), for a runtime with
+   * `speechToSpeech`: the second way into the engine, beside `handler`, for a model that hears and
+   * speaks itself. Absent, a speech-to-speech runtime refuses the session. A runtime drives one or
+   * the other, never both.
+   */
+  readonly realtime?: RealtimeGovernor;
 }
 
 /** What every channel adapter has: its traits, a run loop over the host, and disposal. */
