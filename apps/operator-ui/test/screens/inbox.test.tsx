@@ -179,7 +179,7 @@ function setup() {
   });
   const services = fakeServices({ client });
   const result = renderApp({ path: '/inbox', services });
-  return { calls, list, services, ...result };
+  return { calls, list, ...result, services };
 }
 
 const section = (name: string) => screen.queryByRole('list', { name }) as HTMLElement | null;
