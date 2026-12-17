@@ -140,7 +140,7 @@ operation list or the built bundle). Run them with `npm test -w @cardea/operator
   `innerHTML`, `eval` and the other HTML sinks in `src`.
 - The bundle is self-contained: no inline script or style, no source maps, nothing loaded from another
   address. `test/build/dist-scan.test.ts` builds the app and checks this. The listener serves it with
-  `default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:;
+  `default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; media-src 'self' data:;
   frame-ancestors 'none'; base-uri 'none'; form-action 'none'`.
 - The bearer travels in the `Authorization` header only, never in an address or a cookie (see
   "Signing in" for where the browser keeps it). A 401 signs out; a `confirm_required` answer shows the exact text and

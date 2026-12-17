@@ -12,6 +12,7 @@ import type {
 import { z } from 'zod';
 import { LLM_KEY_SECRET } from '../llm/descriptor-common.js';
 import { createGoogleSpeech } from './ai-sdk-speech.js';
+import type { TtsVoice, TtsVoiceList } from './voices.js';
 
 export const TTS_GOOGLE_ID = 'tts.google';
 
@@ -62,6 +63,45 @@ export const GOOGLE_SPEECH_VOICES = [
   'Sadaltager',
   'Sulafat',
 ] as const;
+
+/** How Google describes each prebuilt voice, in its own one-word notes. */
+export const GOOGLE_SPEECH_VOICE_STYLES: Readonly<Record<(typeof GOOGLE_SPEECH_VOICES)[number], string>> =
+  Object.freeze({
+    Kore: 'Firm',
+    Zephyr: 'Bright',
+    Puck: 'Upbeat',
+    Charon: 'Informative',
+    Fenrir: 'Excitable',
+    Leda: 'Youthful',
+    Orus: 'Firm',
+    Aoede: 'Breezy',
+    Callirrhoe: 'Easy-going',
+    Autonoe: 'Bright',
+    Enceladus: 'Breathy',
+    Iapetus: 'Clear',
+    Umbriel: 'Easy-going',
+    Algieba: 'Smooth',
+    Despina: 'Smooth',
+    Erinome: 'Clear',
+    Algenib: 'Gravelly',
+    Rasalgethi: 'Informative',
+    Laomedeia: 'Upbeat',
+    Achernar: 'Soft',
+    Alnilam: 'Firm',
+    Schedar: 'Even',
+    Gacrux: 'Mature',
+    Pulcherrima: 'Forward',
+    Achird: 'Friendly',
+    Zubenelgenubi: 'Casual',
+    Vindemiatrix: 'Gentle',
+    Sadachbia: 'Lively',
+    Sadaltager: 'Knowledgeable',
+    Sulafat: 'Warm',
+  });
+
+const GOOGLE_VOICE_LIST: readonly TtsVoice[] = Object.freeze(
+  GOOGLE_SPEECH_VOICES.map((name) => Object.freeze({ name, description: GOOGLE_SPEECH_VOICE_STYLES[name] })),
+);
 
 export const GOOGLE_SPEECH_MAX_CHARS = 2000;
 
@@ -115,7 +155,7 @@ const STEPS: readonly WizardStep[] = Object.freeze([
   },
 ]);
 
-export const googleSpeech: AdapterDescriptor<'tts'> = Object.freeze({
+export const googleSpeech: AdapterDescriptor<'tts'> & TtsVoiceList = Object.freeze({
   descriptorVersion: 1,
   id: TTS_GOOGLE_ID,
   capability: 'tts',
@@ -128,6 +168,8 @@ export const googleSpeech: AdapterDescriptor<'tts'> = Object.freeze({
     { name: LLM_KEY_SECRET, purpose: 'Google API key used to speak this receptionist’s replies', required: true },
   ]),
   wizardSteps: STEPS,
+  /** Google's 30 documented prebuilt voices with its notes on each (PANT-2918). */
+  voices: () => GOOGLE_VOICE_LIST,
   async doctor(ctx: DoctorContext): Promise<DoctorFinding[]> {
     if (await ctx.hasSecret(LLM_KEY_SECRET)) return [{ level: 'ok', message: `${TTS_GOOGLE_ID}: API key is set` }];
     return [

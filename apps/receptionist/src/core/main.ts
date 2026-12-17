@@ -125,6 +125,7 @@ import { receptionistStatus } from './status.js';
 import { createStoredTalk } from './stored-talk.js';
 import { rotateOperatorToken } from './token.js';
 import { version } from './version.js';
+import { openSampleSpeaker } from './voice-sample.js';
 
 type Env = Record<string, string | undefined>;
 
@@ -286,6 +287,7 @@ export function instanceServices(
     dataHandling: (home, slug) => openDataHandling(mechanism, home, slug),
     accountMemory: (home, slug) => openAccountMemory(mechanism, home, slug),
     callerCards: (home, slug) => openCallerCards(mechanism, home, slug),
+    speech: (home, slug, adapterId, settings) => openSampleSpeaker(mechanism, home, slug, adapterId, settings),
     ...mechanism.services,
     showSettings,
     setSetting,

@@ -523,6 +523,33 @@ export interface Operations {
     input: { slug: string; state: string; image: string };
     output: { receptionist: string; state: string };
   };
+  'character.voices': {
+    input: { slug: string; provider?: string };
+    output: {
+      receptionist: string;
+      provider: string;
+      providers: string[];
+      voices: { name: string; note: string | null; current: boolean }[];
+      next: string;
+    };
+  };
+  'character.sample': {
+    input: { slug: string; voice: string; provider?: string; text?: string; audio?: boolean };
+    output: {
+      receptionist: string;
+      provider: string;
+      model: string;
+      voice: string;
+      trimmed: boolean;
+      cached: boolean;
+      format: 'mp3' | 'wav';
+      bytes: number;
+      file: string;
+      /** A `data:audio/...;base64,` URL when the call asked for `audio`. */
+      audio: string | null;
+      next: string;
+    };
+  };
   'receptionist.list': { input: Record<string, never>; output: { receptionists: ReceptionistSummary[] } };
   'approvals.list': { input: Record<string, never>; output: { approvals: PendingApprovalEntry[] } };
   'calls.list': { input: { slug: string; limit?: number }; output: { calls: CallSummary[] } };
