@@ -55,6 +55,13 @@ export type {
   RouteHandlers,
 } from './public-routes.js';
 export {
+  DMARC_RESULTS,
+  type DmarcResult,
+  type InboundRoute,
+  type MailAuthentication,
+  type RecipientIdentity,
+} from './recipient.js';
+export {
   CHATTINESS,
   CHATTINESS_DEFAULT,
   type CharacterPersonaConfig,
