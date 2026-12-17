@@ -479,10 +479,12 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         to: new Date(now + (daysAhead ?? 14) * 86_400_000 + 86_400_000).toISOString(),
       };
       let busy: BusyResult = { intervals: [], complete: true };
+      // No calendar set up: the policy alone decides. A calendar that could not be opened: busy times are unknown.
       const calendar = await Promise.resolve()
         .then(() => runtime.resolver.get(slug, CALENDAR_CAPABILITY))
-        .catch(() => undefined);
-      if (calendar?.ok) {
+        .catch(() => 'failed' as const);
+      if (calendar === 'failed') return [];
+      if (calendar.ok) {
         busy = await busyAcross(
           [{ reader: calendar.instance as CalendarReader, calendars: policy.busy_calendars }],
           window,
@@ -512,7 +514,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         accounts,
         receptionistType: async () => ((await deps.settings.document(store)).type as TypeId) ?? 'incoming-calls',
         onSignal,
-        calendarPolicy: async ({ sessionId, contact, identity }) => {
+        calendarPolicy: async ({ sessionId, identity }) => {
           // Read as each conversation starts, so an import applies from the next one (S13.5).
           const stored = readCalendarPolicy(home, slug);
           if (stored === undefined) return undefined;
