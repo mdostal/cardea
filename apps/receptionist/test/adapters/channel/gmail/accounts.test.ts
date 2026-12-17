@@ -1,7 +1,7 @@
 // PANT-2937: two Gmail accounts on one receptionist. Each is its own connection, keyed by adapter
 // and account label, with its own grant: a message that lands in each becomes a session on its own
 // connection within one poll interval, and neither account's grant is used for the other's mailbox.
-import { type AdapterDescriptor, Secret } from '@cardea/conversation';
+import { type AdapterDescriptor, type Scope, Secret } from '@cardea/conversation';
 import { expect, it } from 'vitest';
 import { createGmail, gmailDescriptor } from '../../../../src/adapters/channel/gmail/descriptor.js';
 import type { Message } from '../../../../src/adapters/channel/gmail/mail.js';
@@ -155,7 +155,7 @@ it('PANT-2937 given two Gmail accounts, a message in each becomes a session on i
   const firstPolls = [GMAIL, `${GMAIL}:work`].map((key) => new Promise<void>((resolve) => polled.set(key, resolve)));
   const fakeGmailDescriptor: AdapterDescriptor<'channel'> = {
     ...gmailDescriptor,
-    create: ((scope, raw, ctx: ChannelContext) =>
+    create: ((scope: Scope, raw: unknown, ctx: ChannelContext) =>
       createGmail(scope, raw, ctx, { fetchImpl: fake.fetchImpl }, (signal) => {
         polled.get(ctx.events?.channelId ?? '')?.();
         return new Promise((resolve) => signal.addEventListener('abort', () => resolve(), { once: true }));
