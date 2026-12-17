@@ -14,10 +14,11 @@ import { TEXT_CONVERSATION_LIMITS } from '../channels/text/limits.js';
 import type { AgentPeers } from '../contracts/agent-peers.js';
 import type { ConversationHost } from '../contracts/channel.js';
 import type { HomePath } from '../home/resolve.js';
+import { readCalendarPolicy } from '../policy/store.js';
 import { createRouteBindings } from '../public/binding.js';
 import { type ChannelEntry, connectionKey } from '../settings/schema.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
-import { ReceptionistStores } from '../store/receptionist-store.js';
+import { openReceptionistFile, ReceptionistStores } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import { openSystemStore } from '../store/system-store.js';
 import { messageOutput } from '../takeover/service.js';
@@ -29,6 +30,7 @@ import {
   createConnectedChannels,
 } from './connected-channels.js';
 import type { LiveSide } from './live-side.js';
+import { mailMayLeave } from './outbound-mail.js';
 import { openReceptionistRuntime, type StoredSettingsAccess } from './receptionist-runtime.js';
 
 export interface ConnectedSideDeps {
@@ -153,6 +155,16 @@ export function createConnectedSide(deps: ConnectedSideDeps): ConnectedSide {
           ...(deps.peers === undefined ? {} : { peers: deps.peers(slug) }),
           ...(deps.publicAddress === undefined ? {} : { publicAddress: deps.publicAddress }),
           bindRoute: (adapterId) => bindRoute(slug, adapterId),
+          // Every mail Cardea sends passes the leak guard with this receptionist's own policy (PANT-2940).
+          async outbound(draft, refused) {
+            const policy = readCalendarPolicy(deps.home, slug)?.policy;
+            const opened = await openReceptionistFile(deps.home, slug);
+            try {
+              return await mailMayLeave({ policy, store: opened.store, ...draft, refused });
+            } finally {
+              await opened.close();
+            }
+          },
           host: (entry) => (deps.host ?? ownHost)(slug, entry),
           warn: (error, message) => deps.warn(slug, error, message),
         });

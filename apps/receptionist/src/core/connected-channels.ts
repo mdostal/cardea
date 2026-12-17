@@ -11,13 +11,15 @@
 // visitor-facing model reaches (B5.27). Nothing here talks to a platform: the adapter does, inside `run`. Reasons are fixed texts or an
 // adapter's own error message; nothing a party wrote is kept.
 import type { AdapterDescriptor, Clock, Registry, Scope } from '@cardea/conversation';
-import { type ChannelContext, channelKindOf } from '../channels/kind.js';
+import { type Autonomy, effectiveAutonomy } from '../channels/autonomy.js';
+import { type ChannelContext, channelKindOf, type OutboundDraft } from '../channels/kind.js';
 import type { TextPairing } from '../channels/pairing.js';
 import type { TextChannelLimits } from '../channels/text/limits.js';
 import type { HeldReplyDraft } from '../channels/text/runner.js';
 import type { AgentPeers } from '../contracts/agent-peers.js';
 import type { ConversationHost, LiveConversation, ThreadRef } from '../contracts/channel.js';
-import type { ConversationEventBus } from '../events/bus.js';
+import { type ConversationEventBus, emitSafely } from '../events/bus.js';
+import type { PolicyRefusal } from '../policy/leak-guard.js';
 import { mailboxReplies } from '../replies/mailbox.js';
 import { channelProblem } from '../settings/channels.js';
 import {
@@ -58,6 +60,11 @@ export interface ChannelInstance {
   send?(sessionId: string, text: string): Promise<void>;
   /** Delivers an approved held reply to a thread. */
   deliver?(to: ThreadRef, text: string, inReplyTo?: string): Promise<void>;
+  /**
+   * Sends a held reply that the platform holds as a draft, once the operator approved it (PANT-2940):
+   * the text that left. Throws, with nothing sent, when it may not go.
+   */
+  sendHeld?(heldId: string): Promise<{ text: string }>;
   /** Resumes a session that was waiting for a held reply to be approved or dropped. */
   resumeHeldReply?(sessionId: string): void;
   notify?(notice: { text: string }): Promise<void>;
@@ -73,6 +80,11 @@ export interface ConnectedSettings {
   text: TextLimits;
   repliesHoldDefault?: boolean;
   expireDays?: number;
+  /**
+   * `level` is responding and `response_rules.may_respond` is true (PANT-2940). Anything past
+   * observe-only needs it; absent counts as false.
+   */
+  responding?: boolean;
 }
 
 export interface ConnectedChannelsDeps {
@@ -100,6 +112,11 @@ export interface ConnectedChannelsDeps {
   publicAddress?(): Promise<string | undefined>;
   /** Makes sure the public routes of a channel that serves any are bound to this receptionist. */
   bindRoute?(adapterId: string): Promise<void>;
+  /**
+   * The leak guard for a mail Cardea is about to send (PANT-2940); refusals go to `refused`. Without
+   * it, a mail channel sends nothing.
+   */
+  outbound?(draft: OutboundDraft, refused: (refusal: PolicyRefusal) => void): Promise<boolean>;
   /** Stores a held reply draft when `replies.hold` is on for a channel. */
   onHoldReply?(channelId: string, draft: HeldReplyDraft): Promise<void>;
   /** Receives failures, never anything a party wrote. */
@@ -130,6 +147,8 @@ export interface ConnectedChannels {
 interface Held {
   entry: ChannelEntry;
   audience: Audience;
+  /** What the connection may do now (PANT-2940): read live by the adapter, like the audience. */
+  autonomy: Autonomy;
   repliesHold: boolean;
   state: Exclude<ChannelState, 'connecting'>;
   reason?: string;
@@ -220,6 +239,7 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
       const context: ChannelContext = {
         salt: await deps.salt(),
         audience: () => item.audience,
+        autonomy: () => item.autonomy,
         repliesHold: () => item.repliesHold,
         ...(onHoldReply === undefined ? {} : { onHoldReply: (draft) => onHoldReply(key, draft) }),
         limits: () => runnerLimits(limits),
@@ -230,6 +250,19 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
         ...(deps.publicAddress === undefined ? {} : { publicAddress: deps.publicAddress }),
         ...(deps.bus === undefined ? {} : { events: { bus: deps.bus, scopeId: deps.slug, channelId: key } }),
         ...(account === undefined ? {} : { account }),
+        outbound: async (draft) => {
+          if (deps.outbound === undefined) return false;
+          return deps.outbound(draft, (refusal) => {
+            if (deps.bus === undefined) return;
+            emitSafely(deps.bus, {
+              type: 'policy.refused',
+              scopeId: deps.slug,
+              sessionId: draft.sessionId,
+              channel: { id: key, kind: 'message' },
+              data: { ...refusal },
+            });
+          });
+        },
         onError: (error) => {
           if (connectionOf(item) !== 'running') item.trouble = reasonOf(error);
           warn(error, 'a text channel could not deliver or record');
@@ -330,11 +363,13 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
         entry,
         stored.repliesHoldDefault === undefined ? undefined : { replies: { hold: stored.repliesHoldDefault } },
       );
+      const autonomy = effectiveAutonomy(entry, stored.responding === true).mode;
       const item = held.get(connectionKey(entry));
       if (item === undefined) {
         const fresh: Held = {
           entry,
           audience: entry.audience,
+          autonomy,
           repliesHold: hold,
           state: 'not_started',
           sessions: { day: today(), count: 0 },
@@ -344,6 +379,7 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
         continue;
       }
       item.audience = entry.audience;
+      item.autonomy = autonomy;
       item.repliesHold = hold;
       // What was wrong before it connected says nothing about the next time.
       if (connectionOf(item) === 'running') delete item.trouble;
@@ -355,6 +391,7 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
         const fresh: Held = {
           entry,
           audience: entry.audience,
+          autonomy,
           repliesHold: hold,
           state: 'not_started',
           sessions: item.sessions,

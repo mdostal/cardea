@@ -8,13 +8,15 @@
 import { createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { ScopeStorage } from '@cardea/conversation';
-import type { ChannelContext } from '../../../channels/kind.js';
+import { type Autonomy, draftsIn, sendsOnApproval } from '../../../channels/autonomy.js';
+import type { ChannelContext, OutboundDraft } from '../../../channels/kind.js';
 import type { HeldReplyDraft } from '../../../channels/text/runner.js';
 import type { InboundEvent, InboundSink, MessageChannelParts } from '../../../contracts/index.js';
 import type { ObserveReasonNote } from '../../../events/types.js';
+import { DMARC_RESULTS, type DmarcResult, type RecipientIdentity } from '../../../policy/identity.js';
 import { memoryThreadOwners, type OwnerChange, type ThreadOwners } from '../../../threads/owners.js';
 import type { GmailApi } from './api.js';
-import { header, inspect } from './mail.js';
+import { authResults, header, inspect, outgoing, senderOf } from './mail.js';
 import { type MailSettings, signed } from './settings.js';
 
 interface Waiting {
@@ -25,8 +27,8 @@ interface Waiting {
   parent: string;
 }
 
-/** What a connection may do with mail: the seam the autonomy modes fill in (PANT-2940). */
-export type MailAutonomy = 'observe_only' | 'draft_only';
+/** What a connection may do with mail (PANT-2940): one of the autonomy modes. */
+export type MailAutonomy = Autonomy;
 
 /** A stretch of history that could not be read: Gmail no longer knew the cursor. */
 export interface GapNote {
@@ -50,6 +52,10 @@ export interface MailboxContext {
   threads?: ThreadOwners;
   /** What the connection may do now; by default it drafts only while it serves guests. */
   autonomy?(): MailAutonomy;
+  /** The leak guard every mail passes before Cardea sends it; without it Cardea sends nothing. */
+  outbound?(draft: OutboundDraft): Promise<boolean>;
+  /** Publishes that a held reply was sent, on its session. */
+  sent?(sessionId: string, held: string): void;
   /** Publishes a change of who answers a thread on the session of the message that showed it. */
   announce?(sessionId: string, change: OwnerChange): void;
   /** Told when a gap was noted. */
@@ -64,7 +70,7 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
   const stop = new AbortController();
   const threads = ctx.threads ?? memoryThreadOwners();
   const autonomy = ctx.autonomy ?? (() => (ctx.audience() === 'guests' ? 'draft_only' : 'observe_only'));
-  const drafts = () => autonomy() !== 'observe_only';
+  const drafts = () => draftsIn(autonomy());
   let address = '';
   let prefix = '';
   let waiting: Waiting[] = [];
@@ -165,11 +171,55 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
     ctx.gap?.(note);
   }
 
-  async function poll(sink: InboundSink) {
+  /** Reads the mailbox's address, its storage prefix and the drafts waiting in it. */
+  async function open() {
     const profile = await api.profile();
     address = profile.emailAddress;
     prefix = digest(ctx.account === undefined ? address : `${address}\u0000${ctx.account}`) + '/';
     waiting = JSON.parse((await storage.get(prefix + 'waiting')) ?? '[]') as Waiting[];
+    return profile;
+  }
+
+  /**
+   * Sends one held draft the operator approved (PANT-2940): as Gmail holds it now, with the
+   * operator's edits, and only after the leak guard passed it for every recipient. Throws, with
+   * nothing sent, when the connection does not send on approval, the draft is gone, or it is refused.
+   */
+  async function sendHeld(held: string): Promise<{ text: string }> {
+    if (!sendsOnApproval(autonomy())) throw new Error('This connection does not send mail; Cardea only drafts here');
+    if (!prefix) await open();
+    const item = waiting.find((w) => w.held === held);
+    if (!item) throw new Error('This draft is no longer waiting in Gmail');
+    const message = await api.draft(item.draft);
+    if (!message || message.threadId !== item.thread) throw new Error('This draft is no longer in Gmail');
+    const { text, recipients } = outgoing(message.payload);
+    if (!text.trim() || recipients.length === 0) throw new Error('This draft has no text or no recipient in Gmail');
+    // Only the sender of the message answered can be verified, by that message's own results.
+    const answered = (await api.thread(item.thread)).find((m) => header(m.payload, 'message-id') === item.parent);
+    const sender = answered === undefined ? undefined : senderOf(answered.payload);
+    const auth = answered === undefined ? undefined : authResults(answered.payload, s.auth_server);
+    const identities = recipients.map((to): RecipientIdentity => {
+      if (to !== sender || auth === undefined) return { kind: 'mail', address: to };
+      const dmarc = (DMARC_RESULTS as readonly string[]).includes(auth.dmarc) ? (auth.dmarc as DmarcResult) : 'unknown';
+      return {
+        kind: 'mail',
+        address: to,
+        authentication: { dmarc, ...(auth.domain === undefined ? {} : { dmarcDomain: auth.domain }) },
+      };
+    });
+    const allowed = (await ctx.outbound?.({ sessionId: item.session, text, recipients: identities })) ?? false;
+    if (!allowed) throw new Error('The leak guard refused this draft; edit it in Gmail');
+    // The mode may have changed while the draft was read: check it once more, just before the send.
+    if (!sendsOnApproval(autonomy())) throw new Error('This connection does not send mail; Cardea only drafts here');
+    await api.send(item.draft);
+    waiting = waiting.filter((w) => w.held !== held);
+    await save();
+    ctx.sent?.(item.session, held);
+    return { text };
+  }
+
+  async function poll(sink: InboundSink) {
+    const profile = await open();
     const key = prefix + 'cursor';
     const cursor = await storage.get(key);
     let changes: { refs: Map<string, string>; checkpoint: string | undefined } | undefined;
@@ -262,6 +312,7 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
     parts,
     hold,
     poll,
+    sendHeld,
     taken,
     interval,
     /** Why the runner should only observe this message, while it is being handed over. */

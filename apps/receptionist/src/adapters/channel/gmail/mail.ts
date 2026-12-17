@@ -49,6 +49,12 @@ function plain(p: Part): string {
   );
 }
 
+/** The From address of a message, lower case: the one in angle brackets, or the whole header. */
+export function senderOf(p: Part): string {
+  const from = header(p, 'from');
+  return (from.match(/^[^<>,\r\n]*<([^<>]+)>$/)?.[1] ?? from).toLowerCase();
+}
+
 /** Why a message is read and kept in its session but never drafted for (PANT-2937). */
 export type ObserveReason = 'operator' | 'other_tool' | 'spam' | 'drafting';
 
@@ -131,8 +137,7 @@ export function inspect(messages: Message[], address: string, s: MailSettings, o
   const spam = last.labelIds.includes('SPAM');
   if (!spam && !last.labelIds.includes(s.label)) return;
   const p = last.payload;
-  const from = header(p, 'from');
-  const sender = (/^[^<>,\r\n]*<([^<>]+)>$/.exec(from)?.[1] ?? from).toLowerCase();
+  const sender = senderOf(p);
   const parent = header(p, 'message-id');
   const subject = header(p, 'subject');
   if (
@@ -177,4 +182,25 @@ export function draft(mail: Mail, address: string, text: string) {
       ?.join('\r\n') ?? '',
   ].join('\r\n');
   return { message: { threadId: mail.thread, raw: Buffer.from(raw).toString('base64url') } };
+}
+
+/** Every text part of a message, plain and HTML, as one text: what a check of outgoing mail reads. */
+function everyText(p: Part): string[] {
+  if (p.filename || p.body?.attachmentId || /^attachment/i.test(header(p, 'content-disposition'))) return [];
+  if (p.mimeType.startsWith('multipart/')) return (p.parts ?? []).flatMap(everyText);
+  if (!p.mimeType.startsWith('text/') || !p.body?.data) return [];
+  return [Buffer.from(p.body.data, 'base64url').toString('utf8')];
+}
+
+const ADDRESS = /[^\s<>,;:"'()[\]]+@[^\s<>,;:"'()[\]]+/g;
+
+/**
+ * A draft as it will leave (PANT-2940): all of its text, quoted parts and signature included, and
+ * every address it goes to. Gmail holds the draft, and the operator may have changed both.
+ */
+export function outgoing(p: Part): { text: string; recipients: string[] } {
+  const recipients = ['to', 'cc', 'bcc'].flatMap((name) =>
+    (header(p, name).match(ADDRESS) ?? []).map((a) => a.toLowerCase()),
+  );
+  return { text: everyText(p).join('\n'), recipients: [...new Set(recipients)] };
 }
