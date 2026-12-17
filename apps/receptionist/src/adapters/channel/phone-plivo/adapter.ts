@@ -12,8 +12,11 @@ import {
 import type { PublicHttpHandler, PublicSocket, PublicSocketHandler } from '../../../contracts/public-routes.js';
 import { whisperLine } from '../../../phone/connect-whisper.js';
 import { publicRoutePath } from '../../../public/route-grammar.js';
+import type { CarrierSpeechRuntime } from '../../voice-runtime/carrier-speech/runtime.js';
+import { type GeminiLiveRuntime, takesMedia } from '../../voice-runtime/gemini-live/runtime.js';
 import type { PhoneTwilioWiring } from '../phone-twilio/descriptor.js';
 import { FORWARD_TEST_LINE, phoneContact } from '../phone-twilio/handlers.js';
+import { heldMedia } from './live-media.js';
 import { mediaBridge, type Speech } from './media.js';
 import { escapeXml, validSignature, verifiedForm, xml } from './protocol.js';
 
@@ -30,7 +33,9 @@ export const settingsSchema = z.strictObject({
   maxConcurrentCalls: z.number().int().min(1).max(20).default(3),
 });
 type Settings = z.infer<typeof settingsSchema>;
-export interface PlivoWiring extends PhoneTwilioWiring {
+export interface PlivoWiring extends Omit<PhoneTwilioWiring, 'runtime'> {
+  /** Carrier speech through the Deepgram bridge, or a runtime that takes the raw stream (Gemini Live, PANT-2921). */
+  runtime: CarrierSpeechRuntime | GeminiLiveRuntime;
   resolveLine(slug: string): Promise<object | undefined>;
 }
 interface Desk {
@@ -87,8 +92,13 @@ async function connect(call: Call, socket: PublicSocket, streamId: string) {
   const { desk, id } = call;
   const { wiring, host } = desk;
   if (!host) throw new Error('No host');
-  const bridge = mediaBridge(socket, streamId, id, desk.speech, wiring.interruptible, () => failed(call));
-  socket.onMessage(bridge.frame);
+  const { runtime } = wiring;
+  // A speech-to-speech runtime takes the raw stream itself; carrier speech goes through the bridge.
+  const raw = takesMedia(runtime) ? heldMedia(socket) : undefined;
+  const bridge = raw
+    ? undefined
+    : mediaBridge(socket, streamId, id, desk.speech, wiring.interruptible, () => failed(call));
+  if (bridge) socket.onMessage(bridge.frame);
   const caller = phoneContact({
     salt: await wiring.contactSalt(),
     from: call.from,
@@ -109,7 +119,8 @@ async function connect(call: Call, socket: PublicSocket, streamId: string) {
   }
   call.live = live;
   const { sessionId } = live;
-  wiring.runtime.bindSocket(sessionId, bridge.relay);
+  if (raw && takesMedia(runtime)) runtime.bindMedia(sessionId, { socket: raw, streamId, speech: desk.speech });
+  else if (bridge && !takesMedia(runtime)) runtime.bindSocket(sessionId, bridge.relay);
   await wiring.runtime.attach({
     sessionId,
     contact,

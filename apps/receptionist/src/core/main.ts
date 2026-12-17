@@ -27,6 +27,7 @@ import {
 import { LLM_KEY_SECRET } from '../adapters/llm/descriptor-common.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
 import { googleSpeech } from '../adapters/tts/google.js';
+import { takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
 import { followCharacterState } from '../character/states.js';
@@ -916,7 +917,12 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       ...(origin.live === undefined ? {} : { live: origin.live }),
     });
   };
-  const wiredPhone = phoneTwilioDescriptor(wirePhone);
+  const wiredPhone = phoneTwilioDescriptor(async (scope) => {
+    const wiring = await wirePhone(scope);
+    // Stored wiring refuses a raw-stream runtime off the Plivo path; this says so to the type checker too.
+    if (takesMedia(wiring.runtime)) throw new Error(`${phoneTwilioUnwired.id}: Gemini Live answers Plivo lines only`);
+    return { ...wiring, runtime: wiring.runtime };
+  });
   const wiredPlivo = plivoDescriptor(async (scope) => {
     const origin = made.get(scope);
     if (!origin) throw new Error('Unknown Plivo scope');

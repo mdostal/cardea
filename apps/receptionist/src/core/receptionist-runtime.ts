@@ -9,7 +9,14 @@
 // adapters its own settings name (D10).
 
 import { createHash } from 'node:crypto';
-import type { Clock, ConversationLimits, LlmAdapter, LlmError, Registry } from '@cardea/conversation';
+import type {
+  Clock,
+  ConversationLimits,
+  LlmAdapter,
+  LlmError,
+  RealtimeCostMapping,
+  Registry,
+} from '@cardea/conversation';
 import { createAccountsProvider } from '../answers/accounts-provider.js';
 import { createAnswersProvider } from '../answers/provider.js';
 import { createBookingSession, openBookingStore } from '../booking/index.js';
@@ -121,6 +128,11 @@ export interface ReceptionistRuntimeDeps {
     opening?: HostEventMeta['opening'];
     /** The meeting the conversation is held in; absent on every other path. */
     meeting?: MeetingPath;
+    /**
+     * Set when the path's voice runtime is speech-to-speech (PANT-2921): every session runs on the
+     * engine's realtime governor, with this runtime's cost mapping.
+     */
+    realtime?: { costMapping: RealtimeCostMapping };
   };
   /** The carrier's call recording, on a path that has one. */
   recorder?: CallRecorder;
@@ -531,6 +543,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           return safety.guardFactory(info);
         },
         monitorFactory: safety.monitorFactory,
+        ...(deps.path.realtime === undefined
+          ? {}
+          : { realtime: { costMapping: deps.path.realtime.costMapping, guardOptions: safety.guardOptions } }),
         limits: deps.limits,
         ...(pairing === undefined || meeting !== undefined
           ? {}

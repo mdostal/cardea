@@ -37,6 +37,11 @@ export interface SafetyDeps {
 
 export interface SafetyFactories {
   guardFactory(info: HostSessionInfo): OutputGuard;
+  /**
+   * The same guard's options, for a realtime governor that runs the guard on a streamed transcript
+   * (PANT-2921): the governor builds its own matcher from them, with its own refusal line.
+   */
+  guardOptions(info: HostSessionInfo): Omit<OutputGuardOptions, 'lines'>;
   monitorFactory(info: HostSessionInfo): ConversationMonitor;
   /** For a printed or stored field the model wrote: whether it holds anything the guard protects. */
   withholds(config: ScreeningConfig): (text: string) => boolean;
@@ -108,6 +113,19 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
         ...guardOptions(info.config, [info.rulesText], deps.limits.maxOutputCharsPerTurn, info.neverSay),
         ...(deps.sink ? { sink: deps.sink } : {}),
       }),
+    guardOptions: (info: HostSessionInfo) => {
+      const { lines: _lines, ...options } = guardOptions(
+        info.config,
+        [info.rulesText],
+        deps.limits.maxOutputCharsPerTurn,
+        info.neverSay,
+      );
+      return {
+        ...options,
+        ...(info.judgement ? { judgement: info.judgement } : {}),
+        ...(deps.sink ? { sink: deps.sink } : {}),
+      };
+    },
     monitorFactory: (_info: HostSessionInfo) =>
       createDeterministicMonitor({ limits: deps.limits, clock: deps.clock, ...(deps.sink ? { sink: deps.sink } : {}) }),
     withholds: (config: ScreeningConfig) => {
