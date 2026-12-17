@@ -17,9 +17,8 @@ export const GATE_MS_PER_CHAR = 50;
 /** Bytes of phone audio `chars` guarded letters cover. */
 export const coveredBytes = (chars: number): number => Math.max(0, chars) * GATE_MS_PER_CHAR * MULAW_BYTES_PER_MS;
 
-/** The text the caller heard of `text`, given `bytes` of its audio were released: whole words only. */
-export function heardOf(text: string, bytes: number): string {
-  const chars = Math.floor(bytes / (GATE_MS_PER_CHAR * MULAW_BYTES_PER_MS));
+/** The first `chars` letters of `text`, cut back to whole words. */
+export function wholeWordsOf(text: string, chars: number): string {
   if (chars >= text.length) return text;
   if (chars <= 0) return '';
   const cut = text.slice(0, chars + 1);
@@ -101,7 +100,15 @@ export class ResponseGate {
     return this.complete && this.whole && this.released >= this.received;
   }
 
+  /**
+   * The text the caller heard: the share of the transcript its released audio stands for, never more
+   * than the fast-side rate allows, cut back to whole words. A transcript behind its audio only makes
+   * this smaller, so it never claims words the caller did not hear.
+   */
   heard(): string {
-    return heardOf(this.text, this.released);
+    if (this.released <= 0 || this.received <= 0) return '';
+    const byRate = Math.floor(this.released / (GATE_MS_PER_CHAR * MULAW_BYTES_PER_MS));
+    const byShare = Math.floor((this.text.length * Math.min(this.released, this.received)) / this.received);
+    return wholeWordsOf(this.text, Math.min(byRate, byShare));
   }
 }

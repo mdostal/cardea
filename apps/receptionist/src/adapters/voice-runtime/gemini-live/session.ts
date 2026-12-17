@@ -202,7 +202,6 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
   const queue: Item[] = [];
   let playheadAt = clock.now();
   let waitLineAt: number | undefined;
-  let waitSaid = false;
 
   const emit = (event: RuntimeEvent): void => {
     try {
@@ -241,6 +240,35 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
   };
 
   const keyOf = (responseId: string): string => `${live?.generation ?? generation}:${responseId}`;
+
+  // The SDK keeps a transcript that comes after `turnComplete` on the turn it closed, so the first
+  // words of the next reply can arrive under the id of a reply that is over. Such words start a new
+  // response here, and the next reply id Live uses is folded into it.
+  /** Responses whose turn Live completed (or cut) and Cardea finished or dropped. */
+  const over = new Set<string>();
+  const aliases = new Map<string, string>();
+  let early: string | undefined;
+  let nextEarly = 0;
+
+  /** The response a piece belongs to; `starts` is true for words, which may begin the next reply. */
+  const responseKey = (responseId: string, starts: boolean): string => {
+    const raw = keyOf(responseId);
+    const key = aliases.get(raw) ?? raw;
+    if (over.has(key)) {
+      if (!starts) return key;
+      const next = `${raw}~${++nextEarly}`;
+      aliases.set(raw, next);
+      early = next;
+      return next;
+    }
+    if (key === raw && early !== undefined && !gates.has(raw) && !dropped.has(raw)) {
+      const adopted = early;
+      early = undefined;
+      aliases.set(raw, adopted);
+      return adopted;
+    }
+    return key;
+  };
 
   // ---- Speaking -------------------------------------------------------------------------------
 
@@ -288,7 +316,10 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
   /** Releases audio at the pace it plays (all at once while closing), as far as each gate allows. */
   const pump = (): void => {
     const now = clock.now();
-    let budget = closing ? Number.POSITIVE_INFINITY : Math.max(0, now + LEAD_MS - playheadAt) * MULAW_BYTES_PER_MS;
+    // A phone that went quiet gives no credit: at most `LEAD_MS` is ever ahead of what it plays.
+    let budget = closing
+      ? Number.POSITIVE_INFINITY
+      : Math.max(0, now + LEAD_MS - Math.max(playheadAt, now)) * MULAW_BYTES_PER_MS;
     while (budget > 0 && queue.length > 0) {
       const head = queue[0] as Item;
       if (head.kind === 'live') {
@@ -329,6 +360,7 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
     const link = live;
     live = undefined;
     open = undefined;
+    early = undefined;
     heardPending = undefined;
     waitLineAt = undefined;
     try {
@@ -348,7 +380,12 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
       link.outbox.push((wire) => wire.history(lines));
     }
     refusals = 0;
-    waitLineAt = clock.now() + WAIT_LINE_AFTER_MS;
+    // Right after the receptionist spoke, the wait line comes before the silence since its last audio
+    // is longer than the limit (one pump step early, so a late step cannot stretch it); after a longer
+    // quiet (the caller was talking), it comes the limit from now.
+    const now = clock.now();
+    const afterAudio = playheadAt + WAIT_LINE_AFTER_MS - PUMP_MS;
+    waitLineAt = afterAudio > now ? afterAudio : now + WAIT_LINE_AFTER_MS;
     void (async () => {
       let wire: LiveWire;
       try {
@@ -510,8 +547,7 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
   };
 
   /** The gate of a response, made when its first piece arrives; `undefined` when it is dropped. */
-  const responseFor = (responseId: string): ResponseGate | undefined => {
-    const key = keyOf(responseId);
+  const responseFor = (key: string): ResponseGate | undefined => {
     if (dropped.has(key) || ended) return undefined;
     let gate = gates.get(key);
     if (gate) return gate;
@@ -546,7 +582,7 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
   };
 
   const onPiece = (responseId: string, text: string): void => {
-    const gate = responseFor(responseId);
+    const gate = responseFor(responseKey(responseId, true));
     if (!gate) return;
     gate.text += text;
     if (open?.key === gate.responseId) open.quietSince = clock.now();
@@ -562,6 +598,7 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
 
   /** The reply is finished: the governor reads it whole, and the gate opens or the reply is cut. */
   const finishResponse = (key: string): void => {
+    over.add(key);
     if (open?.key === key) open = undefined;
     const gate = gates.get(key);
     if (!gate || dropped.has(key)) {
@@ -586,7 +623,7 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
     if (ended || open !== undefined) return;
     if (closingWords !== undefined) {
       closingWords = undefined;
-      closeCall(undefined, outcomeHandoff(), 'engine', decidedReason());
+      closeCall(undefined, outcomeHandoff(), 'engine', decidedReason(), true);
       return;
     }
     if (pendingRestart !== undefined) restartNow();
@@ -608,6 +645,7 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
       conversation.noteInterrupted?.(heard);
       emit({ type: 'barge_in', heardText: heard });
       dropped.add(gate.responseId);
+      over.add(gate.responseId);
       gates.delete(gate.responseId);
       if (open?.key === gate.responseId) open = undefined;
     } else emit({ type: 'barge_in' });
@@ -658,7 +696,7 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
     }
     if (result.ended) {
       // A decision closed it: with a line, the line is the goodbye; without one, Live may still say its own.
-      if (result.line !== undefined) closeCall(undefined, outcomeHandoff(), 'engine', decidedReason());
+      if (result.line !== undefined) closeCall(undefined, outcomeHandoff(), 'engine', decidedReason(), true);
       else {
         closingWords = clock.now() + CLOSING_WORDS_MS;
         afterBoundary();
@@ -678,7 +716,7 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
         return;
       case 'audio': {
         if (textOut) return; // Text mode speaks through TTS only.
-        const gate = responseFor(event.responseId);
+        const gate = responseFor(responseKey(event.responseId, false));
         if (!gate) return;
         gate.push(pcm24kToMulaw8k(Buffer.from(event.data, 'base64')));
         pump();
@@ -691,13 +729,16 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
         if (textOut) onPiece(event.responseId, event.text);
         return;
       case 'turn_complete': {
-        const key = keyOf(event.responseId);
+        const key = responseKey(event.responseId, false);
         if (open?.key === key) {
           open.completeAt = clock.now();
           const gate = gates.get(key);
           if (gate) gate.complete = true;
           if (textOut) finishResponse(key);
-        } else afterBoundary();
+        } else {
+          over.add(key);
+          afterBoundary();
+        }
         return;
       }
       case 'interrupted':
@@ -721,23 +762,32 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
 
   // ---- Ending --------------------------------------------------------------------------------
 
-  /** Ends the call once: cuts what is not allowed, speaks `line`, hands off, closes the phone after the line. */
-  const closeCall = (line: string | undefined, handoff: HandoffData, by: RelayEnd['by'], reasonCode: string): void => {
+  /**
+   * Ends the call once: cuts what may not be heard, speaks `line`, hands off, closes the phone after
+   * the line. A decision (`keepPassed`) lets Live's guarded closing words play out; a guard, monitor,
+   * limit or kill cuts every byte of Live at once.
+   */
+  const closeCall = (
+    line: string | undefined,
+    handoff: HandoffData,
+    by: RelayEnd['by'],
+    reasonCode: string,
+    keepPassed = false,
+  ): void => {
     if (ended) return;
     ended = true;
     closeLive();
     listener?.close();
     listener = undefined;
-    // Live audio the gate had not fully let out is not heard any more.
     let cut = false;
     for (let i = queue.length - 1; i >= 0; i--) {
       const item = queue[i] as Item;
-      if (item.kind === 'live' && !item.gate.opened) {
+      if (item.kind === 'live' && !(keepPassed && item.gate.opened)) {
         if (item.gate.released > 0) cut = true;
         queue.splice(i, 1);
       }
     }
-    if (cut) clearPhone();
+    if (cut || (!keepPassed && playheadAt > clock.now())) clearPhone();
     const now = clock.now();
     closing = { closeAt: now, capAt: now + CLOSE_CAP_MS };
     if (line !== undefined) sayLine(line);
@@ -769,14 +819,11 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
     if (!ended && closingWords !== undefined && now >= closingWords) {
       closingWords = undefined;
       if (open) dropResponse(open.key);
-      closeCall(NEVER_SILENT_LINES.farewell, outcomeHandoff(), 'engine', decidedReason());
+      closeCall(NEVER_SILENT_LINES.farewell, outcomeHandoff(), 'engine', decidedReason(), true);
     }
     if (!ended && waitLineAt !== undefined && now >= waitLineAt) {
       waitLineAt = undefined;
-      if (!waitSaid) {
-        waitSaid = true;
-        sayFixed(NEVER_SILENT_LINES.wait);
-      }
+      sayFixed(NEVER_SILENT_LINES.wait);
     }
     pump();
     closeWhenPlayed();
@@ -860,11 +907,14 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
   });
 
   // The engine ended the conversation outside any answer here (an operator's end, the host): close too.
+  // A decision comes only from a function call here, whose answer closes the call itself, after Live's
+  // closing words.
   governor.signal.addEventListener(
     'abort',
     () => {
       queueMicrotask(() => {
-        if (!ended) closeCall(governor.outcome()?.finalLine, outcomeHandoff(), 'engine', decidedReason());
+        if (ended || governor.outcome()?.cause === 'decision') return;
+        closeCall(governor.outcome()?.finalLine, outcomeHandoff(), 'engine', decidedReason());
       });
     },
     { once: true },
