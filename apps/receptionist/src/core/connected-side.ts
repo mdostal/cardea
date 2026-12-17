@@ -9,23 +9,19 @@
 // session and not before, under the channel's id: the same host, guard, limits and live side as a
 // phone call. An operator who takes one over writes through the running channel's own `send`.
 // Nothing here reads what a party wrote.
-import type { AdapterDescriptor, LlmAdapter, Registry, Scope } from '@cardea/conversation';
-import { rdapDomainLookup } from '../adapters/domain-lookup/rdap.js';
+import type { AdapterDescriptor, Registry, Scope } from '@cardea/conversation';
 import { TEXT_CONVERSATION_LIMITS } from '../channels/text/limits.js';
 import type { AgentPeers } from '../contracts/agent-peers.js';
 import type { ConversationHost } from '../contracts/channel.js';
 import type { DomainLookup } from '../contracts/domain-lookup.js';
 import type { HomePath } from '../home/resolve.js';
-import { readCalendarPolicy, storedContactLevels } from '../policy/index.js';
 import { createRouteBindings } from '../public/binding.js';
 import { type ChannelEntry, connectionKey } from '../settings/schema.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import { ReceptionistStores } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
-import type { Store } from '../store/sqlite.js';
 import { openSystemStore } from '../store/system-store.js';
 import { messageOutput } from '../takeover/service.js';
-import { createTriage, type MailTriage, mailTriage, workingHoursOf } from '../triage/index.js';
 import type { HomeRuntime } from './adapters.js';
 import {
   type ConnectedChannels,
@@ -33,6 +29,7 @@ import {
   type ConnectedSettings,
   createConnectedChannels,
 } from './connected-channels.js';
+import { inboundTriage } from './inbound-triage.js';
 import type { LiveSide } from './live-side.js';
 import { openReceptionistRuntime, type StoredSettingsAccess } from './receptionist-runtime.js';
 
@@ -113,34 +110,6 @@ export function createConnectedSide(deps: ConnectedSideDeps): ConnectedSide {
     });
   };
 
-  /**
-   * Inbound triage of a receptionist's mail connections (PANT-2985): the code router over the domain
-   * lookup (one per receptionist, so its cache serves every connection) and the receptionist's own model,
-   * resolved at each classification so a changed model applies at once. The contact levels and the
-   * working hours are read as each message is vetted; a policy that cannot be read gives none.
-   */
-  const triageFor = (slug: Slug): ((store: Store, connection: string) => MailTriage) => {
-    const model: LlmAdapter = {
-      id: 'llm.receptionist',
-      async generate(request) {
-        const resolved = await deps.runtime().resolver.get(slug, 'llm');
-        if (!resolved.ok) throw new Error(`${slug} has no usable model`);
-        return (resolved.instance as LlmAdapter).generate(request);
-      },
-    };
-    const triage = createTriage({ domains: deps.domains?.() ?? rdapDomainLookup(), llm: model });
-    const workingHours = () => {
-      try {
-        const stored = readCalendarPolicy(deps.home, slug);
-        return stored === undefined ? undefined : workingHoursOf(stored.policy);
-      } catch {
-        return undefined;
-      }
-    };
-    return (store, connection) =>
-      mailTriage({ triage, store, connection, contacts: storedContactLevels(store), workingHours });
-  };
-
   /** The receptionist's contact-id salt, the one its phone calls use. */
   const salt = async (slug: Slug): Promise<string> => {
     const system = await openSystemStore(deps.home);
@@ -188,7 +157,12 @@ export function createConnectedSide(deps: ConnectedSideDeps): ConnectedSide {
           ...(deps.peers === undefined ? {} : { peers: deps.peers(slug) }),
           ...(deps.publicAddress === undefined ? {} : { publicAddress: deps.publicAddress }),
           bindRoute: (adapterId) => bindRoute(slug, adapterId),
-          triage: triageFor(slug),
+          triage: inboundTriage({
+            home: deps.home,
+            slug,
+            runtime: deps.runtime,
+            ...(deps.domains === undefined ? {} : { domains: deps.domains() }),
+          }),
           host: (entry) => (deps.host ?? ownHost)(slug, entry),
           warn: (error, message) => deps.warn(slug, error, message),
         });
