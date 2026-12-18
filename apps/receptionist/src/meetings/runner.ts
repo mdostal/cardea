@@ -601,7 +601,8 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             leaveWith(rule);
             return;
           }
-          if (fetching !== undefined || deps.holds?.(sessionNow()) === true) return;
+          // Between rooms nobody is listening to what it is.
+          if (changing || fetching !== undefined || deps.holds?.(sessionNow()) === true) return;
           if (media.kind === 'runtime' && media.speak === undefined) return;
           const line = behaviour.dueAnnouncement();
           if (line === undefined) return;
@@ -654,10 +655,11 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
 
         if (session !== undefined) {
           watch(session);
-          if (media.kind === 'text' && media.onRoom !== undefined) {
+          const onRoom = media.kind === 'text' ? media.onRoom : undefined;
+          if (media.kind === 'text' && onRoom !== undefined) {
             const text = media;
             let moves = Promise.resolve();
-            text.onRoom((signal) => {
+            onRoom((signal) => {
               moves = moves.then(() => move(text, signal)).catch(() => void leave('room_failed'));
             });
           }
