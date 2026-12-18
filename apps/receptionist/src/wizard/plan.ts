@@ -66,6 +66,7 @@ import {
 } from './steps/reach.js';
 import { MEETING_RECORDING_STEP, MEETING_RECORDING_UNSUPPORTED_NOTE, RECORDING_STEP } from './steps/recording.js';
 import { FORWARD_TARGET_STEP, SCREENING_STEP } from './steps/screening.js';
+import { soundStep } from './steps/sound.js';
 import {
   choiceConflict,
   choosesEachPiece,
@@ -218,6 +219,15 @@ export const SECRET_PROVIDED = '[provided]';
 
 export type { ChoiceOption };
 export { laterCommand, SECRET_LATER };
+
+/** Every registered adapter's name by its id, as the review shows an adapter (PANT-2742). */
+export function adapterTitles(registry: Registry): Map<string, string> {
+  return new Map(
+    registry.capabilities.flatMap((capability) =>
+      registry.byCapability(capability).map((adapter) => [adapter.id, adapter.title] as const),
+    ),
+  );
+}
 
 /** The key of the adapter choice of one capability. */
 export function adapterChoiceKey(capability: string): string {
@@ -734,6 +744,8 @@ function resolve(
       ...stackSection,
       coreStep(SCREENING_STEP),
       coreStep(FORWARD_TARGET_STEP),
+      // How it sounds (PANT-3007): defaulted, so Enter or a script that leaves it out keeps the defaults.
+      coreStep(soundStep(answers)),
       ...answering,
       ...accounts,
       ...(preset.records ? [coreStep(RECORDING_STEP)] : []),

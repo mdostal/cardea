@@ -14,8 +14,16 @@ export interface StoredVoice extends VoiceReceptionist {
   close(): Promise<void>;
 }
 
-/** Phone service can own the active runtime while browser voice has its own wizard block. */
-export async function openStoredVoice(deps: VoiceDeps, signal?: AbortSignal): Promise<StoredVoice | undefined> {
+/**
+ * Phone service can own the active runtime while browser voice has its own wizard block. With `trial` the
+ * receptionist is opened for a spoken try-it conversation (PANT-3007): no memory read or written, nothing recorded
+ * or stored.
+ */
+export async function openStoredVoice(
+  deps: VoiceDeps,
+  signal?: AbortSignal,
+  trial?: ReceptionistRuntimeDeps['trial'],
+): Promise<StoredVoice | undefined> {
   const { home, slug, runtime, registry } = deps;
   const adapter = registry.get(LIVEKIT_START_HOOK);
   if (!adapter) return;
@@ -44,6 +52,7 @@ export async function openStoredVoice(deps: VoiceDeps, signal?: AbortSignal): Pr
     },
     limits: TALK_LIMITS,
     extraSecrets: [speechKey],
+    ...(trial === undefined ? {} : { trial }),
   });
   let labels = new Map<string, string>();
   return {

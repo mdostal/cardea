@@ -265,6 +265,9 @@ export interface SeedChoices {
    * own `version`. The audit row names the block and holds none of it.
    */
   rules?: Readonly<Record<string, Record<string, unknown>>>;
+  /** How it sounds (PANT-3007): the `persona` keys and `chattiness` the wizard's sound step chose; left out, the defaults. */
+  persona?: { fillers?: boolean; offers?: readonly { kind: OfferKind; text: string }[] };
+  chattiness?: Chattiness;
   /** Who chose, for the audit rows of these values. */
   by?: { actor: AuditActor; surface?: AuditSurface; osUser?: string; confirmedVia?: ConfirmedVia };
 }
@@ -329,6 +332,22 @@ function withChoices(
   const invites = withInvitations(document, choices.invitations);
   document = invites.document;
   for (const changed of invites.changed) rows.push({ kind: SETTINGS_CHANGED, ...by, ...changed });
+  // How it sounds (PANT-3007): only what differs from the defaults is stored, each named in its own audit row.
+  const persona = choices.persona ?? {};
+  if (persona.fillers !== undefined || (persona.offers?.length ?? 0) > 0) {
+    document = withPersona(document, {
+      ...(persona.fillers === undefined ? {} : { fillers: persona.fillers }),
+      ...((persona.offers?.length ?? 0) > 0 ? { offers: persona.offers?.map((offer) => ({ ...offer })) } : {}),
+    });
+    if (persona.fillers !== undefined) {
+      rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'persona.fillers', to: auditValue(persona.fillers) });
+    }
+    if ((persona.offers?.length ?? 0) > 0) rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'persona.offers' });
+  }
+  if (choices.chattiness !== undefined) {
+    document = { ...document, chattiness: choices.chattiness };
+    rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'chattiness', to: choices.chattiness });
+  }
   for (const [name, block] of Object.entries(choices.rules ?? {})) {
     if (!RULE_BLOCK_NAME.test(name) || name === 'version' || name === 'may_respond') continue;
     document = { ...document, response_rules: { ...document.response_rules, [name]: block } };
@@ -898,6 +917,12 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => bookingOf(document).time_zone,
     write: (document, value) => ({ ...document, booking: { ...document.booking, time_zone: value } }),
   } satisfies Settable<string>,
+  'booking.hold_in_meetings': {
+    allowed: 'true or false',
+    parse: bool,
+    read: (document) => bookingOf(document).hold_in_meetings,
+    write: (document, value) => ({ ...document, booking: { ...document.booking, hold_in_meetings: value } }),
+  } satisfies Settable<boolean>,
   'booking.meet_link': {
     allowed: 'true or false',
     parse: bool,
@@ -1103,6 +1128,7 @@ function bookingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'booking.daily_limit', value: b.daily_limit },
     { setting: 'booking.notice_hours', value: b.notice_hours },
     { setting: 'booking.time_zone', value: b.time_zone },
+    { setting: 'booking.hold_in_meetings', value: b.hold_in_meetings },
     { setting: 'booking.meet_link', value: b.meet_link },
     { setting: 'booking.create_mode', value: b.create_mode },
   ];

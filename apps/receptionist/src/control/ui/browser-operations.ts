@@ -99,6 +99,11 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'talk.say': 'run',
   'talk.end': 'run',
   'talk.voice': 'run',
+  // "Try it now" after the setup wizard (PANT-3007): a typed try with no memory. Tuning it changes
+  // nothing stored; keeping a change is `settings.set`, which for these keys is a pending approval.
+  'try.start': 'run',
+  'try.say': 'run',
+  'try.end': 'run',
   // The contact card page.
   'contacts.card.show': 'run',
   'contacts.card.set': 'run',

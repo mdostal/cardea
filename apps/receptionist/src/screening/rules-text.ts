@@ -247,7 +247,7 @@ export function fixedRulesText(
   const remembered = inMeeting
     ? []
     : [...REMEMBERED, answering?.mentionFirst === true ? MENTION_FIRST : WAIT_FOR_THE_CALLER];
-  const booking = answering?.booking === true && !inMeeting;
+  const booking = answering?.booking === true;
   const sellers = answering?.sellers === true && !inMeeting;
   const actions = hasTargets ? WITH_TARGETS : MESSAGE_ONLY;
   return [
@@ -258,6 +258,9 @@ export function fixedRulesText(
     ...remembered,
     ...(sellers ? SELLERS : []),
     ...(booking ? BOOKING : []),
+    ...(booking && inMeeting
+      ? ['In this meeting you can only request a time for approval. Never promise a booking or a link.']
+      : []),
     ...(booking ? withSelect(actions) : actions),
   ].join('\n');
 }

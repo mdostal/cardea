@@ -44,6 +44,8 @@ export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
       "makes another agent's token and prints it once, at a terminal only; never exposed over API or MCP, like token show",
   },
   { command: 'talk', reason: 'interactive terminal session, not a request/response operation' },
+  // PANT-3007: the try-it conversation in the terminal; try.start, try.say and try.end are its API and MCP form.
+  { command: 'try', reason: 'interactive terminal session, not a request/response operation' },
   // s1-phone-twilio: hidden. Since s1-wizard-e2e a call is set up by the wizard and served by `start`;
   // this stays as a development aid that needs no instance home.
   {

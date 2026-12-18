@@ -33,11 +33,11 @@ function capabilityIds(): string[] {
 
 /**
  * Adapter ids (`<capability>.<name>`) and their names, and provider ids and names, from the adapter
- * sources of the application and the engine. A generic name ("local", "builtin") counts only as the
+ * sources of the application and the engine. A generic name ("local", "builtin", "none") counts only as the
  * full id.
  */
 function adapterNames(capabilities: string[]): string[] {
-  const generic = new Set(['local', 'builtin', ...capabilities]);
+  const generic = new Set(['local', 'builtin', 'none', ...capabilities]);
   const sources = [
     ...files(join(root, 'apps', 'receptionist', 'src', 'adapters')),
     ...files(join(root, 'packages', 'conversation', 'src')),
