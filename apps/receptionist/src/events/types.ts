@@ -129,6 +129,8 @@ export const OBSERVE_REASONS = [
   'drafting',
   'quarantined',
   'held',
+  // PANT-2946: the reply is the operator's context-first ask, held as a draft; the model takes no turn.
+  'context_ask',
 ] as const;
 export type ObserveReasonNote = (typeof OBSERVE_REASONS)[number];
 
