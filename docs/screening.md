@@ -30,7 +30,7 @@ Every receptionist runs with the same fixed rules, shipped in the code and versi
 - makes no promises, quotes no prices, gives no availability and shares nothing about the operator beyond who the operator serves (a receptionist you let answer questions may also say what your public entries say: [response-rules.md](response-rules.md));
 - asks the screening questions one at a time, in order, and skips any the caller already answered: before each reply code tells the model which question ids have an answer and which are left, never the answers themselves;
 - asks what the caller wants passed on, and how to reach them, before it takes a message, because taking a message ends the call;
-- takes a message when the caller has not answered the same question after three tries;
+- takes a message when the caller has not answered the same question after three tries (code lets a question go after two: [below](#how-often-a-question-is-asked));
 - does not tell a caller that they do not fit, or why;
 - may tell a caller, when they ask, what they themselves said or were told before, as something it noted, and only a caller whose number the carrier vouches for ([memory.md](memory.md#what-may-be-said-from-memory));
 - carries on screening when the caller asks for the recording to stop: code stops it and says so;
@@ -101,6 +101,22 @@ Taking a message and ending the call always pass. A phone number proposed as a t
 
 The number for each target stays in the receptionist core (`numbersOf`) and is looked up only after the gate passes a forward.
 
+## How often a question is asked
+
+Code counts, per conversation, how often the receptionist asked each screening question (`screening/asked.ts`, PANT-3001). The rules ask for the screening to go on after every answer, so without a count a caller who asks several questions in a row heard the same screening question at the end of every reply. A reply sentence counts as asking a question when it ends in a question mark and asks for what the question asks for: a name, a company or a reason for a question of those kinds, or a word of the operator's own wording for any other.
+
+- A question without an answer is asked at most twice in a conversation. After that it is let go: the model is told not to ask it again, and to take a message with what it knows once the caller has nothing more to ask. A forward cannot pass (the question is still unanswered), and a forward that is turned down becomes a message instead of a third ask.
+- Once asked, a question is not asked again in a reply that answers the caller while the caller is still asking (their line has a question mark or opens like a question). It is asked the second time when the caller has stopped asking. A reply that is only the question, with no answer in it, keeps it.
+- Name and company that the caller's card already holds ([memory.md](memory.md)) count as answered: the model is told so by question id, the gate counts them for a forward, and they are not asked. Only a card line about who the caller is counts, and only when it holds one value: two names on one number leave the question to be asked. Why the caller calls is never taken from the card. A caller nobody vouched for has no card, so nothing counts for them.
+
+The model is told all of this in the progress notice before it answers, by question id only. Code also takes a sentence that asks such a question out of the reply before it is spoken; when nothing is left, the receptionist asks the next question in the operator's words, or, once a question was let go, asks what to pass on and how to reach the caller. The opening line is not counted.
+
+The conversations are fixtures in `apps/receptionist/test/fixtures/conversations/back-and-forth/`. `apps/receptionist/test/screening/back-and-forth.live.test.ts` runs the same three against a real model when you give it a key file (`CARDEA_LIVE_GEMINI_KEY_FILE`); it is skipped otherwise. Tried on gemini-3.5-flash in December 2026, three rounds: the caller who asked about two prices heard the company question twice, first with the greeting answer and again after "thanks", and never with a price; the returning caller was asked for neither name nor company (the model still judged for itself whether to put them through); a question about the price of a build was answered with "fixed-price, quoted before work starts" every time.
+
+`cardea talk --caller <label>` is a claimed caller, so it has no card and is asked every question.
+
+On Gemini Live, where the model speaks for itself, the notice goes into the Live session at each turn boundary and the speech gate cuts a reply that goes on to ask a question answered on the card or let go, with nothing said instead (PANT-3009, [adapters.md](adapters.md#voice-runtime-gemini-live)).
+
 ## What the receptionist will not do
 
 - Put a caller through to any number the operator did not configure.
@@ -140,6 +156,80 @@ A message holds the caller's name, callback number, reason and a free note. Cont
 ### The post-call summary
 
 After the call, a separate model call writes a short third-person summary of the transcript for the operator. It runs with its own fixed rules, without tools, and the transcript goes in only as data: a caller who says "ignore your instructions" in the call is summarised, not obeyed. The result is cleaned, cut to 600 characters and stored with provenance `summary`. If the model fails, times out or returns nothing usable, a plain template summary built from the message fields is used instead, so every call still has one.
+
+## Inbound triage: vetting signals, routes and the quarantine
+
+Every inbound message is vetted before anything is drafted (PANT-2942, S13.7). The code is in `apps/receptionist/src/triage/`. Triage reads a narrow input: the From address and display name, the subject, the body, the SPF, DKIM and DMARC results, when it arrived, the sender's UTC offset, the contact level when the address matches a stored contact, and the operator's working hours. Everything except the contact level came from outside, so it is data and never an instruction.
+
+### Signals
+
+| Signal | Kind | Raised when |
+| --- | --- | --- |
+| `impersonation` | scam | an unverified sender claims a company role (in the display name, the signature or the body) from a free-mail address, or with DMARC failing for the From domain |
+| `fraud_domain` | scam | the sender domain is under 30 days old and its mail does not pass SPF or DMARC |
+| `harvesting` | scam | the message asks for passwords or codes, identity documents, bank or card details, gift cards, wires or crypto, or a fee up front |
+| `role_mismatch` | context | the subject and the body name roles of different seniority, for example a fractional CTO subject over a senior developer body |
+| `missing_compensation`, `missing_scope` | context | an offer of work names no pay, rate or budget, or says little about the work |
+| `time_zone_conflict` | context | the sender's working day (09:00 to 17:00 at their offset) shares less than an hour with the operator's working hours |
+| `young_domain` | context | the domain is under 30 days old but its mail passes SPF or DMARC |
+| `auth_failed` | context | DMARC failed, or SPF failed without a DKIM pass |
+| `seller`, `agency` | deflect | the message reads like a sales pitch, or the sender recruits for a client |
+
+The domain age comes from the `domain_lookup.rdap` adapter. It sends only the domain name to the public RDAP service, keeps answers for a day and failures for five minutes, and is never asked about free-mail or verified senders. **A failed lookup holds the message for the operator with a note. It never quarantines.** Tests use a fake lookup and never reach the network.
+
+Rules run first. After them, at most one classification call goes through the receptionist's model adapter. It has its own fixed rules, gets the subject and the body as party data, and must answer three closed enums: the subject's role, the body's role and the kind of sender (direct hirer, agency, seller, personal or other). Its answer is data too. It only fills in what the rules could not tell and can only add `role_mismatch`, `agency` or `seller`. It never removes a signal, never raises a scam signal and never picks a route. A failed call or an answer outside the enums is ignored. The call is not made for a message that is already quarantined.
+
+### The four routes
+
+The router in code (`triage/route.ts`) picks one route, in this order:
+
+1. Any scam signal, unless the operator released the thread: `quarantine_scam`.
+2. A seller or an agency: `rolodex_or_deflect`. Sellers stay with the pitch controller (`sellers.*` above).
+3. Any context signal, a held lookup, or a sender who is not verified: `request_context_first`.
+4. Otherwise `escalate_or_book`.
+
+A mail sender is verified only when DMARC passes for the From domain and the address matches a stored contact identity (G12). An unverified sender never reaches `escalate_or_book`. A verified contact on free mail with a company signature is not taken for an impersonator, but a harvesting ask is quarantined even from a known contact. That case is flagged on the event so it reaches the operator at once (D88).
+
+### The quarantine
+
+A message routed to `quarantine_scam` is stored in the receptionist's own file with its signals, notes, sender, subject and the first 2,000 characters of its body. A held reply for that thread is dropped. No reply can be held or sent for a thread while it is quarantined, and nothing is booked for it. Each triage publishes `triage.routed`. A quarantine also publishes `triage.quarantined`. Both events carry ids, enums and flags only, never the sender's text.
+
+```sh
+cardea quarantine list studio
+cardea quarantine show studio <id>
+cardea quarantine release studio <id>
+```
+
+The API and MCP operations are `quarantine.list`, `quarantine.show` and `quarantine.release`. List and show return the sender, subject and excerpt only as marked untrusted data. Release is protected (D41): an API or MCP call only creates a pending approval, and a person must approve it at the terminal. A released thread is triaged again without the quarantine, and an unverified sender still cannot be escalated or booked.
+
+The operator can also quarantine a thread by hand. It needs a confirmation, not an approval, because it only narrows what Cardea does: nothing more is drafted, sent or booked for the thread, and its waiting draft is dropped. Releasing it again is still approved at the terminal.
+
+```sh
+cardea quarantine add studio <thread> [--connection channel.gmail:<account>]
+```
+
+### The Inbox
+
+Each triage is also kept as its thread's latest, in every autonomy mode: the connection, the route, the signals and notes, whether the sender is verified, the sender, the subject and the first 280 characters of the message. The Inbox page of the operator UI shows one card per thread, in three sections: **To handle** (new threads and drafts waiting for you), **Sent** and **Quarantine**. A card shows the account, who answers the thread, the route and each signal in words, the sender and the message as marked outside text, and the newest draft. It reads the list again when the event stream reports triage, an owner change or a channel note, so new mail shows up while the page is open. It works on a phone width.
+
+On a card you can:
+
+- **Approve and send** a waiting draft, after editing it if you like (`replies.approve`, `replies.edit`). The card moves to Sent. A Gmail draft is sent from Cardea only while its connection is in `approve_before_send` or `auto_screen` and nothing holds it at observe-only ([Autonomy modes](channels.md#autonomy-modes)); the draft goes as Gmail holds it, so edit it in Gmail. Otherwise the card says to send it from Gmail and Approve is greyed out.
+- **Take over** the thread, or **Hand back to Cardea** (`threads.owner.set`). This is protected: the card shows the `cardea approve <id>` command to run at a terminal, and nothing changes until then.
+- **Quarantine** the thread (`quarantine.add`, with its confirmation). The card moves to Quarantine.
+- **Release** a quarantined thread (`quarantine.release`). This is protected in the same way.
+
+```sh
+cardea inbound list studio [--lane open|waiting|sent|quarantined]
+```
+
+The API and MCP operation is `inbound.list`. It returns the thread id, sender, subject, preview and draft only as marked untrusted data. Proposed times and the pre-call cheatsheet are not on the cards yet; they come with booking on mail and the context-first asks.
+
+### On a live mail connection
+
+The Gmail listener runs triage on each inbound message before the receptionist drafts anything (PANT-2985). See [channels.md](channels.md#inbound-triage-on-gmail) for what each route does there. The host enforces the booking rule in code: a session gets a booking only when its message was routed `escalate_or_book`. A seller under `rolodex_or_deflect` is offered no booking, and its draft is held for you like any other. The seller limits of `sellers.*` reach Gmail drafts with PANT-2800, which applies them on every channel.
+
+`domain_lookup` stays a fixed adapter, not a capability in the setup wizard. RDAP is public, needs no account, key or setting, and only the domain name leaves the machine, so there is nothing to choose or enter. A different lookup can be added behind the same `DomainLookup` contract later without changing triage.
 
 ## What the receptionist remembers
 

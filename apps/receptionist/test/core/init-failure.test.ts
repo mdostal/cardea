@@ -2,6 +2,7 @@
 // leftover work directory is removed, a failed registry insert is rolled back, and a slug directory
 // with no registry row is adopted only when it provably belongs to this instance. Every test uses
 // a fresh home under TMPDIR, never the default data directory.
+
 import { createHash } from 'node:crypto';
 import {
   chmodSync,
@@ -33,6 +34,7 @@ import { containedReceptionistDir, parseSlug, type Slug } from '../../src/store/
 import { openStore } from '../../src/store/sqlite.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { cardea } from '../cli/helpers.js';
+import { testHomeRoot } from '../support/test-home.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const WORK_DIR = /^\.tmp-[a-z0-9-]+-[0-9a-f]{16}$/;
@@ -59,7 +61,7 @@ const PERSONAL = { slug: slug('personal'), brand: 'Example Personal', blurb: 'Pe
 
 /** A home that does not exist yet, inside the per-test scratch directory. */
 function cleanHome(name = 'instance'): HomePath {
-  return join(process.env.CARDEA_HOME ?? '', name) as HomePath;
+  return join(testHomeRoot(), name) as HomePath;
 }
 
 /**
@@ -418,7 +420,7 @@ describe('adoption (B2.16)', () => {
 
     // The rest of the matrix starts from a directory this instance did build, and breaks one thing at a time.
     await expect(createReceptionist(home, PERSONAL, crashAt('after-rename'))).rejects.toThrow('injected crash');
-    const outside = join(process.env.CARDEA_HOME ?? '', 'outside');
+    const outside = join(testHomeRoot(), 'outside');
     mkdirSync(outside);
     writeFileSync(join(outside, 'kept.txt'), 'kept');
     const cases: { name: string; why: string; plant: () => void; undo: () => void }[] = [
@@ -484,7 +486,7 @@ describe('adoption (B2.16)', () => {
     expect(readFileSync(join(outside, 'kept.txt'), 'utf8')).toBe('kept');
 
     // The slug directory itself as a symlink never reaches the adoption checks: the contained join refuses it.
-    const real = join(process.env.CARDEA_HOME ?? '', 'moved-aside');
+    const real = join(testHomeRoot(), 'moved-aside');
     cpSync(planted, real, { recursive: true });
     rmSync(planted, { recursive: true });
     symlinkSync(real, planted);
@@ -669,7 +671,7 @@ describe('leftover work directories', () => {
   it('a symlink where a work directory would be is refused, naming the path and the fix', async () => {
     const home = cleanHome();
     expect((await init(home)).exitCode).toBe(0);
-    const outside = join(process.env.CARDEA_HOME ?? '', 'outside');
+    const outside = join(testHomeRoot(), 'outside');
     mkdirSync(outside);
     writeFileSync(join(outside, 'kept.txt'), 'kept');
     const link = dirOf(home, '.tmp-personal-0123456789abcdef');

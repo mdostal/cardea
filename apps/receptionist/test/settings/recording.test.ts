@@ -161,7 +161,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
     // and the join policy, the joiner list and who is expected in a meeting (meetings plan 4.7) read the `meetings` block only;
     // so do the phone wiring, for dialling into a meeting, the hosted bot's wiring, and the start hook, which asks
     // whether a receptionist needs the public address for that bot or for other agents. Booking reads the
-    // `booking` block. The check of the agent
+    // `booking` block, and so does a meeting chat import (its time zone) beside `meetings.keep_days`. The check of the agent
     // channel reads the `channels` block.
     const importers = outside
       .filter((file) =>
@@ -187,6 +187,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'init.ts'),
       join('core', 'main.ts'),
       join('core', 'meetings-access.ts'),
+      join('core', 'meetings-chat.ts'),
       join('core', 'meetings-live.ts'),
       join('core', 'meetings-watch.ts'),
       join('core', 'meetings.ts'),
@@ -199,6 +200,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('meetings', 'people.ts'),
       join('meetings', 'policy.ts'),
       join('meetings', 'rules.ts'),
+      // The Inbox list reads the `channels` block and the response switches: where approving a draft sends it (PANT-2940).
+      join('operations', 'ops', 'inbound.ts'),
       join('operations', 'ops', 'settings.ts'),
       join('phone', 'meeting-dial.ts'),
       join('phone', 'start-hook.ts'),

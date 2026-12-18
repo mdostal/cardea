@@ -238,9 +238,23 @@ export function installScreen(readme) {
 
 const quoted = (value) => (typeof value === 'boolean' ? String(value) : `"${value}"`);
 
+/** A choice field's options as the front ends show them (PANT-2740): its own, else each choice as it is. */
+function choiceOptionsOf(field) {
+  const choices = field.choices ?? [];
+  if (field.options !== undefined && field.options.length === choices.length) return field.options;
+  return choices.map((value) => ({ value, label: value }));
+}
+
+/** What an option is for and what it costs, on one line. */
+const detailOf = (option) => [option.about, option.note].filter(Boolean).join(' ');
+
+/** True when some option reads differently from its id: the front ends then keep the ids behind a toggle. */
+const hasTechnicalNames = (options) =>
+  options.some((option) => option.label.toLowerCase() !== option.value.toLowerCase());
+
 function optionsOf(field) {
   if (field.kind === 'boolean') return [field.labels?.yes ?? 'Yes', field.labels?.no ?? 'No'];
-  return field.choices ?? [];
+  return choiceOptionsOf(field).map((option) => option.label);
 }
 
 /** One step of the browser wizard as the operator UI draws it (StepForm, Field, SecretHandOff). */
@@ -250,30 +264,37 @@ export function browserScreen(out, values, refused = []) {
   const help = step.stack ? step.help?.split('\n')[0] : step.help;
   if (help) lines.push(help);
   if (step.stack) {
+    // As StackList draws it: each adapter by its label, the ids behind a closed toggle (PANT-2740).
     for (const row of step.stack) {
-      const value = row.state === 'skipped' ? 'not set' : (row.adapter ?? 'none');
-      lines.push(
-        `  ${row.group} · ${row.label}: ${value} (${row.state === 'recommended' ? 'recommended' : row.state}${row.note ? `; ${row.note}` : ''})`,
-      );
+      const value = row.adapterLabel ?? (row.state === 'skipped' ? 'not set' : (row.adapter ?? 'none'));
+      const state =
+        row.state === 'chosen' && row.recommendedLabel ? `chosen; recommended: ${row.recommendedLabel}` : row.state;
+      lines.push(`  ${row.group} · ${row.label}: ${value} (${state}${row.note ? `; ${row.note}` : ''})`);
     }
+    lines.push('  A closed toggle below the list: "Technical names".');
   }
   const questions = shownFields(step);
   questions.forEach((field, i) => {
     lines.push('', `Question ${i + 1}: ${field.label}${field.required ? '' : ' (optional)'}`);
     if (field.help) lines.push(`  ${field.help}`);
-    if (field.kind === 'boolean' || field.kind === 'choice') {
+    if (field.kind === 'boolean') {
       const options = optionsOf(field);
-      const now =
-        field.kind === 'boolean'
-          ? values[field.name] === undefined
-            ? undefined
-            : values[field.name]
-              ? options[0]
-              : options[1]
-          : values[field.name];
+      const now = values[field.name] === undefined ? undefined : values[field.name] ? options[0] : options[1];
       lines.push(
         `  Options: ${options.map((o) => `"${o}"`).join(' | ')}${now === undefined ? '' : `; selected: "${now}"`}`,
       );
+    } else if (field.kind === 'choice') {
+      // As Field draws a choice: each option by its label, with what it is for and its cost below it,
+      // and the raw ids behind a closed "Technical names" toggle (PANT-2740).
+      const options = choiceOptionsOf(field);
+      lines.push('  Options:');
+      for (const option of options) {
+        const more = detailOf(option);
+        lines.push(`    "${option.label}"${more === '' ? '' : ` (${more})`}`);
+      }
+      const now = options.find((option) => option.value === values[field.name]);
+      if (now !== undefined) lines.push(`  Selected: "${now.label}"`);
+      if (hasTechnicalNames(options)) lines.push('  A closed toggle below the options: "Technical names".');
     } else {
       const now = values[field.name];
       // A box that follows another (the short name, PANT-2741) fills in as that one is typed, as in the UI.
@@ -322,21 +343,27 @@ export function terminalScreen(header, field, said, refused) {
     const start = typeof initial === 'boolean' ? initial : true;
     const yes = field.labels?.yes ?? 'yes';
     const no = field.labels?.no ?? 'no';
-    prompt = `${field.label} (${field.name}) [${start ? yes : no}]: \n(Type "${yes}" or "${no}", or press Enter for the one in brackets.)`;
+    prompt = `${field.label} [${start ? yes : no}]: \n(Type "${yes}" or "${no}", or press Enter for the one in brackets.)`;
   } else if (field.kind === 'secret') {
-    prompt = `${field.label} (${field.name}): \n(A protected value: typing is hidden. Say whether you have it to type now.)`;
+    prompt = `${field.label}: \n(A protected value: typing is hidden. Say whether you have it to type now.)`;
+  } else if (field.kind === 'choice') {
+    // As the line prompter asks a choice (cli/prompt.ts): numbered options by label; "?" lists the ids.
+    const options = choiceOptionsOf(field);
+    const start = Math.max(
+      0,
+      options.findIndex((option) => option.value === initial),
+    );
+    const list = options.map((option, index) => {
+      const more = detailOf(option);
+      return `  ${index + 1}. ${option.label}${more === '' ? '' : `: ${more}`}`;
+    });
+    const ask = hasTechnicalNames(options) ? 'Type a number, or ? for the technical names' : 'Type a number';
+    prompt = [field.label, ...list, `${ask} [${start + 1}]: `, '(Type an answer, or an empty line for Enter.)'].join(
+      '\n',
+    );
   } else {
-    const choices = field.choices ?? [];
-    const pre =
-      field.kind === 'choice'
-        ? typeof initial === 'string' && choices.includes(initial)
-          ? initial
-          : (choices[0] ?? '')
-        : typeof initial === 'string'
-          ? initial
-          : '';
-    const hint = field.kind === 'choice' ? ` (${choices.join(', ')})` : '';
-    prompt = `${field.label} (${field.name})${hint}${pre === '' ? '' : ` [${pre}]`}: \n(Type an answer, or an empty line for Enter.)`;
+    const pre = typeof initial === 'string' ? initial : '';
+    prompt = `${field.label}${pre === '' ? '' : ` [${pre}]`}: \n(Type an answer, or an empty line for Enter.)`;
   }
   return [
     'A terminal running the setup wizard (cardea setup). What it printed since your last answer:',
@@ -373,9 +400,19 @@ function toBoolean(field, value) {
   return undefined;
 }
 
-function toChoice(field, value) {
-  const text = String(value).trim();
-  return (field.choices ?? []).find((choice) => choice.toLowerCase() === text.toLowerCase());
+/**
+ * The choice a persona named: its id, its label (with or without "(recommended)"), or at the terminal
+ * its number in the list, as the line prompter takes it.
+ */
+function toChoice(field, value, numbered = false) {
+  const text = String(value).trim().replace(/^"|"$/g, '').toLowerCase();
+  const options = choiceOptionsOf(field);
+  if (numbered && /^\d+$/.test(text)) return options[Number(text) - 1]?.value;
+  const bare = (label) => label.replace(/\s*\(recommended\)$/i, '').toLowerCase();
+  return options.find(
+    (option) =>
+      option.value.toLowerCase() === text || option.label.toLowerCase() === text || bare(option.label) === text,
+  )?.value;
 }
 
 /** The answer a field starts from in the browser: the earlier one, the default, else the suggestion. */
@@ -524,6 +561,11 @@ async function terminalRun({ persona, deps, run }) {
         header = undefined;
         current.notes.push(...cleanNotes(value.notes, current.step));
         const typed = String(value.typed).trim();
+        // "?" at a choice lists the technical names and asks again, as the line prompter does.
+        if (field.kind === 'choice' && typed === '?' && tries < TRIES) {
+          refused = choiceOptionsOf(field).map((option, index) => `  ${index + 1}. ${option.value}`);
+          continue;
+        }
         const initial = field.default ?? field.suggested;
         let answer;
         if (field.kind === 'boolean') {
@@ -535,11 +577,12 @@ async function terminalRun({ persona, deps, run }) {
               ? typeof initial === 'string' && choices.includes(initial)
                 ? initial
                 : choices[0]
-              : toChoice(field, typed);
+              : toChoice(field, typed, true);
         } else {
           answer = typed === '' ? (typeof initial === 'string' ? initial : '') : cleanText(typed, 300);
         }
-        const problem = answer === undefined ? `${field.name} must be one of the answers shown.` : validate(answer);
+        const problem =
+          answer === undefined ? `Choose one of the numbers 1 to ${choiceOptionsOf(field).length}.` : validate(answer);
         if (problem === undefined) {
           answered[field.name] = answer;
           current.given.push(cleanText(`${field.label}: ${trailValue(answer)}`, 200));

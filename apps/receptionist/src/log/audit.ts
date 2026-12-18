@@ -135,7 +135,7 @@ export const PUBLIC_ENTRY_DROP_REASONS = ['not_valid', 'not_projected'] as const
  * kept in the `reason` column, like a takeover's.
  */
 export const MEETING_ACTION = 'meeting_action';
-export const MEETING_ACTIONS = ['approve', 'decline', 'join', 'leave'] as const;
+export const MEETING_ACTIONS = ['approve', 'decline', 'join', 'leave', 'chat_import'] as const;
 export type MeetingAction = (typeof MEETING_ACTIONS)[number];
 
 /**
@@ -285,8 +285,21 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^retention\.[a-z_]+$/, z.string().regex(/^(not_chosen|[1-9][0-9]{0,3})$/)],
   [/^safety\.(rules_version|operator_segments)$/, rulesHash],
   // A connected text channel (channels plan 4.2): its adapter id added or removed, never its settings.
-  [/^channels$/, z.union([adapterId, z.literal(NO_ADAPTER)])],
+  // Another account of the same adapter is `<adapter>:<account>` (PANT-2937): a label, never an address.
+  [
+    /^channels$/,
+    z.union([
+      adapterId,
+      z
+        .string()
+        .regex(/^channel\.[a-z0-9][a-z0-9_-]*:[a-z][a-z0-9]*(_[a-z0-9]+)*$/)
+        .max(64),
+      z.literal(NO_ADAPTER),
+    ]),
+  ],
   [/^channels\.audience$/, z.enum(['operator_only', 'guests'])],
+  // What a connection may do on its own (PANT-2940): one of the modes, never the connection's address.
+  [/^channels\.autonomy$/, z.enum(['observe_only', 'draft_only', 'approve_before_send', 'auto_screen'])],
   [/^notices\.include_summary$/, z.enum(BOOLEAN_VALUES)],
   [/^replies\.hold(\.channel\.[a-z0-9][a-z0-9_-]*)?$/, z.enum(BOOLEAN_VALUES)],
   [/^replies\.expire_days$/, z.string().regex(/^[1-9][0-9]{0,2}$/)],

@@ -108,6 +108,32 @@ export {
 } from './memory/contract.js';
 export { type MemoryPart, memoryPart, type ToolPart, toolPart } from './parts.js';
 export {
+  isRealtimeFunction,
+  REALTIME_ARGUMENTS,
+  REALTIME_FUNCTION_NAMES,
+  REALTIME_FUNCTIONS,
+  type RealtimeFunctionDeclaration,
+  type RealtimeFunctionName,
+} from './realtime/functions.js';
+export {
+  createRealtimeGovernor,
+  LOOK_UP_QUERY_MAX_CHARS,
+  REALTIME_CALLS_PER_TURN,
+  realtimeCostUnits,
+} from './realtime/governor.js';
+export type {
+  RealtimeCostMapping,
+  RealtimeFunctionCall,
+  RealtimeFunctionResult,
+  RealtimeGovernor,
+  RealtimeGovernorConfig,
+  RealtimeInput,
+  RealtimeLogEntry,
+  RealtimeResultCode,
+  RealtimeUsage,
+  RealtimeVerdict,
+} from './realtime/types.js';
+export {
   MAX_ROUTE_TEMPLATES,
   ROUTE_SUFFIX_GRAMMAR,
   type RouteTemplateShape,
@@ -119,9 +145,11 @@ export {
   createOutputGuard,
   createOutputMatcher,
   type GuardFinding,
+  type GuardMatcher,
   numbersInText,
   type OutputGuardOptions,
   type OutputMatcher,
+  type StreamingMatcher,
 } from './safety/guard.js';
 export { claimsHuman } from './safety/human-claim.js';
 export { createDeterministicMonitor, type DeterministicMonitorOptions, MONITOR_VERSION } from './safety/monitor.js';

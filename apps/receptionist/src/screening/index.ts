@@ -1,6 +1,16 @@
 // The receptionist's screening behaviour (s1-screening-policy).
 export { type AnswerKind, answerKind, answersQuestion } from './answer-shape.js';
 export {
+  ASK_LIMIT,
+  type AskedTracker,
+  asksFor,
+  createAskedTracker,
+  isAsking,
+  type KnownLine,
+  knownFromCard,
+  PASS_ON_LINE,
+} from './asked.js';
+export {
   DEFAULT_PERSONA_TONE,
   DEFAULT_QUESTIONS,
   type ForwardTarget,
@@ -48,4 +58,5 @@ export {
   SELLERS_RULES_SUFFIX,
 } from './rules-text.js';
 export { type ConfigSource, fileConfigSource } from './source.js';
+export { speechHold } from './speech-hold.js';
 export { isStated } from './stated.js';

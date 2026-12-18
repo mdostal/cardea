@@ -6,6 +6,17 @@
 // changes either of them (B5.24, B5.27); see the settings service and src/settings/safety.ts.
 import { isSupportedCountry } from 'libphonenumber-js';
 import { z } from 'zod';
+import { AUTONOMY_MODES } from '../channels/autonomy.js';
+import { accountLabel, connectionKey } from '../channels/connection.js';
+
+export {
+  ACCOUNT_LABEL,
+  ACCOUNT_LABEL_MAX,
+  accountLabel,
+  connectionKey,
+  parseConnectionKey,
+} from '../channels/connection.js';
+
 import { ACCOUNTS_BLOCK, AccountRulesSchema } from '../answers/account-rules.js';
 import { ANSWERS_BLOCK, AnswerRulesSchema } from '../answers/rules.js';
 import {
@@ -171,8 +182,15 @@ export const CHANNELS_MAX = 8;
  */
 const channelEntry = z.strictObject({
   id: adapterId.refine((id) => id.startsWith('channel.'), 'a connected channel is a channel adapter'),
+  /** Absent for the adapter's first (default) account; existing installs keep theirs with no change. */
+  account: accountLabel.optional(),
   settings: z.record(z.string(), z.unknown()),
   audience: z.enum(AUDIENCES, { error: () => 'audience must be operator_only or guests' }),
+  /**
+   * What the connection may do on its own (PANT-2940, D88). Absent: it drafts only once it serves
+   * guests, as before modes existed. Set by `settings set <slug> autonomy.<connection> <mode>`.
+   */
+  autonomy: z.enum(AUTONOMY_MODES).optional(),
   replies_hold: z.boolean().optional(),
 });
 
@@ -207,14 +225,15 @@ const channels = z
   .superRefine((entries, ctx) => {
     const seen = new Set<string>();
     entries.forEach((entry, i) => {
-      if (seen.has(entry.id)) {
+      const key = connectionKey(entry);
+      if (seen.has(key)) {
         ctx.addIssue({
           code: 'custom',
           path: [i, 'id'],
-          message: `${entry.id} is connected twice; one connection per adapter`,
+          message: `${key} is connected twice; one connection per adapter and account`,
         });
       }
-      seen.add(entry.id);
+      seen.add(key);
     });
   });
 

@@ -5,22 +5,32 @@
 import type { ScreeningConfig } from '../contracts/index.js';
 import { sanitiseFacts } from './gate.js';
 
-function answeredIn(config: ScreeningConfig, facts: Readonly<Record<string, unknown>>): (id: string) => boolean {
+/** `known` are ids answered by what the receptionist held about the caller at the start (PANT-3001). */
+function answeredIn(
+  config: ScreeningConfig,
+  facts: Readonly<Record<string, unknown>>,
+  known: ReadonlySet<string> = new Set(),
+): (id: string) => boolean {
   const answered = sanitiseFacts(config, facts);
-  return (id) => (answered[id] ?? '').trim() !== '';
+  return (id) => known.has(id) || (answered[id] ?? '').trim() !== '';
 }
 
 /** What code asks when the model proposes a forward too early: the operator's own question, word for word. */
 export function nextRequiredQuestion(
   config: ScreeningConfig,
   facts: Readonly<Record<string, unknown>>,
+  known?: ReadonlySet<string>,
 ): string | undefined {
-  const has = answeredIn(config, facts);
+  const has = answeredIn(config, facts, known);
   return config.questions.find((q) => q.required && !has(q.id))?.ask;
 }
 
-export function progressNotice(config: ScreeningConfig, facts: Readonly<Record<string, unknown>>): string {
-  const has = answeredIn(config, facts);
+export function progressNotice(
+  config: ScreeningConfig,
+  facts: Readonly<Record<string, unknown>>,
+  known?: ReadonlySet<string>,
+): string {
+  const has = answeredIn(config, facts, known);
   const done = config.questions.filter((q) => has(q.id)).map((q) => q.id);
   const left = config.questions.filter((q) => !has(q.id)).map((q) => q.id);
   const answeredLine = `Screening questions already answered, do not ask them again: ${done.join(', ') || '(none)'}.`;

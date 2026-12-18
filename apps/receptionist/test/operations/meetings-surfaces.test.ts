@@ -1,5 +1,5 @@
-// J3.38: the ten meetings operations are on the CLI and the operator API, each in its class of
-// meetings plan 4.10. Approving, joining and opening are not MCP tools, each for a written reason.
+// J3.38: the meetings operations are on the CLI and the operator API, each in its class of meetings
+// plan 4.10, with the chat operations of PANT-2758. Approving, joining and opening are not MCP tools, each for a written reason.
 import { describe, expect, it } from 'vitest';
 import { EXCLUSIONS } from '../../src/control/exclusions.js';
 import { createMcpServer } from '../../src/control/mcp/server.js';
@@ -12,6 +12,12 @@ import { makeHome } from '../store/fixtures.js';
 const ONE = { slug: 'studio', id: 'meeting-1' };
 const JOINER = { slug: 'studio', adapter: 'channel.test-meet' };
 const JOIN = { slug: 'studio', way_in: 'https://example.zoom.us/j/00000000000' };
+/** A chat whose words must never be in a confirmation. */
+const CHAT = {
+  slug: 'studio',
+  chat: { name: 'chat.txt', text: 'Ada Example\n10:00 AM\n00000000000' },
+  meeting: 'meeting-1',
+};
 /** Plan 4.10: the class, the scope, whether it is an MCP tool, and an input. */
 const PLAN = [
   ['meetings.list', 'read', 'read', true, { slug: 'studio' }],
@@ -23,6 +29,8 @@ const PLAN = [
   ['meetings.open', 'read', 'read_sensitive', false, ONE],
   ['meetings.joiners.add', 'approval_required', 'admin', true, JOINER],
   ['meetings.joiners.remove', 'confirmed', 'admin', true, JOINER],
+  ['meetings.chat.import', 'confirmed', 'write', true, CHAT],
+  ['meetings.chat.list', 'read', 'read', true, ONE],
   ['meetings.sync', 'plain', 'write', true, { slug: 'studio' }],
 ] as const;
 
@@ -57,7 +65,7 @@ describe('meetings operations (J3.38)', () => {
       server.operations.map((op) => op.name).filter((name) => name.startsWith('meetings.'));
     try {
       expect(names(full)).toEqual(PLAN.filter(([, , , onMcp]) => onMcp).map(([name]) => name));
-      expect(names(reading)).toEqual(['meetings.list', 'meetings.show']);
+      expect(names(reading)).toEqual(['meetings.list', 'meetings.show', 'meetings.chat.list']);
     } finally {
       await full.close();
       await reading.close();

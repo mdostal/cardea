@@ -11,6 +11,12 @@ export const MCP_MAX_ENTITIES_PER_CALL = 500;
 
 /** Default per-call timeout in milliseconds. */
 export const MCP_DEFAULT_TIMEOUT_MS = 5_000;
+/**
+ * How long a stdio memory server may take to start and answer the handshake when no timeout is
+ * configured. Starting a process is not a call: on a busy machine Node alone can take longer than a
+ * call's limit to load (PANT-2998).
+ */
+export const MCP_DEFAULT_START_TIMEOUT_MS = 30_000;
 
 export interface McpToolInfo {
   readonly name: string;
@@ -55,6 +61,8 @@ export interface McpStdioOptions {
   readonly env?: Readonly<Record<string, string>>;
   readonly cwd?: string;
   readonly timeoutMs?: number;
+  /** Limit for starting the server and the handshake; `timeoutMs` when not given. */
+  readonly startTimeoutMs?: number;
 }
 
 /**
@@ -273,7 +281,7 @@ export async function connectMcpStdio(opts: McpStdioOptions): Promise<McpClientH
   const transport = new StrictStdioTransport(opts);
   const client = new Client({ name: 'cardea-memory-mcp', version: '0.1.0' });
   try {
-    await withTimeout(client.connect(transport), timeoutMs);
+    await withTimeout(client.connect(transport), opts.startTimeoutMs ?? timeoutMs);
   } catch (err) {
     await transport.close().catch(() => {});
     throw err;

@@ -10,6 +10,7 @@ import {
   characterValidateOperation,
 } from '../../operations/ops/character.js';
 import { characterGalleryOperation, characterPlaceOperation } from '../../operations/ops/character-images.js';
+import { characterSampleOperation, characterVoicesOperation } from '../../operations/ops/character-voice.js';
 
 const slug = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
 const folderArg = { name: 'folder', field: 'folder', description: 'path to the character folder' } as const;
@@ -45,4 +46,31 @@ export function registerCommands(program: Command): void {
     ],
   });
   registerOperationCommand(character, characterRemoveOperation, { name: 'remove', arguments: [slug] });
+  const provider = {
+    flags: '--provider <name>',
+    field: 'provider',
+    description: "speech provider: google or openai (default: the character's, else google)",
+  };
+  registerOperationCommand(character, characterVoicesOperation, {
+    name: 'voices',
+    arguments: [slug],
+    options: [provider],
+  });
+  registerOperationCommand(character, characterSampleOperation, {
+    name: 'sample',
+    arguments: [slug, { name: 'voice', field: 'voice', description: 'the voice to hear, e.g. Puck' }],
+    options: [
+      provider,
+      {
+        flags: '--model <name>',
+        field: 'model',
+        description: "speech model (default: the character's or the provider's)",
+      },
+      {
+        flags: '--text <line>',
+        field: 'text',
+        description: "what to say, at most 300 characters (default: the receptionist's opening line)",
+      },
+    ],
+  });
 }

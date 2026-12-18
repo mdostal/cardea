@@ -15,7 +15,7 @@ export const SKIP_LINE = 'skipped: no browser installed';
 async function launch(): Promise<Browser | null> {
   try {
     const executablePath = process.env.CARDEA_UI_E2E_CHROMIUM || undefined;
-    return await chromium.launch({ headless: true, executablePath });
+    return await chromium.launch({ headless: true, args: ['--disable-gpu'], executablePath });
   } catch (error) {
     if (error instanceof Error && /Executable doesn't exist|playwright[\w-]* install/i.test(error.message)) return null;
     throw error;
@@ -80,9 +80,17 @@ async function decideAboutAMeeting(page: Page, problems: string[]) {
   await held.getByText('<b>Quarterly review</b> of the delivery plan').waitFor();
   for (const width of [360, 400]) {
     await page.setViewportSize({ width, height: 720 });
-    const wide = await page.evaluate(() => {
-      const nav = document.querySelector('.nav');
-      return document.documentElement.scrollWidth > window.innerWidth || (nav?.scrollWidth ?? 0) > window.innerWidth;
+    // The menu scrolls horizontally inside the viewport. Its last link must be reachable
+    // without scrolling the document itself.
+    const last = page.getByRole('navigation', { name: 'Main' }).getByRole('link').last();
+    await last.scrollIntoViewIfNeeded();
+    const wide = await last.evaluate((link) => {
+      const bounds = link.getBoundingClientRect();
+      return (
+        document.documentElement.scrollWidth > window.innerWidth ||
+        Math.round(bounds.left) < 0 ||
+        Math.round(bounds.right) > window.innerWidth
+      );
     });
     if (wide) problems.push(`the Meetings screen or the navigation is wider than ${width} px`);
   }
@@ -97,6 +105,7 @@ async function main() {
   const browser = await launch();
   if (!browser) {
     console.log(SKIP_LINE);
+    if (process.env.CARDEA_VERIFY_STEP) process.exitCode = 77;
     return;
   }
 
@@ -134,7 +143,21 @@ async function main() {
     const layout = await page.locator('.shell').getAttribute('data-layout');
     if (layout !== 'one-column') problems.push(`layout at 400 px is ${layout}`);
     const links = await page.getByRole('navigation', { name: 'Main' }).getByRole('link').allTextContents();
-    const expected = ['Live', 'Calls', 'Messages', 'Meetings', 'Talk', 'Settings', 'Approvals'];
+    const expected = [
+      'Live',
+      'Inbox',
+      'Calls',
+      'Contacts',
+      'Levels',
+      'Messages',
+      'Waiting replies',
+      'LinkedIn',
+      'Meetings',
+      'Talk',
+      'Character',
+      'Settings',
+      'Approvals',
+    ];
     if (links.join() !== expected.join()) problems.push(`navigation is ${links.join(', ')}`);
 
     // Signed in, the switcher lists the receptionists with the session's token.
