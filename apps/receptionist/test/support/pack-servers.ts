@@ -68,13 +68,13 @@ export async function fakeCarrierServer(
 export interface ChatRequest {
   model: string;
   messages: { role: string; content: unknown }[];
-  response_format?: { type: string };
+  response_format?: { type: string; json_schema?: { schema: { properties?: Record<string, unknown> } } };
   max_tokens?: number;
 }
 
 /**
- * An OpenAI-compatible model server: a request with a JSON-schema response format gets the next scripted
- * answer, serialised; a plain one (the adapter's warm-up) gets "ok" and takes nothing from the script.
+ * Only conversation turns count toward asked and consume scripted answers. Warm-ups and
+ * post-call summaries can arrive between turns, even after the next script is loaded.
  */
 export async function stubModelServer(): Promise<
   LoopbackServer & { asked: ChatRequest[]; warmed: number; script(answers: readonly unknown[]): void }
@@ -92,6 +92,8 @@ export async function stubModelServer(): Promise<
     if (body.response_format === undefined) {
       warmed += 1;
       content = 'ok';
+    } else if (body.response_format.json_schema?.schema.properties?.summary !== undefined) {
+      content = JSON.stringify({ summary: 'The caller spoke with the receptionist.' });
     } else {
       asked.push(body);
       if (queue.length === 0) return sendJson(res, 503, { error: { message: 'the script has no more answers' } });
