@@ -156,6 +156,7 @@ export type ApplyResult =
       recovered?: readonly InitItem[];
       /** What is left to do about the phone path, when this run created a receptionist that answers a number. */
       phone?: PhoneIntent;
+      characterWarning?: string;
     }
   | { ok: false; reason: string };
 
@@ -535,6 +536,7 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
     const before = new Map<PlannedSecret, string | undefined>();
     for (const secret of planned.secrets) before.set(secret, await backend.read(secret.key));
 
+    let characterWarning: string | undefined;
     stage = 'creating the receptionist';
     const receptionist: ReceptionistInput = {
       ...planned.receptionist,
@@ -586,6 +588,7 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
           [FLAYR_PICK]: input.answers[adapterFieldKey(FLAYR, FLAYR_PICK)],
         });
         try {
+          characterWarning = prepared.warning;
           const result = importCharacterFromFolder(home, slug, prepared.folder, {
             adapter: FLAYR,
             source: prepared.source,
@@ -619,7 +622,14 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
       osUser: (ctx.osUser ?? osUserName)(),
     });
 
-    return { ok: true, slug, created, existed, ...(planned.phone === undefined ? {} : { phone: planned.phone }) };
+    return {
+      ok: true,
+      slug,
+      created,
+      existed,
+      ...(characterWarning ? { characterWarning } : {}),
+      ...(planned.phone === undefined ? {} : { phone: planned.phone }),
+    };
   } catch (error) {
     // A kill is not a failure to clean up after: the process is gone. The next run removes what is left.
     if (error instanceof ProcessKilled) throw error;
