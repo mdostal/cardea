@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { ImapFlow, SearchObject } from 'imapflow';
 import PostalMime from 'postal-mime';
@@ -100,14 +100,15 @@ export function imapApi(s:ImapConfig, connect:()=>ImapFlow):MailApi {
       if(sent.some(row=>header(row.payload,'in-reply-to')===id)) return [...sent,...drafts];
       return [...sent,...drafts,m];
     },
-    async exists(parent){
+    async exists(ref){
+      const parent=ref.slice(37);
       await select(s.drafts);
       return (await search({deleted:false,header:{'in-reply-to':parent}})).length>0;
     },
     async create(mail,address,text){
       const raw=Buffer.from(draft(mail,address,text).message.raw,'base64url');
       if(!await client.append(s.drafts,raw,['\\Draft'])) throw new Error('Draft append failed');
-      return mail.parent;
+      return randomUUID()+'_'+mail.parent;
     },
     async wait(signal){
       const box=await select(s.label);
