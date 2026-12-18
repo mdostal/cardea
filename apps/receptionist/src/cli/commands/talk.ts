@@ -54,7 +54,12 @@ export function registerCommands(program: Command): void {
           try {
             await runTalkVoice(
               { slug, config: flags.config, home: flags.home },
-              { env: runtime.env, write: (line) => runtime.stdout(`${line}\n`), signal: stop.signal },
+              {
+                env: runtime.env,
+                write: (line) => runtime.stdout(`${line}\n`),
+                signal: stop.signal,
+                ...(runtime.openVoice ? { openStored: runtime.openVoice } : {}),
+              },
             );
           } finally {
             process.off('SIGINT', abort);

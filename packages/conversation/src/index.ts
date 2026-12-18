@@ -151,7 +151,8 @@ export {
   type OutputMatcher,
   type StreamingMatcher,
 } from './safety/guard.js';
-export { createDeterministicMonitor, type DeterministicMonitorOptions } from './safety/monitor.js';
+export { claimsHuman } from './safety/human-claim.js';
+export { createDeterministicMonitor, type DeterministicMonitorOptions, MONITOR_VERSION } from './safety/monitor.js';
 export { digitsOf, normaliseText, wordsOf } from './safety/normalise.js';
 export type { SafetyCheck, VerdictRecord, VerdictSink } from './safety/sink.js';
 export {

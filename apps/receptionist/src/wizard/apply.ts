@@ -103,6 +103,7 @@ import {
   BRAND_KEY,
   CALENDAR_CAPABILITY,
   keysLeftForLater,
+  LLM_CAPABILITY,
   MEMORY_CAPABILITY,
   NUMBERS_CAPABILITY,
   presetOf,
@@ -110,6 +111,7 @@ import {
   SLUG_KEY,
   TYPE_KEY,
   TYPE_PRESETS,
+  VOICE_RUNTIME_CAPABILITY,
 } from './steps/core.js';
 import {
   NUMBER_CHOICE_FIELD,
@@ -711,6 +713,8 @@ export function capabilityScope(
   );
   const invitations = capability === CALENDAR_CAPABILITY ? { invitations: { ...meetingsOf(document), canRecord } } : {};
   // The other adapters in use, so a choice that cannot run beside one of them is refused.
+  const llm = document.adapters[LLM_CAPABILITY];
+  const model = llm?.settings?.model;
   const inUse = Object.fromEntries(
     Object.entries(document.adapters).map(([name, choice]) => [name, choice === null ? null : choice.id]),
   );
@@ -722,6 +726,9 @@ export function capabilityScope(
         asks: [keep === undefined ? rest : { ...rest, default: keep }],
         ...invitations,
         current: inUse,
+        ...(capability === VOICE_RUNTIME_CAPABILITY && llm && typeof model === 'string'
+          ? { storedModel: { [`${llm.id}.model`]: model } }
+          : {}),
       },
       capability,
     },
