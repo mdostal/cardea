@@ -28,13 +28,13 @@ import {
   SELLERS_STANDING_OFFER_MAX,
 } from '../contracts/screening.js';
 import { grants } from '../knowledge/catalogue.js';
-import { personaBlock } from './persona.js';
 import {
   PRONUNCIATION_SPOKEN_MAX,
   PRONUNCIATION_TERM_MAX,
   PRONUNCIATIONS_MAX,
   type PronunciationMap,
 } from '../speech/pronunciation.js';
+import { personaBlock } from './persona.js';
 
 export {
   CHATTINESS,

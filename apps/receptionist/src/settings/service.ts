@@ -23,9 +23,9 @@ import { isAnswering } from '../answers/provider.js';
 import { ANSWERS_BLOCK, answerRulesOf, changedAnswerRules, widenedAnswers } from '../answers/rules.js';
 import { isChannel } from '../channels/kind.js';
 import { type InstalledCharacter, readInstalledCharacter } from '../character/store.js';
+import { OFFER_KINDS, type OfferKind } from '../contracts/screening.js';
 import { SECRETS_CAPABILITY } from '../core/adapters.js';
 import type { HomePath } from '../home/resolve.js';
-import { OFFER_KINDS, type OfferKind } from '../contracts/screening.js';
 import { catalogue, grants, levelId, preservesLevels } from '../knowledge/catalogue.js';
 import {
   ADAPTER_CHANGED,

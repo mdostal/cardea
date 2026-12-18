@@ -52,6 +52,7 @@ import {
 } from '../recording/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
 import { meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.js';
+import { personaOf } from '../settings/persona.js';
 import {
   bookingOf,
   chattinessSettingOf,
@@ -60,7 +61,6 @@ import {
   recallOf,
   type TypeId,
 } from '../settings/schema.js';
-import { personaOf } from '../settings/persona.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import { openReceptionistFile, type ReceptionistStore } from '../store/receptionist-store.js';

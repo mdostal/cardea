@@ -1,17 +1,6 @@
 // The receptionist's screening behaviour (s1-screening-policy).
 export { type AnswerKind, answerKind, answersQuestion } from './answer-shape.js';
 export {
-  asksWhatYouDo,
-  BRIDGE_MAX,
-  DEFAULT_OFFERS,
-  type DeskAbilities,
-  deskAbilities,
-  deskFor,
-  deskNotice,
-  OFFERS_SHOWN_MAX,
-  offersFor,
-} from './desk.js';
-export {
   DEFAULT_PERSONA_TONE,
   DEFAULT_QUESTIONS,
   type ForwardTarget,
@@ -23,6 +12,17 @@ export {
   ScreeningConfigSchema,
   type ScreeningSetup,
 } from './config.js';
+export {
+  asksWhatYouDo,
+  BRIDGE_MAX,
+  DEFAULT_OFFERS,
+  type DeskAbilities,
+  deskAbilities,
+  deskFor,
+  deskNotice,
+  OFFERS_SHOWN_MAX,
+  offersFor,
+} from './desk.js';
 export {
   createActionGate,
   FACT_VALUE_MAX,

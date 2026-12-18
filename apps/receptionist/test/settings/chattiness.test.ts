@@ -172,7 +172,9 @@ describe('PANT-2720 settings: chattiness', () => {
 
     expect((await h.run(['settings', 'set', 'studio', 'chattiness', 'chatty'], person)).code).toBe(0);
     const chatty = await rulesOfACall();
-    expect(chatty).toContain(`Rules version: ${RULES_VERSION}${CHATTINESS_RULES_SUFFIX.chatty}${FILLERS_RULES_SUFFIX}\n`);
+    expect(chatty).toContain(
+      `Rules version: ${RULES_VERSION}${CHATTINESS_RULES_SUFFIX.chatty}${FILLERS_RULES_SUFFIX}\n`,
+    );
     for (const line of mannerText('chatty', true)) expect(chatty).toContain(line);
     expect(chatty).not.toBe(normal);
   });

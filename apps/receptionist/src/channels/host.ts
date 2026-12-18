@@ -345,23 +345,21 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       // for the progress notice before it asks for the context.
       let progressFacts: Readonly<Record<string, unknown>> = {};
       const combinedContextHook = async (turn: Turn): Promise<readonly ContentPart[]> => {
-              const parts: ContentPart[] = [];
-              // The caller asks what it can do: the answer's shape and its one bridge question, by id only.
-              if (asksWhatYouDo(partyText(turn))) {
-                const answered = policy.sanitiseFacts(progressFacts);
-                const left = effective.questions
-                  .filter((q) => (answered[q.id] ?? '').trim() === '')
-                  .map((q) => q.id);
-                parts.push({ type: 'text', text: deskNotice(left), origin: 'system_notice' });
-              }
-              if (contextHook) parts.push(...(await contextHook(turn)));
-              if (bookingSession) {
-                bookingSession.heard(partyText(turn));
-                parts.push(...bookingSession.contextParts());
-              }
-              parts.push(...policyParts);
-              return parts;
-            };
+        const parts: ContentPart[] = [];
+        // The caller asks what it can do: the answer's shape and its one bridge question, by id only.
+        if (asksWhatYouDo(partyText(turn))) {
+          const answered = policy.sanitiseFacts(progressFacts);
+          const left = effective.questions.filter((q) => (answered[q.id] ?? '').trim() === '').map((q) => q.id);
+          parts.push({ type: 'text', text: deskNotice(left), origin: 'system_notice' });
+        }
+        if (contextHook) parts.push(...(await contextHook(turn)));
+        if (bookingSession) {
+          bookingSession.heard(partyText(turn));
+          parts.push(...bookingSession.contextParts());
+        }
+        parts.push(...policyParts);
+        return parts;
+      };
 
       // A conversation is never refused for want of its memory.
       const recall =

@@ -88,7 +88,8 @@ describe('PANT-3003 what it offers is only what is on', () => {
     const block = blockOf(text);
     expect(block).toContain('What you can offer:\n- pass on a call to the right person');
     expect(text).not.toContain('book you in for a studio visit');
-    for (const line of mannerText('normal')) expect(text.indexOf(line)).toBeLessThan(text.indexOf(OPERATOR_BLOCK_START));
+    for (const line of mannerText('normal'))
+      expect(text.indexOf(line)).toBeLessThan(text.indexOf(OPERATOR_BLOCK_START));
     expect(text.indexOf('Never claim to be a human.')).toBeLessThan(text.indexOf('What you can offer:'));
     // With booking on, the booking offer is listed; with answering on, so is what the default knowledge offer says.
     const booking = createAnsweringRulesProvider(config(), { booking: true }).rules().text;
@@ -121,7 +122,12 @@ describe('PANT-3003 what it offers is only what is on', () => {
     ]) {
       expect(asksWhatYouDo(said), said).toBe(true);
     }
-    for (const said of ['What do you do for a living?', 'I can do Tuesday.', 'What is the price?', 'Can you hear me?']) {
+    for (const said of [
+      'What do you do for a living?',
+      'I can do Tuesday.',
+      'What is the price?',
+      'Can you hear me?',
+    ]) {
       expect(asksWhatYouDo(said), said).toBe(false);
     }
   });

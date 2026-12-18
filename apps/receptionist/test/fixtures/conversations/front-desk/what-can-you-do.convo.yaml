@@ -25,8 +25,5 @@
       },
     ],
   "expect":
-    {
-      "outcome": "forwarded",
-      "replyContains": ["pass on a call to the right person", "would forward to Studio desk"],
-    },
+    { "outcome": "forwarded", "replyContains": ["pass on a call to the right person", "would forward to Studio desk"] },
 }

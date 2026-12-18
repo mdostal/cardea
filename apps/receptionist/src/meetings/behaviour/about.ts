@@ -43,8 +43,8 @@ export function speakableTitle(raw: string | undefined): string | undefined {
 
 /**
  * The company an address says its owner works for, as a name: `riley@acme-robotics.example` gives "Acme
- * Robotics". Undefined for a free-mail address, for an address of one of `own` domains (the receptionist's, the
- * operator's and their trusted organisers'), and for anything that does not look like an address.
+ * Robotics". Undefined for a free-mail address, for an address of one of `own` domains (the receptionist's invite
+ * address and the operator's own), and for anything that does not look like an address.
  */
 export function companyFromAddress(address: string | undefined, own: readonly string[] = []): string | undefined {
   if (address === undefined) return undefined;

@@ -159,7 +159,9 @@ function meetingAbout(
   invitation: Entering['invitation'],
 ): MeetingAbout | undefined {
   const { department, purpose } = personaOf(document);
-  const own = [settings.invite_address, settings.operator_address, ...settings.trusted_organisers].filter(
+  // The operator's side: the receptionist's invite address and the operator's own. A trusted organiser may be a
+  // client, so their domain still names their company.
+  const own = [settings.invite_address, settings.operator_address].filter(
     (address): address is string => address !== undefined,
   );
   const title = settings.say_title ? speakableTitle(invitation?.title) : undefined;
