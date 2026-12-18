@@ -7,31 +7,17 @@
 //
 // The authentication result is an input: the mail listener reads it from the message's
 // Authentication-Results and hands it over in this narrow shape. Nothing here reads headers.
+import type { RecipientIdentity } from '../contracts/recipient.js';
 import { normaliseContactKey } from '../handover/store.js';
 import type { Store } from '../store/sqlite.js';
 import { type BookingTier, type CalendarPolicy, tiersOf } from './schema.js';
 
-/** DMARC results as RFC 8601 names them, plus `unknown` when no result was recorded. */
-export const DMARC_RESULTS = ['pass', 'fail', 'none', 'neutral', 'temperror', 'permerror', 'unknown'] as const;
-export type DmarcResult = (typeof DMARC_RESULTS)[number];
-
-/** What the receiving mail server recorded about one message's From domain. */
-export interface MailAuthentication {
-  dmarc: DmarcResult;
-  /** The domain the DMARC result is for (`header.from=`), when the server named it. */
-  dmarcDomain?: string;
-}
-
-/** The recipient of an outbound text, as the channel knows them. */
-export type RecipientIdentity =
-  | {
-      kind: 'mail';
-      /** The From address of the message being answered. */
-      address: string;
-      /** Absent when the message carried no authentication result: never verified. */
-      authentication?: MailAuthentication;
-    }
-  | { kind: 'unknown' };
+export {
+  DMARC_RESULTS,
+  type DmarcResult,
+  type MailAuthentication,
+  type RecipientIdentity,
+} from '../contracts/recipient.js';
 
 /** Looks up the knowledge level of a contact of this receptionist by their mail address. */
 export interface ContactLevelLookup {

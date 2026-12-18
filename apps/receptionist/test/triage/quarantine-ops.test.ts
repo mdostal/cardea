@@ -18,7 +18,7 @@ import { slug } from '../store/fixtures.js';
 import { type FakeInstall, fakeInstall, NO_PHONE, SLUG } from '../support/fake-providers.js';
 import { ESTABLISHED, FREE_MAIL, fakeDomains, partnerOnFreeMail } from './fixtures.js';
 
-const OPS = ['quarantine.list', 'quarantine.release', 'quarantine.show'] as const;
+const OPS = ['quarantine.add', 'quarantine.list', 'quarantine.release', 'quarantine.show'] as const;
 let h: FakeInstall;
 const studio = slug(SLUG);
 

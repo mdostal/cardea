@@ -102,6 +102,8 @@ Pantheon mode is an optional, later tie-in behind the same adapter interfaces (D
 
 Requires Node 24.15 or later (`.npmrc` sets `engine-strict=true`, so `npm ci` fails at once on an older Node). From a clean clone, with a `cardea` shell function that runs the workspace CLI (`npm ci` does not link `cardea` into `node_modules/.bin`):
 
+`.npmrc` also sets `onnxruntime-node-install=skip`: the voice activity detector runs on the CPU with the binaries that ship in the package, so the install does not download optional CUDA binaries. On a GPU machine, install with `ONNXRUNTIME_NODE_INSTALL=cuda12` set.
+
 ```sh
 npm ci && npm run build
 cardea() { npm run -s cardea -- "$@"; }

@@ -19,6 +19,8 @@ import {
   type LlmAdapter,
   LlmError,
   type OutputGuard,
+  type OutputGuardOptions,
+  type RealtimeCostMapping,
   type ScriptedLines,
   type Turn,
 } from '@cardea/conversation';
@@ -36,6 +38,7 @@ import {
   type OutcomeSink,
   type ScreeningConfig,
 } from '../contracts/index.js';
+import type { InboundRoute } from '../contracts/recipient.js';
 import type { RecipientIdentity, SessionPolicy } from '../policy/index.js';
 import type { HostRecording } from '../recording/host.js';
 import {
@@ -51,6 +54,7 @@ import {
 import { behaviourOf, type ReceptionistTypeId } from '../types/behaviour.js';
 import type { ElevationFilter } from './elevation-filter.js';
 import type { PairingFilter } from './pairing-filter.js';
+import { realtimeTurnText, tapRealtime } from './realtime-taps.js';
 
 /** The name and reason a caller gave, from the screening facts; untrusted data for the whisper. */
 export function callerStated(facts: Readonly<Record<string, string>>): { name?: string; reason?: string } {
@@ -117,6 +121,15 @@ export interface ConversationHostDeps {
    * a factory that throws refuses the session before it starts.
    */
   monitorFactory(info: HostSessionInfo): ConversationMonitor;
+  /**
+   * Set when the path's voice runtime is speech-to-speech (PANT-2921): every session then runs on the
+   * engine's realtime governor, with the runtime's cost mapping and the guard's options, and its
+   * model is set up with the session's rules text (the persona and flair are fenced inside it).
+   */
+  realtime?: {
+    costMapping: RealtimeCostMapping;
+    guardOptions(info: HostSessionInfo): Omit<OutputGuardOptions, 'lines'>;
+  };
   limits: ConversationLimits;
   /**
    * The receptionist's recording (s1-recording-minimum): the default decides how each session is
@@ -176,6 +189,8 @@ export interface HostedConversation extends LiveConversation {
   noteOutsideParty?(): string | undefined;
   /** True while the session has unlocked internal knowledge levels. */
   isElevated?(): boolean;
+  /** A speech-to-speech session's instructions: the session's rules text. */
+  readonly realtimeInstructions?: string;
 }
 
 export interface HostedConversationHost extends ConversationHost {
@@ -186,6 +201,8 @@ export interface HostedConversationHost extends ConversationHost {
     internalCall?: boolean;
     /** Who the replies go to, as the channel verified them (a mail From with its DMARC result); absent: unknown. */
     identity?: RecipientIdentity;
+    /** How inbound triage routed the message the session opened on (PANT-2985); absent on a call. */
+    inbound?: InboundRoute;
   }): Promise<HostedConversation>;
 }
 
@@ -229,7 +246,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
   const makePolicy = deps.policy ?? createScreeningPolicy;
 
   return {
-    async begin({ channelSessionRef, contact, mode = 'screen', internalCall, identity }) {
+    async begin({ channelSessionRef, contact, mode = 'screen', internalCall, identity, inbound }) {
       if (channelSessionRef.length === 0) throw new TypeError('a channel session needs a reference');
       const config = await deps.loadConfig();
       const sessionId = deps.newId();
@@ -295,8 +312,11 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         contact,
         ...(identity === undefined ? {} : { identity }),
       });
+      // Only a message triage routed to escalate_or_book may be offered a booking (PANT-2985, G12): a
+      // quarantined, deflected or context-first thread never is. A call carries no route.
+      const mayBook = inbound === undefined || inbound.route === 'escalate_or_book';
       const bookingSession =
-        mode === 'screen'
+        mode === 'screen' && mayBook
           ? await deps.booking?.({
               contact,
               sessionId,
@@ -406,6 +426,23 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           now: () => new Date(deps.clock.now()).toISOString(),
         },
         newSessionId: () => sessionId,
+        ...(deps.realtime === undefined
+          ? {}
+          : {
+              realtime: {
+                costMapping: deps.realtime.costMapping,
+                guard: deps.realtime.guardOptions(info),
+                instructions: rules.text,
+                // The transcript keeps what the caller said and heard, as the handler does on the turn path.
+                wrap: (governor) =>
+                  recording === undefined
+                    ? governor
+                    : tapRealtime(governor, {
+                        heard: (turn) => recording.noteLine('party', realtimeTurnText(turn)),
+                        spoke: (text) => recording.noteLine('assistant', text),
+                      }),
+              },
+            }),
       });
       const live = await (deps.wrapEngine?.(calls) ?? calls).begin({ channelSessionRef, contact, mode });
 
@@ -453,6 +490,12 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         contact,
         mode,
         openingLine: recording ? recording.openingLine(openingLine) : openingLine,
+        ...(live.realtime === undefined
+          ? {}
+          : {
+              realtime: live.realtime,
+              realtimeInstructions: (live as { realtimeInstructions?: string }).realtimeInstructions ?? rules.text,
+            }),
       });
     },
   };

@@ -33,6 +33,9 @@ const REMEMBERED = 10_000;
 
 export type TextAudience = 'operator_only' | 'guests';
 
+/** The parts of `host.begin` a channel may fill in from the message that opens a session. */
+export type SessionBeginning = Pick<Parameters<ConversationHost['begin']>[0], 'identity' | 'inbound'>;
+
 /**
  * What the runner noted, for the operator's log and the tests. Ids and counts only, never the
  * other party's text. Notes on a session are also published as `channel.note` events.
@@ -95,6 +98,12 @@ export interface TextRunnerDeps {
   observe?(event: Extract<InboundEvent, { type: 'message' }>): ObserveReasonNote | undefined;
   /** The session a message was taken into, observed or queued for a turn. */
   taken?(event: Extract<InboundEvent, { type: 'message' }>, sessionId: string): void;
+  /**
+   * What the channel knows about the sender of a message that opens a session (PANT-2985): who the
+   * replies go to as the channel verified them, and how inbound triage routed the message. Handed to
+   * `host.begin` with the session; a session already open keeps what it began with.
+   */
+  beginWith?(event: Extract<InboundEvent, { type: 'message' }>): SessionBeginning | undefined;
   /** A failure the runner kept going past (a delivery or a record that failed). */
   onError?(error: unknown): void;
 }
@@ -392,7 +401,22 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
     if (split.cut) note({ note: 'reply_cut', sessionId: session.live.sessionId, parts: split.parts.length });
   }
 
-  async function begin(asked: Asked, aliasId: string, key: string): Promise<Session | undefined> {
+  /** The channel's view of a message's sender for `host.begin`; a failure there leaves it out. */
+  function beginning(event: Extract<InboundEvent, { type: 'message' }>): SessionBeginning {
+    try {
+      return deps.beginWith?.(event) ?? {};
+    } catch (error) {
+      failed(error);
+      return {};
+    }
+  }
+
+  async function begin(
+    asked: Asked,
+    aliasId: string,
+    key: string,
+    event: Extract<InboundEvent, { type: 'message' }>,
+  ): Promise<Session | undefined> {
     const { thread } = asked;
     const daily = windowOf(perDay, aliasId);
     if (!within(daily, limits().sessionsPerDay, DAY_MS)) {
@@ -414,6 +438,7 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
         channelSessionRef: `${thread.id}#${++sessionSeq}`,
         contact: { contactId, assurance: parts.identity.assurance },
         mode: 'message_only',
+        ...beginning(event),
       });
     } catch (error) {
       if (!(error instanceof RecordingNotChosenError)) failed(error);
@@ -527,7 +552,7 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
     }
 
     const key = `${event.thread.id}\u0000${aliasId}`;
-    const session = sessions.get(key) ?? (await begin(asked, aliasId, key));
+    const session = sessions.get(key) ?? (await begin(asked, aliasId, key, event));
     if (session === undefined) return;
     if (clean.cut) note({ note: 'inbound_cut', sessionId: session.live.sessionId });
     session.queue.push({
@@ -573,6 +598,7 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
           channelSessionRef: `${event.thread.id}#${++sessionSeq}`,
           contact,
           mode: 'message_only',
+          ...beginning(event),
         });
       } catch (error) {
         if (!(error instanceof RecordingNotChosenError)) failed(error);
