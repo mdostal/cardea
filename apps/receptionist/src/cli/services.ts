@@ -184,6 +184,8 @@ export function cliOpenTalk(env: NodeJS.ProcessEnv, seams: CliSeams = {}): NonNu
       return {
         host: receptionist.host,
         salt: receptionist.salt,
+        // A vouched session (PANT-3005) lets its card update finish before the process ends.
+        settle: () => receptionist.settle(),
         async close() {
           await receptionist.close();
           await runtime.close();
