@@ -16,6 +16,19 @@ export interface UntrustedText {
 /** Outside text, keyed by the JSON path of the output field it belongs to (the F6b envelope). */
 export type Untrusted = Record<string, UntrustedText>;
 
+/** How a receptionist sounds in a try-it conversation (PANT-3007). */
+export interface TrySound {
+  fillers: boolean;
+  chattiness: 'brief' | 'normal' | 'chatty';
+}
+
+/** One persona setting a try-it conversation changed, with the terminal command that keeps it. */
+export interface TryChange {
+  setting: 'persona.fillers' | 'chattiness';
+  value: string;
+  command: string;
+}
+
 export interface ReceptionistSummary {
   slug: string;
   level: string;
@@ -740,6 +753,23 @@ export interface Operations {
   };
   'talk.end': { input: { session_id: string }; output: { session_id: string; outcome: TalkOutcome } };
   'talk.voice': { input: { slug: string }; output: { configured: boolean } };
+  // Try it now (PANT-3007): a receptionist with no memory; replies and greetings are in `untrusted`.
+  'try.start': {
+    input: { slug: string };
+    output: { session_id: string; opening_line: string | null; suggested_line: string; sound: TrySound };
+  };
+  'try.say': {
+    input: { session_id: string; text: string };
+    output: {
+      session_id: string;
+      replies: string[];
+      tuned: { changes: TryChange[]; words: string[]; opening_line: string | null } | null;
+      refused: string | null;
+      ended: boolean;
+      sound: TrySound;
+    };
+  };
+  'try.end': { input: { session_id: string }; output: { session_id: string; to_keep: TryChange[] } };
   'contacts.card.show': { input: ContactCardRef; output: ContactCardShowOutput };
   'contacts.card.set': { input: ContactCardSetInput; output: ContactCardSetOutput };
   'contacts.card.remove': { input: ContactCardRemoveInput; output: ContactCardRemoveOutput };
