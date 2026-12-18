@@ -52,6 +52,10 @@ Before anything is stored, the calendar is read once (the next seven days) with 
 - **A change of either invitation answer** on an existing receptionist needs a person at the prompt too. The audit log names the setting, never the address.
 - **From the API or MCP** the same operation (`settings.wizard`) only creates a pending approval, and `receptionist.add` refuses to set up a calendar.
 
+## Busy times
+
+`CalendarReader.busy(window, signal, { calendars })` returns busy intervals (start and end, UTC) and whether every calendar could be read; never a title, a person or a place (S13.6, the read-only half of D57). `calendar.google` asks freebusy.query for the receptionist's calendar and every id in the policy's `busy_calendars`. The other adapters (`calendar.ics-feed`, `calendar.caldav`, `calendar.calcom`, `calendar.calendly`) have their busy times worked out from `list`: every event that is not cancelled is busy for its whole length (`apps/receptionist/src/calendar/busy.ts`). Nothing is ever written to a calendar; blocking one calendar from another stays with D57.
+
 ## Calendar policy
 
 The rules about when you may be booked and which booking page goes to whom are a per-receptionist calendar policy, imported from your own file with `cardea policy import <slug> --file <your-policy.yaml>` and read back with `cardea policy show <slug>`. It is separate from the calendar adapter: the adapter reads events, the policy decides what may be offered. The setup wizard does not ask for it; its review page names the command when a calendar is set up. The format, the booking tiers and the leak guard are in [booking.md](booking.md#calendar-policy-and-booking-tiers).

@@ -200,6 +200,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('meetings', 'people.ts'),
       join('meetings', 'policy.ts'),
       join('meetings', 'rules.ts'),
+      // The Inbox list reads the `channels` block and the response switches: where approving a draft sends it (PANT-2940).
+      join('operations', 'ops', 'inbound.ts'),
       join('operations', 'ops', 'settings.ts'),
       join('phone', 'meeting-dial.ts'),
       join('phone', 'start-hook.ts'),

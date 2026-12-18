@@ -51,6 +51,21 @@ booking_tiers:
     link: https://example.com/book/internal
     other_links: [https://cal.example.com/example-studio/internal]
 
+# When ordinary times are offered (blocks still apply inside). Default Monday to Friday 09:00-17:00.
+working_hours:
+  days: [mon, tue, wed, thu, fri]
+  start: "09:00"
+  end: "17:00"
+
+# Further calendars of the same account whose busy times count. Only start and end are read;
+# nothing is ever written to them. For Google these are calendar ids.
+busy_calendars: [studio-team@example.com]
+
+# The other side's waking hours, in their own zone: nothing outside them is offered to them.
+counterparty_hours:
+  start: "08:00"
+  end: "20:00"
+
 # Your evening, offered as the other side's morning when their day does not meet yours.
 evening_window:
   start: "21:00"

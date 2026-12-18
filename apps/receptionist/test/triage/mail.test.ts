@@ -93,10 +93,19 @@ describe('mail to triage input', () => {
     });
   });
 
-  it('takes working hours from a policy that states them, in its time zone, and none otherwise', () => {
+  it('takes working hours from the policy, in its time zone: the Monday to Friday default, or what it states', () => {
     const policy = examplePolicy();
-    expect(workingHoursOf(policy)).toBeUndefined();
-    const stated = { ...policy, working_hours: { days: ['mon', 'tue'], start: '08:00', end: '16:00' } };
+    // S13.6 (PANT-2941) gives every policy working hours, Monday to Friday 09:00-17:00 by default.
+    expect(workingHoursOf(policy)).toEqual({
+      timeZone: policy.time_zone,
+      days: ['mon', 'tue', 'wed', 'thu', 'fri'],
+      start: '09:00',
+      end: '17:00',
+    });
+    const stated = {
+      ...policy,
+      working_hours: { days: ['mon', 'tue'] as ('mon' | 'tue')[], start: '08:00', end: '16:00' },
+    };
     expect(workingHoursOf(stated)).toEqual({
       timeZone: policy.time_zone,
       days: ['mon', 'tue'],

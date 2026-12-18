@@ -47,9 +47,9 @@ export function accountText(row: Pick<InboxThreadRow, 'connection' | 'account'>)
   return row.account ? `${name} · ${row.account}` : name;
 }
 
-/** Shown where a Gmail draft cannot be approved from Cardea yet. */
+/** Shown where approving a Gmail draft would not send it: its connection does not send on approval (PANT-2940). */
 export const GMAIL_SEND_LATER =
-  'Approving from Cardea is not available yet for Gmail: it comes with approve-before-send. Send or change this draft in Gmail for now.';
+  'Cardea does not send on this connection: send or change this draft in Gmail. To let Cardea send what you approve, set the connection to approve_before_send at the terminal (cardea settings set <receptionist> autonomy.<connection> approve_before_send).';
 
 /** Shown on a card that would offer times: booking on mail has not been built yet. */
 export const SLOTS_LATER = 'Proposed times and the pre-call cheatsheet are not available yet.';

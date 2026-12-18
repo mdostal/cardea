@@ -146,6 +146,29 @@ export const CalendarPolicySchema = z
       clients: tier.optional(),
       insiders: tier.optional(),
     }),
+    /** When ordinary times are offered (S13.6); blocks still apply inside. Default Monday to Friday 09:00-17:00. */
+    working_hours: z
+      .strictObject({
+        days: z
+          .array(weekday)
+          .min(1)
+          .max(7)
+          .refine((days) => new Set(days).size === days.length, 'working_hours names each day once'),
+        start: clock,
+        end: clock,
+      })
+      .refine((w) => minutesOf(w.start) < minutesOf(w.end), { message: 'working_hours ends after it starts' })
+      .default({ days: ['mon', 'tue', 'wed', 'thu', 'fri'], start: '09:00', end: '17:00' }),
+    /**
+     * Further calendars of the same account whose busy times count (S13.6, read-only half of D57): ids the
+     * calendar adapter knows (Google calendar ids). Never written to; only start and end are read.
+     */
+    busy_calendars: z.array(z.string().min(1).max(254).regex(SINGLE_LINE)).max(20).default([]),
+    /** The other side's waking hours, in their own zone: times outside them are not offered to them. */
+    counterparty_hours: z
+      .strictObject({ start: clock, end: clock })
+      .refine((w) => minutesOf(w.start) < minutesOf(w.end), { message: 'counterparty_hours ends after it starts' })
+      .default({ start: '08:00', end: '20:00' }),
     /** The operator's evening, offered as the counterparty's morning when their day does not meet ours. */
     evening_window: z.strictObject({ start: clock, end: clock }).optional(),
     fallbacks: z

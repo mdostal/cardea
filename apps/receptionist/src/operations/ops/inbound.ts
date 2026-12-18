@@ -5,7 +5,8 @@
 // API and MCP return them in the `untrusted` envelope. Reading it changes nothing.
 import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';
-import { heldReplySentFrom } from '../../replies/service.js';
+import { replySentFrom } from '../../replies/service.js';
+import { storedMailConnections } from '../../settings/service.js';
 import { openReceptionistFile } from '../../store/receptionist-store.js';
 import { THREAD_OWNER_SOURCES, THREAD_OWNERS } from '../../threads/owners.js';
 import { INBOX_LANES, type InboxThread, listInbox } from '../../triage/inbound.js';
@@ -66,7 +67,7 @@ function accountOf(connection: string): string | null {
   return at === -1 ? null : connection.slice(at + 1);
 }
 
-function present(t: InboxThread): z.infer<typeof threadRow> {
+function present(t: InboxThread, sentFrom: 'cardea' | 'in_gmail'): z.infer<typeof threadRow> {
   return {
     connection: t.channelId,
     account: accountOf(t.channelId),
@@ -92,7 +93,7 @@ function present(t: InboxThread): z.infer<typeof threadRow> {
         : {
             id: t.reply.id,
             state: t.reply.state,
-            sent_from: heldReplySentFrom(t.channelId),
+            sent_from: sentFrom,
             draft_text: t.reply.draftText,
             edited_text: t.reply.editedText,
             created_at: t.reply.createdAt,
@@ -119,7 +120,15 @@ export const inboundListOperation: Operation<typeof listInput, typeof listOutput
     const file = await openReceptionistFile(ctx.home, slug);
     try {
       const threads = await listInbox(file.store, { ...(lane === undefined ? {} : { lane }), limit });
-      return { threads: threads.map(present) };
+      // Approve is offered exactly where `replies.approve` would send: for Gmail, by the connection's
+      // autonomy mode (PANT-2940).
+      const rows = [];
+      for (const t of threads) {
+        const from =
+          t.reply === null ? 'cardea' : await replySentFrom(file.store, slug, t.reply.id, storedMailConnections);
+        rows.push(present(t, from));
+      }
+      return { threads: rows };
     } finally {
       await file.close();
     }

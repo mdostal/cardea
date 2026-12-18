@@ -21,6 +21,8 @@ const STEPS = [
   'run smoke:service',
   'run acceptance:memory',
   'run acceptance:callers',
+  'run ui:e2e -w @cardea/operator-ui',
+  'run ui:e2e:service -w @cardea/operator-ui',
   'run container:check',
   'run audit:check',
   'run release:dry-run',

@@ -2,14 +2,37 @@
 # Runs every local check in order and stops at the first failure.
 # The Pantheon gate runs it as step `verify`; scripts/gate-summary wraps it.
 # smoke needs TMPDIR (or CARDEA_SMOKE_SCRATCH) pointing outside the repository.
-# container-check prints a skip notice and passes when no container engine answers.
-# A later phase adds audit (F7).
+# A skippable command returns 77 under verify. Keep running after a skip so
+# the summary records all missing prerequisites. Ordinary failures stop here.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 step() {
   printf '\n== verify: %s ==\n' "$1"
+}
+
+# Nested verify runs in the test suite must not write to the outer gate report.
+export -n CARDEA_GATE_RESULTS
+missing=0
+report() {
+  printf 'verify: %s %s (%s)\n' "$1" "$2" "$3"
+  if [[ -n "${CARDEA_GATE_RESULTS:-}" ]]; then
+    printf '%s %s %s\n' "$1" "$2" "$3" >> "$CARDEA_GATE_RESULTS"
+  fi
+  if [[ $2 == SKIP && $3 == required ]]; then missing=1; fi
+}
+
+check() {
+  local name=$1 policy=$2 code=0
+  shift 2
+  step "$name"
+  CARDEA_VERIFY_STEP="$name" "$@" || code=$?
+  case $code in
+    0) report "$name" PASS "$policy" ;;
+    77) report "$name" SKIP "$policy" ;;
+    *) report "$name" FAIL "$policy"; exit "$code" ;;
+  esac
 }
 
 # Node 24.15 or newer is required (package.json engines). When the default
@@ -67,14 +90,27 @@ npm run acceptance:memory
 step acceptance-callers
 npm run acceptance:callers
 
-step container-check
-npm run container:check
+check ui:e2e required npm run ui:e2e -w @cardea/operator-ui
+if (( missing )); then
+  report ui:e2e:service SKIP required
+else
+  check ui:e2e:service required npm run ui:e2e:service -w @cardea/operator-ui
+fi
+
+container=optional
+if [[ ${CARDEA_REQUIRE_CONTAINER:-0} == 1 ]]; then container=required; fi
+check container-check "$container" npm run container:check
 
 step audit-check
 npm run audit:check
 
 step release-dry-run
 npm run release:dry-run
+
+if (( missing )); then
+  echo 'verify: required step skipped' >&2
+  exit 1
+fi
 
 commit="$(git rev-parse --short=12 HEAD)"
 printf '\nVERIFY OK %s %s\n' "$commit" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
