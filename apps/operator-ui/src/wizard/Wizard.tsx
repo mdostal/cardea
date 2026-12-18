@@ -53,6 +53,18 @@ function answered(step: WizardStepView, answers: WizardAnswers, skip: boolean): 
 /** How long typing rests before a suggestion made from it is asked for again. */
 export const SUGGEST_DELAY_MS = 250;
 
+/** Suggestions on required yes/no questions (including both recording choices) need a visible Next. */
+function needsDecision(step: WizardStepView) {
+  return step.fields.some(
+    (field) =>
+      field.name !== step.skipField &&
+      !field.silent &&
+      field.kind === 'boolean' &&
+      field.required &&
+      field.default === undefined,
+  );
+}
+
 /** "Skip to review" passes at most this many steps; a plan is far shorter. */
 const MAX_SKIPPED_STEPS = 60;
 
@@ -217,7 +229,7 @@ export function Wizard({ slug, capability }: WizardProps) {
           return;
         }
         passed.push({ step, answers: before, plan: current });
-        if (data.next === null || waitsForProtectedValue(data.next, data)) {
+        if (data.next === null || needsDecision(data.next) || waitsForProtectedValue(data.next, data)) {
           setHistory((steps) => [...steps, ...passed]);
           setProblems([]);
           show(data, given);
@@ -304,7 +316,7 @@ export function Wizard({ slug, capability }: WizardProps) {
           protectedValues={plan.protected_values}
           refresh={refresh}
           onNext={next}
-          onReview={toReview}
+          onReview={needsDecision(shown) ? undefined : toReview}
           onBack={history.length > 0 ? back : undefined}
           busy={busy}
         />
