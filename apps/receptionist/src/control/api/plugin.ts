@@ -91,7 +91,7 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
           app.post(
             `/operations/${op.name}`,
             {
-              bodyLimit: 64 * 1024,
+              bodyLimit: op.inputByteCap ?? 64 * 1024,
               schema: {
                 operationId: op.name,
                 description: op.description,

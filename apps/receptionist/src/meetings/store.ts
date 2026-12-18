@@ -42,8 +42,11 @@ export const MEETING_MOVES: Readonly<Record<MeetingStoreState, readonly MeetingS
   failed: [],
 });
 
-/** Why a meeting is in its state. `operator` is the operator's own approval, refusal or leave. */
-export type MeetingReason = PolicyReason | JoinRefusal | JoinFailure | LeaveReason;
+/**
+ * Why a meeting is in its state. `operator` is the operator's own approval, refusal or leave; `imported`
+ * marks a meeting the operator made to hold a chat they saved (PANT-2758), which Cardea never joined.
+ */
+export type MeetingReason = PolicyReason | JoinRefusal | JoinFailure | LeaveReason | 'imported';
 
 /** The states whose meeting still needs its way in. In every other state the target is deleted. */
 const KEEPS_TARGET: readonly MeetingStoreState[] = ['held', 'scheduled', 'joining', 'in_meeting'];
@@ -198,6 +201,15 @@ export interface MeetingStore extends MeetingStorePort {
   settle(id: string, decide: DecideStart): Promise<StoredMeeting | undefined>;
   /** Closes what a service that stopped without warning left open, as `failed` and `lost`; returns them. */
   closeAbandoned(): Promise<StoredMeeting[]>;
+  /**
+   * Makes a meeting that is over to hold an imported chat (PANT-2758): origin `operator`, state `ended`
+   * with reason `imported`, and no way in. Nothing joins it, and it is kept as long as any meeting that
+   * is over (`meetings.keep_days`). `within` runs in the same transaction, before it commits.
+   */
+  putImported(
+    meeting: { title: string; startsAt: string; endsAt: string; platform: MeetingPlatform },
+    within?: (tx: Store, id: string) => Promise<void>,
+  ): Promise<StoredMeeting>;
 }
 
 /** What `settle` found when it looked: the meeting as it is now, and what the receptionist is doing. */
@@ -452,6 +464,25 @@ export function createMeetingStore(db: Store, now: () => number = Date.now): Mee
         });
         if (move === undefined) return undefined;
         return moveIn(tx, id, move.to, move.reason === undefined ? {} : { reason: move.reason });
+      }),
+
+    putImported: (meeting, within) =>
+      db.transaction(async (tx) => {
+        const id = newOpaqueId();
+        const at = stamp();
+        const startsAt = iso(meeting.startsAt);
+        const endsAt = iso(meeting.endsAt);
+        await tx.run(
+          `insert into meetings (id, origin, event_uid, original_start, state, reason, created_at, sequence,
+             starts_at, ends_at, platform, way_in, title, operator_attends, updated_at)
+             values (?, 'operator', ?, ?, 'ended', 'imported', ?, 0, ?, ?, ?, 'none', ?, 1, ?)`,
+          [id, `chat-import:${id}`, startsAt, at, startsAt, endsAt, meeting.platform, meeting.title, at],
+        );
+        await appendState(tx, id, 'ended', 'imported', at);
+        await within?.(tx, id);
+        const row = await readRow(tx, id);
+        if (row === undefined) throw new Error('the imported meeting was not stored');
+        return toMeeting(row);
       }),
 
     closeAbandoned: () =>

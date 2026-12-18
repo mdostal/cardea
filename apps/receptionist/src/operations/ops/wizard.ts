@@ -57,6 +57,20 @@ const fieldOutput = z.strictObject({
   suggestedFrom: z.string().optional(),
   silent: z.boolean().optional(),
   labels: z.strictObject({ yes: z.string(), no: z.string() }).optional(),
+  /**
+   * How each choice reads, in the order of `choices` (PANT-2740): a plain label, what it is for, and
+   * its cost and speed. `value` is the raw id, shown only under the technical names.
+   */
+  options: z
+    .array(
+      z.strictObject({
+        value: z.string(),
+        label: z.string(),
+        about: z.string().optional(),
+        note: z.string().optional(),
+      }),
+    )
+    .optional(),
 });
 
 /** One piece of the stack on the "How it is built" step (D75). */
@@ -69,6 +83,9 @@ const stackRowOutput = z.strictObject({
   state: z.enum(['recommended', 'chosen', 'skipped']),
   from: z.string().optional(),
   note: z.string().optional(),
+  /** The adapter and the recommended one in plain words. */
+  adapterLabel: z.string(),
+  recommendedLabel: z.string(),
 });
 
 const stepOutput = z.strictObject({
@@ -149,6 +166,7 @@ function fieldView(field: PlanField): z.infer<typeof fieldOutput> {
   if (field.suggestedFrom !== undefined) view.suggestedFrom = field.suggestedFrom;
   if (field.silent !== undefined) view.silent = field.silent;
   if (field.labels !== undefined) view.labels = { ...field.labels };
+  if (field.options !== undefined) view.options = field.options.map((option) => ({ ...option }));
   return view;
 }
 

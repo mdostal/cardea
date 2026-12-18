@@ -7,6 +7,7 @@ import type { HomePath } from '../../src/home/resolve.js';
 import { createTokenReader, OPERATOR_TOKEN_KEY, rotateToken } from '../../src/home/token.js';
 import { bearerToken, tokensMatch } from '../../src/http/auth.js';
 import { createPublicServer, PUBLIC_NOT_FOUND_BODY } from '../../src/http/public.js';
+import { testHomeRoot } from '../support/test-home.js';
 import {
   bearer,
   captureLogger,
@@ -191,7 +192,7 @@ describe('R0.7 listeners and trust boundary', () => {
     });
 
     it('rotate takes effect on a running service without restart', async () => {
-      const file = join(process.env.CARDEA_HOME as string, 'secrets.env');
+      const file = join(testHomeRoot(), 'secrets.env');
       const write = (path: string, token: string) =>
         writeFileSync(path, `OTHER_SECRET=placeholder\n${OPERATOR_TOKEN_KEY}=${token}\n`, { mode: 0o600 });
       write(file, TOKEN);
@@ -219,7 +220,7 @@ describe('R0.7 listeners and trust boundary', () => {
       expect(await status(OTHER_TOKEN)).toBe(401);
 
       // rotateToken, which `cardea token rotate` calls: the same server takes the new token at once.
-      rotateToken(process.env.CARDEA_HOME as HomePath);
+      rotateToken(testHomeRoot() as HomePath);
       const rotated = /^CARDEA_OPERATOR_TOKEN=(.+)$/m.exec(readFileSync(file, 'utf8'))?.[1] ?? '';
       expect(rotated).toMatch(/^[A-Za-z0-9_-]{43}$/);
       expect(readFileSync(file, 'utf8')).toContain('OTHER_SECRET=placeholder\n');
@@ -228,7 +229,7 @@ describe('R0.7 listeners and trust boundary', () => {
     });
 
     it('the token reader fails when the file or the token is missing, and recovers', async () => {
-      const file = join(process.env.CARDEA_HOME as string, 'secrets.env');
+      const file = join(testHomeRoot(), 'secrets.env');
       const read = createTokenReader(file);
       await expect(read()).rejects.toThrow(/secrets\.env could not be read/);
       writeFileSync(file, 'OTHER_SECRET=placeholder\n', { mode: 0o600 });

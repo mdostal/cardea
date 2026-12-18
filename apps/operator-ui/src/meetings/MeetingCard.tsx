@@ -8,6 +8,7 @@ import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { StatusLine, type Tone } from '../components/StatusLine';
 import { when } from '../records/text';
+import { MeetingChat } from './MeetingChat';
 import { MeetingText } from './MeetingText';
 import { platformText, reasonText, refusal, stateText, stillRunning, timeLeft, wayText } from './text';
 
@@ -76,6 +77,7 @@ function Details({ slug, id }: { slug: string; id: string }) {
               Way in:{' '}
               {[shown.meeting.link, shown.meeting.number].filter((part) => part !== null).join(', ') || 'deleted'}
             </p>
+            <MeetingChat slug={slug} id={id} />
             <ol className="small" aria-label="History">
               {shown.meeting.history.map((entry) => (
                 <li key={`${entry.at} ${entry.state} ${entry.reason}`}>
@@ -121,7 +123,11 @@ export function MeetingCard({ slug, meeting, index, untrusted, now, busy, act }:
           {reason ? `: ${reason}` : null}
         </StatusLine>
       </div>
-      {meeting.origin === 'operator' ? <p className="small muted">You had it joined by hand.</p> : null}
+      {meeting.reason === 'imported' ? (
+        <p className="small muted">You made it for a chat you imported; Cardea was not in it.</p>
+      ) : meeting.origin === 'operator' ? (
+        <p className="small muted">You had it joined by hand.</p>
+      ) : null}
       <MeetingText untrusted={untrusted} at={`meetings[${index}]`} />
       {meeting.state === 'held' ? <p className="small">{timeLeft(meeting.starts_at, now)}.</p> : null}
       {missedButOn ? (

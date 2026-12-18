@@ -15,6 +15,8 @@ export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<str
     'calendar.calcom': Object.freeze({ baseUrl: '', allowPrivate: false }),
     'booking.calcom': Object.freeze({ baseUrl: '', allowPrivate: false }),
     'booking.calendly': Object.freeze({ plan: 'free' }),
+    // Blank: a calendar is created for the receptionist at the terminal; meetings are 30 minutes.
+    'booking.google': Object.freeze({ calendar: '', slotMinutes: '' }),
     'calendar.caldav': Object.freeze({ allowPrivate: false }),
     'calendar.google': Object.freeze({ calendar: 'primary' }),
     'channel.phone-twilio': Object.freeze({
@@ -51,6 +53,14 @@ export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<str
     }),
     // The receptionist greets as the call is answered, and a caller may talk over a reply.
     'voice_runtime.carrier_speech': Object.freeze({ greetingMode: 'welcome', interruptible: true }),
+    // Gemini Live: the default model, the character's voice (blank), and the strict speech gate (Q1).
+    // Copying the Google model's key is an explicit yes.
+    'voice_runtime.gemini_live': Object.freeze({
+      model: 'gemini-3.1-flash-live-preview',
+      voice: '',
+      gate: 'strict',
+      reuse_model_account: false,
+    }),
     // Browser voice: OpenAI speech with its default voice. Copying the model key and downloading the
     // server are each an explicit yes; a "no" to both leaves the path of an installed server to give.
     'voice_runtime.livekit': Object.freeze({
@@ -70,4 +80,6 @@ export const ADAPTER_SILENT_FIELDS: Readonly<Record<string, readonly string[]>> 
   'calendar.caldav': Object.freeze(['allowPrivate', 'CALENDAR']),
   // Given in the browser, once the client is known (wizard/calendar-read.ts).
   'calendar.google': Object.freeze(['REFRESH_TOKEN']),
+  // Given in the browser after the review, with the calendar created there (wizard/booking-google.ts).
+  'booking.google': Object.freeze(['REFRESH_TOKEN']),
 });

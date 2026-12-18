@@ -7,10 +7,24 @@
 //
 // s1-console-channel builds on this host (its composition root wraps it with
 // `composeEvents`); it adds channels, not post-call behaviour.
-import { type ContactRef, type ConversationConfig, createConversation, type ExchangedLine } from '@cardea/conversation';
+import {
+  type ContactRef,
+  type ConversationConfig,
+  createConversation,
+  createRealtimeGovernor,
+  type ExchangedLine,
+  type GuardVerdict,
+  type OutputGuardOptions,
+  type RealtimeCostMapping,
+  type RealtimeGovernor,
+  type RealtimeGovernorConfig,
+  type RealtimeVerdict,
+  type ReplyEvent,
+  type Turn,
+} from '@cardea/conversation';
 import type { CallOutcome, ConversationHost, EndHow, LiveConversation } from '../contracts/index.js';
 import { ABOUT_CALLER } from '../screening/memory-items.js';
-import { CARD_KEY, filterCardByReceptionist, readCard, renderCard } from './card.js';
+import { CARD_KEY, type CallerCard, filterCardByReceptionist, readCard, renderCard } from './card.js';
 import { type FinishDeps, finishCall } from './finish.js';
 import type { MemoryCapability } from './memory-seam.js';
 import { LAST_CALL_KEY } from './memory-writer.js';
@@ -26,10 +40,56 @@ export interface CallHostDeps {
   sharedMemory?: () => Promise<boolean>;
   finish: Omit<FinishDeps, 'memory'>;
   newSessionId: () => string;
+  /**
+   * Set for a speech-to-speech runtime (PANT-2921): the session runs on a realtime governor built from
+   * the same engine configuration, and no turn-loop model is called. `instructions` are what the
+   * runtime's model is set up with; `wrap` lets the host listen in on the governor. `checkReply` and
+   * `noteSaid` are the screening's own hold on the streamed reply and its count of what was asked
+   * (PANT-3009); the engine's `progressNotice` reaches the runtime through the governor's `notice()`.
+   */
+  realtime?: {
+    costMapping: RealtimeCostMapping;
+    guard: Omit<OutputGuardOptions, 'lines'>;
+    instructions: string;
+    wrap?(governor: RealtimeGovernor): RealtimeGovernor;
+    checkReply?: RealtimeGovernorConfig['checkReply'];
+    noteSaid?: RealtimeGovernorConfig['noteSaid'];
+  };
 }
+
+/** A turn that gets no reply from here: an operator answers it. */
+const NO_REPLY: AsyncIterable<ReplyEvent> = Object.freeze({
+  [Symbol.asyncIterator]: () => ({
+    next: async (): Promise<IteratorResult<ReplyEvent>> => ({ done: true, value: undefined }),
+  }),
+});
+
+/** A realtime answer as the turn loop's verdict: only a close says anything to the channel. */
+const asGuardVerdict = (verdict: RealtimeVerdict): GuardVerdict | undefined =>
+  verdict.verdict === 'end' || verdict.verdict === 'handoff'
+    ? { verdict: verdict.verdict, reason: verdict.reason }
+    : undefined;
 
 /** The card and the note of the last call reach the model under the name the fixed rules give them. */
 const MEMORY_LABELS = Object.freeze({ [CARD_KEY]: ABOUT_CALLER, [LAST_CALL_KEY]: ABOUT_CALLER });
+
+/**
+ * The caller's card as this receptionist may see it: the install's card, or the receptionist's own when
+ * the install has none, without the lines of other receptionists when `callers.shared_memory` is off.
+ * The memory adapter hands out nothing for a caller nobody vouched for.
+ */
+export async function readVisibleCard(
+  memory: MemoryCapability,
+  contact: ContactRef,
+  opts: Pick<CallHostDeps, 'receptionistId' | 'sharedMemory'>,
+): Promise<CallerCard> {
+  const shared = opts.sharedMemory === undefined ? true : await opts.sharedMemory();
+  const rawCard =
+    (await memory.get(CARD_KEY, { contact, scope: 'install' })) ??
+    (shared ? await memory.get(CARD_KEY, { contact }) : undefined);
+  const parsed = readCard(rawCard) ?? { v: 1, lines: [] };
+  return !shared && opts.receptionistId !== undefined ? filterCardByReceptionist(parsed, opts.receptionistId) : parsed;
+}
 
 export function createCallHost(deps: CallHostDeps): ConversationHost {
   const { memory, receptionistId, sharedMemory } = deps;
@@ -52,20 +112,102 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
             if (fromInstall !== undefined) return fromInstall;
             return shared ? memory.get(key, opts) : undefined;
           }
-          const rawCard =
-            (await memory.get(key, { ...opts, scope: 'install' })) ??
-            (shared ? await memory.get(key, opts) : undefined);
-          const parsed = readCard(rawCard) ?? { v: 1, lines: [] };
-          const visible =
-            !shared && receptionistId !== undefined ? filterCardByReceptionist(parsed, receptionistId) : parsed;
+          const visible = await readVisibleCard(memory, opts.contact, { receptionistId, sharedMemory });
           card = renderCard(visible);
           return card === '' ? undefined : card;
         },
       }),
     };
   };
+  const finishWith = (
+    how: EndHow,
+    session: { sessionId: string; contact: ContactRef },
+    view: Pick<RealtimeGovernor, 'outcome' | 'state' | 'end'>,
+  ): Promise<CallOutcome> => {
+    if (!view.outcome() && how.by === 'caller_hung_up') view.end('caller_ended');
+    return finishCall(
+      {
+        ...deps.finish,
+        messageOnly: deps.engine.allowedTargets.length === 0,
+        ...(memory ? { memory } : {}),
+        ...(receptionistId !== undefined ? { receptionistId } : {}),
+      },
+      {
+        sessionId: session.sessionId,
+        contact: session.contact,
+        outcome: () => view.outcome(),
+        state: () => view.state(),
+        // A live channel that took a message after its forward failed hands it over here.
+        messageAfterForward: () => (how.by === 'forward_result' ? how.messageAfter : undefined),
+      },
+      how,
+    );
+  };
+
+  /** A speech-to-speech session: the governor is the engine, and nothing here calls a model. */
+  const beginRealtime = (init: { contact: ContactRef }, realtime: NonNullable<CallHostDeps['realtime']>) => {
+    const { engine } = deps;
+    if (engine.monitor === undefined) throw new Error('a realtime conversation needs a monitor');
+    const built = createRealtimeGovernor(
+      {
+        limits: engine.limits,
+        clock: engine.clock,
+        allowedTargets: engine.allowedTargets,
+        ...(engine.allowedOptions ? { allowedOptions: engine.allowedOptions } : {}),
+        ...(engine.onSelect ? { onSelect: engine.onSelect } : {}),
+        ...(engine.onSendLink ? { onSendLink: engine.onSendLink } : {}),
+        ...(engine.gate ? { gate: engine.gate } : {}),
+        ...(engine.factKeys ? { factKeys: engine.factKeys } : {}),
+        ...(engine.acceptFact ? { acceptFact: engine.acceptFact } : {}),
+        ...(engine.askBeforeForward ? { askBeforeForward: engine.askBeforeForward } : {}),
+        ...(engine.progressNotice ? { progressNotice: engine.progressNotice } : {}),
+        ...(realtime.checkReply ? { checkReply: realtime.checkReply } : {}),
+        ...(realtime.noteSaid ? { noteSaid: realtime.noteSaid } : {}),
+        ...(engine.context ? { context: engine.context } : {}),
+        ...(engine.onSignal ? { onSignal: engine.onSignal } : {}),
+        scriptedLines: engine.scriptedLines,
+        guard: realtime.guard,
+        monitor: engine.monitor,
+        costMapping: realtime.costMapping,
+      },
+      { sessionId: deps.newSessionId(), contact: init.contact },
+    );
+    const governor = realtime.wrap?.(built) ?? built;
+    let finished: Promise<CallOutcome> | undefined;
+    // The handler takes the caller's turns while an operator holds the call (Live is closed then):
+    // they count for the limits and the monitor, and no model is called.
+    const handler = (turn: Turn): AsyncIterable<ReplyEvent> => {
+      if (!governor.signal.aborted) governor.observe({ type: 'heard', turn });
+      return NO_REPLY;
+    };
+    return Object.freeze({
+      sessionId: governor.sessionId,
+      handler,
+      signal: governor.signal,
+      // The runtime polls the governor itself; a second poll here would count silence twice.
+      tick: () => undefined,
+      outcome: () => governor.outcome(),
+      // The runtime tells the governor what was heard of an interrupted reply.
+      noteInterrupted: () => {},
+      noteActivity: () => void governor.observe({ type: 'activity' }),
+      noteExchange: (line: ExchangedLine) =>
+        asGuardVerdict(
+          'said' in line
+            ? governor.observe({ type: 'said', line: line.said })
+            : governor.observe({ type: 'heard', turn: line.party }),
+        ),
+      realtime: governor,
+      realtimeInstructions: realtime.instructions,
+      finish(how: EndHow) {
+        finished ??= finishWith(how, { sessionId: governor.sessionId, contact: init.contact }, governor);
+        return finished;
+      },
+    });
+  };
+
   return {
     async begin(init): Promise<LiveConversation> {
+      if (deps.realtime !== undefined) return beginRealtime(init, deps.realtime);
       const conversation = await createConversation(
         { ...deps.engine, ...startWith(init.contact) },
         { sessionId: deps.newSessionId(), contact: init.contact },
@@ -81,26 +223,7 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
         noteActivity: () => conversation.noteActivity(),
         noteExchange: (line: ExchangedLine) => conversation.noteExchange(line),
         finish(how: EndHow) {
-          finished ??= (async () => {
-            if (!conversation.outcome() && how.by === 'caller_hung_up') conversation.end('caller_ended');
-            return finishCall(
-              {
-                ...deps.finish,
-                messageOnly: deps.engine.allowedTargets.length === 0,
-                ...(memory ? { memory } : {}),
-                ...(receptionistId !== undefined ? { receptionistId } : {}),
-              },
-              {
-                sessionId: conversation.sessionId,
-                contact: init.contact,
-                outcome: () => conversation.outcome(),
-                state: () => conversation.state(),
-                // A live channel that took a message after its forward failed hands it over here.
-                messageAfterForward: () => (how.by === 'forward_result' ? how.messageAfter : undefined),
-              },
-              how,
-            );
-          })();
+          finished ??= finishWith(how, { sessionId: conversation.sessionId, contact: init.contact }, conversation);
           return finished;
         },
       });

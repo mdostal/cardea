@@ -205,6 +205,13 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'meetings open': 'meetings.open',
       'meetings joiners add': 'meetings.joiners.add',
       'meetings joiners remove': 'meetings.joiners.remove',
+      'meetings chat import': 'meetings.chat.import',
+      'meetings chat list': 'meetings.chat.list',
+      'meetings contacts extract': 'meetings.contacts.extract',
+      'meetings contacts list': 'meetings.contacts.list',
+      'meetings contacts approve': 'meetings.contacts.approve',
+      'meetings contacts reject': 'meetings.contacts.reject',
+      'meetings contacts edit': 'meetings.contacts.edit',
     });
     expect(programFindings(program, [])).toEqual([]);
   });

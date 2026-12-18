@@ -21,7 +21,8 @@ export interface GateResult {
 
 /** The engine's `ActionGate`, plus `check`, which also says why an action was changed. */
 export type ScreeningGate = ActionGate & {
-  check(action: DecisionAction, facts: Readonly<Record<string, string>>): GateResult;
+  /** `known`: ids answered by what the receptionist held about the caller at the start (PANT-3001). */
+  check(action: DecisionAction, facts: Readonly<Record<string, string>>, known?: ReadonlySet<string>): GateResult;
 };
 
 /**
@@ -46,22 +47,27 @@ export function createActionGate(config: ScreeningConfig): ScreeningGate {
   const targets = new Set(config.forwardTargets.map((t) => t.id));
   const required = config.questions.filter((q) => q.required).map((q) => q.id);
 
-  const check = (action: DecisionAction, facts: Readonly<Record<string, string>>): GateResult => {
-    if (action.type === 'select') {
+  const check = (
+    action: DecisionAction,
+    facts: Readonly<Record<string, string>>,
+    known: ReadonlySet<string> = new Set(),
+  ): GateResult => {
+    const complete = (): boolean => {
       const answered = sanitiseFacts(config, facts);
-      if (!required.every((id) => (answered[id] ?? '') !== '')) return downgrade('screening incomplete');
+      return required.every((id) => known.has(id) || (answered[id] ?? '') !== '');
+    };
+    if (action.type === 'select') {
+      if (!complete()) return downgrade('screening incomplete');
       return { action: { type: 'select', optionId: action.optionId } };
     }
     if (action.type === 'send_link') {
       // Like picking a time: only once the required questions are answered.
-      const answered = sanitiseFacts(config, facts);
-      if (!required.every((id) => (answered[id] ?? '') !== '')) return downgrade('screening incomplete');
+      if (!complete()) return downgrade('screening incomplete');
       return { action: { type: 'send_link' } };
     }
     if (action.type !== 'forward') return { action };
     if (!targets.has(action.targetId)) return downgrade('no such target');
-    const answered = sanitiseFacts(config, facts);
-    if (!required.every((id) => (answered[id] ?? '') !== '')) return downgrade('screening incomplete');
+    if (!complete()) return downgrade('screening incomplete');
     return { action: { type: 'forward', targetId: action.targetId } };
   };
 

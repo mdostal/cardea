@@ -4,7 +4,13 @@
 // expired exception (naming the entry), and fails on any remaining high or
 // critical advisory. Lower severities are printed without failing.
 //
+// A transient registry failure (ETIMEDOUT, ECONNRESET, EAI_AGAIN, ENOTFOUND, or no output at all)
+// is not an audit finding, so `npm audit` is run once more before the failure is reported.
+//
 //   node scripts/audit-check.mjs [--input <file>] [--exceptions <file>] [--today YYYY-MM-DD]
+//
+// Test seams: --npm <command> runs that command in place of `npm`; --retry-delay-ms <n> sets the
+// pause before the retry (default 3000).
 
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -22,6 +28,25 @@ function fail(message, code = 2) {
   process.exit(code);
 }
 
+const NETWORK_ERROR_RE = /\b(ETIMEDOUT|ECONNRESET|EAI_AGAIN|ENOTFOUND)\b/;
+
+// True when an `npm audit` run failed because the registry could not be reached: a failing exit
+// with no report at all, or a report that is only an error naming a network code. A report that
+// lists vulnerabilities is a finding, whatever else it says.
+function isNetworkFailure(result) {
+  if (result.status === 0) return false;
+  const stdout = (result.stdout ?? '').trim();
+  if (stdout === '') return true;
+  let parsed;
+  try {
+    parsed = JSON.parse(stdout);
+  } catch {
+    return NETWORK_ERROR_RE.test(`${stdout}\n${result.stderr ?? ''}`);
+  }
+  if (!parsed || typeof parsed !== 'object' || !parsed.error) return false;
+  return NETWORK_ERROR_RE.test(`${JSON.stringify(parsed.error)}\n${result.stderr ?? ''}`);
+}
+
 let options;
 try {
   options = parseArgs({
@@ -29,6 +54,8 @@ try {
       input: { type: 'string' },
       exceptions: { type: 'string' },
       today: { type: 'string' },
+      npm: { type: 'string' },
+      'retry-delay-ms': { type: 'string' },
     },
     allowPositionals: false,
   }).values;
@@ -79,10 +106,22 @@ if (options.input !== undefined) {
     fail(`cannot read input file ${options.input}: ${error.message}`);
   }
 } else {
-  const result = spawnSync('npm', ['audit', '--omit=dev', '--json'], {
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
-  });
+  const npm = options.npm ?? 'npm';
+  const retryDelayMs = Number(options['retry-delay-ms'] ?? 3000);
+  if (!Number.isFinite(retryDelayMs) || retryDelayMs < 0) {
+    fail(`invalid --retry-delay-ms "${options['retry-delay-ms']}"; expected a number of milliseconds`);
+  }
+  const runAudit = () =>
+    spawnSync(npm, ['audit', '--omit=dev', '--json'], {
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+    });
+  let result = runAudit();
+  if (!result.error && isNetworkFailure(result)) {
+    process.stderr.write('audit-check: npm audit hit a network error; retrying once\n');
+    if (retryDelayMs > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, retryDelayMs);
+    result = runAudit();
+  }
   if (result.error) {
     fail(`failed to run npm audit: ${result.error.message}`);
   }

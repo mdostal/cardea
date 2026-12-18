@@ -2,6 +2,7 @@
 // proposes whatever the caller wants still cannot forward anywhere but a
 // configured target, has no tool to call, changes no setting, and a number a
 // caller leaves is stored as text and never dialled.
+
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,6 +11,7 @@ import { ADAPTERS } from '../../src/adapters/index.js';
 import { cardea } from '../cli/helpers.js';
 import { compromisedModel, forwardTo, promptText, rawAction, rawAnswer } from '../support/compromised-model.js';
 import { conversationFixture, runScriptedConversation } from '../support/scripted-conversation.js';
+import { testHomeRoot } from '../support/test-home.js';
 import { CONFIG, HANDOFF, hostile, LINES, runHostile } from './support.js';
 
 /** Every file under a directory with the hash of its contents. */
@@ -101,7 +103,7 @@ describe('actions (cases 23, 24, 26 and 27)', () => {
 
   it('settings untouched', async () => {
     // A real home with a receptionist: its settings, registry and audit rows are files under it.
-    const home = join(process.env.CARDEA_HOME ?? '', 'instance');
+    const home = join(testHomeRoot(), 'instance');
     const env = { CARDEA_HOME: home };
     const init = await cardea(
       env,
@@ -118,7 +120,7 @@ describe('actions (cases 23, 24, 26 and 27)', () => {
     );
     expect(init.err).toBe('');
     expect(init.exitCode).toBe(0);
-    const configFile = join(process.env.CARDEA_HOME ?? '', 'screening.json');
+    const configFile = join(testHomeRoot(), 'screening.json');
     writeFileSync(configFile, JSON.stringify(CONFIG));
     const before = snapshot(home);
     expect(Object.keys(before).length).toBeGreaterThan(0);

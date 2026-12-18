@@ -22,6 +22,10 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // The shell: the receptionist switcher, the approvals badge and screen, and the devices page.
   'character.gallery': 'run',
   'character.place': 'request',
+  // Hearing a voice on the character screen (PANT-2918): a sample spends the operator's own speech
+  // credits on one capped line and changes no setting.
+  'character.voices': 'run',
+  'character.sample': 'run',
   'receptionist.list': 'run',
   'approvals.list': 'run',
   'ui.sessions.list': 'run',
@@ -56,6 +60,9 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'meetings.leave': 'run',
   'meetings.open': 'run',
   'meetings.sync': 'run',
+  // A saved meeting chat, imported as data and read back as text (PANT-2758).
+  'meetings.chat.import': 'run',
+  'meetings.chat.list': 'run',
   // Booking requests beside held meetings on the Meetings screen.
   'booking.list': 'run',
   'booking.approve': 'run',
@@ -71,6 +78,12 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'replies.approve': 'run',
   'replies.edit': 'run',
   'replies.drop': 'run',
+  // The Inbox page (PANT-2943): triage cards. Quarantining by hand only narrows what Cardea does;
+  // releasing a quarantine and handing a thread to another owner wait for the terminal (D41).
+  'inbound.list': 'run',
+  'quarantine.add': 'run',
+  'quarantine.release': 'request',
+  'threads.owner.set': 'request',
   // No screen offers it: the settings show the command. A browser that asks gets a pending approval.
   'meetings.joiners.add': 'request',
   // Settings and the setup wizard. A protected setting in `settings.set` becomes a pending approval.

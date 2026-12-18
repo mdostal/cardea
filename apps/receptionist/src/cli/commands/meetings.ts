@@ -3,6 +3,7 @@
 // which stays in the shell's history and shows in the list of processes.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
+import { approve, editContact, extract, list, reject } from '../../operations/ops/meeting-contacts.js';
 import {
   meetingsApproveOperation,
   meetingsDeclineOperation,
@@ -14,6 +15,11 @@ import {
   meetingsOpenOperation,
   meetingsShowOperation,
 } from '../../operations/ops/meetings.js';
+import {
+  CHAT_FILE_MAX_BYTES,
+  meetingsChatImportOperation,
+  meetingsChatListOperation,
+} from '../../operations/ops/meetings-chat.js';
 import { meetingsSyncOperation } from '../../operations/ops/meetings-sync.js';
 
 const slug = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
@@ -68,4 +74,66 @@ export function registerCommands(program: Command): void {
     ],
   });
   registerOperationCommand(joiners, meetingsJoinersRemoveOperation, { name: 'remove', arguments: [slug, adapter] });
+
+  const chat = meetings.command('chat').description('Import a saved meeting chat, and read the chat of a meeting.');
+  registerOperationCommand(chat, meetingsChatImportOperation, {
+    name: 'import',
+    arguments: [
+      slug,
+      {
+        name: 'file',
+        field: 'chat',
+        description: 'the saved or copied chat, as a text file; - reads what is piped in',
+        read: 'text-file',
+        maxBytes: CHAT_FILE_MAX_BYTES,
+      },
+    ],
+    options: [
+      {
+        flags: '--meeting <id>',
+        field: 'meeting',
+        description: 'the meeting it belongs to, from cardea meetings list',
+      },
+      { flags: '--title <title>', field: 'title', description: 'a new meeting for it: its title' },
+      {
+        flags: '--date <day>',
+        field: 'date',
+        description: 'a new meeting for it: its day, 2026-12-16, or with its start, 2026-12-16T18:30',
+      },
+      { flags: '--format <format>', field: 'format', description: 'auto (the default), meet, zoom or teams' },
+      {
+        flags: '--time-zone <zone>',
+        field: 'time_zone',
+        description: "the zone of the chat's clock times, such as Europe/Berlin; booking.time_zone or this machine's",
+      },
+      {
+        flags: '--dry-run',
+        field: 'dry_run',
+        description: 'read the chat and say what would be stored; store nothing',
+      },
+    ],
+  });
+  registerOperationCommand(chat, meetingsChatListOperation, {
+    name: 'list',
+    arguments: [slug, id],
+    options: [
+      { flags: '--limit <n>', field: 'limit', description: 'at most this many messages (default 500)', parse: Number },
+      { flags: '--after <seq>', field: 'after', description: 'start after this message number', parse: Number },
+    ],
+  });
+  const contacts = meetings.command('contacts').description('Extract and review held meeting contacts.');
+  const contact = { name: 'contact', field: 'contact', description: 'contact row id' } as const;
+  registerOperationCommand(contacts, extract, { name: 'extract', arguments: [slug, id] });
+  registerOperationCommand(contacts, list, {
+    name: 'list',
+    arguments: [slug, id],
+    options: [{ flags: '--offset <n>', field: 'offset', description: 'skip this many rows', parse: Number }],
+  });
+  registerOperationCommand(contacts, approve, { name: 'approve', arguments: [slug, id, contact] });
+  registerOperationCommand(contacts, reject, { name: 'reject', arguments: [slug, id, contact] });
+  registerOperationCommand(contacts, editContact, {
+    name: 'edit',
+    arguments: [slug, id, contact, { name: 'field', field: 'field', description: 'field to correct' }],
+    options: [{ flags: '--from <file>', field: 'value', description: 'file holding the corrected text', read: 'text' }],
+  });
 }

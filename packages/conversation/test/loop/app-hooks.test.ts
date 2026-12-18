@@ -73,6 +73,41 @@ describe('application hooks of the turn loop', () => {
     expect(conversation.state().facts).toEqual({ name: 'Alex' });
   });
 
+  it('gives the progress notice what the party said this turn, and lets the application shape a reply (PANT-3001)', async () => {
+    const parties: string[] = [];
+    const shaped: [string, string, string | undefined][] = [];
+    const conversation = await start({
+      llm: scriptedLlm([
+        { ...say('Hello. Which company?'), facts: { name: 'Alex' } },
+        say('Bye.', { type: 'end', reason: 'completed' }),
+      ]),
+      progressNotice: (_s, party) => {
+        parties.push(party);
+        return undefined;
+      },
+      shapeReply: (text, s, party) => {
+        shaped.push([text, party, s.facts.name]);
+        return text.replace(' Which company?', '');
+      },
+    });
+    expect(replies(await turn(conversation, 'I am Alex. What do you charge?'))).toEqual(['Hello.']);
+    expect(parties).toEqual(['I am Alex. What do you charge?']);
+    // It sees this turn's facts; a reply with an action is not shaped.
+    expect(shaped).toEqual([['Hello. Which company?', 'I am Alex. What do you charge?', 'Alex']]);
+    await turn(conversation, 'Thanks.');
+    expect(shaped).toHaveLength(1);
+  });
+
+  it('a shaping hook that fails leaves the reply as it was', async () => {
+    const conversation = await start({
+      llm: scriptedLlm([say('Hello.')]),
+      shapeReply: () => {
+        throw new Error('broken');
+      },
+    });
+    expect(replies(await turn(conversation, 'Hi'))).toEqual(['Hello.']);
+  });
+
   it('asks the model to note facts, then decide, then speak', () => {
     for (const keys of [[], ['name']]) {
       const schema = modelDecisionSchema(keys);
