@@ -66,3 +66,9 @@ After a build, run `npm run acceptance:callers`. The check places separate calls
 missing recall. Check the spoken answer on a reworded question, repeat it at another receptionist with sharing
 off and on, and repeat it in a fresh home. For unvouched calls, check the stored private memory as well as
 the next attested reply. Ordinary call history is separate from private caller memory.
+
+## Scripted test caller (PANT-2793)
+
+Use the test carrier for repeat calls. Keep attestation on the signed phone channel and use a fixed
+fictional caller with a fresh call ID each time. A terminal label is only a claim. The acceptance check
+must run the command twice against one marked test install and hear a detail available only on the card.
