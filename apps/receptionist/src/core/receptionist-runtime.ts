@@ -843,8 +843,8 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
 
 /**
  * What a try-it conversation's host leaves out (PANT-3007): every reader and writer of a caller's memory (memory,
- * earlier conversations, the caller card, account records), recording, booking, keypad pairing and elevation. What
- * is left is the stored rules, model, public knowledge, guard and monitor.
+ * earlier conversations, the caller card, account records), recording, booking, keypad pairing, elevation and the
+ * summary for the record. What is left is the stored rules, model, public knowledge, guard and monitor.
  */
 function withoutCallers(options: ConversationHostDeps): ConversationHostDeps {
   const {
@@ -858,6 +858,8 @@ function withoutCallers(options: ConversationHostDeps): ConversationHostDeps {
     booking: _booking,
     pairing: _pairing,
     elevation: _elevation,
+    // The summary of a call is for its record, and a try keeps none: no model call is spent on it.
+    summaryLlm: _summaryLlm,
     ...kept
   } = options;
   return kept;
