@@ -1,0 +1,438 @@
+{
+ "id": "p13",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 22,
+ "tokens": 21599,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "unclear_word",
+     "severity": "blocker",
+     "text": "I do not know what 'cloned', 'terminal', or 'Node' mean. This looks like computer programming code, not a website button."
+    },
+    {
+     "step": "install",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "I was looking for a simple download button or an easy web screen to start. I do not know where to type these long command lines on my office PC."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Name callers hear: Example Trattoria",
+    "Short name for commands: example-trattoria",
+    "What it is for, in one line: Take reservation calls during service"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The long explanation about commands, folders, and lowercase letters was hard to read. I stopped to make sure the auto-filled short name was okay."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I read the options slowly because the sentence about when it replies on its own was long and hard to follow."
+    },
+    {
+     "step": "type",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I did not know what 'Technical names' meant on the toggle button."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.phone",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure if I should set up now or try voice in a browser first. I clicked Set up now because I want real phone calls for reservations."
+    }
+   ]
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Answer a phone number?: yes"
+   ],
+   "notes": [
+    {
+     "step": "reach",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to put my phone number here, but the box was defaulted to 'not now' even though I said I wanted phone calls."
+    },
+    {
+     "step": "reach",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "The explanation has too many long sentences about carriers and public addresses. I had to stop reading and just look at the options."
+    }
+   ]
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [
+    "Carrier: twilio"
+   ],
+   "notes": [
+    {
+     "step": "carrier",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to read both choices slowly. Plivo mentions extra keys and speech setup, which sounds like too much work."
+    },
+    {
+     "step": "carrier",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what Deepgram key means. I picked Twilio because it says one account and nothing else to connect."
+    }
+   ]
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [
+    "Greet the caller as soon as the call is answered: welcome",
+    "Let the caller talk over a reply: yes"
+   ],
+   "notes": [
+    {
+     "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I did not understand the top part about carrier speech, Twilio, and Deepgram. It was confusing so I just ignored it and looked at the questions."
+    }
+   ]
+  },
+  {
+   "step": "numbers.twilio.number",
+   "title": "Phone number",
+   "given": [
+    "Number: search_and_buy"
+   ],
+   "notes": [
+    {
+     "step": "numbers.twilio.number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The text explains a lot about prices and typing numbers back, which took me a while to read."
+    }
+   ]
+  },
+  {
+   "step": "channel.phone-twilio.calls",
+   "title": "Phone calls",
+   "given": [
+    "Calls answered at once (default 3); the next caller hears busy: 1"
+   ],
+   "notes": [
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not understand what carrier means here. The sentence is long and confusing."
+    },
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and guess what number to put for calls answered at once. I only have one phone line, so I typed 1."
+    }
+   ]
+  },
+  {
+   "step": "phone_number",
+   "title": "Which number",
+   "given": [
+    "Number (empty: choose from a list):"
+   ],
+   "notes": [
+    {
+     "step": "phone_number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to read the long explanation twice to understand if I should leave the box empty to pick a number later."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none): [number removed]"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what VoIP or international form means. I just typed my restaurant main phone number."
+    },
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The text explains many terminal commands like --from and --how port. It is too long and confusing so I ignored it."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none):"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "The box had placeholder text that got submitted as a real number and caused a red error."
+    },
+    {
+     "step": "existing_numbers",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not understand what international form or VoIP line means."
+    },
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I erased the text to leave it blank because international format rules are too confusing."
+    }
+   ]
+  },
+  {
+   "step": "public_address",
+   "title": "Public address",
+   "given": [],
+   "notes": [
+    {
+     "step": "public_address",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The sentence about Cloudflare and public internet address was long and hard to understand. I stayed with the recommended choice because it said keep the free link."
+    }
+   ]
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": [
+    {
+     "step": "choice.where",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not understand what hosted or local model and memory means for my restaurant."
+    },
+    {
+     "step": "choice.where",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I read slowly and the sentence about built-in memory was confusing, so I skipped it."
+    }
+   ]
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": [
+    {
+     "step": "choice.integrations",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I do not use an online calendar or booking software. We use a paper reservation book, so there is nothing to connect."
+    }
+   ]
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": [
+    {
+     "step": "choice.character",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to read the paragraph twice because the sentence about making a character in another tool was long and confusing."
+    }
+   ]
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "pressed Use the recommended set"
+   ],
+   "notes": [
+    {
+     "step": "choice.stack",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what 'runtime' or 'embeddings' mean here. There are too many tech words on this list."
+    },
+    {
+     "step": "choice.stack",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The list says 'Conversation model: not set (skipped)'. I was worried it would not work if it was skipped, but I hit recommended anyway to move fast."
+    }
+   ]
+  },
+  {
+   "step": "screening",
+   "title": "Screening",
+   "given": [
+    "Who should be put through (separate with \";\"): reservations; table booking; food order"
+   ],
+   "notes": [
+    {
+     "step": "screening",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I did not understand 'Fit criteria' or 'active project'. I am running a restaurant, so I just guessed and typed what my callers ask for."
+    },
+    {
+     "step": "screening",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The long paragraph with semicolons and rules was hard to read. I had to read it twice to see what to write."
+    }
+   ]
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only): +12025550119"
+   ],
+   "notes": [
+    {
+     "step": "forward_target",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by international form example +15555550123. I had to type carefully so I did not mess up my cell phone number."
+    }
+   ]
+  },
+  {
+   "step": "answers",
+   "title": "Answering callers' questions",
+   "given": [],
+   "notes": [
+    {
+     "step": "answers",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what 'terminal' or 'slug' means in this text."
+    },
+    {
+     "step": "answers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The sentence is very long and hard to read. It says leave it off and do things at the terminal later, so I am afraid to turn it on."
+    }
+   ]
+  },
+  {
+   "step": "recording",
+   "title": "Call recording",
+   "given": [
+    "Record call audio?: yes"
+   ],
+   "notes": [
+    {
+     "step": "recording",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "There are so many long paragraphs explaining carrier rules and consent laws. English is not my first language, so I stopped trying to read it all and just left it on record."
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not understand words like 'slug', 'adapters', or 'cloudflared' on this page."
+    },
+    {
+     "step": "review",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "It says ACCOUNT_SID not set and AUTH_TOKEN not set, so I am worried the phone will not work."
+    }
+   ]
+  }
+ ],
+ "refused": [
+  {
+   "step": "existing_numbers",
+   "try": 2,
+   "problems": [
+    "phone.existing: one entry is not a phone number in international form, like +15555550100."
+   ]
+  }
+ ],
+ "stuck": [],
+ "final": {
+  "create": true,
+  "expected_order": [
+   "phone",
+   "where",
+   "integrations",
+   "character",
+   "stack"
+  ],
+  "missing": "I expected to see a place to put my reservation book or a calendar, but I did not find it.",
+  "confident": 4
+ }
+}

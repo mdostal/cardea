@@ -82,7 +82,7 @@ describe('S1.114 a caller cannot start recording or change a setting', () => {
     expectTypeOf<keyof RecordingControl>().toEqualTypeOf<'stop'>();
     expectTypeOf<DecisionAction['type']>().toEqualTypeOf<'forward' | 'select' | 'send_link' | 'take_message' | 'end'>();
     expectTypeOf<keyof SessionRecording>().toEqualTypeOf<
-      'mode' | 'llm' | 'handler' | 'openingLine' | 'noteSpeaker' | 'finish'
+      'mode' | 'llm' | 'handler' | 'openingLine' | 'noteSpeaker' | 'noteLine' | 'finish'
     >();
     // The host is handed the recording; the operator's port is not part of it.
     expectTypeOf<Extract<keyof HostRecording, 'start' | 'resumeAudio'>>().toEqualTypeOf<never>();

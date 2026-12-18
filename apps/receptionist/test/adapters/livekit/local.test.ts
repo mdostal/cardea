@@ -85,7 +85,7 @@ describe('local voice', () => {
   });
 
   it('a worker job talks to the engine through the host', async () => {
-    const { voice, file } = await start('talk-example-0a1b2c3d');
+    const { voice, file, outcomes } = await start('talk-example-0a1b2c3d');
     await until(() => events(file).some((e) => e.got?.t === 'turn_done'));
 
     const all = events(file);
@@ -125,6 +125,7 @@ describe('local voice', () => {
     expect(voice.link()).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/talk\/example\?t=[\w-]+$/);
 
     await voice.stop();
+    expect(outcomes).toHaveLength(1);
     const order = events(file)
       .filter((e) => e.term)
       .map((e) => e.role);

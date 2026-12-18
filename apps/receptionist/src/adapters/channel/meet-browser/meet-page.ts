@@ -227,6 +227,32 @@ export function installVoice(camera?: MeetCameraConfig & { displayName?: string 
             }
           }
 
+          // The state, the same one the operator's live panel shows: a ring and a labelled badge, so a
+          // character with one picture still shows listening, thinking and speaking apart (PANT-2801).
+          const cue = camera.cues?.[currentState as keyof NonNullable<MeetCameraConfig['cues']>];
+          if (cue) {
+            const speakingNow = currentState === 'speaking';
+            const pulse = speakingNow ? Math.max(level, 0.4 + 0.3 * Math.sin(tick / 2)) : 0;
+            ctx.beginPath();
+            ctx.strokeStyle = cue.colour;
+            ctx.lineWidth = speakingNow ? 12 + Math.round(pulse * 12) : 8;
+            ctx.arc(canvas.width / 2, canvas.height / 2 - bounce, 262 + Math.round(pulse * 16), 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.fillStyle = cue.colour;
+            ctx.fillRect(32, 32, 320, 72);
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 40px sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText(cue.label, 56, 82, 220);
+            if (currentState === 'thinking') {
+              for (let dot = 0; dot < 3; dot++) {
+                ctx.beginPath();
+                ctx.arc(292 + dot * 18, 68, dot === Math.floor(tick / 5) % 3 ? 8 : 5, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          }
+
           // Redraw after the sprite and speech effects so every frame carries the label.
           if (persona) {
             ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';

@@ -21,9 +21,18 @@ import {
   stackGroupOf,
   stackPiece,
 } from '../../adapters/stack.js';
+import { unsafePairReason } from '../../safety/model-runs.js';
 import { ADAPTER_ANSWERS } from '../adapter-answers.js';
+import { optionLabel } from '../options.js';
 import type { CoreWizardStep, StackRow } from '../plan.js';
-import { stackRowLine as rowLine, SECTION_PIECES, SETUP_CHOICES, shownAdapter as shown } from './core.js';
+import {
+  LLM_CAPABILITY,
+  stackRowLine as rowLine,
+  SECTION_PIECES,
+  SETUP_CHOICES,
+  shownAdapter as shown,
+  VOICE_RUNTIME_CAPABILITY,
+} from './core.js';
 import { LOCAL_VOICE_ADAPTER, reachesByBrowserVoice, reachesByPhone } from './reach.js';
 import { STORAGE_ADAPTER_KEY } from './storage.js';
 
@@ -68,13 +77,6 @@ export function recommendedFor(capability: string, answers: Answers): string | n
   return recommendedAdapter(capability, answersPhone(answers));
 }
 
-/** One adapter as the stack lists it: its id, " (recommended)" when it is, and its cost and speed note. */
-export function adapterLine(capability: string, id: string, text: string, answers: Answers): string {
-  const mark = recommendedFor(capability, answers) === id ? ' (recommended)' : '';
-  const note = ADAPTER_NOTES[id];
-  return `${id}${mark}: ${text}${note === undefined ? '' : ` ${note}`}`;
-}
-
 /** The header of the fifth choice. Enter, or "skip" in the browser, takes the recommended set. */
 export function stackHeader(rows: readonly StackRow[]): CoreWizardStep {
   return {
@@ -106,13 +108,22 @@ export function stackRows(answers: Answers, available: (capability: string) => r
   return STACK_GROUPS.flatMap((group) =>
     group.pieces.map((piece): StackRow => {
       const recommended = recommendedFor(piece.capability, answers);
-      const base = { group: group.title, capability: piece.capability, label: piece.label, recommended };
+      const key = piece.capability === STORAGE_PIECE ? STORAGE_ADAPTER_KEY : `adapters.${piece.capability}`;
+      const named = (adapter: string | null) => optionLabel(key, adapter ?? 'none');
+      const base = {
+        group: group.title,
+        capability: piece.capability,
+        label: piece.label,
+        recommended,
+        recommendedLabel: named(recommended),
+      };
       const section = SECTION_PIECES[piece.capability];
       const from = section === undefined ? undefined : SETUP_CHOICES.find((choice) => choice.id === section)?.title;
       const answer =
         piece.capability === STORAGE_PIECE ? answers[STORAGE_ADAPTER_KEY] : answers[`adapters.${piece.capability}`];
       const home = pieceHome(piece.capability, answers);
-      if (home === 'deferred') return { ...base, adapter: null, state: 'skipped', ...(from ? { from } : {}) };
+      if (home === 'deferred')
+        return { ...base, adapter: null, adapterLabel: 'not set', state: 'skipped', ...(from ? { from } : {}) };
       const ids = available(piece.capability);
       const fallback = recommended !== null && ids.includes(recommended) ? recommended : null;
       const adapter = typeof answer === 'string' && answer !== '' ? answer : fallback;
@@ -121,6 +132,7 @@ export function stackRows(answers: Answers, available: (capability: string) => r
       return {
         ...base,
         adapter: adapter === 'none' ? null : adapter,
+        adapterLabel: named(adapter === 'none' ? null : adapter),
         state,
         ...(home === 'section' && from !== undefined ? { from } : {}),
         ...(note === undefined ? {} : { note }),
@@ -155,7 +167,31 @@ export function choiceConflict(capability: string, adapter: unknown, context: An
     const piece = pieceLabel(capability);
     return `${copy.adapter} copies the key of ${copy.source}, so the ${piece} must be ${copy.source}; ${adapter} cannot run beside it. The earlier choice is kept.`;
   }
+  // A voice runtime and model pair over its safety-run budget cannot be chosen (PANT-2786).
+  if (capability === VOICE_RUNTIME_CAPABILITY) {
+    const llm = chosenFor(LLM_CAPABILITY, context);
+    return llm === undefined ? undefined : safetyRunConflict(llm, { ...context, [`adapters.${capability}`]: adapter });
+  }
+  if (capability === LLM_CAPABILITY) return safetyRunConflict(adapter, context);
   return undefined;
+}
+
+/** The model the operator chose for an llm adapter: its `model` answer, or the typed name after "other". */
+function chosenModel(llm: string, answers: Answers): string | undefined {
+  const own = ownAnswers(llm, answers);
+  const model = own.model === 'other' ? own.model_other : own.model;
+  return typeof model === 'string' && model.trim() !== '' ? model.trim() : undefined;
+}
+
+/**
+ * Why the model of `llm`, with the voice runtime of `answers`, cannot be chosen: its latest safety run
+ * (src/safety/model-runs.yaml) went over the failure budget. Undefined while no model is named yet.
+ */
+export function safetyRunConflict(llm: string, answers: Answers): string | undefined {
+  const model = chosenModel(llm, answers);
+  if (model === undefined) return undefined;
+  const runtime = chosenFor(VOICE_RUNTIME_CAPABILITY, answers);
+  return unsafePairReason({ ...(runtime !== undefined && runtime !== 'none' ? { runtime } : {}), llm, model });
 }
 
 /** A piece as the operator reads it, in a sentence. */

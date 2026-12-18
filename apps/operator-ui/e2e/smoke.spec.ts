@@ -15,7 +15,7 @@ export const SKIP_LINE = 'skipped: no browser installed';
 async function launch(): Promise<Browser | null> {
   try {
     const executablePath = process.env.CARDEA_UI_E2E_CHROMIUM || undefined;
-    return await chromium.launch({ headless: true, executablePath });
+    return await chromium.launch({ headless: true, args: ['--disable-gpu'], executablePath });
   } catch (error) {
     if (error instanceof Error && /Executable doesn't exist|playwright[\w-]* install/i.test(error.message)) return null;
     throw error;
@@ -116,9 +116,17 @@ async function decideAboutAMeeting(page: Page, problems: string[]) {
   await held.getByText('<b>Quarterly review</b> of the delivery plan').waitFor();
   for (const width of [360, 400]) {
     await page.setViewportSize({ width, height: 720 });
-    const wide = await page.evaluate(() => {
-      const nav = document.querySelector('.nav');
-      return document.documentElement.scrollWidth > window.innerWidth || (nav?.scrollWidth ?? 0) > window.innerWidth;
+    // The menu scrolls horizontally inside the viewport. Its last link must be reachable
+    // without scrolling the document itself.
+    const last = page.getByRole('navigation', { name: 'Main' }).getByRole('link').last();
+    await last.scrollIntoViewIfNeeded();
+    const wide = await last.evaluate((link) => {
+      const bounds = link.getBoundingClientRect();
+      return (
+        document.documentElement.scrollWidth > window.innerWidth ||
+        Math.round(bounds.left) < 0 ||
+        Math.round(bounds.right) > window.innerWidth
+      );
     });
     if (wide) problems.push(`the Meetings screen or the navigation is wider than ${width} px`);
   }
@@ -133,6 +141,7 @@ async function main() {
   const browser = await launch();
   if (!browser) {
     console.log(SKIP_LINE);
+    if (process.env.CARDEA_VERIFY_STEP) process.exitCode = 77;
     return;
   }
 
@@ -193,7 +202,7 @@ async function main() {
     await page.setViewportSize({ width: 1200, height: 800 });
     await page.locator('.shell[data-layout="two-pane"]').waitFor();
     const side = page.getByRole('complementary').getByRole('navigation', { name: 'Main' });
-    if ((await side.getByRole('link').count()) !== 12) problems.push('the side navigation does not hold every screen');
+    if ((await side.getByRole('link').count()) !== 13) problems.push('the side navigation does not hold every screen');
     if (await side.getByRole('button', { name: 'More' }).count()) problems.push('More shows from 900 px');
   } catch (error) {
     problems.push(error instanceof Error ? error.message : String(error));

@@ -55,7 +55,7 @@ in the navigation on the left.
 The bottom bar (PANT-2739) holds the screens where the daily flows start: Live, Messages, Meetings and
 Approvals, the two with a count among them. Each is marked `bar: true` in `src/app/routes.tsx`. The fifth
 item, "More", opens a sheet from the bottom (`src/app/MoreSheet.tsx`, a native modal dialog) with every other
-screen in route order: Calls, Contacts, Levels, Waiting replies, LinkedIn, Talk, Character and Settings. So
+screen in route order: Inbox, Calls, Contacts, Levels, Waiting replies, LinkedIn, Talk, Character and Settings. So
 every screen is at most two taps from any screen, and nothing scrolls sideways. Choosing a screen closes the
 sheet, and so do Close, Escape and a tap outside it. More is marked when the open screen is one of the sheet's.
 Its name stays "More", so a screen reader, or a crawler replaying a press, finds it the same way every time.
@@ -151,7 +151,7 @@ operation list or the built bundle). Run them with `npm test -w @cardea/operator
   `innerHTML`, `eval` and the other HTML sinks in `src`.
 - The bundle is self-contained: no inline script or style, no source maps, nothing loaded from another
   address. `test/build/dist-scan.test.ts` builds the app and checks this. The listener serves it with
-  `default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:;
+  `default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; media-src 'self' data:;
   frame-ancestors 'none'; base-uri 'none'; form-action 'none'`.
 - The bearer travels in the `Authorization` header only, never in an address or a cookie (see
   "Signing in" for where the browser keeps it). A 401 signs out; a `confirm_required` answer shows the exact text and
@@ -463,4 +463,6 @@ takes over, speaks on, releases, puts through and ends a call, checking what the
 opens the other screens on the real service. `CARDEA_UI_E2E_SHOTS=<folder>` saves a picture of each
 state, at phone and desktop size, light and dark; keep that folder outside the repository.
 
-Both are run by hand. Neither is part of `npm test` or `scripts/verify`.
+Both run in `scripts/verify` separately from `npm test`. The [browser gate](browser-gate.md)
+also walks setup, audits contrast and checks PWA installability. A missing browser skips both
+steps and fails verification.

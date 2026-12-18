@@ -22,6 +22,8 @@ import {
 } from '../../character/format.js';
 import { CHARACTER_CAPABILITY, type CharacterAdapter } from '../../contracts/character.js';
 import { stripControl } from '../../screening/config.js';
+import { GOOGLE_SPEECH_MODELS } from '../tts/google.js';
+import { SPEECH_MODELS } from '../tts/openai.js';
 import { readAsset, readFlayr } from './flayr-http.js';
 
 export const FLAYR = 'character.flayr';
@@ -84,8 +86,33 @@ export async function listFlayr(key: Secret) {
   return result.data.characters.map(({ id, name }) => ({ id, name: clean(name, caps.name) }));
 }
 
+function gatewayVoice(voice: z.infer<typeof bibleSchema>['voice']) {
+  if (!voice) return {};
+  const raw = voice.gatewayModelId?.trim() ?? '';
+  const fields = {
+    voice: clean(voice.gatewayVoice, caps.voiceField) || undefined,
+    instructions: clean(voice.instructions, caps.voiceInstructions) || undefined,
+  };
+  const slash = raw.indexOf('/');
+  // Older bibles supply a bare model for the configured adapter.
+  if (slash < 0) return { voice: { ...fields, model: clean(raw, caps.voiceField) || undefined } };
+
+  const provider = raw.slice(0, slash).toLowerCase();
+  const model = raw.slice(slash + 1);
+  if (provider !== 'google' && provider !== 'openai') {
+    return { warning: 'Unknown Flayr voice provider. Voice skipped. Choose Google or OpenAI in Flayr.' };
+  }
+  const models: readonly string[] = provider === 'google' ? GOOGLE_SPEECH_MODELS : SPEECH_MODELS;
+  if (!models.includes(model)) {
+    return {
+      warning: `Unsupported Flayr voice model for ${provider}. Voice skipped. Choose a supported speech model.`,
+    };
+  }
+  return { voice: { ...fields, provider, model } };
+}
+
 function settings(bible: z.infer<typeof bibleSchema>) {
-  const { identity, personality: p, voice, look, sheet } = bible;
+  const { identity, personality: p, look, sheet } = bible;
   const tone = identity.toneWords.length ? identity.toneWords : p?.toneWords;
   const colors = look?.palette.filter(isHexColor) ?? [];
   const sheetLook = clean(sheet?.look ?? look?.description, caps.look) || undefined;
@@ -117,11 +144,6 @@ function settings(bible: z.infer<typeof bibleSchema>) {
         .map((line) => clean(line, caps.sampleLine))
         .filter(Boolean)
         .slice(0, caps.sampleLines),
-    },
-    voice: voice && {
-      model: clean(voice.gatewayModelId, caps.voiceField) || undefined,
-      voice: clean(voice.gatewayVoice, caps.voiceField) || undefined,
-      instructions: clean(voice.instructions, caps.voiceInstructions) || undefined,
     },
     palette: { primary: colors[0], accent: colors[1], background: colors[2], foreground: colors[3] },
   };
@@ -285,6 +307,7 @@ export function createFlayrAdapter(key: Secret): CharacterAdapter {
           const path = a.url && (await copyImage(folder, `expression-${expressions.length + 1}`, a.url));
           if (path) expressions.push(path);
         }
+        const { voice, warning } = gatewayVoice(bible.data.bible.voice);
         const wiki = writeWikiPages(folder, bible.data.bible.wiki);
         const layers = await copyLayers(folder, approved);
         const models = await copyModels(folder, approved);
@@ -292,6 +315,7 @@ export function createFlayrAdapter(key: Secret): CharacterAdapter {
           join(folder, 'character.yaml'),
           stringify({
             ...settings(bible.data.bible),
+            voice,
             states: { idle },
             expressions,
             ...(wiki ? { wiki } : {}),
@@ -302,7 +326,7 @@ export function createFlayrAdapter(key: Secret): CharacterAdapter {
         );
         const validation = validateCharacterFolder(folder);
         if (!validation.ok) throw new Error('Invalid Flayr character format.');
-        return { folder, source, validation, cleanup };
+        return { folder, source, validation, cleanup, ...(warning ? { warning } : {}) };
       } catch (error) {
         cleanup();
         throw error;

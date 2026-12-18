@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { binaryPath, ensureBinary, extractFromTgz, installedBinaryMatches } from '../../src/tunnel/binary.js';
 import type { Fetcher } from '../../src/tunnel/check.js';
 import { CLOUDFLARED_PINS, type CloudflaredPins } from '../../src/tunnel/pins.js';
+import { testHomeRoot } from '../support/test-home.js';
 
 const RIGHT = Buffer.from('#!/bin/sh\necho fake cloudflared\n');
 const WRONG = Buffer.from('#!/bin/sh\necho tampered\n');
@@ -59,7 +60,7 @@ function serving(body: Buffer | undefined): Fetcher & { calls: string[] } {
   return Object.assign(fetcher, { calls });
 }
 
-const home = () => process.env.CARDEA_HOME as string;
+const home = () => testHomeRoot();
 
 describe('S1.88 cloudflared binary fetch', () => {
   it('checksum gate', async () => {

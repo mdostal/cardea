@@ -14,7 +14,7 @@ import { fakeServices, renderApp } from '../support/render';
 /** The phone the Ariadne judge measures with (390 × 844); only the width reaches the layout. */
 const PHONE = 390;
 const BAR = ['Live', 'Messages', 'Meetings', 'Approvals', 'More'];
-const MORE = ['Calls', 'Contacts', 'Levels', 'Waiting replies', 'LinkedIn', 'Talk', 'Character', 'Settings'];
+const MORE = ['Inbox', 'Calls', 'Contacts', 'Levels', 'Waiting replies', 'LinkedIn', 'Talk', 'Character', 'Settings'];
 
 /** A navigation item's name is its label, followed by a count when it has one. */
 const named = (label: string) => (name: string) =>

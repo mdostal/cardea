@@ -32,6 +32,7 @@ describe('J3.111 the Meetings screen', () => {
       'Upcoming 2',
       'Past and not joined 7',
       'Join a meeting',
+      'Import a meeting chat',
     ]);
     // The next one first; of what is over, the latest first.
     expect(rowsOf('Held')).toEqual(['m-held-1', 'm-held-2']);

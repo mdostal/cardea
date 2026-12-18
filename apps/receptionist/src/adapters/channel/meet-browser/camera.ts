@@ -2,6 +2,8 @@
 // for the real-Chrome Google Meet page's 2D canvas camera (s9-meeting-camera, D65, D67).
 // Images stay under the receptionist's own directory and are passed as data URIs so the Meet page
 // never reaches back to the operator listener or local filesystem.
+
+import { type CharacterStateCue, characterStateCues } from '../../../character/cues.js';
 import {
   CHARACTER_DEFAULT_BACKGROUND,
   CHARACTER_STATES,
@@ -30,6 +32,8 @@ export interface MeetCameraConfig {
   states: Partial<Record<CharacterState, string>>;
   /** Optional layered 2D art (body, eyes, brows, mouth shapes A–F, G, H, X) as data URIs (D70). */
   layers?: MeetCameraLayers;
+  /** The badge and ring drawn for each state but `idle`, so every state shows even with one picture. */
+  cues?: Partial<Record<CharacterState, CharacterStateCue>>;
 }
 
 function toDataUri(format: 'png' | 'jpeg' | 'webp', bytes: Buffer): string {
@@ -108,7 +112,12 @@ export function cameraConfigFromCharacter(
     }
   }
 
-  return { background, states, ...(layers ? { layers } : {}) };
+  return {
+    background,
+    states,
+    ...(layers ? { layers } : {}),
+    cues: characterStateCues(character.manifest.palette),
+  };
 }
 
 /** Reads the receptionist's installed character and returns its Meet camera payload, or undefined if none. */

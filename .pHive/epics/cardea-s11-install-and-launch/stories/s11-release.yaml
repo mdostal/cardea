@@ -23,6 +23,7 @@ description: |
   - `CHANGELOG.md` or release notes for the version, from the merged epics.
   - Version bump across the workspace packages.
   - `scripts/release-dry-run` passing and its output in the PR.
+  - `npm run release:gate -- --release` passing (PANT-2782): every persona finding in `docs/research/persona-sim/blockers.yaml` fixed or accepted by the operator, and release notes that mark each behaviour whose check in `docs/live-checks.yaml` has not passed as "not proven live".
   - The tag after merge.
 
   OUT OF SCOPE. Publishing to package registries (a later decision).

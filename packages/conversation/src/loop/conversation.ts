@@ -81,6 +81,10 @@ export interface ScriptedLines {
   invalidSelection?: string;
   /** When the conversation hands off to a message: a second model failure, or a monitor handoff. */
   handoff: string;
+  /** In place of a reply with no words in it (PANT-2780); the apology when absent. The conversation goes on. */
+  emptyReply?: string;
+  /** In place of a reply with no words that also ends the conversation, by the action it ends with (PANT-2780). */
+  emptyClose?: Partial<Record<DecisionAction['type'], string>>;
 }
 
 /** Read-only memory for one contact. The engine never writes memory. */
@@ -141,9 +145,18 @@ export interface ConversationConfig {
   /**
    * The application's own note on where the conversation stands, added to every model call as a
    * `system_notice` part. It must hold no text the other party stated: a notice is the engine's or
-   * the application's word, so caller text in it would lose its `party` origin.
+   * the application's word, so caller text in it would lose its `party` origin. `party` is what the
+   * other party said this turn, for the application to read; it is never copied into the notice.
    */
-  progressNotice?: (state: Readonly<ConversationState>) => string | undefined;
+  progressNotice?: (state: Readonly<ConversationState>, party: string) => string | undefined;
+  /**
+   * The application's last word on a reply that keeps the conversation going (no action), after the
+   * guard and every fixed line the engine chose: for example taking out a question the application
+   * holds back this turn (PANT-3001). It may only take text out or put a fixed line of its own in; it
+   * never adds words of the model's or the other party's. It sees the state with this turn's facts and
+   * `party`, what the other party said this turn. A hook that fails leaves the reply as it was.
+   */
+  shapeReply?: (text: string, state: Readonly<ConversationState>, party: string) => string;
   /**
    * What the application adds to the model's context for this turn only, asked once per turn before
    * the model. The parts are data: only text parts of origin `memory` or `system_notice` are taken,
@@ -480,7 +493,7 @@ export async function createConversation(
     }
 
     // 2. Ask the model: rules as configured, then memory, the target ids and this turn's party parts as data.
-    const progress = cfg.progressNotice?.(state());
+    const progress = cfg.progressNotice?.(state(), party);
     let added: ContentPart[] = [];
     if (cfg.context) {
       try {
@@ -674,6 +687,17 @@ export async function createConversation(
       heldMessage = true;
       action = null;
     }
+
+    if (action === null && cfg.shapeReply) {
+      try {
+        text = cfg.shapeReply(text, state(), party);
+      } catch {
+        // The reply stays as it was.
+      }
+    }
+
+    // A reply with no words is never sent (PANT-2780): the caller would hear nothing. A fixed line goes instead.
+    if (text.trim() === '') text = (action && lines.emptyClose?.[action.type]) ?? lines.emptyReply ?? lines.apology;
 
     // 5. Count the reply (repeats, output characters) and show it to the monitor.
     const replyBreach = counter.note({ type: 'reply', text });

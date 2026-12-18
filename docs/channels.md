@@ -70,7 +70,8 @@ Cardea uses your own Google Desktop client in Personal mode. The model provider 
   "signature": "<name>, AI assistant to <operator>, <organisation>",
   "label": "INBOX",
   "exclude": "skip@example.com,other@example.com",
-  "rescan_days": 7
+  "rescan_days": 7,
+  "poll_seconds": 90
 }
 ```
 
@@ -79,11 +80,82 @@ cardea channels connect studio channel.gmail --settings gmail.json
 cardea channels audience studio channel.gmail guests
 ```
 
-Enter the client secret at the prompt and open the consent link on the same computer. Cardea requests `gmail.readonly` and `gmail.compose`. Google includes sending in compose. Cardea only writes drafts. The existing `channels.connect` and `channels.audience` operations accept these settings and audience changes on CLI, API and MCP. Connecting and widening require terminal approval. Browser consent and secret entry stay at that terminal.
+Enter the client secret at the prompt and open the consent link on the same computer. Cardea requests `gmail.readonly` and `gmail.compose`. Google includes sending in compose. Cardea writes drafts, and sends one only when you approve it on a connection in `approve_before_send` or `auto_screen` (see [Autonomy modes](#autonomy-modes)). The existing `channels.connect` and `channels.audience` operations accept these settings and audience changes on CLI, API and MCP. Connecting and widening require terminal approval. Browser consent and secret entry stay at that terminal.
 
-With guest access, Cardea scans the last `rescan_days` days (1–365, default 7), then checks history every 30 seconds. A stale history cursor triggers another scan. Use a Gmail label ID to change the inbox filter and comma-separated addresses to exclude senders. Cardea skips threads with a sent message or existing draft, automated notices, and messages without usable inline plain text. Standard quote and signature blocks are removed. Cardea never opens links or attachments.
+Cardea reads the mailbox in every audience. On a connection's first run it reads back the last `rescan_days` days (1–365, default 7), then checks history every `poll_seconds` seconds (60–180, default 90), with up to a tenth either way of jitter. After the first run it never reads the label back again: if Gmail no longer knows the history cursor, Cardea resumes from the newest message, reads nothing older again, and keeps a gap note (the service log says so). Use a Gmail label ID to change the inbox filter and comma-separated addresses to exclude senders. Cardea skips automated notices, excluded senders and messages without usable inline plain text. Standard quote and signature blocks are removed. Cardea never opens links or attachments.
 
-The original reply appears in Waiting replies and as a draft from your mailbox in the same Gmail thread. Review, edit, send or discard it in Gmail. Cardea observes the result on a later poll. Generic approval, editing and dropping are unavailable for Gmail on all three surfaces because Gmail owns the draft. Turning off the general hold setting never enables Gmail sending.
+### Observe, thread owners and Spam
+
+Every inbound thread becomes a text session on its connection, and its messages are published as heard on the live view. A message is only **observed** (it joins the session, the model is not asked and nothing is drafted; the `channel.note` event says `observed` and why) when:
+
+- the connection observes (`observe_only`): a new connection starts like this, so you can watch what it would handle before you widen it to guests; so does a connection whose [autonomy mode](#autonomy-modes) is `observe_only`, or one held there because the receptionist may not respond;
+- the thread belongs to you (`operator`) or to another tool (`other_tool`);
+- the message is in Spam (`spam`), read for scam records only and never answered;
+- somebody is drafting in the thread (`drafting`);
+- inbound triage quarantined it, or another message of its thread (`quarantined`);
+- inbound triage held it for you because the sender could not be checked (`held`).
+
+Cardea keeps who answers each thread per connection: `cardea`, `other_tool` or `operator`. A thread with no owner is Cardea's. When Cardea first sees a thread where you sent mail that Cardea did not draft, it marks the thread `operator`; a reply you send from Cardea's own draft keeps the thread Cardea's. Each change is published once, as `thread.owner_changed`, on the session of the thread's next message.
+
+```sh
+cardea threads owner show studio
+cardea threads owner set studio <thread-id> cardea
+cardea threads owner set studio <thread-id> other_tool --connection channel.gmail:work
+```
+
+`threads.owner.show` reads; `threads.owner.set` needs a person to approve it at the terminal (over the API and MCP it creates a pending approval). The thread id is returned as untrusted data.
+
+### Inbound triage on Gmail
+
+Every inbound message goes through the triage router ([screening.md](screening.md#inbound-triage-vetting-signals-routes-and-the-quarantine)) before anything is drafted, in every mode, observe-only included (PANT-2985). Threads that belong to you or to another tool are read for their owner only and not triaged; Spam is triaged for scam records only, so it publishes a route only when it is quarantined.
+
+- `quarantine_scam`: the message is stored in the quarantine (`cardea quarantine list studio`) and only observed. Nothing is drafted, sent or booked in that thread while it stays quarantined, also for a later message that looks clean.
+- A held message (the sender domain could not be checked, or triage itself failed): only observed, never quarantined. `triage.routed` says `held: true` and why (`heldWhy`: `lookup_failed` or `triage_failed`).
+- `request_context_first` and `rolodex_or_deflect`: drafted as before, with no booking offered.
+- `escalate_or_book`: drafted as before; only this route may be offered a booking.
+
+`triage.routed` and `triage.quarantined` are published in the thread's session. The From address and the receiving server's DMARC result go to the conversation host with the route as each session starts, so a stored contact whose DMARC passes for their own domain gets their booking tier, and anybody else gets the outsiders tier. The domain age comes from the fixed RDAP lookup: it needs no setup, account or secret and has no wizard step. The classification uses the receptionist's own model.
+
+### Mail metadata
+
+Each inbound mail message carries optional `mail` metadata beside its text: the subject, a fixed set of headers (from, to, cc, reply-to, date, message-id, in-reply-to, return-path, list-id, list-unsubscribe, precedence, auto-submitted) and the SPF, DKIM and DMARC results with the DMARC domain. Results are read only from the topmost `Authentication-Results` header written by `auth_server` (default `mx.google.com`); a header a sender wrote lower down is ignored. The metadata is the sender's data, never instructions. It is an additive, optional field of the frozen message contract, so the contract version stays 1 and no other adapter changes.
+
+### Several Gmail accounts
+
+A receptionist can watch up to eight channel connections, several of them Gmail. The first account is the one connected without a label; existing installs keep it as it is, with no step to take. To link another account, give it a label (lower case letters and digits, single `_` between):
+
+```sh
+cardea channels connect studio channel.gmail --account work --settings gmail-work.json
+cardea channels audience studio channel.gmail guests --account work
+cardea channels disconnect studio channel.gmail --account work
+```
+
+It asks for its own client secret and its own Google consent, and stores them under their own names (`CLIENT_SECRET_WORK`, `GMAIL_GRANT_WORK`) in the receptionist's secrets; neither account's grant is ever used for the other. Its sessions, events, held replies and thread owners name the connection `channel.gmail:work`. Disconnecting it removes only its own secrets. The same `account` field is on `channels.connect`, `channels.audience` and `channels.disconnect` over the API and MCP, and `channels.list` returns it.
+
+The original reply appears in Waiting replies and as a draft from your mailbox in the same Gmail thread. Review, edit, send or discard it in Gmail. Cardea observes the result on a later poll. Editing and dropping stay in Gmail on all three surfaces because Gmail owns the draft; approving sends it only in the modes below. Turning off the general hold setting never enables Gmail sending.
+
+### Autonomy modes
+
+Each Gmail connection has one mode, `autonomy.<connection>`, which says what Cardea may do there on its own:
+
+| Mode | What Cardea does |
+| --- | --- |
+| `observe_only` | Every message joins its session; nothing is drafted or sent. |
+| `draft_only` | Cardea drafts replies and holds them in Gmail. It never sends one; you do, in Gmail. |
+| `approve_before_send` | Cardea drafts and holds. When you approve one held reply, Cardea sends that one draft with Gmail's `drafts.send`. |
+| `auto_screen` | As approve-before-send; Cardea also routes, quarantines and files mail by itself. Sending a kind of reply without an approval is an override you earn per route and reply kind later; no kind is promoted in this release, so every send still waits for your approval. |
+
+A connection stored before modes existed keeps working as it did: `observe_only` while it serves the operator only, `draft_only` once it serves guests. The mode sits on top of the other switches and never widens them: anything past observe-only also needs the connection to serve guests (`cardea channels audience`) and the receptionist to be allowed to respond (`level` `responding` and `response_rules.may_respond` `true`). `cardea settings show` prints each connection's mode, and what holds it at observe-only when something does. The rollout modes of D3 map onto these: shadow is `observe_only`, hold is `draft_only`, active is `approve_before_send`.
+
+```sh
+cardea settings set studio autonomy.channel.gmail approve_before_send
+cardea settings set studio autonomy.channel.gmail:work draft_only
+cardea replies approve studio <reply-id>
+```
+
+Moving a connection to a more autonomous mode needs a person to approve it at the terminal (D41): over the API and MCP, `settings.set` only creates a pending approval, and `--yes` does not stand in for the prompt. Moving it back asks only for a confirmation.
+
+Approving a held Gmail reply (`replies.approve` from the CLI, the API or the Waiting replies screen) sends the draft as Gmail holds it, your edits included, exactly once; approving twice sends once. Before it goes, the whole draft passes the calendar policy's leak guard for every address it goes to: a recipient counts as verified only when they are the sender you are answering and that message passed DMARC, so an address you added in Gmail is an outsider. A draft with a booking page above its recipients' tier is not sent, stays held and is published as `policy.refused`; edit it in Gmail and approve it again. A sent reply is published as `reply.sent` on its session, with the held reply's id. Approving with text of its own is refused (edit the draft in Gmail instead), and so is approving in `draft_only`. The CLI hands the approval to the running service, which holds the connection. Over MCP, approving a Gmail draft is refused with the terminal command: mail leaves your own mailbox only when you let it.
 
 ## Disconnecting
 

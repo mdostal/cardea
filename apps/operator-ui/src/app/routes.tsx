@@ -4,6 +4,7 @@ import { Approvals } from '../screens/Approvals';
 import { CallsScreen } from '../screens/Calls';
 import { Character } from '../screens/Character';
 import { ContactCardScreen } from '../screens/ContactCard';
+import { Inbox } from '../screens/Inbox';
 import { Levels } from '../screens/Levels';
 import { LinkedIn } from '../screens/LinkedIn';
 import { LivePanel } from '../screens/LivePanel';
@@ -23,7 +24,7 @@ export interface ScreenRoute {
   /** Shown inside the navigation item, e.g. a count. */
   badge?: ComponentType;
   /**
-   * In the bottom bar on a phone (below 900 px). The bar holds where the daily flows start (D76): Live, Messages,
+   * In the bottom bar on a phone (below 900 px). The bar holds where the daily flows start: Live, Messages,
    * Meetings and Approvals, the two with a count among them; every other screen is one tap further, in More.
    */
   bar?: true;
@@ -31,6 +32,7 @@ export interface ScreenRoute {
 
 export const routes: readonly ScreenRoute[] = [
   { path: '/live', label: 'Live', screen: <LivePanel />, bar: true },
+  { path: '/inbox', label: 'Inbox', screen: <Inbox /> },
   { path: '/calls', pattern: '/calls/:id?', label: 'Calls', screen: <CallsScreen /> },
   { path: '/contacts', pattern: '/contacts/:contactId?', label: 'Contacts', screen: <ContactCardScreen /> },
   { path: '/levels', label: 'Levels', screen: <Levels /> },
