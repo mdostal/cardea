@@ -182,7 +182,9 @@ describe('takeover of a call in the running service', () => {
       }),
     );
     try {
-      const tools = (await client.listTools()).tools.map((tool) => tool.name).filter((name) => /live/.test(name));
+      const tools = (await client.listTools()).tools
+        .map((tool) => tool.name)
+        .filter((name) => name.startsWith('calls.live.'));
       expect(tools.sort()).toEqual(['calls.live.end', 'calls.live.list', 'calls.live.release']);
       const released = await client.callTool({ name: 'calls.live.release', arguments: input });
       expect(JSON.stringify(released)).toContain('model');
