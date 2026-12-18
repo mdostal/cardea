@@ -2,7 +2,7 @@
 
 The test provider pack lets a test run the built `cardea` program the way an operator runs it, with every provider replaced by a fake on this machine. A test sets a home up with `cardea init --answers`, runs `cardea start` in its own process, and places a scripted call through a fake carrier. The test in `apps/receptionist/test/e2e/test-pack-start.test.ts` does this.
 
-It is for tests only. An operator never sets it.
+Use it only with a dedicated test home.
 
 ## The switch
 
@@ -72,3 +72,18 @@ the next attested reply. Ordinary call history is separate from private caller m
 Use the test carrier for repeat calls. Keep attestation on the signed phone channel and use a fixed
 fictional caller with a fresh call ID each time. A terminal label is only a claim. The acceptance check
 must run the command twice against one marked test install and hear a detail available only on the card.
+
+Run `npm run acceptance:callers` for a self-contained demonstration. To use your own running pack,
+work from the built checkout with the same `CARDEA_HOME`, `CARDEA_TEST_PACK` and `CARDEA_PUBLIC_PORT`
+as the test service. Use its fixture signing token and set `VOICE_URL` to the fake carrier's
+`twilio.voiceUrl(number)` for the destination. Replace the example number with that fixture number.
+
+```sh
+npm run -s test-caller -- "$VOICE_URL" +14155550100 "Please name my collection Cobalt Finch."
+# Wait for the first call's card update to finish.
+npm run -s test-caller -- "$VOICE_URL" +14155550100 "Which collection is on my card?"
+```
+
+Each invocation sends one line over loopback, prints the spoken reply as JSON and hangs up.
+The acceptance model answers the second call with `{"reply":"Cobalt Finch"}` only when the
+current prompt contains the rendered project line. Other test models can phrase the answer differently.
