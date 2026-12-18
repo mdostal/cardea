@@ -116,7 +116,11 @@ const MODEL_KEYS = [
   'costReply',
 ] as const;
 
-const literal = (value: unknown): string => (typeof value === 'string' ? `'${value}'` : String(value));
+/** A value as TypeScript source. A string is single-quoted with its backslashes, quotes and line breaks escaped. */
+const literal = (value: unknown): string =>
+  typeof value === 'string'
+    ? `'${value.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r/g, '\\r').replace(/\n/g, '\\n')}'`
+    : String(value);
 
 /** The text of snapshot.ts for a study, written the way the formatter writes it. */
 export function snapshotSource(results: StudyResults): string {

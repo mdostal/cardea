@@ -175,6 +175,16 @@ describe('the copy of latest/ that ships with the build', () => {
     expect(source).not.toContain('price:');
   });
 
+  it('escapes a model id with a quote or a backslash, so the file still parses', () => {
+    const [first] = run().llm;
+    if (first === undefined) throw new Error('the fixture needs a model');
+    const odd = "vendor/it's-a\\model";
+    const source = snapshotSource({ date: '2026-02-01', models: [{ ...first, id: odd }] });
+    expect(source).toContain(`id: 'vendor/it\\'s-a\\\\model'`);
+    const literal = /id: ('(?:[^'\\]|\\.)*')/.exec(source)?.[1] ?? '';
+    expect(JSON.parse(`"${literal.slice(1, -1).replace(/\\'/g, "'").replace(/"/g, '\\"')}"`)).toBe(odd);
+  });
+
   it('is written to the file it is given', () => {
     const file = join(dir, 'deep', 'snapshot.ts');
     writeSnapshot({ date: '2026-02-01', models: run().llm }, file);

@@ -159,6 +159,9 @@ const need = (keys: Keys, name: KeyName): string => {
 export function realExecutors(): Executors {
   return {
     async llm(entry, ctx) {
+      // Every key first: a missing one is a failed line at once, before the built engine and the bench load.
+      const keys = { route: need(ctx.keys, routeKey(entry)), embeddings: need(ctx.keys, 'google') };
+      const judgeKeys = { anthropic: need(ctx.keys, 'anthropic'), gateway: need(ctx.keys, 'gateway') };
       const built = await loadBuilt();
       const { runBench } = (await import('../../../../../scripts/research/memory-bench.mjs')) as unknown as {
         runBench: Parameters<typeof runLlm>[3];
@@ -168,7 +171,7 @@ export function realExecutors(): Executors {
       const bench = await runLlm(
         entry,
         {
-          keys: { route: need(ctx.keys, routeKey(entry)), embeddings: need(ctx.keys, 'google') },
+          keys,
           work,
           sets: ctx.sets,
           price,
@@ -180,7 +183,7 @@ export function realExecutors(): Executors {
         runBench,
       );
       const judged = await rejudgeRun(bench.raw.sets, {
-        keys: { anthropic: need(ctx.keys, 'anthropic'), gateway: need(ctx.keys, 'gateway') },
+        keys: judgeKeys,
         fetchImpl: ctx.fetchImpl,
         meter: ctx.meter,
       });
