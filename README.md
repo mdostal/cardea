@@ -297,6 +297,10 @@ The operator UI's Talk page (`/talk`) holds the same kind of typed test conversa
 
 The page calls four operations, also on the CLI as `cardea talk-session start <slug> [--caller <label>]`, `say <session> <text>`, `end <session>` and `voice <slug>`: `talk.start`, `talk.say` and `talk.end` need `write`, and `talk.voice` (`read`) says only whether local voice is set up, never a link or token. The sessions live in the running operator service, so a one-shot `cardea talk-session start` with no service running fails and says to run `cardea start`. When local voice is set up, the page says that the voice page is opened from the link `cardea start` prints on this computer. A typed `cardea talk` session is unchanged.
 
+### Try how it sounds
+
+`cardea try <slug>` is a typed try with no memory (PANT-3007): the stored rules, model, offers and knowledge, no caller's memory read or written, and nothing recorded or stored. A line such as "fewer fillers" or "shorter answers" changes the try, and at the end you choose whether to keep it in the settings. `--voice` speaks it in the browser. The setup wizard offers it right after review. It is also three operations, `try.start`, `try.say` and `try.end` (`write`), on the CLI as `cardea try-session start <slug>`, `say <session> <text>` and `end <session>`. Their sessions live in the running operator service, and the replies come back only as marked untrusted data. See [docs/first-receptionist.md](docs/first-receptionist.md#try-it-now).
+
 ### Talk to it by voice
 
 Choose browser voice in `cardea setup`. Run `cardea start` and open the one-time link it prints for your receptionist on this machine. The operator live view shows the session, caller turns and replies. Keep the link private. With the service stopped, `cardea talk <slug> --voice` starts a standalone session using the same stored receptionist. Ctrl-C stops the page and its LiveKit server and worker.

@@ -247,6 +247,30 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { session_id: 'sess-1' },
     output: { session_id: 'sess-1', outcome: { kind: 'ended', why: 'operator' } },
   },
+  'try.start': {
+    input: { slug: 'studio' },
+    output: {
+      session_id: 'try-1',
+      opening_line: 'Hello.',
+      suggested_line: 'what can you do?',
+      sound: { fillers: true, chattiness: 'normal' },
+    },
+  },
+  'try.say': {
+    input: { session_id: 'try-1', text: 'Hi' },
+    output: {
+      session_id: 'try-1',
+      replies: ['Hello.'],
+      tuned: null,
+      refused: null,
+      ended: false,
+      sound: { fillers: true, chattiness: 'normal' },
+    },
+  },
+  'try.end': {
+    input: { session_id: 'try-1' },
+    output: { session_id: 'try-1', to_keep: [] },
+  },
   'ui.sessions.revoke': {
     input: { id: 'ui_0123456789abcdef' },
     output: { revoked: true, id: 'ui_0123456789abcdef' },

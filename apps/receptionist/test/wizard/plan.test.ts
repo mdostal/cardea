@@ -49,6 +49,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'storage_destination',
       'screening',
       'forward_target',
+      'sound',
       'recording',
       'review',
       'apply',
@@ -79,6 +80,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'storage_destination',
       'screening',
       'forward_target',
+      'sound',
       'recording',
       'review',
       'apply',
@@ -127,8 +129,11 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     const screened = { ...storage, 'screening.fit_criteria': '', 'screening.greeting': '' };
     expect(walk(screened)).toBe('forward_target');
     const forwarded = { ...screened, 'forward.number': '', 'forward.label': 'the owner' };
-    expect(walk(forwarded)).toBe('recording');
-    const done = { ...forwarded, 'recording.audio_default': true, 'recording.announce': true };
+    expect(walk(forwarded)).toBe('sound');
+    // How it sounds (PANT-3007): Enter takes casual and human, and no offers of its own.
+    const sounded = { ...forwarded, 'persona.sound': 'casual', 'persona.offers': '' };
+    expect(walk(sounded)).toBe('recording');
+    const done = { ...sounded, 'recording.audio_default': true, 'recording.announce': true };
     expect(buildWizardPlan(registry, incoming, done).next).toBeNull();
 
     // A capability left without an adapter contributes no steps.

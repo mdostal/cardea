@@ -195,6 +195,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'meetings.ts'),
       join('core', 'outreach.ts'),
       join('core', 'receptionist-runtime.ts'),
+      // A try-it conversation reads how it sounds now: `persona.fillers` and `chattiness` (PANT-3007).
+      join('core', 'stored-try.ts'),
       join('lifecycle', 'backup-restore.ts'),
       join('lifecycle', 'remove.ts'),
       join('meetings', 'hosted.ts'),
@@ -217,6 +219,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('wizard', 'steps', 'calendar.ts'),
       join('wizard', 'steps', 'core.ts'),
       join('wizard', 'steps', 'screening.ts'),
+      // How it sounds reads the persona caps and the offer format (PANT-3007).
+      join('wizard', 'steps', 'sound.ts'),
       join('wizard', 'steps', 'storage.ts'),
     ]);
     const opImports = collectModuleReferences(parseFile(resolve(appSrc, 'operations', 'ops', 'settings.ts')))
