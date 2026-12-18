@@ -42,7 +42,9 @@ export interface ScamReader {
 
 export function bindMemoryLayers(spaceId: string, scopeId: string, scamReader?: ScamReader) {
   // Neither an operator-supplied space name nor a scope is a path component.
-  const namespace = createHash('sha256').update(JSON.stringify([spaceId, scopeId])).digest('hex');
+  const namespace = createHash('sha256')
+    .update(JSON.stringify([spaceId, scopeId]))
+    .digest('hex');
   return (id: CardeaLayer) => {
     const manifest = cardeaManifest();
     const entry = manifest.layers.find((item) => item.id === id);

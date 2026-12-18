@@ -26,19 +26,40 @@ try {
     }
     if (id === 'channel-conversations') await assert.rejects(handle.exportLayer(id), /denied/);
     const times = [];
+    let relevant = 0;
+    let retrieved = 0;
     for (let i = 0; i < 100; i++) {
       const start = performance.now();
       const { hits, mode } = await handle.recall(id, read, query);
       times.push(performance.now() - start);
       assert.equal(mode, 'local');
-      assert.deepEqual(hits.map((hit) => hit.content), [fact]);
+      retrieved += Math.min(hits.length, 1);
+      if (hits[0]?.content === fact) relevant++;
+      assert.deepEqual(
+        hits.map((hit) => hit.content),
+        [fact],
+      );
       assert.equal(hits[0].provenance.source, sources.get(id));
     }
     times.sort((a, b) => a - b);
     const start = performance.now();
     await handle.remember(id, write, 'Fresh fixture');
-    assert.deepEqual((await open(id).recall(id, read, 'Fresh')).hits.map((hit) => hit.content), ['Fresh fixture']);
-    console.log(JSON.stringify({ id, p50: times[49], p95: times[94], p99: times[98], updateMs: performance.now() - start, recallAt1: 1, precisionAt1: 1, tokens: 0 }));
+    assert.deepEqual(
+      (await open(id).recall(id, read, 'Fresh')).hits.map((hit) => hit.content),
+      ['Fresh fixture'],
+    );
+    console.log(
+      JSON.stringify({
+        id,
+        p50: times[49],
+        p95: times[94],
+        p99: times[98],
+        updateMs: performance.now() - start,
+        recallAt1: relevant / times.length,
+        precisionAt1: relevant / retrieved,
+        tokens: 0,
+      }),
+    );
   }
 } finally {
   await rm(root, { recursive: true, force: true });
