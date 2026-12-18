@@ -23,6 +23,7 @@ export interface StoredTalkDeps {
   registry: Registry;
   settings: Pick<StoredSettingsAccess, 'document'>;
   live: LiveSide;
+  voiceReady?: ReadonlySet<string>;
   /** Receives failures, never anything that was said. */
   warn(slug: Slug, error: unknown, message: string): void;
 }
@@ -84,8 +85,9 @@ export function createStoredTalk(deps: StoredTalkDeps): LocalTalk {
         },
         salt: opened.salt,
         labelOf: (targetId) => labels.get(targetId),
-        // `cardea start` serves no voice page yet (src/channels/local/voice-start-hook.ts), so it offers none.
-        voiceConfigured: false,
+        get voiceConfigured() {
+          return deps.voiceReady?.has(slug) ?? false;
+        },
         stale: async () => (await deps.runtime().access.receptionist(slug))?.id !== id,
         close: () => opened.close(),
       };

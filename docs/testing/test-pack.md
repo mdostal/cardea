@@ -38,6 +38,7 @@ The pack file is JSON:
 |---|---|
 | `carrier` | The phone carrier. Every Twilio request goes to `<carrier>/twilio` as JSON (`method`, `uri`, `params`, `data`) and the fake answers `{ "statusCode", "body" }`. |
 | `publicUrl` | The quick tunnel. The public address is fixed (https, no path or trailing slash), and no tunnel program is downloaded or started. |
+| `voicePort` | First signalling port for the scripted LiveKit worker in `test/support/pack-voice.mjs`. The voice test supplies the fake server through the wizard and sends the page’s room to the worker over loopback. |
 | `hosts` | Each named provider host (model, speech, Cal.com, Calendly, Google). A request to it goes to the loopback address given, with the same path and query. |
 
 Every address in `carrier` and `hosts` must be plain `http` on this machine (`127.0.0.1`, `localhost` or `::1`). With the pack on, `cardea` refuses any other connection off this machine, so a test cannot reach the network by mistake.

@@ -15,6 +15,7 @@
 import { lstatSync, readFileSync, statSync } from 'node:fs';
 import net from 'node:net';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { ADAPTERS } from '../adapters/index.js';
 import { isLoopback } from '../adapters/llm/loopback.js';
@@ -47,6 +48,8 @@ const hostName = z
 
 export const testPackSchema = z.strictObject({
   v: z.literal(1),
+  /** Run the scripted LiveKit worker on a test pair of loopback ports. */
+  voicePort: z.number().int().min(1024).max(65533).optional(),
   /** Base address of the fake carrier; Twilio REST requests are posted to `<carrier>/twilio`. */
   carrier: loopbackUrl.optional(),
   /** The public address the fixed tunnel hands out (https, no trailing slash). */
@@ -182,6 +185,12 @@ export function guardSockets(): void {
 /** The seams the pack gives the CLI. */
 export function packSeams(pack: TestPack): CliSeams {
   const seams: CliSeams = {};
+  if (pack.voicePort !== undefined) {
+    seams.voice = {
+      basePort: pack.voicePort,
+      workerScript: fileURLToPath(new URL('../../test/support/pack-voice.mjs', import.meta.url)),
+    };
+  }
   if (pack.carrier !== undefined) {
     const httpClient = loopbackTwilioClient(pack.carrier);
     seams.adapters = Object.freeze(
