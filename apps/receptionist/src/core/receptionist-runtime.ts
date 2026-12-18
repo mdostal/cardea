@@ -187,6 +187,12 @@ export interface ReceptionistRuntime {
   holds(sessionId: string): boolean;
   /** Whether a model-written text holds anything the guard protects, for a printed field. */
   withholds(text: string): boolean;
+  /**
+   * Waits for what finished conversations still write to memory (the caller's card, the recall index) and lets
+   * it finish; `close` cuts it short. `cardea talk --vouched`, a process that ends after one conversation, calls
+   * this first, so the next conversation reads the card this one wrote (PANT-3005).
+   */
+  settle(): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -776,6 +782,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       },
       holds: (sessionId) => takeover?.holds(sessionId) ?? false,
       withholds: (text) => (lastConfig === undefined ? false : safety.withholds(lastConfig)(text)),
+      async settle() {
+        while (updates.size > 0) await Promise.all(updates);
+      },
       async close() {
         closing.abort();
         leave?.();

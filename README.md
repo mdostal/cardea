@@ -276,6 +276,7 @@ Read these before you put real calls or secrets into Cardea.
 ```sh
 cardea talk studio                                                  # type as the caller
 cardea talk studio --caller "Riley"                                 # claimed callers are not remembered
+cardea talk studio --caller "Riley" --vouched                       # you vouch for Riley: their memory card is used
 cardea talk studio --script ./my-call.convo.yaml                    # replay a conversation in place of the model
 cardea talk studio --config ./screening.json \
   --script apps/receptionist/test/fixtures/conversations/fit-forward.convo.yaml   # development: no instance home
@@ -285,6 +286,7 @@ cardea talk studio --config ./screening.json \
 
 - `--config <file>`: a development form that needs no instance home. The screening settings come from the JSON file (fields in `docs/screening.md`, "What the operator sets"), the model from the environment variables below, and nothing is stored.
 - `--caller <label>`: who you are playing (default `console`). The contact is a claim, so it is never remembered.
+- `--vouched`: you vouch for `--caller` yourself, so you can try returning-caller memory by typing. It prints `Treating <label> as vouched: this session reads and writes that caller's memory card.`, and the session then reads and writes that label's card as a carrier-vouched call does: a second vouched session with the same label is greeted as returning, and the name and company on its card count as answered. Before it exits, `cardea talk` waits for the card update to finish, so the next session reads it. The call is stored with `vouched_by: terminal` (`cardea calls list`), and the live view marks such a session "Vouched at the terminal". It needs a terminal, an explicit `--caller` and the stored receptionist (not `--config`), and it never reaches a phone caller's card: the label is keyed as a terminal caller. It is a terminal flag only: no API or MCP operation takes it (`talk --vouched` in `src/control/exclusions.ts`), and nothing typed in the session changes it. Without it nothing changes.
 - `--script <file>`: replays a conversation fixture (format in `docs/screening.md`) instead of reading the terminal, and needs no model.
 
 No flag takes a secret. With `--config`, a typed session reads the model from the environment: `CARDEA_TALK_PROVIDER` (`openai`, `anthropic`, `google` or `openai-compatible`), `CARDEA_TALK_MODEL`, `CARDEA_TALK_API_KEY` and, for `openai-compatible`, `CARDEA_TALK_BASE_URL`. A session runs under the engine's limits for a first live number (5 minutes, 30 turns, replies of at most 320 characters; see `packages/conversation/README.md`, "Safety checks in this version"), except that a terminal session allows 60 seconds of silence before the silence limit takes a message. `talk` is an interactive session, not an operation, so it is listed in `src/operations/exclusions.ts` and has no API or MCP form.

@@ -3,6 +3,8 @@
 // receptionist as it is stored in the instance home; `--config` is the development form that reads a
 // screening file and a model from the environment instead. No flag takes a secret.
 // `--voice` (s1-livekit-runtime) runs the local voice page instead: see operations/interactive/talk-voice.ts.
+// `--vouched` (PANT-3005) has the operator vouch for `--caller` at the terminal, so the session reads and
+// writes that caller's memory card; it is terminal only and no operation takes it (control/exclusions.ts).
 //
 // `cardea talk-session …` (ui-talk-page): thin wrappers over the talk operations the talk page calls.
 // The sessions live in the operator service, so in a one-shot CLI process start, say and end fail
@@ -24,6 +26,7 @@ interface TalkFlags {
   script?: string;
   config?: string;
   voice?: boolean;
+  vouched?: boolean;
   home?: string;
 }
 
@@ -39,13 +42,19 @@ export function registerCommands(program: Command): void {
       'development: use this JSON screening config and a model from the environment in place of the stored receptionist',
     )
     .option('--voice', 'talk by voice in a browser on this machine: starts the local LiveKit server and prints a link')
+    .option(
+      '--vouched',
+      "vouch for --caller yourself, at this terminal: the session reads and writes that caller's memory card (default: a claim, no memory)",
+    )
     .option('--home <path>', 'the instance home (default: CARDEA_HOME, then cardea under the XDG data directory)')
     .action(async (slug: string | undefined, flags: TalkFlags, self: Command) => {
       const runtime = cliRuntimeOf(self);
       try {
         if (flags.voice) {
-          if (flags.script !== undefined || flags.caller !== undefined) {
-            throw new Error('cardea talk --voice takes no --script or --caller: you are the caller on the page');
+          if (flags.script !== undefined || flags.caller !== undefined || flags.vouched === true) {
+            throw new Error(
+              'cardea talk --voice takes no --script, --caller or --vouched: you are the caller on the page',
+            );
           }
           const stop = new AbortController();
           const abort = (): void => stop.abort();
@@ -69,9 +78,17 @@ export function registerCommands(program: Command): void {
         }
         // The session prints its transcript, then the one-line outcome and a taken message's fields.
         await runTalk(
-          { slug, caller: flags.caller, script: flags.script, config: flags.config, home: flags.home },
+          {
+            slug,
+            caller: flags.caller,
+            script: flags.script,
+            config: flags.config,
+            home: flags.home,
+            ...(flags.vouched === true ? { vouched: true } : {}),
+          },
           {
             env: runtime.env,
+            isTerminal: runtime.isTerminal === true,
             write: (line) => runtime.stdout(`${line}\n`),
             ...(runtime.openTalk === undefined ? {} : { openStored: runtime.openTalk }),
           },
