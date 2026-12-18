@@ -25,7 +25,14 @@ import { unsafePairReason } from '../../safety/model-runs.js';
 import { ADAPTER_ANSWERS } from '../adapter-answers.js';
 import { optionLabel } from '../options.js';
 import type { CoreWizardStep, StackRow } from '../plan.js';
-import { stackRowLine as rowLine, SECTION_PIECES, SETUP_CHOICES, shownAdapter as shown } from './core.js';
+import {
+  LLM_CAPABILITY,
+  stackRowLine as rowLine,
+  SECTION_PIECES,
+  SETUP_CHOICES,
+  shownAdapter as shown,
+  VOICE_RUNTIME_CAPABILITY,
+} from './core.js';
 import { LOCAL_VOICE_ADAPTER, reachesByBrowserVoice, reachesByPhone } from './reach.js';
 import { STORAGE_ADAPTER_KEY } from './storage.js';
 
@@ -161,11 +168,11 @@ export function choiceConflict(capability: string, adapter: unknown, context: An
     return `${copy.adapter} copies the key of ${copy.source}, so the ${piece} must be ${copy.source}; ${adapter} cannot run beside it. The earlier choice is kept.`;
   }
   // A voice runtime and model pair over its safety-run budget cannot be chosen (PANT-2786).
-  if (capability === 'voice_runtime') {
-    const llm = chosenFor('llm', context);
+  if (capability === VOICE_RUNTIME_CAPABILITY) {
+    const llm = chosenFor(LLM_CAPABILITY, context);
     return llm === undefined ? undefined : safetyRunConflict(llm, { ...context, [`adapters.${capability}`]: adapter });
   }
-  if (capability === 'llm') return safetyRunConflict(adapter, context);
+  if (capability === LLM_CAPABILITY) return safetyRunConflict(adapter, context);
   return undefined;
 }
 
@@ -183,7 +190,7 @@ function chosenModel(llm: string, answers: Answers): string | undefined {
 export function safetyRunConflict(llm: string, answers: Answers): string | undefined {
   const model = chosenModel(llm, answers);
   if (model === undefined) return undefined;
-  const runtime = chosenFor('voice_runtime', answers);
+  const runtime = chosenFor(VOICE_RUNTIME_CAPABILITY, answers);
   return unsafePairReason({ ...(runtime !== undefined && runtime !== 'none' ? { runtime } : {}), llm, model });
 }
 

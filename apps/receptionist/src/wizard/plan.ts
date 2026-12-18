@@ -43,6 +43,7 @@ import {
   CHANNEL_CAPABILITY,
   choiceHeader,
   identityStep,
+  LLM_CAPABILITY,
   laterCommand,
   MEMORY_CAPABILITY,
   NUMBERS_CAPABILITY,
@@ -273,7 +274,8 @@ function adapterStep(
   const names = step.fields.map((field) => field.name);
   const copies = isStackPiece(adapter.capability);
   // A model whose latest safety run with the chosen voice runtime went over budget is refused (PANT-2786).
-  const namesModel = adapter.capability === 'llm' && names.some((name) => name === 'model' || name === 'model_other');
+  const namesModel =
+    adapter.capability === LLM_CAPABILITY && names.some((name) => name === 'model' || name === 'model_other');
   if (step.check === undefined && !copies && !namesModel) return { view };
   return {
     view,
