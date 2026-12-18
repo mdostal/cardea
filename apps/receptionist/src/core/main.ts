@@ -955,6 +955,11 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
         const resolved = await origin.runtime.resolver.get(row.slug, 'channel');
         return resolved.ok && resolved.adapterId === PLIVO ? (resolved.instance as object) : undefined;
       },
+      // Read for each call, so a changed voice (or character) is heard on the next call (PANT-2785).
+      async tts() {
+        const resolved = await origin.runtime.resolver.get(scope.id, 'tts');
+        return resolved.ok ? (resolved.instance as TtsAdapter) : undefined;
+      },
     };
   });
   /** Per open home: the hosted bots of each receptionist, shared by the meetings it is in. */
