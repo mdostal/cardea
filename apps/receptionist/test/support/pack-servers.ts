@@ -76,9 +76,9 @@ export interface ChatRequest {
  * An OpenAI-compatible model server: a request with a JSON-schema response format gets the next scripted
  * answer, serialised; a plain one (the adapter's warm-up) gets "ok" and takes nothing from the script.
  */
-export async function stubModelServer(): Promise<
-  LoopbackServer & { asked: ChatRequest[]; warmed: number; script(answers: readonly unknown[]): void }
-> {
+export async function stubModelServer(
+  answer?: (request: ChatRequest) => unknown,
+): Promise<LoopbackServer & { asked: ChatRequest[]; warmed: number; script(answers: readonly unknown[]): void }> {
   const asked: ChatRequest[] = [];
   let queue: unknown[] = [];
   let warmed = 0;
@@ -94,8 +94,9 @@ export async function stubModelServer(): Promise<
       content = 'ok';
     } else {
       asked.push(body);
-      if (queue.length === 0) return sendJson(res, 503, { error: { message: 'the script has no more answers' } });
-      content = JSON.stringify(queue.shift());
+      if (!answer && queue.length === 0)
+        return sendJson(res, 503, { error: { message: 'the script has no more answers' } });
+      content = JSON.stringify(answer ? answer(body) : queue.shift());
     }
     id += 1;
     sendJson(res, 200, {

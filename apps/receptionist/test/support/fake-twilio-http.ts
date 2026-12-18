@@ -71,6 +71,7 @@ export interface FakeTwilioHttp extends TwilioHttpClient {
   readonly requests: FakeRequest[];
   /** Requests matching one route. */
   calls(route: Route): FakeRequest[];
+  voiceUrl(number: string): string | undefined;
   setError(route: Route, error: FakeErrorResponse | undefined): void;
 }
 
@@ -127,6 +128,7 @@ export function createFakeTwilioHttp(opts: FakeTwilioOptions = {}): FakeTwilioHt
 
   const fake: FakeTwilioHttp = {
     requests,
+    voiceUrl: (number) => [...incoming.values()].find((n) => n.phone_number === number)?.voice_url,
     calls: (route) => requests.filter((r) => routeOf(r.method, r.host, r.path) === route),
     setError(route, error) {
       if (error === undefined) errors.delete(route);

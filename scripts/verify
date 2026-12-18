@@ -87,6 +87,9 @@ npm run smoke:service
 step acceptance-memory
 npm run acceptance:memory
 
+step acceptance-callers
+npm run acceptance:callers
+
 check ui:e2e required npm run ui:e2e -w @cardea/operator-ui
 if (( missing )); then
   report ui:e2e:service SKIP required
