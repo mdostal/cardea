@@ -25,6 +25,7 @@ import {
   type ResticRunResult,
   spawnResticRunner,
 } from '../../src/adapters/storage/restic.js';
+import { runDoctor } from '../../src/core/doctor.js';
 import { initInstance } from '../../src/core/init.js';
 import { createStorageServices, resticSecretFields } from '../../src/core/storage-services.js';
 import type { HomePath } from '../../src/home/resolve.js';
@@ -361,6 +362,20 @@ describe('storage.connect', () => {
     expect(secrets).toContain('PASSWORD');
     expect(secrets).toContain('SECRET_ACCESS_KEY');
     expect(statSync(join(home, 'secrets.env')).mode & 0o077).toBe(0);
+
+    // cardea doctor names what a nightly backup still needs, and never the password.
+    const storageFindings = async (env: Record<string, string>) =>
+      (await runDoctor({ home, env })).filter((f) => f.message.startsWith('Storage'));
+    expect(await storageFindings({ PATH: '/nonexistent' })).toMatchObject([
+      { level: 'fail', message: expect.stringMatching(/restic is not installed/) },
+    ]);
+    const bin = join(home, 'restic');
+    writeFileSync(bin, '#!/bin/sh\n', { mode: 0o755 });
+    const found = await storageFindings({ PATH: '/nonexistent', CARDEA_RESTIC_BIN: bin });
+    expect(found).toMatchObject([
+      { level: 'ok', message: expect.stringMatching(/storage\.restic\) to a s3 repository/) },
+    ]);
+    expect(JSON.stringify(found)).not.toContain(PASSWORD);
   });
 });
 
