@@ -26,6 +26,7 @@
 // adopted when it is complete and removed when it still holds `setup.pending`, both only after the
 // adoption checks pass. An adopted receptionist is what the dead run built: this run reports it as
 // recovered and writes none of its own settings or protected values.
+
 import { resolve } from 'node:path';
 import {
   type AdapterDescriptor,
@@ -70,6 +71,7 @@ import {
 import { osUserName } from '../settings/service.js';
 import { parseSlug, type Slug } from '../store/slug.js';
 import { ADAPTER_ANSWERS } from './adapter-answers.js';
+import { bookingChoice, checkBookingEvent } from './booking-event.js';
 import { allowsPrivateCalendar, readCalendarOnce } from './calendar-read.js';
 import {
   adapterChoiceKey,
@@ -469,7 +471,13 @@ export function planSetup(
       brand: brand.data,
       blurb: blurb.data,
       type: type as TypeId,
-      choices: { ...(recording ? { recording } : {}), adapters, ...(invitations ? { invitations } : {}), rules },
+      choices: {
+        booking: bookingChoice(answers),
+        ...(recording ? { recording } : {}),
+        adapters,
+        ...(invitations ? { invitations } : {}),
+        rules,
+      },
     },
     secrets,
     storage,
@@ -500,6 +508,10 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
     return out;
   };
 
+  if (input.answers['adapters.booking'] && ctx.by.via !== 'cli' && input.answers['booking.event_type'] !== undefined)
+    return refused('Set up booking at the terminal.');
+  const event = await checkBookingEvent(ctx.registry, input.answers, input.secrets, slug);
+  if (!event.ok) return refused(event.reason);
   const tried = await tryCalendar(
     ctx.registry,
     planned.receptionist,

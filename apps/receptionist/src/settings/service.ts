@@ -228,6 +228,7 @@ export interface SeedChoices {
   /** One entry per capability setup asked about: the adapter with its settings, or null for none. */
   adapters?: Readonly<Record<string, AdapterChoice | null>>;
   /** Which events of the calendar are invitations. The audit rows name the keys and hold no address. */
+  booking?: { mode: 'hold'; event_type: string; time_zone: string } | undefined;
   invitations?: InvitationsChoice;
   /**
    * Rule blocks stored under `response_rules`, by name (for example `screening`). Each carries its
@@ -290,6 +291,10 @@ function withChoices(
       from: before?.id ?? NO_ADAPTER,
       to: choice?.id ?? NO_ADAPTER,
     });
+  }
+  if (choices.booking) {
+    document = { ...document, booking: choices.booking };
+    for (const key of Object.keys(choices.booking)) rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'booking.' + key });
   }
   const invites = withInvitations(document, choices.invitations);
   document = invites.document;
@@ -1309,7 +1314,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         };
       }),
 
-    setAdapter: (home, { slug, capability, adapter: adapterId, settings, invitations }, by) =>
+    setAdapter: (home, { slug, capability, adapter: adapterId, settings, invitations, booking }, by) =>
       apply(home, slug, (current) => {
         const setting = `adapters.${capability}`;
         if (!registry.capabilities.includes(capability)) {
@@ -1339,7 +1344,11 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         const before = current.adapters[capability] ?? null;
         const invites = withInvitations(current, invitations);
         const sameAdapter = JSON.stringify(before) === JSON.stringify(next);
-        if (sameAdapter && invites.changed.length === 0) return { setting, next: null };
+        const bookingKeys = booking
+          ? (Object.keys(booking) as (keyof typeof booking)[]).filter((key) => booking[key] !== bookingOf(current)[key])
+          : [];
+        if (booking && (!isPerson(by) || capability !== 'booking')) throw needsAPerson('booking.event_type');
+        if (sameAdapter && invites.changed.length === 0 && !bookingKeys.length) return { setting, next: null };
         const [first] = invites.changed;
         if (first !== undefined && !isPerson(by)) throw needsAPerson(first.key);
         // Replacing an adapter leaves its data behind (B5.15): a person or --yes must have agreed.
@@ -1347,7 +1356,11 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         if (replaces && by.confirmedVia === undefined) throw needsConfirmation(`changing the ${capability} adapter`);
         return {
           setting,
-          next: { ...invites.document, adapters: { ...current.adapters, [capability]: next } },
+          next: {
+            ...invites.document,
+            ...(booking ? { booking: { ...current.booking, ...booking } } : {}),
+            adapters: { ...current.adapters, [capability]: next },
+          },
           audit: ({ receptionistId }): AuditRow[] => [
             ...(sameAdapter
               ? []
@@ -1361,6 +1374,12 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
                     to: next?.id ?? NO_ADAPTER,
                   },
                 ]),
+            ...bookingKeys.map((key) => ({
+              kind: SETTINGS_CHANGED as typeof SETTINGS_CHANGED,
+              receptionistId,
+              ...madeBy(by, true),
+              key: 'booking.' + key,
+            })),
             ...invites.changed.map((changed) => ({
               kind: SETTINGS_CHANGED as typeof SETTINGS_CHANGED,
               receptionistId,

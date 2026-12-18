@@ -29,7 +29,7 @@ export type SettledBooking =
   { ok: true; answers: Answers; secrets: ReadonlyMap<string, Secret> } | { ok: false; reason: string };
 
 /** A scope whose protected values were just typed and are stored nowhere yet. */
-function heldInMemory(id: string, displayName: string, values: ReadonlyMap<string, Secret>): Scope {
+export function heldInMemory(id: string, displayName: string, values: ReadonlyMap<string, Secret>): Scope {
   const notStored = async (): Promise<never> => {
     throw new Error('setup has not stored anything yet');
   };

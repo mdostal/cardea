@@ -6,6 +6,7 @@
 // The terminal front end is `collectAnswers`: it walks a person through the plan and returns the
 // answers and the protected values they typed. The CLI then calls the operation with them, so what
 // a person typed is checked and applied by exactly the code a script reaches.
+
 import type { Answers, Registry, Scope, Secret } from '@cardea/conversation';
 import { type NumbersAdapter, NumbersError } from '../contracts/numbers.js';
 import type { HomeRuntime } from '../core/adapters.js';
@@ -37,6 +38,7 @@ import {
   reconfigurable,
   withoutSecretMarkers,
 } from './apply.js';
+import { checkBookingEvent } from './booking-event.js';
 import { settleBooking } from './booking-google.js';
 import { confirmPrivateCalendar, settleCalendar } from './calendar-read.js';
 import { choiceWords } from './choice-words.js';
@@ -299,10 +301,18 @@ export async function collectAnswers(opts: {
       String(calendar.answers[SLUG_KEY] ?? ''),
     );
     if (!booking.ok) return { ok: false, reason: `${booking.reason} Nothing was created.` };
+    const event = await checkBookingEvent(
+      opts.registry,
+      booking.answers,
+      booking.secrets,
+      String(plain[SLUG_KEY] ?? ''),
+      opts.prompter,
+    );
+    if (!event.ok) return event;
     const picked = await pickNumber(opts.registry, opts.prompter, plain, secrets);
     return {
       ok: true,
-      answers: picked === undefined ? booking.answers : { ...booking.answers, [PHONE_NUMBER_KEY]: picked },
+      answers: picked === undefined ? event.answers : { ...event.answers, [PHONE_NUMBER_KEY]: picked },
       secrets: booking.secrets,
       confirmed: true,
     };
@@ -464,9 +474,11 @@ async function collectCapability(
     throw error;
   }
   if (!booking.ok) return { ok: false, reason: `${booking.reason} Nothing was changed.` };
+  const event = await checkBookingEvent(opts.registry, booking.answers, booking.secrets, slug.slug, opts.prompter);
+  if (!event.ok) return event;
   return {
     ok: true,
-    answers: { ...booking.answers, [SLUG_KEY]: slug.slug, [CAPABILITY_KEY]: capability },
+    answers: { ...event.answers, [SLUG_KEY]: slug.slug, [CAPABILITY_KEY]: capability },
     secrets: booking.secrets,
     confirmed: true,
   };
