@@ -149,6 +149,8 @@ export interface ReceptionistRuntimeDeps {
   /** The carrier's call recording, on a path that has one. */
   recorder?: CallRecorder;
   limits: ConversationLimits;
+  /** Secrets used outside the active adapter choices, such as browser speech beside phone service. */
+  extraSecrets?: readonly string[];
   clock?: Clock;
   /** Replaces the stored model (a replayed conversation fixture). */
   llm?: LlmAdapter;
@@ -258,7 +260,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     let secrets: string[] = [];
     let names: string[] = [];
     const refreshForbidden = async (): Promise<void> => {
-      const held: string[] = [];
+      const held: string[] = [...(deps.extraSecrets ?? [])];
       const internal: string[] = [];
       for (const capability of registry.capabilities) {
         const choice = await runtime.choose(slug, capability);

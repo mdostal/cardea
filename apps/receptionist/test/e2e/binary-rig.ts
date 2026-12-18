@@ -37,22 +37,31 @@ interface Run {
 }
 
 /** Runs the built binary to completion; never blocks this process, which serves the fakes it calls. */
-function runCli(args: string[], env: NodeJS.ProcessEnv): Promise<Run> {
+function runCli(args: string[], env: NodeJS.ProcessEnv, inherit = true): Promise<Run> {
   return new Promise((done) => {
     execFile(
       process.execPath,
       [cliEntry, ...args],
-      { cwd: repoRoot, env: { ...process.env, CARDEA_TEST: '1', ...env }, encoding: 'utf8', timeout: 60_000 },
+      {
+        cwd: repoRoot,
+        env: inherit ? { ...process.env, CARDEA_TEST: '1', ...env } : env,
+        encoding: 'utf8',
+        timeout: 60_000,
+      },
       (error, out, err) => done({ code: error ? Number(error.code ?? 1) : 0, out, err }),
     );
   });
 }
 
 /** Starts `cardea start` in its own process; the cleanup stops exactly that process and waits for it. */
-function spawnStart(env: NodeJS.ProcessEnv): { child: ChildProcess; output: () => string } {
-  const child = spawn(process.execPath, [cliEntry, 'start'], {
+function spawnStart(
+  env: NodeJS.ProcessEnv,
+  inherit = true,
+  args = ['start'],
+): { child: ChildProcess; output: () => string } {
+  const child = spawn(process.execPath, [cliEntry, ...args], {
     cwd: repoRoot,
-    env: { ...process.env, CARDEA_TEST: '1', ...env },
+    env: inherit ? { ...process.env, CARDEA_TEST: '1', ...env } : env,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   const chunks: string[] = [];
