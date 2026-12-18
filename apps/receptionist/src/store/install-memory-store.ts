@@ -126,6 +126,8 @@ export async function openInstallMemoryStore(
         await tx.run(`delete from conversation_index where contact_id in ${IN}`, [contacts]);
         const vec = await tx.run(`delete from conversation_vectors where contact_id in ${IN}`, [contacts]);
         await tx.run(`delete from caller_last_receptionist where contact_id in ${IN}`, [contacts]);
+        const levels = await tx.run(`delete from contact_levels where contact_id in ${IN}`, [contacts]);
+        const handovers = await tx.run(`delete from handovers where contact_id in ${IN}`, [contacts]);
         const kv = await tx.run(
           `delete from adapter_kv where exists (select 1 from json_each(?) c where instr(adapter_kv.key, c.value) > 0)`,
           [contacts],
@@ -133,7 +135,7 @@ export async function openInstallMemoryStore(
         return {
           conversationsRemoved: conv.changes,
           vectorsRemoved: vec.changes,
-          recordsRemoved: kv.changes,
+          recordsRemoved: kv.changes + levels.changes + handovers.changes,
         };
       });
     },

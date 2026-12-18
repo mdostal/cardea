@@ -24,6 +24,8 @@ A capability is one kind of outside service. There are eleven capability ids. Th
 | `translation` | application | Translating what is said, for the operator or the other party. | `translation.llm` |
 | `storage` | application | Install-level file store for recordings, exports and backups. | `storage.local`, `storage.folder` |
 
+**Planned: `contacts_sink` (D81).** A twelfth capability, declared by the application, will offer the people a receptionist meets to the operator's contact book. Its adapters are `contacts_sink.none` (the default: Cardea keeps only each contact's level and reason, the basic lists and handovers) and `contacts_sink.rolodex` (Rolodex, through its contacts slot). Others can add one, for example a vCard export. Every proposal waits for the operator's OK unless `contacts_sink.auto_send` is on for that receptionist. What the other party said travels as untrusted data (D38). It is not in this build yet: the capability, its contract and conformance suite come with PANT-2880, and the Rolodex adapter with its own story.
+
 - `channel` is one capability with two kinds, `message` (threaded text) and `live` (two-way audio). The kind and the features (`text`, `audio`, `dtmf`, `threads`, `can_join_meeting`) are the `ChannelTraits` of a channel adapter.
 - The `message` kind, its contract for text platforms, the text session runner and its limits are in [channels.md](channels.md).
 - The ids `calls` and `meetings` do not exist. A phone call and a meeting are both a `channel` of kind `live`.
@@ -304,6 +306,7 @@ The install-level setting `public_base_url` is stored in the registry database (
 `storage` is an install-level capability (D59) for recordings, exports and backups. Live SQLite databases always stay on this machine; a storage adapter receives files and scheduled database snapshots (`VACUUM INTO`), never `secrets.env`.
 
 - **Built-in adapters.** `storage.local` keeps files in the Cardea home folder on this machine (the default chosen in the wizard's "Where your data is kept" step). `storage.folder` copies backups and recordings to another folder or mounted disk (`storage_folder` in install settings). `cardea doctor` reports the active storage choice.
+- **Folder ownership.** Give each install an empty, dedicated directory. The wizard and storage settings reserve it with a private `.cardea-owner` marker. Pass the registry instance UUID as the folder adapter’s scope id. A different install cannot open the store. Keep the marker with the data. For an older, unmarked destination, preserve the old files and choose a new empty directory. Restrict filesystem access separately because snapshots contain unencrypted caller memory.
 - **Adding a cloud bucket adapter.** Implement `StorageAdapter` (`put`, `get`, `list`, `delete`, optional `dispose`) from `apps/receptionist/src/contracts/storage.ts` in a new file under `apps/receptionist/src/adapters/storage/`, validate keys with `assertValidStorageKey`, declare any bucket credentials in `descriptor.secrets` (never in settings), add the descriptor to `ADAPTERS` in `apps/receptionist/src/adapters/index.ts`, and run `storageConformance` (`apps/receptionist/test/conformance/storage.suite.ts`) against it.
 
 ## The guarded reader

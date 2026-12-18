@@ -11,6 +11,13 @@
 // `--config <file>` is the development form that needs no instance home: the screening config comes
 // from the file and the model from environment variables (CARDEA_TALK_PROVIDER, CARDEA_TALK_MODEL,
 // CARDEA_TALK_API_KEY, CARDEA_TALK_BASE_URL), and nothing is stored. No flag ever takes a secret.
+//
+// `--vouched` (PANT-3005): the typed caller is a claim, and memory gives a claim no card, so returning-caller
+// memory could not be tried by typing. With `--caller <label> --vouched` the operator vouches for the label at
+// the terminal, where approvals happen too (D41): the session reads and writes that label's card as a
+// carrier-vouched call would, and is marked `vouched_by: terminal`. It is a terminal flag only: no operation
+// takes it, so the API and MCP cannot claim an identity (`talk --vouched` in control/exclusions.ts). Nothing the
+// caller types changes it (D38).
 import { createInterface } from 'node:readline';
 import { type ConversationLimits, firstNumberLimits, type LlmAdapter, Secret } from '@cardea/conversation';
 import { createAiSdkLlm, type LlmProviderId } from '../../adapters/llm/ai-sdk.js';
@@ -42,6 +49,8 @@ export interface TalkOptions {
   /** The instance home flag, for a stored receptionist. */
   home?: string;
   mode?: HostMode;
+  /** The operator vouches for `caller` at the terminal: the session reads and writes its memory card. */
+  vouched?: boolean;
 }
 
 /** A stored receptionist opened for one terminal session; `close` releases its files. */
@@ -49,6 +58,11 @@ export interface StoredTalk {
   host: ConversationHost;
   /** The receptionist's contact-id salt. */
   salt: string;
+  /**
+   * Waits for what the finished conversation still writes to memory, which `close` cuts short. A `--vouched`
+   * session calls it first (PANT-3005): the process ends after it, and the next session must read the card.
+   */
+  settle?(): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -69,6 +83,8 @@ export interface TalkIo {
   signal?: AbortSignal;
   /** The model for a typed session; defaults to the one the environment names. */
   llm?: LlmAdapter;
+  /** True when standard input and output are a terminal; `--vouched` needs one. */
+  isTerminal?: boolean;
 }
 
 /**
@@ -134,6 +150,28 @@ const realTimers: ConsoleTimers = {
   clearInterval: (handle) => clearInterval(handle as ReturnType<typeof setInterval>),
 };
 
+/**
+ * The label a `--vouched` session vouches for, once it is allowed: at a terminal only, on the stored
+ * receptionist (whose memory it tests), and for a label the operator named.
+ */
+function vouchable(opts: TalkOptions, io: TalkIo): string {
+  if (io.isTerminal !== true) {
+    throw new TalkError(
+      'cardea talk --vouched runs only at a terminal: the operator vouches for the caller there, as for an approval',
+    );
+  }
+  if (opts.config !== undefined) {
+    throw new TalkError("cardea talk --vouched tries the stored receptionist's memory; drop --config");
+  }
+  const label = opts.caller?.trim() ?? '';
+  if (label === '') {
+    throw new TalkError(
+      'cardea talk --vouched needs --caller <label>: the caller whose memory card the session reads and writes',
+    );
+  }
+  return label;
+}
+
 /** Runs one console session and returns its outcome; the transcript and the outcome line go to `io.write`. */
 export async function runTalk(opts: TalkOptions, io: TalkIo): Promise<CallOutcome> {
   if (opts.slug === undefined || opts.slug === '') {
@@ -143,6 +181,7 @@ export async function runTalk(opts: TalkOptions, io: TalkIo): Promise<CallOutcom
   }
   const slug = parseSlug(opts.slug);
   if (!slug.ok) throw new TalkError(`cardea talk: ${slug.reason}`);
+  const vouchedLabel = opts.vouched === true ? vouchable(opts, io) : undefined;
   const script = opts.script === undefined ? undefined : await loadConvoScript(opts.script);
   async function* listed(lines: readonly string[]): AsyncIterable<string> {
     for (const line of lines) yield line;
@@ -157,6 +196,7 @@ export async function runTalk(opts: TalkOptions, io: TalkIo): Promise<CallOutcom
       callerLabel: opts.caller ?? 'console',
       mode: opts.mode ?? script?.mode ?? 'screen',
       sessionRef: script ? `script:${script.name}` : `talk:${slug.slug}`,
+      ...(vouchedLabel === undefined ? {} : { vouched: true }),
     });
 
   if (opts.config === undefined) {
@@ -175,9 +215,14 @@ export async function runTalk(opts: TalkOptions, io: TalkIo): Promise<CallOutcom
       write: io.write,
     });
     try {
+      if (vouchedLabel !== undefined) {
+        io.write(`Treating ${vouchedLabel} as vouched: this session reads and writes that caller's memory card.`);
+      }
       const channel = session(stored.salt);
       await channel.run(stored.host, io.signal ?? new AbortController().signal);
       if (!channel.outcome) throw new TalkError('cardea talk: the session ended without an outcome');
+      // The caller's card is written before the process ends, so the next vouched session reads it.
+      if (vouchedLabel !== undefined) await stored.settle?.();
       return channel.outcome;
     } finally {
       await stored.close();

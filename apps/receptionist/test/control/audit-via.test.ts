@@ -78,6 +78,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', brand: 'Example Studio', blurb: 'Test receptionist' },
     output: { slug: 'studio', recovered: false, next: 'cardea start' },
   },
+  'scenario.apply': {
+    input: { scenario: 'brand: Example\nreceptionists: [{slug: front, levels: [public]}]' },
+    output: { next: 'cardea receptionist list' },
+  },
   'settings.set': {
     input: { slug: 'studio', key: 'type', value: 'full' },
     output: {
@@ -326,7 +330,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       handover: {
         id: 'ho_00000000-0000-0000-0000-000000000001',
         source: 'gigradar',
-        contact_key: 'email:guest@example.com',
+        contact_id: 'ct_000000000000000000000003',
         person_name: '',
         person_email: 'guest@example.com',
         person_phone: null,
@@ -340,7 +344,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
         updated_at: '2026-01-01T00:00:00.000Z',
       },
       contact_level: {
-        contact_key: 'email:guest@example.com',
+        contact_id: 'ct_000000000000000000000003',
         person_name: '',
         level: 'public',
         reason: 'Handed over by gigradar: Intro call',
@@ -363,7 +367,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       handover: {
         id: 'ho_00000000-0000-0000-0000-000000000001',
         source: 'gigradar',
-        contact_key: 'email:guest@example.com',
+        contact_id: 'ct_000000000000000000000003',
         person_name: '',
         person_email: 'guest@example.com',
         person_phone: null,
@@ -377,7 +381,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
         updated_at: '2026-01-01T00:00:00.000Z',
       },
       contact_level: {
-        contact_key: 'email:guest@example.com',
+        contact_id: 'ct_000000000000000000000003',
         person_name: '',
         level: 'role',
         reason: 'Screened and approved',
@@ -392,7 +396,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', email: 'guest@example.com', level: 'role', reason: 'Screened' },
     output: {
       contact_level: {
-        contact_key: 'email:guest@example.com',
+        contact_id: 'ct_000000000000000000000003',
         person_name: '',
         level: 'role',
         reason: 'Screened',
