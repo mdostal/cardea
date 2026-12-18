@@ -142,6 +142,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "scenario.apply",
+          "when": "always",
+        },
+        {
           "operation": "settings.adapter",
           "when": "always",
         },

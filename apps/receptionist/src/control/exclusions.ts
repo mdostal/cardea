@@ -68,6 +68,18 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_mcp:
       'An LLM or MCP client must never approve its own pending safety-critical change; approval requires a human at a TTY (D41).',
   },
+  // PANT-3005: a flag of the `talk` command (itself a COMMAND_EXCLUSIONS entry), not an operation; no operation
+  // input takes it, so nothing over the network can raise a caller from a claim to vouched.
+  {
+    name: 'talk --vouched',
+    cli: true,
+    api: false,
+    mcp: false,
+    why_not_cli_or_api:
+      "Vouches for a typed caller's identity, which opens that caller's memory card; only the operator at the terminal may, as for an approval (D41), never an HTTP request.",
+    why_not_mcp:
+      "A model client must never claim a verified identity for a caller: it could be misled by caller text into reading or writing someone's memory (D38).",
+  },
   {
     name: 'calls.live.say',
     cli: true,

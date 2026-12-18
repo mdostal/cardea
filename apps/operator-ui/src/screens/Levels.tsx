@@ -106,7 +106,7 @@ export function Levels() {
             const reasonEntry = untrustedAt(loaded?.untrusted ?? {}, `contacts[${idx}].reason`);
             const levelMeta = levels.find((l) => l.id === contact.level);
             return (
-              <li key={contact.contact_key} className="card stack">
+              <li key={contact.contact_id} className="card stack">
                 <div className="row spread">
                   <strong>
                     {nameEntry && nameEntry.text !== '' ? (
@@ -117,13 +117,13 @@ export function Levels() {
                         inline
                       />
                     ) : (
-                      <span>{contact.contact_key}</span>
+                      <span>{contact.contact_id}</span>
                     )}
                   </strong>
                   <span className="badge">{levelMeta?.name ?? contact.level}</span>
                 </div>
                 <div className="small muted">
-                  <span>{contact.contact_key}</span>
+                  <span>{contact.contact_id}</span>
                   {contact.handover_source ? <span> · from {contact.handover_source}</span> : null}
                   {contact.handover_status ? <span> · {contact.handover_status.replace('_', ' ')}</span> : null}
                 </div>

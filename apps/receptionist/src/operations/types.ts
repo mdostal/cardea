@@ -261,6 +261,8 @@ export interface WizardServices {
    * field. Says only whether one is held; the value never leaves the secret store.
    */
   secretPresent(home: HomePath, key: { slug: Slug; adapterId: string; name: string }): Promise<boolean>;
+  /** Whether a Mnemosyne server with install spaces answers here; without it `memory.mnemosyne` is not offered (PANT-2794). */
+  mnemosyneSpaces?(): Promise<boolean>;
 }
 
 /** Who makes a settings change, for its audit row. `confirmedVia` is absent when nothing was confirmed. */

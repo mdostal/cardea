@@ -215,7 +215,8 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
   scopes: ['read'],
   mutates: false,
   async handler(ctx, input): Promise<NextOutput> {
-    const { registry, secretPresent } = wizardServices(ctx);
+    const wizard = wizardServices(ctx);
+    const { registry, secretPresent } = wizard;
     const secrets = secretFields(registry);
 
     const answeredSlug = typeof input.answers.slug === 'string' ? parseSlug(input.answers.slug) : undefined;
@@ -257,7 +258,11 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
     const registered = row !== undefined;
     // The suggested short name avoids the receptionists that exist; a limited caller's suggestion
     // only avoids those it may reach, so it learns nothing of the others.
-    const options = { takenSlugs: await reachableSlugs(ctx, answers) };
+    // memory.mnemosyne is offered only where a Mnemosyne server with install spaces answers (PANT-2794).
+    const options = {
+      takenSlugs: await reachableSlugs(ctx, answers),
+      mnemosyneSpaces: (await wizard.mnemosyneSpaces?.()) === true,
+    };
 
     // Which protected values the plan asks for and whether each is held. The plan only grows as
     // answers are added, so settle it until no new protected field appears.
@@ -302,14 +307,19 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
     const next =
       input.capability === undefined
         ? plan.next
-        : (steps.find((step) => stepProblems(registry, preset, step.id, answers).length > 0) ?? null);
+        : (steps.find((step) => stepProblems(registry, preset, step.id, answers, undefined, options).length > 0) ??
+          null);
     // An adapter chosen silently during setup must be editable when opened directly from settings.
     if (input.capability && next?.id === adapterChoiceKey(input.capability)) {
       for (const field of next.fields) delete field.silent;
     }
     const index = next === null ? steps.length : steps.findIndex((step) => step.id === next.id);
     const problems =
-      next === null ? [] : stepProblems(registry, preset, next.id, answers).map((problem) => attribute(next, problem));
+      next === null
+        ? []
+        : stepProblems(registry, preset, next.id, answers, undefined, options).map((problem) =>
+            attribute(next, problem),
+          );
     const asked = new Set(steps.flatMap((step) => step.fields.map((field) => field.name)));
 
     return {
