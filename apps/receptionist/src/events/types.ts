@@ -538,6 +538,12 @@ export const MeetingChatEventSchema = z.strictObject({
   at: z.iso.datetime(),
   type: z.literal('meeting.chat'),
   data: z.strictObject({ sentAtMs: count() }),
-  untrusted: z.strictObject({ author: untrustedSchema('party'), text: untrustedSchema('party') }),
+  untrusted: z.strictObject({
+    author: untrustedSchema('party'),
+    // The event limit counts code points. A supplementary character uses two UTF-16 units.
+    text: untrustedSchema('party').extend({
+      text: z.string().refine((value) => Array.from(value).length <= UNTRUSTED_TEXT_MAX),
+    }),
+  }),
 });
 export type MeetingChatEvent = z.infer<typeof MeetingChatEventSchema>;
