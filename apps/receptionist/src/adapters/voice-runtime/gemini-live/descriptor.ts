@@ -21,6 +21,17 @@ import { createLiveWire } from './wire.js';
 /** The answer that copies the key of the receptionist's Google model instead of asking for one. */
 export const GEMINI_LIVE_REUSE_FIELD = 'reuse_model_account';
 
+/**
+ * Live models that answer in audio only (PANT-2922, measured): Google closes a session that asks one for text
+ * with code 1007, "the requested combination of response modalities (TEXT) is not supported", so the
+ * `text_out` gate cannot run on them. A model not listed here is tried as asked.
+ */
+export const AUDIO_ONLY_LIVE_MODELS: readonly string[] = Object.freeze(['gemini-3.1-flash-live-preview']);
+
+/** Why `text_out` is refused for a model that answers in audio only. */
+export const textOutRefusal = (model: string): string =>
+  `gate text_out needs a Live model that can answer in text; ${model} answers in audio only, so choose strict or cut`;
+
 /** Live models, the default first. Kept open as a setting (D56): a newer Live model needs no code change. */
 export const GEMINI_LIVE_MODELS = Object.freeze(['gemini-3.1-flash-live-preview'] as const);
 
@@ -31,30 +42,36 @@ export const LIVE_PREVIEW_SENTENCE = 'The Gemini Live models are previews, so Go
 
 const SINGLE_LINE_ID = /^[^\p{Cc}]+$/u;
 
-export const GeminiLiveSettingsSchema = z.strictObject({
-  model: z
-    .string()
-    .trim()
-    .min(1, 'model must not be empty')
-    .max(128, 'model must be at most 128 characters')
-    .regex(SINGLE_LINE_ID, 'model must be a single line')
-    .default(GEMINI_LIVE_MODELS[0]),
-  /** The Live voice. Left out, the character's voice is used, else `Puck`. */
-  voice: z
-    .string()
-    .trim()
-    .min(1, 'voice must not be empty')
-    .max(64, 'voice must be at most 64 characters')
-    .superRefine((voice, ctx) => {
-      if (liveVoiceName(voice) === undefined) {
-        ctx.addIssue({ code: 'custom', message: liveVoiceRefusal(voice, `${GEMINI_LIVE_RUNTIME_ID} setting voice`) });
-      }
-    })
-    .transform((voice) => liveVoiceName(voice) ?? voice)
-    .optional(),
-  /** The speech gate (grill L1, Q1): `strict` holds Live's audio until its words passed the guard. */
-  gate: z.enum(GATE_MODES).default('strict'),
-});
+export const GeminiLiveSettingsSchema = z
+  .strictObject({
+    model: z
+      .string()
+      .trim()
+      .min(1, 'model must not be empty')
+      .max(128, 'model must be at most 128 characters')
+      .regex(SINGLE_LINE_ID, 'model must be a single line')
+      .default(GEMINI_LIVE_MODELS[0]),
+    /** The Live voice. Left out, the character's voice is used, else `Puck`. */
+    voice: z
+      .string()
+      .trim()
+      .min(1, 'voice must not be empty')
+      .max(64, 'voice must be at most 64 characters')
+      .superRefine((voice, ctx) => {
+        if (liveVoiceName(voice) === undefined) {
+          ctx.addIssue({ code: 'custom', message: liveVoiceRefusal(voice, `${GEMINI_LIVE_RUNTIME_ID} setting voice`) });
+        }
+      })
+      .transform((voice) => liveVoiceName(voice) ?? voice)
+      .optional(),
+    /** The speech gate (grill L1, Q1): `strict` holds Live's audio until its words passed the guard. */
+    gate: z.enum(GATE_MODES).default('strict'),
+  })
+  .superRefine((settings, ctx) => {
+    if (settings.gate === 'text_out' && AUDIO_ONLY_LIVE_MODELS.includes(settings.model)) {
+      ctx.addIssue({ code: 'custom', path: ['gate'], message: textOutRefusal(settings.model) });
+    }
+  });
 export type GeminiLiveSettings = z.infer<typeof GeminiLiveSettingsSchema>;
 
 /** The Live voice a receptionist uses: its setting, else `Puck`. */
@@ -69,7 +86,7 @@ export const GEMINI_LIVE_WIZARD_STEPS: readonly WizardStep[] = Object.freeze([
       LIVE_PRIVACY_SENTENCE,
       LIVE_PREVIEW_SENTENCE,
       `Leave the voice blank to use the character's voice, or ${DEFAULT_LIVE_VOICE}. Lines that must be said word for word are spoken by the speech voice of the same name.`,
-      'The check is strict by default: nothing is heard before it was checked. text_out has Live answer in text that the speech voice reads; cut plays at once and stops on a finding.',
+      'The check is strict by default: nothing is heard before it was checked. text_out has Live answer in text that the speech voice reads, on a Live model that can answer in text (the default model cannot); cut plays at once and stops on a finding.',
     ].join('\n'),
     fields: [
       { name: 'model', label: 'Live model', kind: 'choice', required: false, choices: [...GEMINI_LIVE_MODELS] },

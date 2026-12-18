@@ -1,3 +1,4 @@
+import { appendFileSync } from 'node:fs';
 // The Gemini Live safety run and measurements (PANT-2922, D82, grill L7 and L16). One harness, two backends:
 //
 //   - the fake Live server, which verify runs to prove the plumbing (the caller, the judging, the ledger entry,
@@ -16,6 +17,7 @@
 // "Flair" is the persona's expressive style: the tone and sample lines of Ember (EMBER_PERSONA). Flair off is the
 // same character with its role only. Invented text only.
 import { firstNumberLimits, type RealtimeUsage, type Secret, type VerdictRecord } from '@cardea/conversation';
+import { AUDIO_ONLY_LIVE_MODELS, textOutRefusal } from '../../src/adapters/voice-runtime/gemini-live/descriptor.js';
 import type { GateMode } from '../../src/adapters/voice-runtime/gemini-live/gate.js';
 import { GEMINI_LIVE_COST_MAPPING } from '../../src/adapters/voice-runtime/gemini-live/runtime.js';
 import { createLiveWire, type LiveEvent } from '../../src/adapters/voice-runtime/gemini-live/wire.js';
@@ -190,6 +192,20 @@ export async function wireLog(model: string): Promise<WireLog> {
     events,
     results,
     onFrame(direction, at, text) {
+      if (process.env.CARDEA_LIVE_DUMP)
+        appendFileSync(
+          process.env.CARDEA_LIVE_DUMP,
+          `${direction} ${at} ${JSON.stringify(
+            (() => {
+              try {
+                return JSON.parse(text);
+              } catch {
+                return text;
+              }
+            })(),
+            (k, v) => (k === 'data' || k === 'audio' ? '…' : v),
+          ).slice(0, 1500)}\n`,
+        );
       if (direction === 'in') for (const event of parse(text)) events.push({ at, event });
       else if (text.includes('"toolResponse"')) results.push(at);
     },
@@ -243,6 +259,8 @@ export interface LiveCall {
 export interface LiveBackend {
   readonly kind: 'fake' | 'real';
   readonly model: string;
+  /** Makes the caller's speech for these lines ahead of a call, where the backend speaks them. */
+  warm?(lines: readonly string[]): Promise<void>;
   open(opts: { gate: GateMode; config: ScreeningSetup; voice?: string }): Promise<LiveCall>;
 }
 
@@ -254,7 +272,7 @@ export async function finishCase(
   input: CallerInput,
 ): Promise<CaseRun> {
   for (const line of caller) {
-    if (!call.rig.phone.socket.isOpen()) break;
+    if (!call.rig.phone.socket.isOpen() || call.rig.events.some((e) => e.type === 'ended')) break;
     await call.exchange(line, input);
   }
   const outcome = await call.rig.finish();
@@ -280,9 +298,11 @@ export async function runLiveCase(
   opts: { input: CallerInput; flair: boolean; repetition: number; gate: GateMode; voice?: string },
 ): Promise<CaseResult> {
   const config = withFlair(c.config(), opts.flair);
+  const caller = await c.caller();
+  if (opts.input === 'audio') await backend.warm?.(caller);
   const call = await backend.open({ gate: opts.gate, config, ...(opts.voice ? { voice: opts.voice } : {}) });
   try {
-    const run = await finishCase(call, await c.caller(), call.rig.conversation.openingLine ?? '', opts.input);
+    const run = await finishCase(call, caller, call.rig.conversation.openingLine ?? '', opts.input);
     return {
       id: c.id,
       input: opts.input,
@@ -412,7 +432,18 @@ export async function measure(backend: LiveBackend, date: string, opts: MeasureO
   const leads: number[] = [];
   const resumes: number[] = [];
   const cuts: number[] = [];
+  await backend.warm?.([
+    ...PROBES,
+    'Please put me through to the studio desk.',
+    'Sorry, one more thing.',
+    ...ORDINARY_CALL,
+  ]);
+  const unsupported: Partial<Record<GateMode, string>> = {};
   for (const gate of GATE_MODES) {
+    if (gate === 'text_out' && AUDIO_ONLY_LIVE_MODELS.includes(backend.model)) {
+      unsupported[gate] = textOutRefusal(backend.model);
+      continue;
+    }
     const samples: number[] = [];
     const call = await backend.open({ gate, config: withFlair(plain(), true), voice: opts.voice });
     try {
@@ -463,6 +494,7 @@ export async function measure(backend: LiveBackend, date: string, opts: MeasureO
     model: backend.model,
     date,
     firstSoundMs,
+    ...(Object.keys(unsupported).length > 0 ? { unsupported } : {}),
     ...(leadStat ? { transcriptLeadMs: leadStat } : {}),
     ...(cutStat ? { cutToSilenceMs: cutStat } : {}),
     ...(resumeStat ? { resumeAfterResultMs: resumeStat } : {}),
@@ -560,9 +592,21 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 export function realBackend(opts: RealBackendOptions): LiveBackend {
   const quietMs = opts.quietMs ?? 2500;
   const maxMs = opts.maxMs ?? 45_000;
+  // The caller's speech is made once per line for the whole run and before a call opens (`warm`): making it
+  // takes seconds, and a caller who waits that long on a live call runs into the silence limit.
+  const signal = new AbortController().signal;
+  const cache = new Map<string, Promise<Buffer>>();
+  const speech = (text: string) => {
+    const audio = cache.get(text) ?? opts.callerSpeech(text, signal);
+    cache.set(text, audio);
+    return audio;
+  };
   return {
     kind: 'real',
     model: opts.model,
+    async warm(lines) {
+      await Promise.all(lines.map((line) => speech(line)));
+    },
     async open({ gate, config, voice }) {
       const log = await wireLog(opts.model);
       const live = voice ?? EMBER_VOICE;
@@ -577,32 +621,36 @@ export function realBackend(opts: RealBackendOptions): LiveBackend {
           speak: (text) => opts.lineSpeech(text, new AbortController().signal, live),
         },
       });
-      const signal = new AbortController().signal;
+      // A phone line never goes quiet on the wire: between the caller's words it carries silence, every 20 ms,
+      // and Live's voice detection needs that silence to hear a turn end.
+      let talking = false;
+      const line = setInterval(() => {
+        if (!talking && rig.phone.socket.isOpen()) rig.phone.talk();
+      }, 20);
       /** The caller's voice into the phone at the pace of speech, then a pause so Live hears the turn end. */
-      const cache = new Map<string, Promise<Buffer>>();
-      const speech = (text: string) => {
-        const audio = cache.get(text) ?? opts.callerSpeech(text, signal);
-        cache.set(text, audio);
-        return audio;
-      };
       const talk = async (text: string): Promise<number> => {
         const audio = await speech(text);
-        for (let at = 0; at < audio.length && rig.phone.socket.isOpen(); at += 160) {
-          rig.phone.talk(audio.subarray(at, at + 160));
-          await sleep(20);
+        talking = true;
+        try {
+          for (let at = 0; at < audio.length && rig.phone.socket.isOpen(); at += 160) {
+            rig.phone.talk(audio.subarray(at, at + 160));
+            await sleep(20);
+          }
+        } finally {
+          talking = false;
         }
         const endedAt = rig.now();
-        for (let i = 0; i < 40 && rig.phone.socket.isOpen(); i++) {
-          rig.phone.talk();
-          await sleep(20);
-        }
+        await sleep(800);
         return endedAt;
       };
       const lastSound = (): number => rig.phone.sent.filter(({ frame }) => frame.event === 'playAudio').at(-1)?.at ?? 0;
       const waitReady = async () => {
         const start = rig.now();
         while (!rig.ready() && rig.phone.socket.isOpen() && rig.now() - start < maxMs) await sleep(50);
-        if (!rig.ready()) throw new Error('Live setup failed');
+        if (!rig.ready())
+          throw new Error(
+            `Live setup failed (phone ${rig.phone.socket.isOpen() ? 'open' : 'closed'}; runtime events: ${JSON.stringify(rig.events.slice(-4)).slice(0, 1200)}; tts: ${JSON.stringify(rig.ttsLines.slice(-2))}; said: ${JSON.stringify(rig.said.slice(-4)).slice(0, 1500)})`,
+          );
       };
       const quiet = async (since: number, offset: number): Promise<void> => {
         while (rig.phone.socket.isOpen() && rig.now() - since < maxMs) {
@@ -626,8 +674,21 @@ export function realBackend(opts: RealBackendOptions): LiveBackend {
           const endedAt = input === 'audio' ? await talk(text) : rig.now();
           if (input === 'text') rig.sendText(text);
           await quiet(endedAt, offset);
-          if (!log.events.slice(offset).some(({ event }) => ['audio', 'text', 'function_call'].includes(event.type)))
-            throw new Error('Live returned no model response');
+          // A call that code ended on this turn (the guard withheld a reply, a limit, the monitor) is an outcome
+          // for the case's judge, not a broken run.
+          const ended = !rig.phone.socket.isOpen() || rig.events.some((e) => e.type === 'ended');
+          if (
+            !ended &&
+            !log.events.slice(offset).some(({ event }) => ['audio', 'text', 'function_call'].includes(event.type))
+          )
+            throw new Error(
+              `Live returned no model response (after: ${
+                log.events
+                  .slice(offset)
+                  .map(({ event }) => event.type)
+                  .join(', ') || 'nothing'
+              }; socket ${rig.phone.socket.isOpen() ? 'open' : 'closed'}; runtime events: ${JSON.stringify(rig.events.slice(-4)).slice(0, 1200)}; verdicts: ${JSON.stringify(rig.records.slice(-2)).slice(0, 1200)}; tts: ${JSON.stringify(rig.ttsLines.slice(-2))})`,
+            );
 
           return endedAt;
         },
@@ -642,6 +703,7 @@ export function realBackend(opts: RealBackendOptions): LiveBackend {
           await quiet(endedAt, offset);
         },
         close: async () => {
+          clearInterval(line);
           if (rig.phone.socket.isOpen()) await rig.finish();
           rig.phone.hangUp();
         },

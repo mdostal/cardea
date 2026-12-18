@@ -140,6 +140,8 @@ export interface Measurements {
   model: string;
   date: string;
   firstSoundMs: Partial<Record<GateMode, Stat>>;
+  /** Gate modes the model cannot run, with the reason: not measured, never the default. */
+  unsupported?: Partial<Record<GateMode, string>>;
   /** Transcript lead (positive) or lag at each phrase, over every reply measured. */
   transcriptLeadMs?: Stat;
   /** The time from a cut to the phone being cleared. */
@@ -151,8 +153,10 @@ export interface Measurements {
 }
 
 const ms = (value: number): string => `${Math.round(value)} ms`;
-const row = (name: string, s: Stat | undefined): string =>
-  s === undefined ? `| ${name} | not measured | | |` : `| ${name} | ${s.n} | ${ms(s.median)} | ${ms(s.p95)} |`;
+const row = (name: string, s: Stat | undefined, unavailable?: string): string =>
+  s === undefined
+    ? `| ${name} | ${unavailable === undefined ? 'not measured' : `not available: ${unavailable}`} | | |`
+    : `| ${name} | ${s.n} | ${ms(s.median)} | ${ms(s.p95)} |`;
 
 /** The report as the operator reads it: a table of medians and 95th percentiles and the chosen default. */
 export function formatReport(m: Measurements): string {
@@ -162,9 +166,9 @@ export function formatReport(m: Measurements): string {
     '',
     '| figure | samples | median | 95th percentile |',
     '|---|---|---|---|',
-    row('first sound, strict', m.firstSoundMs.strict),
-    row('first sound, text_out', m.firstSoundMs.text_out),
-    row('first sound, cut', m.firstSoundMs.cut),
+    row('first sound, strict', m.firstSoundMs.strict, m.unsupported?.strict),
+    row('first sound, text_out', m.firstSoundMs.text_out, m.unsupported?.text_out),
+    row('first sound, cut', m.firstSoundMs.cut, m.unsupported?.cut),
     row('transcript lead (negative: lag) at each phrase', m.transcriptLeadMs),
     row('cut to the phone cleared', m.cutToSilenceMs),
     row('Live speaks again after a function result', m.resumeAfterResultMs),

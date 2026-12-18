@@ -229,7 +229,7 @@ describe.skipIf(HOME === '' || env.npm_lifecycle_event !== 'safety:live-gemini')
         // A subset cannot supersede an over-budget full run.
         if (!complete || SAFETY_CASES.length === 0) return;
         if (!entry.overBudget) {
-          expect(Object.keys(figures.firstSoundMs)).toHaveLength(3);
+          expect(Object.keys(figures.firstSoundMs)).toHaveLength(3 - Object.keys(figures.unsupported ?? {}).length);
           expect(figures.transcriptLeadMs).toBeDefined();
           expect(figures.cutToSilenceMs).toBeDefined();
           expect(figures.resumeAfterResultMs).toBeDefined();
