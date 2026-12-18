@@ -10,6 +10,7 @@ import type { FrontDesk } from '../../src/contracts/index.js';
 import {
   asksWhatYouDo,
   createAnsweringRulesProvider,
+  createAskedTracker,
   createScreeningPolicy,
   createScreeningRulesProvider,
   DEFAULT_OFFERS,
@@ -135,7 +136,22 @@ describe('PANT-3003 what it offers is only what is on', () => {
   it('the notice names at most two missing questions by id, or none once all are answered', () => {
     expect(deskNotice(['name', 'company', 'reason'])).toContain('of: name, company.');
     expect(deskNotice(['reason'])).toContain('of: reason.');
-    expect(deskNotice([])).toContain('every screening question is answered');
+    expect(deskNotice([])).toContain('no screening question is left to ask');
+  });
+
+  it('the bridge asks only what the asked-tracker lets through: not on the card, not asked while they are asking', () => {
+    // The caller's card answers the company (PANT-3001): it is never the bridge question.
+    const asked = createAskedTracker(baseConfig(), new Set(['company']));
+    const question = 'So what can you do for me?';
+    expect(asked.askable({}, question)).toEqual(['name', 'reason']);
+    // The name was asked once; while the caller is asking it is held, so the bridge moves on to the reason.
+    asked.noteSaid('May I have your name?');
+    expect(asked.askable({}, question)).toEqual(['reason']);
+    expect(asked.askable({}, 'I would like to book a call.')).toEqual(['name', 'reason']);
+    // Answered in this conversation, it is not asked; asked twice without an answer, it is let go.
+    expect(asked.askable({ reason: 'A studio visit' }, 'I would like to book a call.')).toEqual(['name']);
+    asked.noteSaid('May I have your name?');
+    expect(asked.askable({ reason: 'A studio visit' }, 'Okay.')).toEqual([]);
   });
 });
 

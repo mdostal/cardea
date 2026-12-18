@@ -98,7 +98,7 @@ export function asksWhatYouDo(said: string): boolean {
 export function deskNotice(left: readonly string[]): string {
   const bridge =
     left.length === 0
-      ? 'every screening question is answered, so ask only what they would like to do next'
+      ? 'no screening question is left to ask in this reply, so ask only what they would like to do next'
       : `ask in one question for what they have not told you yet of: ${left.slice(0, BRIDGE_MAX).join(', ')}`;
   return `The caller is asking what you can do. Answer as the rules say, from "What you can offer" in the operator settings, then ${bridge}. Do not list what you can offer again in a later reply unless they ask again.`;
 }

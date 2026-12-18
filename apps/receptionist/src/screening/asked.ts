@@ -69,6 +69,8 @@ export interface AskedTracker {
   answered(facts: Readonly<Record<string, unknown>>): ReadonlySet<string>;
   /** The ids asked `ASK_LIMIT` times that still have no answer: they are not asked again. */
   letGo(facts: Readonly<Record<string, unknown>>): readonly string[];
+  /** The ids without an answer that a reply to `party` may ask: not let go, and not held while they are asking. */
+  askable(facts: Readonly<Record<string, unknown>>, party: string): readonly string[];
   /** The operator's wording of the first required question that may still be asked, if any. */
   nextRequiredQuestion(facts: Readonly<Record<string, unknown>>): string | undefined;
   /** What the notice adds about this turn: the questions let go, and whether to hold the next one. */
@@ -128,6 +130,12 @@ export function createAskedTracker(config: ScreeningConfig, known: ReadonlySet<s
     },
     answered,
     letGo,
+    askable(facts, party) {
+      const asking = isAsking(party);
+      return missing(facts)
+        .filter((q) => holdOf(q.id, new Set([q.id]), asking) === undefined)
+        .map((q) => q.id);
+    },
     nextRequiredQuestion(facts) {
       // A required question let go means the screening cannot finish: the way on is a message, not the next question.
       const next = missing(facts).find((q) => q.required);

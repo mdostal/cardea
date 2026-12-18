@@ -9,7 +9,7 @@
   "model":
     [
       {
-        "say": "Thanks, Riley. What is the call about?",
+        "say": "Thanks, Riley, good to hear from you.",
         "action": null,
         "facts": { "name": "Riley Sample", "company": "Northbridge Partners" },
       },
