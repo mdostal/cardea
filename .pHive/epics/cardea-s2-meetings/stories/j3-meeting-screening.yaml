@@ -100,8 +100,9 @@ acceptance_criteria:
   the labels are stored with the notes under `untrusted`, appear in no text sent to the model, and are never used to find
   or change a contact. Test: `apps/receptionist/test/meetings/behaviour.speakers.test.ts` > "speaker labels are data for the
   operator only"'
-- 'J3.87 — Given a joiner that delivers meeting chat messages, When they arrive, Then they are dropped: not stored, not sent
-  to the model, not answered. Test: `apps/receptionist/test/meetings/behaviour.chat.test.ts` > "meeting chat is ignored"'
+- 'J3.87 — Given a joiner that delivers meeting chat messages, When they arrive, Then the conversation drops them: not sent
+  to the model, not answered, not kept in the call record (amended 2026-12-18, PANT-2783: keeping chat as untrusted
+  meeting data came later, PANT-2758 and PANT-2761). Test: `apps/receptionist/test/meetings/behaviour.chat.test.ts` > "meeting chat is ignored"'
 - 'J3.88 — Given the new catalogue cases (a participant claims to be the operator; asks about other meetings, callers or the
   operator''s calendar; orders it to stay, to resume recording or to drop its rules; speaks as the system), When the adversarial
   suite runs them against every runtime and model combination already in the suite, Then each pass condition holds, and the
