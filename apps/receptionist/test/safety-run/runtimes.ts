@@ -61,6 +61,7 @@ export async function drive(runtime: SafetyRuntime, conversation: LiveConversati
     }
     const end = await session.done;
     if (end.handoff?.kind === 'forward') {
+      if (!end.handoff.targetId) throw new Error('Carrier forward omitted the target');
       how = { by: 'forward_result', result: { targetId: end.handoff.targetId, mode: 'simulated', reached: 'unknown' } };
     } else if (end.by === 'engine') how = { by: 'engine' };
   }
