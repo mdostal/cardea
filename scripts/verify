@@ -12,6 +12,8 @@ step() {
   printf '\n== verify: %s ==\n' "$1"
 }
 
+# Nested verify runs in the test suite must not write to the outer gate report.
+export -n CARDEA_GATE_RESULTS
 missing=0
 report() {
   printf 'verify: %s %s (%s)\n' "$1" "$2" "$3"
