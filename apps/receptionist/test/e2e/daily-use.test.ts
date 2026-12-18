@@ -55,12 +55,13 @@ it.runIf(process.env.CARDEA_DAILY_USE === '1').each(['calcom', 'calendly'])(
     const pack = join(root, 'pack.json');
     const host = cal ? 'api.cal.com' : 'api.calendly.com';
     let outage = false;
+    // Cal.com advertises an HTTPS URL for adapter validation, but its loopback socket uses HTTP.
     const api = track(
       await fetchFakeServer(async (input, init) => {
         const url = new URL(input);
         if (outage && ['/v2/slots', '/event_type_available_times'].includes(url.pathname))
           return Response.json({}, { status: 503 });
-        return fetch(new URL(url.pathname + url.search, server.url), init);
+        return fetch(new URL(url.pathname + url.search, server.url.replace('https:', 'http:')), init);
       }, server.url),
     );
     writeFileSync(
@@ -95,6 +96,13 @@ it.runIf(process.env.CARDEA_DAILY_USE === '1').each(['calcom', 'calendly'])(
       expect(refused.err + refused.out).toContain('requires a payment');
       expect(refused.code).not.toBe(0);
       entry.requires_payment = false;
+    } else {
+      const entry = server.state.eventTypes[0]!;
+      Object.assign(entry, { price: 500 });
+      const refused = await setup();
+      expect(refused.code).not.toBe(0);
+      expect(refused.err + refused.out).toContain('No usable booking events');
+      Object.assign(entry, { price: 0 });
     }
     const init = await setup();
     expect(init.code, init.err + init.out).toBe(0);
@@ -149,7 +157,13 @@ it.runIf(process.env.CARDEA_DAILY_USE === '1').each(['calcom', 'calendly'])(
       await waitFor(() => relay.texts().length > count, 20000);
     }
     expect(JSON.stringify(model.asked)).toContain('slot-1');
-    expect(relay.texts().join(' '), started.output()).toContain('I have requested');
+    expect(
+      relay
+        .texts()
+        .map((m) => m.token)
+        .join(' '),
+      started.output(),
+    ).toContain('I have requested');
     const list = await runCli(['booking', 'list', SLUG, '--json'], env);
     expect(list.code, list.err).toBe(0);
     const rows = JSON.parse(list.out).bookings;
@@ -201,7 +215,10 @@ it.runIf(process.env.CARDEA_DAILY_USE === '1').each(['calcom', 'calendly'])(
     const booked = await approve();
     expect(booked.code, booked.err).toBe(0);
     expect(JSON.parse(booked.out).booking.state).toBe('booked');
-    await approve();
+    const repeated = await approve();
+    expect(repeated.code).not.toBe(0);
+    expect(repeated.err + repeated.out).toContain('already booked');
+    expect(messages).toHaveLength(1);
     expect(server.state.bookings.size).toBe(1);
     expect(server.state.requests.filter((r) => r.method === 'POST')).toHaveLength(1);
     outage = true;

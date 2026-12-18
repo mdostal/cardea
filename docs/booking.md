@@ -4,15 +4,23 @@ A caller who wants an appointment is offered free times from your booking page, 
 
 It needs two things: a booking adapter (`booking.calcom`, for Cal.com in the cloud or your own, `booking.calendly`, for Calendly, or `booking.google`, for a calendar of the receptionist's own in a Google account) and the event type callers may book.
 
-```sh
-cardea settings wizard <slug> booking                  # the Cal.com API key and address
-cardea settings set <slug> booking.event_type <id>     # nothing is offered until this is set
+Choose Cal.com or Calendly in setup, or run `cardea settings wizard <slug> booking` for an existing receptionist. Enter the account key, choose the time zone and pick an event from the account. The wizard sets the mode to `hold`, so you approve each request. Calendly events with payment or required custom questions are refused.
+
+For scripted setup, include these answers alongside the other receptionist settings. Replace the example event ID with one from your account.
+
+```yaml
+adapters.booking: booking.calcom
+booking.calcom.API_KEY_FILE: ./calcom.key
+booking.event_type: "101"
+booking.time_zone: Europe/Paris
 ```
+
+For Calendly use `booking.calendly`, `booking.calendly.PERSONAL_ACCESS_TOKEN_FILE` and the full event type URI. Setup checks the event before saving. If calls stop offering times, run `cardea doctor`. It checks for a missing selection and asks the active provider for free times. An empty calendar response is valid.
 
 | Setting | Default | |
 | --- | --- | --- |
 | `booking.mode` | `hold` | `hold`: you approve each request. `book`: booked during the call. `off`: never offered |
-| `booking.event_type` | none | The id of the Cal.com event type |
+| `booking.event_type` | none | The event ID or Calendly event type URI |
 | `booking.days_ahead` | 14 | How far ahead times are offered, 1 to 90 |
 | `booking.daily_limit` | 10 | In `book` mode, after this many in a day the rest are held for you |
 | `booking.notice_hours` | 4 | Minimum notice before an offered time, in hours, 0 to 168 |
