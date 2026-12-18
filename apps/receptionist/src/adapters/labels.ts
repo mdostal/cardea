@@ -123,7 +123,8 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
   },
   'calendar.ics-feed': {
     label: 'Private calendar link',
-    about: 'A private link to your calendar that most calendar apps can give you. Read only; no sign-up.',
+    about:
+      'A private link to your calendar that most calendar apps can give you, Google Calendar too (its secret address in iCal format). Read only; no sign-up.',
   },
   'calendar.calcom': { label: 'Cal.com', about: 'Reads your Cal.com bookings with a key from Cal.com. Read only.' },
   'calendar.caldav': {
@@ -131,8 +132,9 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     about: 'For calendars such as Fastmail or Nextcloud: your user name and an app password. Read only.',
   },
   'calendar.google': {
-    label: 'Google Calendar',
-    about: 'Reads one Google calendar. Needs a Google Cloud sign-in client you set up first. Read only.',
+    label: 'Google Calendar, advanced',
+    about:
+      'For people who already use Google Cloud: you create a client there first. Using Google Calendar without that? Choose Private calendar link. Read only.',
   },
   'calendar.calendly': {
     label: 'Calendly',
