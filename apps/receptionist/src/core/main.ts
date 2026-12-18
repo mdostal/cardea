@@ -326,12 +326,12 @@ export function instanceServices(
       },
     }),
     recordUiAudit,
-    async doctor(home: HomePath): Promise<DoctorFinding[]> {
+    async doctor(home: HomePath, probeModel?: boolean): Promise<DoctorFinding[]> {
       const findings = await runDoctor({ home, env });
       // An uninitialised home has no receptionists; the instance checks already say to run init.
       if (!isInitialised(home)) return findings;
       try {
-        const adapters = await mechanism.doctor(home);
+        const adapters = await mechanism.doctor(home, probeModel);
         for (const { receptionist, adapter, level, message, fix } of adapters) {
           // Most adapter messages already start with the adapter id; name it once.
           const text = message.startsWith(`${adapter}:`)
@@ -560,8 +560,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
               return channels === undefined || channels.length === 0 ? row : { ...row, channels };
             });
           },
-          async doctor(h) {
-            const findings = await baseServices.doctor(h);
+          async doctor(h, probeModel) {
+            const findings = await baseServices.doctor(h, probeModel);
             if (h === home) {
               const rows = channelRows(connected);
               findings.push(...channelFindings(rows), ...(await bookingNoticeFindings(h, rows)));
@@ -877,7 +877,7 @@ export interface AdapterMechanism {
    */
   open(home: HomePath, live?: LiveSide): HomeRuntime;
   /** The adapter findings and install-default notes of every receptionist, for `doctor`. */
-  doctor(home: HomePath): Promise<AdapterFinding[]>;
+  doctor(home: HomePath, probeModel?: boolean): Promise<AdapterFinding[]>;
 }
 
 /**
@@ -1048,7 +1048,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     ...(stored === undefined ? {} : { stored }),
     services: { ...createAdapterServices(core), wizard },
     open,
-    doctor: (home) => homeAdapterFindings(core, home),
+    doctor: (home, probeModel) => homeAdapterFindings(core, home, probeModel),
   };
 }
 
