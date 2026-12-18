@@ -5,6 +5,13 @@
 // the terminal (D41). It runs on the Plivo phone path only in this version.
 import type { AdapterDescriptor, DoctorContext, DoctorFinding, Scope, WizardStep } from '@cardea/conversation';
 import { z } from 'zod';
+import {
+  GEMINI_LIVE_LLM,
+  GEMINI_LIVE_RUN_COMMAND,
+  GEMINI_LIVE_RUNTIME,
+  latestPairRun,
+  unsafeRuntimeReason,
+} from '../../../safety/model-runs.js';
 import { LLM_KEY_SECRET } from '../../llm/descriptor-common.js';
 import { GATE_MODES } from './gate.js';
 import { createGeminiLiveRuntime, GEMINI_LIVE_RUNTIME_ID } from './runtime.js';
@@ -85,6 +92,27 @@ export const GEMINI_LIVE_WIZARD_STEPS: readonly WizardStep[] = Object.freeze([
   },
 ]);
 
+/** Where the Live pair stands in the safety-run ledger (PANT-2922, D82): one finding for the doctor. */
+export function liveSafetyFinding(model: string = GEMINI_LIVE_MODELS[0]): DoctorFinding {
+  const refused = unsafeRuntimeReason(GEMINI_LIVE_RUNTIME, model);
+  if (refused !== undefined) {
+    return {
+      level: 'warn',
+      message: `${GEMINI_LIVE_RUNTIME}: ${refused}`,
+      fix: `Run ${GEMINI_LIVE_RUN_COMMAND}, or choose carrier speech.`,
+    };
+  }
+  const latest = latestPairRun({ runtime: GEMINI_LIVE_RUNTIME, llm: GEMINI_LIVE_LLM, model });
+  if (latest?.stale) {
+    return {
+      level: 'note',
+      message: `${GEMINI_LIVE_RUNTIME}: its last safety run (${latest.run.date}) was on other rules or another monitor, so a rerun is due`,
+      fix: `Run ${GEMINI_LIVE_RUN_COMMAND} from a Cardea source checkout.`,
+    };
+  }
+  return { level: 'ok', message: `${GEMINI_LIVE_RUNTIME}: its safety run passed on ${latest?.run.date ?? 'record'}` };
+}
+
 export const geminiLiveDescriptor: AdapterDescriptor<'voice_runtime'> = {
   descriptorVersion: 1,
   id: GEMINI_LIVE_RUNTIME_ID,
@@ -100,7 +128,10 @@ export const geminiLiveDescriptor: AdapterDescriptor<'voice_runtime'> = {
   wizardSteps: GEMINI_LIVE_WIZARD_STEPS,
   async doctor(ctx: DoctorContext): Promise<DoctorFinding[]> {
     if (await ctx.hasSecret(LLM_KEY_SECRET)) {
-      return [{ level: 'ok', message: `${GEMINI_LIVE_RUNTIME_ID}: API key is set (offline check)` }];
+      return [
+        { level: 'ok', message: `${GEMINI_LIVE_RUNTIME_ID}: API key is set (offline check)` },
+        liveSafetyFinding(),
+      ];
     }
     return [
       {
@@ -108,6 +139,7 @@ export const geminiLiveDescriptor: AdapterDescriptor<'voice_runtime'> = {
         message: `${GEMINI_LIVE_RUNTIME_ID}: no API key is set`,
         fix: `Run \`cardea settings wizard ${ctx.scopeId} voice_runtime\` and enter a Google API key, or copy the model's.`,
       },
+      liveSafetyFinding(),
     ];
   },
   async create(scope: Scope, settings: unknown) {
