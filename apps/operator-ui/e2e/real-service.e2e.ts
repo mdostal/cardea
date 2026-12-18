@@ -363,7 +363,9 @@ it('checks axe color-contrast across operator routes', { timeout: 300_000 }, asy
       for (const colorScheme of ['light', 'dark'] as const) {
         await page.emulateMedia({ colorScheme });
         const result = await page.evaluate(async () => {
-          const report = await (window as Window & { axe: typeof axe }).axe.run(document, {
+          const injected = (window as Window & { axe?: typeof axe }).axe;
+          if (!injected) throw new Error('axe did not load');
+          const report = await injected.run(document, {
             runOnly: ['color-contrast'],
           });
           return {
