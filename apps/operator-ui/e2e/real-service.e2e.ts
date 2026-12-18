@@ -31,7 +31,8 @@ beforeAll(async () => {
     args: ['--disable-gpu'],
     executablePath: process.env.CARDEA_UI_E2E_CHROMIUM || undefined,
   });
-  phone = await livePhone();
+  // The contrast matrix reloads every route in one burst, including the shell's API reads.
+  phone = await livePhone({ env: { CARDEA_API_RATE_LIMIT: '1000' } });
 });
 afterAll(async () => {
   await browser?.close();
@@ -53,6 +54,7 @@ async function signIn(options: BrowserContextOptions): Promise<Page> {
   page.on('response', (response) => {
     // 409 asks for a confirmation and 400 is a refused control; nothing else may fail.
     if (response.status() >= 400 && ![400, 409].includes(response.status())) {
+      step(`HTTP ${response.status()} ${new URL(response.url()).pathname}`);
       problems.push(`${response.status()} ${new URL(response.url()).pathname}`);
     }
   });
@@ -402,6 +404,7 @@ it('checks axe color-contrast across operator routes', { timeout: 300_000 }, asy
     if (path.startsWith('/ui/contacts/')) await page.getByRole('region', { name: 'Card lines' }).waitFor();
     if (path.startsWith('/ui/calls/')) await page.locator('.call-detail').waitFor();
     await audit(path);
+    expect(problems, path).toEqual([]);
   }
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await page.getByLabel('Pairing code').waitFor();
