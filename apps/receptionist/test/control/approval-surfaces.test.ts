@@ -118,6 +118,14 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "policy.import",
+          "when": "always",
+        },
+        {
+          "operation": "quarantine.release",
+          "when": "always",
+        },
+        {
           "operation": "receptionist.backup",
           "when": "always",
         },
@@ -147,6 +155,10 @@ describe('R0.18 approval-required surfaces', () => {
         },
         {
           "operation": "settings.wizard",
+          "when": "always",
+        },
+        {
+          "operation": "threads.owner.set",
           "when": "always",
         },
         {

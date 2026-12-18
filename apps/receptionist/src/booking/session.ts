@@ -75,6 +75,11 @@ export interface BookingSessionOptions {
   confirmedEmail?: string;
   /** Delivers a one-use booking link. Without it, and outside `book` mode, no link is offered. */
   linkSender?: LinkSender;
+  /**
+   * The calendar policy's leak guard for a link about to be sent (S13.5): returns the link, or the recipient's
+   * own tier page in place of a higher tier's. Absent: no policy applies.
+   */
+  guardLink?(url: string): string;
 }
 
 export interface BookingSession {
@@ -411,6 +416,9 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
         );
         // The provider's answer is data: only a well-formed one-use link goes out.
         link = BookingLinkSchema.parse(minted);
+        // A provider that hands back a static page of a higher tier gets it replaced (S13.5).
+        const guarded = opts.guardLink?.(link.url) ?? link.url;
+        if (guarded !== link.url) link = { ...link, url: BookingLinkSchema.shape.url.parse(guarded) };
       } catch {
         return { say: LINK_UNAVAILABLE };
       }

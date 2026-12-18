@@ -28,6 +28,10 @@ This page describes how a change gets from a branch into `dev` (decisions D11, D
    Push the merge it made, then paste the block into the body. The block goes stale when `dev` moves or you push again: re-run `scripts/gate-summary` and replace the block.
 5. Save the body to a file and run `scripts/check-pr-body <body-file>`. It passes only when the body names a `PANT-<n>` ticket and carries a `GATE-PASS` block whose head equals your local `HEAD` and whose `verify` row is `pass`. It reads only the file and your local `HEAD`; it calls no network.
 
+## Tests never take over the desktop
+
+`scripts/verify`, the gate and every builder run without opening a window or taking focus, even when a desktop is present. A test that needs a visible window (for example the real-Chrome meeting join test) runs only when you set `CARDEA_DESKTOP_TESTS=1` yourself; otherwise it is skipped. `test/boundary/no-desktop-takeover.test.ts` fails when a test looks for a desktop or launches a headed browser without checking that flag.
+
 ## How a pull request merges
 
 - On merge, the Pantheon gate pulls the branch, runs the registered gate steps against the current `dev` and writes the gate summary into the pull request.
@@ -65,6 +69,10 @@ Before a milestone or README rewrite lands, someone who did **not** write the RE
 3. Follow the README's Quickstart and First run sections as written until `cardea receptionist list` shows the new receptionist and `cardea start` reaches a running receptionist.
 4. Stop the stopwatch when the receptionist is listed (target: under 10 minutes / 600 seconds from clone to a listed receptionist).
 5. Record the elapsed time (in seconds) and every stumble, unclear step, or friction point in the pull request description.
+
+## End-to-end tests of the built program
+
+A test that runs the built `cardea` program (`cardea start` on a test home, with fake carrier, model, tunnel, speech and calendars) uses the test provider pack: one test-only switch, `CARDEA_TEST_PACK`, refused on any home that is not marked as a test home. See [the test provider pack](testing/test-pack.md).
 
 ## Manual checks
 

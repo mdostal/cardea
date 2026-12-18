@@ -1,7 +1,7 @@
 // The operations layer (D27, R0.18). Every operator action is one `Operation` in one registry; the CLI,
 // the operator API and the MCP server (F6b) are thin surfaces over it. Operations live in the
 // application, never in the engine.
-import type { Answers, DoctorFinding, Registry, Secret } from '@cardea/conversation';
+import type { Answers, DoctorFinding, Registry, Secret, TtsAdapter } from '@cardea/conversation';
 import type { PublicKnowledgeReader } from '@cardea/conversation/public';
 import type { ZodTypeAny, z } from 'zod';
 import type { AccountRules, AccountRulesChange } from '../answers/account-rules.js';
@@ -10,6 +10,7 @@ import type { CallRecordsAccess } from '../calls/records.js';
 import type { TalkSessions } from '../channels/local/types.js';
 import type { AccountMemoryAccess } from '../core/account-memory.js';
 import type { CallerCardsAccess } from '../core/caller-cards.js';
+import type { MeetingChatServices } from '../core/meetings-chat.js';
 import type { MemoryMoveAccess } from '../core/memory-move.js';
 import type { DataHandlingAccess } from '../data-handling/types.js';
 import type { LiveCallsAccess } from '../events/live-calls.js';
@@ -497,6 +498,12 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   where?: WhereServices;
   /** Repairs what can be recomputed, per receptionist, and reports it (`doctor --fix`). Absent in a stub. */
   doctorFix?(home: HomePath): Promise<DoctorFinding[]>;
+  /**
+   * A speech adapter of one receptionist with the given settings and its own configured key, for a
+   * voice sample (PANT-2918). Fails with a message Cardea wrote when the adapter or settings are
+   * refused. Absent in a process built without the adapter mechanism.
+   */
+  speech?(home: HomePath, slug: Slug, adapterId: string, settings: Record<string, unknown>): Promise<TtsAdapter>;
   /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */
   doctor(home: HomePath): Promise<DoctorFinding[]>;
   /**
@@ -512,6 +519,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   agentPeers?: AgentPeerServices;
   /** The meetings of a receptionist; absent in a process built without them. */
   meetings?: MeetingsServices;
+  /** The chats of a receptionist's meetings (PANT-2758); absent in a process built without them. */
+  meetingChat?: MeetingChatServices;
   /** Booking requests and Cardea-made bookings; absent in a process built without them. */
   booking?: BookingServices;
   /** Held replies waiting for operator approval; absent in a process built without them. */
@@ -651,6 +660,8 @@ export interface TerminalSecretField {
 /** One connected text channel as `channels.list` shows it (channels plan 4.2). */
 export interface ChannelRow {
   adapter: string;
+  /** The account label of a second account on the same adapter (PANT-2937); absent for the default. */
+  account?: string;
   kind: 'message' | 'live';
   audience: 'operator_only' | 'guests';
   /** `not_started` where no running service holds the channel (the CLI process). */
@@ -689,6 +700,7 @@ export interface ChannelsServices {
     input: {
       slug: Slug;
       adapter: string;
+      account?: string;
       settings: Record<string, unknown>;
       secrets: ReadonlyMap<string, Secret>;
     },
@@ -696,10 +708,14 @@ export interface ChannelsServices {
   ): Promise<ChannelChangeResult>;
   audience(
     home: HomePath,
-    input: { slug: Slug; adapter: string; audience: 'operator_only' | 'guests' },
+    input: { slug: Slug; adapter: string; account?: string; audience: 'operator_only' | 'guests' },
     by: ChangeBy,
   ): Promise<ChannelChangeResult>;
-  disconnect(home: HomePath, input: { slug: Slug; adapter: string }, by: ChangeBy): Promise<ChannelChangeResult>;
+  disconnect(
+    home: HomePath,
+    input: { slug: Slug; adapter: string; account?: string },
+    by: ChangeBy,
+  ): Promise<ChannelChangeResult>;
 }
 
 /** One change of a receptionist's connected text channels (channels plan 4.2, 4.9). */
@@ -717,7 +733,7 @@ export interface ChannelSettings {
    */
   setChannel(
     home: HomePath,
-    input: { slug: Slug; adapter: string; change: ChannelChange },
+    input: { slug: Slug; adapter: string; account?: string | undefined; change: ChannelChange },
     by: ChangeBy,
   ): Promise<SettingsChangeResult>;
 }
@@ -915,6 +931,8 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
   approvalRequiredWhenLabel?: string;
   /** Optional override for the per-operation output byte cap (defaults to DEFAULT_OUTPUT_BYTE_CAP). */
   outputByteCap?: number;
+  /** Optional override for the largest request body the operator API takes for it (default 64 KiB). */
+  inputByteCap?: number;
   /** Never empty. Mutating operations need `write` or `admin`. */
   scopes: readonly OperationScope[];
   /** Explicit declaration of whether this operation mutates state; `true` requires `write` or `admin` scope. */

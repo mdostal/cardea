@@ -18,6 +18,7 @@ export const CARRIER_SPEECH_CAPABILITIES: RuntimeCapabilities = Object.freeze({
   textOnlyTurns: true,
   // The relay speaks a `text` message whenever one arrives; it does not have to answer a prompt.
   operatorSpeech: true,
+  speechToSpeech: false,
 });
 
 /** The socket a closed or draining runtime refuses gets this close code ("try again later"). */
@@ -29,6 +30,8 @@ export interface CarrierSpeechDeps {
   log?: RelayLog;
   maxDtmfPerMinute?: number;
   interruptible?: boolean;
+  /** How long a turn runs before the caller hears the wait line; default `WAIT_LINE_AFTER_MS`. */
+  waitLineAfterMs?: number;
 }
 
 /**
@@ -100,6 +103,7 @@ export function createCarrierSpeechRuntime(deps: CarrierSpeechDeps): CarrierSpee
         onEvent,
         maxDtmfPerMinute: deps.maxDtmfPerMinute,
         interruptible: deps.interruptible,
+        waitLineAfterMs: deps.waitLineAfterMs,
         log: deps.log,
       });
       sessions.set(sessionId, session);

@@ -1,0 +1,87 @@
+// Every choice of the setup wizard as the operator reads it (PANT-2740): a plain label, one line on
+// what it is for and, for an adapter, what it costs and how fast it is. The words come from one table,
+// adapters/labels.ts, with the cost and speed from adapters/stack.ts. The value stays the raw id: the
+// answer an answers file holds and settings store. A front end shows the label and keeps the id for
+// "Technical names" (browser) or "?" (terminal).
+import {
+  ADAPTER_LABELS,
+  FIELD_OPTION_LABELS,
+  NO_ADAPTER_WORDS,
+  type OptionWords,
+  OTHER_MODEL_WORDS,
+  PROVIDER_NAMED_FIELD,
+} from '../adapters/labels.js';
+import { ADAPTER_NOTES } from '../adapters/stack.js';
+
+/** One option of a `choice` field: the value answered, and how it is shown. */
+export interface ChoiceOption {
+  /** The answer itself, the raw id: what an answers file holds. */
+  value: string;
+  /** What the option is called, in plain words. */
+  label: string;
+  /** One line on what it is for. */
+  about?: string;
+  /** What it costs and how fast it is, in words. */
+  note?: string;
+}
+
+/** The words of one value of the choice field `fieldName`, or undefined when the table has none. */
+export function optionWords(fieldName: string, value: string): OptionWords | undefined {
+  const own = FIELD_OPTION_LABELS[fieldName]?.[value];
+  if (own !== undefined) return own;
+  if (PROVIDER_NAMED_FIELD.test(fieldName)) return value === 'other' ? OTHER_MODEL_WORDS : undefined;
+  if (value === 'none') return NO_ADAPTER_WORDS;
+  return ADAPTER_LABELS[value];
+}
+
+/** One option of `fieldName`; `recommended` marks the one Cardea recommends. */
+export function choiceOption(fieldName: string, value: string, recommended?: string | null): ChoiceOption {
+  const words = optionWords(fieldName, value);
+  const marked = value === recommended && !(words?.label ?? '').includes('recommended');
+  const option: ChoiceOption = { value, label: `${words?.label ?? value}${marked ? ' (recommended)' : ''}` };
+  if (words?.about !== undefined) option.about = words.about;
+  const note = ADAPTER_NOTES[value];
+  if (note !== undefined) option.note = note;
+  return option;
+}
+
+/** The options of a choice field, in the order of its choices. */
+export function choiceOptions(
+  field: { name: string; choices?: readonly string[] },
+  recommended?: string | null,
+): ChoiceOption[] {
+  return (field.choices ?? []).map((value) => choiceOption(field.name, value, recommended));
+}
+
+/** How one answer of `fieldName` reads: its label, or the answer itself when it has none. */
+export function optionLabel(fieldName: string, value: string): string {
+  return optionWords(fieldName, value)?.label ?? value;
+}
+
+/**
+ * Gives every `choice` field that has none its options. A field whose options were set where it was
+ * made (an adapter choice, which marks the recommended one) keeps them.
+ */
+export function labelChoices(
+  fields: { name: string; kind: string; choices?: readonly string[]; options?: ChoiceOption[] }[],
+): void {
+  for (const field of fields) {
+    if (field.kind !== 'choice' || field.options !== undefined || field.choices === undefined) continue;
+    field.options = choiceOptions(field);
+  }
+}
+
+/**
+ * The answer `typed` names among `options`: its id, its label (without the "(recommended)" mark) or
+ * its number in the list, each without regard to case. Undefined when it names none.
+ */
+export function answerFor(options: readonly ChoiceOption[], typed: string): string | undefined {
+  const text = typed.trim().toLowerCase();
+  if (text === '') return undefined;
+  if (/^\d+$/.test(text)) return options[Number(text) - 1]?.value;
+  const bare = (label: string) => label.replace(/\s*\(recommended\)$/i, '').toLowerCase();
+  return options.find(
+    (option) =>
+      option.value.toLowerCase() === text || option.label.toLowerCase() === text || bare(option.label) === text,
+  )?.value;
+}

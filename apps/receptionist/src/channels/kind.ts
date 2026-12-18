@@ -49,6 +49,12 @@ export interface ChannelContext
     hold(draft: import('./text/runner.js').HeldReplyDraft): Promise<string>;
     finish(id: string, sent: boolean): Promise<void>;
   };
+  /** Who answers each thread of this connection (PANT-2937), for a mail channel. */
+  threads?: import('../threads/owners.js').ThreadOwners;
+  /** Inbound triage for a mail channel (PANT-2985): every message is routed before anything is drafted. */
+  triage?: import('../triage/mail.js').MailTriage;
+  /** The connection's account label (PANT-2937); absent for the adapter's default account. */
+  account?: string;
   audience(): TextAudience;
   /** The `text` limits as stored now, each value or its default. */
   limits(): TextChannelLimits;

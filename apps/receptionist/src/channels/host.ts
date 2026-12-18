@@ -15,6 +15,7 @@ import {
   type ContentPart,
   type ConversationLimits,
   type ConversationMonitor,
+  type ExchangedLine,
   type LlmAdapter,
   LlmError,
   type OutputGuard,
@@ -27,7 +28,16 @@ import type { BookingSession } from '../booking/session.js';
 import { createCallHost } from '../calls/host.js';
 import type { MemoryCapability } from '../calls/memory-seam.js';
 import { type RecallDeps, type RecallHook, startRecall } from '../calls/recall.js';
-import type { ConversationHost, EndHow, LiveConversation, OutcomeSink, ScreeningConfig } from '../contracts/index.js';
+import {
+  type ConversationHost,
+  type EndHow,
+  type LiveConversation,
+  NEVER_SILENT_LINES,
+  type OutcomeSink,
+  type ScreeningConfig,
+} from '../contracts/index.js';
+import type { InboundRoute } from '../contracts/recipient.js';
+import type { RecipientIdentity, SessionPolicy } from '../policy/index.js';
 import type { HostRecording } from '../recording/host.js';
 import {
   type AnsweringRules,
@@ -122,7 +132,22 @@ export interface ConversationHostDeps {
   wrapEngine?(host: ConversationHost): ConversationHost;
   onSignal?(sessionId: string, signal: 'refused' | 'ask_again' | 'booked'): void;
   /** Optional booking session factory for offering free times and booking on a call or chat. */
-  booking?(info: { contact: ContactRef; sessionId: string }): Promise<BookingSession | undefined>;
+  booking?(info: {
+    contact: ContactRef;
+    sessionId: string;
+    calendarPolicy?: SessionPolicy;
+  }): Promise<BookingSession | undefined>;
+  /**
+   * The calendar policy's side of a session (S13.5): the recipient's booking tier, decided once as the session
+   * starts from the identity the channel vouches for, wraps the output guard with the leak guard and may tell the
+   * model the one booking page this recipient may be given. Absent, or resolving to undefined, no policy applies;
+   * a policy that cannot be read refuses the session (fail closed).
+   */
+  calendarPolicy?(info: {
+    sessionId: string;
+    contact: ContactRef;
+    identity?: RecipientIdentity;
+  }): Promise<SessionPolicy | undefined>;
   /**
    * The keypad side of linking a chat account to a phone (channels/pairing-filter.ts), for a session on a
    * call. It sits between the recording and the conversation: what it says is in the transcript, and
@@ -158,6 +183,10 @@ export interface HostedConversationHost extends ConversationHost {
     contact: ContactRef;
     mode?: HostMode;
     internalCall?: boolean;
+    /** Who the replies go to, as the channel verified them (a mail From with its DMARC result); absent: unknown. */
+    identity?: RecipientIdentity;
+    /** How inbound triage routed the message the session opened on (PANT-2985); absent on a call. */
+    inbound?: InboundRoute;
   }): Promise<HostedConversation>;
 }
 
@@ -173,13 +202,20 @@ export function hostScriptedLines(config: ScreeningConfig): ScriptedLines {
     replyRedirect: 'Sorry, I am repeating myself. Could you put that another way, or shall I take a message?',
     notForwarded: `I cannot put you through right now, but I will take a message for ${config.receptionistName}.`,
     handoff: `I am having trouble right now, so I will take a message for ${config.receptionistName}.`,
+    emptyReply: NEVER_SILENT_LINES.empty,
+    emptyClose: Object.freeze({
+      forward: config.closingLines.forwarded,
+      take_message: config.closingLines.messageTaken,
+      end: NEVER_SILENT_LINES.farewell,
+    }),
   });
 }
 
 /** Everything the receptionist says in the same words in every conversation after its opening line. */
 export const fixedLinesOf = (config: ScreeningConfig): readonly string[] => [
-  ...Object.values(hostScriptedLines(config)),
+  ...Object.values(hostScriptedLines(config)).filter((line): line is string => typeof line === 'string'),
   ...Object.values(config.closingLines),
+  ...Object.values(NEVER_SILENT_LINES),
 ];
 
 /** A summary model that always fails, so the summary is the deterministic template. */
@@ -194,7 +230,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
   const makePolicy = deps.policy ?? createScreeningPolicy;
 
   return {
-    async begin({ channelSessionRef, contact, mode = 'screen', internalCall }) {
+    async begin({ channelSessionRef, contact, mode = 'screen', internalCall, identity, inbound }) {
       if (channelSessionRef.length === 0) throw new TypeError('a channel session needs a reference');
       const config = await deps.loadConfig();
       const sessionId = deps.newId();
@@ -240,7 +276,23 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               return parts;
             };
       const mentionFirst = deps.memory !== undefined && (await deps.mentionFirst?.()) === true;
-      const bookingSession = mode === 'screen' ? await deps.booking?.({ contact, sessionId }) : undefined;
+      // Before anything that writes to the other party: its tier decides which booking page may reach them.
+      const sessionPolicy = await deps.calendarPolicy?.({
+        sessionId,
+        contact,
+        ...(identity === undefined ? {} : { identity }),
+      });
+      // Only a message triage routed to escalate_or_book may be offered a booking (PANT-2985, G12): a
+      // quarantined, deflected or context-first thread never is. A call carries no route.
+      const mayBook = inbound === undefined || inbound.route === 'escalate_or_book';
+      const bookingSession =
+        mode === 'screen' && mayBook
+          ? await deps.booking?.({
+              contact,
+              sessionId,
+              ...(sessionPolicy === undefined ? {} : { calendarPolicy: sessionPolicy }),
+            })
+          : undefined;
       // The caller's stated facts as of the last action the engine proposed (s11-one-phone whisper).
       let stated: Readonly<Record<string, string>> = {};
       const policy = makePolicy(
@@ -265,9 +317,12 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       // Built first: a monitor or a guard that cannot be built refuses the session (fail closed).
       const monitor = deps.monitorFactory(info);
       const baseGuard = deps.guardFactory(info);
-      const guard = bookingSession ? bookingSession.wrapGuard(baseGuard) : baseGuard;
+      const bookingGuard = bookingSession ? bookingSession.wrapGuard(baseGuard) : baseGuard;
+      // Outermost: whatever the other guards let through or wrote themselves is checked for higher-tier pages.
+      const guard = sessionPolicy ? sessionPolicy.wrapGuard(bookingGuard) : bookingGuard;
+      const policyParts = sessionPolicy?.contextParts() ?? [];
       const combinedContextHook: ((turn: Turn) => Promise<readonly ContentPart[]>) | undefined =
-        contextHook === undefined && bookingSession === undefined
+        contextHook === undefined && bookingSession === undefined && policyParts.length === 0
           ? undefined
           : async (turn: Turn): Promise<readonly ContentPart[]> => {
               const parts: ContentPart[] = [];
@@ -280,6 +335,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
                 );
                 parts.push(...bookingSession.contextParts());
               }
+              parts.push(...policyParts);
               return parts;
             };
 
@@ -358,6 +414,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             }
           : {}),
         noteActivity: () => live.noteActivity?.(),
+        // A line nobody answers here: an operator's takeover, or a message only observed (PANT-2937).
+        noteExchange: (line: ExchangedLine) => live.noteExchange?.(line),
         callerStated: () => callerStated(stated),
         noteSpeaker: (label: string) => {
           recording?.noteSpeaker(label);

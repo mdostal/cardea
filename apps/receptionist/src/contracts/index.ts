@@ -11,9 +11,11 @@ export {
   type ForwardResult,
   type ForwardTargetResolver,
   type InboundEvent,
+  type InboundMail,
   type InboundSink,
   type LiveChannelAdapter,
   type LiveConversation,
+  type MailAuthResult,
   MESSAGE_CHANNEL_CONTRACT,
   type MessageAfterForward,
   type MessageChannelAdapter,
@@ -25,6 +27,7 @@ export {
 export * from './character.js';
 export { type ContactIdKind, deriveContactId } from './contact.js';
 export * from './meeting.js';
+export { NEVER_SILENT_LINES, type NeverSilentLines, WAIT_LINE_AFTER_MS } from './never-silent.js';
 export {
   NUMBERS_SEARCH_CAP,
   type NumberOffer,
@@ -51,6 +54,13 @@ export type {
   RoutedAdapterInstance,
   RouteHandlers,
 } from './public-routes.js';
+export {
+  DMARC_RESULTS,
+  type DmarcResult,
+  type InboundRoute,
+  type MailAuthentication,
+  type RecipientIdentity,
+} from './recipient.js';
 export {
   CHATTINESS,
   CHATTINESS_DEFAULT,

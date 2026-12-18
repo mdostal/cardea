@@ -48,6 +48,7 @@ describe('application contracts', () => {
         bargeIn: true,
         textOnlyTurns: true,
         operatorSpeech: false,
+        speechToSpeech: false,
       },
       attach: async ({ onEvent }) => onEvent({ type: 'first_audio', atMs: 0 }),
       terminate: async () => {},

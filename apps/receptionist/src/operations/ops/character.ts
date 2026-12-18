@@ -9,6 +9,7 @@ import { importCharacterFromFolder, readInstalledCharacter, removeInstalledChara
 import { untrusted } from '../../control/untrusted.js';
 import { characterGalleryOperation, characterPlaceOperation } from './character-images.js';
 import { characterRefreshOperation } from './character-refresh.js';
+import { characterSampleOperation, characterVoicesOperation } from './character-voice.js';
 
 export { characterRefreshOperation };
 
@@ -267,4 +268,6 @@ export const CHARACTER_OPERATIONS = [
   characterValidateOperation,
   characterImportOperation,
   characterRemoveOperation,
+  characterVoicesOperation,
+  characterSampleOperation,
 ] as const;

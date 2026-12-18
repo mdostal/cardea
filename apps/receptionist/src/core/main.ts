@@ -29,6 +29,7 @@ import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twil
 import { googleSpeech } from '../adapters/tts/google.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
+import { followCharacterState } from '../character/states.js';
 import { readInstalledCharacter } from '../character/store.js';
 import { meetingBotVoiceOf, withCharacterVoice, writeMeetingBotEnvFile } from '../character/voice.js';
 import { createApiPlugin } from '../control/api/plugin.js';
@@ -113,6 +114,7 @@ import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } fro
 import { createLiveRemoval } from './live-removal.js';
 import { createLiveSide, type LiveSide } from './live-side.js';
 import { calendarDoctorFindings, createMeetingsServices, joinerDoctorFindings } from './meetings.js';
+import { createMeetingChatServices } from './meetings-chat.js';
 import { createLiveMeetings } from './meetings-live.js';
 import { createLiveMemory } from './memory.js';
 import { createPairingSide } from './pairing-side.js';
@@ -123,6 +125,7 @@ import { receptionistStatus } from './status.js';
 import { createStoredTalk } from './stored-talk.js';
 import { rotateOperatorToken } from './token.js';
 import { version } from './version.js';
+import { openSampleSpeaker } from './voice-sample.js';
 
 type Env = Record<string, string | undefined>;
 
@@ -284,6 +287,7 @@ export function instanceServices(
     dataHandling: (home, slug) => openDataHandling(mechanism, home, slug),
     accountMemory: (home, slug) => openAccountMemory(mechanism, home, slug),
     callerCards: (home, slug) => openCallerCards(mechanism, home, slug),
+    speech: (home, slug, adapterId, settings) => openSampleSpeaker(mechanism, home, slug, adapterId, settings),
     ...mechanism.services,
     showSettings,
     setSetting,
@@ -310,6 +314,7 @@ export function instanceServices(
       kinds: mechanism.joinerKinds,
       open: (home) => mechanism.open(home),
     }),
+    meetingChat: createMeetingChatServices(),
     booking: createBookingServices({
       open: (home) => mechanism.open(home),
     }),
@@ -923,6 +928,11 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
         const resolved = await origin.runtime.resolver.get(row.slug, 'channel');
         return resolved.ok && resolved.adapterId === PLIVO ? (resolved.instance as object) : undefined;
       },
+      // Read for each call, so a changed voice (or character) is heard on the next call (PANT-2785).
+      async tts() {
+        const resolved = await origin.runtime.resolver.get(scope.id, 'tts');
+        return resolved.ok ? (resolved.instance as TtsAdapter) : undefined;
+      },
     };
   });
   /** Per open home: the hosted bots of each receptionist, shared by the meetings it is in. */
@@ -963,9 +973,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     subscribeCharacterState(scope, onState) {
       const bus = made.get(scope)?.live?.bus;
       if (bus === undefined) return () => {};
-      return bus.subscribe({ scopeId: scope.id }, (event) => {
-        if (event.type === 'character.state') onState(event.data.state);
-      });
+      return followCharacterState(bus, scope.id, onState);
     },
   });
   const wired = new Map<AdapterDescriptor<string>, AdapterDescriptor<string>>([

@@ -284,6 +284,18 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   },
   'outreach.mark': { input: { slug: 'studio', person: 'guest@example.com' }, output: { marked: true } },
   'outreach.unmark': { input: { slug: 'studio', person: 'guest@example.com' }, output: { marked: false } },
+  'threads.owner.set': {
+    input: { slug: 'studio', thread: 'thread1', owner: 'operator' },
+    output: { receptionist: 'studio', connection: 'channel.gmail', owner: 'operator', from: 'none', changed: true },
+  },
+  'quarantine.add': {
+    input: { slug: 'studio', thread: 'thread1' },
+    output: { id: 'qrn_0000000000000001', state: 'quarantined', created: true },
+  },
+  'quarantine.release': {
+    input: { slug: 'studio', id: 'qrn_0000000000000001' },
+    output: { id: 'qrn_0000000000000001', state: 'released' },
+  },
   'handover.in': {
     input: { slug: 'studio', source: 'gigradar', email: 'guest@example.com', asked_for: 'Intro call' },
     output: {
@@ -556,6 +568,28 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   'meetings.leave': {
     input: { slug: 'studio', id: 'meeting-1' },
     output: { id: 'meeting-1', state: 'ended', changed: true },
+  },
+  'meetings.chat.import': {
+    input: { slug: 'studio', chat: { name: 'chat.txt', text: 'Ada Example\n10:00 AM\nHello' }, meeting: 'meeting-1' },
+    output: {
+      meeting: 'meeting-1',
+      created: false,
+      dry_run: false,
+      layout: 'panel_copy',
+      platform: 'zoom',
+      time_zone: 'UTC',
+      found: 1,
+      added: 1,
+      duplicates: 0,
+      system_lines: 0,
+      unread_lines: 0,
+      shortened: 0,
+      authors: 1,
+      first_at: '2026-12-14T10:00:00.000Z',
+      last_at: '2026-12-14T10:00:00.000Z',
+      kept_until: '2027-01-13T10:30:00.000Z',
+      preview: [{ author: 'Ada Example', at: '2026-12-14T10:00:00.000Z', text: 'Hello' }],
+    },
   },
   'meetings.sync': {
     input: { slug: 'studio' },
@@ -896,6 +930,27 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       next: 'cardea character show studio',
     },
   },
+  'policy.import': {
+    input: {
+      slug: 'studio',
+      yaml: 'version: 1\ntime_zone: UTC\nbooking_tiers:\n  outsiders:\n    link: https://book.example.com/meet\n',
+    },
+    output: {
+      receptionist: 'studio',
+      imported_at: '2026-12-17T00:00:00.000Z',
+      policy: {
+        time_zone: 'UTC',
+        segment_minutes: 60,
+        hard_blocks: [],
+        approval_only: [],
+        tiers: [{ tier: 'outsiders', levels: [], link: 'https://book.example.com/meet', other_links: 0 }],
+        evening_window: null,
+        fallbacks: [],
+        screener_call_min_lead_days: 7,
+      },
+      next: 'cardea policy show studio',
+    },
+  },
   'character.place': {
     input: { slug: 'studio', state: 'idle', image: 'a'.repeat(64) },
     output: { receptionist: 'studio', state: 'idle' },
@@ -903,6 +958,23 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   'character.refresh': {
     input: { slug: 'studio' },
     output: { receptionist: 'studio', changed: ['voice'] },
+  },
+  'character.sample': {
+    input: { slug: 'studio', voice: 'Puck', text: 'Hello.' },
+    output: {
+      receptionist: 'studio',
+      provider: 'tts.google',
+      model: 'gemini-3.8-flash-tts',
+      voice: 'Puck',
+      text: 'Hello.',
+      trimmed: false,
+      cached: true,
+      format: 'wav',
+      bytes: 48,
+      file: 'sample.wav',
+      audio: null,
+      next: 'cardea settings wizard studio tts',
+    },
   },
   'character.remove': {
     input: { slug: 'studio' },

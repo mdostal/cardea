@@ -10,6 +10,7 @@ import {
   repliesListOperation,
   repliesShowOperation,
 } from '../../operations/ops/replies.js';
+import { threadsOwnerSetOperation, threadsOwnerShowOperation } from '../../operations/ops/threads.js';
 
 const slug = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
 const id = { name: 'id', field: 'id', description: 'the held reply id, from cardea replies list' } as const;
@@ -20,6 +21,27 @@ export function registerCommands(program: Command): void {
   const person = { name: 'person', field: 'person', description: 'email or LinkedIn profile URL' } as const;
   registerOperationCommand(outreach, outreachMark, { name: 'mark', arguments: [slug, person] });
   registerOperationCommand(outreach, outreachUnmark, { name: 'unmark', arguments: [slug, person] });
+  const threads = program.command('threads').description('Who answers each mail thread.');
+  const owner = threads.command('owner').description('Show or set who answers a mail thread.');
+  const connection = {
+    flags: '--connection <key>',
+    field: 'connection',
+    description: 'channel.gmail, or channel.gmail:<account> for another account',
+  };
+  registerOperationCommand(owner, threadsOwnerShowOperation, {
+    name: 'show',
+    arguments: [slug],
+    options: [connection, { flags: '--thread <id>', field: 'thread', description: 'one thread' }],
+  });
+  registerOperationCommand(owner, threadsOwnerSetOperation, {
+    name: 'set',
+    arguments: [
+      slug,
+      { name: 'thread', field: 'thread', description: 'the thread id, from cardea threads owner show' },
+      { name: 'owner', field: 'owner', description: 'cardea, other_tool or operator' },
+    ],
+    options: [connection],
+  });
   const linkedin = program.command('linkedin').description('Draft replies for manual sending on LinkedIn.');
   registerOperationCommand(linkedin, linkedinPasteOperation, {
     name: 'paste',

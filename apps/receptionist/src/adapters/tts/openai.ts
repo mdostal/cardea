@@ -11,6 +11,7 @@ import type {
 import { z } from 'zod';
 import { LLM_KEY_SECRET } from '../llm/descriptor-common.js';
 import { createOpenAiSpeech } from './ai-sdk-speech.js';
+import type { TtsVoice, TtsVoiceList } from './voices.js';
 
 export const TTS_OPENAI_ID = 'tts.openai';
 
@@ -28,6 +29,8 @@ export const SPEECH_VOICES = ['alloy', 'ash', 'coral', 'echo', 'fable', 'nova', 
  * with a token or more to a character reaches first. A reply of the engine is 600 characters at most.
  */
 export const SPEECH_MAX_CHARS = 2000;
+
+const OPENAI_VOICE_LIST: readonly TtsVoice[] = Object.freeze(SPEECH_VOICES.map((name) => Object.freeze({ name })));
 
 export const OpenAiSpeechSettingsSchema = z.strictObject({
   model: z.enum(SPEECH_MODELS).default(SPEECH_MODELS[0]),
@@ -64,7 +67,7 @@ const STEPS: readonly WizardStep[] = Object.freeze([
   },
 ]);
 
-export const openaiSpeech: AdapterDescriptor<'tts'> = Object.freeze({
+export const openaiSpeech: AdapterDescriptor<'tts'> & TtsVoiceList = Object.freeze({
   descriptorVersion: 1,
   id: TTS_OPENAI_ID,
   capability: 'tts',
@@ -77,6 +80,8 @@ export const openaiSpeech: AdapterDescriptor<'tts'> = Object.freeze({
     { name: LLM_KEY_SECRET, purpose: 'OpenAI API key used to speak this receptionist’s replies', required: true },
   ]),
   wizardSteps: STEPS,
+  /** The voices every one of these models has; OpenAI documents no short description for them. */
+  voices: () => OPENAI_VOICE_LIST,
   async doctor(ctx: DoctorContext): Promise<DoctorFinding[]> {
     if (await ctx.hasSecret(LLM_KEY_SECRET)) return [{ level: 'ok', message: `${TTS_OPENAI_ID}: API key is set` }];
     return [

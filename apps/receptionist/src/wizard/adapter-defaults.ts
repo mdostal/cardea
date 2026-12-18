@@ -15,6 +15,8 @@ export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<str
     'calendar.calcom': Object.freeze({ baseUrl: '', allowPrivate: false }),
     'booking.calcom': Object.freeze({ baseUrl: '', allowPrivate: false }),
     'booking.calendly': Object.freeze({ plan: 'free' }),
+    // Blank: a calendar is created for the receptionist at the terminal; meetings are 30 minutes.
+    'booking.google': Object.freeze({ calendar: '', slotMinutes: '' }),
     'calendar.caldav': Object.freeze({ allowPrivate: false }),
     'calendar.google': Object.freeze({ calendar: 'primary' }),
     'channel.phone-twilio': Object.freeze({
@@ -70,4 +72,6 @@ export const ADAPTER_SILENT_FIELDS: Readonly<Record<string, readonly string[]>> 
   'calendar.caldav': Object.freeze(['allowPrivate', 'CALENDAR']),
   // Given in the browser, once the client is known (wizard/calendar-read.ts).
   'calendar.google': Object.freeze(['REFRESH_TOKEN']),
+  // Given in the browser after the review, with the calendar created there (wizard/booking-google.ts).
+  'booking.google': Object.freeze(['REFRESH_TOKEN']),
 });

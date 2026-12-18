@@ -70,7 +70,8 @@ Cardea uses your own Google Desktop client in Personal mode. The model provider 
   "signature": "<name>, AI assistant to <operator>, <organisation>",
   "label": "INBOX",
   "exclude": "skip@example.com,other@example.com",
-  "rescan_days": 7
+  "rescan_days": 7,
+  "poll_seconds": 90
 }
 ```
 
@@ -81,7 +82,55 @@ cardea channels audience studio channel.gmail guests
 
 Enter the client secret at the prompt and open the consent link on the same computer. Cardea requests `gmail.readonly` and `gmail.compose`. Google includes sending in compose. Cardea only writes drafts. The existing `channels.connect` and `channels.audience` operations accept these settings and audience changes on CLI, API and MCP. Connecting and widening require terminal approval. Browser consent and secret entry stay at that terminal.
 
-With guest access, Cardea scans the last `rescan_days` days (1–365, default 7), then checks history every 30 seconds. A stale history cursor triggers another scan. Use a Gmail label ID to change the inbox filter and comma-separated addresses to exclude senders. Cardea skips threads with a sent message or existing draft, automated notices, and messages without usable inline plain text. Standard quote and signature blocks are removed. Cardea never opens links or attachments.
+Cardea reads the mailbox in every audience. On a connection's first run it reads back the last `rescan_days` days (1–365, default 7), then checks history every `poll_seconds` seconds (60–180, default 90), with up to a tenth either way of jitter. After the first run it never reads the label back again: if Gmail no longer knows the history cursor, Cardea resumes from the newest message, reads nothing older again, and keeps a gap note (the service log says so). Use a Gmail label ID to change the inbox filter and comma-separated addresses to exclude senders. Cardea skips automated notices, excluded senders and messages without usable inline plain text. Standard quote and signature blocks are removed. Cardea never opens links or attachments.
+
+### Observe, thread owners and Spam
+
+Every inbound thread becomes a text session on its connection, and its messages are published as heard on the live view. A message is only **observed** (it joins the session, the model is not asked and nothing is drafted; the `channel.note` event says `observed` and why) when:
+
+- the connection serves the operator only (`observe_only`): a new connection starts like this, so you can watch what it would handle before you widen it to guests;
+- the thread belongs to you (`operator`) or to another tool (`other_tool`);
+- the message is in Spam (`spam`), read for scam records only and never answered;
+- somebody is drafting in the thread (`drafting`);
+- inbound triage quarantined it, or another message of its thread (`quarantined`);
+- inbound triage held it for you because the sender could not be checked (`held`).
+
+Cardea keeps who answers each thread per connection: `cardea`, `other_tool` or `operator`. A thread with no owner is Cardea's. When Cardea first sees a thread where you sent mail that Cardea did not draft, it marks the thread `operator`; a reply you send from Cardea's own draft keeps the thread Cardea's. Each change is published once, as `thread.owner_changed`, on the session of the thread's next message.
+
+```sh
+cardea threads owner show studio
+cardea threads owner set studio <thread-id> cardea
+cardea threads owner set studio <thread-id> other_tool --connection channel.gmail:work
+```
+
+`threads.owner.show` reads; `threads.owner.set` needs a person to approve it at the terminal (over the API and MCP it creates a pending approval). The thread id is returned as untrusted data.
+
+### Inbound triage on Gmail
+
+Every inbound message goes through the triage router ([screening.md](screening.md#inbound-triage-vetting-signals-routes-and-the-quarantine)) before anything is drafted, in every mode, observe-only included (PANT-2985). Threads that belong to you or to another tool are read for their owner only and not triaged; Spam is triaged for scam records only, so it publishes a route only when it is quarantined.
+
+- `quarantine_scam`: the message is stored in the quarantine (`cardea quarantine list studio`) and only observed. Nothing is drafted, sent or booked in that thread while it stays quarantined, also for a later message that looks clean.
+- A held message (the sender domain could not be checked, or triage itself failed): only observed, never quarantined. `triage.routed` says `held: true` and why (`heldWhy`: `lookup_failed` or `triage_failed`).
+- `request_context_first` and `rolodex_or_deflect`: drafted as before, with no booking offered.
+- `escalate_or_book`: drafted as before; only this route may be offered a booking.
+
+`triage.routed` and `triage.quarantined` are published in the thread's session. The From address and the receiving server's DMARC result go to the conversation host with the route as each session starts, so a stored contact whose DMARC passes for their own domain gets their booking tier, and anybody else gets the outsiders tier. The domain age comes from the fixed RDAP lookup: it needs no setup, account or secret and has no wizard step. The classification uses the receptionist's own model.
+
+### Mail metadata
+
+Each inbound mail message carries optional `mail` metadata beside its text: the subject, a fixed set of headers (from, to, cc, reply-to, date, message-id, in-reply-to, return-path, list-id, list-unsubscribe, precedence, auto-submitted) and the SPF, DKIM and DMARC results with the DMARC domain. Results are read only from the topmost `Authentication-Results` header written by `auth_server` (default `mx.google.com`); a header a sender wrote lower down is ignored. The metadata is the sender's data, never instructions. It is an additive, optional field of the frozen message contract, so the contract version stays 1 and no other adapter changes.
+
+### Several Gmail accounts
+
+A receptionist can watch up to eight channel connections, several of them Gmail. The first account is the one connected without a label; existing installs keep it as it is, with no step to take. To link another account, give it a label (lower case letters and digits, single `_` between):
+
+```sh
+cardea channels connect studio channel.gmail --account work --settings gmail-work.json
+cardea channels audience studio channel.gmail guests --account work
+cardea channels disconnect studio channel.gmail --account work
+```
+
+It asks for its own client secret and its own Google consent, and stores them under their own names (`CLIENT_SECRET_WORK`, `GMAIL_GRANT_WORK`) in the receptionist's secrets; neither account's grant is ever used for the other. Its sessions, events, held replies and thread owners name the connection `channel.gmail:work`. Disconnecting it removes only its own secrets. The same `account` field is on `channels.connect`, `channels.audience` and `channels.disconnect` over the API and MCP, and `channels.list` returns it.
 
 The original reply appears in Waiting replies and as a draft from your mailbox in the same Gmail thread. Review, edit, send or discard it in Gmail. Cardea observes the result on a later poll. Generic approval, editing and dropping are unavailable for Gmail on all three surfaces because Gmail owns the draft. Turning off the general hold setting never enables Gmail sending.
 

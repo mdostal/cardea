@@ -80,9 +80,16 @@ describe('why the model did not answer (PANT-2524)', () => {
     relay.say(SAID);
     await waitFor(() => h.logged().includes('the model did not answer'));
     expect(h.logged()).toContain('the model adapter failed');
+    await waitFor(() => relay.spoken().length >= 1);
     h.script(failing(new LlmError('rate_limit', true, 'llm.openai: no credit')));
     relay.say('Are you there?');
     await waitFor(() => h.logged().includes('llm.openai: no credit'));
+    // What the caller heard, not only what the log says (PANT-2780): the apology, then the message line.
+    await waitFor(() => relay.spoken().length >= 2);
+    expect(relay.spoken()).toEqual([
+      'Sorry, I did not catch that. Could you say it again?',
+      expect.stringMatching(/^I am having trouble right now, so I will take a message for .+\.$/),
+    ]);
     await call.hangUp();
     const lines = h
       .logged()
