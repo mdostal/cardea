@@ -33,7 +33,8 @@ export function loadLedger(root) {
   return parse(readFileSync(path, 'utf8'));
 }
 
-const isDate = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+export const isDate = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+  Number.isFinite(Date.parse(value)) && new Date(value).toISOString().startsWith(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
 
 /** Returns one problem per thing wrong with the ledger (empty when it is well formed). */
@@ -64,7 +65,7 @@ export function validateLedger(ledger, requiredIds = REQUIRED_CHECK_IDS) {
       continue;
     }
     if (check.status === 'not_run') {
-      if (check.date != null || check.evidence != null) problems.push(`${where}: not_run carries a date or evidence`);
+      if (check.date !== null || check.evidence !== null) problems.push(`${where}: not_run needs explicit null date and evidence`);
     } else {
       if (!isDate(check.date)) problems.push(`${where}: ${check.status} needs the date of the run (YYYY-MM-DD)`);
       if (!isText(check.evidence)) problems.push(`${where}: ${check.status} needs evidence`);
@@ -132,9 +133,10 @@ export function checkReleaseNotes(root, ledger = loadLedger(root), patterns = RE
   const problems = [];
   for (const file of releaseNotesFiles(root, patterns)) {
     for (const item of noteItems(readFileSync(join(root, file), 'utf8'))) {
-      if (item.text.toLowerCase().includes(NOT_PROVEN)) continue;
+      const text = item.text.replace(/\s+/g, ' ');
+      if (mentions(text, NOT_PROVEN)) continue;
       for (const check of open) {
-        const claim = check.claims.find((phrase) => mentions(item.text, phrase));
+        const claim = check.claims.find((phrase) => isText(phrase) && mentions(text, phrase));
         if (claim !== undefined) {
           problems.push(
             `release notes: ${file}:${item.line}: "${claim}" relies on live check ${check.id} (${check.status}); mark it "${NOT_PROVEN}"`,

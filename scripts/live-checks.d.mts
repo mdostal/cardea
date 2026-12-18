@@ -24,3 +24,4 @@ export declare function releaseNotesFiles(root: string, patterns?: string[]): st
 export declare function noteItems(text: string): Array<{ line: number; text: string }>;
 export declare function mentions(text: string, phrase: string): boolean;
 export declare function checkReleaseNotes(root: string, ledger?: Ledger, patterns?: string[]): string[];
+export declare function isDate(value: unknown): boolean;

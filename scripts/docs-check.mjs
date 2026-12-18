@@ -19,7 +19,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { checkReleaseNotes, LEDGER_FILE, loadLedger, validateLedger } from './live-checks.mjs';
+import { checkReleaseNotes, loadLedger, validateLedger } from './live-checks.mjs';
 
 const defaultRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
@@ -592,12 +592,10 @@ export function checkInstallRehearsalSync(root = defaultRoot) {
 
 /**
  * The ledger of live checks (PANT-2782): well formed, and no release note promises a behaviour whose
- * live check has not passed unless it says "not proven live". A copy without the ledger is not checked;
- * this repository must have one.
+ * live check has not passed unless it says "not proven live".
  */
 export function checkLiveChecks(root = defaultRoot) {
   const ledger = loadLedger(root);
-  if (ledger === undefined) return root === defaultRoot ? [`${LEDGER_FILE}: file is missing`] : [];
   return [...validateLedger(ledger), ...checkReleaseNotes(root, ledger)];
 }
 

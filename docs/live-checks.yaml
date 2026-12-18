@@ -35,11 +35,15 @@ checks:
       - buys a number
       - quick tunnel
       - stop recording
+      - takes a message
+      - take a message
+      - takes messages
 
   - id: s11-09-own-server
     title: Move to the operator's own server (S11.09, live part)
     criterion: >-
-      `cardea` moves a receptionist to a real host over SSH and the moved install answers there.
+      After terminal approval Cardea installs and starts on a reachable SSH host, transfers settings
+      without exposing secrets in clear text and prints the operator listener address.
     where: .pHive/epics/cardea-s11-install-and-launch/stories/s11-where-it-runs.yaml (S11.09)
     tickets: [PANT-2699, PANT-2788]
     status: not_run
@@ -50,6 +54,7 @@ checks:
       - own-server
       - another machine
       - over ssh
+      - your server
 
   - id: s11-16-one-phone
     title: Existing numbers to one phone, forward and whisper (S11.16)
@@ -66,6 +71,7 @@ checks:
       - forwards
       - forwarding
       - whisper
+      - whispers
       - one phone
       - existing number
       - existing numbers
@@ -75,7 +81,9 @@ checks:
     title: The receptionist in a real meeting, on repository code
     criterion: >-
       The meet adapter in this repository joins a real meeting with a second participant, speaks and
-      hears, without the scratch bridge of 16 Dec and without bypassing approvals.
+      hears, announces itself before answering, ignores dial-in prompts and leaves on request. Record
+      announcement timing and verify refusal or timeout when a host declines a bot. Use no scratch
+      bridge or approval bypass.
     where: docs/first-meeting.md (The live check)
     tickets: [PANT-2803]
     status: not_run

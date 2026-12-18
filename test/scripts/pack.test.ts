@@ -66,7 +66,7 @@ describe('packaging and release dry run', () => {
     }
   });
 
-  it('every package carries the root version, a -dev pre-release until the release bump', () => {
+  it('every package carries the root version before and after the release bump', () => {
     const manifests = [
       'package.json',
       'packages/conversation/package.json',
@@ -79,7 +79,7 @@ describe('packaging and release dry run', () => {
         dependencies?: Record<string, string>;
       };
       expect(pkg.version, `${rel} version`).toBe(rootVersion);
-      expect(pkg.version).toMatch(/-dev\.\d+$/);
+      expect(pkg.version).toMatch(/^\d+\.\d+\.\d+(-dev\.\d+)?$/);
       if (rel === 'apps/receptionist/package.json') {
         expect(pkg.dependencies?.['@cardea/conversation']).toBe(rootVersion);
       }

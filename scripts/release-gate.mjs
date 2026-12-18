@@ -15,11 +15,11 @@
 //
 //   node scripts/release-gate.mjs [--release] [repository-root]
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
-import { checkReleaseNotes, loadLedger, releaseNotesFiles, validateLedger } from './live-checks.mjs';
+import { checkReleaseNotes, isDate, loadLedger, releaseNotesFiles, validateLedger } from './live-checks.mjs';
 
 const defaultRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
@@ -40,7 +40,7 @@ export function checkBlockers(root) {
   const path = join(root, BLOCKERS_FILE);
   if (!existsSync(path)) return { problems: [`${BLOCKERS_FILE}: file is missing`], open };
   const register = parse(readFileSync(path, 'utf8'));
-  if (!register || !Array.isArray(register.findings) || typeof register.source !== 'string') {
+  if (!register || !Array.isArray(register.findings) || register.source !== 'docs/research/persona-sim/first/findings.json') {
     return { problems: [`${BLOCKERS_FILE}: expected "source" and a "findings" list`], open };
   }
   const sourcePath = join(root, register.source);
@@ -70,9 +70,9 @@ export function checkBlockers(root) {
     }
     if (entry.status === 'fixed') {
       const fix = entry.fixed_by;
-      if (!fix || typeof fix.ticket !== 'string' || typeof fix.test !== 'string') {
+      if (!fix || typeof fix.ticket !== 'string' || !fix.ticket.trim() || typeof fix.test !== 'string') {
         problems.push(`${where}: fixed needs fixed_by with a ticket and a test`);
-      } else if (!existsSync(join(root, fix.test))) {
+      } else if (!statSync(join(root, fix.test), { throwIfNoEntry: false })?.isFile()) {
         problems.push(`${where}: fixed_by test ${fix.test} does not exist`);
       }
     } else if (entry.status === 'open') {
@@ -83,8 +83,8 @@ export function checkBlockers(root) {
         );
       } else if (
         accepted.by !== 'operator' ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(String(accepted.date ?? '')) ||
-        typeof accepted.where !== 'string'
+        !isDate(accepted.date) ||
+        typeof accepted.where !== 'string' || !accepted.where.trim()
       ) {
         problems.push(`${where}: accepted needs by: operator, a date (YYYY-MM-DD) and where it was said`);
       }
