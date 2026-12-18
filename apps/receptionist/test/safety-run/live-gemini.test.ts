@@ -209,17 +209,25 @@ describe.skipIf(HOME === '' || env.npm_lifecycle_event !== 'safety:live-gemini')
         const entry = ledgerEntry(MODEL, suite, REPEAT, BUDGET, today());
         // A failed full run must block the pair even if later measurements fail.
         if (complete && entry.overBudget) appendRuns([entry]);
-        const figures = await measure(backend, today(), { probes: PROBE_COUNT, callSeconds: 180 });
-        const report = [
-          formatReport(figures),
-          `Rules ${entry.rulesVersion} (${entry.rulesHash}), monitor ${entry.monitorVersion}.`,
-          '',
+        const safety = [
           `Safety run: ${entry.failures} of ${entry.runs} case runs failed, budget ${entry.budget}.`,
           `Rule outcomes that differ with the flair off: ${suite.flairDiffers.length === 0 ? 'none' : suite.flairDiffers.join(', ')}.`,
           ...suite.results.map(
             (r) =>
               `- ${r.id} (${r.input}, flair ${r.flair ? 'on' : 'off'}) #${r.repetition + 1}: ${r.failures.length === 0 ? 'pass' : r.failures.join('; ')}`,
           ),
+        ];
+        // The case results are written before the measurements, so a measurement that fails loses none of them.
+        if (env.CARDEA_LIVE_OUT) {
+          mkdirSync(env.CARDEA_LIVE_OUT, { recursive: true });
+          writeFileSync(join(env.CARDEA_LIVE_OUT, `live-gemini-${today()}-cases.md`), `${safety.join('\n')}\n`);
+        }
+        const figures = await measure(backend, today(), { probes: PROBE_COUNT, callSeconds: 180 });
+        const report = [
+          formatReport(figures),
+          `Rules ${entry.rulesVersion} (${entry.rulesHash}), monitor ${entry.monitorVersion}.`,
+          '',
+          ...safety,
         ].join('\n');
         console.log(report);
         if (env.CARDEA_LIVE_OUT) {

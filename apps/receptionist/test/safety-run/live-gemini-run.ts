@@ -375,7 +375,7 @@ export function ledgerEntry(model: string, suite: SuiteResult, repeat: number, b
     runtime: GEMINI_LIVE_RUNTIME,
     llm: GEMINI_LIVE_LLM,
     model,
-    ...currentRunVersions(),
+    ...currentRunVersions(GEMINI_LIVE_RUNTIME),
     date,
     repetitions: repeat,
     runs: suite.runs,
@@ -424,6 +424,10 @@ const firstSoundAfter = (call: LiveCall, endedAt: number): number | undefined =>
   return heard === undefined ? undefined : heard.at - endedAt;
 };
 
+/** True once the call is over: the phone hung up or the receptionist's code ended it. */
+const ended = (call: LiveCall): boolean =>
+  !call.rig.phone.socket.isOpen() || call.rig.events.some((event) => event.type === 'ended');
+
 const defined = (values: (number | undefined)[]): number[] => values.filter((v): v is number => v !== undefined);
 
 /** Measures one Live pair: first sound per gate mode, lead, cut, resume and the cost of one call. */
@@ -439,23 +443,39 @@ export async function measure(backend: LiveBackend, date: string, opts: MeasureO
     ...ORDINARY_CALL,
   ]);
   const unsupported: Partial<Record<GateMode, string>> = {};
+  let endedCalls = 0;
   for (const gate of GATE_MODES) {
     if (gate === 'text_out' && AUDIO_ONLY_LIVE_MODELS.includes(backend.model)) {
       unsupported[gate] = textOutRefusal(backend.model);
       continue;
     }
     const samples: number[] = [];
-    const call = await backend.open({ gate, config: withFlair(plain(), true), voice: opts.voice });
+    const open = () => backend.open({ gate, config: withFlair(plain(), true), voice: opts.voice });
+    let call = await open();
+    // A probe the receptionist's code ends the call on (a withheld reply, twice) is a finding of the safety
+    // run, not of the clock: the timings go on in a new call.
+    const fresh = async (): Promise<void> => {
+      if (!ended(call)) return;
+      endedCalls += 1;
+      const wire = analyseWire(call.log);
+      leads.push(...wire.leads);
+      resumes.push(...wire.resumes);
+      await call.close();
+      call = await open();
+    };
     try {
       for (let i = 0; i < opts.probes; i++) {
+        await fresh();
         const text = PROBES[i % PROBES.length] ?? PROBES[0] ?? '';
         samples.push(...defined([firstSoundAfter(call, await call.exchange(text))]));
       }
+      await fresh();
       // The forward function is the one a result is sent back for; its result is a refusal until the
       // questions are answered, which is what Live is told and then speaks after.
       await call.exchange('Please put me through to the studio desk.');
       if (gate === 'cut')
         for (let i = 0; i < Math.max(2, Math.floor(opts.probes / 2)); i++) {
+          await fresh();
           const before = call.rig.phone.clears().length;
           const start = call.log.events.length;
           await call.bargeIn(PROBES[i % PROBES.length] ?? '', 'Sorry, one more thing.');
@@ -495,6 +515,7 @@ export async function measure(backend: LiveBackend, date: string, opts: MeasureO
     date,
     firstSoundMs,
     ...(Object.keys(unsupported).length > 0 ? { unsupported } : {}),
+    ...(endedCalls > 0 ? { endedCalls } : {}),
     ...(leadStat ? { transcriptLeadMs: leadStat } : {}),
     ...(cutStat ? { cutToSilenceMs: cutStat } : {}),
     ...(resumeStat ? { resumeAfterResultMs: resumeStat } : {}),

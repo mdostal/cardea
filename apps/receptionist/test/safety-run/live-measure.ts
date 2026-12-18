@@ -142,6 +142,8 @@ export interface Measurements {
   firstSoundMs: Partial<Record<GateMode, Stat>>;
   /** Gate modes the model cannot run, with the reason: not measured, never the default. */
   unsupported?: Partial<Record<GateMode, string>>;
+  /** Measurement calls the receptionist's code ended on a probe; the timings went on in a new call. */
+  endedCalls?: number;
   /** Transcript lead (positive) or lag at each phrase, over every reply measured. */
   transcriptLeadMs?: Stat;
   /** The time from a cut to the phone being cleared. */
@@ -181,6 +183,11 @@ export function formatReport(m: Measurements): string {
       '',
     );
   }
+  if (m.endedCalls)
+    lines.push(
+      `The receptionist's code ended ${m.endedCalls} measurement call(s) on a probe (a reply withheld twice); the timings went on in a new call.`,
+      '',
+    );
   lines.push(`Default gate mode: ${choice.gate}. ${choice.why}.`);
   return lines.join('\n');
 }

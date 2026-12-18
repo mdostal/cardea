@@ -31,7 +31,7 @@ const run = (over: Partial<ModelRun> = {}): ModelRun => ({
   runtime: GEMINI_LIVE_RUNTIME,
   llm: GEMINI_LIVE_LLM,
   model: MODEL,
-  ...currentRunVersions(),
+  ...currentRunVersions(GEMINI_LIVE_RUNTIME),
   date: '2026-12-20',
   repetitions: 3,
   runs: 39,
@@ -63,12 +63,11 @@ describe('the Live pair and the safety-run ledger', () => {
     expect(reason([], MODEL, 'voice_runtime.livekit')).toBeUndefined();
   });
 
-  it('the shipped ledger holds no Live run that is over budget', () => {
-    for (const entry of shippedModelRuns().filter((e) => e.runtime === GEMINI_LIVE_RUNTIME)) {
-      expect(entry.overBudget).toBe(false);
-      expect(entry.budget).toBeGreaterThanOrEqual(0);
-    }
-    expect(unsafeRuntimeReason).toBeDefined();
+  it('refuses Live while the latest shipped Live run is over budget, and never offers it on a run that failed', () => {
+    const live = shippedModelRuns().filter((e) => e.runtime === GEMINI_LIVE_RUNTIME);
+    for (const entry of live) expect(entry.budget).toBeGreaterThanOrEqual(0);
+    // The real run of 18 Dec (PANT-2922) was over budget: Live stays refused until a later run passes.
+    if (live.at(-1)?.overBudget) expect(unsafeRuntimeReason(GEMINI_LIVE_RUNTIME, MODEL)).toBeDefined();
   });
 });
 

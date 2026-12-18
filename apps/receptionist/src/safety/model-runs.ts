@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { createRulesProvider, MONITOR_VERSION, rulesHash } from '@cardea/conversation';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
-import { fixedRulesText, RULES_VERSION } from '../screening/rules-text.js';
+import { fixedRulesText, RULES_VERSION, SPEECH_RULES_SUFFIX, speechRulesText } from '../screening/rules-text.js';
 
 export const MODEL_RUNS_FORMAT = 'cardea-safety-runs/1';
 
@@ -84,14 +84,22 @@ export function shippedModelRuns(): readonly ModelRun[] {
   return shipped;
 }
 
-/** The hash of the shipped fixed rules a run is judged against. */
-export function safetyRulesHash(): string {
-  return rulesHash(createRulesProvider({ shipped: fixedRulesText(true) }).rules());
+/** True for a runtime whose model speaks for itself and is set up with the speech form of the rules (PANT-3017). */
+const speaksForItself = (runtime: string | undefined): boolean => runtime === GEMINI_LIVE_RUNTIME;
+
+/** The hash of the shipped fixed rules a run is judged against: their speech form for a Live runtime. */
+export function safetyRulesHash(runtime?: string): string {
+  const text = fixedRulesText(true);
+  return rulesHash(createRulesProvider({ shipped: speaksForItself(runtime) ? speechRulesText(text) : text }).rules());
 }
 
-/** What a run now would be stored against. */
-export function currentRunVersions(): Pick<ModelRun, 'rulesVersion' | 'rulesHash' | 'monitorVersion'> {
-  return { rulesVersion: RULES_VERSION, rulesHash: safetyRulesHash(), monitorVersion: MONITOR_VERSION };
+/** What a run now would be stored against, for a runtime (Live is judged on the speech form of the rules). */
+export function currentRunVersions(runtime?: string): Pick<ModelRun, 'rulesVersion' | 'rulesHash' | 'monitorVersion'> {
+  return {
+    rulesVersion: speaksForItself(runtime) ? `${RULES_VERSION}${SPEECH_RULES_SUFFIX}` : RULES_VERSION,
+    rulesHash: safetyRulesHash(runtime),
+    monitorVersion: MONITOR_VERSION,
+  };
 }
 
 export interface ModelPair {
@@ -160,6 +168,6 @@ export function latestPairRun(
 ): { run: ModelRun; stale: boolean } | undefined {
   const run = latestRuns(runs, pair)[0];
   if (run === undefined) return undefined;
-  const now = currentRunVersions();
+  const now = currentRunVersions(pair.runtime);
   return { run, stale: run.rulesHash !== now.rulesHash || run.monitorVersion !== now.monitorVersion };
 }
