@@ -1,5 +1,4 @@
 import { createHmac, randomUUID } from 'node:crypto';
-import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { plivoChannel, settingsSchema } from '../../src/adapters/channel/phone-plivo/adapter.js';
@@ -10,6 +9,7 @@ import { collectAnswers } from '../../src/wizard/setup.js';
 import { fixtureDecisions } from '../adapters/phone/helpers.js';
 import { TEST_PUBLIC_URL } from '../support/fake-carrier.js';
 import { loopbackTransport, waitFor } from '../support/fake-carrier-net.js';
+import { carrier, PLIVO_NUMBER, plivoAnswers, wsHeaders } from '../support/fake-plivo.js';
 import {
   CARRIER_SID,
   CARRIER_TOKEN,
@@ -17,7 +17,6 @@ import {
   FORWARD_NUMBER,
   fakeInstall,
   MODEL_KEY,
-  NO_PHONE,
   SLUG,
   SPEECH_KEY,
 } from '../support/fake-providers.js';
@@ -29,46 +28,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
-const number = '14155550103';
-function wsHeaders(path: string) {
-  return {
-    'x-plivo-signature-v3-nonce': 'socket',
-    'x-plivo-signature-v3': createHmac('sha256', CARRIER_TOKEN)
-      .update(TEST_PUBLIC_URL.replace('https:', 'wss:') + path + '.socket')
-      .digest('base64'),
-  };
-}
-function carrier(loseResponse = false) {
-  let purchased = false;
-  let app: Record<string, string> = {};
-  let attached = false;
-  const calls: string[] = [];
-  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
-    const path = new URL(url).pathname.split('/').slice(4).join('/');
-    calls.push(`${init.method} ${path}`);
-    const body = JSON.parse(String(init.body ?? '{}'));
-    if (!path) return Response.json({ account_type: 'standard' });
-    if (path === 'PhoneNumber/')
-      return Response.json({ objects: [{ number, voice_enabled: true, monthly_rental_rate: '0.50' }] });
-    if (path === 'Number/') return Response.json({ objects: purchased ? [{ number }] : [] });
-    if (path === `PhoneNumber/${number}/`) {
-      purchased = true;
-      if (loseResponse) throw new Error(CARRIER_TOKEN);
-      return Response.json({ status: 'fulfilled' });
-    }
-    if (path === `Number/${number}/`) {
-      if (body.app_id === '123') attached = true;
-      return Response.json({ application: attached ? '/v1/Account/account/Application/123/' : null });
-    }
-    if (path === 'Application/' || path === 'Application/123/') {
-      if (init.method === 'POST') app = { ...app, ...body };
-      return Response.json({ ...app, app_id: '123' });
-    }
-    throw new Error('Unexpected request');
-  });
-  return { calls, application: () => app, attached: () => attached };
-}
-
+const number = PLIVO_NUMBER;
 it('rejects unconfirmed rent and refreshes only a changed application', async () => {
   const fake = carrier();
   const numbers = plivoNumbers('test', 'token');
@@ -320,21 +280,6 @@ it('routes known callers before menu, requires opt-in, defaults to owner and rej
     await closed.dispose();
   }
 });
-function plivoAnswers(h: ReturnType<typeof fakeInstall>) {
-  return h.answersFile({
-    ...NO_PHONE,
-    'reach.phone': true,
-    'reach.carrier': 'plivo',
-    'numbers.plivo.AUTH_ID_FILE': join(h.scratch, 'carrier.sid'),
-    'numbers.plivo.AUTH_TOKEN_FILE': join(h.scratch, 'carrier.token'),
-    'numbers.plivo.number_choice': 'search_and_buy',
-    'channel.phone-plivo.DEEPGRAM_API_KEY_FILE': join(h.scratch, 'speech.key'),
-    'phone.buy': 'first_match',
-    'public_address.provider': 'cloudflared',
-    'screening.greeting': 'Welcome to our studio.',
-  });
-}
-
 it('pins first match before spending and recovers an ambiguous response without a second purchase', async () => {
   const fake = carrier(true);
   const h = fakeInstall();

@@ -105,11 +105,12 @@ export async function meetingsHome({ linkRecords = false, realJoiners = false, .
   });
   const { home, services } = install;
   const approvals = createTerminalApprovals({ home, ops: operations, services });
+  const logs = captureLogger();
   const app = createOperatorServer({
     version: 'test',
     host: '127.0.0.1',
     port: 0,
-    logger: captureLogger().log,
+    logger: logs.log,
     api: { readToken: async () => TOKEN, listReceptionists: async () => [] },
     control: createApiPlugin(operations, { home, services, approvals }),
   });
@@ -142,6 +143,8 @@ export async function meetingsHome({ linkRecords = false, realJoiners = false, .
     must,
     approvals,
     mcp,
+    /** What the operator API wrote to its log. */
+    logText: logs.text,
     link,
     spare,
     dial,

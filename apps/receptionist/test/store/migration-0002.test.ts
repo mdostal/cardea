@@ -106,6 +106,12 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0027',
       '0028',
       '0029',
+      '0030',
+      '0031',
+      '0032',
+      '0033',
+      '0034',
+      '0035',
     ]);
     expect(await tables(store)).toEqual([
       'a2a_peers',
@@ -118,13 +124,12 @@ describe('R0.4 forward migrations on an existing home', () => {
       'call_turns',
       'calls',
       'card_updates',
-      'contact_levels',
       'contact_links',
       'conversation_index',
       'conversation_vectors',
       'existing_numbers',
-      'handovers',
       'held_replies',
+      'inbound_threads',
       'kg_edges',
       'kg_fts',
       'kg_fts_config',
@@ -141,6 +146,8 @@ describe('R0.4 forward migrations on an existing home', () => {
       'kg_public_fts_data',
       'kg_public_fts_docsize',
       'kg_public_fts_idx',
+      'meeting_chat',
+      'meeting_contacts',
       'meeting_states',
       'meeting_targets',
       'meetings',
@@ -159,8 +166,10 @@ describe('R0.4 forward migrations on an existing home', () => {
       'pairing_attempts',
       'pairing_codes',
       'profile',
+      'quarantine',
       'schema_migrations',
       'settings',
+      'thread_owners',
     ]);
     // The adapter_kv table has exactly the shape the memory story builds on.
     expect(await store.get("select sql from sqlite_master where name = 'adapter_kv'")).toEqual({

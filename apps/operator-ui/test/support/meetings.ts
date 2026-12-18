@@ -11,6 +11,10 @@ import {
   meetingsOpenOperation,
   meetingsShowOperation,
 } from '../../../receptionist/src/operations/ops/meetings.ts';
+import {
+  meetingsChatImportOperation,
+  meetingsChatListOperation,
+} from '../../../receptionist/src/operations/ops/meetings-chat.ts';
 import { meetingsSyncOperation } from '../../../receptionist/src/operations/ops/meetings-sync.ts';
 import { createOperationsClient } from '../../src/api/client';
 import type { StreamEvent } from '../../src/api/events';
@@ -27,6 +31,8 @@ export const MEETING_OPERATIONS = {
   meetingsLeaveOperation,
   meetingsOpenOperation,
   meetingsSyncOperation,
+  meetingsChatImportOperation,
+  meetingsChatListOperation,
 };
 const byName = new Map(Object.values(MEETING_OPERATIONS).map((op) => [op.name as string, op]));
 
@@ -53,6 +59,13 @@ export const meeting = (id: string, inMinutes: number, change: Partial<MeetingRo
   ...change,
 });
 
+/** One stored chat message as the fake listener keeps it: who, when and what, by meeting id. */
+export interface FakeChatLine {
+  author: string;
+  at: string;
+  text: string;
+}
+
 /** What the invitation of a meeting says, by the meeting's id. */
 export type Says = Record<string, { title?: string; organiser?: string }>;
 
@@ -72,6 +85,8 @@ export interface MeetingsServer {
   broken: boolean;
   /** What `settings.show` says. */
   settings: { setting: string; value: string | number | boolean }[];
+  /** The chat of each meeting; an import of a new meeting adds `m-chat`. */
+  chats: Record<string, FakeChatLine[]>;
 }
 
 const json = (status: number, body: unknown) =>
@@ -109,6 +124,71 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
       case 'meetings.join':
         server.meetings = [...server.meetings, meeting('m-hand', 0, { origin: 'operator', state: 'joining' })];
         return { data: { id: 'm-hand', state: 'joining', changed: true }, untrusted: {} };
+      case 'meetings.chat.import': {
+        const lines: FakeChatLine[] = [
+          { author: HOSTILE.organiser, at: minutes(-90), text: HOSTILE.title },
+          { author: 'Ada Example', at: minutes(-89), text: 'ada@example.com\nhttps://ada.example.org' },
+        ];
+        const made = input.meeting === undefined;
+        const id = made ? 'm-chat' : String(input.meeting);
+        if (input.dry_run !== true) {
+          server.chats[id] = [...(server.chats[id] ?? []), ...lines];
+          if (made) {
+            const row = meeting(id, -90, { origin: 'operator', state: 'ended', reason: 'imported', way_in: 'none' });
+            server.meetings = [...server.meetings, { ...row, platform: 'google_meet' }];
+          }
+        }
+        const preview = lines.map(({ at }) => ({ at }));
+        const untrusted = Object.assign(
+          {},
+          ...lines.map(({ author, text }, i) => ({
+            [`preview[${i}].author`]: outside(author),
+            [`preview[${i}].text`]: outside(text),
+          })),
+        );
+        const data = {
+          meeting: input.dry_run === true && made ? null : id,
+          created: input.dry_run !== true && made,
+          dry_run: input.dry_run === true,
+          layout: 'panel_copy',
+          platform: 'google_meet',
+          time_zone: input.time_zone ?? 'UTC',
+          found: 3,
+          added: 2,
+          duplicates: 1,
+          system_lines: 2,
+          unread_lines: 0,
+          shortened: 0,
+          authors: 2,
+          first_at: lines[0]?.at,
+          last_at: lines[1]?.at,
+          kept_until: minutes(30 * 24 * 60),
+          preview,
+        };
+        return { data, untrusted };
+      }
+      case 'meetings.chat.list': {
+        const all = server.chats[String(input.id)] ?? [];
+        const after = Number(input.after ?? 0);
+        const limit = Number(input.limit ?? 500);
+        const page = all.slice(after, after + limit);
+        const messages = page.map(({ at }, i) => ({
+          id: `chat-${after + i + 1}`,
+          seq: after + i + 1,
+          source: 'import',
+          at,
+        }));
+        const untrusted = Object.assign(
+          {},
+          ...page.map(({ author, text }, i) => ({
+            [`messages[${i}].author`]: outside(author),
+            [`messages[${i}].text`]: outside(text),
+          })),
+        );
+        const last = messages.at(-1)?.seq;
+        const next = last !== undefined && last < all.length ? last : null;
+        return { data: { meeting: input.id, total: all.length, messages, next }, untrusted };
+      }
       case 'meetings.open':
         return row?.way_in === 'dial_in'
           ? { data: { id: input.id }, untrusted: { number: outside(NUMBER), digits: outside(DIGITS) } }
@@ -128,6 +208,7 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
     offline: false,
     broken: false,
     settings: [{ setting: 'meetings.max_minutes', value: 60 }],
+    chats: {},
     refuse: (name, message) => refusals.set(name, message),
     fetch: (async (url: string, init: RequestInit) => {
       if (server.offline) throw new TypeError('fetch failed');
@@ -151,7 +232,10 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
       const parsed = op.input.safeParse(rest);
       server.sent.push({ name, input });
       if (!parsed.success) return json(400, { error: { code: 'invalid_input', message: 'invalid input' } });
-      const expected = (op.confirm?.describe as ((value: unknown) => string) | undefined)?.(parsed.data);
+      const rule = op.confirm as
+        | { required: (value: unknown) => boolean; describe: (value: unknown) => string }
+        | undefined;
+      const expected = rule?.required(parsed.data) ? rule.describe(parsed.data) : undefined;
       if (expected !== undefined && confirm !== expected) {
         return json(409, { error: { code: 'confirm_required', message: 'Confirmation required', confirm: expected } });
       }
@@ -173,7 +257,7 @@ export const clientOf = (server: MeetingsServer) =>
 
 /** The operations that did something, in order, without the reads. */
 export const actions = (server: MeetingsServer): Ran[] =>
-  server.ran.filter(({ name }) => !['meetings.list', 'meetings.show'].includes(name));
+  server.ran.filter(({ name }) => !['meetings.list', 'meetings.show', 'meetings.chat.list'].includes(name));
 
 let seq = 5_000;
 /** A `meeting.state` as it comes off the stream: no session, ids and codes only. */

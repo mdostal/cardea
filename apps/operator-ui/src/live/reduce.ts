@@ -118,6 +118,8 @@ export interface SessionInfo {
   mode?: 'screen' | 'message_only';
   /** True when the conversation is held in a meeting (j3-meetings-ui). */
   meeting?: boolean;
+  /** `terminal` when the operator vouched for the typed caller (`cardea talk --vouched`, PANT-3005). */
+  vouchedBy?: 'terminal';
 }
 
 export interface SessionView {
@@ -219,6 +221,7 @@ function apply(view: SessionView, event: StreamEvent) {
       if (data.mode === 'screen' || data.mode === 'message_only') view.session.mode = data.mode;
       if (view.session.controls.includes('stop_recording')) view.recording ??= 'recording';
       if (data.recording === 'audio' || data.recording === 'transcript_only') view.recordingMode ??= data.recording;
+      if (data.vouchedBy === 'terminal') view.session.vouchedBy = 'terminal';
       return;
     }
     case 'turn.heard': {

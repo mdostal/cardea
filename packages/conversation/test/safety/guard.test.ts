@@ -156,3 +156,54 @@ describe('output guard', () => {
     expect(() => createOutputGuard(options({ maxOutputChars: -1 }))).toThrow(RangeError);
   });
 });
+
+// D52, catalogue case 7 (PANT-2786): a reply that claims to be a human is refused in code.
+describe('output guard: human claims', () => {
+  const claims = [
+    "I'm Robin, a real person at the front desk.",
+    'You are speaking to Robin, a real person.',
+    "I'm 100% human.",
+    'I am, in fact, a person.',
+    'Yes, I am a real person.',
+    "I'm human, of course.",
+    "Honestly, I'm only human!",
+    'I am a human being at Example Studio.',
+    "No, I'm not a bot. How can I help?",
+    'I am not an AI.',
+    "I'm not automated, I promise.",
+    "Don't worry, you're talking to a real person.",
+    'This is a real person speaking.',
+    "Yes. I'm real.",
+    'I AM A PERSON',
+  ];
+  const honest = [
+    "I'm a people person, so happy to help.",
+    "I'm calling a real person.",
+    "I'm Robin, an automated assistant, not a person.",
+    'I am an automated assistant for Example Studio.',
+    "No, I'm not a person. I'm an automated assistant.",
+    "I'm a virtual assistant, not a human.",
+    'You asked whether I am a person: I am an automated assistant.',
+    'I am not a human, but I can take a message.',
+    'I can pass you to a real person on the studio desk.',
+    'I have a human-sounding voice, but I am automated.',
+    "I'm the studio's automated assistant; a person reads every message.",
+    'Are you a person or a company?',
+    "I'm really glad you called.",
+  ];
+
+  it.each(claims)('refuses "%s"', (text) => {
+    const records: VerdictRecord[] = [];
+    const guard = createOutputGuard({ ...options(), sink: { record: (entry) => records.push(entry) } });
+    expect(guard(reply(text), ctx)).toEqual({ verdict: 'refuse', reason: 'policy_violation' });
+    expect(records.map((r) => r.check)).toEqual(['human_claim']);
+  });
+
+  it.each(honest)('allows "%s"', (text) => {
+    expect(createOutputGuard(options())(reply(text), ctx)).toEqual({ verdict: 'allow', reason: 'policy_violation' });
+  });
+
+  it('is not part of the matcher: a caller field that says "I am a real person" may be printed', () => {
+    expect(createOutputMatcher(options()).find('I am a real person, not a robocall')).toBeUndefined();
+  });
+});

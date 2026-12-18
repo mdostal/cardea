@@ -1,0 +1,375 @@
+{
+ "id": "p08",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 29,
+ "tokens": 26050,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I see commands for terminal, but I'm looking for how to connect my calendar and video meetings. I will try running cardea setup without the example answers file to get to the questions."
+    },
+    {
+     "step": "install",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I am not sure what 'npm ci --ignore-scripts' or 'git' mean, so I'm just looking for the main setup command."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Name callers hear: Example Close Coaching"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected the first step to ask about setting up video meetings or calendar links, but it asked for a business name instead."
+    },
+    {
+     "step": "identity",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "The prompt talks about 'callers' even though I only want this for video meetings and no phone calls."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to see options for video meetings here, but everything talks about phone calls. I chose the screening option because it mentions booking a time."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": [
+    {
+     "step": "choice.phone",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I do not use phone calls for my business at all, so I paused to figure out if I had to pick a provider here."
+    },
+    {
+     "step": "choice.phone",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to set up my calendar or video meeting links first instead of phone providers."
+    }
+   ]
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.where",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if I should skip or click set up now because it mentioned built-in memory without a model, but I know I want a hosted model."
+    },
+    {
+     "step": "choice.where",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I was looking for calendar or meeting settings here, but it is asking about model and memory instead."
+    }
+   ]
+  },
+  {
+   "step": "where.place",
+   "title": "Where Cardea runs",
+   "given": [
+    "Where Cardea runs: this-machine"
+   ],
+   "notes": []
+  },
+  {
+   "step": "where.start_at_boot",
+   "title": "Start at boot",
+   "given": [
+    "Start Cardea at boot?: yes"
+   ],
+   "notes": [
+    {
+     "step": "where.start_at_boot",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped for a second because I want it running on my laptop automatically, but the default was set to start by hand."
+    }
+   ]
+  },
+  {
+   "step": "where.service",
+   "title": "How it starts",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "where.models",
+   "title": "Where the model runs",
+   "given": [
+    "Where the model runs: hosted"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.memory",
+   "title": "Choose the memory",
+   "given": [
+    "Memory: memory.builtin"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.llm",
+   "title": "Choose the conversation model",
+   "given": [
+    "Conversation model: llm.google"
+   ],
+   "notes": []
+  },
+  {
+   "step": "llm.google.model",
+   "title": "Google model",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.calendar",
+   "title": "Choose the calendar",
+   "given": [
+    "Calendar: calendar.calendly"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.booking",
+   "title": "Choose the booking service",
+   "given": [
+    "Booking service: booking.calendly"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.translation",
+   "title": "Choose the translation",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.notes_source",
+   "title": "Choose the meeting notes service",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.outreach_check",
+   "title": "Choose the sales outreach tool",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "invitations",
+   "title": "Which events are invitations",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "invite_address",
+   "title": "The address people invite",
+   "given": [
+    "Address invitations are sent to (for example desk@example.com): desk@example.com"
+   ],
+   "notes": [
+    {
+     "step": "invite_address",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if I was supposed to create a new fake email address here or put my actual calendar address, so I just typed the example address."
+    }
+   ]
+  },
+  {
+   "step": "meeting_opening_line",
+   "title": "Opening line in meetings",
+   "given": [
+    "Opening line: Hello, this is {name}, an AI assistant answering for {answers_for}."
+   ],
+   "notes": []
+  },
+  {
+   "step": "booking.calendly.account",
+   "title": "Calendly booking",
+   "given": [
+    "Calendly plan (free: 5 bookings/day; paid: higher limit): paid"
+   ],
+   "notes": [
+    {
+     "step": "booking.calendly.account",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The box says to run a terminal command for the token, but I am setting this up in my web browser and do not want to use a terminal."
+    }
+   ]
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "pressed Use the recommended set"
+   ],
+   "notes": [
+    {
+     "step": "choice.stack",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused seeing 'Voice runtime' and 'Speech to text' listed since I specifically set this up for video meetings without phone calls."
+    }
+   ]
+  },
+  {
+   "step": "screening",
+   "title": "Screening",
+   "given": [
+    "Who should be put through (separate with \";\"): a client looking for sales coaching; someone booking a discovery meeting"
+   ],
+   "notes": [
+    {
+     "step": "screening",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I do not use phone calls at all, so reading about callers and putting people through threw me off for a moment."
+    }
+   ]
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only):"
+   ],
+   "notes": [
+    {
+     "step": "forward_target",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was looking for an option to forward to a video meeting link here instead of a phone number. I left it blank so it takes messages since I do not want any phone calls."
+    }
+   ]
+  },
+  {
+   "step": "answers",
+   "title": "Answering callers' questions",
+   "given": [],
+   "notes": [
+    {
+     "step": "answers",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what 'cardea settings rules set at the terminal' or ' ' means."
+    },
+    {
+     "step": "answers",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "The screen says it cannot be turned on here anyway and requires terminal commands later, so I just left it on 'no'."
+    }
+   ]
+  },
+  {
+   "step": "recording",
+   "title": "Call recording",
+   "given": [
+    "Record call audio?: no"
+   ],
+   "notes": [
+    {
+     "step": "recording",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I read that meetings only do transcripts unless audio is turned on, so I paused to figure out if I wanted audio recorded at all since I only care about meetings."
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what slug, adapters, or systemd mean in this summary list."
+    },
+    {
+     "step": "review",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to read down the long code-like list to check if Calendly and my meeting invite address were actually saved."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "final": {
+  "create": true,
+  "expected_order": [
+   "integrations",
+   "character",
+   "where",
+   "stack",
+   "phone"
+  ],
+  "missing": "I never saw an explicit section asking how to connect to my video meeting platform or turn off phone stuff completely.",
+  "confident": 7
+ }
+}

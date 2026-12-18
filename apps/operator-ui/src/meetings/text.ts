@@ -52,6 +52,8 @@ export const REASONS: Record<string, string> = {
   removed: 'somebody removed it',
   ended: 'the meeting ended',
   lost: 'the connection was lost',
+  // a meeting made to hold a chat the operator imported
+  imported: 'its chat was imported',
 };
 
 /** The reasons that read differently in one state. */

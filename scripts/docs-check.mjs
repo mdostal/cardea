@@ -16,9 +16,10 @@
 // F1b (f1-docs-reconcile) adds the required security statements and the stale
 // strings; F4 and F5 stories add the docs/adapters.md cases.
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, globSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { checkReleaseNotes, loadLedger, validateLedger } from './live-checks.mjs';
 
 const defaultRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
@@ -589,6 +590,33 @@ export function checkInstallRehearsalSync(root = defaultRoot) {
   return [];
 }
 
+/**
+ * The ledger of live checks (PANT-2782): well formed, and no release note promises a behaviour whose
+ * live check has not passed unless it says "not proven live".
+ */
+export function checkLiveChecks(root = defaultRoot) {
+  const ledger = loadLedger(root);
+  return [...validateLedger(ledger), ...checkReleaseNotes(root, ledger)];
+}
+
+// Scratch storage is fine for output. Executables must come from the checkout.
+function scratchCommands(root) {
+  const problems = [];
+  const files = globSync(['*.md', '{docs,apps,packages,examples,test}/**/*.{md,mdx,rst,adoc}'], {
+    cwd: root,
+    exclude: ['**/node_modules/**', '**/dist/**'],
+  });
+  const command =
+    /(?:\b(?:node|tsx|bash|sh|python3?|cd|source|run|execute)\s+(?:--?[\w-]+\s+)*|^\s*|[`;&|]\s*)["'`]?[^\s`"']*(?:\bscratch|\$\{?(?:scratch|tmpdir)\}?|\/tmp)\//i;
+  for (const file of files) {
+    const lines = readFileSync(join(root, file), 'utf8').split('\n');
+    lines.forEach((line, index) => {
+      if (command.test(line)) problems.push(`scratch command in ${file}:${index + 1}`);
+    });
+  }
+  return problems;
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = process.argv[2] ? resolve(process.argv[2]) : defaultRoot;
   // Only for this repository: a copy of its documents has no program of its own.
@@ -596,9 +624,16 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (program === undefined && root === defaultRoot)
     process.stdout.write('docs-check: commands not checked; run npm run build first\n');
   const commands = program === undefined ? [] : checkCommands(root, program);
-  const problems = [...check(root), ...checkStale(root), ...commands, ...checkInstallRehearsalSync(root)];
+  const problems = [
+    ...check(root),
+    ...checkStale(root),
+    ...scratchCommands(root),
+    ...commands,
+    ...checkInstallRehearsalSync(root),
+    ...checkLiveChecks(root),
+  ];
   for (const problem of problems) process.stderr.write(`docs-check: ${problem}\n`);
   if (problems.length > 0) process.exit(1);
   const known = program === undefined ? '' : ', every command exists';
-  process.stdout.write(`docs-check: ${CASES.length} case(s) ok, no stale strings${known}\n`);
+  process.stdout.write(`docs-check: ${CASES.length} case(s) ok, no stale strings, release notes honest${known}\n`);
 }

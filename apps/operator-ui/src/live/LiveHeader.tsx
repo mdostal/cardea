@@ -1,6 +1,6 @@
 // The live panel's header: the accent dot, "Live call", the elapsed time, the caller label (outside
 // text, so through `UntrustedText`), the short call id, the channel, the monitor and, once the call ended,
-// how it was recorded.
+// how it was recorded. A typed caller the operator vouched for (PANT-3005) is marked so.
 // The clock is injectable (`now`) so tests and replays control time; the timer freezes at the end.
 import { useEffect, useState } from 'react';
 import { UntrustedText } from '../components/UntrustedText';
@@ -43,6 +43,15 @@ export function LiveHeader({ view, now = Date.now }: { view: SessionView; now?: 
           {session.meeting ? (ended ? 'Meeting over' : 'Live meeting') : ended ? 'Call ended' : 'Live call'}
         </strong>
         {session.meeting ? <span className="badge info">Meeting</span> : null}
+        {session.vouchedBy === 'terminal' ? (
+          <span
+            className="badge info"
+            data-vouched-by="terminal"
+            title="The operator vouched for this caller at the terminal"
+          >
+            Vouched at the terminal
+          </span>
+        ) : null}
         {view.elevated && !ended ? (
           <span className="badge info" data-elevated="true">
             Elevated

@@ -50,18 +50,24 @@ export function registerCommands(program: Command): void {
     arguments: [slug, { name: 'id', field: 'id', description: 'handover id' }],
   });
 
-  const levels = program.command('levels').description('List and update contact knowledge levels.');
+  const levels = program.command('levels').description('List and update contact knowledge levels across the install.');
+  const contactId = {
+    flags: '--contact-id <id>',
+    field: 'contact_id',
+    description: 'install contact id (ct_...)',
+  } as const;
 
   registerOperationCommand(levels, contactsLevelsListOperation, {
     name: 'list',
     arguments: [slug],
-    options: [{ flags: '--level <level>', field: 'level', description: 'filter by knowledge level id' }],
+    options: [contactId, { flags: '--level <level>', field: 'level', description: 'filter by knowledge level id' }],
   });
 
   registerOperationCommand(levels, contactsLevelsSetOperation, {
     name: 'set',
     arguments: [slug],
     options: [
+      contactId,
       { flags: '--person-name <name>', field: 'person_name', description: 'person display name' },
       { flags: '--email <email>', field: 'email', description: 'person email address' },
       { flags: '--phone <phone>', field: 'phone', description: 'person phone number' },

@@ -19,23 +19,31 @@
     "test:verify": "node scripts/test-rerun-crashed.mjs",
     "verify": "scripts/verify",
     "smoke:service": "node scripts/smoke.mjs",
+    "acceptance:daily-use": "CARDEA_DAILY_USE=1 vitest run --maxWorkers=1 daily-use.test.ts",
     "acceptance:memory": "node scripts/acceptance-memory.mjs",
+    "acceptance:new-operator": "bash scripts/new-operator",
+    "acceptance:callers": "vitest run --maxWorkers=1 --disableConsoleIntercept apps/receptionist/test/e2e/test-pack-start.test.ts -t acceptance:callers",
     "scan": "node scripts/scan.mjs",
+    "safety:live": "vitest run --project application test/safety-run/live.test.ts",
     "docs-check": "node scripts/docs-check.mjs",
     "smoke": "scripts/smoke",
     "container:check": "scripts/container-check",
     "audit:check": "node scripts/audit-check.mjs",
     "release:dry-run": "scripts/release-dry-run",
+    "release:gate": "node scripts/release-gate.mjs",
     "scrub:host-paths": "node scripts/scrub-host-paths.mjs",
     "hooks:install": "git config core.hooksPath scripts/hooks",
     "cardea": "node apps/receptionist/dist/cli/main.js",
-    "ui:e2e": "npm run ui:e2e -w @cardea/operator-ui"
+    "ui:e2e": "npm run ui:e2e -w @cardea/operator-ui",
+    "test-caller": "tsx apps/receptionist/test/support/test-caller.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
     "@types/node": "24.19.5",
+    "tsx": "4.23.16",
     "typescript": "5.9.3",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
   },
   "overrides": {
     "glob": "15.0.3"

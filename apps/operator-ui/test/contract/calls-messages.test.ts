@@ -68,8 +68,21 @@ const USED = [
 ] as const;
 const PENDING = ['calls.events'] as const;
 
-const ROWS = [callRow(1, taken('m-1'), 5), callRow(2, FORWARDED, 15), callRow(3, ENDED, 25)];
-const RECORD = { ...callRecord(ROWS[0] ?? callRow(1, ENDED, 1), 2), summary: null };
+// A claimed call, a carrier-vouched one, and (shown) a typed one the operator vouched for (PANT-3005): every
+// value `vouched_by` takes reaches the contract.
+const ROWS = [
+  callRow(1, taken('m-1'), 5),
+  { ...callRow(2, FORWARDED, 15), vouched_by: 'channel' as const },
+  callRow(3, ENDED, 25),
+];
+const RECORD = {
+  ...callRecord(ROWS[0] ?? callRow(1, ENDED, 1), 2),
+  summary: null,
+  channel_id: 'channel.console',
+  runtime_id: 'console',
+  path: 'terminal' as const,
+  vouched_by: 'terminal' as const,
+};
 const CALL_UNTRUSTED: Untrusted = {
   'call.transcript[0].text': { text: 'Front desk.', source: 'assistant', truncated: false },
   'call.transcript[1].text': { text: 'A parcel for Sam.', source: 'party', truncated: false },
@@ -141,6 +154,8 @@ async function exercise(): Promise<Exchange[]> {
   mount('/calls/c-0001');
   await screen.findByRole('list', { name: 'Transcript' });
   await screen.findByLabelText('Caller');
+  // The call the operator vouched for at the terminal says so; a claimed or carrier-vouched one does not.
+  expect(screen.getByText('the operator, at the terminal').getAttribute('data-vouched-by')).toBe('terminal');
   cleanup();
   mount('/messages', createElement(Messages));
   const list = await screen.findByRole('list', { name: 'Messages' });

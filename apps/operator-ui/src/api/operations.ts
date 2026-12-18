@@ -61,6 +61,8 @@ export interface CallSummary {
   /** The meeting it was held in, and why the receptionist left it; null for any other call. */
   meeting_id: string | null;
   leave_reason: string | null;
+  /** Who vouched for the caller: the channel, or the operator at the terminal (PANT-3005). Null: a claim. */
+  vouched_by: 'terminal' | 'channel' | null;
 }
 
 /**
@@ -132,6 +134,19 @@ export interface WizardFieldView {
   suggestedFrom?: string;
   silent?: boolean;
   labels?: { yes: string; no: string };
+  /**
+   * How each choice reads, in the order of `choices`: a plain label, what it is for and its cost and
+   * speed. `value` is the raw id the answer holds, shown only under "Technical names".
+   */
+  options?: WizardChoiceOption[];
+}
+
+/** One option of a choice field as `wizard.next` returns it. */
+export interface WizardChoiceOption {
+  value: string;
+  label: string;
+  about?: string;
+  note?: string;
 }
 
 /** One piece of "How it is built" as `wizard.next` returns it: what it is set to and what is recommended. */
@@ -146,6 +161,9 @@ export interface WizardStackRow {
   from?: string;
   /** What the adapter is known to cost and how fast it is. */
   note?: string;
+  /** The adapter and the recommended one in plain words; the ids are shown only on request. */
+  adapterLabel: string;
+  recommendedLabel: string;
 }
 
 export interface WizardStepView {
@@ -263,6 +281,41 @@ export interface MeetingRecord extends MeetingRow {
 export interface MeetingRef {
   slug: string;
   id: string;
+}
+
+/** The ways a saved chat can be laid out (`meetings.chat.import`). */
+export type ChatFormat = 'auto' | 'meet' | 'zoom' | 'teams';
+
+/**
+ * What an import answers. The preview's `author` and `text` are marked fields: the API moves them to
+ * `untrusted` (`preview[<i>].author`, `preview[<i>].text`).
+ */
+export interface ChatImported {
+  meeting: string | null;
+  created: boolean;
+  dry_run: boolean;
+  layout: string;
+  platform: string;
+  time_zone: string;
+  found: number;
+  added: number;
+  duplicates: number;
+  system_lines: number;
+  unread_lines: number;
+  shortened: number;
+  authors: number;
+  first_at: string;
+  last_at: string;
+  kept_until: string;
+  preview: { at: string }[];
+}
+
+/** One chat message; `author` and `text` arrive in `untrusted` (`messages[<i>].author`, `.text`). */
+export interface ChatMessageRow {
+  id: string;
+  seq: number;
+  source: 'import' | 'live';
+  at: string;
 }
 
 /** What approving, declining, joining and leaving answer. */
@@ -411,6 +464,45 @@ export interface HeldReplyConversationLine {
   text?: string;
 }
 
+/** The four routes of inbound triage (PANT-2942); the router in code picks one. */
+export type TriageRoute = 'quarantine_scam' | 'rolodex_or_deflect' | 'request_context_first' | 'escalate_or_book';
+/** Where a thread sits on the Inbox page (PANT-2943). */
+export type InboxLane = 'open' | 'waiting' | 'sent' | 'quarantined';
+export type ThreadOwner = 'cardea' | 'other_tool' | 'operator';
+
+/**
+ * One inbound thread as `inbound.list` returns it. Thread id, sender, subject, preview and the draft
+ * are marked: the API returns them only in `untrusted` (`threads[<i>].sender`, ...).
+ */
+export interface InboxThreadRow {
+  connection: string;
+  account: string | null;
+  session_id: string | null;
+  lane: InboxLane;
+  route: TriageRoute;
+  held: boolean;
+  verified: boolean;
+  seller: boolean;
+  known_contact: boolean;
+  /** Fixed words from code: the signal's name, which check found it, and why. */
+  signals: { signal: string; by: 'rules' | 'classifier'; note: string }[];
+  notes: string[];
+  received_at: string;
+  triaged_at: string;
+  messages: number;
+  owner: ThreadOwner;
+  owner_set_by: 'detected' | 'operator' | 'dispatch' | null;
+  quarantine: { id: string; state: 'quarantined' | 'released' } | null;
+  reply: {
+    id: string;
+    state: HeldReplyState;
+    /** `cardea`: `replies.approve` sends it. `in_gmail`: the operator sends the draft from Gmail. */
+    sent_from: 'cardea' | 'in_gmail';
+    created_at: string;
+    sent_at: string | null;
+  } | null;
+}
+
 export type CallReviewRating = 'good' | 'needs_work';
 export type CallReviewTag = 'pitch' | 'booking' | 'memory' | 'tone';
 
@@ -431,7 +523,7 @@ export interface ContactLevelSummary {
 }
 
 export interface ContactLevelRow {
-  contact_key: string;
+  contact_id: string;
   level: string;
   handover_id: string | null;
   handover_source: string | null;
@@ -471,6 +563,33 @@ export interface Operations {
   'character.place': {
     input: { slug: string; state: string; image: string };
     output: { receptionist: string; state: string };
+  };
+  'character.voices': {
+    input: { slug: string; provider?: string };
+    output: {
+      receptionist: string;
+      provider: string;
+      providers: string[];
+      voices: { name: string; note: string | null; current: boolean }[];
+      next: string;
+    };
+  };
+  'character.sample': {
+    input: { slug: string; voice: string; provider?: string; text?: string; audio?: boolean };
+    output: {
+      receptionist: string;
+      provider: string;
+      model: string;
+      voice: string;
+      trimmed: boolean;
+      cached: boolean;
+      format: 'mp3' | 'wav';
+      bytes: number;
+      file: string;
+      /** A `data:audio/...;base64,` URL when the call asked for `audio`. */
+      audio: string | null;
+      next: string;
+    };
   };
   'receptionist.list': { input: Record<string, never>; output: { receptionists: ReceptionistSummary[] } };
   'approvals.list': { input: Record<string, never>; output: { approvals: PendingApprovalEntry[] } };
@@ -527,6 +646,23 @@ export interface Operations {
   'meetings.leave': { input: MeetingRef & { handed_over?: boolean }; output: MeetingActed };
   /** The way in comes back only in `untrusted` (`link`, `number`, `digits`). */
   'meetings.open': { input: MeetingRef; output: { id: string } };
+  'meetings.chat.import': {
+    input: {
+      slug: string;
+      chat: { name: string; text: string };
+      format?: ChatFormat;
+      meeting?: string;
+      title?: string;
+      date?: string;
+      time_zone?: string;
+      dry_run?: boolean;
+    };
+    output: ChatImported;
+  };
+  'meetings.chat.list': {
+    input: MeetingRef & { limit?: number; after?: number };
+    output: { meeting: string; total: number; messages: ChatMessageRow[]; next: number | null };
+  };
   'meetings.sync': {
     input: { slug: string };
     output: { read_at: string; complete: boolean; changed: number; meetings: Partial<Record<MeetingState, number>> };
@@ -609,7 +745,26 @@ export interface Operations {
   'contacts.card.show': { input: ContactCardRef; output: ContactCardShowOutput };
   'contacts.card.set': { input: ContactCardSetInput; output: ContactCardSetOutput };
   'contacts.card.remove': { input: ContactCardRemoveInput; output: ContactCardRemoveOutput };
-  'contacts.levels.list': { input: { slug: string; level?: string }; output: ContactLevelsListOutput };
+  'contacts.levels.list': {
+    input: { slug: string; level?: string; contact_id?: string };
+    output: ContactLevelsListOutput;
+  };
+  'inbound.list': { input: { slug: string; lane?: InboxLane; limit?: number }; output: { threads: InboxThreadRow[] } };
+  'quarantine.add': {
+    input: { slug: string; thread: string; connection?: string };
+    output: { id: string; state: 'quarantined'; created: boolean };
+  };
+  'quarantine.release': { input: { slug: string; id: string }; output: { id: string; state: 'released' } };
+  'threads.owner.set': {
+    input: { slug: string; thread: string; owner: ThreadOwner; connection?: string };
+    output: {
+      receptionist: string;
+      connection: string;
+      owner: ThreadOwner;
+      from: ThreadOwner | 'none';
+      changed: boolean;
+    };
+  };
 }
 
 /**

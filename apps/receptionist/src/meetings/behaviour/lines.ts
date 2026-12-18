@@ -1,7 +1,9 @@
 // Everything the receptionist says in a meeting that no model wrote (j3-meeting-screening, meetings plan
 // 4.9, D26). These lines are the promises made to people who did not choose to talk to an AI: what it is,
 // whom it answers for, what is kept, how to stop that, and that it is leaving. Fixed text in code; only
-// the receptionist's name and whom it answers for come from its configuration.
+// the receptionist's name and whom it answers for come from its configuration, and, in the purpose line, what
+// `about.ts` lets it say about this one meeting and the operator's department and purpose (PANT-3003).
+import type { MeetingAbout } from './about.js';
 
 /** What is being kept of the meeting at this moment. */
 export interface Kept {
@@ -16,6 +18,8 @@ export interface MeetingNames {
   answersFor: string;
   /** Operator's own first words (`meetings.opening_line`); undefined uses the default fixed line. */
   openingLine?: string;
+  /** What it may say about this meeting and what it is there for (PANT-3003); absent: the default purpose line. */
+  about?: MeetingAbout;
 }
 
 /** The default opening line template, shown as the suggestion in the wizard. */
@@ -48,11 +52,25 @@ export function meetingAnnouncement(names: MeetingNames, kept: Kept = { notes: t
 }
 
 /** Why it is there. With `asks`, it opens the conversation; without, it says how to speak to it. */
-export function meetingPurposeLine({ receptionistName, answersFor }: MeetingNames, asks: boolean): string {
-  const purpose = `I am here to find out what this meeting is about and to pass it on to ${answersFor}.`;
-  return asks
-    ? `${purpose} Who is here, and what would you like to talk about?`
-    : `${purpose} I will stay out of the way; say ${receptionistName} when you want to talk to me.`;
+export function meetingPurposeLine({ receptionistName, answersFor, about }: MeetingNames, asks: boolean): string {
+  const quiet = `I will stay out of the way; say ${receptionistName} when you want to talk to me.`;
+  const { title, company, department, purpose } = about ?? {};
+  if (title === undefined && company === undefined && department === undefined && purpose === undefined) {
+    const line = `I am here to find out what this meeting is about and to pass it on to ${answersFor}.`;
+    return asks ? `${line} Who is here, and what would you like to talk about?` : `${line} ${quiet}`;
+  }
+  // The meeting it was invited to, and the guest's company only when the invitation shows it (PANT-3003).
+  const here = title === undefined ? 'I am here for this meeting' : `I am here for ${title}`;
+  const sounds = company === undefined ? '' : `, and from the invitation it sounds like you work for ${company}`;
+  const why =
+    purpose ??
+    `${department === undefined ? 'I' : `I am with ${department}, and I`} will find out what you would like to talk about and pass it on to ${answersFor}.`;
+  // An unknown company is asked for, never guessed.
+  const ask =
+    company === undefined
+      ? 'Who is here, and which company are you with?'
+      : 'Who am I speaking with, and what would you like to talk about?';
+  return `${here}${sounds}. ${why} ${asks ? ask : quiet}`;
 }
 
 /** The first words in a meeting, spoken before anyone is heard: the announcement, then the purpose. */

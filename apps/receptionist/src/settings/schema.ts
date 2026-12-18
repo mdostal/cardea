@@ -6,6 +6,17 @@
 // changes either of them (B5.24, B5.27); see the settings service and src/settings/safety.ts.
 import { isSupportedCountry } from 'libphonenumber-js';
 import { z } from 'zod';
+import { AUTONOMY_MODES } from '../channels/autonomy.js';
+import { accountLabel, connectionKey } from '../channels/connection.js';
+
+export {
+  ACCOUNT_LABEL,
+  ACCOUNT_LABEL_MAX,
+  accountLabel,
+  connectionKey,
+  parseConnectionKey,
+} from '../channels/connection.js';
+
 import { ACCOUNTS_BLOCK, AccountRulesSchema } from '../answers/account-rules.js';
 import { ANSWERS_BLOCK, AnswerRulesSchema } from '../answers/rules.js';
 import {
@@ -24,6 +35,7 @@ import {
   PRONUNCIATIONS_MAX,
   type PronunciationMap,
 } from '../speech/pronunciation.js';
+import { personaBlock } from './persona.js';
 
 export {
   CHATTINESS,
@@ -171,8 +183,15 @@ export const CHANNELS_MAX = 8;
  */
 const channelEntry = z.strictObject({
   id: adapterId.refine((id) => id.startsWith('channel.'), 'a connected channel is a channel adapter'),
+  /** Absent for the adapter's first (default) account; existing installs keep theirs with no change. */
+  account: accountLabel.optional(),
   settings: z.record(z.string(), z.unknown()),
   audience: z.enum(AUDIENCES, { error: () => 'audience must be operator_only or guests' }),
+  /**
+   * What the connection may do on its own (PANT-2940, D88). Absent: it drafts only once it serves
+   * guests, as before modes existed. Set by `settings set <slug> autonomy.<connection> <mode>`.
+   */
+  autonomy: z.enum(AUTONOMY_MODES).optional(),
   replies_hold: z.boolean().optional(),
 });
 
@@ -207,14 +226,15 @@ const channels = z
   .superRefine((entries, ctx) => {
     const seen = new Set<string>();
     entries.forEach((entry, i) => {
-      if (seen.has(entry.id)) {
+      const key = connectionKey(entry);
+      if (seen.has(key)) {
         ctx.addIssue({
           code: 'custom',
           path: [i, 'id'],
-          message: `${entry.id} is connected twice; one connection per adapter`,
+          message: `${key} is connected twice; one connection per adapter and account`,
         });
       }
-      seen.add(entry.id);
+      seen.add(key);
     });
   });
 
@@ -405,6 +425,7 @@ const meetings = z.strictObject({
     .regex(SINGLE_LINE, `meetings.display_name must be 1 to ${MEETING_DISPLAY_NAME_MAX} characters on one line`)
     .optional(),
   ai_clients_may_join: flag('meetings.ai_clients_may_join').optional(),
+  say_title: flag('meetings.say_title').optional(),
 });
 
 /** Booking mode (D41, d4-booking-contract): off, hold (default) or book. */
@@ -551,6 +572,11 @@ export const settingsDocument = z.strictObject({
    * `normal`. A protected key, since it changes the fixed rules text (D41).
    */
   chattiness: z.enum(CHATTINESS, { error: () => 'chattiness must be brief, normal or chatty' }).optional(),
+  /**
+   * How it answers "what can you do" (PANT-3003): offers, fillers, internal example tasks, department and
+   * purpose. Operator text below the fixed rules; protected keys (D41), since they change what callers hear.
+   */
+  persona: personaBlock.optional(),
 });
 
 export type SettingsDocument = z.infer<typeof settingsDocument>;
@@ -660,6 +686,8 @@ export interface MeetingSettings {
   display_name?: string;
   /** Whether an MCP client with write access may run `meetings.approve` and `meetings.join`. */
   ai_clients_may_join: boolean;
+  /** Whether the opening names the title of this meeting's invitation, when it reads as a plain title (PANT-3003). */
+  say_title: boolean;
 }
 
 /** The meeting settings of a document, each stored value or its default. */
@@ -693,6 +721,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     ...(stored.opening_line === undefined ? {} : { opening_line: stored.opening_line }),
     ...(stored.display_name === undefined ? {} : { display_name: stored.display_name }),
     ai_clients_may_join: stored.ai_clients_may_join ?? true,
+    say_title: stored.say_title ?? true,
   };
 }
 

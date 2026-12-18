@@ -20,6 +20,12 @@ export {
   memoryUnderTest,
 } from './memory-conformance.js';
 export { createTestMemory, memoryTestAdapter } from './memory-test-adapter.js';
+export {
+  type SpeakerRecord,
+  type SpeakerRun,
+  type SpeakerStep,
+  scriptedSpeaker,
+} from './scripted-speaker.js';
 export { createInMemoryStorage, type InMemoryStorage } from './storage.js';
 export {
   type DrainingInstance,

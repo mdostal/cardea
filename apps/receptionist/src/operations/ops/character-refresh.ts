@@ -58,7 +58,8 @@ async function refresh(ctx: OperationContext, slug: string, apply: boolean) {
       if (changed.length && !importCharacterFromFolder(ctx.home, slug, prepared.folder, current.source).ok)
         throw new OperationError('Refresh failed validation.');
     }
-    return { changed, preview: lines.length ? `Character data (quoted)\n${lines.join('\n')}` : 'No changes.' };
+    const summary = lines.length ? `Character data (quoted)\n${lines.join('\n')}` : 'No changes.';
+    return { changed, preview: prepared.warning ? `Warning: ${prepared.warning}\n${summary}` : summary };
   } finally {
     await prepared.cleanup?.();
   }

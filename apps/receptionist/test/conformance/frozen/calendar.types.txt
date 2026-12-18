@@ -1,5 +1,10 @@
 export interface CalendarReader {
   list(window: CalendarWindow, signal: AbortSignal): Promise<CalendarListResult>;
+  busy?(window: CalendarWindow, signal: AbortSignal, options?: BusyOptions): Promise<BusyResult>;
+}
+
+export interface BusyOptions {
+  calendars?: readonly string[];
 }
 
 export interface CalendarOption {

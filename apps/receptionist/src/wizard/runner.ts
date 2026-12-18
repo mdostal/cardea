@@ -22,6 +22,7 @@ import {
   stepProblems,
   type TypePreset,
   type WizardPlan,
+  type WizardPlanOptions,
 } from './plan.js';
 import { APPLY_STEP_ID, presetOf, REVIEW_STEP_ID, reviewLines, SLUG_KEY } from './steps/core.js';
 import { normalizeStackAnswers } from './steps/stack.js';
@@ -32,6 +33,8 @@ export interface WizardApplyInput {
   secrets: ReadonlyMap<string, Secret>;
   /** Values the receptionist already has stored that an answer asks to copy, by the key they were asked under. */
   held?: ReadonlyMap<string, Secret>;
+  /** The run's Mnemosyne probe, so apply plans with the choices the run offered (PANT-2794). */
+  mnemosyneSpaces?: boolean;
 }
 
 /** The result of `apply`. A failure names the step that failed; nothing may remain after one. */
@@ -82,6 +85,8 @@ export interface WizardRunOptions {
   answers?: Answers;
   /** The short names of the receptionists that exist, so the suggested short name avoids them. */
   takenSlugs?: readonly string[];
+  /** True when a Mnemosyne server with install spaces answers here, so `memory.mnemosyne` is offered (PANT-2794). */
+  mnemosyneSpaces?: boolean;
   /** Protected values of a scripted run, read from files by the answers loader, keyed like their fields. */
   secrets?: ReadonlyMap<string, Secret>;
   /** Required unless `scripted`. */
@@ -105,9 +110,16 @@ function mayRespondProblem(answers: Answers): string | undefined {
     : `${key} cannot be set during setup, by a flag, --yes or an answers file. A new receptionist never responds on its own; turn responding on yourself after setup.`;
 }
 
+function planOptions(opts: WizardRunOptions): WizardPlanOptions {
+  return {
+    ...(opts.takenSlugs === undefined ? {} : { takenSlugs: opts.takenSlugs }),
+    ...(opts.mnemosyneSpaces === undefined ? {} : { mnemosyneSpaces: opts.mnemosyneSpaces }),
+  };
+}
+
 /** The plan of these answers: the whole setup, or the one capability of the run's scope. */
 function planFor(opts: WizardRunOptions, answers: Answers): WizardPlan {
-  const options = opts.takenSlugs === undefined ? undefined : { takenSlugs: opts.takenSlugs };
+  const options = planOptions(opts);
   return opts.scope === undefined
     ? buildWizardPlan(opts.registry, presetOf(answers), answers, undefined, options)
     : buildWizardPlan(opts.registry, opts.scope.preset, answers, opts.scope.capability, options);
@@ -125,8 +137,8 @@ function currentField(opts: WizardRunOptions, stepId: string, field: PlanField, 
 
 function problemsFor(opts: WizardRunOptions, stepId: string, answers: Answers): string[] {
   return opts.scope === undefined
-    ? stepProblems(opts.registry, presetOf(answers), stepId, answers)
-    : stepProblems(opts.registry, opts.scope.preset, stepId, answers, opts.scope.capability);
+    ? stepProblems(opts.registry, presetOf(answers), stepId, answers, undefined, planOptions(opts))
+    : stepProblems(opts.registry, opts.scope.preset, stepId, answers, opts.scope.capability, planOptions(opts));
 }
 
 function unavailableLines(capabilities: readonly string[]): string[] {
@@ -148,7 +160,11 @@ async function finish(
   const fields = new Set(steps.flatMap((step) => step.fields.map((field) => field.name)));
   const held = new Map([...secrets].filter(([key]) => fields.has(key) && answers[key] === SECRET_PROVIDED));
   const lines: string[] = [];
-  const applied = await opts.apply({ answers, secrets: held });
+  const applied = await opts.apply({
+    answers,
+    secrets: held,
+    ...(opts.mnemosyneSpaces === undefined ? {} : { mnemosyneSpaces: opts.mnemosyneSpaces }),
+  });
   if (!applied.ok) return { ok: false, reason: `Setup failed at ${APPLY_STEP_ID}: ${applied.reason}` };
   lines.push(...(applied.lines ?? []));
   let verified = true;

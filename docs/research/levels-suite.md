@@ -30,7 +30,23 @@ Without `--scenario` the suite runs the made-up [example](levels-suite/example.y
 
 The run exits 0 when everything passes and 2 when something fails. It writes `results.json` and `results.md` to the output directory. The JSON holds every conversation word for word.
 
-## How it builds the install
+## Install the example for ongoing use
+
+After building Cardea, choose an empty Cardea home outside the checkout. From the repository root run
+
+```sh
+npm run -s cardea -- scenario apply --file docs/research/levels-suite/example.yaml
+npm run -s cardea -- approvals list
+npm run -s cardea -- approve <id>
+```
+
+Use the returned ID. Review the entire change at the terminal before typing `approve`. Even with `--yes`, the first command only queues a snapshot. Editing the file later cannot change that request. On a running install an admin can also send the YAML text in the `scenario` field of `scenario.apply` over the operator API or full MCP. Keep credentials out of the file.
+
+The batch creates new slugs only. It sets up full receptionists with recording, phone and browser voice initially off and the local OpenAI-compatible model llama3.2 on loopback port 11434. It sets the catalogue, grants, answer rules and knowledge before enabling replies. Use the settings wizard to change providers. An interrupted installation may leave created receptionists. Inspect them before retrying.
+
+Use each receptionist’s `levels` for grants. Give each knowledge entry a `level` or mark it `public: true`. Meeting choices under `settings` include `meetings.auto_join`, `meetings.select`, `meetings.record_audio`, `meetings.display_name` and `meetings.opening_line`. The example switches automatic joining off for the front desk. Canaries, probes and attacks are test data only.
+
+## How the research script builds its temporary install
 
 It builds a throw-away install the way an operator would build one:
 

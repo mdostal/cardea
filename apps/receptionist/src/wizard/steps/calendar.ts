@@ -15,6 +15,13 @@ import type { CoreWizardStep } from '../plan.js';
 import { MEETING_RECORD_AUDIO_KEY } from './recording.js';
 
 export const INVITATIONS_STEP_ID = 'invitations';
+
+/**
+ * On the review page of any setup with a calendar (S13.5, D16): the calendar policy is the operator's own
+ * file, imported after setup with a command a person approves at the terminal.
+ */
+export const CALENDAR_POLICY_NOTE =
+  'Calendar policy (hard blocks, booking tiers and their pages, fallbacks): not asked here. Write it in a file like examples/calendar-policy.example.yaml, then run: cardea policy import <slug> --file <your-policy.yaml> (you confirm it at the terminal).';
 export const INVITE_ADDRESS_STEP_ID = 'invite_address';
 export const OPENING_LINE_STEP_ID = 'meeting_opening_line';
 
@@ -30,7 +37,7 @@ export type InvitationsAsk = Pick<MeetingSettings, 'select' | 'invite_address' |
 
 const SINGLE_LINE = /^[^\p{Cc}]+$/u;
 
-const [ATTENDEE, EVERY_EVENT] = MEETING_SELECT;
+const [ATTENDEE] = MEETING_SELECT;
 
 /** Lower case, as it is stored and compared. */
 const addressOf = (value: Answers[string]): string => (typeof value === 'string' ? value.trim().toLowerCase() : '');
@@ -42,11 +49,7 @@ export function invitationsStep(kept?: InvitationsAsk): CoreWizardStep {
   return {
     id: INVITATIONS_STEP_ID,
     title: 'Which events are invitations',
-    help: [
-      `${ATTENDEE}: only events that invite an address you name next. Everything else on the calendar is`,
-      'dropped when it is read: it is not stored, logged or shown.',
-      `${EVERY_EVENT}: every event. Only for a calendar that belongs to the receptionist alone.`,
-    ].join('\n'),
+    help: 'An event that is not an invitation is dropped when the calendar is read: it is not stored, logged or shown.',
     fields: [
       {
         name: INVITATIONS_SELECT_KEY,

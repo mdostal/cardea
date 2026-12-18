@@ -21,6 +21,9 @@ import {
   POLICY_REASONS,
   type PolicyReason,
 } from '../contracts/meeting.js';
+import { OUTBOUND_SURFACES } from '../policy/leak-guard.js';
+import { BOOKING_TIERS } from '../policy/schema.js';
+import { HELD_WHY, SCAM_SIGNALS, TRIAGE_ROUTES, TRIAGE_SIGNALS } from '../triage/types.js';
 
 /** The longest untrusted text an event carries, in characters (code points). */
 export const UNTRUSTED_TEXT_MAX = 2000;
@@ -109,8 +112,34 @@ export const TEXT_CHANNEL_NOTES = [
   'edit_replaced',
   'edited_after_answer',
   'deleted_after_answer',
+  'observed',
 ] as const;
 export type TextChannelNote = (typeof TEXT_CHANNEL_NOTES)[number];
+
+/**
+ * Why a message was only observed (`channel.note` `observed`, PANT-2937): read into its session and
+ * never answered or drafted for. `observe_only` is the connection's mode; `quarantined` and `held` are
+ * inbound triage's (PANT-2985: a scam, or a sender that could not be checked); the others are the thread's.
+ */
+export const OBSERVE_REASONS = [
+  'observe_only',
+  'operator',
+  'other_tool',
+  'spam',
+  'drafting',
+  'quarantined',
+  'held',
+] as const;
+export type ObserveReasonNote = (typeof OBSERVE_REASONS)[number];
+
+/**
+ * Who let a held reply go out (`reply.sent`, PANT-2940): the operator, approving that one item.
+ * Earned trust (S13.9, PANT-2947) adds the reply kinds the operator promoted.
+ */
+export const SEND_APPROVALS = ['operator'] as const;
+
+/** Who answers a thread (PANT-2937), as `thread.owner_changed` carries it. */
+const THREAD_OWNER = z.enum(['cardea', 'other_tool', 'operator']);
 
 const by = z.enum(['model', 'operator']);
 
@@ -138,6 +167,8 @@ export const EVENT_SCHEMAS = {
       /** How the call is recorded as it starts; absent when the host does not say. */
       recording: z.enum(['audio', 'transcript_only']).optional(),
       controls: z.array(z.enum(SESSION_CONTROLS)),
+      /** `terminal`: the operator vouched for a typed caller (`cardea talk --vouched`, PANT-3005); absent otherwise. */
+      vouchedBy: z.enum(['terminal']).optional(),
     }),
     untrusted: untrusted({ caller: untrustedSchema('party') }),
   },
@@ -250,6 +281,26 @@ export const EVENT_SCHEMAS = {
       note: z.enum(TEXT_CHANNEL_NOTES),
       /** For `reply_cut`, how many messages were sent before the cut. */
       parts: count().optional(),
+      /** For `observed`, why the message gets no answer. */
+      why: z.enum(OBSERVE_REASONS).optional(),
+    }),
+    untrusted: untrusted({}),
+  },
+  'thread.owner_changed': {
+    // Who answers this session's thread now (PANT-2937, plan G24): ids and enums only.
+    data: z.strictObject({
+      owner: THREAD_OWNER,
+      from: z.union([THREAD_OWNER, z.literal('none')]),
+      by: z.enum(['detected', 'operator', 'dispatch']),
+    }),
+    untrusted: untrusted({}),
+  },
+  'reply.sent': {
+    // Cardea sent a held reply on its platform (PANT-2940): the held reply's id and who let it go,
+    // never the text or an address.
+    data: z.strictObject({
+      replyId: eventId(),
+      approval: z.enum(SEND_APPROVALS),
     }),
     untrusted: untrusted({}),
   },
@@ -266,6 +317,41 @@ export const EVENT_SCHEMAS = {
       method: z.enum(['passphrase', 'internal_call', 'outside_party']),
       attempts: count().optional(),
       maxAttempts: count().optional(),
+    }),
+    untrusted: untrusted({}),
+  },
+  'policy.refused': {
+    // The leak guard took a booking page of a higher tier out of an outbound text (S13.5, PANT-2938).
+    // Tiers, a surface and counts only: never the link or the text it was in.
+    data: z.strictObject({
+      severity: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+      surface: z.enum(OUTBOUND_SURFACES),
+      recipientTier: z.enum(BOOKING_TIERS),
+      linkTier: z.enum(BOOKING_TIERS),
+      links: z.number().int().positive(),
+    }),
+    untrusted: untrusted({}),
+  },
+  'triage.routed': {
+    // The route triage picked for one inbound message (PANT-2942, G23): enums and flags, never its text.
+    data: z.strictObject({
+      route: z.enum(TRIAGE_ROUTES),
+      held: z.boolean(),
+      verified: z.boolean(),
+      seller: z.boolean(),
+      signals: z.array(z.enum(TRIAGE_SIGNALS)),
+      classifier: z.enum(['not_needed', 'used', 'failed', 'unavailable']),
+      /** For a held message, the id of its note (PANT-2985): the sender could not be checked, or triage could not run. */
+      heldWhy: z.enum(HELD_WHY).optional(),
+    }),
+    untrusted: untrusted({}),
+  },
+  'triage.quarantined': {
+    // A message stored in the quarantine for scam signals (G28); `knownContact` makes it reach the operator at once (D88).
+    data: z.strictObject({
+      quarantineId: eventId(),
+      signals: z.array(z.enum(SCAM_SIGNALS)),
+      knownContact: z.boolean(),
     }),
     untrusted: untrusted({}),
   },
@@ -445,3 +531,21 @@ export const MeetingStateEventSchema = z.strictObject({
   data: MEETING_STATE_SCHEMAS.data,
   untrusted: MEETING_STATE_SCHEMAS.untrusted.optional(),
 });
+
+// Like meeting.state, chat has no conversation or journal. The message time is distinct from the bus stamp.
+export const MeetingChatEventSchema = z.strictObject({
+  seq: z.number().int().positive(),
+  scopeId: eventId(),
+  meetingId: eventId(),
+  at: z.iso.datetime(),
+  type: z.literal('meeting.chat'),
+  data: z.strictObject({ sentAtMs: count() }),
+  untrusted: z.strictObject({
+    author: untrustedSchema('party'),
+    // The event limit counts code points. A supplementary character uses two UTF-16 units.
+    text: untrustedSchema('party').extend({
+      text: z.string().refine((value) => Array.from(value).length <= UNTRUSTED_TEXT_MAX),
+    }),
+  }),
+});
+export type MeetingChatEvent = z.infer<typeof MeetingChatEventSchema>;
