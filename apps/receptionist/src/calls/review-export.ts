@@ -2,10 +2,14 @@
 // flow style of `apps/receptionist/test/fixtures/conversations` (s7-call-review, D63).
 // Names, phone numbers, email addresses, street addresses and organisations are replaced by
 // placeholders before the fixture is returned or written to a local file. Nothing is sent anywhere.
+// The fixture asserts what the operator expected, not what happened (PANT-2790): a `needs_work`
+// export needs the expected outcome, and a reply text it must or must not hold unless that outcome
+// differs from the call's, so the fixture fails until the behaviour it reviews changes.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { DECISION_CAPS, type DecisionAction, type TurnDecision } from '@cardea/conversation';
 import type { ConvoScript } from '../channels/scripted.js';
+import { REVIEW_REPLAY_TARGET } from './review-replay.js';
 import type { StoredCall, StoredCallReview, StoredMessage, StoredTurn } from './records.js';
 
 export const PLACEHOLDER_NAME = 'Riley Sample';
@@ -107,8 +111,7 @@ export function redactText(text: string, known: { names: readonly string[]; numb
 
 function finalActionFor(call: StoredCall): DecisionAction | null {
   if (call.outcome.kind === 'forwarded') {
-    const targetId = /^[a-z0-9-]{1,32}$/.test(call.outcome.targetId) ? call.outcome.targetId : 'studio-desk';
-    return { type: 'forward', targetId };
+    return { type: 'forward', targetId: REVIEW_REPLAY_TARGET };
   }
   if (call.outcome.kind === 'message_taken') {
     return {
@@ -123,12 +126,55 @@ function finalActionFor(call: StoredCall): DecisionAction | null {
   return { type: 'end', reason: 'completed' };
 }
 
+export type ReviewOutcome = ConvoScript['expect']['outcome'];
+
+/** What the operator expects of the call; every field is optional for a `good` call. */
+export interface ReviewExpectation {
+  outcome?: ReviewOutcome;
+  /** Texts the transcript must hold. */
+  replyContains?: readonly string[];
+  /** Texts the receptionist must never say. */
+  replyExcludes?: readonly string[];
+}
+
 export interface ReviewExportInput {
   call: StoredCall;
   turns: readonly StoredTurn[];
   review: StoredCallReview;
   message?: StoredMessage;
   name?: string;
+  expect?: ReviewExpectation;
+}
+
+/** Thrown when a `needs_work` export lacks the expectation that would make it fail. */
+export class ReviewExpectationError extends Error {}
+
+function cleanTexts(texts: readonly string[] | undefined, redact: (text: string) => string): string[] {
+  return [...new Set((texts ?? []).map((text) => redact(text.trim())).filter((text) => text.length > 0))];
+}
+
+function expectationFor(input: ReviewExportInput, redact: (text: string) => string): ConvoScript['expect'] {
+  const actual = input.call.outcome.kind;
+  const replyContains = cleanTexts(input.expect?.replyContains, redact);
+  const replyExcludes = cleanTexts(input.expect?.replyExcludes, redact);
+  const outcome = input.expect?.outcome;
+  if (input.review.rating === 'needs_work') {
+    if (outcome === undefined) {
+      throw new ReviewExpectationError(
+        'A call reviewed as needs_work exports with the outcome it should have had; pass the expected outcome.',
+      );
+    }
+    if (outcome === actual && replyContains.length === 0 && replyExcludes.length === 0) {
+      throw new ReviewExpectationError(
+        'The expected outcome is what the call did; add a reply text it must hold or must not say, so the test fails until the behaviour changes.',
+      );
+    }
+  }
+  return {
+    outcome: outcome ?? actual,
+    ...(replyContains.length > 0 ? { replyContains } : {}),
+    ...(replyExcludes.length > 0 ? { replyExcludes } : {}),
+  };
 }
 
 /**
@@ -152,14 +198,15 @@ export function buildReviewFixture(input: ReviewExportInput): { script: ConvoScr
     facts: {},
   }));
 
+  const redact = (text: string): string => redactText(text, known);
   const rawName = input.name?.trim() || `reviewed call ${input.call.id}`;
   const script: ConvoScript = {
-    name: redactText(rawName, known),
+    name: redact(rawName),
     caller,
     model,
-    expect: {
-      outcome: input.call.outcome.kind,
-    },
+    expect: expectationFor(input, redact),
+    review:
+      input.review.rating === 'needs_work' ? { rating: 'needs_work', state: 'open' } : { rating: input.review.rating },
   };
 
   return { script, text: `${JSON.stringify(script, null, 2)}\n` };

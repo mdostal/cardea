@@ -1,7 +1,9 @@
 // Operator reviews of finished calls and export to conversation fixtures (s7-call-review, D63).
 // `calls.review` stores or updates a call's rating (`good` or `needs_work`), note and tags;
 // `calls.reviews` lists and filters reviews; `calls.review.export` builds a placeholder-redacted
-// conversation fixture and optionally writes it to a local file on this machine.
+// conversation fixture and optionally writes it to a local file on this machine. The fixture asserts
+// the operator's expected outcome and reply texts and is replayed before it is returned (PANT-2790):
+// a `needs_work` fixture must fail that replay, a `good` one must pass it.
 import { z } from 'zod';
 import {
   CALL_REVIEW_RATINGS,
@@ -9,7 +11,12 @@ import {
   type CallReviewTag,
   type StoredCallReview,
 } from '../../calls/records.js';
-import { buildReviewFixture, writeReviewFixtureFile } from '../../calls/review-export.js';
+import {
+  buildReviewFixture,
+  ReviewExpectationError,
+  writeReviewFixtureFile,
+} from '../../calls/review-export.js';
+import { replayReviewFixture } from '../../calls/review-replay.js';
 import { untrusted } from '../../control/untrusted.js';
 import { OperationError } from '../registry.js';
 import { maySeeSensitive, type Operation } from '../types.js';
@@ -130,11 +137,16 @@ export const callsReviewsOperation: Operation<typeof reviewsInput, typeof review
 
 // --- calls.review.export -----------------------------------------------------------------------
 
+const replyTexts = z.union([z.array(z.string().min(1).max(200)).max(10), z.string().min(1).max(200)]).optional();
+
 const exportInput = z.strictObject({
   slug: slugField,
   id: recordIdField,
   to: z.string().min(1).max(4096).optional(),
   name: z.string().min(1).max(120).optional(),
+  expect_outcome: z.enum(['forwarded', 'message_taken', 'ended']).optional(),
+  reply_contains: replyTexts,
+  reply_excludes: replyTexts,
 });
 
 const exportResult = z.strictObject({
@@ -142,19 +154,28 @@ const exportResult = z.strictObject({
   file: z.string().nullable(),
   written: z.boolean(),
   fixture: untrusted(z.string(), { source: 'party' }),
+  replay: z.strictObject({
+    passed: z.boolean(),
+    failures: z.array(z.string()),
+  }),
 });
+
+function texts(raw: readonly string[] | string | undefined): string[] | undefined {
+  if (raw === undefined) return undefined;
+  return typeof raw === 'string' ? [raw] : [...raw];
+}
 
 export const callsReviewExportOperation: Operation<typeof exportInput, typeof exportResult> = {
   name: 'calls.review.export',
   description:
-    'Export a reviewed call as a conversation fixture with placeholders. Without --to, returns a preview without writing a file.',
+    'Export a reviewed call as a conversation fixture with placeholders that asserts the expected outcome and reply texts; a needs_work call needs them and its fixture must fail until the behaviour changes. Without --to, returns a preview without writing a file.',
   input: exportInput,
   output: exportResult,
   surfaces: { cli: true, api: true, mcp: true },
   slugArg: 'slug',
   scopes: ['read_sensitive', 'write'],
   mutates: true,
-  async handler(ctx, { slug, id, to, name }) {
+  async handler(ctx, { slug, id, to, name, expect_outcome, reply_contains, reply_excludes }) {
     if (!maySeeSensitive(ctx)) {
       throw new OperationError('calls.review.export needs the read_sensitive scope.');
     }
@@ -168,18 +189,44 @@ export const callsReviewExportOperation: Operation<typeof exportInput, typeof ex
       throw new OperationError(`Call ${id} has not been reviewed yet; run cardea calls review ${slug} ${id} first.`);
     }
     const message = found.call.messageId ? await records.getMessage(found.call.messageId) : undefined;
-    const { text } = buildReviewFixture({
-      call: found.call,
-      turns: found.turns,
-      review,
-      ...(message !== undefined ? { message } : {}),
-      ...(name !== undefined ? { name } : {}),
-    });
+    const expectation = {
+      ...(expect_outcome !== undefined ? { outcome: expect_outcome } : {}),
+      ...(reply_contains !== undefined ? { replyContains: texts(reply_contains) } : {}),
+      ...(reply_excludes !== undefined ? { replyExcludes: texts(reply_excludes) } : {}),
+    };
+    let built: ReturnType<typeof buildReviewFixture>;
+    try {
+      built = buildReviewFixture({
+        call: found.call,
+        turns: found.turns,
+        review,
+        expect: expectation,
+        ...(message !== undefined ? { message } : {}),
+        ...(name !== undefined ? { name } : {}),
+      });
+    } catch (error) {
+      if (error instanceof ReviewExpectationError) throw new OperationError(error.message);
+      throw error;
+    }
+    const { script, text } = built;
+    // The fixture replays before anything is written: a needs_work fixture that already passes would
+    // never catch the defect, and a good one that fails would break the suite it joins.
+    const replay = await replayReviewFixture(script);
+    if (review.rating === 'needs_work' && replay.passed) {
+      throw new OperationError(
+        'The fixture passes against the reviewed call, so it would not catch what went wrong; change the expected outcome or reply texts.',
+      );
+    }
+    if (review.rating === 'good' && !replay.passed) {
+      throw new OperationError(
+        `The fixture fails against the call reviewed as good (${replay.failures.join('; ')}); change the expected outcome or reply texts.`,
+      );
+    }
     if (to !== undefined) {
       const file = await writeReviewFixtureFile(to, text);
-      return { call_id: id, file, written: true, fixture: text };
+      return { call_id: id, file, written: true, fixture: text, replay };
     }
-    return { call_id: id, file: null, written: false, fixture: text };
+    return { call_id: id, file: null, written: false, fixture: text, replay };
   },
 };
 
