@@ -21,6 +21,7 @@
     "smoke:service": "node scripts/smoke.mjs",
     "acceptance:memory": "node scripts/acceptance-memory.mjs",
     "acceptance:new-operator": "bash scripts/new-operator",
+    "acceptance:callers": "vitest run --maxWorkers=1 --disableConsoleIntercept apps/receptionist/test/e2e/test-pack-start.test.ts -t acceptance:callers",
     "scan": "node scripts/scan.mjs",
     "docs-check": "node scripts/docs-check.mjs",
     "smoke": "scripts/smoke",
