@@ -573,12 +573,13 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           });
         },
         booking: async ({ contact, sessionId, mode, calendarPolicy }) => {
-          if (meeting !== undefined) return undefined; // Nobody in a meeting is vouched for, and several may speak.
           // A typed conversation books in either mode (S13.6); a call that only takes a message does not.
           if (mode !== 'screen' && deps.path.channelKind !== 'message') return undefined;
           const doc = (await deps.settings.document(store)) as { booking?: Parameters<typeof bookingOf>[0]['booking'] };
           const cfg = bookingOf(doc);
           if (cfg.mode === 'off' || !cfg.event_type) return undefined;
+          // Several people may speak. Even a confirmed address cannot authorise a booking here.
+          if (meeting !== undefined && !cfg.hold_in_meetings) return undefined;
           let adapter: BookingAdapter | undefined;
           try {
             const resolved = await runtime.resolver.get(slug, BOOKING_CAPABILITY);
@@ -604,7 +605,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             store: bookingStore,
             ...(linkSender ? { linkSender } : {}),
             onRequested: (request) => deps.live?.bookingRequested?.(slug, request),
-            settings: cfg,
+            settings: meeting === undefined ? cfg : { ...cfg, mode: 'hold' },
             contact,
             now: () => clock.now(),
             ...(calendarPolicy === undefined

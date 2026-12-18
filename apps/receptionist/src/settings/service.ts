@@ -897,6 +897,12 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => bookingOf(document).time_zone,
     write: (document, value) => ({ ...document, booking: { ...document.booking, time_zone: value } }),
   } satisfies Settable<string>,
+  'booking.hold_in_meetings': {
+    allowed: 'true or false',
+    parse: bool,
+    read: (document) => bookingOf(document).hold_in_meetings,
+    write: (document, value) => ({ ...document, booking: { ...document.booking, hold_in_meetings: value } }),
+  } satisfies Settable<boolean>,
   'booking.meet_link': {
     allowed: 'true or false',
     parse: bool,
@@ -1102,6 +1108,7 @@ function bookingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'booking.daily_limit', value: b.daily_limit },
     { setting: 'booking.notice_hours', value: b.notice_hours },
     { setting: 'booking.time_zone', value: b.time_zone },
+    { setting: 'booking.hold_in_meetings', value: b.hold_in_meetings },
     { setting: 'booking.meet_link', value: b.meet_link },
     { setting: 'booking.create_mode', value: b.create_mode },
   ];

@@ -1,6 +1,6 @@
 # Booking an appointment on a call
 
-A caller who wants an appointment is offered free times from your booking page, picks one, and is booked, or asks you for it. This works on calls and in text channels, not in a meeting.
+A caller who wants an appointment is offered free times from your booking page, picks one, and is booked, or asks you for it. Calls and text channels follow your booking mode. Meetings can only take requests for approval when you opt in.
 
 It needs two things: a booking adapter (`booking.calcom`, for Cal.com in the cloud or your own, `booking.calendly`, for Calendly, or `booking.google`, for a calendar of the receptionist's own in a Google account) and the event type callers may book.
 
