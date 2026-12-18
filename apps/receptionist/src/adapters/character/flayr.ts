@@ -104,7 +104,9 @@ function gatewayVoice(voice: z.infer<typeof bibleSchema>['voice']) {
   }
   const models: readonly string[] = provider === 'google' ? GOOGLE_SPEECH_MODELS : SPEECH_MODELS;
   if (!models.includes(model)) {
-    return { warning: `Unsupported Flayr voice model for ${provider}. Voice skipped. Choose a supported speech model.` };
+    return {
+      warning: `Unsupported Flayr voice model for ${provider}. Voice skipped. Choose a supported speech model.`,
+    };
   }
   return { voice: { ...fields, provider, model } };
 }
