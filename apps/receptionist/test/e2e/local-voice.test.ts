@@ -20,11 +20,14 @@ it.each(['start', 'talk'])(
     const text = 'I need a quote for a design project.';
     const reply = 'What is your project deadline?';
     const model = track(await stubModelServer());
-    const job = Promise.withResolvers<string>();
+    let release!: (room: string) => void;
+    const job = new Promise<string>((resolve) => {
+      release = resolve;
+    });
     const speech = fakeSpeech();
     const api = track(
       await fetchFakeServer(async (url, init) => {
-        if (new URL(url).pathname === '/job') return Response.json({ room: await job.promise, text });
+        if (new URL(url).pathname === '/job') return Response.json({ room: await job, text });
         return speech.fetch(url, init);
       }, 'https://api.openai.com'),
     );
@@ -84,7 +87,7 @@ voice_runtime.livekit.serverBinary: "${binary}"
     const token = /"accessToken":"([^"]+)"/.exec(html)?.[1] ?? '';
     const room = JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString()).video.room;
     model.script([{ say: reply, action: null, facts: {} }]);
-    job.resolve(room);
+    release(room);
     await expect
       .poll(() => speech.requests, { timeout: 20000 })
       .toContainEqual(
