@@ -32,10 +32,10 @@ import { meetingSpeakingName } from '../character/meeting-name.js';
 import { readInstalledCharacter } from '../character/store.js';
 import type { BookingAdapter } from '../contracts/booking.js';
 import type { EmbeddingsAdapter } from '../contracts/embeddings.js';
-import type { ConversationHost, OutcomeSink } from '../contracts/index.js';
+import type { ConversationHost, FrontDesk, OutcomeSink } from '../contracts/index.js';
 import { composeEvents, emitSafely, type HostEventMeta, recordingReports } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
-import { levelSearchFor, publicKnowledgeFor } from '../knowledge/public-knowledge.js';
+import { levelSearchFor, publicKnowledgeFor, readableLevelIds } from '../knowledge/public-knowledge.js';
 import { writeAudit } from '../log/audit.js';
 import type { RecordingAccess } from '../operations/types.js';
 import { createSessionPolicy, readCalendarPolicy, recipientTier, storedContactLevels } from '../policy/index.js';
@@ -60,6 +60,7 @@ import {
   recallOf,
   type TypeId,
 } from '../settings/schema.js';
+import { personaOf } from '../settings/persona.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import { openReceptionistFile, type ReceptionistStore } from '../store/receptionist-store.js';
@@ -200,15 +201,33 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       readSettings: () => deps.settings.document(store),
     });
     const meeting = deps.path.meeting;
+    const audience = deps.path.audience ?? 'guests';
+    /**
+     * How it answers "what can you do" (PANT-3003): the operator's `persona.*`, with the example tasks of the
+     * knowledge levels it reads on this path only (D58), and fillers only in a spoken conversation.
+     */
+    const frontDesk = async (document: object): Promise<FrontDesk> => {
+      const persona = personaOf(document);
+      const readable = persona.examples.length === 0 ? new Set<string>() : await readableLevelIds(store, audience);
+      return {
+        offers: persona.offers,
+        examples: persona.examples.filter((example) => readable.has(example.level)).map((example) => example.text),
+        fillers: persona.fillers && deps.path.channelKind !== 'message',
+        ...(persona.department === undefined ? {} : { department: persona.department }),
+        ...(persona.purpose === undefined ? {} : { purpose: persona.purpose }),
+      };
+    };
     const screening = async (): Promise<ScreeningSetup> => {
       try {
         const setup = await source.load();
         const character = readInstalledCharacter(home, slug);
         const persona = character?.manifest.persona;
+        const document = await deps.settings.document(store);
         // The receptionist's own chattiness, read as each conversation starts; absent, the character's applies.
-        const chattiness = chattinessSettingOf(await deps.settings.document(store));
+        const chattiness = chattinessSettingOf(document);
         const withPersona = persona ? { ...setup, characterPersona: persona } : setup;
-        const configured = chattiness === undefined ? withPersona : { ...withPersona, chattiness };
+        const withManner = chattiness === undefined ? withPersona : { ...withPersona, chattiness };
+        const configured = { ...withManner, desk: await frontDesk(document) };
         if (meeting === undefined) return configured;
         // A meeting hears the character's name, as the opening line and the shown name say (PANT-2801).
         const named = { ...configured, receptionistName: meetingSpeakingName(configured.receptionistName, character) };
@@ -264,7 +283,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     const memory = runtime.memory(slug);
     const answers = createAnswersProvider({
       publicKnowledge: publicKnowledgeFor(store),
-      levelSearch: levelSearchFor(store, deps.path.audience ?? 'guests'),
+      levelSearch: levelSearchFor(store, audience),
       settings: () => deps.settings.document(store),
     });
     const accounts = createAccountsProvider({

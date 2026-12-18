@@ -1,7 +1,8 @@
 // The protected settings (B5.24, B5.27): every key `settings set` accepts of the reserved recording
 // and safety blocks, `notices.include_summary` and `identity.self_pairing` (channels plan 4.9) and the meeting keys that widen
 // what an invitation can do, what it can cost or who hears the meeting (meetings plan 4.6), and `chattiness`, which
-// changes the fixed rules text (PANT-2720). Only a person confirming at the CLI prompt changes one, whatever the
+// changes the fixed rules text (PANT-2720), and the `persona.*` keys, whose text callers hear when they ask what
+// the receptionist can do (PANT-3003). Only a person confirming at the CLI prompt changes one, whatever the
 // value; no script, `--yes`, API or MCP call can. The `settings.set` operation asks for that
 // confirmation and the settings service refuses a change made without it.
 
@@ -16,7 +17,8 @@ export type ProtectedBlock =
   | 'booking_settings'
   | 'sellers'
   | 'speech'
-  | 'manner';
+  | 'manner'
+  | 'persona';
 
 const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.freeze({
   'recording.audio_default': 'recording',
@@ -64,6 +66,14 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'speech.pronunciations.remove': 'speech',
   // Picks the small-talk line of the fixed rules text, so the rules hash changes (D41, PANT-2720).
   chattiness: 'manner',
+  // What it offers, its fillers, its example tasks, department and purpose: operator text callers hear (PANT-3003).
+  'persona.offers.add': 'persona',
+  'persona.offers.remove': 'persona',
+  'persona.fillers': 'persona',
+  'persona.examples.add': 'persona',
+  'persona.examples.remove': 'persona',
+  'persona.department': 'persona',
+  'persona.purpose': 'persona',
 });
 
 /** The protected block `key` changes, or undefined for any other key, settable or not. */

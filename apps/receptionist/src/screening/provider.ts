@@ -10,6 +10,7 @@ import {
   type AnsweringRules,
   BOOKING_RULES_SUFFIX,
   CHATTINESS_RULES_SUFFIX,
+  FILLERS_RULES_SUFFIX,
   fixedRulesText,
   MEETING_RULES_SUFFIX,
   MENTION_FIRST_RULES_SUFFIX,
@@ -36,9 +37,11 @@ function provide(
   place?: ScreeningPlace,
 ): ScreeningRulesProvider {
   const chattiness = chattinessOf(config);
-  const version = `${base}${CHATTINESS_RULES_SUFFIX[chattiness]}`;
+  // Fillers (`persona.fillers`, PANT-3003): already off on a typed channel when the config was loaded.
+  const fillers = config.desk?.fillers === true;
+  const version = `${base}${CHATTINESS_RULES_SUFFIX[chattiness]}${fillers ? FILLERS_RULES_SUFFIX : ''}`;
   const provider = createRulesProvider({
-    shipped: fixedRulesText(config.forwardTargets.length > 0, version, answering, place, chattiness),
+    shipped: fixedRulesText(config.forwardTargets.length > 0, version, answering, place, chattiness, fillers),
     operator: [operatorBlockText(config)],
   });
   const rules: TrustedRules = provider.rules();

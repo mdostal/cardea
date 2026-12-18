@@ -28,6 +28,7 @@ import {
   SELLERS_STANDING_OFFER_MAX,
 } from '../contracts/screening.js';
 import { grants } from '../knowledge/catalogue.js';
+import { personaBlock } from './persona.js';
 import {
   PRONUNCIATION_SPOKEN_MAX,
   PRONUNCIATION_TERM_MAX,
@@ -564,6 +565,11 @@ export const settingsDocument = z.strictObject({
    * `normal`. A protected key, since it changes the fixed rules text (D41).
    */
   chattiness: z.enum(CHATTINESS, { error: () => 'chattiness must be brief, normal or chatty' }).optional(),
+  /**
+   * How it answers "what can you do" (PANT-3003): offers, fillers, internal example tasks, department and
+   * purpose. Operator text below the fixed rules; protected keys (D41), since they change what callers hear.
+   */
+  persona: personaBlock.optional(),
 });
 
 export type SettingsDocument = z.infer<typeof settingsDocument>;

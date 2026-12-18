@@ -14,6 +14,7 @@ import type { LeaveReason } from '../contracts/meeting.js';
 import { forwardReports, runtimeEventSink } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
 import { newOpaqueId } from '../log/audit.js';
+import { companyFromAddress, type MeetingAbout, speakableTitle } from '../meetings/behaviour/about.js';
 import { createMeetingBehaviour } from '../meetings/behaviour/behaviour.js';
 import { SILENT_MS } from '../meetings/behaviour/leave-rules.js';
 import { meetingLeavingLine, meetingTakeoverLines } from '../meetings/behaviour/lines.js';
@@ -37,6 +38,7 @@ import {
   installMaxConcurrentMeetings,
   openInstalledRegistry,
 } from '../settings/install.js';
+import { personaOf } from '../settings/persona.js';
 import { type MeetingSettings, meetingsOf, type SettingsDocument } from '../settings/schema.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import { readSettings } from '../settings/service.js';
@@ -142,6 +144,33 @@ interface Entering {
   source: MeetingSource;
   target: HandWay;
   expected?: { scheduledEnd: number; otherAttendees?: number; operatorAttends: boolean };
+  /** This meeting's own invitation, for what the opening may say about it (PANT-3003); never another one's. */
+  invitation?: { title?: string; organiser?: string };
+}
+
+/**
+ * What the opening may say about this meeting (PANT-3003, D38): its own invitation's title when it reads as a plain
+ * title, the guest's company from the organiser's own domain when the organiser is not the operator's side, and the
+ * operator's department and purpose. Undefined when there is none of these: the default purpose line is said.
+ */
+function meetingAbout(
+  document: SettingsDocument,
+  settings: MeetingSettings,
+  invitation: Entering['invitation'],
+): MeetingAbout | undefined {
+  const { department, purpose } = personaOf(document);
+  const own = [settings.invite_address, settings.operator_address, ...settings.trusted_organisers].filter(
+    (address): address is string => address !== undefined,
+  );
+  const title = speakableTitle(invitation?.title);
+  const company = companyFromAddress(invitation?.organiser, own);
+  const about: MeetingAbout = {
+    ...(title === undefined ? {} : { title }),
+    ...(company === undefined ? {} : { company }),
+    ...(department === undefined ? {} : { department }),
+    ...(purpose === undefined ? {} : { purpose }),
+  };
+  return Object.keys(about).length === 0 ? undefined : about;
 }
 
 const sourceOf = ({ link, dialIn }: HandWay): MeetingSource => {
@@ -309,8 +338,8 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
   /** Walks into a stored meeting; resolves with its first state, and the run goes on. */
   const enter = async (
     slug: Slug,
-    { store, meetings, settings, receptionistName, answersFor, salt, joiners, opened }: Opened,
-    { id, source, target, expected }: Entering,
+    { store, meetings, document, settings, receptionistName, answersFor, salt, joiners, opened }: Opened,
+    { id, source, target, expected, invitation }: Entering,
   ): Promise<StoredMeetingRunState> => {
     const runtime = deps.runtime();
     const warn = (error: unknown, message: string) => deps.warn(slug, error, message);
@@ -338,10 +367,12 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
     };
     let conversation: Promise<ReceptionistRuntime> | undefined;
     let held: ReceptionistRuntime | undefined;
+    const about = meetingAbout(document, settings, invitation);
     const names = {
       receptionistName,
       answersFor,
       ...(settings.opening_line === undefined ? {} : { openingLine: settings.opening_line }),
+      ...(about === undefined ? {} : { about }),
     };
     const behaviour = createMeetingBehaviour({
       names,
@@ -465,6 +496,10 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
           scheduledEnd: Date.parse(meeting.endsAt),
           ...(meeting.otherAttendees === undefined ? {} : { otherAttendees: meeting.otherAttendees }),
           operatorAttends: meeting.operatorAttends === true,
+        },
+        invitation: {
+          ...(meeting.title === undefined ? {} : { title: meeting.title }),
+          ...(meeting.organiser === undefined ? {} : { organiser: meeting.organiser }),
         },
       });
     } catch (error) {
