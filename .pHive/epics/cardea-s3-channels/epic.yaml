@@ -1,6 +1,6 @@
 name: cardea-s3-channels
 title: "Text channels: the same agent is reachable in Slack and other text channels, with one identity and one memory across voice and text"
-status: planned   # planned in full under PANT-2195 (2026-12-13); stories are agent-ready, build starts when the story tickets are picked up
+status: done   # every story merged (reconciled 2026-12-18, PANT-2783)
 target_codebase: .
 methodology: bdd
 depends_on_epic: cardea-s1-conversation-calls

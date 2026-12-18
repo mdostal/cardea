@@ -1,6 +1,6 @@
 name: cardea-s2-meetings
 title: "Joining meetings: the receptionist handles a calendar invite and joins the meeting by itself, then holds the conversation there"
-status: planned   # grill round 1 found 32 findings, all answered in the revision (docs/grill-record.md)
+status: done   # every story merged (reconciled 2026-12-18, PANT-2783); "shipped" below records where it went past the plan
 target_codebase: .
 methodology: bdd
 depends_on_epic: cardea-s1-conversation-calls

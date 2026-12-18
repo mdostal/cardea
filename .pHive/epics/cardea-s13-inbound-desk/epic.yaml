@@ -1,0 +1,24 @@
+name: cardea-s13-inbound-desk
+title: 'The inbound desk: receptionists watch the inboxes, vet, draft and book, and hand job facts to the pipeline product'
+status: in_progress   # the P0 stories below merged; S13.3, S13.4, S13.8 to S13.10 and S13.13 to S13.15 are not built yet
+target_codebase: .
+methodology: bdd
+decisions:
+- D86
+- D87
+- D88
+done_when: See docs/plan.md (stories table); story files are written for the stories that have merged.
+docs:
+- docs/plan.md
+- docs/grill-record.md
+tracks:
+  P0:
+    name: Inbound desk, P0
+    stories:
+    - s13-gmail-listener
+    - s13-autonomy-modes
+    - s13-calendar-policy
+    - s13-busy-across-calendars
+    - s13-vetting-router
+    - s13-live-gmail-triage
+    - s13-inbox-page

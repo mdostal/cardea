@@ -1,6 +1,6 @@
 name: cardea-s9-character
 title: 'A receptionist with a character: its look, expressions, backgrounds and voice, imported from any maker'
-status: planned
+status: done   # every story merged (reconciled 2026-12-18, PANT-2783)
 target_codebase: .
 methodology: bdd
 depends_on_epic: cardea-s2-meetings

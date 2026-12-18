@@ -1,6 +1,6 @@
 name: cardea-s11-install-and-launch
 title: 'Install and launch: clean-machine install, the four-choice wizard, one phone for the operator, launch checks and the first release'
-status: planned
+status: in_progress   # s11-release (PANT-2704) is open (reconciled 2026-12-18, PANT-2783)
 target_codebase: .
 methodology: bdd
 depends_on_epic: cardea-s10-live-meetings

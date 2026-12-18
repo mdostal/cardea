@@ -1,6 +1,6 @@
 name: cardea-s7-call-quality
 title: 'Its calls get better: compared with Circleback, reviewed, and turned into tests'
-status: planned
+status: done   # every story merged (reconciled 2026-12-18, PANT-2783)
 target_codebase: .
 methodology: bdd
 depends_on_epic: cardea-s2-meetings

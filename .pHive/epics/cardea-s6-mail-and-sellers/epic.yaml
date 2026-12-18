@@ -1,6 +1,6 @@
 name: cardea-s6-mail-and-sellers
 title: 'It answers the mail and the sellers: booking notices, replies that wait, Gmail, the standing offer, LinkedIn paste'
-status: planned
+status: done   # every story merged (reconciled 2026-12-18, PANT-2783)
 target_codebase: .
 methodology: bdd
 depends_on_epic: cardea-s4-daily-use

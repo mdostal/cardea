@@ -1,0 +1,16 @@
+id: s9-voice-sampler
+epic: cardea-s9-character
+title: "Voice sampler: hear a voice say the character's opening line before picking"
+status: done
+ticket: PANT-2918
+proof:
+- apps/operator-ui/test/character-voices.test.tsx
+- apps/receptionist/test/character/voice-sample.test.ts
+- apps/receptionist/test/conformance/meeting-join.test.ts
+- apps/receptionist/test/control/audit-via.test.ts
+- apps/receptionist/test/control/ui/static.test.ts
+description: |
+  Shipped as PANT-2918 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2918, pass in scripts/verify."

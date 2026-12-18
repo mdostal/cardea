@@ -1,6 +1,6 @@
 name: cardea-s5-caller-memory
 title: "It knows who is calling: a card per caller, search in earlier conversations, and Mnemosyne as a memory"
-status: planned
+status: done   # every story merged (reconciled 2026-12-18, PANT-2783)
 target_codebase: .
 methodology: bdd
 depends_on_epic: cardea-s3-memory-rules

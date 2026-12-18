@@ -1,6 +1,6 @@
 name: cardea-s10-live-meetings
 title: 'Live meetings from a real browser: join, per-speaker ears, name pronunciation, shared concierge calendar, and two at once'
-status: planned
+status: in_progress   # s10-meet-ears (PANT-2684) is open (reconciled 2026-12-18, PANT-2783)
 target_codebase: .
 methodology: bdd
 depends_on_epic: cardea-s2-meetings
