@@ -212,7 +212,7 @@ export class FakeCarrier {
   async call(
     opts: { from?: string; to?: string; stirVerstat?: string; extra?: Record<string, string>; send?: SendOptions } = {},
   ): Promise<FakeCall> {
-    const callSid = `call-fixture-${String(nextCall++).padStart(4, '0')}`;
+    const callSid = opts.extra?.CallSid ?? `call-fixture-${String(nextCall++).padStart(4, '0')}`;
     const params: Record<string, string> = {
       CallSid: callSid,
       AccountSid: 'account-fixture-0001',

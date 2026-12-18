@@ -30,6 +30,8 @@ const EXPECTED_EXCLUSIONS = [
   'token show',
   'secret entry',
   'approve',
+  // PANT-3005: a terminal flag of `cardea talk`, which vouches for a typed caller; no operation takes it.
+  'talk --vouched',
   'calls.live.say',
   'calls.live.take',
   'calls.live.forward',

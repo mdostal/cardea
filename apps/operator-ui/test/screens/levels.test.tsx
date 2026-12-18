@@ -15,7 +15,7 @@ describe('Levels screen (PANT-2689)', () => {
         calls.push({ name: 'contacts.levels.list', input });
         const allContacts = [
           {
-            contact_key: 'email:alex@example.com',
+            contact_id: 'ct_000000000000000000000001',
             level: 'public',
             handover_id: 'ho_00000000-0000-0000-0000-000000000001',
             handover_source: 'gigradar',
@@ -23,7 +23,7 @@ describe('Levels screen (PANT-2689)', () => {
             updated_at: '2026-12-16T00:00:00Z',
           },
           {
-            contact_key: 'email:sam@example.com',
+            contact_id: 'ct_000000000000000000000002',
             level: 'role',
             handover_id: 'ho_00000000-0000-0000-0000-000000000002',
             handover_source: 'gigradar',

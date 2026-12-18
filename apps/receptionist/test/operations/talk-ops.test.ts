@@ -3,9 +3,11 @@
 // says only whether local voice is set up and never returns a link, an address or a token.
 import { Command } from 'commander';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { createLocalTalk } from '../../src/channels/local/service.js';
 import { createScriptedHost, loadConvoScript } from '../../src/channels/scripted.js';
 import { registerCommands as registerTalk } from '../../src/cli/commands/talk.js';
+import { EXCLUSIONS } from '../../src/control/exclusions.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { operationOf } from '../../src/operations/commander.js';
 import { operations } from '../../src/operations/index.js';
@@ -113,6 +115,44 @@ describe('talk operations', () => {
     expect(refused.status).toBe(400);
     expect(refused.error).toContain('cardea start');
     expect((await bare.post('talk.voice', { slug: 'studio' })).data).toEqual({ configured: false });
+  });
+
+  it('no operation takes a vouched identity: the API and MCP refuse the field (PANT-3005)', async () => {
+    // `--vouched` is a terminal flag of `cardea talk`, written down as a surface exclusion; no operation input
+    // has a field that could raise a caller from a claim. (`min_assurance` is the operator's floor for account
+    // answers, a setting about what is needed, never a claim about who calls.)
+    const VOUCHING = /^(?!min_assurance$).*(vouch|assurance|verified|attested)/i;
+    for (const op of operations.operations) {
+      const names: string[] = [];
+      const walk = (node: unknown): void => {
+        if (Array.isArray(node)) node.forEach(walk);
+        else if (typeof node === 'object' && node !== null) {
+          for (const [key, value] of Object.entries(node)) {
+            if (key === 'properties' && typeof value === 'object' && value !== null) names.push(...Object.keys(value));
+            walk(value);
+          }
+        }
+      };
+      walk(z.toJSONSchema(op.input, { io: 'input', unrepresentable: 'any' }));
+      expect(
+        names.filter((name) => VOUCHING.test(name)),
+        op.name,
+      ).toEqual([]);
+    }
+    expect(EXCLUSIONS).toContainEqual(
+      expect.objectContaining({ name: 'talk --vouched', cli: true, api: false, mcp: false }),
+    );
+
+    const deps = { home, services: await talkServices(false) };
+    for (const client of [apiClient(deps, { scopes: ['write'] }), mcpClient(deps, { scopes: ['write'] })]) {
+      const call = 'post' in client ? client.post : client.callTool;
+      for (const extra of [{ vouched: true }, { vouched_by: 'terminal' }, { assurance: 'carrier_attested' }]) {
+        const refused = await call('talk.start', { slug: 'studio', caller_label: 'Riley test', ...extra });
+        expect(refused.status, JSON.stringify(extra)).toBe(400);
+      }
+      // The flag is no operation of its own on either surface.
+      expect((await call('talk --vouched', { slug: 'studio' })).status).toBeGreaterThanOrEqual(400);
+    }
   });
 
   it('refuses bad input before it reaches a session', async () => {

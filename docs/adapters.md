@@ -24,6 +24,8 @@ A capability is one kind of outside service. There are eleven capability ids. Th
 | `translation` | application | Translating what is said, for the operator or the other party. | `translation.llm` |
 | `storage` | application | Install-level file store for recordings, exports and backups. | `storage.local`, `storage.folder` |
 
+**Planned: `contacts_sink` (D81).** A twelfth capability, declared by the application, will offer the people a receptionist meets to the operator's contact book. Its adapters are `contacts_sink.none` (the default: Cardea keeps only each contact's level and reason, the basic lists and handovers) and `contacts_sink.rolodex` (Rolodex, through its contacts slot). Others can add one, for example a vCard export. Every proposal waits for the operator's OK unless `contacts_sink.auto_send` is on for that receptionist. What the other party said travels as untrusted data (D38). It is not in this build yet: the capability, its contract and conformance suite come with PANT-2880, and the Rolodex adapter with its own story.
+
 - `channel` is one capability with two kinds, `message` (threaded text) and `live` (two-way audio). The kind and the features (`text`, `audio`, `dtmf`, `threads`, `can_join_meeting`) are the `ChannelTraits` of a channel adapter.
 - The `message` kind, its contract for text platforms, the text session runner and its limits are in [channels.md](channels.md).
 - The ids `calls` and `meetings` do not exist. A phone call and a meeting are both a `channel` of kind `live`.
