@@ -67,6 +67,7 @@ import { POLICY_OPERATIONS } from './ops/policy.js';
 import { receptionistAddOperation, receptionistListOperation } from './ops/receptionist.js';
 import { REPLIES_OPERATIONS } from './ops/replies.js';
 import { RULES_OPERATIONS } from './ops/rules.js';
+import { scenarioApplyOperation } from './ops/scenario.js';
 import {
   settingsAdapterOperation,
   settingsInstallSetOperation,
@@ -85,6 +86,7 @@ import { createOperationRegistry } from './registry.js';
 
 export const ALL_OPERATIONS = [
   initOperation,
+  scenarioApplyOperation,
   receptionistAddOperation,
   receptionistListOperation,
   receptionistBackupOperation,

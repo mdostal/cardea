@@ -275,7 +275,7 @@ Read these before you put real calls or secrets into Cardea.
 
 ```sh
 cardea talk studio                                                  # type as the caller
-cardea talk studio --caller "Riley"                                 # memory follows the caller label
+cardea talk studio --caller "Riley"                                 # claimed callers are not remembered
 cardea talk studio --script ./my-call.convo.yaml                    # replay a conversation in place of the model
 cardea talk studio --config ./screening.json \
   --script apps/receptionist/test/fixtures/conversations/fit-forward.convo.yaml   # development: no instance home

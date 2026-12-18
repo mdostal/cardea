@@ -23,7 +23,7 @@ import { type ConsoleSessionIo, runConsoleSession } from './session.js';
 export interface ConsoleChannelOptions extends Omit<ConsoleSessionIo, 'signal'> {
   /** The receptionist's contact-id salt. */
   salt: string;
-  /** Who the operator is playing, e.g. `console`; it keys the contact, so memory follows the label. */
+  /** Who the operator is playing, e.g. `console`; the contact remains claimed. */
   callerLabel: string;
   mode?: 'screen' | 'message_only';
   /** The channel session reference; one per run. */

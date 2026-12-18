@@ -147,7 +147,11 @@ A file that could not be enforced is refused, naming the key: a page that is not
 
 ### Booking tiers and verified identity
 
-A **booking tier** (`outsiders`, `clients`, `insiders`) is a list of knowledge-level ids and an optional static booking page. A recipient is in the tier of their contact's level only when their identity is verified; everyone else is an outsider. For mail that means both: DMARC passed for the domain of the From address, and the address is a contact of this receptionist (`cardea levels set <slug> --email <address> --level <level>`). A forged From, a message with no authentication result, a stranger and a caller on the phone are outsiders, whatever they say about themselves. The mail listener hands over the DMARC result; the check is `apps/receptionist/src/policy/identity.ts`.
+A **booking tier** (`outsiders`, `clients`, `insiders`) is a list of knowledge-level ids and an optional static booking page. A recipient is in the tier of their contact's level only when their identity is verified; everyone else is an outsider. For mail that means both: DMARC passed for the domain of the From address, and the address is a contact of this install (`cardea levels set <slug> --email <address> --level <level> --reason <text>`). A forged From, a message with no authentication result, a stranger and a caller on the phone are outsiders, whatever they say about themselves. The mail listener hands over the DMARC result; the check is `apps/receptionist/src/policy/identity.ts`.
+
+Use `cardea levels list <slug>` to find an install contact ID. Pass `--contact-id <ct_id>` to filter that list or to set a level with `cardea levels set <slug> --contact-id <ct_id> --level <level> --reason <text>`. The API and MCP operations `contacts.levels.list` and `contacts.levels.set` use `contact_id`. The level follows the caller across receptionists. Only the originating receptionist can open or complete a handover.
+
+Each receptionist transfers its existing levels and handovers when its database first opens after upgrade. If several records resolve to the same ID, the most recently updated level wins.
 
 Cardea's own offers stay one-use links and discrete times (D6). A tier's static page (D7) goes only to a verified recipient of that tier or above; the outsiders page is the public default. On a typed channel the model is told the one page the recipient may be given, and nothing else of the policy. On a call no page is put in front of it: a link is never read aloud.
 

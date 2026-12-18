@@ -247,3 +247,18 @@ describe('docs-check', () => {
     expect(dropped.stderr).toContain('pwa-on-a-phone: required check is missing');
   });
 });
+
+it('rejects scratch commands in nested operator guides but permits scratch output', () => {
+  const root = copyDocs();
+  const dir = join(root, 'docs', 'research', 'nested');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, 'guide.md'),
+    'node scripts/demo.mjs --out "$SCRATCH/results"\nRun `node "$SCRATCH/install.mjs"`\ncd /tmp/example\n',
+  );
+  const result = docsCheck(root);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain('scratch command in docs/research/nested/guide.md:2');
+  expect(result.stderr).toContain('guide.md:3');
+  expect(result.stderr).not.toContain('guide.md:1');
+});

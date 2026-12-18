@@ -317,3 +317,35 @@ describe('R0.5, R0.15, R0.18 terminal-only approvals', () => {
     await store.close();
   });
 });
+
+it('queues scenario contents over API and MCP without applying or disclosing them', async () => {
+  const home = makeTempHome();
+  const store = await initRegistryDb(home);
+  const { services } = makeStubServices();
+  const approvals = createTerminalApprovals({ home, ops: operations, services, store: createApprovalStore(store) });
+  const app = Fastify();
+  try {
+    registerBearerAuth(app, { readToken: async () => 'test-token', open: [] });
+    await app.register(createApiPlugin(operations, { home, services, approvals }));
+    const post = (scenario: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/v1/operations/scenario.apply',
+        headers: { authorization: 'Bearer test-token' },
+        payload: { scenario },
+      });
+    const scenario = 'brand: Example\nreceptionists: [{slug: front, levels: [public]}]';
+    const res = await post(scenario);
+    expect(res.statusCode).toBe(202);
+    expect(res.json().data.pending_approval.id).toBeTypeOf('string');
+    expect(res.body).not.toContain('Example');
+    expect((await post(scenario.replace('public', 'missing'))).statusCode).toBe(400);
+    const mcp = createMcpServer(operations, { home, services, approvals }, { scope: 'full' });
+    const result = await mcp.callTool('scenario.apply', { scenario: scenario.replace('front', 'second') });
+    expect(JSON.parse(result.content[0]?.text ?? '{}').data.pending_approval.id).toBeTypeOf('string');
+    expect((await approvals.list()).map((row) => row.surface).sort()).toEqual(['api', 'mcp']);
+  } finally {
+    await app.close();
+    await store.close();
+  }
+});

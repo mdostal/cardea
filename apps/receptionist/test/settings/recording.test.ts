@@ -204,6 +204,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('meetings', 'rules.ts'),
       // The Inbox list reads the `channels` block and the response switches: where approving a draft sends it (PANT-2940).
       join('operations', 'ops', 'inbound.ts'),
+      // Scenario validation uses the meeting fields only, before queuing the batch.
+      join('operations', 'ops', 'scenario.ts'),
       join('operations', 'ops', 'settings.ts'),
       join('phone', 'meeting-dial.ts'),
       join('phone', 'start-hook.ts'),
