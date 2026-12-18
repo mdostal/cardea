@@ -54,12 +54,12 @@ cardea dispatch show <slug> <dispatch>
 cardea dispatch cancel <slug> <dispatch>
 cardea dispatch work <slug>
 cardea outcomes list <slug> [--since <time>] [--after <cursor>] [--dispatch <id>] [--kind <kind>]
-cardea outcomes record <slug> <person> <kind> [--notes <text>]
+cardea outcomes add <slug> <person> <kind> [--notes <text>]
 cardea dispatch webhook show|set|clear <slug>
 cardea dispatch webhook secret <slug>        # terminal only, shows the secret once
 ```
 
-The same operations are on the operator API (`POST /api/v1/operations/<name>`) and MCP: `dispatch.submit`, `dispatch.list`, `dispatch.show`, `dispatch.cancel`, `dispatch.work`, `outcomes.list`, `outcomes.record`, `dispatch.webhook.show`, `dispatch.webhook.set` and `dispatch.webhook.clear`.
+The same operations are on the operator API (`POST /api/v1/operations/<name>`) and MCP: `dispatch.submit`, `dispatch.list`, `dispatch.show`, `dispatch.cancel`, `dispatch.work`, `outcomes.list`, `outcomes.add`, `dispatch.webhook.show`, `dispatch.webhook.set` and `dispatch.webhook.clear`.
 
 ## Outcomes
 
@@ -73,7 +73,7 @@ One record per fact, never twice. `outcomes.list` returns them oldest first with
 | `skipped` | not messaged; `detail` is the fixed reason |
 | `cancelled` | the dispatch was cancelled before the person was messaged |
 | `flagged_scam` | their reply was routed as a scam by triage |
-| `booked`, `opted_out`, `handover_notes`, `connected`, `voicemail` | recorded with `outcomes.record` (or by the call driver, S13.15); notes are marked untrusted |
+| `booked`, `opted_out`, `handover_notes`, `connected`, `voicemail` | recorded with `outcomes.add` (or by the call driver, S13.15); notes are marked untrusted |
 
 Notes and the thread id are untrusted text.
 

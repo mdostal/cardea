@@ -25,7 +25,7 @@ export const DEFAULT_CONNECTION: Readonly<Record<DispatchChannel, string>> = {
 /**
  * What a pipeline can read back. `connected` and `voicemail` are what a call driver records
  * (PANT-2950); `replied`, `flagged_scam` and `sent` happen on their own; `booked`, `opted_out` and
- * `handover_notes` are recorded with `outcomes.record`.
+ * `handover_notes` are recorded with `outcomes.add`.
  */
 export const OUTCOME_KINDS = [
   'dispatched',

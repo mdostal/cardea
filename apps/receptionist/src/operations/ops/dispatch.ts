@@ -441,7 +441,7 @@ const recordOutput = z.strictObject({
 });
 
 export const outcomesRecordOperation: Operation<typeof recordInput, typeof recordOutput> = {
-  name: 'outcomes.record',
+  name: 'outcomes.add',
   description:
     'Record what became of one person of a dispatch: booked, opted_out or flagged_scam (each closes the person, drops a waiting draft and stops follow-ups) or handover_notes (notes for a warm handover). It only narrows what Cardea does, so it needs no approval.',
   input: recordInput,

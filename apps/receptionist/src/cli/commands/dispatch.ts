@@ -87,7 +87,7 @@ export function registerCommands(program: Command): void {
     ],
   });
   registerOperationCommand(outcomes, outcomesRecordOperation, {
-    name: 'record',
+    name: 'add',
     arguments: [
       slug,
       { name: 'person', field: 'person', description: 'the person id, from cardea dispatch show' },
