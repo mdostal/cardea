@@ -237,6 +237,12 @@ describe('the runner with a fake model (S11.19)', () => {
         .split(/\n(?=Question \d+: )/)
         .find((part) => part.includes(`"${option}"`))
         ?.match(/^Question (\d+): /)?.[1];
+    const said = (value: unknown) => ({
+      value,
+      usage: { inputTokens: 100, outputTokens: 10 },
+      finishReason: 'stop' as const,
+      model: 'fake',
+    });
     // A person who picks Google, has no Google Cloud client, goes back and takes the private link.
     const noClient = {
       id: 'llm.fake',
@@ -246,15 +252,17 @@ describe('the runner with a fake model (S11.19)', () => {
         if (screen.includes('No Google Cloud?')) switching = true;
         // Back one step at a time, as in the operator UI, until the calendar question.
         if (switching && google === undefined) {
-          const value = { answers: [], button: 'Back', notes: [] };
-          return { value, usage: { inputTokens: 100, outputTokens: 10 }, finishReason: 'stop', model: 'fake' };
+          return said({ answers: [], button: 'Back', notes: [] });
+        }
+        const invited = questionNumber(screen, 'Address invitations are sent to');
+        if (invited !== undefined) {
+          return said({ answers: [{ question: invited, value: 'desk@example.com' }], button: 'Next', notes: [] });
         }
         if (google !== undefined) {
           picks += 1;
           switching = false;
           const option = picks === 1 ? 'Google Calendar, advanced' : 'Private calendar link';
-          const value = { answers: [{ question: Number(google), value: option }], button: 'Next', notes: [] };
-          return { value, usage: { inputTokens: 100, outputTokens: 10 }, finishReason: 'stop', model: 'fake' };
+          return said({ answers: [{ question: Number(google), value: option }], button: 'Next', notes: [] });
         }
         return fake.generate(req);
       },
