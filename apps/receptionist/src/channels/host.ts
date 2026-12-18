@@ -48,6 +48,7 @@ import {
   createScreeningPolicy,
   isStated,
   type ScreeningPolicyHandle,
+  speechHold,
 } from '../screening/index.js';
 import { behaviourOf, type ReceptionistTypeId } from '../types/behaviour.js';
 import type { ElevationFilter } from './elevation-filter.js';
@@ -411,6 +412,11 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
                 costMapping: deps.realtime.costMapping,
                 guard: deps.realtime.guardOptions(info),
                 instructions: rules.text,
+                // The re-ask check on speech (PANT-3009): a question the card answers or that was let go is
+                // not released; what the caller heard is counted, as `shapeReply` counts on the turn path.
+                checkReply: (text, state) =>
+                  speechHold(effective, new Set([...known, ...asked.letGo(state.facts)]), text),
+                noteSaid: (text) => asked.noteSaid(text),
                 // The transcript keeps what the caller said and heard, as the handler does on the turn path.
                 wrap: (governor) =>
                   recording === undefined

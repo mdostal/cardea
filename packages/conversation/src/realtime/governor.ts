@@ -10,7 +10,9 @@
 //   own mapping for audio tokens (L11);
 // - the model acts only through the closed function set (`functions.ts`), checked as the turn loop
 //   checks a decision: the strict schemas, `allowedTargets`, the `ActionGate`, the fact checks;
-// - lines that must be said word for word are scripted lines, handed to the runtime to speak.
+// - lines that must be said word for word are scripted lines, handed to the runtime to speak;
+// - the application's own check of the streamed reply (`checkReply`) may hold part of it back or cut
+//   it, and its progress notice (`notice()`) is the runtime's to put in the model's context (PANT-3009).
 // Caller text never comes back out: a function result carries a fixed code, the application's own
 // fixed lines and public knowledge entries; a verdict record and a log entry carry codes and
 // counters. The caller's words reach `look_up`'s search as a party part and nowhere else.
@@ -100,8 +102,11 @@ function partyLine(turn: Turn): string {
 interface Response {
   readonly stream: StreamingMatcher;
   text: string;
-  state: 'open' | 'refused' | 'dropped' | 'done';
+  /** `cut`: the application held the rest back; the runtime reports what was heard with `interrupted`. */
+  state: 'open' | 'refused' | 'cut' | 'dropped' | 'done';
 }
+
+const CUT: RealtimeVerdict = Object.freeze({ verdict: 'cut' });
 
 /**
  * Creates the governor for one conversation with one contact. Throws `RangeError` on invalid limits,
@@ -295,6 +300,30 @@ export function createRealtimeGovernor(
   /** Closed by a guard, the monitor or a limit: nothing more of the model is released. */
   const cut = (): boolean => current !== undefined && current.cause !== 'decision';
 
+  /** Tells the application a line was heard; its counts never change a call. */
+  const noteSaid = (text: string): void => {
+    if (!cfg.noteSaid || text.trim().length === 0) return;
+    try {
+      cfg.noteSaid(text);
+    } catch {
+      // A count that fails changes nothing.
+    }
+  };
+
+  /** The application's check of the text so far: how far it may be released, or `cut`. Throwing holds nothing back. */
+  const checked = (text: string): number | 'cut' => {
+    if (!cfg.checkReply) return text.length;
+    try {
+      const answer = cfg.checkReply(text, state());
+      if (answer === 'cut') return 'cut';
+      return typeof answer === 'number' && Number.isFinite(answer)
+        ? Math.max(0, Math.min(text.length, answer))
+        : text.length;
+    } catch {
+      return text.length;
+    }
+  };
+
   const replyDelta = (responseId: string, delta: string): RealtimeVerdict => {
     if (typeof delta !== 'string') throw new TypeError('a reply piece must be text');
     const response = responseOf(responseId);
@@ -308,7 +337,12 @@ export function createRealtimeGovernor(
       finding = { check: 'unreadable_output', reason: 'policy_violation' }; // A guard that throws fails closed.
     }
     if (finding) return refuseResponse(response, finding);
-    return Object.freeze({ verdict: 'allow', guardedChars: response.stream.checkedChars });
+    const releasable = checked(response.text);
+    if (releasable === 'cut') {
+      response.state = 'cut';
+      return CUT;
+    }
+    return Object.freeze({ verdict: 'allow', guardedChars: Math.min(response.stream.checkedChars, releasable) });
   };
 
   const replyDone = (responseId: string): RealtimeVerdict => {
@@ -321,9 +355,14 @@ export function createRealtimeGovernor(
       finding = { check: 'unreadable_output', reason: 'policy_violation' };
     }
     if (finding) return refuseResponse(response, finding);
+    if (!current && checked(response.text) === 'cut') {
+      response.state = 'cut';
+      return CUT;
+    }
     response.state = 'done';
     const text = response.text;
     if (text.trim().length === 0) return ALLOW;
+    noteSaid(text);
     lastActivity = cfg.clock.now();
     history.push({ role: 'assistant', text });
     counters.outputChars += text.length;
@@ -346,12 +385,14 @@ export function createRealtimeGovernor(
 
   const interrupted = (responseId: string, heardText: string): RealtimeVerdict => {
     const response = responseOf(responseId);
-    const wasOpen = response.state === 'open';
+    const wasOpen = response.state === 'open' || response.state === 'cut';
     response.state = 'dropped';
     lastActivity = cfg.clock.now();
     // Only what the caller heard is kept, and only of a response that was neither refused nor finished.
     if (wasOpen && typeof heardText === 'string' && heardText.trim().length > 0) {
-      history.push({ role: 'assistant', text: heardText.slice(0, response.text.length || heardText.length) });
+      const heard = heardText.slice(0, response.text.length || heardText.length);
+      history.push({ role: 'assistant', text: heard });
+      noteSaid(heard);
     }
     return DROP;
   };
@@ -439,6 +480,7 @@ export function createRealtimeGovernor(
     const ask = cfg.askBeforeForward?.(state());
     if (ask !== undefined) {
       cfg.onSignal?.('ask_again');
+      noteSaid(ask);
       return result('ask_first', { line: ask });
     }
     return result('not_allowed', lines.notForwarded === undefined ? {} : { line: lines.notForwarded });
@@ -612,6 +654,17 @@ export function createRealtimeGovernor(
   const end = (cause: ConversationOutcome['cause']): ConversationOutcome =>
     finish(cause === 'caller_ended' ? { type: 'end', reason: 'caller_request' } : TAKE_MESSAGE, cause);
 
+  /** The application's notice: its own words about where the conversation stands, never the caller's. */
+  const notice = (): string | undefined => {
+    if (!cfg.progressNotice || current) return undefined;
+    try {
+      const text = cfg.progressNotice(state(), latestWords);
+      return typeof text === 'string' && text.trim().length > 0 ? text : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+
   return Object.freeze({
     sessionId,
     signal: session.signal,
@@ -622,5 +675,6 @@ export function createRealtimeGovernor(
     outcome: () => current,
     state,
     end,
+    notice,
   });
 }

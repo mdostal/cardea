@@ -52,11 +52,15 @@ export type RealtimeInput =
  * - `end` / `handoff`: the conversation is over. Cut, speak `line`, and close the session.
  * - `drop`: release nothing more of this response and say nothing; it was already cut, interrupted,
  *   or the conversation is over.
+ * - `cut`: the application holds back what the response goes on to say (`checkReply`, PANT-3009).
+ *   Release nothing more of it and say nothing instead: the turn ends there. The runtime then reports
+ *   what the caller heard of it with `interrupted`, as for a barge-in.
  */
 export type RealtimeVerdict =
   | { readonly verdict: 'allow'; readonly guardedChars?: number }
   | { readonly verdict: 'refuse' | 'end' | 'handoff'; readonly reason: GuardReasonCode; readonly line: string }
-  | { readonly verdict: 'drop' };
+  | { readonly verdict: 'drop' }
+  | { readonly verdict: 'cut' };
 
 /** A function call as the model made it. `arguments` is an object, or the JSON text of one. */
 export interface RealtimeFunctionCall {
@@ -123,6 +127,7 @@ export interface RealtimeGovernorConfig
     | 'factKeys'
     | 'acceptFact'
     | 'askBeforeForward'
+    | 'progressNotice'
     | 'context'
     | 'scriptedLines'
     | 'onSignal'
@@ -134,6 +139,20 @@ export interface RealtimeGovernorConfig
   costMapping: RealtimeCostMapping;
   /** Receives every function call's name and result code. */
   log?: (entry: RealtimeLogEntry) => void;
+  /**
+   * The application's check of a reply as it streams, after the guard passed it (PANT-3009): the
+   * speech-to-speech counterpart of `shapeReply`, which cannot take words out of audio already made.
+   * It gets the reply's text so far and returns how many of its characters may be released now, or
+   * `cut` when the reply goes on to say something the application holds back (a question it may not
+   * ask again). It never adds words. A hook that throws holds nothing back.
+   */
+  checkReply?: (text: string, state: Readonly<ConversationState>) => number | 'cut';
+  /**
+   * Told each line the other party heard from the model, or from the governor on the application's
+   * behalf: a reply that passed, the part of one heard before a cut or an interruption, and an
+   * `ask_first` line. For the application's own counts; a hook that throws changes nothing.
+   */
+  noteSaid?: (text: string) => void;
 }
 
 /**
@@ -155,4 +174,11 @@ export interface RealtimeGovernor {
   state(): Readonly<ConversationState>;
   /** Ends the conversation from outside; returns the outcome, or the existing one. */
   end(cause: ConversationOutcome['cause']): ConversationOutcome;
+  /**
+   * The application's progress notice for the model now (`progressNotice`, with the caller's latest
+   * words for the application to read), for the runtime to put in the model's context at a turn
+   * boundary (PANT-3009). It holds no text the caller stated. `undefined` without the hook, when the
+   * hook fails, or when it has nothing to say.
+   */
+  notice(): string | undefined;
 }

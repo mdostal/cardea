@@ -101,6 +101,8 @@ Taking a message and ending the call always pass. A phone number proposed as a t
 
 The number for each target stays in the receptionist core (`numbersOf`) and is looked up only after the gate passes a forward.
 
+On Gemini Live, where the model speaks for itself, the notice goes into the Live session at each turn boundary and the speech gate cuts a reply that goes on to ask a question answered on the card or let go, with nothing said instead (PANT-3009, [adapters.md](adapters.md#voice-runtime-gemini-live)).
+
 ## What the receptionist will not do
 
 - Put a caller through to any number the operator did not configure.

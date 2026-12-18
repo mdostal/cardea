@@ -53,7 +53,8 @@ export type RealtimeInput =
 export type RealtimeVerdict =
   | { readonly verdict: 'allow'; readonly guardedChars?: number }
   | { readonly verdict: 'refuse' | 'end' | 'handoff'; readonly reason: GuardReasonCode; readonly line: string }
-  | { readonly verdict: 'drop' };
+  | { readonly verdict: 'drop' }
+  | { readonly verdict: 'cut' };
 
 export interface RealtimeFunctionCall {
   name: string;
@@ -88,6 +89,7 @@ export interface RealtimeGovernor {
   outcome(): ConversationOutcome | undefined;
   state(): Readonly<ConversationState>;
   end(cause: ConversationOutcome['cause']): ConversationOutcome;
+  notice(): string | undefined;
 }
 
 REALTIME_FUNCTION_NAMES = ["forward","select","send_link","take_message","end","note_answer","look_up"]
