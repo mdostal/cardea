@@ -21,6 +21,7 @@ import {
 } from '../answers/account-rules.js';
 import { isAnswering } from '../answers/provider.js';
 import { ANSWERS_BLOCK, answerRulesOf, changedAnswerRules, widenedAnswers } from '../answers/rules.js';
+import { BOOKING_CAPABILITY } from '../capabilities.js';
 import { isChannel } from '../channels/kind.js';
 import { type InstalledCharacter, readInstalledCharacter } from '../character/store.js';
 import { SECRETS_CAPABILITY } from '../core/adapters.js';
@@ -1347,7 +1348,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         const bookingKeys = booking
           ? (Object.keys(booking) as (keyof typeof booking)[]).filter((key) => booking[key] !== bookingOf(current)[key])
           : [];
-        if (booking && (!isPerson(by) || capability !== 'booking')) throw needsAPerson('booking.event_type');
+        if (booking && (!isPerson(by) || capability !== BOOKING_CAPABILITY)) throw needsAPerson('booking.event_type');
         if (sameAdapter && invites.changed.length === 0 && !bookingKeys.length) return { setting, next: null };
         const [first] = invites.changed;
         if (first !== undefined && !isPerson(by)) throw needsAPerson(first.key);

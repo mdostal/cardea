@@ -1,3 +1,4 @@
+import { BOOKING_CAPABILITY } from '../capabilities.js';
 // The wizard plans a capability change. Only this settings service applies the choice
 // and rolls back staged secrets if the audited adapter change fails.
 
@@ -144,7 +145,7 @@ async function applyCapabilityWizard(
     const tried = await tryCalendar(ctx.registry, { slug, brand: slug }, planned.choice, planned.secrets);
     if (!tried.ok) return refused(`${tried.reason} Nothing was changed.`);
   }
-  if (capability === 'booking') {
+  if (capability === BOOKING_CAPABILITY) {
     if (ctx.by.via !== 'cli') return refused('Set up booking at the terminal.');
     const event = await checkBookingEvent(ctx.registry, input.answers, input.secrets, slug);
     if (!event.ok) return refused(event.reason);
