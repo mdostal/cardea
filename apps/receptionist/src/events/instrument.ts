@@ -11,11 +11,13 @@ import type {
   ContactRef,
   ContentPart,
   ConversationOutcome,
+  ExchangedLine,
   GuardVerdict,
   RecordingControl,
   ReplyEvent,
   Turn,
 } from '@cardea/conversation';
+import { tapRealtime } from '../channels/realtime-taps.js';
 import type {
   CallOutcome,
   ConversationHost,
@@ -139,9 +141,35 @@ function instrumentConversation(
   };
   const elapsed = () => Math.max(0, clock.now() - startedAt);
 
+  // A speech-to-speech session never calls its handler: the same events come from its governor (PANT-2921).
+  const realtime =
+    inner.realtime === undefined
+      ? undefined
+      : tapRealtime(inner.realtime, {
+          heard(turn) {
+            const index = ++turns;
+            emitSafely(bus, {
+              ...ref,
+              type: 'turn.heard',
+              data: { turn: index, modality: turn.modality },
+              untrusted: { text: untrustedText(covered?.(ref.sessionId, turn) ?? textOf(turn.parts), 'party') },
+            });
+          },
+          spoke(text) {
+            emitSafely(bus, {
+              ...ref,
+              type: 'reply.spoken',
+              data: { turn: turns, by: 'model' },
+              untrusted: { text: untrustedText(text, 'assistant') },
+            });
+            publishAction(inner.outcome());
+          },
+        });
+
   return {
     // Everything this decorator does not act on (the opening line, the contact, the mode) passes through.
     ...inner,
+    ...(realtime === undefined ? {} : { realtime }),
     get sessionId() {
       return inner.sessionId;
     },
@@ -149,6 +177,25 @@ function instrumentConversation(
       return inner.signal;
     },
     handler,
+    // A party line nobody answers (an observed message, PANT-2937) is heard all the same. One that went
+    // through `handler` first (`counted`) was published there.
+    ...(inner.noteExchange === undefined
+      ? {}
+      : {
+          noteExchange(line: ExchangedLine) {
+            if ('party' in line && line.counted !== true) {
+              emitSafely(bus, {
+                ...ref,
+                type: 'turn.heard',
+                data: { turn: ++turns, modality: line.party.modality },
+                untrusted: {
+                  text: untrustedText(covered?.(ref.sessionId, line.party) ?? textOf(line.party.parts), 'party'),
+                },
+              });
+            }
+            return inner.noteExchange?.(line);
+          },
+        }),
     tick() {
       const verdict: GuardVerdict | undefined = inner.tick();
       const key = verdict && verdict.verdict !== 'allow' ? `${verdict.verdict}:${verdict.reason}` : undefined;

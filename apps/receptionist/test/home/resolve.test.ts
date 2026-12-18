@@ -4,6 +4,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { resolveHome } from '../../src/home/resolve.js';
+import { testHomeRoot } from '../support/test-home.js';
 
 const repoRoot = fileURLToPath(new URL('../../../..', import.meta.url));
 const scratch = () => mkdtempSync(join(tmpdir(), 'resolve-'));
@@ -41,7 +42,7 @@ describe('resolveHome', () => {
     expect(() => resolveHome({ env: { CARDEA_TEST: '1', XDG_DATA_HOME: xdg } })).toThrow(/CARDEA_TEST=1.*CARDEA_HOME/s);
     expect(() => resolveHome({ flag: '', env: { CARDEA_TEST: '1', CARDEA_HOME: '' } })).toThrow(/CARDEA_TEST=1/);
     // The vitest setup sets CARDEA_HOME under TMPDIR before any test starts, so code under test resolves it.
-    const home = process.env.CARDEA_HOME as string;
+    const home = testHomeRoot();
     expect(home.startsWith(tmpdir())).toBe(true);
     expect(resolveHome({ env: process.env })).toBe(home);
   });

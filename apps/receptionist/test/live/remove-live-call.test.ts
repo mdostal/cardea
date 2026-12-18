@@ -15,6 +15,14 @@ import { type LivePhone, livePhone, OTHER_SLUG, sayAll, until } from '../support
 /** The default `closingLines.limit` of the screening settings, which this install does not change. */
 const CLOSING_LINE = 'I am sorry, I have to end the call now. Goodbye.';
 
+/**
+ * The default drain time (`drainSeconds`, 60 s in lifecycle/remove.ts). A removal that finishes well under it
+ * did not wait out the drain. Limits sit far below it but far above a slow, loaded machine: gates run at low
+ * priority beside other work, and a CLI start alone can take several seconds there (PANT-2915).
+ */
+const DEFAULT_DRAIN_MS = 60_000;
+const WELL_UNDER_DRAIN_MS = DEFAULT_DRAIN_MS / 2;
+
 let phone: LivePhone | undefined;
 let alone: ReturnType<typeof fakeInstall> | undefined;
 afterEach(async () => {
@@ -141,7 +149,7 @@ describe('removing a receptionist that is on a call in the running service', () 
     const order = watchOrder(p, relay);
     const removal = remove(p, SLUG, '--now');
     await waitFor(() => !relay.isOpen());
-    expect(performance.now() - began).toBeLessThan(1500);
+    expect(performance.now() - began).toBeLessThan(WELL_UNDER_DRAIN_MS / 2);
     expect(relay.texts().at(-1)?.token).toBe(CLOSING_LINE);
     expect(relay.handoff()).toMatchObject({ kind: 'end' });
 
@@ -251,7 +259,7 @@ describe('removing a receptionist with no service running', () => {
     const run = await h.run(['receptionist', 'remove', SLUG, '--json'], { confirm: true });
     expect(run.err).toBe('');
     expect(JSON.parse(run.out)).toMatchObject({ slug: SLUG, counts: { calls: 0 }, callsNotKept: [] });
-    expect(performance.now() - began).toBeLessThan(5000);
+    expect(performance.now() - began).toBeLessThan(WELL_UNDER_DRAIN_MS);
     expect(existsSync(join(h.home, 'receptionists', SLUG))).toBe(false);
   });
 

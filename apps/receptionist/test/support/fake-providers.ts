@@ -5,6 +5,7 @@
 // carrier itself is the fake carrier over loopback. No test here reaches a network.
 //
 // Every number is fictional and every credential is a sentinel a scan can look for.
+
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { Socket } from 'node:net';
 import { join } from 'node:path';
@@ -40,6 +41,7 @@ import { TEST_AUTH_TOKEN, TEST_PUBLIC_URL } from './fake-carrier.js';
 import { fakeProvider } from './fake-tunnel-seams.js';
 import { createFakeTwilioHttp, type FakeTwilioHttp, type FakeTwilioOptions, SENTINEL_SID } from './fake-twilio-http.js';
 import { freePort } from './free-port.js';
+import { testHomeRoot } from './test-home.js';
 
 /** The model key sentinel; it must appear in the secrets file and nowhere else. */
 export const MODEL_KEY = 'SENTINEL-MODEL-KEY-0000000000000000';
@@ -199,9 +201,10 @@ export interface FakeInstallOptions {
 }
 
 export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
+  // First, so a missing root throws before anything is installed or written (PANT-3004).
+  const root = testHomeRoot();
   const outbound: string[] = [];
   const unguard = guardNetwork(outbound);
-  const root = process.env.CARDEA_HOME ?? '';
   const home = join(root, 'instance') as HomePath;
   const scratch = join(root, 'operator-files');
   mkdirSync(scratch, { recursive: true, mode: 0o700 });

@@ -2,17 +2,25 @@
 
 A caller who wants an appointment is offered free times from your booking page, picks one, and is booked, or asks you for it. This works on calls and in text channels, not in a meeting.
 
-It needs two things: a booking adapter (`booking.calcom`, for Cal.com in the cloud or your own, or `booking.calendly`, for Calendly) and the event type callers may book.
+It needs two things: a booking adapter (`booking.calcom`, for Cal.com in the cloud or your own, `booking.calendly`, for Calendly, or `booking.google`, for a calendar of the receptionist's own in a Google account) and the event type callers may book.
 
-```sh
-cardea settings wizard <slug> booking                  # the Cal.com API key and address
-cardea settings set <slug> booking.event_type <id>     # nothing is offered until this is set
+Choose Cal.com or Calendly in setup, or run `cardea settings wizard <slug> booking` for an existing receptionist. Enter the account key, choose the time zone and pick an event from the account. The wizard sets the mode to `hold`, so you approve each request. Calendly events with payment or required custom questions are refused.
+
+For scripted setup, include these answers alongside the other receptionist settings. Replace the example event ID with one from your account.
+
+```yaml
+adapters.booking: booking.calcom
+booking.calcom.API_KEY_FILE: ./calcom.key
+booking.event_type: "101"
+booking.time_zone: Europe/Paris
 ```
+
+For Calendly use `booking.calendly`, `booking.calendly.PERSONAL_ACCESS_TOKEN_FILE` and the full event type URI. Setup checks the event before saving. If calls stop offering times, run `cardea doctor`. It checks for a missing selection and asks the active provider for free times. An empty calendar response is valid.
 
 | Setting | Default | |
 | --- | --- | --- |
 | `booking.mode` | `hold` | `hold`: you approve each request. `book`: booked during the call. `off`: never offered |
-| `booking.event_type` | none | The id of the Cal.com event type |
+| `booking.event_type` | none | The event ID or Calendly event type URI |
 | `booking.days_ahead` | 14 | How far ahead times are offered, 1 to 90 |
 | `booking.daily_limit` | 10 | In `book` mode, after this many in a day the rest are held for you |
 | `booking.notice_hours` | 4 | Minimum notice before an offered time, in hours, 0 to 168 |
@@ -91,7 +99,76 @@ What each calendar does:
 - **Cal.com**: guests are added to the booking; `reschedule` moves it and Cal.com tells the attendees.
 - **Calendly**: guests are added to the invitee. Calendly has no way to move a booking, so `reschedule` cancels it and gives you a new one-use booking link to send to the attendee; the command says so.
 
-Not done yet: the Google adapter is not offered in the wizard, so a receptionist cannot be set up with it, and on a call the receptionist does not yet send a one-use booking link to a caller who would rather choose for themselves.
+## Google Calendar
+
+`booking.google` books on a calendar of the receptionist's own (a secondary calendar) in the Google account the receptionists share, never on that account's main calendar. Choose it in the wizard at a terminal:
+
+```sh
+cardea settings wizard <slug> booking
+```
+
+It asks for the OAuth client id and secret, then shows an address to open in a browser signed in to that account and asks to manage its calendars. If you leave the calendar blank, it creates one named `Cardea (<slug>)` and keeps its id; or give the id of one you made. Over SSH, forward the port it names first (`ssh -L`). A script without a terminal must give `booking.google.calendar` and `booking.google.REFRESH_TOKEN`, because nobody is there to say yes in the browser.
+
+| Setting | |
+| --- | --- |
+| `booking.google.clientId` | The OAuth client id |
+| `booking.google.calendar` | The id of the receptionist's calendar; `primary` is refused |
+| `booking.google.slotMinutes` | Length of a meeting, 5 to 240 minutes, default 30 |
+
+The event type is `google-secondary-<minutes>m` (`google-secondary-30m` by default); set `booking.event_type` to it. Free times come from that calendar's free/busy. Each booking sends invitations to every attendee (`sendUpdates=all`), with a Google Meet link when `booking.meet_link` is on or the request asks for one. Moving and cancelling send updates.
+
+Not done yet: Google has no one-use booking link, so on a call the receptionist does not send one to a caller who would rather choose for themselves.
+
+## Calendar policy and booking tiers
+
+Each receptionist can hold a calendar policy: your time zone, hard blocks per weekday, approval-only windows, booking tiers with their pages, the segment size to offer, fallbacks and the minimum lead days of a screener call. It is your own file, never part of this repository; [`examples/calendar-policy.example.yaml`](../examples/calendar-policy.example.yaml) shows every key with invented values.
+
+```sh
+cardea policy import <slug> --file my-policy.yaml   # you confirm it at the terminal
+cardea policy show <slug>
+```
+
+Over the operator API or MCP, `policy.import` only creates a pending approval that stores the text as it was sent; nothing changes until a person runs `cardea approve <id>` at the terminal. Each receptionist has its own policy; an import into one never touches another. A level a tier names must be one of the install's knowledge levels.
+
+| Key | What it is |
+| --- | --- |
+| `version` | Always `1` |
+| `time_zone` | Your IANA time zone; blocks and windows are in it |
+| `segment_minutes` | The length of the times offered, 15 to 240 in steps of 15 (default 60) |
+| `hard_blocks` | `{ days, start, end, reason? }` windows that are never offered, whoever asks |
+| `approval_only` | Windows offered only after you approve that one meeting |
+| `booking_tiers` | `outsiders`, `clients` (optional), `insiders` (optional): each `{ levels, link?, other_links? }` |
+| `evening_window` | `{ start, end }`: your evening, offered as the other side's morning |
+| `fallbacks` | In order, from `evening_window`, `async_video`, `screener_call` |
+| `screener_call_min_lead_days` | A screener call is offered no sooner than this (default 7) |
+
+A file that could not be enforced is refused, naming the key: a page that is not `https://`, a level in two tiers, a tier's page that is the same as or under another tier's, a window that ends before it starts.
+
+### Booking tiers and verified identity
+
+A **booking tier** (`outsiders`, `clients`, `insiders`) is a list of knowledge-level ids and an optional static booking page. A recipient is in the tier of their contact's level only when their identity is verified; everyone else is an outsider. For mail that means both: DMARC passed for the domain of the From address, and the address is a contact of this receptionist (`cardea levels set <slug> --email <address> --level <level>`). A forged From, a message with no authentication result, a stranger and a caller on the phone are outsiders, whatever they say about themselves. The mail listener hands over the DMARC result; the check is `apps/receptionist/src/policy/identity.ts`.
+
+Cardea's own offers stay one-use links and discrete times (D6). A tier's static page (D7) goes only to a verified recipient of that tier or above; the outsiders page is the public default. On a typed channel the model is told the one page the recipient may be given, and nothing else of the policy. On a call no page is put in front of it: a link is never read aloud.
+
+### Times offered under a policy
+
+With a policy, the provider's free times are offered only when they sit inside `working_hours`, outside every hard block and approval-only window, after the notice, and clear of every busy interval of the receptionist's calendar and the policy's `busy_calendars` (S13.6). Busy times are read as intervals only, never titles ([calendar.md](calendar.md#busy-times)). When a listed calendar cannot be read, no time is offered and the conversation goes on without them.
+
+`proposeSlots` (`apps/receptionist/src/policy/slots.ts`) gives the times for a draft: two or three discrete segments of `segment_minutes`, never a range, spread over days, each labelled in your zone and, when the other side's zone is known, theirs (`Tue Dec 15, 2:00–3:00 PM CT (3:00–4:00 PM ET)`). The other side's `counterparty_hours` (default 08:00-20:00 in their zone) are kept. A time someone asks for inside a hard block is refused, whoever asks. When fewer than two times fit, the `fallbacks` follow in your order: your `evening_window` as their morning, an async video, a screener call no sooner than `screener_call_min_lead_days`.
+
+| Key | What it is |
+| --- | --- |
+| `working_hours` | `{ days, start, end }`: when ordinary times are offered (default Monday to Friday 09:00-17:00) |
+| `busy_calendars` | Further calendars of the same account whose busy times count (Google calendar ids); never written to |
+| `counterparty_hours` | `{ start, end }` in the other side's zone (default 08:00-20:00) |
+
+### Booking in a typed conversation
+
+A conversation on a text channel books as a call does (S13.6): the same free times, the same read-back of the address and the same hold or book. A call that only takes a message still books nothing.
+
+### The leak guard
+
+Every outbound text passes the leak guard with the recipient's tier: each reply and draft (the session's output guard, outermost), and each booking link the booking flow sends. A page of a higher tier than the recipient's is replaced with the recipient's own tier page, or with `(link removed)` when their tier has none, and a `policy.refused` event is recorded on the conversation with severity 1, the surface, both tiers and a count; never the link or the text. Pages are found with or without `https://`, with `www.`, in any case, under a trailing slash, query or deeper path, and with zero-width characters taken out; `other_links` (for example the provider's own address of the same page) are found the same way. A page spelled out in words is not. The dispatch outcomes of S13.10 and any new outbound surface call the same `guardOutbound` (`apps/receptionist/src/policy/leak-guard.ts`).
 
 ## What the rules say
 

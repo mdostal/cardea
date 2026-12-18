@@ -32,7 +32,7 @@ export function accountsStep(ask?: AccountsAsk): CoreWizardStep {
     title: 'Caller account records',
     help: [
       'An internal call centre can answer a caller from their own account records stored in the chosen memory adapter.',
-      'carrier_attested means the carrier vouches for the calling number, not for who is holding the phone: list only keys you would give to anyone calling from that number.',
+      'When the phone company vouches for the number, it vouches for the calling number, not for who is holding the phone: list only keys you would give to anyone calling from that number.',
       VERIFIED_FLOOR_NOTE,
       'Load records with cardea memory account set or cardea memory account import.',
     ].join('\n'),

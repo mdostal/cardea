@@ -18,6 +18,20 @@ export interface ExternalAuthor {
   readonly displayName?: string;
 }
 
+export type MailAuthResult =
+  'pass' | 'fail' | 'softfail' | 'neutral' | 'none' | 'temperror' | 'permerror' | 'policy' | 'unknown';
+
+export interface InboundMail {
+  readonly subject: string;
+  readonly headers: Readonly<Record<string, string>>;
+  readonly auth?: {
+    readonly spf: MailAuthResult;
+    readonly dkim: MailAuthResult;
+    readonly dmarc: MailAuthResult;
+    readonly domain?: string;
+  };
+}
+
 export type InboundEvent =
   | {
       type: 'message';
@@ -28,6 +42,7 @@ export type InboundEvent =
       direct: boolean;
       mention?: boolean;
       attachments: number;
+      mail?: InboundMail;
     }
   | { type: 'edited'; thread: ThreadRef; messageRef: string }
   | { type: 'deleted'; thread: ThreadRef; messageRef: string }

@@ -38,6 +38,7 @@ describe('the meeting bot behind its adapter (J3.99)', () => {
     expect([...packages].sort()).toEqual([
       '@cardea/conversation',
       CLIENT,
+      'node:child_process',
       'node:fs',
       'node:net',
       'node:path',

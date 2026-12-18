@@ -22,6 +22,7 @@ import {
   stackPiece,
 } from '../../adapters/stack.js';
 import { ADAPTER_ANSWERS } from '../adapter-answers.js';
+import { optionLabel } from '../options.js';
 import type { CoreWizardStep, StackRow } from '../plan.js';
 import { stackRowLine as rowLine, SECTION_PIECES, SETUP_CHOICES, shownAdapter as shown } from './core.js';
 import { LOCAL_VOICE_ADAPTER, reachesByBrowserVoice, reachesByPhone } from './reach.js';
@@ -68,13 +69,6 @@ export function recommendedFor(capability: string, answers: Answers): string | n
   return recommendedAdapter(capability, answersPhone(answers));
 }
 
-/** One adapter as the stack lists it: its id, " (recommended)" when it is, and its cost and speed note. */
-export function adapterLine(capability: string, id: string, text: string, answers: Answers): string {
-  const mark = recommendedFor(capability, answers) === id ? ' (recommended)' : '';
-  const note = ADAPTER_NOTES[id];
-  return `${id}${mark}: ${text}${note === undefined ? '' : ` ${note}`}`;
-}
-
 /** The header of the fifth choice. Enter, or "skip" in the browser, takes the recommended set. */
 export function stackHeader(rows: readonly StackRow[]): CoreWizardStep {
   return {
@@ -106,13 +100,22 @@ export function stackRows(answers: Answers, available: (capability: string) => r
   return STACK_GROUPS.flatMap((group) =>
     group.pieces.map((piece): StackRow => {
       const recommended = recommendedFor(piece.capability, answers);
-      const base = { group: group.title, capability: piece.capability, label: piece.label, recommended };
+      const key = piece.capability === STORAGE_PIECE ? STORAGE_ADAPTER_KEY : `adapters.${piece.capability}`;
+      const named = (adapter: string | null) => optionLabel(key, adapter ?? 'none');
+      const base = {
+        group: group.title,
+        capability: piece.capability,
+        label: piece.label,
+        recommended,
+        recommendedLabel: named(recommended),
+      };
       const section = SECTION_PIECES[piece.capability];
       const from = section === undefined ? undefined : SETUP_CHOICES.find((choice) => choice.id === section)?.title;
       const answer =
         piece.capability === STORAGE_PIECE ? answers[STORAGE_ADAPTER_KEY] : answers[`adapters.${piece.capability}`];
       const home = pieceHome(piece.capability, answers);
-      if (home === 'deferred') return { ...base, adapter: null, state: 'skipped', ...(from ? { from } : {}) };
+      if (home === 'deferred')
+        return { ...base, adapter: null, adapterLabel: 'not set', state: 'skipped', ...(from ? { from } : {}) };
       const ids = available(piece.capability);
       const fallback = recommended !== null && ids.includes(recommended) ? recommended : null;
       const adapter = typeof answer === 'string' && answer !== '' ? answer : fallback;
@@ -121,6 +124,7 @@ export function stackRows(answers: Answers, available: (capability: string) => r
       return {
         ...base,
         adapter: adapter === 'none' ? null : adapter,
+        adapterLabel: named(adapter === 'none' ? null : adapter),
         state,
         ...(home === 'section' && from !== undefined ? { from } : {}),
         ...(note === undefined ? {} : { note }),
