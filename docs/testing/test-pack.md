@@ -52,3 +52,9 @@ A model on this machine needs no host entry. Give the wizard `llm.openai-compati
 - `stubModelServer`: an OpenAI-compatible chat completions endpoint. `script(decisions)` queues its answers. `asked` records every request.
 - `fetchFakeServer`: serves an existing in-process fake (`fakeCalcom`, `fakeCalendly`, `fakeGoogle`, `fakeSpeech`) on loopback under its real host name.
 - For Google, map both the calendar and OAuth hosts to the origin of `google.server.httpUrl` after `const google = await fakeGoogle()`. The same server handles token refresh and calendar reads.
+
+## Booking acceptance (PANT-2798)
+
+Run `npm run acceptance:daily-use` after building. For Cal.com and Calendly, start with an empty marked home and scripted setup. Select an account event and time zone, call through the fake carrier, confirm an email and check the same held request in the CLI, operator API, MCP and bookings screen. Expect one operator notice, no write before approval and one provider booking after repeated approval. Exercise paid event refusal before creation and doctor during a slot outage.
+
+Keep provider data out of diagnostics, validate the selection again on apply, and leave Google provisioning, meeting callers and one-use link delivery outside this story.
