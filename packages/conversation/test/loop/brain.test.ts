@@ -296,6 +296,40 @@ describe('PANT-2904 two-speed conversation', () => {
     expect(events.map((event) => event.type)).toEqual(['asked', 'failed', 'told']);
   });
 
+  it('a detail added to a ready thought makes the brain think again; the stale answer is never offered', async () => {
+    const brain = slowBrain(
+      [
+        { found: true, answer: 'Stale: the blue model.' },
+        { found: true, answer: 'Fresh: the green model, in size large.' },
+      ],
+      1_000,
+    );
+    const { conversation, llm } = await start(
+      [
+        front('Let me look into that.', { ask: 'Which model suits them?' }),
+        front('Oh, size large, noted.', { add: ['t1'] }),
+        front('Still on it.', null),
+        front('I was thinking about it: the green model, in size large.', { told: ['t1'] }),
+      ],
+      { llm: brain },
+    );
+    await say(conversation, 'Which model would suit me?');
+    await vi.advanceTimersByTimeAsync(1_000);
+    // Offered as ready, but the caller adds a detail on this very turn.
+    await say(conversation, 'I should say, I need size large.');
+    expect(conversation.thoughts()[0]).toMatchObject({ status: 'thinking', details: 1 });
+    expect(conversation.thoughts()[0]?.closed).toBeUndefined();
+    await say(conversation, 'Ok.');
+    expect(textParts(llm.requests[2] as LlmRequest<unknown>, 'brain').join(' ')).not.toContain('Stale');
+    await vi.advanceTimersByTimeAsync(1_000);
+    await say(conversation, 'So?');
+    expect(textParts(llm.requests[3] as LlmRequest<unknown>, 'brain')[0]).toContain('Fresh: the green model');
+    expect(conversation.thoughts()[0]).toMatchObject({
+      closed: 'told',
+      answer: 'Fresh: the green model, in size large.',
+    });
+  });
+
   it('a ready thought the front does not bring in is given up after two offers and left for the operator', async () => {
     const brain = slowBrain([{ found: true, answer: 'An answer.' }], 1_000);
     const { conversation, llm } = await start([front('One moment.', { ask: 'A question?' }), front('Sure.', null)], {

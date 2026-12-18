@@ -385,17 +385,9 @@ export function createThoughtDesk(
 
   const apply = (decision: ThoughtDecision | null | undefined, ctx: BrainApply): void => {
     const ids = (list: readonly string[] | undefined): Set<string> => new Set((list ?? []).slice(0, THOUGHT_CAPS.ids));
-    const told = ids(decision?.told);
-    const offered = ctx.offered === undefined ? undefined : thoughts.find((thought) => thought.id === ctx.offered);
-    if (offered && offered.closed === undefined) {
-      if (told.has(offered.id)) close(offered, 'told');
-      else {
-        offered.offered += 1;
-        if (offered.offered >= BRAIN_DEFAULTS.offerTurns) close(offered, 'given_up');
-      }
-    }
     const byId = (id: string): Thought | undefined =>
       thoughts.find((thought) => thought.id === id && thought.closed === undefined);
+    // Moot first, then new details: a thought the other party changed is never told or given up as it was.
     for (const id of ids(decision?.drop)) {
       const thought = byId(id);
       if (thought) close(thought, 'dropped');
@@ -407,10 +399,19 @@ export function createThoughtDesk(
       // The thought gets the new detail and the conversation as it now stands; an answer it had is stale.
       thought.details.push(said);
       thought.history = ctx.history;
+      thought.offered = 0;
       emit('added', thought);
       if (thought.deadline !== undefined) clearTimeout(thought.deadline);
       thought.deadline = undefined;
       run(thought);
+    }
+    const offered = ctx.offered === undefined ? undefined : byId(ctx.offered);
+    if (offered && offered.status !== 'thinking') {
+      if (ids(decision?.told).has(offered.id)) close(offered, 'told');
+      else {
+        offered.offered += 1;
+        if (offered.offered >= BRAIN_DEFAULTS.offerTurns) close(offered, 'given_up');
+      }
     }
     const question = decision?.ask?.trim().slice(0, THOUGHT_CAPS.question);
     if (question && canAsk()) {
