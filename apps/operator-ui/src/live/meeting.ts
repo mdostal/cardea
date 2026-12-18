@@ -7,14 +7,24 @@ import type { MeetingRow } from '../api/operations';
 
 export interface LiveMeeting {
   id: string;
-  /** A code of `meeting.state`: joining, waiting, in_meeting, operator_asked, left or failed. */
+  /**
+   * A code of `meeting.state`: joining, waiting, in_meeting, operator_asked, changing_room, in_room,
+   * left or failed.
+   */
   state: string;
   reason?: string;
   /** Over for the receptionist: nothing can be pressed any more. */
   over: boolean;
 }
 
-const UNDER_WAY: readonly string[] = ['joining', 'waiting', 'in_meeting', 'operator_asked'];
+const UNDER_WAY: readonly string[] = [
+  'joining',
+  'waiting',
+  'in_meeting',
+  'operator_asked',
+  'changing_room',
+  'in_room',
+];
 const OVER: readonly string[] = ['left', 'failed'];
 
 /** What the events say: the meeting that was under way last, or null when they tell of none. */
