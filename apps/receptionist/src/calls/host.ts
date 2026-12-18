@@ -143,7 +143,7 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
         // A live channel that took a message after its forward failed hands it over here.
         messageAfterForward: () => (how.by === 'forward_result' ? how.messageAfter : undefined),
         // The brain's thoughts the caller did not get an answer to (PANT-2904), once each has settled.
-        ...(view.settled === undefined ? {} : { thoughts: view.settled }),
+        ...(deps.engine.brain === undefined || view.settled === undefined ? {} : { thoughts: view.settled }),
       },
       how,
     );
