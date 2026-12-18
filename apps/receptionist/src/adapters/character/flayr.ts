@@ -148,11 +148,13 @@ function settings(bible: z.infer<typeof bibleSchema>) {
     persona: {
       tone: clean([tone?.join(', '), p?.treatsAudience].filter(Boolean).join('. '), caps.tone) || undefined,
       bio: clean([p?.traits.join(', '), p?.humor].filter(Boolean).join('. '), caps.bio) || undefined,
-      boundaries: p?.boundaries.concat(p.bannedPhrases)
+      boundaries: p?.boundaries
+        .concat(p.bannedPhrases)
         .map((line) => clean(line, caps.boundary))
         .filter(Boolean)
         .slice(0, caps.boundaries),
-      sample_lines: p?.sampleLines.concat(p.catchphrases)
+      sample_lines: p?.sampleLines
+        .concat(p.catchphrases)
         .map((line) => clean(line, caps.sampleLine))
         .filter(Boolean)
         .slice(0, caps.sampleLines),
