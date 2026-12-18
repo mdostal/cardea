@@ -85,6 +85,7 @@ import { uiSessionsListOperation, uiSessionsRevokeOperation } from './ops/ui.js'
 import { WHERE_OPERATIONS } from './ops/where.js';
 import { wizardNextOperation, wizardStackOperation } from './ops/wizard.js';
 import { createOperationRegistry } from './registry.js';
+import { storageBackupOperation, storageBackupsOperation, storageConnectOperation } from './ops/storage.js';
 
 export const ALL_OPERATIONS = [
   initOperation,
@@ -108,6 +109,9 @@ export const ALL_OPERATIONS = [
   channelsConnectOperation,
   channelsAudienceOperation,
   channelsDisconnectOperation,
+  storageBackupsOperation,
+  storageBackupOperation,
+  storageConnectOperation,
   statusGetOperation,
   doctorRunOperation,
   doctorFixOperation,

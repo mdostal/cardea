@@ -48,6 +48,7 @@ import { createTokenReader, createTokenResolver, secretsPath } from '../home/tok
 import { type Listeners, startListeners } from '../http/listeners.js';
 import { createPublicServer } from '../http/public.js';
 import type { InstallAuditKind } from '../log/audit.js';
+import { startNightlyStorageCopy } from '../lifecycle/storage-copy.js';
 import { createLogger, type Logger } from '../log/logger.js';
 import { storedHostedWiring } from '../meetings/hosted.js';
 import { buildJoinerKinds, type JoinerKinds } from '../meetings/joiners.js';
@@ -68,6 +69,7 @@ import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
 import { createRepliesService } from '../replies/service.js';
+import { DEFAULT_STORAGE_ADAPTER, installStorageChoice, openInstalledRegistry } from '../settings/install.js';
 import { meetingsOf, repliesExpireDaysOf, sellersOf, textLimitsOf } from '../settings/schema.js';
 import {
   createSettingsChooser,
@@ -104,6 +106,8 @@ import type { ConnectedChannelView } from './connected-channels.js';
 import { type ConnectedSide, channelAwareResolve, createConnectedSide } from './connected-side.js';
 import { createContactLinksServices } from './contact-links.js';
 import { openContactsSink } from './contacts-sink.js';
+import { openInstallStorage } from './install-storage.js';
+import { createStorageServices } from './storage-services.js';
 import { hasSomethingToExpire, openDataHandling, type RetentionSchedule, startRetention } from './data-handling.js';
 import { type AdapterFinding, runDoctor } from './doctor.js';
 import {
@@ -326,6 +330,7 @@ export function instanceServices(
       open: (home) => mechanism.open(home),
     }),
     contactLinks: createContactLinksServices({ registry: mechanism.registry }),
+    storage: createStorageServices({ env }),
     agentPeers: createAgentPeerServices(),
     // Without the running side: joining and leaving are asked of the running service.
     meetings: createMeetingsServices({
@@ -811,6 +816,21 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     open: (slug) => openDataHandling(mechanism, home, slug),
     log: logger,
   });
+  // Every night at 03:00, a copy of every receptionist to the install storage adapter, when one other
+  // than this machine is chosen (PANT-2887: storage.restic sends it off-site, encrypted).
+  // The choice is read each night, so connecting backups while this runs needs no restart.
+  const nightly = startNightlyStorageCopy({
+    home,
+    open: async () => (await openInstallStorage(home, { env })).storage,
+    adapterRegistry: mechanism.registry,
+    due: async () => (await installStorageAdapterId(home)) !== DEFAULT_STORAGE_ADAPTER,
+    onDone: (result) =>
+      logger.info(
+        { stamp: result.stamp, snapshot: result.snapshot, receptionists: result.receptionists.length },
+        'nightly backup sent to the install storage adapter',
+      ),
+    onError: (error) => logger.warn({ err: error }, 'nightly backup to the install storage adapter failed'),
+  });
   // What the last run did not finish: calls that cannot be searched yet, and card updates.
   const comparisons = startComparisons(
     mechanism,
@@ -843,6 +863,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         removeRunFile(home, process.pid);
         streams.dispose();
         live.close();
+        nightly.stop();
         await Promise.all([retention.stop(), cardRetries.stop(), comparisons.stop()]);
         await stopHooks();
         await Promise.all([listeners.operator.close(), listeners.public?.close()]);
@@ -909,6 +930,16 @@ async function usingRoutedAdapter(
 }
 
 /** The install settings as a start hook reads and writes them: keys and values, each write audited without its value. */
+/** The install storage adapter id the install settings name. */
+async function installStorageAdapterId(home: HomePath): Promise<string> {
+  const registry = await openInstalledRegistry(home);
+  try {
+    return installStorageChoice(await registry.installSettings()).adapter;
+  } finally {
+    await registry.close();
+  }
+}
+
 function installSettingsOf(store: SystemStore): NonNullable<StartHookContext['install']> {
   return {
     read: () => store.installSettings(),

@@ -168,6 +168,8 @@ export function startNightlyStorageCopy(opts: {
   hour?: number;
   now?: () => Date;
   adapterRegistry?: Registry;
+  /** Read before each scheduled cycle: false skips it (no storage adapter chosen yet). Defaults to true. */
+  due?: () => Promise<boolean>;
   onDone?: (result: StorageCopyResult) => void;
   onError?: (error: unknown) => void;
 }): StorageCopySchedule {
@@ -190,10 +192,9 @@ export function startNightlyStorageCopy(opts: {
   };
   const cycle = () => {
     if (running !== undefined) return;
-    runNow().then(
-      (result) => opts.onDone?.(result),
-      (error) => opts.onError?.(error),
-    );
+    (opts.due ?? (async () => true))()
+      .then((due) => (due ? runNow().then((result) => opts.onDone?.(result)) : undefined))
+      .catch((error: unknown) => opts.onError?.(error));
   };
   const first = setTimeout(
     () => {
