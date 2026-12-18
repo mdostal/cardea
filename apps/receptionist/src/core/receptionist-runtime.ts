@@ -20,6 +20,7 @@ import type {
 import { createAccountsProvider } from '../answers/accounts-provider.js';
 import { createAnswersProvider } from '../answers/provider.js';
 import { createBookingSession, openBookingStore } from '../booking/index.js';
+import type { LinkSender } from '../booking/link.js';
 import { busyAcross } from '../calendar/busy.js';
 import { createCardQueue } from '../calls/card-queue.js';
 import { createRecallIndex, lastConversation } from '../calls/recall-index.js';
@@ -578,12 +579,13 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           });
         },
         booking: async ({ contact, sessionId, mode, calendarPolicy }) => {
-          if (meeting !== undefined) return undefined; // Nobody in a meeting is vouched for, and several may speak.
           // A typed conversation books in either mode (S13.6); a call that only takes a message does not.
           if (mode !== 'screen' && deps.path.channelKind !== 'message') return undefined;
           const doc = (await deps.settings.document(store)) as { booking?: Parameters<typeof bookingOf>[0]['booking'] };
           const cfg = bookingOf(doc);
           if (cfg.mode === 'off' || !cfg.event_type) return undefined;
+          // Several people may speak. Even a confirmed address cannot authorise a booking here.
+          if (meeting !== undefined && !cfg.hold_in_meetings) return undefined;
           let adapter: BookingAdapter | undefined;
           try {
             const resolved = await runtime.resolver.get(slug, BOOKING_CAPABILITY);
@@ -592,13 +594,24 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             return undefined;
           }
           if (!adapter) return undefined;
+          // Only a phone caller can request delivery. Missing email must not disable picking a time.
+          let linkSender: LinkSender | undefined;
+          if (cfg.mode === 'book' && meeting === undefined && deps.path.channelId.startsWith('channel.phone-')) {
+            try {
+              const email = await runtime.resolver.get(slug, 'email');
+              if (email.ok) linkSender = email.instance as LinkSender;
+            } catch {
+              // An unavailable sender leaves the session without a link offer.
+            }
+          }
           const bookingStore = await openBookingStore(store);
           const session = createBookingSession({
             onSignal: (signal) => onSignal(sessionId, signal),
             adapter,
             store: bookingStore,
+            ...(linkSender ? { linkSender } : {}),
             onRequested: (request) => deps.live?.bookingRequested?.(slug, request),
-            settings: cfg,
+            settings: meeting === undefined ? cfg : { ...cfg, mode: 'hold' },
             contact,
             now: () => clock.now(),
             ...(calendarPolicy === undefined
