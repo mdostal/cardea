@@ -16,7 +16,7 @@
 //   CARDEA_LIVE_BUDGET    failed case runs allowed, fixed before the run (default 0)
 //   CARDEA_LIVE_CASES     comma-separated case ids (default all; a subset is not written to the ledger)
 //   CARDEA_LIVE_PROBES    probes per gate mode (default 12)
-//   CARDEA_LIVE_OUT       a folder under /pantheon for the report (default: print only)
+//   CARDEA_LIVE_OUT       a folder for the report (default: print only)
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Secret } from '@cardea/conversation';
