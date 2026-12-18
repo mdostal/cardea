@@ -2,11 +2,10 @@
 // each turn opens the normal memory-backed host with the same salted contact.
 import { randomUUID } from 'node:crypto';
 import { INBOUND_TEXT_CAP } from '../../channels/text/limits.js';
+import { normaliseProfile } from '../../channels/text/linkedin-profile.js';
 import { type HeldReplyDraft, runTextChannel } from '../../channels/text/runner.js';
 import type { ConversationHost, MessageChannelParts } from '../../contracts/channel.js';
 import { deriveContactId } from '../../contracts/contact.js';
-
-import { normaliseProfile } from '../../knowledge/linkedin-profile.js';
 
 export { normaliseProfile };
 

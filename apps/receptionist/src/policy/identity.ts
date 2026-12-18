@@ -9,7 +9,6 @@
 // Authentication-Results and hands it over in this narrow shape. Nothing here reads headers.
 import type { RecipientIdentity } from '../contracts/recipient.js';
 import { contactIdFor } from '../knowledge/contact-id.js';
-import type { ReceptionistStore } from '../store/receptionist-store.js';
 import type { Store } from '../store/sqlite.js';
 import { type BookingTier, type CalendarPolicy, tiersOf } from './schema.js';
 
@@ -81,7 +80,7 @@ export async function recipientTier(
 // Some adapter scopes expose only a bare Store. Without an install identity we
 // cannot establish a contact and the recipient must stay an outsider.
 export function storedContactLevels(
-  store: Pick<Store, 'get'> & Pick<ReceptionistStore, 'contactSalt' | 'installMemory'>,
+  store: Pick<Store, 'get'> & { readonly contactSalt?: string; readonly installMemory?: Pick<Store, 'get'> },
 ): ContactLevelLookup {
   return {
     async levelOfEmail(address) {

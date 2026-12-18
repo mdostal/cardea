@@ -2,8 +2,8 @@
 // Another product hands a person over for screening (who, thread so far, what they asked for);
 // Cardea keeps each contact's knowledge level and why, and hands them back with the outcome.
 import { randomUUID } from 'node:crypto';
+import { normaliseProfile } from '../channels/text/linkedin-profile.js';
 import type { KnowledgeLevel } from '../knowledge/catalogue.js';
-import { normaliseProfile } from '../knowledge/linkedin-profile.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
 import type { Store } from '../store/sqlite.js';
 import { type HandoverPerson, handoverContactId } from './identity.js';

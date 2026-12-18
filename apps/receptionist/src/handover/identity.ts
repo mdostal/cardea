@@ -1,6 +1,6 @@
+import { normaliseProfile } from '../channels/text/linkedin-profile.js';
 import { deriveContactId } from '../contracts/contact.js';
 import { contactIdFor } from '../knowledge/contact-id.js';
-import { normaliseProfile } from '../knowledge/linkedin-profile.js';
 
 export interface HandoverPerson {
   name?: string | undefined;

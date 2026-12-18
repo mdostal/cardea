@@ -3,6 +3,7 @@
 // Cardea keeps each contact's knowledge level and why, and hands them back with the outcome.
 // Outside text is marked with `untrusted(...)` so API and MCP clients receive it in `untrusted`.
 import { z } from 'zod';
+import { normaliseProfile } from '../../channels/text/linkedin-profile.js';
 import { untrusted } from '../../control/untrusted.js';
 import { handoverContactId } from '../../handover/identity.js';
 import {
@@ -19,7 +20,6 @@ import {
 } from '../../handover/store.js';
 import { catalogue, type KnowledgeLevel, levelId } from '../../knowledge/catalogue.js';
 import { CONTACT_ID_PATTERN } from '../../knowledge/contact-links.js';
-import { normaliseProfile } from '../../knowledge/linkedin-profile.js';
 import { openReceptionistFile } from '../../store/receptionist-store.js';
 import { openSystemStore } from '../../store/system-store.js';
 import { RefusedOperationError } from '../registry.js';
