@@ -52,6 +52,14 @@ export async function copyInstallToStorage(
   storage: StorageAdapter,
   opts?: { now?: Date; adapterRegistry?: Registry },
 ): Promise<StorageCopyResult> {
+  if (storage.instanceId !== undefined) {
+    const registry = await openSystemStore(home);
+    try {
+      if (storage.instanceId !== registry.instanceId) throw new Error('Storage folder belongs to another install.');
+    } finally {
+      await registry.close();
+    }
+  }
   const now = opts?.now ?? new Date();
   const stamp = formatStamp(now);
   const scratch = mkdtempSync(join(tmpdir(), 'cardea-storage-copy-'));
