@@ -209,6 +209,12 @@ cardea inbound list studio [--lane open|waiting|sent|quarantined]
 
 The API and MCP operation is `inbound.list`. It returns the thread id, sender, subject, preview and draft only as marked untrusted data. Proposed times and the pre-call cheatsheet are not on the cards yet; they come with booking on mail and the context-first asks.
 
+### On a live mail connection
+
+The Gmail listener runs triage on each inbound message before the receptionist drafts anything (PANT-2985). See [channels.md](channels.md#inbound-triage-on-gmail) for what each route does there. The host enforces the booking rule in code: a session gets a booking only when its message was routed `escalate_or_book`. A seller under `rolodex_or_deflect` is offered no booking, and its draft is held for you like any other. The seller limits of `sellers.*` reach Gmail drafts with PANT-2800, which applies them on every channel.
+
+`domain_lookup` stays a fixed adapter, not a capability in the setup wizard. RDAP is public, needs no account, key or setting, and only the domain name leaves the machine, so there is nothing to choose or enter. A different lookup can be added behind the same `DomainLookup` contract later without changing triage.
+
 ## What the receptionist remembers
 
 After a call, the receptionist stores a short record of it (call id, when it ended, the outcome and the summary) in the operator's memory, keyed by the caller's contact, as private data with provenance `summary`. It keeps the latest one as `last_call`. When the same contact calls again, that record reaches the model as memory data, marked as such, never as rules. A caller never sees another contact's memory.

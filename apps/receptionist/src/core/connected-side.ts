@@ -13,6 +13,7 @@ import type { AdapterDescriptor, Registry, Scope } from '@cardea/conversation';
 import { TEXT_CONVERSATION_LIMITS } from '../channels/text/limits.js';
 import type { AgentPeers } from '../contracts/agent-peers.js';
 import type { ConversationHost } from '../contracts/channel.js';
+import type { DomainLookup } from '../contracts/domain-lookup.js';
 import type { HomePath } from '../home/resolve.js';
 import { createRouteBindings } from '../public/binding.js';
 import { type ChannelEntry, connectionKey } from '../settings/schema.js';
@@ -28,6 +29,7 @@ import {
   type ConnectedSettings,
   createConnectedChannels,
 } from './connected-channels.js';
+import { inboundTriage } from './inbound-triage.js';
 import type { LiveSide } from './live-side.js';
 import { openReceptionistRuntime, type StoredSettingsAccess } from './receptionist-runtime.js';
 
@@ -48,6 +50,8 @@ export interface ConnectedSideDeps {
   publicAddress?(): Promise<string | undefined>;
   /** Test seam: the host a channel's sessions begin on, in place of the receptionist's own. */
   host?(slug: Slug, entry: ChannelEntry): Promise<{ host: ConversationHost; close(): Promise<void> }>;
+  /** Test seam: the domain lookup inbound triage asks, in place of RDAP. */
+  domains?(): DomainLookup;
 }
 
 export interface ConnectedSide {
@@ -153,6 +157,12 @@ export function createConnectedSide(deps: ConnectedSideDeps): ConnectedSide {
           ...(deps.peers === undefined ? {} : { peers: deps.peers(slug) }),
           ...(deps.publicAddress === undefined ? {} : { publicAddress: deps.publicAddress }),
           bindRoute: (adapterId) => bindRoute(slug, adapterId),
+          triage: inboundTriage({
+            home: deps.home,
+            slug,
+            runtime: deps.runtime,
+            ...(deps.domains === undefined ? {} : { domains: deps.domains() }),
+          }),
           host: (entry) => (deps.host ?? ownHost)(slug, entry),
           warn: (error, message) => deps.warn(slug, error, message),
         });
