@@ -80,9 +80,9 @@ describe('checkResticRepository', () => {
     ['s3:https://s3.us-west-004.backblazeb2.com/cardea-backups', 's3'],
     ['s3:https://s3.us-west-004.backblazeb2.com/cardea-backups/front-desk', 's3'],
     ['s3:s3.amazonaws.com/bucket', 's3'],
-    ['sftp:u123@u123.your-storagebox.de:cardea', 'sftp'],
-    ['sftp://u123@u123.your-storagebox.de:23//home/cardea', 'sftp'],
-    ['/srv/drill/repo', 'local'],
+    ['sftp:u123@storagebox.example.com:cardea', 'sftp'],
+    ['sftp://u123@storagebox.example.com:23//home/cardea', 'sftp'],
+    ['/var/cardea-drill/repo', 'local'],
   ])('accepts %s as %s', (value, kind) => {
     expect(checkResticRepository(value)).toEqual({ ok: true, kind });
   });
@@ -120,7 +120,7 @@ describe('createResticStorage', () => {
       repository: 's3:https://s3.example.com/bucket',
       credentials: { password: PASSWORD, accessKeyId: KEY_ID, secretAccessKey: KEY },
       run: restic.run,
-      env: { PATH: '/usr/bin', HOME: '/home/op', SOME_OTHER: 'not passed' },
+      env: { PATH: '/usr/bin', HOME: '/var/empty', SOME_OTHER: 'not passed' },
     });
     await storage.put('backups/stamp/front-desk/receptionist.db', new Uint8Array([1, 2, 3]));
     expect(existsSync(join(dir, 'staging', 'backups', 'stamp', 'front-desk', 'receptionist.db'))).toBe(true);
@@ -151,7 +151,7 @@ describe('createResticStorage', () => {
         AWS_ACCESS_KEY_ID: KEY_ID,
         AWS_SECRET_ACCESS_KEY: KEY,
         PATH: '/usr/bin',
-        HOME: '/home/op',
+        HOME: '/var/empty',
       });
     }
     // The snapshot holds the files now; the next cycle stages afresh.
@@ -177,7 +177,7 @@ describe('createResticStorage', () => {
     const storage = createResticStorage({
       dir: tempDir('cardea-restic-'),
       instanceId: 'inst-1',
-      repository: '/srv/repo',
+      repository: '/var/cardea-repo',
       credentials: { password: PASSWORD },
       run: restic.run,
     });
@@ -211,7 +211,7 @@ describe('createResticStorage', () => {
     const storage = createResticStorage({
       dir: tempDir('cardea-restic-'),
       instanceId: 'inst-1',
-      repository: '/srv/repo',
+      repository: '/var/cardea-repo',
       credentials: { password: PASSWORD },
       run: restic.run,
     });
@@ -228,7 +228,7 @@ describe('createResticStorage', () => {
     const empty = createResticStorage({
       dir: tempDir('cardea-restic-'),
       instanceId: 'inst-1',
-      repository: '/srv/repo',
+      repository: '/var/cardea-repo',
       credentials: { password: PASSWORD },
       run: fakeRestic(() => ({ code: 10, stderr: 'Fatal: repository does not exist' })).run,
     });
@@ -267,7 +267,7 @@ describe('the nightly copy', () => {
     const storage = createResticStorage({
       dir,
       instanceId: sys.instanceId,
-      repository: '/srv/repo',
+      repository: '/var/cardea-repo',
       credentials: { password: PASSWORD },
       run: restic.run,
     });
@@ -313,7 +313,7 @@ describe('storage.connect', () => {
       { actor: 'operator', via: 'mcp', confirmedVia: 'prompt' },
       { actor: 'operator', via: 'cli' },
     ] as ChangeBy[]) {
-      const result = await services.connect(home, { repository: '/srv/repo', secrets: typed({ PASSWORD }) }, by);
+      const result = await services.connect(home, { repository: '/var/cardea-repo', secrets: typed({ PASSWORD }) }, by);
       expect(result.ok).toBe(false);
     }
     expect(restic.calls).toEqual([]);
@@ -332,7 +332,7 @@ describe('storage.connect', () => {
     const wrong = await createStorageServices({
       env: {},
       runner: fakeRestic(() => ({ code: 12, stderr: 'Fatal: wrong password or no key found' })).run,
-    }).connect(home, { repository: '/srv/repo', secrets: typed({ PASSWORD }) }, prompt);
+    }).connect(home, { repository: '/var/cardea-repo', secrets: typed({ PASSWORD }) }, prompt);
     expect(wrong).toMatchObject({ ok: false, reason: expect.stringContaining('wrong password') });
     expect(await storageAdapterOf(home)).toBe('storage.local');
     expect(readFileSync(join(home, 'secrets.env'), { flag: 'a+' }).toString()).not.toContain(PASSWORD);

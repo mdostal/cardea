@@ -9,8 +9,9 @@ import {
 } from '../../operations/ops/storage.js';
 
 export function registerCommands(program: Command): void {
+  const group = storageBackupsOperation.name.split('.')[0] as string;
   const storage = program
-    .command('storage')
+    .command(group)
     .description('The install storage adapter: encrypted off-site backups and the backups it holds.');
   registerOperationCommand(storage, storageBackupsOperation, { name: 'backups' });
   registerOperationCommand(storage, storageBackupOperation, { name: 'backup' });

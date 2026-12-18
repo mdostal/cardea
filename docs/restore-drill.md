@@ -9,7 +9,7 @@ This page covers connecting the backups, checking them, and the restore drill th
 - restic on the machine that runs Cardea (`restic` on `PATH`, or `CARDEA_RESTIC_BIN` set to its absolute path). `cardea doctor` says when it is missing.
 - One of these:
   - A bucket and an application key that can read and write it. For Backblaze B2, create a private bucket and an application key limited to that bucket. The repository is `s3:https://<the bucket's S3 endpoint>/<bucket>/cardea`, for example `s3:https://s3.us-west-004.backblazeb2.com/example-cardea-backups/cardea`.
-  - An SFTP account reached with an SSH key (never a password). The repository is `sftp:<user>@<host>:<path>`, for example `sftp:u123@u123.your-storagebox.de:cardea`. For a Storage Box on port 23, use `sftp://u123@u123.your-storagebox.de:23//home/cardea`. The SSH key and the host's entry in `known_hosts` must be in place for the user that runs Cardea.
+  - An SFTP account reached with an SSH key (never a password). The repository is `sftp:<user>@<host>:<path>`, for example `sftp:u123@storagebox.example.com:cardea`. For a Hetzner Storage Box (SSH on port 23; its host name is in the Hetzner console), use the form `sftp://u123@storagebox.example.com:23//home/cardea`. The SSH key and the host's entry in `known_hosts` must be in place for the user that runs Cardea.
 - A repository password. Keep a copy somewhere safe, away from this machine: without it no backup can be restored.
 
 ## Connect
