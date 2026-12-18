@@ -31,8 +31,7 @@ beforeAll(async () => {
     args: ['--disable-gpu'],
     executablePath: process.env.CARDEA_UI_E2E_CHROMIUM || undefined,
   });
-  // The contrast matrix reloads every route in one burst, including the shell's API reads.
-  phone = await livePhone({ env: { CARDEA_API_RATE_LIMIT: '1000' } });
+  phone = await livePhone();
 });
 afterAll(async () => {
   await browser?.close();
@@ -358,8 +357,8 @@ it('checks axe color-contrast across operator routes', { timeout: 300_000 }, asy
   expect(card.status).toBe(200);
   paths.add(`/ui/contacts/${encodeURIComponent(card.body.data.contact_id)}`);
 
+  await page.evaluate(axe.source);
   async function audit(path: string) {
-    await page.evaluate(axe.source);
     for (const viewport of [DESKTOP, PHONE]) {
       await page.setViewportSize(viewport);
       for (const colorScheme of ['light', 'dark'] as const) {
@@ -383,9 +382,12 @@ it('checks axe color-contrast across operator routes', { timeout: 300_000 }, asy
 
   for (const path of paths) {
     expect(path).toMatch(/^\/ui\//);
-    await page.goto(origin + path);
-    await page.getByRole('combobox', { name: 'Receptionist', exact: true }).selectOption(SLUG);
-    await page.locator('main h1').waitFor();
+    // Navigate within the paired shell as Wouter does. Reloading the whole app for
+    // each subpage repeats the shell reads and can exhaust the token's rate limit.
+    const heading = page.locator('main h1');
+    const previous = await heading.innerText();
+    await page.evaluate((target) => history.pushState(null, '', target), path);
+    await expect.poll(() => heading.innerText(), { timeout: 15000, message: path }).not.toBe(previous);
     expect(new URL(page.url()).pathname).toBe(path);
     if (path === '/ui/settings') {
       await page.locator('[data-capability]').first().waitFor();
