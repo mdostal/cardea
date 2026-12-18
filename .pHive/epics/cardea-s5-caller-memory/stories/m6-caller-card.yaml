@@ -1,7 +1,11 @@
 id: m6-caller-card
 epic: cardea-s5-caller-memory
 title: One card per caller, rewritten after every conversation
-status: pending
+status: done
+ticket: PANT-2578
+proof:
+- apps/receptionist/test/calls/card.test.ts
+- apps/receptionist/test/calls/card-safety.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

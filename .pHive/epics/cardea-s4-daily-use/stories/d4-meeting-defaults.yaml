@@ -1,7 +1,12 @@
 id: d4-meeting-defaults
 epic: cardea-s4-daily-use
 title: 'Meetings: join from anyone, say what the operator wrote, AI clients may send it in'
-status: pending
+status: done
+ticket: PANT-2572
+proof:
+- apps/receptionist/test/meetings/defaults.test.ts
+- apps/receptionist/test/meetings/opening-line.test.ts
+- apps/receptionist/test/control/meetings-mcp.test.ts
 complexity: medium
 methodology: bdd
 depends_on: []

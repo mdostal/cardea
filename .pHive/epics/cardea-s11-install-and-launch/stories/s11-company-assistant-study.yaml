@@ -1,7 +1,7 @@
 id: s11-company-assistant-study
 epic: cardea-s11-install-and-launch
 title: "Design study: the company assistant that keeps the company profile"
-status: pending
+status: done
 complexity: medium
 methodology: bdd
 depends_on: []

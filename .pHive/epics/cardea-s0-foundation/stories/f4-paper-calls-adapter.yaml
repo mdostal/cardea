@@ -1,7 +1,8 @@
 id: f4-paper-calls-adapter
 epic: cardea-s0-foundation
 title: Paper phone-channel adapter in docs/adapters.md with its gap list
-status: pending
+status: done
+ticket: PANT-2221
 complexity: small
 methodology: bdd
 depends_on:

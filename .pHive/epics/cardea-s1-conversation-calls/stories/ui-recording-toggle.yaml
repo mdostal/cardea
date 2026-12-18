@@ -2,7 +2,15 @@ id: ui-recording-toggle
 epic: cardea-s1-conversation-calls
 title: 'Recording on a live call from the operator side: stop and start as confirmed operations with the announcement,
   `recording.state` events and the panel toggle'
-status: pending
+status: done
+ticket: PANT-2313
+proof:
+- apps/receptionist/test/recording/operator-start.test.ts
+- apps/receptionist/test/recording/caller-cannot-start.test.ts
+- apps/receptionist/test/recording/state-events.test.ts
+- apps/operator-ui/test/live/recording-toggle.test.tsx
+- apps/receptionist/test/operations/recording-ops.test.ts
+- apps/receptionist/test/control/parity.test.ts
 complexity: small
 methodology: bdd
 depends_on:
