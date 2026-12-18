@@ -286,6 +286,10 @@ export const EVENT_SCHEMAS = {
     }),
     untrusted: untrusted({}),
   },
+  'inbound.handoff_mismatch': {
+    data: z.strictObject({ field: z.enum(['owner', 'stage', 'dates', 'links']) }),
+    untrusted: untrusted({}),
+  },
   'thread.owner_changed': {
     // Who answers this session's thread now (PANT-2937, plan G24): ids and enums only.
     data: z.strictObject({

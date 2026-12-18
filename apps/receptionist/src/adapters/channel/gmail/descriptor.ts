@@ -56,6 +56,16 @@ export async function createGmail(
     stayOut: ctx.stayOut,
     resume: (id) => runner.resumeHeldReply?.(id),
     settled: () => runner.settled(),
+    mismatch(sessionId) {
+      if (events)
+        emitSafely(events.bus, {
+          type: 'inbound.handoff_mismatch',
+          scopeId: events.scopeId,
+          sessionId,
+          channel: { id: events.channelId, kind: 'message' },
+          data: { field: 'owner' },
+        });
+    },
     announce(sessionId, change) {
       if (events === undefined) return;
       emitSafely(events.bus, {

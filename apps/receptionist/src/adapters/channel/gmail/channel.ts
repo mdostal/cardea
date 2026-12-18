@@ -60,6 +60,7 @@ export interface MailboxContext {
   /** Publishes a change of who answers a thread on the session of the message that showed it. */
   announce?(sessionId: string, change: OwnerChange): void;
   /** Told when a gap was noted. */
+  mismatch?(sessionId: string): void;
   gap?(note: GapNote): void;
   /**
    * Inbound triage (PANT-2985): routes each message before it is handed over, observe-only included, and
@@ -90,6 +91,7 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
   const beginnings = new Map<string, SessionBeginning>();
   /** The triage decision of each message being handed over, until it is recorded. */
   const vetting = new Map<string, { vetted: VettedMail; routed: boolean; recorded: boolean }>();
+  const mismatches = new Set<string>();
   const announcing = new Set<Promise<void>>();
   const save = () => storage.set(prefix + 'waiting', JSON.stringify(waiting));
   const draftedKey = (parent: string) => prefix + 'drafted/' + digest(parent);
@@ -116,12 +118,22 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
       const parent = m.labelIds.includes('SENT') ? header(m.payload, 'in-reply-to') : '';
       if (parent && (await storage.get(draftedKey(parent)))) ours.add(parent);
     }
-    return inspect(messages, address, s, (parent) => ours.has(parent));
+    const seen = inspect(messages, address, s, (parent) => ours.has(parent));
+    if (!seen) return;
+    const handed = seen.operatorSent ? await threads.dispatchedAt?.(thread) : undefined;
+    const mismatch =
+      handed !== undefined &&
+      messages.some(
+        (m) =>
+          m.labelIds.includes('SENT') && Number(m.internalDate) > handed && !ours.has(header(m.payload, 'in-reply-to')),
+      );
+    return { ...seen, mismatch };
   }
   type Look = NonNullable<Awaited<ReturnType<typeof look>>>;
 
   /** Why a thread may only be observed, or undefined when Cardea may draft in it. */
   async function observeWhy(thread: string, seen: Look): Promise<ObserveReasonNote | undefined> {
+    if (seen.mismatch) return 'other_tool';
     if (seen.observe) return seen.observe;
     let owner = await threads.get(thread);
     // The operator wrote in it and Cardea had not been handed it: theirs from now on.
@@ -308,6 +320,7 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
       const seenKey = prefix + 'seen/' + mail.ref;
       if (await storage.get(seenKey)) continue;
       let why = await observeWhy(thread, seen);
+      if (seen.mismatch) mismatches.add(mail.ref);
       if (why === undefined && (await ctx.stayOut(mail.sender, thread))) continue;
       // Before anything could be drafted, in every mode (G23): a thread the operator or another tool
       // answers is read for its owner only, and Spam for scam records only (G14).
@@ -339,6 +352,7 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
         // Taken into no session (none could be opened): a quarantine is still stored.
         await record(mail.ref, undefined);
       } finally {
+        mismatches.delete(mail.ref);
         observing.delete(mail.ref);
         beginnings.delete(mail.ref);
         vetting.delete(mail.ref);
@@ -351,6 +365,7 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
 
   /** The runner took a message into a session: publish a pending change of its thread's owner there. */
   function taken(event: Extract<InboundEvent, { type: 'message' }>, sessionId: string) {
+    if (mismatches.delete(event.messageRef)) ctx.mismatch?.(sessionId);
     const routed = record(event.messageRef, sessionId);
     const work = threads.announce(event.thread.id).then(
       (change) => {
