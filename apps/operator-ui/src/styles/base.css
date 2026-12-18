@@ -1506,3 +1506,15 @@ textarea.field {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Try it now (PANT-3007): the short conversation after the browser wizard set up a receptionist. */
+.try-it {
+  margin-top: var(--space-4);
+}
+
+.try-lines {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}

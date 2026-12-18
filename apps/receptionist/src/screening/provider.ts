@@ -44,7 +44,7 @@ function provide(
     deskAbilities({
       config,
       answering: answering?.whenUnknown !== undefined || answering?.accounts === true,
-      booking: answering?.booking === true && place !== 'meeting',
+      booking: answering?.booking === true,
     }),
   );
   // Fillers (`persona.fillers`, PANT-3003): already off on a typed channel when the config was loaded.
@@ -70,7 +70,7 @@ function answeringVersion(answering: AnsweringRules, place: ScreeningPlace = 'ca
   const base = answering.whenUnknown !== undefined ? ANSWERING_RULES_VERSION : RULES_VERSION;
   const accounts = answering.accounts === true ? ACCOUNT_RULES_SUFFIX : '';
   const mention = answering.mentionFirst === true && place === 'call' ? MENTION_FIRST_RULES_SUFFIX : '';
-  const booking = answering.booking === true && place === 'call' ? BOOKING_RULES_SUFFIX : '';
+  const booking = answering.booking === true ? BOOKING_RULES_SUFFIX : '';
   const sellers = answering.sellers === true && place === 'call' ? SELLERS_RULES_SUFFIX : '';
   return `${base}${accounts}${mention}${booking}${sellers}`;
 }

@@ -118,6 +118,8 @@ cardea settings set <slug> persona.purpose "I help our customers and work out wh
 | --- | --- |
 | You may begin a reply now and then with a short spoken filler such as "uhh" or "hmm", the way a person thinking out loud does: at most once in a reply, never in two replies in a row, and never in a closing line. | Sounds like a person, without every reply starting the same way |
 
+The setup wizard asks how it should sound (PANT-3007) and sets these from one answer: **casual** (the default: `persona.fillers` on, `chattiness` normal), **polished** (fillers off) or **brief** (fillers off, `chattiness: brief`), with optional offers in the same step. Skipping it keeps the defaults. Anything other than the default is a persona change: confirmed at the terminal, a pending approval over the API and MCP. `cardea try <slug>` (operations `try.start`, `try.say`, `try.end`) then tries it out with no memory: the stored rules and offers, no caller memory read or written, nothing recorded or stored. "fewer fillers", "more casual", "shorter answers" and the like change the try only, and keeping one is `settings.set` on the protected key. A try never changes a fixed rule or an approval-required setting: such a line is refused before the model sees it.
+
 The receptionist still says it is an automated assistant when sincerely asked: the persona text sits in the operator block, below the fixed rules, and changes none of them.
 
 ### In a meeting

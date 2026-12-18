@@ -291,6 +291,7 @@ export async function moveReceptionist(home: HomePath, input: MoveInput, deps: M
     const backup = await backupReceptionist(home, {
       slug: input.slug,
       to: join(scratch, 'backup'),
+      receptionistOnly: true,
       via: 'cli',
       ...(deps.adapters ? { adapterRegistry: deps.adapters } : {}),
     });
