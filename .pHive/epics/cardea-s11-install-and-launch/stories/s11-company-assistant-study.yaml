@@ -8,6 +8,9 @@ depends_on: []
 wave: S11-W1
 action_id: S11-05
 ticket: PANT-2701
+proof:
+- test/scripts/docs-check.test.ts
+- test/scripts/scan.test.ts
 description: |
   WHAT. A design study, with no product code, for the internal company assistant (D73): what the company profile holds (legal entities, registered agents and their renewal dates, payment and bank accounts as references, phone numbers and where each is published, documents, tracking numbers, domains), how each item is captured (through the secrets store's capture flow, mail, documents, the wizard), where values live (the secrets store) and where references live (the install's knowledge levels), who may ask what, how it keeps phone numbers current (D74), and what it must never do.
   WHY. The operator wants one assistant that knows every company account and keeps it current, and asked to work out how before building.

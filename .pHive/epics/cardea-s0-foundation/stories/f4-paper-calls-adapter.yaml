@@ -3,6 +3,8 @@ epic: cardea-s0-foundation
 title: Paper phone-channel adapter in docs/adapters.md with its gap list
 status: done
 ticket: PANT-2221
+proof:
+- test/scripts/docs-check-adapters.test.ts
 complexity: small
 methodology: bdd
 depends_on:

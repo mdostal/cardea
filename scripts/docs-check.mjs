@@ -72,6 +72,20 @@ export const CASES = [
     required: ['bypassable'],
   },
   {
+    // S11.17 (s11-company-assistant-study): the study states what the acceptance asks for.
+    name: 'company-assistant study has its required sections',
+    file: 'docs/research/company-assistant.md',
+    required: [
+      '## What the profile holds',
+      '## Where each piece lives',
+      '## How it is filled',
+      '## Who may ask what',
+      '## What it must never do',
+      '## Threats and controls',
+      '## Stories for a later epic',
+    ],
+  },
+  {
     // B4.23 (f4-paper-calls-adapter): the paper adapter and its gap list.
     name: 'adapters.md has the paper phone-channel adapter and its gap list',
     file: 'docs/adapters.md',
