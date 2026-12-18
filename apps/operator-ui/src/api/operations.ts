@@ -462,6 +462,45 @@ export interface HeldReplyConversationLine {
   text?: string;
 }
 
+/** The four routes of inbound triage (PANT-2942); the router in code picks one. */
+export type TriageRoute = 'quarantine_scam' | 'rolodex_or_deflect' | 'request_context_first' | 'escalate_or_book';
+/** Where a thread sits on the Inbox page (PANT-2943). */
+export type InboxLane = 'open' | 'waiting' | 'sent' | 'quarantined';
+export type ThreadOwner = 'cardea' | 'other_tool' | 'operator';
+
+/**
+ * One inbound thread as `inbound.list` returns it. Thread id, sender, subject, preview and the draft
+ * are marked: the API returns them only in `untrusted` (`threads[<i>].sender`, ...).
+ */
+export interface InboxThreadRow {
+  connection: string;
+  account: string | null;
+  session_id: string | null;
+  lane: InboxLane;
+  route: TriageRoute;
+  held: boolean;
+  verified: boolean;
+  seller: boolean;
+  known_contact: boolean;
+  /** Fixed words from code: the signal's name, which check found it, and why. */
+  signals: { signal: string; by: 'rules' | 'classifier'; note: string }[];
+  notes: string[];
+  received_at: string;
+  triaged_at: string;
+  messages: number;
+  owner: ThreadOwner;
+  owner_set_by: 'detected' | 'operator' | 'dispatch' | null;
+  quarantine: { id: string; state: 'quarantined' | 'released' } | null;
+  reply: {
+    id: string;
+    state: HeldReplyState;
+    /** `cardea`: `replies.approve` sends it. `in_gmail`: the operator sends the draft from Gmail. */
+    sent_from: 'cardea' | 'in_gmail';
+    created_at: string;
+    sent_at: string | null;
+  } | null;
+}
+
 export type CallReviewRating = 'good' | 'needs_work';
 export type CallReviewTag = 'pitch' | 'booking' | 'memory' | 'tone';
 
@@ -705,6 +744,22 @@ export interface Operations {
   'contacts.card.set': { input: ContactCardSetInput; output: ContactCardSetOutput };
   'contacts.card.remove': { input: ContactCardRemoveInput; output: ContactCardRemoveOutput };
   'contacts.levels.list': { input: { slug: string; level?: string }; output: ContactLevelsListOutput };
+  'inbound.list': { input: { slug: string; lane?: InboxLane; limit?: number }; output: { threads: InboxThreadRow[] } };
+  'quarantine.add': {
+    input: { slug: string; thread: string; connection?: string };
+    output: { id: string; state: 'quarantined'; created: boolean };
+  };
+  'quarantine.release': { input: { slug: string; id: string }; output: { id: string; state: 'released' } };
+  'threads.owner.set': {
+    input: { slug: string; thread: string; owner: ThreadOwner; connection?: string };
+    output: {
+      receptionist: string;
+      connection: string;
+      owner: ThreadOwner;
+      from: ThreadOwner | 'none';
+      changed: boolean;
+    };
+  };
 }
 
 /**

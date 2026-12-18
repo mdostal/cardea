@@ -12,6 +12,7 @@ import { setThreadOwner } from '../../../../src/threads/owners.js';
 import {
   createTriage,
   HELD_LOOKUP_NOTE,
+  listInbox,
   listQuarantine,
   mailTriage,
   releaseQuarantined,
@@ -231,6 +232,8 @@ describe('PANT-2985 inbound triage on a Gmail connection', () => {
     expect(r.fake.writes).toEqual(['drafts']);
     expect(await r.replies()).toMatchObject([{ state: 'held', threadId: 'thread1' }]);
     expect(r.ofType('channel.note')).toEqual([]);
+    // The Gmail thread reaches the Inbox page (PANT-2943) with its route.
+    expect(await listInbox(r.store)).toMatchObject([{ threadId: 'thread1', route: 'escalate_or_book' }]);
 
     // The From with its DMARC result reached host.begin, and with it the calendar policy's tier.
     const begun = r.begun[0];
@@ -330,6 +333,8 @@ describe('PANT-2985 inbound triage on a Gmail connection', () => {
     expect(r.ofType('channel.note').map((e) => e.data)).toEqual([{ note: 'observed', why: 'spam' }]);
     expect(r.ofType('triage.routed')).toEqual([]);
     expect(r.fake.writes).toEqual([]);
+    // Spam that is not a scam is not kept for the Inbox either.
+    expect(await listInbox(r.store)).toEqual([]);
 
     const s = await mailRig(only(partner('m1', ['SPAM'])), {}, undefined, { triage: t.make });
     onTestFinished(() => s.close());

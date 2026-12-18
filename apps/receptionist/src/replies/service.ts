@@ -143,6 +143,20 @@ async function runExpiry(
 /** Every Gmail connection, the default account's and another's (`channel.gmail:<account>`). */
 const isGmail = (channelId: string) => /^channel\.gmail(:|$)/.test(channelId);
 
+/** Why approving or editing a Gmail draft in Cardea is refused. */
+export const GMAIL_DRAFT_REASON = 'Manage this draft in Gmail.';
+
+/**
+ * Where a held reply of a channel is approved, edited and sent: `cardea` (the replies operations send
+ * it) or `in_gmail` (every Gmail connection, the default account's and another's,
+ * `channel.gmail:<account>`: the operator sends the draft from Gmail). The Inbox page (PANT-2943) reads
+ * the same answer, so it offers Approve exactly where `replies.approve` would send. This is the answer
+ * from the channel alone; `replySentFrom` also reads the connection's autonomy mode (PANT-2940).
+ */
+export function heldReplySentFrom(channelId: string): 'cardea' | 'in_gmail' {
+  return isGmail(channelId) ? 'in_gmail' : 'cardea';
+}
+
 /**
  * Whether Cardea may send this held Gmail draft on approval (PANT-2940, D88): only while its
  * connection is in approve-before-send or auto-screen, and nothing holds it at observe-only.
@@ -156,7 +170,7 @@ async function mailSendCheck(
 ): Promise<Answer | undefined> {
   const reply = await getHeldReply(store, id);
   if (reply === undefined || !isGmail(reply.channelId)) return undefined;
-  if (read === undefined) return { ok: false, reason: 'Manage this draft in Gmail.' };
+  if (read === undefined) return { ok: false, reason: GMAIL_DRAFT_REASON };
   const { channels, responding } = await read(store);
   const entry = channels.find((c) => connectionKey(c) === reply.channelId);
   if (entry === undefined)
@@ -180,6 +194,25 @@ async function mailSendCheck(
   };
 }
 
+/**
+ * Where approving this held reply sends it, now (PANT-2940, PANT-2943): `cardea` when
+ * `replies.approve` would send it (any channel the replies operations send on, or a Gmail draft whose
+ * connection is in approve_before_send or auto_screen and not held at observe-only), else `in_gmail`.
+ */
+export async function replySentFrom(
+  store: Store,
+  slug: Slug,
+  replyId: string,
+  read: RepliesServiceDeps['mailConnections'],
+): Promise<'cardea' | 'in_gmail'> {
+  const check = await mailSendCheck(store, slug, replyId, read);
+  if (check === undefined) {
+    const reply = await getHeldReply(store, replyId);
+    return reply === undefined ? 'cardea' : heldReplySentFrom(reply.channelId);
+  }
+  return check.ok ? 'cardea' : 'in_gmail';
+}
+
 export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
   const nowDate = () => new Date(deps.clock?.now() ?? Date.now());
 
@@ -196,7 +229,7 @@ export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
     withStore(home, slug, async (store) => {
       // Gmail holds the draft: it is edited or dropped there, and sent only by an approval (PANT-2940).
       if (isGmail((await getHeldReply(store, id))?.channelId ?? ''))
-        return { ok: false as const, reason: 'Manage this draft in Gmail.' };
+        return { ok: false as const, reason: GMAIL_DRAFT_REASON };
       return change(store);
     });
 

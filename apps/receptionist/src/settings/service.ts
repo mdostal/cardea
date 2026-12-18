@@ -182,6 +182,15 @@ export async function readSettings(store: Store): Promise<StoredSettings> {
   return { document: parseSettingsDocument(raw), revision, stored: true };
 }
 
+/**
+ * The connections a receptionist has stored and whether it may respond at all (PANT-2940): what
+ * decides whether approving a held Gmail draft sends it.
+ */
+export async function storedMailConnections(store: Store) {
+  const { document } = await readSettings(store);
+  return { channels: document.channels ?? [], responding: respondingOf(document) };
+}
+
 /** Validates and stores `document` and bumps the revision. Call it inside a transaction. */
 async function writeSettings(tx: Store, document: SettingsDocument): Promise<number> {
   const valid = parseSettingsDocument(document);

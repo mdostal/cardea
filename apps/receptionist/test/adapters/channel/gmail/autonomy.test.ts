@@ -4,15 +4,23 @@
 // Gmail holds it, only after the leak guard passed it, and `reply.sent` records it; over MCP the approval
 // is refused with the terminal command. In draft-only Cardea never sends.
 import { describe, expect, it } from 'vitest';
+import type { Message } from '../../../../src/adapters/channel/gmail/mail.js';
 import type { Autonomy } from '../../../../src/channels/autonomy.js';
 import type { OutboundDraft } from '../../../../src/channels/kind.js';
 import { createApiPlugin } from '../../../../src/control/api/plugin.js';
 import { createTerminalApprovals } from '../../../../src/control/approvals/terminal.js';
 import { createMcpServer } from '../../../../src/control/mcp/server.js';
+import { normaliseContactKey } from '../../../../src/handover/store.js';
 import { createOperatorServer } from '../../../../src/http/operator.js';
 import { operations } from '../../../../src/operations/index.js';
+import { storedContactLevels } from '../../../../src/policy/index.js';
 import { createRepliesService } from '../../../../src/replies/service.js';
+import { readSettings, storedMailConnections } from '../../../../src/settings/service.js';
+import type { Store } from '../../../../src/store/sqlite.js';
+import { createTriage, mailTriage } from '../../../../src/triage/index.js';
 import { bearer, captureLogger, TOKEN } from '../../../http/support.js';
+import { settings as gmailSettings, incoming } from '../../../support/fake-gmail.js';
+import { ESTABLISHED, FREE_MAIL, fakeClassifier, fakeDomains, RECEIVED } from '../../../triage/fixtures.js';
 import { mailRig } from './rig.js';
 
 type Rig = Awaited<ReturnType<typeof mailRig>>;
@@ -276,6 +284,111 @@ describe('PANT-2940 Gmail autonomy modes', () => {
     });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ data: { reply: { id, state: 'sent', channel_id: 'channel.gmail' } } });
+    expect(r.fake.sent).toEqual(['d1']);
+    expect(r.ofType('reply.sent')).toHaveLength(1);
+  });
+
+  it('the Inbox offers Approve (sent_from cardea) exactly where approving sends: approve-before-send with responding on, not observe-only', async ({
+    onTestFinished,
+  }) => {
+    // A known client at an invented firm, DMARC passing, so triage puts the thread in the Inbox and drafts.
+    const CLIENT = 'quinn@lindenworks.example';
+    const client: Message = incoming('Could we find thirty minutes next week? Quinn', 'm1');
+    client.internalDate = String(Date.parse(RECEIVED));
+    client.payload.headers = [
+      {
+        name: 'Authentication-Results',
+        value:
+          'mx.google.com; dkim=pass header.i=@lindenworks.example; spf=pass smtp.mailfrom=lindenworks.example; dmarc=pass (p=REJECT) header.from=lindenworks.example',
+      },
+      { name: 'From', value: `Quinn Harper <${CLIENT}>` },
+      { name: 'Subject', value: 'Catch up next week?' },
+      { name: 'Message-ID', value: '<m1@example.com>' },
+      { name: 'Date', value: 'Mon, 14 Dec 2026 10:00:00 -0500' },
+    ];
+    const triage = createTriage({
+      domains: fakeDomains(ESTABLISHED),
+      llm: fakeClassifier({ subject_role: 'none', body_role: 'none', sender_kind: 'other' }),
+      freeMailDomains: [FREE_MAIL],
+    });
+    let mode: Autonomy = 'approve_before_send';
+    const r = await mailRig(
+      (f) => {
+        f.messages = [client];
+      },
+      {},
+      undefined,
+      {
+        autonomy: () => mode,
+        outbound: passing().outbound,
+        triage: (store: Store, connection: string) =>
+          mailTriage({ triage, store, connection, contacts: storedContactLevels(store) }),
+        before: async (rig) => {
+          await rig.store.run(
+            'INSERT INTO contact_levels (contact_key, person_name, level, reason, updated_at) VALUES (?, ?, ?, ?, ?)',
+            [normaliseContactKey({ email: CLIENT }), 'Quinn Harper', 'client', 'Retainer client', RECEIVED],
+          );
+        },
+      },
+    );
+    onTestFinished(() => r.close());
+    const [held] = await r.replies();
+    expect(held?.state).toBe('held');
+
+    /** Stores the receptionist's settings as the operator set them: the connection's mode, responding on. */
+    const store = async (autonomy: Autonomy) => {
+      const { document } = await readSettings(r.store);
+      const next = {
+        ...document,
+        level: 'responding',
+        response_rules: { ...document.response_rules, may_respond: true },
+        channels: [{ id: 'channel.gmail', settings: { ...gmailSettings }, audience: 'guests', autonomy }],
+      };
+      await r.store.run(
+        `insert into settings (singleton, document, updated_at) values (1, ?, ?)
+         on conflict (singleton) do update set document = excluded.document, updated_at = excluded.updated_at`,
+        [JSON.stringify(next), new Date().toISOString()],
+      );
+    };
+    const services = {
+      replies: createRepliesService({
+        async deliver() {
+          throw new Error('Unexpected delivery');
+        },
+        mailConnections: storedMailConnections,
+        sendHeld: (_slug, reply) => r.channel.sendHeld(reply.id),
+      }),
+    } as never;
+    const approvals = createTerminalApprovals({ home: r.home, ops: operations, services });
+    const app = createOperatorServer({
+      version: 'test',
+      host: '127.0.0.1',
+      port: 0,
+      logger: captureLogger().log,
+      api: { readToken: async () => TOKEN, listReceptionists: async () => [] },
+      control: createApiPlugin(operations, { home: r.home, services, approvals }),
+    });
+    onTestFinished(() => app.close());
+    await app.ready();
+    const call = (operation: string, payload: Record<string, unknown>) =>
+      app.inject({ method: 'POST', url: `/api/v1/operations/${operation}`, headers: bearer(TOKEN), payload });
+    const sentFrom = async () => {
+      const res = await call('inbound.list', { slug: r.slug });
+      expect(res.statusCode).toBe(200);
+      const threads = (res.json() as { data: { threads: { reply: { id: string; sent_from: string } | null }[] } }).data
+        .threads;
+      return threads.map((t) => t.reply && { id: t.reply.id, sent_from: t.reply.sent_from });
+    };
+
+    await store('observe_only');
+    mode = 'observe_only';
+    expect(await sentFrom()).toEqual([{ id: held?.id, sent_from: 'in_gmail' }]);
+
+    await store('approve_before_send');
+    mode = 'approve_before_send';
+    expect(await sentFrom()).toEqual([{ id: held?.id, sent_from: 'cardea' }]);
+    const approved = await call('replies.approve', { slug: r.slug, id: held?.id });
+    expect(approved.statusCode).toBe(200);
     expect(r.fake.sent).toEqual(['d1']);
     expect(r.ofType('reply.sent')).toHaveLength(1);
   });

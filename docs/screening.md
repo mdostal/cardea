@@ -186,6 +186,29 @@ cardea quarantine release studio <id>
 
 The API and MCP operations are `quarantine.list`, `quarantine.show` and `quarantine.release`. List and show return the sender, subject and excerpt only as marked untrusted data. Release is protected (D41): an API or MCP call only creates a pending approval, and a person must approve it at the terminal. A released thread is triaged again without the quarantine, and an unverified sender still cannot be escalated or booked.
 
+The operator can also quarantine a thread by hand. It needs a confirmation, not an approval, because it only narrows what Cardea does: nothing more is drafted, sent or booked for the thread, and its waiting draft is dropped. Releasing it again is still approved at the terminal.
+
+```sh
+cardea quarantine add studio <thread> [--connection channel.gmail:<account>]
+```
+
+### The Inbox
+
+Each triage is also kept as its thread's latest, in every autonomy mode: the connection, the route, the signals and notes, whether the sender is verified, the sender, the subject and the first 280 characters of the message. The Inbox page of the operator UI shows one card per thread, in three sections: **To handle** (new threads and drafts waiting for you), **Sent** and **Quarantine**. A card shows the account, who answers the thread, the route and each signal in words, the sender and the message as marked outside text, and the newest draft. It reads the list again when the event stream reports triage, an owner change or a channel note, so new mail shows up while the page is open. It works on a phone width.
+
+On a card you can:
+
+- **Approve and send** a waiting draft, after editing it if you like (`replies.approve`, `replies.edit`). The card moves to Sent. A Gmail draft is sent from Cardea only while its connection is in `approve_before_send` or `auto_screen` and nothing holds it at observe-only ([Autonomy modes](channels.md#autonomy-modes)); the draft goes as Gmail holds it, so edit it in Gmail. Otherwise the card says to send it from Gmail and Approve is greyed out.
+- **Take over** the thread, or **Hand back to Cardea** (`threads.owner.set`). This is protected: the card shows the `cardea approve <id>` command to run at a terminal, and nothing changes until then.
+- **Quarantine** the thread (`quarantine.add`, with its confirmation). The card moves to Quarantine.
+- **Release** a quarantined thread (`quarantine.release`). This is protected in the same way.
+
+```sh
+cardea inbound list studio [--lane open|waiting|sent|quarantined]
+```
+
+The API and MCP operation is `inbound.list`. It returns the thread id, sender, subject, preview and draft only as marked untrusted data. Proposed times and the pre-call cheatsheet are not on the cards yet; they come with booking on mail and the context-first asks.
+
 ### On a live mail connection
 
 The Gmail listener runs triage on each inbound message before the receptionist drafts anything (PANT-2985). See [channels.md](channels.md#inbound-triage-on-gmail) for what each route does there. The host enforces the booking rule in code: a session gets a booking only when its message was routed `escalate_or_book`. A seller under `rolodex_or_deflect` is offered no booking, and its draft is held for you like any other. The seller limits of `sellers.*` reach Gmail drafts with PANT-2800, which applies them on every channel.

@@ -1,7 +1,10 @@
-// `cardea quarantine ...`: thin wrappers over the quarantine operations (PANT-2942, S13.7, D27).
+// `cardea quarantine ...` and `cardea inbound list`: thin wrappers over the quarantine operations
+// (PANT-2942, S13.7) and the Inbox operation (PANT-2943, S13.12), D27.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
+import { inboundListOperation } from '../../operations/ops/inbound.js';
 import {
+  quarantineAddOperation,
   quarantineListOperation,
   quarantineReleaseOperation,
   quarantineShowOperation,
@@ -13,7 +16,7 @@ const id = { name: 'id', field: 'id', description: 'the quarantine id, from card
 export function registerCommands(program: Command): void {
   const quarantine = program
     .command('quarantine')
-    .description('List, show and release messages triage quarantined for scam signals.');
+    .description('List, show, add and release messages quarantined for scam signals.');
   registerOperationCommand(quarantine, quarantineListOperation, {
     name: 'list',
     arguments: [slug],
@@ -21,4 +24,28 @@ export function registerCommands(program: Command): void {
   });
   registerOperationCommand(quarantine, quarantineShowOperation, { name: 'show', arguments: [slug, id] });
   registerOperationCommand(quarantine, quarantineReleaseOperation, { name: 'release', arguments: [slug, id] });
+  registerOperationCommand(quarantine, quarantineAddOperation, {
+    name: 'add',
+    arguments: [slug, { name: 'thread', field: 'thread', description: 'the thread id, from cardea inbound list' }],
+    options: [
+      {
+        flags: '--connection <connection>',
+        field: 'connection',
+        description: 'the connection: channel.gmail (default), or channel.gmail:<account>',
+      },
+    ],
+  });
+
+  const inbound = program.command('inbound').description('The inbound threads a receptionist triaged (the Inbox).');
+  registerOperationCommand(inbound, inboundListOperation, {
+    name: 'list',
+    arguments: [slug],
+    options: [
+      {
+        flags: '--lane <lane>',
+        field: 'lane',
+        description: 'only threads in this lane: open, waiting, sent or quarantined',
+      },
+    ],
+  });
 }

@@ -72,10 +72,10 @@ import {
   createSettingsServices,
   readSettings,
   receptionistSettings,
+  storedMailConnections,
 } from '../settings/service.js';
 import { readReceptionistFile } from '../store/receptionist-store.js';
 import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
-import type { Store } from '../store/sqlite.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
 import { readTunnelStatus } from '../tunnel/status.js';
 import { createWhereServices } from '../where/services.js';
@@ -217,12 +217,6 @@ async function linkedinPolicy(store: import('../store/sqlite.js').Store) {
 /** How long a command waits for the running service to send an approved mail (PANT-2940). */
 const SEND_ANSWER_MS = 60_000;
 
-/** The stored connections and whether the receptionist may respond: what decides a Gmail send (PANT-2940). */
-async function mailConnections(store: Store) {
-  const { document } = await readSettings(store);
-  return { channels: document.channels ?? [], responding: respondingOf(document) };
-}
-
 /**
  * Every core function the operations layer calls, for the CLI and the running service alike; `env` is
  * what `doctor` checks the listener settings against. `startService` passes its own adapter mechanism.
@@ -335,7 +329,7 @@ export function instanceServices(
       deliver: async () => {
         throw new Error('The receptionist service must be running to send an approved reply.');
       },
-      mailConnections,
+      mailConnections: storedMailConnections,
       // A Gmail draft is sent by the running service, which has the connection (PANT-2940).
       async forward(home, slug, id) {
         const answer = await askService(home, 'replies.approve', { slug, id }, SEND_ANSWER_MS);
@@ -558,7 +552,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
               }
               await instance.deliver({ id: reply.threadId }, text, reply.inReplyTo ?? undefined);
             },
-            mailConnections,
+            mailConnections: storedMailConnections,
             sendHeld: async (slug, reply) => {
               const instance = connected.get(slug)?.instance(reply.channelId);
               if (instance?.sendHeld === undefined) {
