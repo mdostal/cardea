@@ -90,8 +90,10 @@ Every inbound thread becomes a text session on its connection, and its messages 
 
 - the connection serves the operator only (`observe_only`): a new connection starts like this, so you can watch what it would handle before you widen it to guests;
 - the thread belongs to you (`operator`) or to another tool (`other_tool`);
-- the message is in Spam (`spam`), kept for scam records later and never answered;
-- somebody is drafting in the thread (`drafting`).
+- the message is in Spam (`spam`), read for scam records only and never answered;
+- somebody is drafting in the thread (`drafting`);
+- inbound triage quarantined it, or another message of its thread (`quarantined`);
+- inbound triage held it for you because the sender could not be checked (`held`).
 
 Cardea keeps who answers each thread per connection: `cardea`, `other_tool` or `operator`. A thread with no owner is Cardea's. When Cardea first sees a thread where you sent mail that Cardea did not draft, it marks the thread `operator`; a reply you send from Cardea's own draft keeps the thread Cardea's. Each change is published once, as `thread.owner_changed`, on the session of the thread's next message.
 
@@ -102,6 +104,17 @@ cardea threads owner set studio <thread-id> other_tool --connection channel.gmai
 ```
 
 `threads.owner.show` reads; `threads.owner.set` needs a person to approve it at the terminal (over the API and MCP it creates a pending approval). The thread id is returned as untrusted data.
+
+### Inbound triage on Gmail
+
+Every inbound message goes through the triage router ([screening.md](screening.md#inbound-triage-vetting-signals-routes-and-the-quarantine)) before anything is drafted, in every mode, observe-only included (PANT-2985). Threads that belong to you or to another tool are read for their owner only and not triaged; Spam is triaged for scam records only, so it publishes a route only when it is quarantined.
+
+- `quarantine_scam`: the message is stored in the quarantine (`cardea quarantine list studio`) and only observed. Nothing is drafted, sent or booked in that thread while it stays quarantined, also for a later message that looks clean.
+- A held message (the sender domain could not be checked, or triage itself failed): only observed, never quarantined. `triage.routed` says `held: true` and why (`heldWhy`: `lookup_failed` or `triage_failed`).
+- `request_context_first` and `rolodex_or_deflect`: drafted as before, with no booking offered.
+- `escalate_or_book`: drafted as before; only this route may be offered a booking.
+
+`triage.routed` and `triage.quarantined` are published in the thread's session. The From address and the receiving server's DMARC result go to the conversation host with the route as each session starts, so a stored contact whose DMARC passes for their own domain gets their booking tier, and anybody else gets the outsiders tier. The domain age comes from the fixed RDAP lookup: it needs no setup, account or secret and has no wizard step. The classification uses the receptionist's own model.
 
 ### Mail metadata
 

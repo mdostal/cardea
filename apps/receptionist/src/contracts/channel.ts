@@ -12,6 +12,7 @@ import type {
 } from '@cardea/conversation';
 import type { ContactIdKind } from './contact.js';
 import type { CallOutcome } from './outcome.js';
+import type { InboundRoute, RecipientIdentity } from './recipient.js';
 
 /** Starts one engine conversation for a channel session. */
 export interface ConversationHost {
@@ -19,6 +20,10 @@ export interface ConversationHost {
     channelSessionRef: string;
     contact: ContactRef;
     mode?: 'screen' | 'message_only';
+    /** Who the replies go to, as the channel verified them (a mail From with its DMARC result); absent: unknown. */
+    identity?: RecipientIdentity;
+    /** How inbound triage routed the message the session opened on (PANT-2985); absent on a call. */
+    inbound?: InboundRoute;
   }): Promise<LiveConversation>;
 }
 

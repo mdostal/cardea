@@ -51,6 +51,8 @@ export interface ChannelContext
   };
   /** Who answers each thread of this connection (PANT-2937), for a mail channel. */
   threads?: import('../threads/owners.js').ThreadOwners;
+  /** Inbound triage for a mail channel (PANT-2985): every message is routed before anything is drafted. */
+  triage?: import('../triage/mail.js').MailTriage;
   /** The connection's account label (PANT-2937); absent for the adapter's default account. */
   account?: string;
   audience(): TextAudience;
