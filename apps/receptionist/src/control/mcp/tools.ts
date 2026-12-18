@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import { createDeniedAuditLimiter, type DeniedAuditLimiter, sanitizeClientName } from '../../log/audit.js';
 import { createOperationContext } from '../../operations/context.js';
-import { ConfirmationRequiredError, ForbiddenOperationError, OperationError } from '../../operations/registry.js';
+import {
+  ConfirmationRequiredError,
+  ForbiddenOperationError,
+  OperationError,
+  RefusedOperationError,
+} from '../../operations/registry.js';
 import type { AnyOperation, OperationContext, OperationRegistry, OperationScope } from '../../operations/types.js';
 import { isStoreFailure } from '../../store/sqlite.js';
 import { gateApprovalRequired } from '../approvals/gate.js';
@@ -81,6 +86,9 @@ export function operationToMcpTool(
               })()
             : rawInput;
         const parsedForGate = op.input.parse(cleanForGate);
+        // A fixed refusal comes before an approval is created for what it refuses (PANT-3021).
+        const refused = op.refuse?.(parsedForGate as never);
+        if (refused !== undefined) throw new RefusedOperationError(refused);
         const gated = await gateApprovalRequired({
           op,
           input: parsedForGate,

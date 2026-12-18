@@ -120,6 +120,21 @@ The resolver also takes the adapters a receptionist has configured side by side 
 
 The hook is reserved. The application passes no selector, and this version's adapter choice sets no side-by-side adapters, so the configured adapter is always used. Each selection for a session is still written to that receptionist's `audit_log` as an `adapter_selected` row with the session id and the adapter id.
 
+## Planned adapters
+
+Every option a study recommends gets an adapter. Until it is built, the menus show it greyed as "planned" with the ticket that builds it, and nothing can choose it. The list is `apps/receptionist/src/adapters/planned.ts`; it holds plain data (`id`, `capability`, a plain `label`, a one-line `about` and the build `ticket`) and is a different type from `AdapterDescriptor`: a planned entry has no `create`, no settings and no steps, so the registry cannot hold one and no receptionist can be handed one.
+
+| What | Planned entries |
+|---|---|
+| Phone carriers (`numbers`, from `docs/research/carriers.md`) | SignalWire (PANT-3023), Telnyx (PANT-3024), a SIP trunk (Commio first, then Flowroute, DIDWW, voip.ms, Plivo Zentrunk; PANT-3025), Bandwidth (PANT-3026), Sinch (PANT-3027) |
+| Servers to rent (`host`) | OVH US (PANT-3022), Netcup (PANT-3028), IONOS (PANT-3029), Contabo (PANT-3030), Hetzner (PANT-3031), Vultr (PANT-3032), DigitalOcean (PANT-3033) |
+
+- **`adapters list`** (CLI, API and MCP) lists them after the built adapters of their capability with the state `planned`, the `ticket` and the `about` line, and no `choose` command. `host` is not one of the application's capabilities yet: PANT-3022 adds it with `host.ovh-us`, so until then it is listed after the others and holds only planned entries. `adapters show` of a planned id says it is planned and names the ticket.
+- **The terminal wizard** lists them after the built choices, dimmed with "planned" and their ticket, unnumbered and skipped by the cursor. Typing one is refused with its ticket. Planned carriers follow Plivo and Twilio in "Carrier"; planned servers follow "A server of yours" in "Where Cardea runs".
+- **The operator UI** shows them after the built choices of the same fields, greyed, with `aria-disabled` and no way to select them, and the ticket beside each. Their words are text, never markup.
+- **Refused by id.** An answers file or `--answers` run, a typed answer and `cardea settings adapter` that name a planned id (`numbers.signalwire`, or `signalwire` for the carrier field) are refused with "<label> is planned, not built yet (<ticket>)"; over the API and MCP the input is refused before an approval is created, and nothing is created or changed.
+- **Building one.** When its ticket lands, the same PR deletes the entry from `planned.ts`, registers the real descriptor in `adapters/index.ts` and gives it its words in `labels.ts`. `test/adapters/planned.test.ts` fails when a planned id is also registered, so the entry cannot be forgotten.
+
 ## Where adapters live
 
 - An adapter lives in this repository, under `apps/receptionist/src/adapters/`.

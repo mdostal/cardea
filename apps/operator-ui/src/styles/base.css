@@ -238,6 +238,23 @@ label.lbl {
   font-size: var(--scale-sm);
 }
 
+/* A choice that is planned and not built yet (PANT-3021): greyed, dashed, never selectable. The text keeps
+   the muted colour, which meets the contrast the tokens test holds it to. */
+.opt[data-planned="true"] {
+  border-style: dashed;
+  color: var(--color-muted);
+  cursor: not-allowed;
+}
+
+.opt[data-planned="true"] input {
+  cursor: not-allowed;
+}
+
+.opt .opt-planned {
+  font-size: var(--scale-sm);
+  font-weight: var(--weight-medium);
+}
+
 /* The raw ids of a choice or of the stack, closed until asked for (PANT-2740). */
 .technical-names {
   margin: 0 0 var(--space-2);

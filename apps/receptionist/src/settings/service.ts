@@ -10,6 +10,7 @@
 import { userInfo } from 'node:os';
 import type { Registry, ResolverChoice } from '@cardea/conversation';
 import { isSupportedCountry } from 'libphonenumber-js';
+import { plannedRefusal } from '../adapters/planned.js';
 import { SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
 import { claimFolder } from '../adapters/storage/fs-store.js';
 import {
@@ -1539,6 +1540,9 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         }
         let next: AdapterChoice | null = null;
         if (adapterId !== null) {
+          // Planned and not built yet: refused with its ticket, whatever the capability (PANT-3021).
+          const planned = plannedRefusal(adapterId);
+          if (planned !== undefined) throw new SettingsError(planned);
           const adapter = ADAPTER_ID.test(adapterId) ? registry.get(adapterId) : undefined;
           if (adapter === undefined || adapter.capability !== capability) {
             const named = ADAPTER_ID.test(adapterId) ? adapterId : 'that';

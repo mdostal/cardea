@@ -160,6 +160,8 @@ export interface WizardChoiceOption {
   label: string;
   about?: string;
   note?: string;
+  /** Set on an option that is planned and not built yet: greyed, never selectable, with the ticket that builds it. */
+  planned?: { ticket: string };
 }
 
 /** One piece of "How it is built" as `wizard.next` returns it: what it is set to and what is recommended. */

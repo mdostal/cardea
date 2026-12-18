@@ -17,7 +17,8 @@ import { createInterface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
 import { Secret } from '@cardea/conversation';
 import { confirm, isCancel, log, note, password, select, text } from '@clack/prompts';
-import { answerFor, type ChoiceOption, choiceOptions } from '../wizard/options.js';
+import { plannedRefusal } from '../adapters/planned.js';
+import { answerFor, type ChoiceOption, choiceOptions, pickableOptions } from '../wizard/options.js';
 import type { PlanField } from '../wizard/plan.js';
 import { WizardCancelled, type WizardPrompter } from '../wizard/runner.js';
 import { inert } from './output.js';
@@ -132,7 +133,10 @@ export function createLinePrompter(streams: { input: Readable; output: Writable 
     initial: string | boolean | undefined,
     validate: (value: string | boolean) => string | undefined,
   ): Promise<string> => {
-    const options = optionsOf(field);
+    const all = optionsOf(field);
+    // Only the built options are numbered and can be taken; the planned ones follow, unnumbered (PANT-3021).
+    const options = pickableOptions(all);
+    const planned = all.filter((option) => option.planned !== undefined);
     // The same preselection as the terminal prompt: the declared one, or the first choice.
     const start = Math.max(
       0,
@@ -144,12 +148,25 @@ export function createLinePrompter(streams: { input: Readable; output: Writable 
       const more = detail(option);
       write(`  ${index + 1}. ${inert(option.label)}${more === '' ? '' : `: ${inert(more)}`}\n`);
     });
+    for (const option of planned) {
+      const more = detail(option);
+      write(
+        `  -  ${inert(option.label)} (planned, ${inert(option.planned?.ticket ?? '')})${more === '' ? '' : `: ${inert(more)}`}\n`,
+      );
+    }
     for (;;) {
       const help = technical ? 'Type a number, or ? for the technical names' : 'Type a number';
       write(`${help}${options.length === 0 ? '' : ` [${start + 1}]`}: `);
       const line = await read();
       if (line === '?' && technical) {
         write(`${options.map((option, index) => `  ${index + 1}. ${inert(option.value)}`).join('\n')}\n`);
+        continue;
+      }
+      const named = planned.find(
+        (option) => option.value === line.toLowerCase() || option.label.toLowerCase() === line.toLowerCase(),
+      );
+      if (named !== undefined) {
+        write(`${plain([plannedRefusal(named.value) ?? 'That choice is planned, not built yet.'])}\n`);
         continue;
       }
       const value = line === '' ? options[start]?.value : answerFor(options, line);
@@ -235,18 +252,33 @@ export function createPrompter(streams: PromptStreams = {}): WizardPrompter {
         );
       }
       if (field.kind === 'choice') {
-        const options = optionsOf(field);
-        // The option under the cursor shows what it is for, its cost, and its technical name last.
+        const all = optionsOf(field);
+        const options = pickableOptions(all);
+        // The option under the cursor shows what it is for, its cost, and its technical name last. The
+        // planned ones follow the built ones, dimmed and skipped by the cursor (PANT-3021).
         return answered(
           await select<string>({
             ...io,
             message: label(field),
-            options: options.map((option) => {
-              const more = [detail(option), isTechnical(option) ? `[${option.value}]` : '']
-                .filter((part) => part !== '')
-                .join(' ');
-              return { value: option.value, label: inert(option.label), ...(more === '' ? {} : { hint: inert(more) }) };
-            }),
+            options: [
+              ...options.map((option) => {
+                const more = [detail(option), isTechnical(option) ? `[${option.value}]` : '']
+                  .filter((part) => part !== '')
+                  .join(' ');
+                return {
+                  value: option.value,
+                  label: inert(option.label),
+                  ...(more === '' ? {} : { hint: inert(more) }),
+                };
+              }),
+              ...all
+                .filter((option) => option.planned !== undefined)
+                .map((option) => ({
+                  value: option.value,
+                  label: inert(`${option.label} (planned, ${option.planned?.ticket ?? ''})`),
+                  disabled: true,
+                })),
+            ],
             initialValue: options.some((option) => option.value === initial) ? String(initial) : options[0]?.value,
           }),
         );
