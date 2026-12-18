@@ -29,7 +29,7 @@ import * as services from '../../src/cli/services.js';
 import * as main from '../../src/core/main.js';
 import * as contactId from '../../src/knowledge/contact-id.js';
 import * as operations from '../../src/operations/index.js';
-import { scriptArgs } from '../support/script-pty.js';
+import { ptyCommand } from '../support/script-pty.js';
 
 const modules = { adapters, contactId, main, operations, program, services };
 
@@ -124,7 +124,7 @@ describe('the knowledge levels suite (PANT-2676)', () => {
 // script gives the built CLI a real terminal. Respond only to the approval prompt.
 async function approveAtTerminal(home: string, id: string) {
   const cli = fileURLToPath(new URL('../../dist/cli/main.js', import.meta.url));
-  const child = spawn('script', scriptArgs('stty cols 120 rows 40 && exec "$NODE" "$CLI" approve "$APPROVAL"'), {
+  const child = spawn(...ptyCommand('stty cols 120 rows 40 && exec "$NODE" "$CLI" approve "$APPROVAL"'), {
     env: { ...process.env, CARDEA_HOME: home, NODE: process.execPath, CLI: cli, APPROVAL: id },
     timeout: 60000,
   });
