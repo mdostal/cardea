@@ -155,7 +155,7 @@ function settings(bible: z.infer<typeof bibleSchema>) {
   };
 }
 
-async function copyImage(folder: string, label: string, url: string, expected?: {width: number; height: number}) {
+async function copyImage(folder: string, label: string, url: string, expected?: { width: number; height: number }) {
   let bytes: Buffer;
   try {
     bytes = await readAsset(url);
@@ -189,7 +189,11 @@ async function copyBackgrounds(folder: string, rows: z.infer<typeof asset>[]) {
     const scene = parsed.data;
     // Derive stable filenames without trusting remote IDs or display names as paths.
     const token = createHash('sha256').update(scene.id).digest('hex').slice(0, 16);
-    const slug = scene.name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^[-_]+|[-_]+$/g, '').slice(0, 32);
+    const slug = scene.name
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, '-')
+      .replace(/^[-_]+|[-_]+$/g, '')
+      .slice(0, 32);
     const key = slug && !entries.has(slug) ? slug : `scene-${token}`;
     if (entries.has(key) || attempted.has(token)) continue;
     attempted.add(token);
@@ -345,7 +349,10 @@ export function createFlayrAdapter(key: Secret): CharacterAdapter {
         const { voice, warning } = gatewayVoice(bible.data.bible.voice);
         const wiki = writeWikiPages(folder, bible.data.bible.wiki);
         const layers = await copyLayers(folder, approved);
-        const backgrounds = await copyBackgrounds(folder, eligible.filter((a) => a.role === 'background'));
+        const backgrounds = await copyBackgrounds(
+          folder,
+          eligible.filter((a) => a.role === 'background'),
+        );
         const models = await copyModels(folder, approved);
         writeFileSync(
           join(folder, 'character.yaml'),

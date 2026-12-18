@@ -6,8 +6,14 @@ import { solidPng } from '../support/png.js';
 import { fakeFlayr, install } from './flayr-fake.js';
 
 const office = {
-  id: 'office', role: 'background', approved: true, name: 'Office',
-  width: 1280, height: 720, url: 'https://images.example/office', ipCheck: { status: 'pass' },
+  id: 'office',
+  role: 'background',
+  approved: true,
+  name: 'Office',
+  width: 1280,
+  height: 720,
+  url: 'https://images.example/office',
+  ipCheck: { status: 'pass' },
 };
 const image = solidPng(1280, 720, [20, 160, 180]);
 
@@ -26,10 +32,15 @@ it('imports only approved unblocked scenes and supplies the selected Office to M
   const path = character?.manifest.backgrounds?.office;
   if (!character || !path) throw new Error('Missing Office');
   expect(character.manifest.backgrounds).toEqual({ office: expect.stringMatching(/^backgrounds\/bg-[a-f0-9]+\.png$/) });
-  expect(requests.filter(r => !r.path.startsWith('/api')).map(r => r.path)).toEqual(['/hero','/smile','/wrong','/office']);
+  expect(requests.filter((r) => !r.path.startsWith('/api')).map((r) => r.path)).toEqual([
+    '/hero',
+    '/smile',
+    '/wrong',
+    '/office',
+  ]);
   expect(character.defaultBackground).toBe(CHARACTER_DEFAULT_BACKGROUND);
   expect(placeImage(character, 'background', backgroundId(character, path))).toBe(true);
-  expect(loadMeetCameraConfig(h.home,'studio')?.background).toBe(`data:image/png;base64,${image.toString('base64')}`);
+  expect(loadMeetCameraConfig(h.home, 'studio')?.background).toBe(`data:image/png;base64,${image.toString('base64')}`);
 });
 
 it('reviews background changes, rejects a changed preview and falls back after revocation', async () => {
@@ -46,13 +57,15 @@ it('reviews background changes, rejects a changed preview and falls back after r
   await expect(apply()).rejects.toThrow(/since preview/);
   await preview();
   await apply();
-  expect(read()?.manifest.backgrounds).toEqual({ 'desk-view': expect.stringMatching(/^backgrounds\/bg-[a-f0-9]+\.png$/) });
+  expect(read()?.manifest.backgrounds).toEqual({
+    'desk-view': expect.stringMatching(/^backgrounds\/bg-[a-f0-9]+\.png$/),
+  });
   row.approved = false;
   await preview();
   await apply();
   expect(read()?.manifest.backgrounds).toBeUndefined();
   expect(read()?.defaultBackground).toBe('#abcdef');
-  expect(requests.every(r => r.method === 'GET')).toBe(true);
+  expect(requests.every((r) => r.method === 'GET')).toBe(true);
 });
 
 it('bounds even failed background downloads', async () => {
@@ -63,5 +76,5 @@ it('bounds even failed background downloads', async () => {
   }
   const { read } = await install();
   expect(read()?.manifest.backgrounds).toBeUndefined();
-  expect(requests.filter(r => r.path === '/html')).toHaveLength(16);
+  expect(requests.filter((r) => r.path === '/html')).toHaveLength(16);
 });
