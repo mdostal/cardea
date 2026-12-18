@@ -69,10 +69,10 @@ const bibleSchema = z.object({
 });
 const asset = z.object({
   role: z.string(),
-  id: z.unknown(),
-  name: z.unknown(),
-  width: z.unknown(),
-  height: z.unknown(),
+  id: z.unknown().optional(),
+  name: z.unknown().optional(),
+  width: z.unknown().optional(),
+  height: z.unknown().optional(),
   canonical: z.string().nullish(),
   approved: z.boolean(),
   url: z.string().nullable(),
@@ -190,6 +190,7 @@ async function copyBackgrounds(folder: string, rows: z.infer<typeof asset>[]) {
     // Derive stable filenames without trusting remote IDs or display names as paths.
     const token = createHash('sha256').update(scene.id).digest('hex').slice(0, 16);
     const slug = scene.name
+      .slice(0, 128)
       .toLowerCase()
       .replace(/[^a-z0-9_-]+/g, '-')
       .replace(/^[-_]+|[-_]+$/g, '')
