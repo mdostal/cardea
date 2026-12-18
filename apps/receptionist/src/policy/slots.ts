@@ -231,6 +231,31 @@ export function refusalOf(opts: ProposeOptions, start: number): RequestRefusal |
   return undefined;
 }
 
+/** The screener-call fallback: its earliest instant and its words, `from Mon Dec 21` in the operator's zone. */
+function screenerCall(policy: CalendarPolicy, now: number): Extract<FallbackOffer, { kind: 'screener_call' }> {
+  const earliest = now + policy.screener_call_min_lead_days * DAY_MS;
+  const date = new Intl.DateTimeFormat('en-US', {
+    timeZone: policy.time_zone,
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  }).format(new Date(earliest));
+  return { kind: 'screener_call', earliest: new Date(earliest).toISOString(), label: `from ${date}` };
+}
+
+/**
+ * The fallbacks of a policy that need no calendar (PANT-2946, S13.8): an async video and a screener call, in the
+ * policy's order, when it has them on. A context-first ask offers these instead of a time.
+ */
+export function policyFallbacks(policy: CalendarPolicy, now: number): FallbackOffer[] {
+  const out: FallbackOffer[] = [];
+  for (const kind of policy.fallbacks as readonly PolicyFallback[]) {
+    if (kind === 'async_video') out.push({ kind });
+    else if (kind === 'screener_call') out.push(screenerCall(policy, now));
+  }
+  return out;
+}
+
 /** Proposes discrete segments, and the fallbacks when fewer than two fit. */
 export function proposeSlots(opts: ProposeOptions): Proposal {
   const { policy } = opts;
@@ -276,14 +301,7 @@ export function proposeSlots(opts: ProposeOptions): Proposal {
     } else if (kind === 'async_video') {
       fallbacks.push({ kind });
     } else if (kind === 'screener_call') {
-      const earliest = opts.now + policy.screener_call_min_lead_days * DAY_MS;
-      const date = new Intl.DateTimeFormat('en-US', {
-        timeZone: policy.time_zone,
-        weekday: 'short',
-        month: 'short',
-        day: 'numeric',
-      }).format(new Date(earliest));
-      fallbacks.push({ kind, earliest: new Date(earliest).toISOString(), label: `from ${date}` });
+      fallbacks.push(screenerCall(policy, opts.now));
     }
   }
   return { segments, fallbacks, busyComplete, ...(requested ? { requested } : {}) };
