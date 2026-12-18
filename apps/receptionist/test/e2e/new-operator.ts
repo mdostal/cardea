@@ -15,6 +15,7 @@ import { SENTINEL_SID } from '../support/fake-twilio-http.js';
 import { freePort } from '../support/free-port.js';
 import { operatorClient, sayAll, until } from '../support/live-phone.js';
 import { fakeCarrierServer, stubModelServer } from '../support/pack-servers.js';
+import { scriptArgs } from '../support/script-pty.js';
 import { conversationFixture } from '../support/scripted-conversation.js';
 
 const cli = 'apps/receptionist/dist/cli/main.js';
@@ -36,7 +37,7 @@ async function step<T>(name: string, run: () => Promise<T>) {
 // script supplies a real PTY. Wait for each complete Clack prompt, then take the
 // displayed default unless the scenario specifies a keystroke. Never log secrets.
 async function terminal(env: NodeJS.ProcessEnv, command: string, answers: Record<string, string>) {
-  const child = spawn('script', ['-qec', `stty cols 180 rows 48 && exec node ${cli} ${command}`, '/dev/null'], {
+  const child = spawn('script', scriptArgs(`stty cols 180 rows 48 && exec node ${cli} ${command}`), {
     env: { ...env, TERM: 'xterm-256color' },
     timeout: 60000,
   });
