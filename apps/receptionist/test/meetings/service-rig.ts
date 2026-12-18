@@ -1,6 +1,7 @@
 // The whole receptionist around one calendar (J3-08 tests): `cardea init`, a joiner, a calendar and the
 // service `cardea start` runs, on a clock a test moves. Nothing reaches a network: the calendar is in
 // memory or a loopback feed, and the meeting is scripted.
+import type { AdapterDescriptor } from '@cardea/conversation';
 import type { FetchLike } from '../../src/adapters/calendar/ics-feed/fetch.js';
 import { CALENDAR_ICS_FEED_ID } from '../../src/adapters/calendar/ics-feed/index.js';
 import type { MeetingStateEvent } from '../../src/events/types.js';
@@ -26,6 +27,7 @@ import { MINUTE } from './store-rig.js';
 const BEAT = 5_000;
 
 export interface CalendarHomeOptions {
+  booking?: AdapterDescriptor<string>;
   calendar?: CalendarDouble;
   /** How the feed adapter reaches its fake server; then no calendar is chosen here. */
   calendarFetch?: FetchLike;
@@ -39,7 +41,7 @@ export async function calendarHome(opts: CalendarHomeOptions = {}) {
   const calendar = opts.calendar ?? calendarDouble();
   const h = await meetingsHome({
     meetingsClock: clock,
-    adapters: [calendar.adapter],
+    adapters: [calendar.adapter, ...(opts.booking ? [opts.booking] : [])],
     linkRecords: opts.linkRecords === true,
     ...(opts.calendarFetch === undefined ? {} : { calendarFetch: opts.calendarFetch }),
   });
@@ -57,6 +59,14 @@ export async function calendarHome(opts: CalendarHomeOptions = {}) {
     await set('meetings.trusted_organisers.add', HOST, name);
   };
   await h.addJoiner();
+  if (opts.booking) {
+    const result = await h.services.setAdapter(
+      h.home,
+      { slug: toSlug(SLUG), capability: 'booking', adapter: opts.booking.id },
+      { actor: 'operator', via: 'cli', confirmedVia: 'prompt' },
+    );
+    if (!result.ok) throw new Error(result.reason);
+  }
   await trust();
   if (opts.calendarFetch === undefined) await choose();
 

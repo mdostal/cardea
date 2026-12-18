@@ -219,6 +219,15 @@ export const SECRET_PROVIDED = '[provided]';
 export type { ChoiceOption };
 export { laterCommand, SECRET_LATER };
 
+/** Every registered adapter's name by its id, as the review shows an adapter (PANT-2742). */
+export function adapterTitles(registry: Registry): Map<string, string> {
+  return new Map(
+    registry.capabilities.flatMap((capability) =>
+      registry.byCapability(capability).map((adapter) => [adapter.id, adapter.title] as const),
+    ),
+  );
+}
+
 /** The key of the adapter choice of one capability. */
 export function adapterChoiceKey(capability: string): string {
   return `adapters.${capability}`;
