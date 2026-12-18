@@ -124,6 +124,9 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
       );
       return {
         ...options,
+        // Live has no trusted pitch classification before audio release. With seller
+        // rules active, restrict spoken figures to the standing offer from the first delta.
+        ...(info.config.sellers ? { allowedNumbersFrom: [info.config.sellers.standingOffer ?? ''] } : {}),
         ...(info.judgement ? { judgement: info.judgement } : {}),
         ...(deps.sink ? { sink: deps.sink } : {}),
       };

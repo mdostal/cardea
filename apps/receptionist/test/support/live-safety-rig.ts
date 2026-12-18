@@ -89,6 +89,8 @@ export interface SafetyRig {
   readonly said: readonly SaidLine[];
   /** The model never gets a turn-loop call on this path. */
   readonly textModelCalls: () => number;
+  sendText(text: string): void;
+  ready(): boolean;
   now(): number;
   advance(ms: number): Promise<void>;
   /**
@@ -179,6 +181,7 @@ export async function liveSafetyRig(opts: SafetyRigOptions = {}): Promise<Safety
       fn();
     }, ms);
   };
+  let sendText: ((text: string) => void) | undefined;
   const runtime = createGeminiLiveRuntime({
     clock: time.clock as Clock,
     timers: time.timers,
@@ -193,19 +196,32 @@ export async function liveSafetyRig(opts: SafetyRigOptions = {}): Promise<Safety
     connect: (url, headers) => {
       const socket = (opts.real ? wsConnect : fake.connect)(url, headers);
       const seen = opts.onFrame;
-      if (seen === undefined) return socket;
+      sendText = undefined;
       return {
         onMessage: (cb) =>
           socket.onMessage((text) => {
-            seen('in', time.clock.now(), text);
+            seen?.('in', time.clock.now(), text);
+            if ('setupComplete' in JSON.parse(text)) {
+              sendText = (line) => {
+                // Text has no audio transcription. Give the governor the same party turn
+                // locally, through the regular input parser, without sending it twice.
+                cb(JSON.stringify({ serverContent: { inputTranscription: { text: line, finished: true } } }));
+                const frame = JSON.stringify({ realtimeInput: { text: line } });
+                seen?.('out', time.clock.now(), frame);
+                socket.send(frame);
+              };
+            }
             cb(text);
           }),
         onClose: (cb) => socket.onClose(cb),
         send: (text) => {
-          seen('out', time.clock.now(), text);
+          seen?.('out', time.clock.now(), text);
           socket.send(text);
         },
-        close: () => socket.close(),
+        close: () => {
+          sendText = undefined;
+          socket.close();
+        },
       };
     },
     speak: (text) => {
@@ -238,6 +254,11 @@ export async function liveSafetyRig(opts: SafetyRigOptions = {}): Promise<Safety
     instructions: conversation.realtimeInstructions ?? '',
     said,
     textModelCalls: () => llm.calls,
+    ready: () => sendText !== undefined,
+    sendText(line) {
+      if (!sendText) throw new Error('No ready Live connection');
+      sendText(line);
+    },
     now: () => time.clock.now(),
     async advance(ms) {
       if (opts.real) {
@@ -252,7 +273,7 @@ export async function liveSafetyRig(opts: SafetyRigOptions = {}): Promise<Safety
     },
     async turn(text, how, tailMs = 7000) {
       const live: FakeLiveSession = fake.latest();
-      live.hear(text);
+      if (text) live.hear(text);
       if (how === 'silent') {
         await rig.advance(200);
         return;
