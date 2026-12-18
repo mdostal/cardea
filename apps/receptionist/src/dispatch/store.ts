@@ -430,12 +430,11 @@ export async function listOutcomeRows(store: Store, q: OutcomeQuery): Promise<Ou
 export const DELIVERY_BATCH = 50;
 export const DELIVERY_ATTEMPTS = 8;
 
-export async function undeliveredOutcomes(store: Store, now: Date, limit = DELIVERY_BATCH): Promise<OutcomeRow[]> {
+/** The outcomes not delivered yet, oldest first, those that gave up left out. A paused one is in the list: it holds the ones after it. */
+export async function undeliveredOutcomes(store: Store, limit = DELIVERY_BATCH): Promise<OutcomeRow[]> {
   const rows = await store.all<OutcomeDb>(
-    `SELECT * FROM dispatch_outcomes
-      WHERE delivered_at IS NULL AND delivery_attempts < ? AND (delivery_next_at IS NULL OR delivery_next_at <= ?)
-      ORDER BY seq LIMIT ?`,
-    [DELIVERY_ATTEMPTS, now.toISOString(), limit],
+    `SELECT * FROM dispatch_outcomes WHERE delivered_at IS NULL AND delivery_attempts < ? ORDER BY seq LIMIT ?`,
+    [DELIVERY_ATTEMPTS, limit],
   );
   return rows.map(toOutcome);
 }

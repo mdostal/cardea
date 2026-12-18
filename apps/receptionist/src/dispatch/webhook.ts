@@ -90,7 +90,9 @@ export async function deliverOutcomes(store: Store, ctx: DeliveryContext): Promi
   const url = webhookUrl(hook.url);
   const report: DeliveryReport = { configured: true, delivered: 0, failed: 0 };
   if (url === undefined) return report;
-  for (const outcome of await undeliveredOutcomes(store, ctx.now())) {
+  for (const outcome of await undeliveredOutcomes(store)) {
+    // One that failed waits out its pause, and the ones after it wait with it: the receiver sees them in order.
+    if (outcome.deliveryNextAt !== null && outcome.deliveryNextAt > ctx.now().toISOString()) break;
     const facts = await ctx.describe(outcome);
     const body = JSON.stringify({
       id: outcome.id,
