@@ -226,6 +226,15 @@ describe('PANT-2904 the notes of a call with open questions', () => {
     expect(withFollowUps('A caller called.', [thought({}), thought({ status: 'failed', failure: 'timeout' })])).toBe(
       `A caller called. Open questions to get back on: "${QUESTION}" (found: "${ANSWER}"); "${QUESTION}" (no answer found).`,
     );
+    const crowded = withFollowUps(
+      '',
+      Array.from({ length: 8 }, (_, i) =>
+        thought({ question: `Q${i} ${'x'.repeat(200)}`, answer: `A${i} ${'y'.repeat(400)}` }),
+      ),
+    );
+    expect(crowded).toContain('Q7');
+    expect(crowded).toContain('A7');
+    expect(crowded.length).toBeLessThanOrEqual(FOLLOW_UPS_MAX_CHARS);
     const long = withFollowUps('x'.repeat(SUMMARY_MAX_CHARS), [thought({ answer: 'y\n'.repeat(400) })]);
     expect(long.length).toBeLessThanOrEqual(SUMMARY_MAX_CHARS);
     expect(long).toContain('Open questions to get back on:');

@@ -155,8 +155,8 @@ export async function finishCall(
     conversation.messageAfterForward?.(),
     deps.messageOnly === true,
   );
-  const followUps = await followUpsOf(conversation);
   const endedAt = deps.now();
+  const followUps = await followUpsOf(conversation);
   const summary = withFollowUps(
     await summarise(deps.summary, {
       history: conversation.state().history,

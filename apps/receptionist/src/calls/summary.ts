@@ -116,6 +116,7 @@ export const FOLLOW_UPS_MAX_CHARS = 300;
  */
 export function withFollowUps(summary: string, followUps: readonly ThoughtRecord[]): string {
   if (followUps.length === 0) return summary;
+  const prefix = 'Open questions to get back on: ';
   const items = followUps.map((thought) => {
     const asked = cleanText(thought.question, 120) ?? '';
     const found =
@@ -124,7 +125,15 @@ export function withFollowUps(summary: string, followUps: readonly ThoughtRecord
         : 'no answer found';
     return `"${asked}" (${found})`;
   });
-  const open = cleanText(`Open questions to get back on: ${items.join('; ')}.`, FOLLOW_UPS_MAX_CHARS) ?? '';
+  // Reserve space for every question when the full entries would crowd out later ones.
+  const full = `${prefix + items.join('; ')}.`;
+  const limit = Math.floor((FOLLOW_UPS_MAX_CHARS - prefix.length - 2 * items.length) / items.length);
+  const compact = (thought: ThoughtRecord) => {
+    const half = Math.floor((limit - 3) / 2);
+    const answer = thought.status === 'answered' && thought.found ? thought.answer : 'unknown';
+    return [cleanText(thought.question, half), cleanText(answer, half)].join(' — ');
+  };
+  const open = full.length <= FOLLOW_UPS_MAX_CHARS ? full : `${prefix + followUps.map(compact).join('; ')}.`;
   const room = SUMMARY_MAX_CHARS - open.length - 1;
   const head = room > 0 ? (cleanText(summary, room) ?? '') : '';
   return head === '' ? open : `${head} ${open}`;
