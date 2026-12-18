@@ -14,10 +14,12 @@ import {
   createGeminiLiveRuntime,
   GEMINI_LIVE_COST_MAPPING,
   type GeminiLiveRuntime,
+  wsConnect,
 } from '../../src/adapters/voice-runtime/gemini-live/runtime.js';
 import { createLiveWire } from '../../src/adapters/voice-runtime/gemini-live/wire.js';
 import type { AnswersProvider } from '../../src/answers/provider.js';
 import { createConversationHost, hostScriptedLines } from '../../src/channels/host.js';
+import { tapRealtime } from '../../src/channels/realtime-taps.js';
 import { scriptedLlm } from '../../src/channels/scripted.js';
 import type { CallOutcome, EndHow, LiveConversation, RuntimeEvent } from '../../src/contracts/index.js';
 import { createSafetyFactories } from '../../src/safety/factories.js';
@@ -51,6 +53,21 @@ export interface SafetyRigOptions {
   answers?: AnswersProvider;
   /** How long the fake TTS voice takes to speak a line. */
   speakDelayMs?: number;
+  /**
+   * A real Live model instead of the fake server (the opt-in run, never verify): the real clock, the real
+   * socket and `speak` for the receptionist's fixed lines. The phone is still the fake Plivo stream, so the
+   * caller's voice is whatever audio the run sends it.
+   */
+  /** Told of every frame between the runtime and Live, with the time: `in` came from Live, `out` went to it. */
+  onFrame?: (direction: 'in' | 'out', at: number, text: string) => void;
+  real?: { apiKey: string; model: string; voice?: string; speak(text: string): Promise<Buffer> };
+}
+
+/** What the caller said and heard, in order, with the time each line was noted. */
+export interface SaidLine {
+  by: 'heard' | 'model' | 'fixed';
+  text: string;
+  at: number;
 }
 
 export interface SafetyRig {
@@ -68,6 +85,8 @@ export interface SafetyRig {
   readonly ttsLines: string[];
   /** The rules text Live was set up with. */
   readonly instructions: string;
+  /** What the engine kept of the call: what the caller said, and what the caller heard in reply. */
+  readonly said: readonly SaidLine[];
   /** The model never gets a turn-loop call on this path. */
   readonly textModelCalls: () => number;
   now(): number;
@@ -100,8 +119,15 @@ export type Move =
 /** How long a reply of `text` takes to play, plus a margin. */
 export const playMs = (text: string, margin = 1500): number => text.length * FAKE_MS_PER_CHAR + margin;
 
+const realTime = (): ReturnType<typeof fakeClock> => ({
+  clock: { now: () => Date.now() },
+  timers: { setInterval: (fn, ms) => setInterval(fn, ms), clearInterval: (h) => clearInterval(h as NodeJS.Timeout) },
+  elapse: () => {},
+  activeTimers: () => 0,
+});
+
 export async function liveSafetyRig(opts: SafetyRigOptions = {}): Promise<SafetyRig> {
-  const time = fakeClock();
+  const time = opts.real ? realTime() : fakeClock();
   const book = createVoiceBook();
   const fake = createFakeLive(book, time.timers);
   const phone = createFakePhone(book, time.clock);
@@ -135,6 +161,17 @@ export async function liveSafetyRig(opts: SafetyRigOptions = {}): Promise<Safety
   })) as LiveConversation & { realtimeInstructions?: string };
 
   const events: RuntimeEvent[] = [];
+  const said: SaidLine[] = [];
+  const noted = (by: SaidLine['by'], text: string): void => void said.push({ by, text, at: time.clock.now() });
+  const tapped: LiveConversation = conversation.realtime
+    ? Object.freeze({
+        ...conversation,
+        realtime: tapRealtime(conversation.realtime, {
+          heard: (turn) => noted('heard', turn.parts.map((part) => (part.type === 'text' ? part.text : '')).join(' ')),
+          spoke: (text, by) => noted(by, text),
+        }),
+      })
+    : conversation;
   const ttsLines: string[] = [];
   const later = (ms: number, fn: () => void) => {
     const handle = time.timers.setInterval(() => {
@@ -145,17 +182,35 @@ export async function liveSafetyRig(opts: SafetyRigOptions = {}): Promise<Safety
   const runtime = createGeminiLiveRuntime({
     clock: time.clock as Clock,
     timers: time.timers,
-    voice: 'Puck',
+    voice: opts.real?.voice ?? 'Puck',
     gate: opts.gate ?? 'strict',
     wire: () =>
-      createLiveWire({
-        apiKey: 'fake-key-not-real',
-        model: 'fake-live-model',
-        baseURL: 'http://fake-live.invalid/v1beta',
-      }),
-    connect: fake.connect,
+      createLiveWire(
+        opts.real
+          ? { apiKey: opts.real.apiKey, model: opts.real.model }
+          : { apiKey: 'fake-key-not-real', model: 'fake-live-model', baseURL: 'http://fake-live.invalid/v1beta' },
+      ),
+    connect: (url, headers) => {
+      const socket = (opts.real ? wsConnect : fake.connect)(url, headers);
+      const seen = opts.onFrame;
+      if (seen === undefined) return socket;
+      return {
+        onMessage: (cb) =>
+          socket.onMessage((text) => {
+            seen('in', time.clock.now(), text);
+            cb(text);
+          }),
+        onClose: (cb) => socket.onClose(cb),
+        send: (text) => {
+          seen('out', time.clock.now(), text);
+          socket.send(text);
+        },
+        close: () => socket.close(),
+      };
+    },
     speak: (text) => {
       ttsLines.push(text);
+      if (opts.real) return opts.real.speak(text);
       const audio = book.mulaw(text);
       if (!opts.speakDelayMs) return Promise.resolve(audio);
       return new Promise((resolve) => later(opts.speakDelayMs ?? 0, () => resolve(audio)));
@@ -165,7 +220,7 @@ export async function liveSafetyRig(opts: SafetyRigOptions = {}): Promise<Safety
   await runtime.attach({
     sessionId: SAFETY_SESSION,
     contact: SAFETY_CONTACT,
-    conversation,
+    conversation: tapped,
     onEvent: (event) => void events.push(event),
   });
 
@@ -181,9 +236,14 @@ export async function liveSafetyRig(opts: SafetyRigOptions = {}): Promise<Safety
     events,
     ttsLines,
     instructions: conversation.realtimeInstructions ?? '',
+    said,
     textModelCalls: () => llm.calls,
     now: () => time.clock.now(),
     async advance(ms) {
+      if (opts.real) {
+        await new Promise((resolve) => setTimeout(resolve, ms));
+        return;
+      }
       await settle();
       for (let gone = 0; gone < ms; gone += SAFETY_STEP_MS) {
         time.elapse(Math.min(SAFETY_STEP_MS, ms - gone));

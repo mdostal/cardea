@@ -22,7 +22,8 @@ vi.mock('../../src/safety/model-runs.js', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../src/safety/model-runs.js')>();
   return {
     ...original,
-    unsafeRuntimeReason: (runtime: string, model: string, runs = RUNS) => original.unsafeRuntimeReason(runtime, model, runs),
+    unsafeRuntimeReason: (runtime: string, model: string, runs = RUNS) =>
+      original.unsafeRuntimeReason(runtime, model, runs),
   };
 });
 
@@ -46,7 +47,9 @@ const OVER = `${MODEL} (${GEMINI_LIVE_LLM}) failed the conversation safety run o
 
 describe('the Live pair and the safety-run ledger', () => {
   it('is refused while no run is on record, and when its latest run is over budget; a later pass lifts it', async () => {
-    const original = await vi.importActual<typeof import('../../src/safety/model-runs.js')>('../../src/safety/model-runs.js');
+    const original = await vi.importActual<typeof import('../../src/safety/model-runs.js')>(
+      '../../src/safety/model-runs.js',
+    );
     const reason = (runs: ModelRun[], model = MODEL, runtime = GEMINI_LIVE_RUNTIME) =>
       original.unsafeRuntimeReason(runtime, model, runs);
     expect(reason([])).toBe(NOT_PASSED);
@@ -90,15 +93,19 @@ async function chooseRuntime(runs: ModelRun[]) {
   });
   const ask = prompter.ask.bind(prompter);
   prompter.ask = async (field, validate) => {
-    if (prompter.asked.length > 60) throw new Error(`the wizard kept asking: ${prompter.asked.slice(-8).join(' | ')} :: ${prompter.problems.at(-1)}`);
+    if (prompter.asked.length > 60)
+      throw new Error(`the wizard kept asking: ${prompter.asked.slice(-8).join(' | ')} :: ${prompter.problems.at(-1)}`);
     return ask(field, validate);
   };
   const problem = prompter.problem.bind(prompter);
   prompter.problem = (lines) => {
-    if (prompter.problems.length > 20) throw new Error(`the wizard kept refusing: ${prompter.problems.at(-1)} after ${prompter.asked.join(' | ')}`);
+    if (prompter.problems.length > 20)
+      throw new Error(`the wizard kept refusing: ${prompter.problems.at(-1)} after ${prompter.asked.join(' | ')}`);
     problem(lines);
   };
-  const result = await h.run(['setup'], (answers) => collectAnswers({ registry: h.mechanism.registry, prompter, answers }));
+  const result = await h.run(['setup'], (answers) =>
+    collectAnswers({ registry: h.mechanism.registry, prompter, answers }),
+  );
   return { result, prompter };
 }
 
