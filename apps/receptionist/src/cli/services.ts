@@ -207,6 +207,7 @@ export function cliOpenVoice(env: NodeJS.ProcessEnv, seams: CliSeams = {}): NonN
       if (!desk) throw new Error(`Set up browser voice for ${slug} in the setup wizard.`);
       return {
         ...desk,
+        ...(seams.voice?.basePort ? { port: seams.voice.basePort } : {}),
         ...(seams.voice?.workerScript ? { workerScript: seams.voice.workerScript } : {}),
         close: () => desk.close().finally(() => runtime.close()),
       };

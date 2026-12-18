@@ -11,7 +11,7 @@ import { existsSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 import type { LlmAdapter } from '@cardea/conversation';
 import { LiveKitSettingsSchema, SPEECH_KEY_SECRET } from '../../adapters/voice-runtime/livekit/descriptor.js';
-import { DEFAULT_SIGNAL_PORT, startLocalVoice } from '../../adapters/voice-runtime/livekit/local.js';
+import { startLocalVoice } from '../../adapters/voice-runtime/livekit/local.js';
 import { LIVEKIT_SERVER_PINS } from '../../adapters/voice-runtime/livekit/pins.js';
 import { printingOutcomeSink } from '../../channels/console/render.js';
 import { createConversationHost } from '../../channels/host.js';
@@ -190,7 +190,7 @@ async function serveVoice(desk: VoiceReceptionist, io: TalkVoiceIo): Promise<Cal
   const outcomes: CallOutcome[] = [];
   const voice = await startLocalVoice({
     ...desk,
-    port: io.port ?? DEFAULT_SIGNAL_PORT,
+    ...(io.port === undefined ? {} : { port: io.port }),
     ...(io.nodeBinary ? { nodeBinary: io.nodeBinary } : {}),
     ...(io.workerScript ? { workerScript: io.workerScript } : {}),
     log: { warn: (fields, msg) => io.write(`voice: ${msg}${fields.err ? ` (${String(fields.err)})` : ''}`) },
