@@ -17,6 +17,7 @@ import type {
   ReplyEvent,
   Turn,
 } from '@cardea/conversation';
+import { tapRealtime } from '../channels/realtime-taps.js';
 import type {
   CallOutcome,
   ConversationHost,
@@ -140,9 +141,35 @@ function instrumentConversation(
   };
   const elapsed = () => Math.max(0, clock.now() - startedAt);
 
+  // A speech-to-speech session never calls its handler: the same events come from its governor (PANT-2921).
+  const realtime =
+    inner.realtime === undefined
+      ? undefined
+      : tapRealtime(inner.realtime, {
+          heard(turn) {
+            const index = ++turns;
+            emitSafely(bus, {
+              ...ref,
+              type: 'turn.heard',
+              data: { turn: index, modality: turn.modality },
+              untrusted: { text: untrustedText(covered?.(ref.sessionId, turn) ?? textOf(turn.parts), 'party') },
+            });
+          },
+          spoke(text) {
+            emitSafely(bus, {
+              ...ref,
+              type: 'reply.spoken',
+              data: { turn: turns, by: 'model' },
+              untrusted: { text: untrustedText(text, 'assistant') },
+            });
+            publishAction(inner.outcome());
+          },
+        });
+
   return {
     // Everything this decorator does not act on (the opening line, the contact, the mode) passes through.
     ...inner,
+    ...(realtime === undefined ? {} : { realtime }),
     get sessionId() {
       return inner.sessionId;
     },

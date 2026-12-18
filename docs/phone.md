@@ -9,6 +9,8 @@ The setup wizard offers Plivo (the default for new lines) and Twilio. Both use t
 3. Choose your public HTTPS address or the quick tunnel. Forward both HTTPS and WSS to the public listener. Cardea links the number to a Plivo application with a POST answer URL at `/hooks/<route-id>/voice`. With the tunnel, binding happens at startup. Changing the hostname updates the application.
 4. Run `cardea start`. Check the number’s linked application in Plivo, call from another phone and listen for the configured greeting. Speak a screening answer and verify a spoken response. For a forward, press 1 on the operator phone and verify two-way audio. A failed Plivo dial ends the call. The Twilio message fallback below is specific to Twilio.
 
+To have Gemini Live hear and answer on a Plivo line instead of the speech service, run `cardea settings wizard <slug> voice_runtime` at a terminal and choose `voice_runtime.gemini_live` (over the API or MCP the change waits for an approval). Google then hears the callers' voices. The receptionist's fixed lines are still spoken word for word by its speech voice. See "Voice runtime: Gemini Live" in `docs/adapters.md`.
+
 For dedicated lines, repeat setup for each receptionist with its own number. For a shared line, only the owner binds the number. Set up each destination with Plivo, choose `skip` for the number, and set `acceptFrom` to the owner slug. On the owner, known caller mappings take priority over the one-digit menu. Menu prompts speak the configured slugs, so use public names. A timeout or unknown digit reaches the owner. A missing or nonconsenting destination returns busy. Caller ID only selects a route and grants no additional trust.
 
 ### Who speaks a Plivo call
