@@ -16,6 +16,8 @@ export interface StorageEntry {
 }
 
 export interface StorageAdapter {
+  /** Bound owner of a dedicated folder destination. */
+  readonly instanceId?: string;
   /** Stores bytes under `key`, creating intermediate paths as needed. Overwrites any existing key. */
   put(key: string, data: Uint8Array): Promise<void>;
   /** Returns the stored bytes for `key`, or `undefined` when absent. */

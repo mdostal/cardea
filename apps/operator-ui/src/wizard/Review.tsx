@@ -3,7 +3,7 @@
 // answers `confirm_required` shows the exact text and is resent with it. An approval-required change
 // (D41) answers 202: nothing changed yet, and the screen says "Waiting for approval" with the id and
 // a link to the approvals screen; it is approved at a terminal, never here.
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Link } from 'wouter';
 import { type CallResult, type Confirm, OperationError, type PendingApproval } from '../api/client';
 import { Button } from '../components/Button';
@@ -28,9 +28,11 @@ export interface ReviewProps {
   /** Runs the existing operations that apply the answers; the last result is shown. */
   apply(confirm: Confirm): Promise<CallResult<{ next?: string }>>;
   onBack?: () => void;
+  /** Shown once the answers were applied: the new receptionist's "Try it now" (PANT-3007). */
+  afterApplied?: ReactNode;
 }
 
-export function Review({ lines, unavailable, label, apply, onBack }: ReviewProps) {
+export function Review({ lines, unavailable, label, apply, onBack, afterApplied }: ReviewProps) {
   const [outcome, setOutcome] = useState<Outcome>({ kind: 'idle' });
 
   const run = async (confirm: Confirm) => {
@@ -68,6 +70,7 @@ export function Review({ lines, unavailable, label, apply, onBack }: ReviewProps
       {outcome.kind === 'applied' ? (
         <StatusLine tone="ok">Applied.{outcome.next ? ` Next: ${outcome.next}` : null}</StatusLine>
       ) : null}
+      {outcome.kind === 'applied' ? afterApplied : null}
       {outcome.kind === 'pending' ? (
         <div className="pending-approval" data-approval={outcome.approval.id}>
           <StatusLine tone="warn">

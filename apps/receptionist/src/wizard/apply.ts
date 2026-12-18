@@ -123,6 +123,7 @@ import {
 import { LOCAL_VOICE_RULE, LOCAL_VOICE_RULE_VERSION } from './steps/reach.js';
 import { type RecordingChoice, recordingFromAnswers } from './steps/recording.js';
 import { BRAIN_MODEL_KEY, screeningBlock } from './steps/screening.js';
+import { ALWAYS_OFFER_KEY, SOUND_KEY, soundIsDefault, soundOf } from './steps/sound.js';
 import { type StorageWizardChoice, storageFromAnswers } from './steps/storage.js';
 
 /** The places apply can fail after the create path's own: tests inject a fault or a kill at one. */
@@ -364,6 +365,16 @@ export function planSetup(
     return refused(`the screening answers are not usable: ${text(error)}.`);
   }
 
+  // How it sounds (PANT-3007): the defaults store nothing; any other answer is a protected persona change (D41),
+  // taken from the terminal only. Over the API and MCP, receptionist.add with one waits for a person's approval.
+  const sound = soundOf(answers);
+  if (!sound.ok) return refused(sound.reason);
+  if (!soundIsDefault(answers) && by?.via !== 'cli') {
+    return refused(
+      `how it sounds is confirmed at the terminal: leave ${SOUND_KEY} and ${ALWAYS_OFFER_KEY} out here and run cardea settings set ${slug.slug} persona.fillers false (or chattiness, persona.offers.add) afterwards.`,
+    );
+  }
+
   const adapters: Record<string, AdapterChoice | null> = {};
   const secrets: PlannedSecret[] = [];
   let needsPublicAddress = false;
@@ -494,6 +505,15 @@ export function planSetup(
         adapters,
         ...(invitations ? { invitations } : {}),
         rules,
+        ...(sound.choice.fillers === undefined && sound.choice.offers.length === 0
+          ? {}
+          : {
+              persona: {
+                ...(sound.choice.fillers === undefined ? {} : { fillers: sound.choice.fillers }),
+                ...(sound.choice.offers.length === 0 ? {} : { offers: sound.choice.offers }),
+              },
+            }),
+        ...(sound.choice.chattiness === undefined ? {} : { chattiness: sound.choice.chattiness }),
       },
     },
     secrets,
