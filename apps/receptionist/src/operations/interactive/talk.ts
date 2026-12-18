@@ -116,7 +116,8 @@ export function talkModelFromEnv(env: NodeJS.ProcessEnv): { llm: LlmAdapter; sec
   }
 }
 
-async function* stdinLines(signal?: AbortSignal): AsyncIterable<string> {
+/** The lines typed at the terminal; Ctrl-C ends them like end of input. */
+export async function* stdinLines(signal?: AbortSignal): AsyncIterable<string> {
   const rl = createInterface({ input: process.stdin, terminal: false });
   // Ctrl-C ends the session like end of input: the caller hung up.
   rl.on('SIGINT', () => rl.close());

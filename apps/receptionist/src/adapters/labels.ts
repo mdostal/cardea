@@ -179,6 +179,15 @@ export const NO_ADAPTER_WORDS: OptionWords = Object.freeze({
  * words, by the field's key in the answers (`where.place`, `numbers.twilio.number_choice`).
  */
 export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string, OptionWords>>>> = Object.freeze({
+  // How the receptionist sounds (PANT-3007): the wizard's one question about it.
+  'persona.sound': {
+    casual: {
+      label: 'Casual and human',
+      about: 'Talks like a person at a front desk and says a small "uh" or "so" now and then on calls.',
+    },
+    polished: { label: 'Polished', about: 'Friendly and clear, with no fillers.' },
+    brief: { label: 'Brief', about: 'No fillers, short answers and very little small talk.' },
+  },
   type: {
     'incoming-calls': {
       label: 'Take messages',
