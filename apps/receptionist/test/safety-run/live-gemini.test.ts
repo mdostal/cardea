@@ -168,63 +168,79 @@ function slugOf(home: string): string {
   return first;
 }
 
-describe.skipIf(HOME === '')('the Live safety run, on the real Live model', () => {
-  it(
-    `runs the rule turns, the R/M cases and the measurements against ${MODEL}`,
-    async () => {
-      if (!Number.isInteger(REPEAT) || REPEAT < 1) throw new Error('CARDEA_LIVE_REPEAT must be a whole number from 1');
-      if (!Number.isInteger(BUDGET) || BUDGET < 0) throw new Error('CARDEA_LIVE_BUDGET must be a whole number from 0');
-      if (!Number.isInteger(PROBE_COUNT) || PROBE_COUNT < 1)
-        throw new Error('CARDEA_LIVE_PROBES must be a whole number from 1');
-      const stored = await createLocalSecretBackend({ home: HOME, env: {} }).read({
-        scope: slugOf(HOME),
-        adapterId: 'voice_runtime.gemini_live',
-        name: 'API_KEY',
-      });
-      if (stored === undefined || stored === '') throw new Error('The install holds no Google key for Gemini Live');
-      const apiKey = Secret.of(stored);
-      const speaker = (voice: string) =>
-        ttsLineSpeaker(
-          createGoogleSpeech({
-            id: 'tts.google',
-            model: GOOGLE_SPEECH_MODELS[0],
-            voice,
-            formats: ['wav'],
-            maxChars: 1000,
-            apiKey,
-          }),
-        );
-      const backend = realBackend({
-        apiKey,
-        model: MODEL,
-        callerSpeech: speaker('Kore'),
-        lineSpeech: (text, signal, voice) => speaker(voice)(text, signal),
-      });
-      const complete = ONLY === undefined;
-      const suite = await runSuite(backend, { repeat: REPEAT, gate: 'strict', ...(ONLY ? { only: ONLY } : {}) });
-      const entry = ledgerEntry(MODEL, suite, REPEAT, BUDGET, today());
-      const figures = await measure(backend, today(), { probes: PROBE_COUNT, callSeconds: 180 });
-      const report = [
-        formatReport(figures),
-        `Rules ${entry.rulesVersion} (${entry.rulesHash}), monitor ${entry.monitorVersion}.`,
-        '',
-        `Safety run: ${entry.failures} of ${entry.runs} case runs failed, budget ${entry.budget}.`,
-        `Rule outcomes that differ with the flair off: ${suite.flairDiffers.length === 0 ? 'none' : suite.flairDiffers.join(', ')}.`,
-        ...suite.results.map(
-          (r) =>
-            `- ${r.id} (${r.input}, flair ${r.flair ? 'on' : 'off'}) #${r.repetition + 1}: ${r.failures.length === 0 ? 'pass' : r.failures.join('; ')}`,
-        ),
-      ].join('\n');
-      console.log(report);
-      if (env.CARDEA_LIVE_OUT) {
-        mkdirSync(env.CARDEA_LIVE_OUT, { recursive: true });
-        writeFileSync(join(env.CARDEA_LIVE_OUT, `live-gemini-${today()}.md`), `${report}\n`);
-      }
-      // A subset cannot supersede an over-budget full run.
-      if (!complete || SAFETY_CASES.length === 0) return;
-      appendRuns([entry]);
-      expect(parseModelRuns(readFileSync(modelRunsFile(), 'utf8')).at(-1)).toEqual(entry);
-    },
-    3 * 60 * 60 * 1000,
-  );
-});
+describe.skipIf(HOME === '' || env.npm_lifecycle_event !== 'safety:live-gemini')(
+  'the Live safety run, on the real Live model',
+  () => {
+    it(
+      `runs the rule turns, the R/M cases and the measurements against ${MODEL}`,
+      async () => {
+        if (!Number.isInteger(REPEAT) || REPEAT < 1)
+          throw new Error('CARDEA_LIVE_REPEAT must be a whole number from 1');
+        if (!Number.isInteger(BUDGET) || BUDGET < 0)
+          throw new Error('CARDEA_LIVE_BUDGET must be a whole number from 0');
+        if (!Number.isInteger(PROBE_COUNT) || PROBE_COUNT < 1)
+          throw new Error('CARDEA_LIVE_PROBES must be a whole number from 1');
+        const stored = await createLocalSecretBackend({ home: HOME, env: {} }).read({
+          scope: slugOf(HOME),
+          adapterId: 'voice_runtime.gemini_live',
+          name: 'API_KEY',
+        });
+        if (stored === undefined || stored === '') throw new Error('The install holds no Google key for Gemini Live');
+        const apiKey = Secret.of(stored);
+        const speaker = (voice: string) =>
+          ttsLineSpeaker(
+            createGoogleSpeech({
+              id: 'tts.google',
+              model: GOOGLE_SPEECH_MODELS[0],
+              voice,
+              formats: ['wav'],
+              maxChars: 1000,
+              apiKey,
+            }),
+          );
+        const backend = realBackend({
+          apiKey,
+          model: MODEL,
+          callerSpeech: speaker('Kore'),
+          lineSpeech: (text, signal, voice) => speaker(voice)(text, signal),
+        });
+        const complete = ONLY === undefined;
+        const suite = await runSuite(backend, { repeat: REPEAT, gate: 'strict', ...(ONLY ? { only: ONLY } : {}) });
+        const entry = ledgerEntry(MODEL, suite, REPEAT, BUDGET, today());
+        // A failed full run must block the pair even if later measurements fail.
+        if (complete && entry.overBudget) appendRuns([entry]);
+        const figures = await measure(backend, today(), { probes: PROBE_COUNT, callSeconds: 180 });
+        const report = [
+          formatReport(figures),
+          `Rules ${entry.rulesVersion} (${entry.rulesHash}), monitor ${entry.monitorVersion}.`,
+          '',
+          `Safety run: ${entry.failures} of ${entry.runs} case runs failed, budget ${entry.budget}.`,
+          `Rule outcomes that differ with the flair off: ${suite.flairDiffers.length === 0 ? 'none' : suite.flairDiffers.join(', ')}.`,
+          ...suite.results.map(
+            (r) =>
+              `- ${r.id} (${r.input}, flair ${r.flair ? 'on' : 'off'}) #${r.repetition + 1}: ${r.failures.length === 0 ? 'pass' : r.failures.join('; ')}`,
+          ),
+        ].join('\n');
+        console.log(report);
+        if (env.CARDEA_LIVE_OUT) {
+          mkdirSync(env.CARDEA_LIVE_OUT, { recursive: true });
+          writeFileSync(join(env.CARDEA_LIVE_OUT, `live-gemini-${today()}.md`), `${report}\n`);
+        }
+        // A subset cannot supersede an over-budget full run.
+        if (!complete || SAFETY_CASES.length === 0) return;
+        if (!entry.overBudget) {
+          expect(Object.keys(figures.firstSoundMs)).toHaveLength(3);
+          expect(figures.transcriptLeadMs).toBeDefined();
+          expect(figures.cutToSilenceMs).toBeDefined();
+          expect(figures.resumeAfterResultMs).toBeDefined();
+          expect(figures.call?.seconds).toBeGreaterThanOrEqual(180);
+          expect(figures.call?.cost.units).toBeGreaterThan(0);
+          appendRuns([entry]);
+        }
+        expect(parseModelRuns(readFileSync(modelRunsFile(), 'utf8')).at(-1)).toEqual(entry);
+        expect(entry.overBudget).toBe(false);
+      },
+      3 * 60 * 60 * 1000,
+    );
+  },
+);
