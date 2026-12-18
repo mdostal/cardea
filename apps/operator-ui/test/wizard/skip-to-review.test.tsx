@@ -144,6 +144,23 @@ describe('PANT-2703 Skip to review', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Screening' })).toBeTruthy();
   });
 
+  it('also stops when meeting recording follows a confirmed call recording choice', async () => {
+    const user = userEvent.setup();
+    const meeting: WizardStepView = {
+      id: 'meeting_recording',
+      title: 'Meeting recording',
+      fields: [{ name: 'meeting', label: 'Record meeting audio?', kind: 'boolean', required: true, suggested: true }],
+    };
+    const { client, calls } = createFakeClient({ 'wizard.next': planOver([RECORDING, STORAGE, meeting]) });
+    renderScreen(<Wizard />, { services: fakeServices({ client }) });
+    await user.click(await screen.findByRole('button', { name: 'Next' }));
+    await user.click(await screen.findByRole('button', { name: 'Skip to review' }));
+    expect(await screen.findByRole('heading', { name: 'Meeting recording' })).toBeTruthy();
+    const last = calls.filter((call) => call.name === 'wizard.next').at(-1);
+    expect(last?.input).toEqual({ answers: { record: true, storage: 'local' } });
+    expect(screen.queryByRole('button', { name: 'Skip to review' })).toBeNull();
+  });
+
   it('stops at a step the plan refuses, with its messages beside the fields', async () => {
     const user = userEvent.setup();
     const { client } = createFakeClient({ 'wizard.next': planOver(PLAN) });

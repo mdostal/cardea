@@ -204,8 +204,8 @@ export function Wizard({ slug, capability }: WizardProps) {
   /**
    * "Skip to review": this step and every one after it answered as pressing Next through them would, with each
    * step's starting answers and the optional parts skipped for now (PANT-2703; the help says "press Enter through
-   * the rest"). It stops at the first step that needs the operator: one whose answers the plan refuses, shown
-   * with its messages, or one waiting for a protected value at the terminal. Back still goes one step at a time.
+   * the rest"). It stops at the first step that needs the operator: a decision without a default,
+   * a refusal or a missing protected value. Back still goes one step at a time.
    */
   const toReview = async () => {
     if (shown === null || !plan) return;

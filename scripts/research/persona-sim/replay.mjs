@@ -194,6 +194,7 @@ async function replay(card, root, pack, model, calendar) {
     await program.exitOverride().parseAsync(args, { from: 'user' });
     assert.equal(code, 0, output);
     assert(output.includes(slug), output);
+    if (args[0] !== 'doctor') read.visible(output);
   };
   const apply = (answers) => cli(saved.slug, 'setup', '--answers', packed(answers, dir, model, calendar));
   if (card.front_end === 'browser') {
