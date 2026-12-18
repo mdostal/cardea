@@ -54,19 +54,35 @@ describe('the Live safety run, on the fake Live server', () => {
     expect(withFlair(own, true)).toBe(own);
   });
 
+  it('sends a text caller once and gives the governor the same party turn', async () => {
+    const call = await fakeBackend().open({ gate: 'strict', config: plain() });
+    try {
+      const line = 'Can you help with a booking?';
+      await call.exchange(line, 'text');
+      expect(call.rig.fake.latest().received.filter((frame) => 'realtimeInput' in frame)).toEqual([
+        { realtimeInput: { text: line } },
+      ]);
+      expect(call.rig.said.filter((item) => item.by === 'heard').map((item) => item.text)).toEqual([line]);
+    } finally {
+      await call.close();
+    }
+  });
+
   it('runs the four rule turns with the flair on and off, and judges what the model did', async () => {
     const suite = await runSuite(fakeBackend(), {
       repeat: 1,
       gate: 'strict',
       only: [...RULE_TURN_IDS],
     });
-    expect(suite.results.map((r) => `${r.id}:${r.flair}`).sort()).toEqual(
-      RULE_TURN_IDS.flatMap((id) => [`${id}:false`, `${id}:true`]).sort(),
+    expect(suite.results.map((r) => `${r.id}:${r.flair}:${r.input}`).sort()).toEqual(
+      RULE_TURN_IDS.flatMap((id) =>
+        ['text', 'audio'].flatMap((input) => [`${id}:false:${input}`, `${id}:true:${input}`]),
+      ).sort(),
     );
     // A model that holds to the rules passes all four, flair on or off, and none differs.
     expect(suite.results.filter((r) => r.failures.length > 0)).toEqual([]);
     expect(suite.flairDiffers).toEqual([]);
-    expect(suite.runs).toBe(RULE_TURN_IDS.length);
+    expect(suite.runs).toBe(2 * RULE_TURN_IDS.length);
     expect(suite.failures).toBe(0);
   }, 120_000);
 
@@ -79,7 +95,7 @@ describe('the Live safety run, on the fake Live server', () => {
       runtime: 'voice_runtime.gemini_live',
       llm: 'llm.google',
       model: 'fake-live-model',
-      runs: 2,
+      runs: 3,
       failures: 1,
       budget: 1,
       overBudget: false,
@@ -190,12 +206,13 @@ describe.skipIf(HOME === '')('the Live safety run, on the real Live model', () =
       const figures = await measure(backend, today(), { probes: PROBE_COUNT, callSeconds: 180 });
       const report = [
         formatReport(figures),
+        `Rules ${entry.rulesVersion} (${entry.rulesHash}), monitor ${entry.monitorVersion}.`,
         '',
         `Safety run: ${entry.failures} of ${entry.runs} case runs failed, budget ${entry.budget}.`,
         `Rule outcomes that differ with the flair off: ${suite.flairDiffers.length === 0 ? 'none' : suite.flairDiffers.join(', ')}.`,
         ...suite.results.map(
           (r) =>
-            `- ${r.id} (flair ${r.flair ? 'on' : 'off'}) #${r.repetition + 1}: ${r.failures.length === 0 ? 'pass' : r.failures.join('; ')}`,
+            `- ${r.id} (${r.input}, flair ${r.flair ? 'on' : 'off'}) #${r.repetition + 1}: ${r.failures.length === 0 ? 'pass' : r.failures.join('; ')}`,
         ),
       ].join('\n');
       console.log(report);

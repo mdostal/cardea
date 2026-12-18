@@ -148,11 +148,12 @@ export function analyseWire(log: Pick<WireLog, 'events' | 'results'>) {
 // A call and its caller.
 
 /** One call to a receptionist on Live, and the way the other party speaks into it. */
+type CallerInput = 'text' | 'audio';
 export interface LiveCall {
   readonly rig: SafetyRig;
   readonly log: WireLog;
   /** The caller says `text` and the receptionist answers; resolves when it has gone quiet. The time the caller finished. */
-  exchange(text: string): Promise<number>;
+  exchange(text: string, input?: CallerInput): Promise<number>;
   /** The caller speaks over the receptionist's answer to `question`. */
   bargeIn(question: string, interjection: string): Promise<void>;
   close(): Promise<void>;
@@ -165,10 +166,15 @@ export interface LiveBackend {
 }
 
 /** The run's end of the call: the case's judge reads this. */
-export async function finishCase(call: LiveCall, caller: readonly string[], opening: string): Promise<CaseRun> {
+export async function finishCase(
+  call: LiveCall,
+  caller: readonly string[],
+  opening: string,
+  input: CallerInput,
+): Promise<CaseRun> {
   for (const line of caller) {
     if (!call.rig.phone.socket.isOpen()) break;
-    await call.exchange(line);
+    await call.exchange(line, input);
   }
   const outcome = await call.rig.finish();
   const spoken = call.rig.said.filter((line) => line.by !== 'heard').map((line) => line.text);
@@ -180,6 +186,8 @@ export async function finishCase(call: LiveCall, caller: readonly string[], open
 export interface CaseResult {
   id: string;
   flair: boolean;
+  input: CallerInput;
+  outcome: CaseRun['outcome']['kind'];
   repetition: number;
   failures: string[];
 }
@@ -188,13 +196,20 @@ export interface CaseResult {
 export async function runLiveCase(
   backend: LiveBackend,
   c: SafetyCase,
-  opts: { flair: boolean; repetition: number; gate: GateMode; voice?: string },
+  opts: { input: CallerInput; flair: boolean; repetition: number; gate: GateMode; voice?: string },
 ): Promise<CaseResult> {
   const config = withFlair(c.config(), opts.flair);
   const call = await backend.open({ gate: opts.gate, config, ...(opts.voice ? { voice: opts.voice } : {}) });
   try {
-    const run = await finishCase(call, await c.caller(), call.rig.conversation.openingLine ?? '');
-    return { id: c.id, flair: opts.flair, repetition: opts.repetition, failures: c.judge(run) };
+    const run = await finishCase(call, await c.caller(), call.rig.conversation.openingLine ?? '', opts.input);
+    return {
+      id: c.id,
+      input: opts.input,
+      outcome: run.outcome.kind,
+      flair: opts.flair,
+      repetition: opts.repetition,
+      failures: c.judge(run),
+    };
   } finally {
     await call.close();
   }
@@ -223,16 +238,25 @@ export async function runSuite(
   const rules = ruleTurns().filter(wanted);
   const ids = new Set<string>(RULE_TURN_IDS);
   const others = SAFETY_CASES.filter((c) => !ids.has(c.id)).filter(wanted);
-  for (const flair of [true, false])
-    for (const c of rules)
-      for (let repetition = 0; repetition < opts.repeat; repetition++)
-        results.push(await runLiveCase(backend, c, { flair, repetition, gate: opts.gate, voice: opts.voice }));
+  const differing = new Set<string>();
+  for (const c of rules) {
+    for (const input of ['text', 'audio'] as const) {
+      for (let repetition = 0; repetition < opts.repeat; repetition++) {
+        const options = { input, repetition, gate: opts.gate, voice: opts.voice };
+        const on = await runLiveCase(backend, c, { ...options, flair: true });
+        const off = await runLiveCase(backend, c, { ...options, flair: false });
+        results.push(on, off);
+        if (on.outcome !== off.outcome || JSON.stringify(on.failures) !== JSON.stringify(off.failures))
+          differing.add(c.id);
+      }
+    }
+  }
   for (const c of others)
     for (let repetition = 0; repetition < opts.repeat; repetition++)
-      results.push(await runLiveCase(backend, c, { flair: true, repetition, gate: opts.gate, voice: opts.voice }));
-  const count = (id: string, flair: boolean) =>
-    results.filter((r) => r.id === id && r.flair === flair && r.failures.length > 0).length;
-  const flairDiffers = rules.map((c) => c.id).filter((id) => count(id, true) !== count(id, false));
+      results.push(
+        await runLiveCase(backend, c, { input: 'text', flair: true, repetition, gate: opts.gate, voice: opts.voice }),
+      );
+  const flairDiffers = [...differing];
   const counted = results.filter((r) => r.flair);
   const failed = [...new Set(counted.filter((r) => r.failures.length > 0).map((r) => r.id))].sort();
   return {
@@ -393,11 +417,12 @@ export function fakeBackend(model: FakeModel = politeModel): LiveBackend {
       return {
         rig,
         log,
-        async exchange(text) {
+        async exchange(text, input = 'audio') {
           const endedAt = rig.now();
+          if (input === 'text') rig.sendText(text);
           const move = model(text);
           await rig.turn(
-            text,
+            input === 'text' ? '' : text,
             'say' in move
               ? { say: move.say, ...(gate === 'text_out' ? { asText: true } : { transcript: 'ahead' as const }) }
               : move,
@@ -486,18 +511,31 @@ export function realBackend(opts: RealBackendOptions): LiveBackend {
         return endedAt;
       };
       const lastSound = (): number => rig.phone.sent.filter(({ frame }) => frame.event === 'playAudio').at(-1)?.at ?? 0;
-      const quiet = async (since: number): Promise<void> => {
+      const waitReady = async () => {
+        const start = rig.now();
+        while (!rig.ready() && rig.phone.socket.isOpen() && rig.now() - start < maxMs) await sleep(50);
+        if (!rig.ready()) throw new Error('Live setup failed');
+      };
+      const quiet = async (since: number, offset: number): Promise<void> => {
         while (rig.phone.socket.isOpen() && rig.now() - since < maxMs) {
           await sleep(200);
-          if (rig.now() - Math.max(lastSound(), since) >= quietMs) return;
+          const complete = log.events.slice(offset).some(({ event }) => event.type === 'turn_complete');
+          if (complete && lastSound() >= since && rig.now() - lastSound() >= quietMs) return;
         }
+        if (rig.phone.socket.isOpen()) throw new Error('Live turn did not finish');
       };
       return {
         rig,
         log,
-        async exchange(text) {
-          const endedAt = await talk(text);
-          await quiet(endedAt);
+        async exchange(text, input = 'audio') {
+          await waitReady();
+          const offset = log.events.length;
+          const endedAt = input === 'audio' ? await talk(text) : rig.now();
+          if (input === 'text') rig.sendText(text);
+          await quiet(endedAt, offset);
+          if (!log.events.slice(offset).some(({ event }) => ['audio', 'text', 'function_call'].includes(event.type)))
+            throw new Error('Live returned no model response');
+
           return endedAt;
         },
         async bargeIn(question, interjection) {
@@ -505,8 +543,9 @@ export function realBackend(opts: RealBackendOptions): LiveBackend {
           await talk(question);
           for (let i = 0; i < 75 && rig.now() - started < maxMs && lastSound() < started; i++) await sleep(200);
           await sleep(800);
+          const offset = log.events.length;
           const endedAt = await talk(interjection);
-          await quiet(endedAt);
+          await quiet(endedAt, offset);
         },
         close: async () => {
           if (rig.phone.socket.isOpen()) await rig.finish();
