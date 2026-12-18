@@ -113,7 +113,7 @@ describe('the wizard and the Live pair', () => {
     const { prompter } = await chooseRuntime([run()]);
     expect(prompter.problems).toContain(`adapters.voice_runtime: ${OVER}`);
     // The list of runtimes says so before anything is chosen.
-    expect(prompter.shown.join('\n')).toContain('is marked unsafe and cannot be chosen: ');
+    expect(prompter.shown.join('\n')).toContain('is marked unsafe and cannot be chosen until it has passed');
   });
 
   it('offers Live once a run passed, and asks its own steps', async () => {

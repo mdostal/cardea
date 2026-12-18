@@ -370,10 +370,12 @@ function choiceStep(
   const unsafe =
     ask.capability === VOICE_RUNTIME_CAPABILITY
       ? ids.flatMap((id) => {
-          const why = runtimeRunConflict(id, withCurrent(context.answers, context.current));
-          return why === undefined
+          // The full reason names the runtime and the command to run; the lead stays in plain words.
+          return runtimeRunConflict(id, withCurrent(context.answers, context.current)) === undefined
             ? []
-            : [`${optionLabel(field.name, id)} is marked unsafe and cannot be chosen: ${why}`];
+            : [
+                `${optionLabel(field.name, id)} is marked unsafe and cannot be chosen until it has passed the conversation safety run.`,
+              ];
         })
       : [];
   const lead = [
