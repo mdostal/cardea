@@ -103,6 +103,7 @@ import {
   BRAND_KEY,
   CALENDAR_CAPABILITY,
   keysLeftForLater,
+  LLM_CAPABILITY,
   MEMORY_CAPABILITY,
   NUMBERS_CAPABILITY,
   presetOf,
@@ -110,6 +111,7 @@ import {
   SLUG_KEY,
   TYPE_KEY,
   TYPE_PRESETS,
+  VOICE_RUNTIME_CAPABILITY,
 } from './steps/core.js';
 import {
   NUMBER_CHOICE_FIELD,
@@ -308,6 +310,11 @@ function adapterSetup(
   return { ok: true, choice: { id: adapter.id, settings: parsed.data as Record<string, unknown> }, secrets };
 }
 
+/** Plans with the choices the run offered: `memory.mnemosyne` only where its probe found spaces (PANT-2794). */
+function spacesOption(input: WizardApplyInput): { mnemosyneSpaces?: boolean } {
+  return input.mnemosyneSpaces === undefined ? {} : { mnemosyneSpaces: input.mnemosyneSpaces };
+}
+
 /**
  * Works out, from complete answers, what to create. Pure: nothing is read or written. An answer that
  * is not a question of the plan, an incomplete plan or anything that cannot be stored is refused here.
@@ -319,7 +326,7 @@ export function planSetup(
 ): ({ ok: true } & PlannedSetup) | { ok: false; reason: string } {
   const { answers } = input;
   const preset = presetOf(answers);
-  const plan = buildWizardPlan(registry, preset, answers);
+  const plan = buildWizardPlan(registry, preset, answers, undefined, spacesOption(input));
   if (plan.next !== null) return refused(`the step ${plan.next.id} is not answered.`);
   const fields = plan.steps.flatMap((step) => step.fields);
   const asked = new Set(fields.map((field) => field.name));
@@ -731,6 +738,8 @@ export function capabilityScope(
   );
   const invitations = capability === CALENDAR_CAPABILITY ? { invitations: { ...meetingsOf(document), canRecord } } : {};
   // The other adapters in use, so a choice that cannot run beside one of them is refused.
+  const llm = document.adapters[LLM_CAPABILITY];
+  const model = llm?.settings?.model;
   const inUse = Object.fromEntries(
     Object.entries(document.adapters).map(([name, choice]) => [name, choice === null ? null : choice.id]),
   );
@@ -742,6 +751,9 @@ export function capabilityScope(
         asks: [keep === undefined ? rest : { ...rest, default: keep }],
         ...invitations,
         current: inUse,
+        ...(capability === VOICE_RUNTIME_CAPABILITY && llm && typeof model === 'string'
+          ? { storedModel: { [`${llm.id}.model`]: model } }
+          : {}),
       },
       capability,
     },
@@ -787,7 +799,7 @@ export function planCapability(
   | { ok: false; reason: string } {
   const { answers } = input;
   const { capability, preset } = scope;
-  const plan = buildWizardPlan(registry, preset, answers, capability);
+  const plan = buildWizardPlan(registry, preset, answers, capability, spacesOption(input));
   if (plan.next !== null) return refused(`the step ${plan.next.id} is not answered.`);
   const fields = plan.steps.flatMap((step) => step.fields);
   const asked = new Set(fields.map((field) => field.name));
