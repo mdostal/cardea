@@ -98,7 +98,7 @@ async function sinkHome() {
       const result = await h.service.setAdapter(
         h.home,
         { slug: slug('studio'), capability: CONTACTS_SINK_CAPABILITY, adapter, settings: {} },
-        CLI,
+        { ...CLI, confirmedVia: 'prompt' },
       );
       expect(result.ok).toBe(true);
     },
