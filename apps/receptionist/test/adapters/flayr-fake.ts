@@ -18,7 +18,7 @@ afterEach(() => vi.restoreAllMocks());
 
 // Flayr v2 response envelopes, at the HTTPS boundary so the real status,
 // redirect and streaming limits run without contacting a network.
-export function fakeFlayr() {
+export function fakeFlayr(images: Record<string, Buffer> = {}) {
   const png = readFileSync(join(defaultCharacterDir(), 'idle.png'));
   const characters = [
     { id: 'one', name: 'Example One' },
@@ -49,7 +49,7 @@ export function fakeFlayr() {
       url.hostname === 'images.example'
         ? path === '/html'
           ? Buffer.from('<html>')
-          : png
+          : (images[path] ?? png)
         : Buffer.from(JSON.stringify(routes[path] ?? {}));
     const res = Object.assign(Readable.from([body]), {
       statusCode: path === '/redirect' ? 302 : 200,
