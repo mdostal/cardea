@@ -127,6 +127,9 @@ export type RecordResult =
   | { ok: false; reason: 'not_found' | 'final' | 'notes_needed' };
 
 const MAX_ATTEMPTS = 3;
+/** How long a worker holds a person while it prepares a message. */
+const CLAIM_MS = 5 * 60_000;
+
 export const NOTES_MAX = 2000;
 
 /** A message that arrived in a thread of a connection. */
@@ -272,12 +275,23 @@ export function createDispatchEngine(deps: DispatchDeps) {
       return 'skipped';
     }
     if (!driver.ready(dispatch.connection)) return 'waiting';
-    // One worker takes a person at a time: whoever bumps the attempt count from what it read wins.
+    // One worker takes a person at a time, and only while the person still waits for this very message:
+    // the claim is one conditional write that a second worker, however late it read the row, cannot repeat.
+    // It is a lease, so a worker that died does not hold the person for good.
+    const at0 = now();
     const claimed = await store.run(
-      "UPDATE dispatch_items SET attempts = attempts + 1, updated_at = ? WHERE id = ? AND attempts = ? AND state IN ('queued','sent')",
-      [now().toISOString(), item.id, item.attempts],
+      `UPDATE dispatch_items SET attempts = attempts + 1, claimed_until = ?, updated_at = ?
+        WHERE id = ? AND (claimed_until IS NULL OR claimed_until <= ?)
+          AND ${
+            kind === 'first'
+              ? "state = 'queued'"
+              : `state = 'sent' AND follow_up_due_at IS NOT NULL AND follow_ups_made = ${Math.trunc(item.followUpsMade)}`
+          }`,
+      [new Date(at0.getTime() + CLAIM_MS).toISOString(), at0.toISOString(), item.id, at0.toISOString()],
     );
     if (claimed.changes === 0) return 'waiting';
+    const release = () =>
+      store.run('UPDATE dispatch_items SET claimed_until = NULL WHERE id = ?', [item.id]).then(() => undefined);
     const wording = kind === 'first' ? dispatch.wording : (dispatch.followUpWording ?? dispatch.wording);
     const result = await driver
       .prepare({
@@ -295,6 +309,7 @@ export function createDispatchEngine(deps: DispatchDeps) {
       })
       .catch((): DriverResult => ({ ok: false, reason: 'unavailable' }));
     if (!result.ok) {
+      await release();
       if (result.reason === 'refused') {
         await skip(item, 'driver_refused', ref);
         return 'skipped';
@@ -321,6 +336,7 @@ export function createDispatchEngine(deps: DispatchDeps) {
       },
       now(),
     );
+    await release();
     // The thread is Cardea's from the first message on: the replies are answered by this receptionist.
     await setThreadOwner(store, {
       connection: dispatch.connection,

@@ -71,12 +71,14 @@ export interface ComposedMail {
  * A mail composer over the receptionist's own store: it holds one reply per mail, as the Gmail channel's
  * mailbox does, and records it. It has no way to send, which is the point: a dispatch prepares only.
  */
-export function fakeComposer(home: HomePath, connections = ['channel.gmail']) {
+export function fakeComposer(home: HomePath, connections = ['channel.gmail'], delayMs = 0) {
   const composed: ComposedMail[] = [];
   const composer: MailComposer = {
     has: (_slug, connection) => connections.includes(connection),
     async compose(_slug, connection, message) {
       if (!connections.includes(connection)) throw new Error('not connected');
+      // Slow enough that a second worker, started meanwhile, reads the person still waiting.
+      if (delayMs > 0) await new Promise((done) => setTimeout(done, delayMs));
       const thread = message.thread ?? `thr-${composed.length + 1}-${randomUUID().slice(0, 4)}`;
       const reply = await withStore(home, async (store) => {
         const held = await holdReply(store, {

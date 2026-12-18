@@ -39,6 +39,8 @@ CREATE TABLE dispatch_items (
   autonomy TEXT,
   send TEXT CHECK(send IS NULL OR send IN ('on_approval','by_hand')),
   attempts INTEGER NOT NULL DEFAULT 0,
+  -- One worker prepares a person at a time: the claim holds until this time, or until it is released.
+  claimed_until TEXT,
   follow_ups_made INTEGER NOT NULL DEFAULT 0,
   drafted_at TEXT,
   sent_at TEXT,

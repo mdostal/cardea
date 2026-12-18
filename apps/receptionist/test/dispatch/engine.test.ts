@@ -351,6 +351,57 @@ describe('text from the pipeline is data', () => {
   });
 });
 
+describe('two workers at once never prepare a person twice', () => {
+  it('one draft and one dispatched outcome per recipient, however the workers overlap', async () => {
+    const r = rig();
+    // Submitted while the connection cannot draft: the people wait.
+    const idle = fakeComposer(h.home, []);
+    (r.services.dispatch as { mail?: unknown }).mail = idle.composer;
+    const { dispatch } = await r.submit();
+    expect(idle.composed).toEqual([]);
+    // Two workers, each on its own connection to the file, over a composer that takes its time.
+    const slow = fakeComposer(h.home, ['channel.gmail'], 40);
+    (r.services.dispatch as { mail?: unknown }).mail = slow.composer;
+    const reports = await Promise.all([1, 2, 3].map(() => r.run<{ drafted: number }>('dispatch.work', { slug: SLUG })));
+    expect(reports.reduce((n, x) => n + x.drafted, 0)).toBe(3);
+    expect(slow.composed).toHaveLength(3);
+    expect(new Set(slow.composed.map((m) => m.to)).size).toBe(3);
+    const held = await withStore(h.home, (store) => listHeldReplies(store));
+    expect(held).toHaveLength(3);
+    const { outcomes } = await r.run('outcomes.list', { slug: SLUG, kind: 'dispatched' });
+    expect(outcomes).toHaveLength(3);
+    expect((await r.show(dispatch)).people.map((p: { state: string }) => p.state)).toEqual([
+      'drafted',
+      'drafted',
+      'drafted',
+    ]);
+  });
+
+  it('a follow-up that is due is prepared once by overlapping workers', async () => {
+    const r = rig();
+    const list = sampleList({ follow_up: { after_days: 1, wording: 'Hello {name}, a nudge.', max: 2 } });
+    const { dispatch } = await r.submit(list);
+    const held = await withStore(h.home, (store) => listHeldReplies(store));
+    const sentAt = r.clock.at.toISOString();
+    await withStore(h.home, async (store) => {
+      for (const reply of held)
+        await store.run("UPDATE held_replies SET state='sent', sent_text=draft_text, sent_at=? WHERE id=?", [
+          sentAt,
+          reply.id,
+        ]);
+    });
+    await r.run('dispatch.work', { slug: SLUG });
+    r.clock.at = new Date(r.clock.at.getTime() + 2 * DAY);
+    const slow = fakeComposer(h.home, ['channel.gmail'], 40);
+    (r.services.dispatch as { mail?: unknown }).mail = slow.composer;
+    await Promise.all([1, 2, 3].map(() => r.run('dispatch.work', { slug: SLUG })));
+    expect(slow.composed).toHaveLength(3);
+    expect((await r.show(dispatch)).people.map((p: { follow_ups_made: number }) => p.follow_ups_made)).toEqual([
+      1, 1, 1,
+    ]);
+  });
+});
+
 describe('LinkedIn: the draft waits for the operator to send it by hand', () => {
   it('holds a LinkedIn draft, and mark-sent is a sent outcome', async () => {
     const r = rig({ autonomy: 'draft_only' });
