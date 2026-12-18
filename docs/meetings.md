@@ -194,7 +194,7 @@ With `conversation` it still changes to the rule of `addressed`, so that it does
 - when the invitation lists more than two other people, or lists you (`meetings.operator_address`), from the start;
 - when a second person is heard, from then on. This needs a way in that says who is speaking; a phone line does not.
 
-A meeting joined by hand has no invitation, so only the second applies there. What is written in the meeting's chat is neither read, kept nor answered.
+A meeting joined by hand has no invitation, so only the second applies there. The Chrome attach joiner can [save Meet chat as data](live-meet-chat.md). Chat never triggers a reply.
 
 ### Bringing you in
 
