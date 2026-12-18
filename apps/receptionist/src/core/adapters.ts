@@ -100,7 +100,7 @@ export interface HomeAccess {
   /** One adapter's secrets in one receptionist: declared names only. */
   secretsFor(
     scopeId: string,
-    adapter: AdapterDescriptor<string>,
+    adapter: Pick<AdapterDescriptor<string>, 'id' | 'secrets'>,
     onInstallDefaultUse?: (name: string) => void,
   ): ScopedSecrets;
   /** What the adapter's doctor check needs. Creates the adapter's own directory when missing. */

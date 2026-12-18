@@ -14,6 +14,14 @@ const WRITTEN_BY_ANYONE =
 
 export const EXCLUSIONS: readonly SurfaceExclusion[] = [
   {
+    name: 'dm.intake',
+    cli: false,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api: 'Only a signed local HTTP post has a loopback peer. Use linkedin paste for manual entry.',
+    why_not_mcp: 'Only local readers post signed messages. No model may impersonate a reader.',
+  },
+  {
     name: 'init',
     cli: true,
     api: false,

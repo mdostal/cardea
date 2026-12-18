@@ -1,6 +1,16 @@
-import { ActionSchema, type LlmAdapter, type LlmRequest, memoryPart } from '@cardea/conversation';
+import { ActionSchema, type LlmAdapter, type LlmRequest, memoryPart, type Secret } from '@cardea/conversation';
 import { z } from 'zod';
-import { LINKEDIN, linkedinPaste, normaliseProfile, type Paste } from '../adapters/channel/linkedin-paste.js';
+import {
+  acceptSigned,
+  bridge,
+  type DirectMessage,
+  DM,
+  party,
+  SIGNING_KEY,
+  type SignedMessage,
+  validKey,
+} from '../adapters/channel/dm-bridge.js';
+import { draftMessage, LINKEDIN, type Paste } from '../adapters/channel/linkedin-paste.js';
 import type { RecallHook } from '../calls/recall.js';
 import { TEXT_CONVERSATION_LIMITS } from '../channels/text/limits.js';
 import { deriveContactId } from '../contracts/contact.js';
@@ -11,6 +21,11 @@ import { createPitchController, PITCH_CLOSING_LINE } from '../screening/pitch.js
 import { openReceptionistFile } from '../store/receptionist-store.js';
 import type { HomePath, Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
+import { getThreadOwner } from '../threads/owners.js';
+import { recordInbound } from '../triage/inbound.js';
+import { threadQuarantined } from '../triage/quarantine.js';
+import { decideTriage, recordTriage } from '../triage/service.js';
+import { createTriage } from '../triage/triage.js';
 import type { LiveSide } from './live-side.js';
 import type { AdapterMechanism } from './main.js';
 import { outreachGuard } from './outreach.js';
@@ -18,7 +33,7 @@ import { openReceptionistRuntime } from './receptionist-runtime.js';
 
 // Pasted profiles are claimed. Never raise assurance or read private contact
 // memory. Only replay recorded party text and replies confirmed sent by hand.
-function threadHistory(store: Store): RecallHook {
+function threadHistory(store: Store, channelId: string): RecallHook {
   return async ({ contact }) => {
     const rows = await store.all<{ message: string; sent: string | null }>(
       `SELECT t.text AS message, r.sent_text AS sent
@@ -27,7 +42,7 @@ function threadHistory(store: Store): RecallHook {
        WHERE r.channel_id = ? AND r.thread_id = ? AND c.contact_id = ?
          AND c.channel_id = r.channel_id AND c.recording_state != 'off'
        ORDER BY r.rowid DESC LIMIT 6`,
-      [LINKEDIN, contact.contactId, contact.contactId],
+      [channelId, contact.contactId, contact.contactId],
     );
     return rows.map((row) => memoryPart(JSON.stringify(row)));
   };
@@ -74,72 +89,125 @@ export function linkedinService(
   readPolicy: (store: Store) => Promise<{ sellers: SellersConfig; expireDays: number }>,
   live?: LiveSide,
 ) {
-  return {
-    async paste(home: HomePath, slug: Slug, input: Paste) {
-      if (!mechanism.stored) throw new RefusedOperationError('Stored settings are unavailable.');
-      const runtime = mechanism.open(home, live);
+  async function draft(home: HomePath, slug: Slug, input: DirectMessage | SignedMessage) {
+    const sender = party(input);
+    if (!sender) throw new RefusedOperationError('Expected a LinkedIn profile address.');
+    const { kind, profile } = sender;
+    const channelId = kind === 'linkedin' ? LINKEDIN : DM;
+    if (!mechanism.stored) throw new RefusedOperationError('Stored settings are unavailable.');
+    const runtime = mechanism.open(home, live);
+    try {
+      if ((await runtime.access.receptionist(slug))?.state !== 'ready') {
+        throw new RefusedOperationError('This receptionist is not ready. Run cardea doctor.');
+      }
+      const file = await openReceptionistFile(home, slug);
       try {
-        if ((await runtime.access.receptionist(slug))?.state !== 'ready') {
-          throw new RefusedOperationError('This receptionist is not ready. Run cardea doctor.');
+        if ('signature' in input) {
+          const key = await runtime.access.secretsFor(slug, bridge).get(SIGNING_KEY);
+          if (!key || !(await acceptSigned(file.store, slug, input, key.reveal())))
+            throw new RefusedOperationError('Invalid, expired or repeated DM.');
         }
-        const file = await openReceptionistFile(home, slug);
+        const { sellers, expireDays } = await readPolicy(file.store);
+        const state = { pitch: false, kept: 0 };
+        const opened = await openReceptionistRuntime({
+          home,
+          slug,
+          runtime,
+          registry: mechanism.registry,
+          settings: mechanism.stored,
+          path: { channelId, channelKind: 'message', runtimeId: 'text', runtimeAudioRecording: false },
+          limits: TEXT_CONVERSATION_LIMITS,
+          store: file.store,
+          sellers,
+          turnModel: (model) => sellerTurn(model, sellers, state),
+          threadHistory: threadHistory(file.store, channelId),
+          ...(live ? { live } : {}),
+        });
         try {
-          const { sellers, expireDays } = await readPolicy(file.store);
-          const state = { pitch: false, kept: 0 };
-          const opened = await openReceptionistRuntime({
-            home,
-            slug,
-            runtime,
-            registry: mechanism.registry,
-            settings: mechanism.stored,
-            path: { channelId: LINKEDIN, channelKind: 'message', runtimeId: 'text', runtimeAudioRecording: false },
-            limits: TEXT_CONVERSATION_LIMITS,
-            store: file.store,
-            sellers,
-            turnModel: (model) => sellerTurn(model, sellers, state),
-            threadHistory: threadHistory(file.store),
-            ...(live ? { live } : {}),
+          const threadId = deriveContactId(opened.salt, kind, profile);
+          const inbound = {
+            channel: { id: channelId, kind: 'message' as const },
+            thread: threadId,
+            ...('id' in input ? { messageId: input.id } : {}),
+            from: { address: profile, displayName: input.name },
+            body: input.text,
+            receivedAt: new Date().toISOString(),
+          };
+          // DM handles are claims. Never look up an apparent mail domain or grant mail assurance.
+          const triage = createTriage({
+            domains: {
+              id: 'dm',
+              async registered() {
+                return { kind: 'failed', reason: 'not_found' };
+              },
+            },
           });
-          try {
-            const profile = normaliseProfile(input.profile);
-            if (!profile) throw new RefusedOperationError('Expected a LinkedIn profile address.');
-            const threadId = deriveContactId(opened.salt, 'linkedin', profile);
-            const check = outreachGuard(runtime, slug, file.store, LINKEDIN);
-            const guard = async () => {
-              if (await check(profile, threadId))
-                throw new RefusedOperationError('Outreach check stopped this reply. See Waiting replies.');
-            };
-            await guard();
-            const count = await file.store.get<{ n: number }>(
-              "SELECT count(*) AS n FROM held_replies WHERE channel_id=? AND thread_id=? AND state='sent' AND in_reply_to LIKE 'pitch:%'",
-              [LINKEDIN, threadId],
-            );
-            state.kept = count?.n ?? 0;
-            const draft = await linkedinPaste(opened.host, opened.salt, input);
-            await guard();
-
-            const result = await holdReply(file.store, {
-              sessionId: draft.sessionId,
-              channelId: LINKEDIN,
-              threadId: draft.thread.id,
-              inReplyTo: state.pitch ? `pitch:${draft.inReplyTo}` : draft.inReplyTo,
-              contactId: draft.contactId,
-              draftText: draft.text,
-              expireDays,
-            });
-            if (!result.ok) throw new RefusedOperationError(result.reason);
-            return result.reply;
-          } finally {
-            await opened.close();
+          const decision = await decideTriage({ store: file.store, triage }, inbound);
+          if (decision.route === 'quarantine_scam') {
+            await recordTriage({ store: file.store }, inbound, decision);
+            throw new RefusedOperationError('Message quarantined. See Inbox.');
           }
+          const check = outreachGuard(runtime, slug, file.store, channelId);
+          const guard = async () => {
+            const owner = await getThreadOwner(file.store, channelId, threadId);
+            if ((owner && owner.owner !== 'cardea') || (await threadQuarantined(file.store, channelId, threadId)))
+              throw new RefusedOperationError('Thread taken over or quarantined.');
+            if (kind === 'linkedin' && (await check(profile, threadId)))
+              throw new RefusedOperationError('Outreach check stopped this reply. See Waiting replies.');
+          };
+          await guard();
+          const count = await file.store.get<{ n: number }>(
+            "SELECT count(*) AS n FROM held_replies WHERE channel_id=? AND thread_id=? AND state='sent' AND in_reply_to LIKE 'pitch:%'",
+            [channelId, threadId],
+          );
+          state.kept = count?.n ?? 0;
+          const draft = await draftMessage(opened.host, opened.salt, input);
+          await guard();
+
+          const result = await holdReply(file.store, {
+            sessionId: draft.sessionId,
+            channelId,
+            threadId: draft.thread.id,
+            inReplyTo: state.pitch ? `pitch:${draft.inReplyTo}` : draft.inReplyTo,
+            contactId: draft.contactId,
+            draftText: draft.text,
+            expireDays,
+          });
+          if (!result.ok) throw new RefusedOperationError(result.reason);
+          await recordInbound(file.store, inbound, decision, draft.sessionId);
+          return result.reply;
         } finally {
-          await file.close();
+          await opened.close();
         }
-      } catch (error) {
-        if (error instanceof RefusedOperationError) throw error;
-        throw new RefusedOperationError(
-          'Could not draft a LinkedIn reply. Check model and recording setup with cardea doctor.',
-        );
+      } finally {
+        await file.close();
+      }
+    } catch (error) {
+      if (error instanceof RefusedOperationError) throw error;
+      throw new RefusedOperationError(
+        'Could not draft a direct reply. Check model and recording setup with cardea doctor.',
+      );
+    } finally {
+      await runtime.close();
+    }
+  }
+  return {
+    paste(home: HomePath, slug: Slug, { profile, name, text }: Paste) {
+      return draft(home, slug, { source: 'linkedin', sender: profile, name, text });
+    },
+    intake(home: HomePath, slug: Slug, input: SignedMessage) {
+      return draft(home, slug, input);
+    },
+    async configure(home: HomePath, slug: Slug, key: Secret | undefined, disable: boolean) {
+      const runtime = mechanism.open(home);
+      try {
+        if (!(await runtime.access.receptionist(slug))) throw new RefusedOperationError('Unknown receptionist.');
+        const secrets = runtime.access.secretsFor(slug, bridge);
+        if (disable) await secrets.delete(SIGNING_KEY);
+        else {
+          if (!key || !validKey(key.reveal())) throw new RefusedOperationError('Use 64 lowercase hex digits.');
+          await secrets.set(SIGNING_KEY, key);
+        }
       } finally {
         await runtime.close();
       }
@@ -152,11 +220,11 @@ export function linkedinService(
         const now = new Date().toISOString();
         const result = await file.store.run(
           `UPDATE held_replies SET state = 'sent', sent_text = COALESCE(edited_text, draft_text),
-             sent_at = ?, updated_at = ? WHERE id = ? AND channel_id = ? AND state = 'held' AND expires_at > ?`,
-          [now, now, id, LINKEDIN, now],
+             sent_at = ?, updated_at = ? WHERE id = ? AND channel_id IN (?,?) AND state = 'held' AND expires_at > ?`,
+          [now, now, id, LINKEDIN, DM, now],
         );
         const reply = result.changes ? await getHeldReply(file.store, id) : undefined;
-        if (!reply) throw new RefusedOperationError('No waiting LinkedIn reply with that id.');
+        if (!reply) throw new RefusedOperationError('No waiting direct reply with that id.');
         return reply;
       } finally {
         await file.close();

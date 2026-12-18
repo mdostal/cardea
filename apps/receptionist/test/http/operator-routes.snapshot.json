@@ -59,6 +59,8 @@
   { "method": "POST", "url": "/api/v1/operations/contacts.show" },
   { "method": "POST", "url": "/api/v1/operations/contacts.sink.propose" },
   { "method": "POST", "url": "/api/v1/operations/contacts.sink.show" },
+  { "method": "POST", "url": "/api/v1/operations/dm.configure" },
+  { "method": "POST", "url": "/api/v1/operations/dm.intake" },
   { "method": "POST", "url": "/api/v1/operations/doctor.fix" },
   { "method": "POST", "url": "/api/v1/operations/doctor.run" },
   { "method": "POST", "url": "/api/v1/operations/handover.in" },

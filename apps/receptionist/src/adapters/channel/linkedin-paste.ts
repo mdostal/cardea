@@ -6,6 +6,7 @@ import { normaliseProfile } from '../../channels/text/linkedin-profile.js';
 import { type HeldReplyDraft, runTextChannel } from '../../channels/text/runner.js';
 import type { ConversationHost, MessageChannelParts } from '../../contracts/channel.js';
 import { deriveContactId } from '../../contracts/contact.js';
+import { type DirectMessage, party } from './dm-bridge.js';
 
 export { normaliseProfile };
 
@@ -17,13 +18,18 @@ export interface Paste {
   text: string;
 }
 
-export async function linkedinPaste(host: ConversationHost, salt: string, message: Paste): Promise<HeldReplyDraft> {
-  const profile = normaliseProfile(message.profile);
-  if (!profile) throw new Error('Expected a LinkedIn profile address.');
-  const thread = { id: deriveContactId(salt, 'linkedin', profile) };
+export async function draftMessage(
+  host: ConversationHost,
+  salt: string,
+  message: DirectMessage,
+): Promise<HeldReplyDraft> {
+  const sender = party(message);
+  if (!sender) throw new Error('Expected a LinkedIn profile address.');
+  const { kind, profile } = sender;
+  const thread = { id: deriveContactId(salt, kind, profile) };
   const parts: MessageChannelParts = {
     traits: { kind: 'message', features: ['text', 'threads'] },
-    identity: { kind: 'linkedin', assurance: 'claimed', selfPairing: false },
+    identity: { kind, assurance: 'claimed', selfPairing: false },
     limits: { maxTextLength: INBOUND_TEXT_CAP },
     async listen(sink) {
       await sink({
@@ -37,7 +43,7 @@ export async function linkedinPaste(host: ConversationHost, salt: string, messag
       });
     },
     async deliver() {
-      throw new Error('Only the operator can send on LinkedIn.');
+      throw new Error('Only the operator can send direct messages.');
     },
     async dispose() {},
   };
@@ -60,6 +66,6 @@ export async function linkedinPaste(host: ConversationHost, salt: string, messag
     await running;
     await channel.dispose();
   }
-  if (!held) throw new Error('No LinkedIn reply was drafted.');
+  if (!held) throw new Error('No direct reply was drafted.');
   return held;
 }

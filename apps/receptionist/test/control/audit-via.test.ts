@@ -689,6 +689,20 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       },
     },
   },
+  'dm.configure': { input: { slug: 'studio', mode: 'connect' }, output: { enabled: true } },
+  'dm.intake': {
+    input: {
+      slug: 'studio',
+      source: 'reader',
+      sender: 'example',
+      name: 'Example',
+      text: 'Hello',
+      id: 'one',
+      timestamp: 1,
+      signature: 'a'.repeat(64),
+    },
+    output: { reply: LINKEDIN_DRAFT },
+  },
   'linkedin.paste': {
     input: { slug: 'studio', profile: 'linkedin.com/in/example-person', name: 'Riley Example', text: 'Hello' },
     output: { name: 'Riley Example', reply: LINKEDIN_DRAFT },
