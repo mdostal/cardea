@@ -52,7 +52,7 @@ it('counts one outcome per original route, restarts the streak and never self-pr
   expect(await claimReport(db, day())).toBeUndefined();
 });
 
-it.each(['send', 'guard', 'edited', 'recipient', 'demote', 'approve_before_send', 'unearned'])(
+it.for(['send', 'guard', 'edited', 'recipient', 'demote', 'approve_before_send', 'unearned'])(
   'auto-screen routing with %s',
   async (mode, { onTestFinished }) => {
     let demote: () => Promise<boolean>;
