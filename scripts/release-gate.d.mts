@@ -1,0 +1,10 @@
+// Types for the tests that import the release gate (scripts/release-gate.mjs).
+import type { Ledger } from './live-checks.mjs';
+
+export declare const BLOCKERS_FILE: string;
+export declare function isReleaseVersion(version: unknown): boolean;
+export declare function checkBlockers(root: string): { problems: string[]; open: string[] };
+export declare function runGate(
+  root?: string,
+  options?: { release?: boolean },
+): { problems: string[]; blocking: string[]; strict: boolean; version: string; ledger: Ledger | undefined };
