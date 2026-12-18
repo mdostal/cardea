@@ -5,8 +5,10 @@
 // address is invented.
 import { describe, expect, it } from 'vitest';
 import type { Message } from '../../../../src/adapters/channel/gmail/mail.js';
-import { normaliseContactKey } from '../../../../src/handover/store.js';
+import { contactStore, setContactLevel } from '../../../../src/handover/store.js';
+import { contactIdFor } from '../../../../src/knowledge/contact-id.js';
 import { recipientTier, storedContactLevels } from '../../../../src/policy/index.js';
+import type { ReceptionistStore } from '../../../../src/store/receptionist-store.js';
 import type { Store } from '../../../../src/store/sqlite.js';
 import { setThreadOwner } from '../../../../src/threads/owners.js';
 import {
@@ -120,10 +122,16 @@ function triageWith(opts: { domains?: ReturnType<typeof fakeDomains>; hours?: Tr
   };
 }
 
-async function storeLevel(store: Store, email: string, level: string) {
-  await store.run(
-    'INSERT INTO contact_levels (contact_key, person_name, level, reason, updated_at) VALUES (?, ?, ?, ?, ?)',
-    [normaliseContactKey({ email }), 'Quinn Harper', level, 'Retainer client', RECEIVED],
+async function storeLevel(store: ReceptionistStore, email: string, level: string) {
+  await setContactLevel(
+    store,
+    {
+      contact_id: contactIdFor(contactStore(store).salt, 'email', email),
+      person_name: 'Quinn Harper',
+      level,
+      reason: 'Retainer client',
+    },
+    RECEIVED,
   );
 }
 

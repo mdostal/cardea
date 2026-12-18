@@ -161,7 +161,7 @@ The model is told all of this in the progress notice before it answers, by quest
 
 The conversations are fixtures in `apps/receptionist/test/fixtures/conversations/back-and-forth/`. `apps/receptionist/test/screening/back-and-forth.live.test.ts` runs the same three against a real model when you give it a key file (`CARDEA_LIVE_GEMINI_KEY_FILE`); it is skipped otherwise. Tried on gemini-3.5-flash in December 2026, three rounds: the caller who asked about two prices heard the company question twice, first with the greeting answer and again after "thanks", and never with a price; the returning caller was asked for neither name nor company (the model still judged for itself whether to put them through); a question about the price of a build was answered with "fixed-price, quoted before work starts" every time.
 
-`cardea talk --caller <label>` is a claimed caller, so it has no card and is asked every question.
+`cardea talk --caller <label>` is a claimed caller, so it has no card and is asked every question. With `--vouched` the operator vouches for the label at the terminal (PANT-3005): the session reads and writes that label's card, so a second vouched session with the same label is greeted as returning and its name and company count as answered. The call is stored with `vouched_by: terminal`, which tells it apart from a carrier-vouched call (`vouched_by: channel`).
 
 On Gemini Live, where the model speaks for itself, the notice goes into the Live session at each turn boundary and the speech gate cuts a reply that goes on to ask a question answered on the card or let go, with nothing said instead (PANT-3009, [adapters.md](adapters.md#voice-runtime-gemini-live)).
 

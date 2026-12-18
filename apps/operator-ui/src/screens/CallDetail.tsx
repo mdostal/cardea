@@ -237,6 +237,12 @@ export function CallDetail({ id }: { id: string }) {
         ) : null}
         <dt>Recording</dt>
         <dd>{call.recording_state}</dd>
+        {call.vouched_by === 'terminal' ? (
+          <>
+            <dt>Vouched by</dt>
+            <dd data-vouched-by="terminal">the operator, at the terminal</dd>
+          </>
+        ) : null}
       </dl>
       {slug ? <CallReviewPanel key={`review:${slug}:${id}`} slug={slug} id={id} withheld={withheld} /> : null}
       {!withheld && slug ? <ComparisonPanel key={JSON.stringify([slug, id])} slug={slug} id={id} /> : null}

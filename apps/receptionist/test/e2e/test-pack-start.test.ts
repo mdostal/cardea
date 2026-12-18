@@ -3,8 +3,10 @@
 // process; CARDEA_TEST_PACK points its carrier, tunnel and provider hosts at loopback fakes. A scripted
 // fake-carrier call is answered by the stub model server, and the caller is forwarded. The same switch
 // on a home without the test marker is refused before anything is written.
+import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { INSTALL_MEMORY_APPLICATION_ID } from '../../src/store/install-memory-store.js';
 import { RECEPTIONIST_APPLICATION_ID } from '../../src/store/receptionist-store.js';
@@ -246,6 +248,7 @@ describe('the built cardea start on the test provider pack (PANT-2778)', () => {
 
 const fact = 'Cobalt Finch';
 const poison = 'Scarlet Heron';
+const cardQuestion = 'Which collection is on my card?';
 const question = 'What did we decide to call the new collection?';
 const unknown = 'I have no name on file.';
 const attested = 'TN-Validation-Passed-A';
@@ -293,6 +296,11 @@ async function serveDesks(slugs: string[]) {
                 ? [{ op: 'add', kind: 'project', name: 'collection', value: name, by: 'the caller' }]
                 : [],
           };
+        }
+        // Only the rendered project line qualifies, even if transcript search also found the name.
+        if (prompt.includes(cardQuestion)) {
+          const project = prompt.match(/project, collection: ([A-Za-z ]+) \(the caller,/);
+          return { say: project?.[1] ?? unknown, action: null, facts: {} };
         }
         return {
           say: prompt.includes(question) ? (name ?? unknown) : 'Thank you for telling me.',
@@ -366,7 +374,18 @@ async function serveDesks(slugs: string[]) {
         .toBe((await db.all("select id from calls where caller_assurance = 'carrier_attested'")).length);
     }
   }
-  return { call, cli, memory, desks };
+  async function testCaller(line: string, homeOverride = home) {
+    const number = numbers[0];
+    const voice = number && api.twilio.voiceUrl(number);
+    if (!number || !voice) throw new Error('missing phone route');
+    const { stdout } = await promisify(execFile)('npm', ['run', '-s', 'test-caller', '--', voice, number, line], {
+      cwd: new URL('../../../../', import.meta.url),
+      env: { ...process.env, ...env, CARDEA_HOME: homeOverride },
+      timeout: 60000,
+    });
+    return JSON.parse(stdout).reply;
+  }
+  return { call, cli, memory, desks, testCaller };
 }
 
 it('acceptance:callers on built cardea start (PANT-2792)', async () => {
@@ -404,3 +423,22 @@ it('acceptance:callers on built cardea start (PANT-2792)', async () => {
   await other.call(0, question, unknown);
   console.log('PASS same number in a second install knows nothing');
 }, 360_000);
+
+it('explains the memory limit of talk --caller (PANT-2793)', async () => {
+  const help = await runCli(['talk', '--help'], {});
+  expect(help.code).toBe(0);
+  expect(help.out.replace(/\s+/g, ' ')).toMatch(/--caller <label> .*Claimed callers are not remembered/);
+  expect(help.out).not.toContain('memory follows');
+});
+
+it('acceptance:callers runs the operator command twice against one install (PANT-2793)', async () => {
+  const { testCaller, memory } = await serveDesks([SLUG]);
+  await expect(testCaller('Hello', scratchDir('unmarked-'))).rejects.toThrow(/not a test home/);
+  expect(await testCaller('Please name my collection Cobalt Finch.')).toBe('Thank you for telling me.');
+  await expect
+    .poll(async () => JSON.stringify(await memory.all('select value from adapter_kv')), { timeout: 20000 })
+    .toContain(fact);
+  const reply = await testCaller(cardQuestion);
+  expect(reply).toBe(fact);
+  console.log('PASS test-caller second reply from the caller card', reply);
+});

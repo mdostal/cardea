@@ -3,22 +3,23 @@
 // Cardea keeps each contact's knowledge level and why, and hands them back with the outcome.
 // Outside text is marked with `untrusted(...)` so API and MCP clients receive it in `untrusted`.
 import { z } from 'zod';
-import { normaliseProfile } from '../../adapters/channel/linkedin-paste.js';
+import { normaliseProfile } from '../../channels/text/linkedin-profile.js';
 import { untrusted } from '../../control/untrusted.js';
+import { handoverContactId } from '../../handover/identity.js';
 import {
-  type ContactLevelRecord,
+  contactStore,
   HANDOVER_OUTCOMES,
   HANDOVER_STATUSES,
   type HandoverRecord,
   handOverIn,
   handOverOut,
   listContactLevels,
-  normaliseContactKey,
   setContactLevel,
   showHandover,
   THREAD_SPEAKERS,
 } from '../../handover/store.js';
 import { catalogue, type KnowledgeLevel, levelId } from '../../knowledge/catalogue.js';
+import { CONTACT_ID_PATTERN } from '../../knowledge/contact-links.js';
 import { openReceptionistFile } from '../../store/receptionist-store.js';
 import { openSystemStore } from '../../store/system-store.js';
 import { RefusedOperationError } from '../registry.js';
@@ -40,6 +41,8 @@ const profileField = z
   .max(2048)
   .refine((value) => normaliseProfile(value) !== undefined, 'Expected a LinkedIn profile URL.');
 
+const contactIdField = z.string().regex(CONTACT_ID_PATTERN, 'must be an install contact id');
+const contactPhoneField = phoneField.regex(/[0-9]/, 'must contain a digit');
 const personNameField = z.string().trim().max(200);
 const askedForField = z.string().trim().min(1).max(2000);
 const reasonField = z.string().trim().min(1).max(1000);
@@ -65,11 +68,11 @@ const handoverOutput = () =>
   z.strictObject({
     id: z.string(),
     source: z.string(),
-    contact_key: z.string(),
+    contact_id: contactIdField,
     person_name: untrusted(z.string(), { source: 'party' }),
-    person_email: z.string().nullable(),
-    person_phone: z.string().nullable(),
-    person_profile: z.string().nullable(),
+    person_email: untrusted(z.string(), { source: 'party' }).nullable(),
+    person_phone: untrusted(z.string(), { source: 'party' }).nullable(),
+    person_profile: untrusted(z.string(), { source: 'party' }).nullable(),
     thread: z.array(threadTurnOutput()),
     asked_for: untrusted(z.string(), { source: 'party' }),
     status: z.enum(HANDOVER_STATUSES),
@@ -81,7 +84,7 @@ const handoverOutput = () =>
 
 const contactLevelOutput = () =>
   z.strictObject({
-    contact_key: z.string(),
+    contact_id: contactIdField,
     person_name: untrusted(z.string(), { source: 'party' }),
     level: z.string(),
     reason: untrusted(z.string(), { source: 'operator' }),
@@ -95,7 +98,7 @@ function presentHandover(record: HandoverRecord): z.infer<ReturnType<typeof hand
   return {
     id: record.id,
     source: record.source,
-    contact_key: record.contact_key,
+    contact_id: record.contact_id,
     person_name: record.person_name,
     person_email: record.person_email,
     person_phone: record.person_phone,
@@ -110,19 +113,6 @@ function presentHandover(record: HandoverRecord): z.infer<ReturnType<typeof hand
     outcome: record.outcome,
     outcome_reason: record.outcome_reason,
     created_at: record.created_at,
-    updated_at: record.updated_at,
-  };
-}
-
-function presentContactLevel(record: ContactLevelRecord): z.infer<ReturnType<typeof contactLevelOutput>> {
-  return {
-    contact_key: record.contact_key,
-    person_name: record.person_name,
-    level: record.level,
-    reason: record.reason,
-    handover_id: record.handover_id,
-    handover_source: record.handover_source,
-    handover_status: record.handover_status,
     updated_at: record.updated_at,
   };
 }
@@ -152,7 +142,7 @@ const handoverInInput = z
     source: sourceField,
     person_name: personNameField.optional(),
     email: emailField.optional(),
-    phone: phoneField.optional(),
+    phone: contactPhoneField.optional(),
     profile: profileField.optional(),
     thread: z.array(threadTurnInput).max(50).default([]),
     asked_for: askedForField,
@@ -197,7 +187,7 @@ export const handoverInOperation: Operation<typeof handoverInInput, typeof hando
       });
       return {
         handover: presentHandover(result.handover),
-        contact_level: presentContactLevel(result.contact_level),
+        contact_level: result.contact_level,
       };
     } finally {
       await file.close();
@@ -248,7 +238,7 @@ export const handoverOutOperation: Operation<typeof handoverOutInput, typeof han
       }
       return {
         handover: presentHandover(result.handover),
-        contact_level: presentContactLevel(result.contact_level),
+        contact_level: result.contact_level,
       };
     } finally {
       await file.close();
@@ -286,7 +276,7 @@ export const handoverShowOperation: Operation<typeof handoverShowInput, typeof h
       }
       return {
         handover: presentHandover(result.handover),
-        contact_level: result.contact_level ? presentContactLevel(result.contact_level) : null,
+        contact_level: result.contact_level,
       };
     } finally {
       await file.close();
@@ -297,6 +287,7 @@ export const handoverShowOperation: Operation<typeof handoverShowInput, typeof h
 // --- contacts.levels.list ----------------------------------------------------------------------
 
 const contactsLevelsListInput = z.strictObject({
+  contact_id: contactIdField.optional(),
   slug: slugField,
   level: levelId.optional(),
 });
@@ -315,7 +306,7 @@ const contactsLevelsListOutput = z.strictObject({
 
 export const contactsLevelsListOperation: Operation<typeof contactsLevelsListInput, typeof contactsLevelsListOutput> = {
   name: 'contacts.levels.list',
-  description: 'List contacts waiting at each knowledge level, with the reason for each contact.',
+  description: 'List install contact levels and reasons, optionally filtered by contact id or level.',
   input: contactsLevelsListInput,
   output: contactsLevelsListOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -327,11 +318,7 @@ export const contactsLevelsListOperation: Operation<typeof contactsLevelsListInp
     if (input.level !== undefined) assertKnownLevel(levels, input.level);
     const file = await openReceptionistFile(ctx.home, input.slug);
     try {
-      const result = await listContactLevels(file.store, levels, { level: input.level });
-      return {
-        levels: result.levels,
-        contacts: result.contacts.map(presentContactLevel),
-      };
+      return await listContactLevels(file.store, levels, input);
     } finally {
       await file.close();
     }
@@ -343,16 +330,17 @@ export const contactsLevelsListOperation: Operation<typeof contactsLevelsListInp
 const contactsLevelsSetInput = z
   .strictObject({
     slug: slugField,
+    contact_id: contactIdField.optional(),
     person_name: personNameField.optional(),
     email: emailField.optional(),
-    phone: phoneField.optional(),
+    phone: contactPhoneField.optional(),
     profile: profileField.optional(),
     level: levelId,
     reason: reasonField,
   })
-  .refine((v) => v.email !== undefined || v.phone !== undefined || v.profile !== undefined, {
-    message: 'name the contact by email, phone, or profile',
-    path: ['email'],
+  .refine((v) => (v.contact_id !== undefined) !== Boolean(v.email || v.phone || v.profile), {
+    message: 'provide a contact id or contact details (email, phone or profile)',
+    path: ['contact_id'],
   });
 
 const contactsLevelsSetOutput = z.strictObject({
@@ -361,7 +349,7 @@ const contactsLevelsSetOutput = z.strictObject({
 
 export const contactsLevelsSetOperation: Operation<typeof contactsLevelsSetInput, typeof contactsLevelsSetOutput> = {
   name: 'contacts.levels.set',
-  description: 'Set a contact knowledge level and the reason for it.',
+  description: 'Set an install contact level and reason by contact id, email, phone or profile.',
   input: contactsLevelsSetInput,
   output: contactsLevelsSetOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -371,20 +359,15 @@ export const contactsLevelsSetOperation: Operation<typeof contactsLevelsSetInput
   async handler(ctx, input) {
     const levels = await readInstallLevels(ctx.home);
     assertKnownLevel(levels, input.level);
-    const contactKey = normaliseContactKey({
-      email: input.email,
-      phone: input.phone,
-      profile: input.profile,
-    });
     const file = await openReceptionistFile(ctx.home, input.slug);
     try {
       const record = await setContactLevel(file.store, {
-        contact_key: contactKey,
+        contact_id: input.contact_id ?? handoverContactId(contactStore(file.store).salt, input),
         person_name: input.person_name,
         level: input.level,
         reason: input.reason,
       });
-      return { contact_level: presentContactLevel(record) };
+      return { contact_level: record };
     } finally {
       await file.close();
     }

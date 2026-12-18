@@ -167,6 +167,8 @@ export const EVENT_SCHEMAS = {
       /** How the call is recorded as it starts; absent when the host does not say. */
       recording: z.enum(['audio', 'transcript_only']).optional(),
       controls: z.array(z.enum(SESSION_CONTROLS)),
+      /** `terminal`: the operator vouched for a typed caller (`cardea talk --vouched`, PANT-3005); absent otherwise. */
+      vouchedBy: z.enum(['terminal']).optional(),
     }),
     untrusted: untrusted({ caller: untrustedSchema('party') }),
   },

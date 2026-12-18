@@ -1,6 +1,9 @@
 // channel.console (s1-console-channel): a text channel of kind `message` that
 // runs one conversation in the terminal. The caller is whoever types; their
-// label is a claim, so the contact's assurance is `claimed`.
+// label is a claim, so the contact's assurance is `claimed`. Only the operator at
+// the terminal can vouch for it, with `cardea talk --vouched` (PANT-3005): the contact is then
+// `carrier_attested`, as a returning phone caller is, and the session is marked `vouchedBy: terminal`.
+// Its id is still derived under `console`, so a vouched label never reaches a phone caller's card.
 //
 // It keeps its own session loop (`session.ts`) rather than the text session runner
 // (c4-channel-message-contract): `talk` shows the opening line, polls the limits each second and
@@ -23,11 +26,16 @@ import { type ConsoleSessionIo, runConsoleSession } from './session.js';
 export interface ConsoleChannelOptions extends Omit<ConsoleSessionIo, 'signal'> {
   /** The receptionist's contact-id salt. */
   salt: string;
-  /** Who the operator is playing, e.g. `console`; it keys the contact, so memory follows the label. */
+  /** Who the operator is playing, e.g. `console`; the contact remains claimed. */
   callerLabel: string;
   mode?: 'screen' | 'message_only';
   /** The channel session reference; one per run. */
   sessionRef?: string;
+  /**
+   * The operator vouched for the label at the terminal (PANT-3005): set only by `cardea talk --vouched`,
+   * never from what is typed, an API or MCP call.
+   */
+  vouched?: boolean;
 }
 
 /** The one thread of the console. */
@@ -40,15 +48,22 @@ export interface ConsoleChannel extends MessageChannelAdapter {
   readonly outcome: CallOutcome | undefined;
 }
 
-/** The console contact for a caller label: opaque id, `claimed` assurance. */
-export function consoleContact(salt: string, callerLabel: string): ContactRef {
-  return Object.freeze({ contactId: deriveContactId(salt, 'console', callerLabel.trim()), assurance: 'claimed' });
+/**
+ * The console contact for a caller label: opaque id, `claimed` assurance. When the operator vouched for the
+ * label at the terminal it is `carrier_attested`, the assurance a phone caller's memory needs, and never
+ * `verified`, so it meets no floor that asks for more than a carrier gives.
+ */
+export function consoleContact(salt: string, callerLabel: string, vouched = false): ContactRef {
+  return Object.freeze({
+    contactId: deriveContactId(salt, 'console', callerLabel.trim()),
+    assurance: vouched ? 'carrier_attested' : 'claimed',
+  });
 }
 
 export function createConsoleChannel(opts: ConsoleChannelOptions): ConsoleChannel {
   let outcome: CallOutcome | undefined;
   let liveSession: string | undefined;
-  const contact = consoleContact(opts.salt, opts.callerLabel);
+  const contact = consoleContact(opts.salt, opts.callerLabel, opts.vouched === true);
   const listening = new AbortController();
   let nextRef = 0;
   return {
@@ -94,6 +109,7 @@ export function createConsoleChannel(opts: ConsoleChannelOptions): ConsoleChanne
         channelSessionRef: opts.sessionRef ?? 'console',
         contact,
         mode: opts.mode ?? 'screen',
+        ...(opts.vouched === true ? { vouchedBy: 'terminal' as const } : {}),
       });
       liveSession = live.sessionId;
       try {
