@@ -15,7 +15,7 @@ import { accountText, GMAIL_SEND_LATER, OWNER_TEXT, ROUTE_TEXT, ROUTE_TONE, SLOT
 
 /** What can be pressed on a card; the screen does it. */
 export type InboxAct =
-  | { kind: 'approve'; text?: string }
+  | { kind: 'send'; text?: string }
   | { kind: 'edit'; text: string }
   | { kind: 'take_over' }
   | { kind: 'hand_back' }
@@ -159,7 +159,7 @@ export function InboxCard({ row, index, untrusted, busy, pending, outcome, act }
             <Button
               variant="primary"
               disabled={busy || !edit.trim()}
-              onClick={() => void act({ kind: 'approve', ...(changed ? { text: edit.trim() } : {}) })}
+              onClick={() => void act({ kind: 'send', ...(changed ? { text: edit.trim() } : {}) })}
             >
               Approve and send
             </Button>

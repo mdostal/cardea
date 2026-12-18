@@ -102,7 +102,7 @@ export function Inbox() {
         return rest;
       });
       switch (what.kind) {
-        case 'approve': {
+        case 'send': {
           if (!row.reply) return;
           const res = await client.call('replies.approve', {
             slug,
