@@ -121,6 +121,48 @@ export async function probeMnemosyne(
   }
 }
 
+/**
+ * Probes whether the Mnemosyne server at `baseUrl` has install spaces, which this adapter needs for
+ * every call (PANT-2794). A server that answers `/health` is not enough: Mnemosyne without spaces
+ * may require authentication even for unknown paths. Only trust a successful response or a key
+ * challenge when the server distinguishes an unknown route from the spaces route.
+ */
+export async function probeMnemosyneSpaces(
+  baseUrl: string = MNEMOSYNE_DEFAULT_URL,
+  opts: { timeoutMs?: number; fetchFn?: FetchLike } = {},
+): Promise<boolean> {
+  if (!(await probeMnemosyne(baseUrl, opts))) return false;
+  const fetchFn = opts.fetchFn ?? globalThis.fetch;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 500);
+  try {
+    const base = baseUrl.replace(/\/+$/, '');
+    const request = { method: 'GET', signal: controller.signal, redirect: 'error' } as const;
+    const res = await fetchFn(`${base}/v1/spaces`, request);
+    if (!res.ok && res.status !== 401 && res.status !== 403) return false;
+    const missing = await fetchFn(`${base}/v1/cardea-probe-missing`, request);
+    return missing.status === 404;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Whether the setup wizard may offer `memory.mnemosyne` on this machine: a Mnemosyne server with
+ * install spaces answers at `CARDEA_MNEMOSYNE_URL`, else the default address. Under `CARDEA_TEST=1`
+ * nothing is probed unless a test names the server with `CARDEA_MNEMOSYNE_URL`.
+ */
+export async function mnemosyneSpacesHere(
+  env: NodeJS.ProcessEnv = process.env,
+  opts: { timeoutMs?: number; fetchFn?: FetchLike } = {},
+): Promise<boolean> {
+  const url = env.CARDEA_MNEMOSYNE_URL;
+  if (env.CARDEA_TEST === '1' && (url === undefined || url === '')) return false;
+  return probeMnemosyneSpaces(url === undefined || url === '' ? MNEMOSYNE_DEFAULT_URL : url, opts);
+}
+
 /** Creates an HTTP client bound to one install's Mnemosyne space and one receptionist's key. */
 export function createMnemosyneHttpClient(opts: MnemosyneHttpClientOptions): MnemosyneClient {
   const baseUrl = opts.baseUrl.replace(/\/+$/, '');

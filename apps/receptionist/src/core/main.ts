@@ -25,6 +25,7 @@ import {
   plivoUnwired,
 } from '../adapters/index.js';
 import { LLM_KEY_SECRET } from '../adapters/llm/descriptor-common.js';
+import { mnemosyneSpacesHere } from '../adapters/memory/mnemosyne/index.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
 import { googleSpeech } from '../adapters/tts/google.js';
 import { takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
@@ -268,7 +269,13 @@ export function instanceServices(
     ...coreServices,
     receptionistStatus,
     rotateOperatorToken,
-    ...createSetupServices({ registry: mechanism.registry, open: mechanism.open, phone, where }),
+    ...createSetupServices({
+      registry: mechanism.registry,
+      open: mechanism.open,
+      phone,
+      where,
+      mnemosyneSpaces: () => mnemosyneSpacesHere(env),
+    }),
     where,
     async finishPhoneSetup(home, slug, by) {
       const outcome = await phone.finish(home, slug, by);
@@ -1097,7 +1104,11 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   };
 
   const core: AdapterCoreOptions = { registry, choose: fixed, open };
-  const wizard: WizardServices = { registry, secretPresent: (home, key) => secretHeld(home, env, key) };
+  const wizard: WizardServices = {
+    registry,
+    secretPresent: (home, key) => secretHeld(home, env, key),
+    mnemosyneSpaces: () => mnemosyneSpacesHere(env),
+  };
   return {
     registry,
     joinerKinds: opts.joinerKinds ?? buildJoinerKinds,

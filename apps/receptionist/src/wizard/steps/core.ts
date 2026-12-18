@@ -41,6 +41,7 @@ export const TYPE_KEY = 'type';
 
 export const CALENDAR_CAPABILITY = 'calendar';
 export const CHANNEL_CAPABILITY = 'channel';
+export const LLM_CAPABILITY = 'llm';
 export const MEMORY_CAPABILITY = 'memory';
 export const NUMBERS_CAPABILITY = 'numbers';
 export const VOICE_RUNTIME_CAPABILITY = 'voice_runtime';
@@ -62,7 +63,7 @@ export const SETUP_CHOICES = [
   {
     id: 'where',
     title: 'Where it runs',
-    capability: 'llm',
+    capability: LLM_CAPABILITY,
     help: 'Choose a hosted or local model and memory. Skip to use built-in memory without a model.',
   },
   {
@@ -107,7 +108,7 @@ export function setupGroup(capability: string): SetupChoice {
     case VOICE_RUNTIME_CAPABILITY:
       return 'phone';
     case MEMORY_CAPABILITY:
-    case 'llm':
+    case LLM_CAPABILITY:
     case 'stt':
     case 'tts':
       return 'where';
@@ -124,7 +125,7 @@ export function setupGroup(capability: string): SetupChoice {
  */
 export const SECTION_PIECES: Readonly<Record<string, SetupChoice>> = Object.freeze({
   [VOICE_RUNTIME_CAPABILITY]: 'phone',
-  llm: 'where',
+  [LLM_CAPABILITY]: 'where',
   [MEMORY_CAPABILITY]: 'where',
 });
 
