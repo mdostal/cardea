@@ -140,7 +140,7 @@ async function runExpiry(
   return expired;
 }
 
-/** Every Gmail connection, the default account's and another's (`channel.gmail:<account>`). */
+/** Mailbox drafts belong to the operator, including on named accounts. */
 const isImap = (channelId:string)=>/^channel\.imap(:|$)/.test(channelId);
 const IMAP_DRAFT_REASON='Manage this draft in your IMAP mail client. Cardea cannot send it.';
 const isGmail = (channelId: string) => /^channel\.gmail(:|$)/.test(channelId);
@@ -209,12 +209,11 @@ export async function replySentFrom(
   replyId: string,
   read: RepliesServiceDeps['mailConnections'],
 ): Promise<'cardea' | 'in_gmail' | 'in_imap'> {
-  const check = await mailSendCheck(store, slug, replyId, read);
-  if (check === undefined) {
-    const reply = await getHeldReply(store, replyId);
-    return reply === undefined ? 'cardea' : heldReplySentFrom(reply.channelId);
-  }
-  return check.ok ? 'cardea' : check.reason===IMAP_DRAFT_REASON ? 'in_imap' : 'in_gmail';
+  const reply = await getHeldReply(store, replyId);
+  if (!reply) return 'cardea';
+  const where = heldReplySentFrom(reply.channelId);
+  if (where !== 'in_gmail') return where;
+  return (await mailSendCheck(store, slug, replyId, read))?.ok ? 'cardea' : 'in_gmail';
 }
 
 export function createRepliesService(deps: RepliesServiceDeps): RepliesService {

@@ -32,7 +32,7 @@ export function mailboxReplies(store: Store, channelId: string, expireDays: numb
       await store.run(
         sent
           ? "UPDATE held_replies SET state='sent', sent_at=?,updated_at=? WHERE channel_id=? AND id=? AND state='held'"
-          : "UPDATE held_replies SET state='dropped', dropped_at=?,updated_at=?,drop_reason='gmail' WHERE channel_id=? AND id=? AND state='held'",
+          : "UPDATE held_replies SET state='dropped', dropped_at=?,updated_at=?,drop_reason=CASE WHEN channel_id LIKE 'channel.imap%' THEN 'imap' ELSE 'gmail' END WHERE channel_id=? AND id=? AND state='held'",
         [now, now, channelId, id],
       );
     },

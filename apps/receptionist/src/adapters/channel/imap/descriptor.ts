@@ -15,7 +15,7 @@ export const ImapSettings = GmailSettings.omit({client_id:true}).extend({
   drafts: folder.default('Drafts'),
   sent: folder.default('Sent'),
   // Never assume an arbitrary mailbox strips forged Authentication-Results.
-  auth_server: GmailSettings.shape.auth_server.unwrap().optional().transform(v=>v ?? ''),
+  auth_server: GmailSettings.shape.auth_server.unwrap().or(z.literal('')).default(''),
 }).refine(s=>new Set([s.label,s.drafts,s.sent].map(f=>f.toLowerCase())).size===3,'Use distinct folders');
 export type ImapConfig = z.infer<typeof ImapSettings>;
 
