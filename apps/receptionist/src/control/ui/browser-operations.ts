@@ -84,7 +84,6 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'inbound.report': 'run',
   'trust.list': 'run',
   'trust.demote': 'run',
-  'trust.promote': 'request',
   'quarantine.add': 'run',
   'quarantine.release': 'request',
   'threads.owner.set': 'request',

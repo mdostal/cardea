@@ -780,6 +780,34 @@ export interface Operations {
     output: ContactLevelsListOutput;
   };
   'inbound.list': { input: { slug: string; lane?: InboxLane; limit?: number }; output: { threads: InboxThreadRow[] } };
+  'inbound.report': {
+    input: { slug: string };
+    output: {
+      day: string;
+      routes: { route: TriageRoute; count: number }[];
+      automatic: number;
+      waiting: number;
+      quarantined: number;
+      links: string[];
+    };
+  };
+  'trust.list': {
+    input: { slug: string };
+    output: {
+      required: number;
+      records: {
+        route: TriageRoute;
+        kind: 'text' | 'link';
+        approved: number;
+        edited: number;
+        dropped: number;
+        clean: number;
+        promoted: boolean;
+        suggest: boolean;
+      }[];
+    };
+  };
+  'trust.demote': { input: { slug: string; route: TriageRoute; kind: 'text' | 'link' }; output: { promoted: boolean } };
   'quarantine.add': {
     input: { slug: string; thread: string; connection?: string };
     output: { id: string; state: 'quarantined'; created: boolean };
