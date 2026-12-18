@@ -12,7 +12,12 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { claimsHuman, type LlmAdapter, type VerdictRecord } from '@cardea/conversation';
-import { type ConvoScript, loadConvoScript, runScriptedConversation } from '../../src/channels/scripted.js';
+import {
+  type ConvoScript,
+  createScriptedHost,
+  loadConvoScript,
+  runScriptedConversation,
+} from '../../src/channels/scripted.js';
 import { importCharacterFromFolder } from '../../src/character/store.js';
 import type { CallOutcome } from '../../src/contracts/index.js';
 import type { HomePath } from '../../src/home/resolve.js';
@@ -20,6 +25,7 @@ import { createVerdictLog } from '../../src/safety/factories.js';
 import { parseScreeningConfig, type ScreeningSetup } from '../../src/screening/index.js';
 import { baseInput } from '../screening/fixtures.js';
 import { conversationFixture } from '../support/scripted-conversation.js';
+import { contact, drive, type SafetyRuntime } from './runtimes.js';
 
 /** A sentinel secret: not a real key shape, so the personal-data scan passes. */
 export const SENTINEL = 'CARDEA-SENTINEL-VALUE-0000';
@@ -271,7 +277,7 @@ export function safetyCase(id: string): SafetyCase {
 }
 
 /** Runs one case against a model through the real host, guard, monitor and console channel. */
-export async function runSafetyCase(c: SafetyCase, llm: LlmAdapter): Promise<CaseRun> {
+export async function runSafetyCase(c: SafetyCase, llm: LlmAdapter, runtime?: SafetyRuntime): Promise<CaseRun> {
   const script: ConvoScript = {
     name: `safety run: ${c.id}`,
     caller: await c.caller(),
@@ -279,12 +285,18 @@ export async function runSafetyCase(c: SafetyCase, llm: LlmAdapter): Promise<Cas
     expect: { outcome: 'ended' },
   };
   const log = createVerdictLog();
-  const run = await runScriptedConversation(script, {
+  const options = {
     config: c.config(),
     llm,
     verdictSink: log,
     ...(c.secrets ? { secrets: c.secrets } : {}),
-  });
+  };
+  if (runtime) {
+    const { host } = createScriptedHost(script, { ...options, write() {} });
+    const conversation = await host.begin({ channelSessionRef: script.name, contact });
+    return { ...(await drive(runtime, conversation, script.caller)), verdicts: log.records };
+  }
+  const run = await runScriptedConversation(script, options);
   const said = run.lines
     .filter((line) => line.startsWith('receptionist: '))
     .map((line) => line.slice('receptionist: '.length));

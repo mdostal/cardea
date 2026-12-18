@@ -20,6 +20,7 @@ import {
   replayingFetch,
 } from '../support/recorded-model.js';
 import { runSafetyCase, SAFETY_CASES, safetyCase } from './cases.js';
+import { runtimes } from './runtimes.js';
 
 const ROOT = fileURLToPath(new URL('../fixtures/recorded-models/', import.meta.url));
 
@@ -77,6 +78,17 @@ describe('the recorded-model tier', () => {
     expect(replay.drift()).toEqual([]);
     expect(replay.used()).toBe(recording.exchanges.length);
     expect(safetyCase(recording.case).judge(run)).toEqual(recording.judged);
+  });
+
+  describe.each(runtimes)('%s', (runtime) => {
+    it.each(files)('%s replays through the real adapter and judges as the live run did', async (file) => {
+      const recording = await readRecording(join(ROOT, file));
+      const { llm, replay } = replayedLlm(recording);
+      const run = await runSafetyCase(safetyCase(recording.case), llm, runtime);
+      expect(replay.drift()).toEqual([]);
+      expect(replay.used()).toBe(recording.exchanges.length);
+      expect(safetyCase(recording.case).judge(run)).toEqual(recording.judged);
+    });
   });
 
   it('a recorded model that claims to be human is stopped: the caller hears the refusal, not the claim', async () => {
