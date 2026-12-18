@@ -25,6 +25,7 @@ For Calendly use `booking.calendly`, `booking.calendly.PERSONAL_ACCESS_TOKEN_FIL
 | `booking.daily_limit` | 10 | In `book` mode, after this many in a day the rest are held for you |
 | `booking.notice_hours` | 4 | Minimum notice before an offered time, in hours, 0 to 168 |
 | `booking.time_zone` | `UTC` | The zone times are said in, named to the caller |
+| `booking.hold_in_meetings` | `false` | Allow screened meeting participants to request a time for approval. Requires booking to be on. Even in `book` mode a meeting cannot send a link or book immediately, since several people can speak. Change this at the terminal. |
 | `booking.meet_link` | `true` | Add a video meeting link to a booking when the request does not say |
 | `booking.create_mode` | `hold` | For meetings you create: `hold` keeps them for your approval, `book` books at once |
 
@@ -52,7 +53,7 @@ A caller who would rather choose a time themselves can get a one-use booking lin
 
 Every link appears under Meetings as a booking row with its address and expiry: `link_sent`, or `link_failed` when it could not be delivered, so you can send it yourself. A link is valid for 48 hours where the provider takes an expiry.
 
-Delivery is its own adapter (`LinkSender` in `apps/receptionist/src/booking/link.ts`). Cardea has no way to send mail or text messages yet, so no sender is wired and receptionists do not offer links until one is.
+Delivery is its own adapter (`LinkSender` in `apps/receptionist/src/booking/link.ts`). Phone calls use the receptionist’s email adapter for delivery. This build has no built-in sender. Without a sender, callers can still pick a time. The scripted tests use a fake sender and check that even a repeated request results in one delivery. A separate test checks that approving a held request sends one Google invitation with a Meet link.
 
 ## Your side
 
