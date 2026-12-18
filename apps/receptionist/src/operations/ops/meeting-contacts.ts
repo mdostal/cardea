@@ -84,11 +84,10 @@ export const list: Operation<typeof page, typeof listed> = {
     });
   },
 };
-function decision(action: 'approve' | 'reject'): Operation<typeof row, typeof changed> {
+function decision(action: 'approve' | 'reject'): Omit<Operation<typeof row, typeof changed>, 'description'> {
   return {
     ...write,
     name: `meetings.contacts.${action}`,
-    description: `Record a meeting contact decision (${action}). No address book change or delivery.`,
     input: row,
     output: changed,
     confirm: {
@@ -100,8 +99,14 @@ function decision(action: 'approve' | 'reject'): Operation<typeof row, typeof ch
       service(ctx).decide(ctx.home, slug, id, contact, { action }, changedBy(ctx)),
   };
 }
-export const approve = decision('approve');
-export const reject = decision('reject');
+export const approve = {
+  ...decision('approve'),
+  description: 'Approve a meeting contact without changing the address book or sending anything.',
+};
+export const reject = {
+  ...decision('reject'),
+  description: 'Reject a meeting contact without changing the address book or sending anything.',
+};
 export const editContact: Operation<typeof edit, typeof changed> = {
   ...write,
   name: 'meetings.contacts.edit',

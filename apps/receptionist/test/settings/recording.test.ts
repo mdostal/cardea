@@ -186,6 +186,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'doctor.ts'),
       join('core', 'init.ts'),
       join('core', 'main.ts'),
+      // Extraction reads only the channel number to interpret national phone numbers.
+      join('core', 'meeting-contacts.ts'),
       join('core', 'meetings-access.ts'),
       join('core', 'meetings-chat.ts'),
       join('core', 'meetings-live.ts'),
