@@ -103,7 +103,7 @@ describe('memory.mnemosyne waits for Mnemosyne spaces (PANT-2794)', () => {
     const registry = createAdapterMechanism({ env: {} }).registry;
     const plan = buildWizardPlan(registry, presetOf(STACK), STACK, undefined, { mnemosyneSpaces: false });
     const step = plan.steps.find((candidate) => candidate.id === 'adapters.memory');
-    expect(step?.help).toContain('memory.mnemosyne is not offered');
+    expect(step?.help).toContain('Shared team memory (Mnemosyne) is unavailable');
   });
 
   it('the wizard offers memory.mnemosyne first when the spaces route answers', async () => {

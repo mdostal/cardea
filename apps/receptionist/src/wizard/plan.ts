@@ -514,7 +514,9 @@ function resolve(
       [
         ...(isInternalMemory ? ['Account records for an internal call centre live in the chosen memory adapter.'] : []),
         ...(withholdMnemosyne && offered.length < rawAdapters.length
-          ? [`${MEMORY_MNEMOSYNE} is not offered: no Mnemosyne server with install spaces answers on this machine.`]
+          ? [
+              `${optionLabel(adapterChoiceKey(ask.capability), MEMORY_MNEMOSYNE)} is unavailable. Cardea could not confirm that the server supports separate spaces.`,
+            ]
           : []),
       ].join('\n') || undefined,
       inStack ? { default: stackDefault(ask, adapters, answers), silent: !choosesEachPiece(answers) } : undefined,
