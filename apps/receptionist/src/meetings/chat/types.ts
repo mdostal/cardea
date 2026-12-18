@@ -19,6 +19,7 @@ export const CHAT_IMPORT_MAX_MESSAGES = 10_000;
 /** The largest chat one import reads, in UTF-8 bytes. */
 export const CHAT_IMPORT_MAX_BYTES = 1024 * 1024;
 
+export type LiveChatLine = Pick<MeetingChatMessage, 'author' | 'at' | 'text'>;
 export interface MeetingChatMessage {
   meetingId: string;
   /** The name the chat shows for whoever wrote it, as written ("You" for the operator's own). */

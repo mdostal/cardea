@@ -253,3 +253,35 @@ export async function openAttachedChrome(dir: string): Promise<AttachedChrome> {
   if (!binary || !profileReady(dir) || process.env.CARDEA_TEST === '1') throw new Error('Meet profile unavailable');
   return attachChrome(dir, { binary });
 }
+
+/** Connect to the operator's already running Chrome. No launch, grants, navigation or Browser.close. */
+export async function connectObserver(dir: string): Promise<Browser> {
+  const endpoint = readEndpoint(dir);
+  if (
+    process.env.CARDEA_TEST === '1' ||
+    !endpoint ||
+    !loopbackOnly(endpoint.port) ||
+    !(await answers(DEBUG_ADDRESS, endpoint))
+  )
+    throw new Error('No local Chrome session');
+  const browser = await chromium.connectOverCDP(`ws://${DEBUG_ADDRESS}:${endpoint.port}${endpoint.path}`, {
+    timeout: START_MS,
+    noDefaults: true,
+  });
+  try {
+    const session = await browser.newBrowserCDPSession();
+    const version = await session.send('Browser.getVersion');
+    // Chrome exposes the command line only when launched with --enable-automation.
+    const automated = await session.send('Browser.getBrowserCommandLine').then(
+      () => true,
+      () => false,
+    );
+    await session.detach();
+    if (automated || !version.product.startsWith('Chrome/') || version.userAgent.includes('HeadlessChrome'))
+      throw new Error();
+    return browser;
+  } catch {
+    await browser.close();
+    throw new Error('Ordinary Chrome required');
+  }
+}

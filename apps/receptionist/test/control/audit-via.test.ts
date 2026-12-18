@@ -569,6 +569,14 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', id: 'meeting-1' },
     output: { id: 'meeting-1', state: 'ended', changed: true },
   },
+  'meetings.chat.live': {
+    input: {
+      slug: 'studio',
+      id: 'meeting-1',
+      panel: { room: 'abc-defg-hij', messages: [{ author: 'Guest', at: '2026-01-01T00:00:00.000Z', text: 'Hello' }] },
+    },
+    output: { added: 1 },
+  },
   'meetings.contacts.extract': { input: { slug: 'studio', id: 'meeting-1' }, output: { added: 1, incomplete: false } },
   'meetings.contacts.approve': {
     input: { slug: 'studio', id: 'meeting-1', contact: 'draft-1' },

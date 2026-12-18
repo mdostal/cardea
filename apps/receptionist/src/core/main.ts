@@ -535,6 +535,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     ...baseServices,
     linkedin: linkedinService(mechanism, linkedinPolicy, live),
     ...live.services,
+    meetingChat: createMeetingChatServices({ bus }),
     ...(talk === undefined ? {} : { talk }),
     meetings: createMeetingsServices({
       registry: mechanism.registry,
@@ -998,6 +999,11 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       const origin = made.get(scope);
       if (origin === undefined) return undefined;
       return loadMeetCameraConfig(origin.home, scope.id);
+    },
+    async onChat(scope, id, lines) {
+      const origin = made.get(scope);
+      if (!origin?.live) return;
+      await createMeetingChatServices({ bus: origin.live.bus }).live(origin.home, scope.id as Slug, id, lines);
     },
     subscribeCharacterState(scope, onState) {
       const bus = made.get(scope)?.live?.bus;
