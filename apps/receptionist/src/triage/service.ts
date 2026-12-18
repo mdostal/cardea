@@ -1,8 +1,10 @@
 // Triage one inbound message and record what it decided (PANT-2942, S13.7, G23): a quarantine entry
 // for quarantine_scam, and the events `triage.routed` and `triage.quarantined` in the message's
-// session. The events hold ids, enums and flags only, never the sender's text.
+// session. The events hold ids, enums and flags only, never the sender's text. Each triage is also kept
+// as its thread's latest for the Inbox page (PANT-2943), with the sender's text clipped and untrusted.
 import type { NewConversationEvent, SessionRef } from '../events/types.js';
 import type { Store } from '../store/sqlite.js';
+import { recordInbound } from './inbound.js';
 import { quarantineMessage, threadReleased } from './quarantine.js';
 import { heldWhyOf, type Triage } from './triage.js';
 import { SCAM_SIGNALS, type ScamSignal, type TriageDecision, type TriageInput } from './types.js';
@@ -47,6 +49,11 @@ export async function recordTriage(
   const ref = deps.session;
   const publish = ref === undefined ? undefined : deps.publish;
   const quarantined = decision.route === 'quarantine_scam';
+  // The Inbox keeps each routed thread's latest triage (PANT-2943). Spam read only for scams is not kept
+  // unless it was quarantined, and a message with no session has nothing for the Inbox to open.
+  if (ref !== undefined && (opts.routed !== false || quarantined)) {
+    await recordInbound(deps.store, input, decision, ref.sessionId, deps.now?.());
+  }
   if (opts.routed !== false || quarantined) {
     publish?.({
       ...(ref as SessionRef),

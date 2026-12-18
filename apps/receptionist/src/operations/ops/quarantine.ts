@@ -1,18 +1,22 @@
 // The quarantine operations (PANT-2942, S13.7, G28, D27, D41): list and show what triage quarantined
 // for scam signals, and release one. Sender, subject and excerpt came from outside: the output marks
 // them untrusted, so the API and MCP return them in the `untrusted` envelope. Releasing lets the thread
-// be triaged without the quarantine again, so only a person at the terminal approves it.
+// be triaged without the quarantine again, so only a person at the terminal approves it. Adding one by
+// hand (PANT-2943, the Inbox page) only narrows what Cardea does, so it needs a confirmation, not an
+// approval.
 import { z } from 'zod';
 import type { HomePath } from '../../home/resolve.js';
 import { openReceptionistFile } from '../../store/receptionist-store.js';
 import type { Slug } from '../../store/slug.js';
 import type { Store } from '../../store/sqlite.js';
+import { quarantineThread } from '../../triage/inbound.js';
 import { getQuarantined, listQuarantine, type QuarantineEntry, releaseQuarantined } from '../../triage/quarantine.js';
 import { TRIAGE_SIGNALS } from '../../triage/types.js';
 import { OperationError } from '../registry.js';
 import type { Operation } from '../types.js';
 import { slugField } from './fields.js';
 import { callerText, limitField, recordIdField } from './records.js';
+import { connectionField, threadField } from './threads.js';
 
 const entryOutput = () =>
   z.strictObject({
@@ -135,7 +139,37 @@ export const quarantineReleaseOperation: Operation<typeof idInput, typeof releas
   },
 };
 
+const addInput = z.strictObject({ slug: slugField, thread: threadField, connection: connectionField.optional() });
+const addOutput = z.strictObject({ id: z.string(), state: z.literal('quarantined'), created: z.boolean() });
+
+export const quarantineAddOperation: Operation<typeof addInput, typeof addOutput> = {
+  name: 'quarantine.add',
+  description:
+    'Quarantine an inbound thread by hand (the connection defaults to channel.gmail): nothing more is drafted, sent or booked for it and its waiting draft is dropped. Only cardea quarantine release, approved at a terminal, lets it out.',
+  input: addInput,
+  output: addOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  confirm: {
+    required: () => true,
+    scriptable: true,
+    describe: ({ slug, connection = 'channel.gmail', thread }) =>
+      `Quarantine thread ${thread} on ${connection} of ${slug}. Nothing more is drafted, sent or booked for it, and its waiting draft is dropped; only an approval at a terminal releases it.`,
+  },
+  async handler(ctx, { slug, connection = 'channel.gmail', thread }) {
+    const result = await withStore(ctx.home, slug, (store) => quarantineThread(store, connection, thread));
+    if (!result.ok)
+      throw new OperationError(
+        `Receptionist ${slug} has not triaged thread ${thread} on ${connection}; run cardea inbound list ${slug}.`,
+      );
+    return { id: result.id, state: 'quarantined', created: result.created };
+  },
+};
+
 export const QUARANTINE_OPERATIONS = [
+  quarantineAddOperation,
   quarantineListOperation,
   quarantineShowOperation,
   quarantineReleaseOperation,
