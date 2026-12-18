@@ -23,7 +23,7 @@ it('only a person promotes an earned pair and a remote writer can demote immedia
   const mcp = createMcpServer(operations, { ...deps, approvals }, { scope: 'full' });
   onTestFinished(() => mcp.close());
   const input = { slug: SLUG, route: 'request_context_first', kind: 'text' };
-  const status = async () => (await h.run(['trust', 'list', SLUG])).out;
+  const status = async () => (await h.run(['trust', 'list', SLUG, '--json'])).out;
   expect(
     (await h.run(['trust', 'promote', SLUG, input.route, input.kind, '--yes'], { isTerminal: false })).exitCode,
   ).not.toBe(0);
@@ -35,5 +35,5 @@ it('only a person promotes an earned pair and a remote writer can demote immedia
   expect(await status()).toMatch(/promoted\W+true/);
   expect((await mcp.callTool('trust.demote', input)).isError).toBeFalsy();
   expect(await status()).toMatch(/promoted\W+false/);
-  expect((await h.run(['inbound', 'report', SLUG])).out).toContain('/ui/inbox');
+  expect((await h.run(['inbound', 'report', SLUG, '--json'])).out).toContain('/ui/inbox');
 });
