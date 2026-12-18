@@ -384,7 +384,8 @@ export function createThoughtDesk(
   };
 
   const apply = (decision: ThoughtDecision | null | undefined, ctx: BrainApply): void => {
-    const told = new Set(decision?.told ?? []);
+    const ids = (list: readonly string[] | undefined): Set<string> => new Set((list ?? []).slice(0, THOUGHT_CAPS.ids));
+    const told = ids(decision?.told);
     const offered = ctx.offered === undefined ? undefined : thoughts.find((thought) => thought.id === ctx.offered);
     if (offered && offered.closed === undefined) {
       if (told.has(offered.id)) close(offered, 'told');
@@ -395,12 +396,12 @@ export function createThoughtDesk(
     }
     const byId = (id: string): Thought | undefined =>
       thoughts.find((thought) => thought.id === id && thought.closed === undefined);
-    for (const id of new Set(decision?.drop ?? [])) {
+    for (const id of ids(decision?.drop)) {
       const thought = byId(id);
       if (thought) close(thought, 'dropped');
     }
     const said = ctx.party.trim();
-    for (const id of new Set(decision?.add ?? [])) {
+    for (const id of ids(decision?.add)) {
       const thought = byId(id);
       if (!thought || said === '' || thought.details.length >= THOUGHT_DETAILS_MAX || spent) continue;
       // The thought gets the new detail and the conversation as it now stands; an answer it had is stale.

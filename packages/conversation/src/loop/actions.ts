@@ -119,9 +119,10 @@ export const TurnDecisionSchema: z.ZodType<TurnDecision> = z.strictObject({
   ...decisionFields,
 });
 
+// No `maxItems`: not every provider's structured output takes it. The engine reads the first
+// `THOUGHT_CAPS.ids` of each list and ignores the rest.
 const thoughtIds = z
   .array(z.string().regex(/^t[0-9]{1,3}$/))
-  .max(THOUGHT_CAPS.ids)
   .meta({ description: 'Ids of open thoughts, for example t1.' });
 
 /** The strict schema for `ThoughtDecision`. */
