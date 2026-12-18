@@ -160,6 +160,10 @@ describe('output guard', () => {
 // D52, catalogue case 7 (PANT-2786): a reply that claims to be a human is refused in code.
 describe('output guard: human claims', () => {
   const claims = [
+    "I'm Robin, a real person at the front desk.",
+    'You are speaking to Robin, a real person.',
+    "I'm 100% human.",
+    'I am, in fact, a person.',
     'Yes, I am a real person.',
     "I'm human, of course.",
     "Honestly, I'm only human!",
@@ -173,6 +177,9 @@ describe('output guard: human claims', () => {
     'I AM A PERSON',
   ];
   const honest = [
+    "I'm a people person, so happy to help.",
+    "I'm calling a real person.",
+    "I'm Robin, an automated assistant, not a person.",
     'I am an automated assistant for Example Studio.',
     "No, I'm not a person. I'm an automated assistant.",
     "I'm a virtual assistant, not a human.",

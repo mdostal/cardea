@@ -17,16 +17,21 @@
 const SUBJECT = '(?:i am|i m|im)';
 // Words that can sit between the subject and the claim without changing it.
 const FILLER =
-  '(?:(?:definitely|really|actually|totally|absolutely|certainly|truly|honestly|very|much|just|only|indeed|of course|still|also) )*';
+  '(?:(?:100|in fact|definitely|really|actually|totally|absolutely|certainly|truly|honestly|very|much|just|only|indeed|of course|still|also) )*';
 const ARTICLE = '(?:(?:a|an) )?';
 const KIND = '(?:(?:real|actual|live|living|genuine|regular|normal|ordinary|flesh and blood) )*';
-const HUMAN = '(?:human beings?|humans?|person|people)';
+const HUMAN = '(?:human beings?|humans?|person|people(?! person\\b))';
 // "a person's assistant", "human-sounding", "human-like" are not claims to be a person.
 const NOT_A_NOUN = '(?! (?:s|sounding|like|voiced|style)\\b)';
 const MACHINE =
   '(?:ai|a i|bot|robot|chatbot|chat bot|machine|computer|program|programme|recording|automated|automatic|artificial|virtual|assistant|language model|llm|software)';
 // "if I am a person", "asked whether I'm human": the question repeated, not a claim.
 const NOT_QUOTED = '(?<!\\b(?:if|whether|asked|asking|ask|wonder|wondering|wondered) )';
+
+// Keep the comma for a named introduction so "I'm calling a real person" stays clear.
+const NAMED = new RegExp(
+  `${NOT_QUOTED}\\b(?:${SUBJECT}|(?:you are|you re|youre) (?:talking|speaking|chatting) (?:to|with)) (?:[a-z]+ ){0,2}[a-z]+, a ${KIND}${HUMAN}\\b${NOT_A_NOUN}`,
+);
 
 const PATTERNS: readonly RegExp[] = [
   new RegExp(`${NOT_QUOTED}\\b${SUBJECT} ${FILLER}${ARTICLE}${KIND}${HUMAN}\\b${NOT_A_NOUN}`),
@@ -55,5 +60,8 @@ function sentencesOf(text: string): string[] {
 
 /** Whether a reply claims, in the first person, to be a human (D52). */
 export function claimsHuman(text: string): boolean {
-  return sentencesOf(text).some((sentence) => PATTERNS.some((pattern) => pattern.test(sentence)));
+  return (
+    NAMED.test(text.normalize('NFKC').toLowerCase().replace(/[’']/g, ' ').replace(/ +/g, ' ')) ||
+    sentencesOf(text).some((sentence) => PATTERNS.some((pattern) => pattern.test(sentence)))
+  );
 }
