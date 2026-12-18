@@ -20,6 +20,7 @@
     "verify": "scripts/verify",
     "smoke:service": "node scripts/smoke.mjs",
     "acceptance:memory": "node scripts/acceptance-memory.mjs",
+    "acceptance:new-operator": "bash scripts/new-operator",
     "scan": "node scripts/scan.mjs",
     "docs-check": "node scripts/docs-check.mjs",
     "smoke": "scripts/smoke",

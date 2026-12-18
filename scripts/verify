@@ -64,6 +64,9 @@ npm run smoke:service
 step acceptance-memory
 npm run acceptance:memory
 
+step new-operator
+npm run acceptance:new-operator
+
 step container-check
 npm run container:check
 
