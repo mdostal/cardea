@@ -652,7 +652,7 @@ function resolve(
             coreStep({
               id: 'carrier',
               title: 'Phone carrier',
-              help: 'The phone company that holds the receptionist’s number.',
+              help: 'The phone company that holds the receptionist’s number. Not sure? Twilio needs one account only.',
               fields: [
                 {
                   name: 'reach.carrier',
