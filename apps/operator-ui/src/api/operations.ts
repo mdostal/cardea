@@ -521,7 +521,7 @@ export interface ContactLevelSummary {
 }
 
 export interface ContactLevelRow {
-  contact_key: string;
+  contact_id: string;
   level: string;
   handover_id: string | null;
   handover_source: string | null;
@@ -743,7 +743,10 @@ export interface Operations {
   'contacts.card.show': { input: ContactCardRef; output: ContactCardShowOutput };
   'contacts.card.set': { input: ContactCardSetInput; output: ContactCardSetOutput };
   'contacts.card.remove': { input: ContactCardRemoveInput; output: ContactCardRemoveOutput };
-  'contacts.levels.list': { input: { slug: string; level?: string }; output: ContactLevelsListOutput };
+  'contacts.levels.list': {
+    input: { slug: string; level?: string; contact_id?: string };
+    output: ContactLevelsListOutput;
+  };
   'inbound.list': { input: { slug: string; lane?: InboxLane; limit?: number }; output: { threads: InboxThreadRow[] } };
   'quarantine.add': {
     input: { slug: string; thread: string; connection?: string };

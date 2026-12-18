@@ -2,13 +2,14 @@
 //
 // A recipient's tier comes from their contact's knowledge level only when their identity is verified.
 // For mail that means both: DMARC passed for the domain of the From address, and the address is a
-// known contact of this receptionist. Anything less (a forged or unauthenticated From, an unknown
+// known contact of this install. Anything less (a forged or unauthenticated From, an unknown
 // address, a phone caller, a chat account) is `outsiders`, whatever the person says about themselves.
 //
 // The authentication result is an input: the mail listener reads it from the message's
 // Authentication-Results and hands it over in this narrow shape. Nothing here reads headers.
 import type { RecipientIdentity } from '../contracts/recipient.js';
-import { normaliseContactKey } from '../handover/store.js';
+import { contactIdFor } from '../knowledge/contact-id.js';
+import type { ReceptionistStore } from '../store/receptionist-store.js';
 import type { Store } from '../store/sqlite.js';
 import { type BookingTier, type CalendarPolicy, tiersOf } from './schema.js';
 
@@ -19,7 +20,7 @@ export {
   type RecipientIdentity,
 } from '../contracts/recipient.js';
 
-/** Looks up the knowledge level of a contact of this receptionist by their mail address. */
+/** Looks up the knowledge level of a contact of this install by their mail address. */
 export interface ContactLevelLookup {
   levelOfEmail(address: string): Promise<string | undefined>;
 }
@@ -77,14 +78,18 @@ export async function recipientTier(
   return { tier: tierOfLevel(policy, level), verified: true, why: 'verified_contact' };
 }
 
-/** The contact levels kept in a receptionist's file (`contacts.levels.*`), looked up by mail address. */
-export function storedContactLevels(store: Pick<Store, 'get'>): ContactLevelLookup {
+// Some adapter scopes expose only a bare Store. Without an install identity we
+// cannot establish a contact and the recipient must stay an outsider.
+export function storedContactLevels(
+  store: Pick<Store, 'get'> & Pick<ReceptionistStore, 'contactSalt' | 'installMemory'>,
+): ContactLevelLookup {
   return {
     async levelOfEmail(address) {
-      if (address.trim() === '') return undefined;
-      const row = await store.get<{ level: string }>('SELECT level FROM contact_levels WHERE contact_key = ?', [
-        normaliseContactKey({ email: address }),
-      ]);
+      if (address.trim() === '' || !store.contactSalt || !store.installMemory) return undefined;
+      const row = await store.installMemory.get<{ level: string }>(
+        'SELECT level FROM contact_levels WHERE contact_id = ?',
+        [contactIdFor(store.contactSalt, 'email', address)],
+      );
       return row?.level;
     },
   };
