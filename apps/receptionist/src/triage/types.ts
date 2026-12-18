@@ -84,6 +84,10 @@ export interface FoundSignal {
   note: string;
 }
 
+/** Why a message is held, as `triage.routed` carries it: an id the operator's surfaces show as its note. */
+export const HELD_WHY = ['lookup_failed', 'triage_failed'] as const;
+export type HeldWhy = (typeof HELD_WHY)[number];
+
 /** Whether the one classification call ran. */
 export type ClassifierUse = 'not_needed' | 'used' | 'failed' | 'unavailable';
 
