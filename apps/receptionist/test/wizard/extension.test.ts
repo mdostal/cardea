@@ -6,6 +6,7 @@
 // every other provider's adapter and never shows in anyone's settings.
 //
 // The claim is narrow: numbers by adapter alone. The phone channel needs engine and core work.
+
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Answers, Secret } from '@cardea/conversation';
@@ -29,6 +30,7 @@ import { createSetupServices } from '../../src/wizard/setup.js';
 import { presetOf } from '../../src/wizard/steps/core.js';
 import { envName } from '../support/adapter-home.js';
 import { NUMBERS_TEST_ADAPTERS, type NumbersTestAdapter } from '../support/numbers-test-adapters.js';
+import { testHomeRoot } from '../support/test-home.js';
 import { BY, files, OS_USER, secretsEnv } from './setup-support.js';
 import { applySpy, testAdapter } from './support.js';
 
@@ -80,7 +82,7 @@ interface ExtensionHome {
  * those adapters to its list would have.
  */
 function extensionHome(): ExtensionHome {
-  const home = join(process.env.CARDEA_HOME ?? '', 'instance') as HomePath;
+  const home = join(testHomeRoot(), 'instance') as HomePath;
   const mechanism = createAdapterMechanism({ env: {}, adapters: ADAPTERS });
   const services: OperationServices = {
     ...coreServices,
