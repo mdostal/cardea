@@ -87,6 +87,9 @@ npm run smoke:service
 step acceptance-memory
 npm run acceptance:memory
 
+step new-operator
+npm run acceptance:new-operator
+
 step acceptance-callers
 npm run acceptance:callers
 

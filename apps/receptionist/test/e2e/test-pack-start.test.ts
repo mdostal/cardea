@@ -31,6 +31,32 @@ async function decisions(name: string) {
   );
 }
 
+it('keeps late post-call requests out of the next caller’s script and turn count (PANT-2779)', async () => {
+  const model = track(await stubModelServer());
+  const ask = async (field: string) => {
+    const response = await fetch(`${model.url}/v1/chat/completions`, {
+      method: 'POST',
+      body: JSON.stringify({
+        model: 'stub',
+        messages: [],
+        response_format: {
+          type: 'json_schema',
+          json_schema: { schema: { properties: { [field]: { type: field === 'changes' ? 'array' : 'string' } } } },
+        },
+      }),
+    });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { choices: [{ message: { content: string } }] };
+    return JSON.parse(body.choices[0].message.content);
+  };
+  model.script([{ say: 'Hello' }, { say: 'Goodbye' }]);
+  expect(await ask('say')).toEqual({ say: 'Hello' });
+  expect(await ask('summary')).toEqual({ summary: expect.any(String) });
+  expect(await ask('changes')).toEqual({ changes: [] });
+  expect(await ask('say')).toEqual({ say: 'Goodbye' });
+  expect(model.asked).toHaveLength(2);
+});
+
 describe('the built cardea start on the test provider pack (PANT-2778)', () => {
   it('answers a scripted fake-carrier call with the stub model and forwards the caller', async () => {
     const carrierApi = track(await fakeCarrierServer());

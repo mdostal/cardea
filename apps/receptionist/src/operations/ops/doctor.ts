@@ -18,13 +18,13 @@ export const doctorRunOperation: Operation<typeof doctorInput, typeof doctorOutp
   name: 'doctor.run',
   description:
     'Check the instance (Node, SQLite, home, file modes, ports, registry, adapters) and say how to fix each problem.',
-  input: doctorInput,
+  input: doctorInput.extend({ probe_model: z.boolean().optional() }),
   output: doctorOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
   mutates: false,
-  async handler(ctx) {
-    return ctx.services.doctor(ctx.home);
+  async handler(ctx, { probe_model }) {
+    return ctx.services.doctor(ctx.home, probe_model);
   },
 };
 

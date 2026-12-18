@@ -10,6 +10,7 @@ import {
   createScope,
   createScopedSecrets,
   INSTALL_SCOPE,
+  type LlmAdapter,
   type MemoryCapability,
   type Registry,
   type Resolver,
@@ -275,8 +276,12 @@ async function chosen(choose: ChooseAdapter, scopeId: string, capability: string
   }
 }
 
-/** The adapter findings of every receptionist in a home: each capability's configured adapter. Circleback and active booking providers also get read-only network checks. */
-export async function homeAdapterFindings(core: AdapterCoreOptions, home: HomePath): Promise<AdapterFinding[]> {
+/** Check configured adapters, including Circleback and active booking providers. Local model warm-up is opt-in. */
+export async function homeAdapterFindings(
+  core: AdapterCoreOptions,
+  home: HomePath,
+  probeModel = false,
+): Promise<AdapterFinding[]> {
   const runtime = core.open(home);
   try {
     const targets: AdapterDoctorTarget[] = [];
@@ -300,6 +305,31 @@ export async function homeAdapterFindings(core: AdapterCoreOptions, home: HomePa
           const target = runtime.access.doctorTarget(row, adapter);
           targets.push(target);
           // Keep generic adapter checks offline and the DoctorContext presence-only.
+          if (probeModel && capability === 'llm') {
+            const source = { receptionist: row.slug, adapter: adapter.id };
+            try {
+              const model = await runtime.resolver.get(row.slug, capability);
+              const warm = model.ok ? (model.instance as LlmAdapter).warm : undefined;
+              if (warm) {
+                await warm(AbortSignal.timeout(30_000));
+                findings.push({ ...source, level: 'ok', message: 'Local model answered.' });
+              } else {
+                findings.push({
+                  ...source,
+                  level: 'fail',
+                  message: 'No local model probe available.',
+                  fix: 'Configure a loopback model or omit --probe-model for hosted models.',
+                });
+              }
+            } catch {
+              findings.push({
+                ...source,
+                level: 'fail',
+                message: 'Local model did not answer.',
+                fix: 'Check the model server and model name, then retry cardea doctor --probe-model.',
+              });
+            }
+          }
           if (adapter === circleback) {
             const key = await runtime.access.secretsFor(row.slug, adapter).get('API_KEY');
             if (key) findings.push({ receptionist: row.slug, adapter: adapter.id, ...(await checkCircleback(key)) });
