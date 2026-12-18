@@ -38,6 +38,7 @@ import {
   type OutcomeSink,
   type ScreeningConfig,
 } from '../contracts/index.js';
+import type { InboundRoute } from '../contracts/recipient.js';
 import type { RecipientIdentity, SessionPolicy } from '../policy/index.js';
 import type { HostRecording } from '../recording/host.js';
 import {
@@ -198,6 +199,8 @@ export interface HostedConversationHost extends ConversationHost {
     internalCall?: boolean;
     /** Who the replies go to, as the channel verified them (a mail From with its DMARC result); absent: unknown. */
     identity?: RecipientIdentity;
+    /** How inbound triage routed the message the session opened on (PANT-2985); absent on a call. */
+    inbound?: InboundRoute;
   }): Promise<HostedConversation>;
 }
 
@@ -241,7 +244,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
   const makePolicy = deps.policy ?? createScreeningPolicy;
 
   return {
-    async begin({ channelSessionRef, contact, mode = 'screen', internalCall, identity }) {
+    async begin({ channelSessionRef, contact, mode = 'screen', internalCall, identity, inbound }) {
       if (channelSessionRef.length === 0) throw new TypeError('a channel session needs a reference');
       const config = await deps.loadConfig();
       const sessionId = deps.newId();
@@ -293,8 +296,11 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         contact,
         ...(identity === undefined ? {} : { identity }),
       });
+      // Only a message triage routed to escalate_or_book may be offered a booking (PANT-2985, G12): a
+      // quarantined, deflected or context-first thread never is. A call carries no route.
+      const mayBook = inbound === undefined || inbound.route === 'escalate_or_book';
       const bookingSession =
-        mode === 'screen'
+        mode === 'screen' && mayBook
           ? await deps.booking?.({
               contact,
               sessionId,

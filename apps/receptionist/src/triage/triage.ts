@@ -26,7 +26,7 @@ import {
   weakAuth,
   YOUNG_DOMAIN_DAYS,
 } from './signals.js';
-import type { ClassifierUse, FoundSignal, TriageDecision, TriageInput } from './types.js';
+import type { ClassifierUse, FoundSignal, HeldWhy, TriageDecision, TriageInput } from './types.js';
 
 export interface TriageDeps {
   domains: DomainLookup;
@@ -48,6 +48,12 @@ export interface Triage {
 
 export const HELD_LOOKUP_NOTE = 'The sender domain could not be checked; held for the operator, not quarantined.';
 export const RELEASED_NOTE = 'The operator released this thread from quarantine.';
+/** Why a message is held when triage itself could not run (PANT-2985). */
+export const TRIAGE_FAILED_NOTE = 'Triage could not check this message; held for the operator, not quarantined.';
+
+/** The id of the note a held decision carries. */
+export const heldWhyOf = (notes: readonly string[]): HeldWhy =>
+  notes.includes(TRIAGE_FAILED_NOTE) ? 'triage_failed' : 'lookup_failed';
 
 export function createTriage(deps: TriageDeps): Triage {
   return {
