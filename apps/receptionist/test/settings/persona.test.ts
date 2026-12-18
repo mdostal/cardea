@@ -87,7 +87,12 @@ describe('PANT-3003 settings: persona', () => {
     expect(await snapshot(h)).toEqual(before);
 
     const asked: string[] = [];
-    const confirm = { confirm: async (description: string) => (asked.push(description), true) };
+    const confirm = {
+      confirm: async (description: string) => {
+        asked.push(description);
+        return true;
+      },
+    };
     for (const [key, value] of [
       ['persona.offers.add', offer],
       ['persona.offers.add', 'partner_fit: see whether we are a fit to work together'],
