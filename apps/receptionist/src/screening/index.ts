@@ -53,9 +53,12 @@ export {
   ANSWERING_RULES_VERSION,
   type AnsweringRules,
   CHATTINESS_RULES_SUFFIX,
+  deskSectionOf,
   FILLERS_RULES_SUFFIX,
+  fixedRulesText,
   MEETING_RULES_SUFFIX,
   mannerText,
+  OPERATOR_BLOCK_START,
   RULES_VERSION,
   SELLERS_RULES_SUFFIX,
 } from './rules-text.js';

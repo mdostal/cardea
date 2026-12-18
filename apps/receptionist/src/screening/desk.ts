@@ -76,7 +76,7 @@ export function deskFor(loaded: FrontDesk | undefined, can: DeskAbilities): Fron
 // Ways people ask what the receptionist is for. A sentence that asks something else ("what do you do for a
 // living", said of the caller's own work) is not one: these all ask about "you" as the one answering.
 const ASKS_WHAT_YOU_DO = [
-  /\bwhat (?:else )?(?:can|could|do|would) you (?:do|help (?:me )?with|offer)\b/i,
+  /\bwhat (?:else )?(?:can|could|do|would) you (?:do|help (?:me )?with|offer)\b(?! for a living)/i,
   /\bwhat (?:are|r) you (?:able to do|for|here for|doing here)\b/i,
   /\bhow (?:can|could|do|would) you help\b/i,
   /\bwhat (?:kind|sort) of (?:things|stuff) (?:can|do) you\b/i,

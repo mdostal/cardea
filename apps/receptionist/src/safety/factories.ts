@@ -21,7 +21,7 @@ import {
 } from '@cardea/conversation';
 import { type HostSessionInfo, hostScriptedLines } from '../channels/host.js';
 import type { ScreeningConfig } from '../contracts/index.js';
-import { createScreeningPolicy } from '../screening/index.js';
+import { createScreeningPolicy, deskSectionOf } from '../screening/index.js';
 
 export interface SafetyDeps {
   limits: ConversationLimits;
@@ -94,6 +94,8 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
     // sayable, or a reply quoting it would be refused (PANT-2675).
     sayableTexts: [
       ...config.operatorSegments,
+      // What it offers when asked what it can do is meant to be said (PANT-3003), as this session's rules list it.
+      ...rulesTexts.map(deskSectionOf).filter((section) => section !== ''),
       ...(config.sellers?.standingOffer ? [config.sellers.standingOffer] : []),
     ],
     forbiddenSubstrings: [

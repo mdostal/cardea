@@ -261,6 +261,28 @@ export function fixedRulesText(
   ].join('\n');
 }
 
+const DESK_HEADERS = ['What you can offer:', 'Example tasks:'];
+const DESK_FIELDS = ['Department: ', 'Purpose: '];
+
+/**
+ * The part of a rules text's operator block that says what the receptionist offers (PANT-3003): "What you can
+ * offer", "Example tasks", "Department" and "Purpose", as they were rendered. It is meant to be said to callers,
+ * so the output guard takes it as sayable text. Empty when the text has none.
+ */
+export function deskSectionOf(rulesText: string): string {
+  const lines = rulesText.slice(Math.max(0, rulesText.indexOf(OPERATOR_BLOCK_START))).split('\n');
+  const start = lines.indexOf(DESK_HEADERS[0] as string);
+  if (start < 0) return '';
+  const section: string[] = [];
+  for (const line of lines.slice(start)) {
+    const ours =
+      DESK_HEADERS.includes(line) || line.startsWith('- ') || DESK_FIELDS.some((field) => line.startsWith(field));
+    if (!ours) break;
+    section.push(line);
+  }
+  return section.join('\n');
+}
+
 /**
  * The operator block: receptionist name, segments, fit criteria, questions
  * and targets as id and label. Reads only those fields, so a target's number
