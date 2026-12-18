@@ -10,8 +10,9 @@ import type { OutboundDraft } from '../../../../src/channels/kind.js';
 import { createApiPlugin } from '../../../../src/control/api/plugin.js';
 import { createTerminalApprovals } from '../../../../src/control/approvals/terminal.js';
 import { createMcpServer } from '../../../../src/control/mcp/server.js';
-import { normaliseContactKey } from '../../../../src/handover/store.js';
+import { contactStore, setContactLevel } from '../../../../src/handover/store.js';
 import { createOperatorServer } from '../../../../src/http/operator.js';
+import { contactIdFor } from '../../../../src/knowledge/contact-id.js';
 import { operations } from '../../../../src/operations/index.js';
 import { storedContactLevels } from '../../../../src/policy/index.js';
 import { createRepliesService } from '../../../../src/replies/service.js';
@@ -324,9 +325,15 @@ describe('PANT-2940 Gmail autonomy modes', () => {
         triage: (store: Store, connection: string) =>
           mailTriage({ triage, store, connection, contacts: storedContactLevels(store) }),
         before: async (rig) => {
-          await rig.store.run(
-            'INSERT INTO contact_levels (contact_key, person_name, level, reason, updated_at) VALUES (?, ?, ?, ?, ?)',
-            [normaliseContactKey({ email: CLIENT }), 'Quinn Harper', 'client', 'Retainer client', RECEIVED],
+          await setContactLevel(
+            rig.store,
+            {
+              contact_id: contactIdFor(contactStore(rig.store).salt, 'email', CLIENT),
+              person_name: 'Quinn Harper',
+              level: 'client',
+              reason: 'Retainer client',
+            },
+            RECEIVED,
           );
         },
       },
