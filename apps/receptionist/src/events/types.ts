@@ -529,3 +529,15 @@ export const MeetingStateEventSchema = z.strictObject({
   data: MEETING_STATE_SCHEMAS.data,
   untrusted: MEETING_STATE_SCHEMAS.untrusted.optional(),
 });
+
+// Like meeting.state, chat has no conversation or journal. The message time is distinct from the bus stamp.
+export const MeetingChatEventSchema = z.strictObject({
+  seq: z.number().int().positive(),
+  scopeId: eventId(),
+  meetingId: eventId(),
+  at: z.iso.datetime(),
+  type: z.literal('meeting.chat'),
+  data: z.strictObject({ sentAtMs: count() }),
+  untrusted: z.strictObject({ author: untrustedSchema('party'), text: untrustedSchema('party') }),
+});
+export type MeetingChatEvent = z.infer<typeof MeetingChatEventSchema>;

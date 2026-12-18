@@ -533,6 +533,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     ...baseServices,
     linkedin: linkedinService(mechanism, linkedinPolicy, live),
     ...live.services,
+    meetingChat: createMeetingChatServices({ bus }),
     ...(talk === undefined ? {} : { talk }),
     meetings: createMeetingsServices({
       registry: mechanism.registry,
