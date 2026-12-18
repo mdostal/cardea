@@ -9,7 +9,7 @@
 //
 // A permission already in the answers (a script that gives one) is used as it is and nothing is asked.
 // No reason given here holds anything the provider sent.
-import type { AdapterDescriptor, Answers, Registry, Scope, Secret } from '@cardea/conversation';
+import type { AdapterDescriptor, Answers, Registry, Secret } from '@cardea/conversation';
 import {
   BOOKING_GOOGLE_CALENDAR_FIELD,
   BOOKING_GOOGLE_CLIENT_FIELD,
@@ -20,6 +20,7 @@ import {
 import { BOOKING_CAPABILITY } from '../capabilities.js';
 import { BookingError } from '../contracts/booking.js';
 import { CalendarGrantError, CalendarReadError } from '../contracts/calendar.js';
+import { checkBookingEvent, heldInMemory } from './booking-event.js';
 import { adapterChoiceKey, adapterFieldKey } from './plan.js';
 import type { WizardPrompter } from './runner.js';
 
@@ -28,23 +29,10 @@ const CREATE_LIMIT_MS = 20_000;
 export type SettledBooking =
   { ok: true; answers: Answers; secrets: ReadonlyMap<string, Secret> } | { ok: false; reason: string };
 
-/** A scope whose protected values were just typed and are stored nowhere yet. */
-export function heldInMemory(id: string, displayName: string, values: ReadonlyMap<string, Secret>): Scope {
-  const notStored = async (): Promise<never> => {
-    throw new Error('setup has not stored anything yet');
-  };
-  return {
-    id,
-    displayName,
-    dir: '',
-    secrets: { get: async (name) => values.get(name), set: notStored, delete: notStored },
-  };
-}
-
 /**
  * At the terminal, with the client just typed and held in memory only: the permission for the
- * concierge account, then this receptionist's own calendar when none was named. Nothing is asked
- * when the chosen booking adapter is not `booking.google`.
+ * concierge account, then this receptionist's own calendar when none was named. Other booking providers
+ * offer a choice of account events instead.
  */
 export async function settleBooking(
   registry: Registry,
@@ -53,7 +41,10 @@ export async function settleBooking(
   secrets: ReadonlyMap<string, Secret>,
   slug: string,
 ): Promise<SettledBooking> {
-  if (answers[adapterChoiceKey(BOOKING_CAPABILITY)] !== BOOKING_GOOGLE_ID) return { ok: true, answers, secrets };
+  if (answers[adapterChoiceKey(BOOKING_CAPABILITY)] !== BOOKING_GOOGLE_ID) {
+    const event = await checkBookingEvent(registry, answers, secrets, slug, prompter);
+    return event.ok ? { ...event, secrets } : event;
+  }
   const id = BOOKING_GOOGLE_ID;
   const prefix = adapterFieldKey(id, '');
   const own = new Map(

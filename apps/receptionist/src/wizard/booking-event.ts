@@ -1,8 +1,20 @@
-import type { Answers, Registry, Secret } from '@cardea/conversation';
-import type { BookingAdapter } from '../contracts/booking.js';
-import { heldInMemory } from './booking-google.js';
+import type { Answers, Registry, Scope, Secret } from '@cardea/conversation';
+import type { BookingAdapter, BookingEventType } from '../contracts/booking.js';
 import type { CoreWizardStep } from './plan.js';
 import type { WizardPrompter } from './runner.js';
+
+/** A scope whose protected values were just typed and are stored nowhere yet. */
+export function heldInMemory(id: string, displayName: string, values: ReadonlyMap<string, Secret>): Scope {
+  const notStored = async (): Promise<never> => {
+    throw new Error('setup has not stored anything yet');
+  };
+  return {
+    id,
+    displayName,
+    dir: '',
+    secrets: { get: async (name) => values.get(name), set: notStored, delete: notStored },
+  };
+}
 
 export const bookingStep: CoreWizardStep = {
   id: 'booking_event',
@@ -61,34 +73,38 @@ export async function checkBookingEvent(
     id === 'booking.calcom'
       ? { baseUrl: answers[id + '.baseUrl'], allowPrivate: answers[id + '.allowPrivate'] }
       : { plan: answers[id + '.plan'] };
+  const unavailable = {
+    ok: false,
+    reason: 'Cannot check booking events. Check the booking credentials and connection.',
+  } as const;
+  let adapter: BookingAdapter;
+  let events: BookingEventType[];
   try {
-    const adapter = (await registry.get(id)?.create(heldInMemory(slug, slug, own), settings)) as BookingAdapter;
-    const signal = AbortSignal.timeout(15000);
-    const events = (await adapter.eventTypes(signal)).filter((e) => /^[!-~]{1,128}$/.test(e.id));
-    if (!events.length) return { ok: false, reason: 'No usable booking events found on this account.' } as const;
-    let selected = answers['booking.event_type'];
-    if (prompt) {
-      const choices = events.map(
-        (e, i) =>
-          String(i + 1) +
-          ' · ' +
-          e.slug.replace(/[^a-zA-Z0-9_-]/g, ' ').slice(0, 80) +
-          ' · ' +
-          e.lengthMinutes +
-          ' min',
-      );
-      const choice = await prompt.ask(
-        { name: 'booking.event_type', label: 'Event to offer', kind: 'choice', choices, required: true },
-        (value) => (choices.includes(String(value)) ? undefined : 'Choose a listed event.'),
-      );
-      selected = events[choices.indexOf(String(choice))]?.id;
-    }
-    if (!events.some((e) => e.id === selected))
-      return { ok: false, reason: 'Set booking.event_type to an event ID or URI listed on this account.' } as const;
-    const checked = await adapter.checkEventType?.(String(selected), signal);
+    adapter = (await registry.get(id)?.create(heldInMemory(slug, slug, own), settings)) as BookingAdapter;
+    events = (await adapter.eventTypes(AbortSignal.timeout(15000))).filter((e) => /^[!-~]{1,128}$/.test(e.id));
+  } catch {
+    return unavailable;
+  }
+  if (!events.length) return { ok: false, reason: 'No usable booking events found on this account.' } as const;
+  let selected = answers['booking.event_type'];
+  if (prompt) {
+    const choices = events.map(
+      (e, i) =>
+        String(i + 1) + ' · ' + e.slug.replace(/[^a-zA-Z0-9_-]/g, ' ').slice(0, 80) + ' · ' + e.lengthMinutes + ' min',
+    );
+    const choice = await prompt.ask(
+      { name: 'booking.event_type', label: 'Event to offer', kind: 'choice', choices, required: true },
+      (value) => (choices.includes(String(value)) ? undefined : 'Choose a listed event.'),
+    );
+    selected = events[choices.indexOf(String(choice))]?.id;
+  }
+  if (!events.some((e) => e.id === selected))
+    return { ok: false, reason: 'Set booking.event_type to an event ID or URI listed on this account.' } as const;
+  try {
+    const checked = await adapter.checkEventType?.(String(selected), AbortSignal.timeout(15000));
     if (checked && !checked.ok) return { ok: false, reason: checked.reason } as const;
     return { ok: true, answers: { ...answers, 'booking.event_type': selected } } as const;
   } catch {
-    return { ok: false, reason: 'Cannot check booking events. Check the booking credentials and connection.' } as const;
+    return unavailable;
   }
 }
