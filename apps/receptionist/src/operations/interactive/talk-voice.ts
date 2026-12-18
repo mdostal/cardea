@@ -18,12 +18,10 @@ import { createConversationHost } from '../../channels/host.js';
 import type { VoiceReceptionist } from '../../channels/local/voice-start-hook.js';
 import { consoleDevSalt } from '../../channels/scripted.js';
 import type { CallOutcome, ScreeningConfig } from '../../contracts/index.js';
-import type { HomePath } from '../../home/resolve.js';
-import { resolveHome } from '../../home/resolve.js';
+import { type HomePath, resolveHome } from '../../home/resolve.js';
 import { createSafetyFactories } from '../../safety/factories.js';
 import { fileConfigSource } from '../../screening/index.js';
-import type { Slug } from '../../store/slug.js';
-import { parseSlug } from '../../store/slug.js';
+import { parseSlug, type Slug } from '../../store/slug.js';
 import { openSystemStore } from '../../store/system-store.js';
 import { ensureBinary } from '../../tunnel/binary.js';
 import type { Fetcher } from '../../tunnel/check.js';
@@ -42,7 +40,11 @@ export interface TalkVoiceIo {
   /** Aborting it stops the voice session; the CLI aborts on SIGINT and SIGTERM. */
   signal: AbortSignal;
   llm?: LlmAdapter;
-  openStored?(home: HomePath, slug: Slug, signal: AbortSignal): Promise<VoiceReceptionist & { close(): Promise<void> }>;
+  openStored?(
+    home: HomePath,
+    slug: Slug,
+    signal: AbortSignal,
+  ): Promise<VoiceReceptionist & { port?: number; workerScript?: string; close(): Promise<void> }>;
   /** Overrides for tests. */
   serverBinary?: string;
   nodeBinary?: string;
