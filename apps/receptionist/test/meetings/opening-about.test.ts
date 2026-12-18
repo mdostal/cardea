@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { companyFromAddress, speakableTitle } from '../../src/meetings/behaviour/about.js';
 import { meetingOpening, meetingPurposeLine } from '../../src/meetings/behaviour/lines.js';
+import { FREE_MAIL_DOMAINS } from '../../src/triage/signals.js';
 import { DESK, invite } from '../support/calendar-double.js';
 import { SLUG } from '../support/fake-providers.js';
 import { type BehaviourHome, behaviourHome, NAMES, NOTES_ONLY, talk } from './behaviour-rig.js';
@@ -18,6 +19,8 @@ afterEach(async () => {
 });
 
 const GUEST = 'riley@northbridge-partners.example';
+/** A guest on a free-mail service, from the list the code itself reads. */
+const FREE_MAIL = `riley@${FREE_MAIL_DOMAINS[0]}`;
 const OTHER_TITLE = 'Board review MARKER-OTHER-ENTRY';
 const PURPOSE =
   'I work with the front desk team to see whether we should connect you with one of our partners or work with you directly.';
@@ -46,7 +49,7 @@ describe('what the opening may say about the meeting (PANT-3003)', () => {
   it("names a company only from the guest's own domain", () => {
     expect(companyFromAddress(GUEST)).toBe('Northbridge Partners');
     expect(companyFromAddress('MAILTO:Sam@Mail.Fernhill-Studio.example')).toBe('Fernhill Studio');
-    expect(companyFromAddress('riley@gmail.com')).toBeUndefined();
+    expect(companyFromAddress(FREE_MAIL)).toBeUndefined();
     expect(companyFromAddress('host@example.com', [DESK])).toBeUndefined();
     expect(companyFromAddress('not an address')).toBeUndefined();
     expect(companyFromAddress(undefined)).toBeUndefined();
@@ -116,9 +119,9 @@ describe('what the opening may say about the meeting (PANT-3003)', () => {
 
   it('says "this meeting" with meetings.say_title off, and asks for the company of a free-mail guest', async () => {
     h = await behaviourHome({
-      settings: { 'meetings.say_title': 'false', 'meetings.trusted_organisers.add': 'riley@gmail.com' },
+      settings: { 'meetings.say_title': 'false', 'meetings.trusted_organisers.add': FREE_MAIL },
       invitation: {
-        organiser: { address: 'riley@gmail.com' },
+        organiser: { address: FREE_MAIL },
         text: { summary: 'Website refresh kickoff', description: '', location: invite(0).text.location },
       },
     });

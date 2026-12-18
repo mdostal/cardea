@@ -20,6 +20,7 @@ const PROTECTED: Readonly<Record<string, string>> = {
   'meetings.opening_line': '<line>',
   'meetings.display_name': '<name>',
   'meetings.ai_clients_may_join': 'true|false',
+  'meetings.say_title': 'true|false',
 };
 
 /** True for a meeting setting that only a person at the terminal changes; a list of joiners is one too. */
