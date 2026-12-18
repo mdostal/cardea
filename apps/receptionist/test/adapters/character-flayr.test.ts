@@ -26,3 +26,18 @@ it('S9.10 lists two characters by name and installs the selected one', async () 
     KEY,
   );
 });
+
+it('places all eight approved conversation faces without manual mapping', async () => {
+  const { assets } = fakeFlayr();
+  const names = ['idle', 'listening', 'thinking', 'speaking', 'pleased', 'sorry', 'confused', 'goodbye'];
+  const face = (state: string) => ({
+    role: 'expression',
+    canonical: 'expression',
+    state,
+    approved: true,
+    url: 'https://images.example/' + state,
+  });
+  assets.push({ ...face('idle'), approved: false }, ...names.map(face), face('idle'), face('custom'));
+  const { read } = await install();
+  expect(read()?.manifest.states).toEqual(Object.fromEntries(names.map((name, i) => [name, `expression-${i + 2}.png`])));
+});

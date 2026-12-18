@@ -8,6 +8,7 @@ import {
   CHARACTER_MODEL_MAX_COUNT,
   CHARACTER_WIKI_MAX_BYTES,
   CHARACTER_WIKI_MAX_PAGES,
+  CHARACTER_STATES,
   type CharacterLayers,
   type CharacterModelEntry,
   type CharacterWikiPage,
@@ -65,6 +66,7 @@ const bibleSchema = z.object({
 });
 const asset = z.object({
   role: z.string(),
+  state: z.string().nullish(),
   canonical: z.string().nullish(),
   approved: z.boolean(),
   url: z.string().nullable(),
@@ -281,9 +283,14 @@ export function createFlayrAdapter(key: Secret): CharacterAdapter {
         const idle = hero?.url && (await copyImage(folder, 'idle', hero.url));
         if (!idle) throw new Error('Flayr character needs a valid approved hero.');
         const expressions: string[] = [];
+        const faces = new Map<string, string>();
         for (const a of approved.filter((a) => (a.canonical ?? a.role) === 'expression').slice(0, 32)) {
           const path = a.url && (await copyImage(folder, `expression-${expressions.length + 1}`, a.url));
-          if (path) expressions.push(path);
+          if (!path) continue;
+          expressions.push(path);
+          // Newest valid face wins. Keep custom states in the expression gallery.
+          const state = CHARACTER_STATES.find((name) => name === a.state);
+          if (state && !faces.has(state)) faces.set(state, path);
         }
         const wiki = writeWikiPages(folder, bible.data.bible.wiki);
         const layers = await copyLayers(folder, approved);
@@ -292,7 +299,7 @@ export function createFlayrAdapter(key: Secret): CharacterAdapter {
           join(folder, 'character.yaml'),
           stringify({
             ...settings(bible.data.bible),
-            states: { idle },
+            states: { idle, ...Object.fromEntries(faces) },
             expressions,
             ...(wiki ? { wiki } : {}),
             ...(layers ? { layers } : {}),
