@@ -5,6 +5,8 @@
 //
 // Every message is outside text (D42): it is stored, counted and shown, never followed. No author, no
 // message and no title is in a refusal, an audit row or a log line.
+import type { ConversationEventBus } from '../events/bus.js';
+import { untrustedText } from '../events/types.js';
 import type { HomePath } from '../home/resolve.js';
 import { type ChatFormat, type ChatLayout, type ParsedChat, parseChat } from '../meetings/chat/parse.js';
 import { createMeetingChatStore } from '../meetings/chat/store.js';
@@ -23,6 +25,7 @@ import {
   CHAT_TEXT_MAX,
   chatDedupeKey,
   cut,
+  type LiveChatLine,
   type MeetingChatMessage,
   type StoredChatMessage,
 } from '../meetings/chat/types.js';
@@ -82,6 +85,14 @@ export interface ChatPage {
 }
 
 export interface MeetingChatServices {
+  live(
+    home: HomePath,
+    slug: Slug,
+    meetingId: string,
+    lines: LiveChatLine[],
+    by?: ChangeBy,
+    room?: string,
+  ): Promise<number | undefined>;
   importChat(home: HomePath, slug: Slug, request: ChatImportRequest, by: ChangeBy): Promise<ChatImportResult>;
   /** One meeting's chat; undefined when the receptionist has no such meeting. */
   list(
@@ -107,10 +118,60 @@ export function placeTimes(chat: ParsedChat, base: { date: LocalDate; startMs: n
 const noSuchMeeting = (slug: Slug) =>
   new MeetingRefusal(`There is no such meeting for ${slug}; run cardea meetings list ${slug}.`);
 
-export function createMeetingChatServices(deps: { now?: () => number } = {}): MeetingChatServices {
+export function createMeetingChatServices(
+  deps: { now?: () => number; bus?: Pick<ConversationEventBus, 'publishChat'> } = {},
+): MeetingChatServices {
   const now = deps.now ?? Date.now;
 
   return {
+    async live(home, slug, meetingId, lines, by, room) {
+      const inserted = await withReceptionistFile(home, slug, async (store) => {
+        return store.transaction(async (tx) => {
+          const meetings = createMeetingStore(tx, now);
+          const meeting = await meetings.get(meetingId);
+          if (meeting?.platform !== 'google_meet') return undefined;
+          if (room !== undefined) {
+            const link = (await meetings.target(meetingId))?.link;
+            // The scheduler deletes the target at the start of an unapproved invitation.
+            // For a missed, skipped or failed join the operator selects the record by id alone.
+            if (!link) {
+              if (!['missed', 'skipped', 'failed'].includes(meeting.state)) return undefined;
+            } else {
+              if (!URL.canParse(link)) return undefined;
+              const url = new URL(link);
+              if (url.origin !== 'https://meet.google.com' || url.pathname.replace(/\/$/, '') !== `/${room}`)
+                return undefined;
+            }
+          }
+          const chats = createMeetingChatStore(tx, now);
+          const fresh: LiveChatLine[] = [];
+          for (const line of lines) {
+            const message = {
+              author: cut(line.author.trim(), CHAT_AUTHOR_MAX).text,
+              at: line.at,
+              text: cut(line.text.trim(), CHAT_TEXT_MAX).text,
+            };
+            const result = await chats.add(meetingId, [
+              { ...message, meetingId, source: 'live', dedupeKey: chatDedupeKey(message) },
+            ]);
+            if (result.added) fresh.push(message);
+          }
+          if (by && fresh.length) await auditMeeting(tx, store.receptionistId, 'chat_live', meetingId, by);
+          return fresh;
+        });
+      });
+      if (!inserted) return undefined;
+      for (const { author, at, text } of inserted) {
+        deps.bus?.publishChat({
+          type: 'meeting.chat',
+          scopeId: slug,
+          meetingId,
+          data: { sentAtMs: Date.parse(at) },
+          untrusted: { author: untrustedText(author, 'party'), text: untrustedText(text, 'party') },
+        });
+      }
+      return inserted.length;
+    },
     async importChat(home, slug, request, by) {
       const parsed = parseChat(request.chat.text, request.format);
       if (!parsed.ok) return { ok: false, reason: parsed.reason };

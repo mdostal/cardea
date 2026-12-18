@@ -297,14 +297,13 @@ The page calls four operations, also on the CLI as `cardea talk-session start <s
 
 ### Talk to it by voice
 
-`cardea talk <slug> --voice --config ./screening.json` lets you speak to a receptionist in a browser on this machine (the LiveKit voice runtime, `voice_runtime.livekit`). It starts a LiveKit server in development mode and a LiveKit agent worker, both supervised by Cardea and stopped with it, then prints a link to the talk page. The link works once and only from this machine: the server, the worker's link to Cardea and the page all listen on loopback (`127.0.0.1`), on ports 7880 (signalling), 7881 (media over TCP) and 7882 (media over UDP). Every turn you speak is turned into text and answered by the receptionist's own engine, through the same host, forwarding gate, output guard and monitor as a phone call. Ctrl-C stops the server, the worker and the page.
+Choose browser voice in `cardea setup`. Run `cardea start` and open the one-time link it prints for your receptionist on this machine. The operator live view shows the session, caller turns and replies. Keep the link private. With the service stopped, `cardea talk <slug> --voice` starts a standalone session using the same stored receptionist. Ctrl-C stops the page and its LiveKit server and worker.
 
-- **Transcript only, no audio.** The receptionist keeps the transcript and the outcome of each conversation; no audio is recorded or stored.
-- **A forward is simulated.** The receptionist says whom it would connect you to and dials no one; the outcome reads `would forward to <label>`.
-- **Speech provider.** OpenAI turns your speech into text and speaks the replies, so your voice is sent to it. The setup wizard offers the provider, the voice and the key (the "Speech provider" and "OpenAI API key for speech" steps); until the wizard stores them per receptionist, `cardea talk --voice` reads the key from `OPENAI_API_KEY` in the environment and the model from the same `CARDEA_TALK_*` variables as a typed session. A pause of 500 ms ends your turn: plain voice-activity endpointing, no turn-detector model.
-- **The server binary.** Cardea pins `livekit-server` 1.14.0 for Linux (x64 and arm64) with its SHA-256 and downloads it to `<home>/tools/livekit-server/1.14.0/livekit-server` the first time `cardea talk --voice` runs; nothing is installed unless the hash matches. To use a server of your own, set `CARDEA_LIVEKIT_SERVER` to its absolute path: then nothing is downloaded. The `serverBinary` path the wizard asks for is stored but not read by `cardea talk --voice` yet. LiveKit publishes no macOS release, so on macOS `CARDEA_LIVEKIT_SERVER` is the only way. `cardea doctor` checks the binary and the key.
+- **Local access.** The page and LiveKit listen on loopback. The first server uses ports 7880–7882 for signalling and media. Each additional server uses the next three ports.
+- **Speech and privacy.** The wizard stores the speech key and voice for each receptionist. OpenAI transcribes your speech and speaks replies. Cardea keeps the transcript and outcome without recording audio. A forward is simulated and dials no one.
+- **Server installation.** On Linux the first launch can download the pinned server and verify its SHA-256. To use an installed server, give the wizard its absolute path. This is required on macOS.
 
-`cardea start` does not open the voice page yet: the start hook (`src/channels/local/voice-start-hook.ts`) is built, and joins once `cardea start` opens receptionists with their conversation hosts.
+For development, `cardea talk <slug> --voice --config ./screening.json` uses the screening file, `CARDEA_TALK_*` model variables, `OPENAI_API_KEY` for speech and an optional `CARDEA_LIVEKIT_SERVER` path.
 
 ## Give your receptionist knowledge
 
