@@ -714,7 +714,9 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     try {
       const hooks = [...(opts.hooks ?? startHooks)];
       const settings = mechanism.stored;
-      if (settings) {
+      // Without a terminal sink the one-time link cannot be delivered. Embedded
+      // services with their own hooks must never start or download voice children.
+      if (settings && opts.voice?.announce) {
         hooks.push(
           storedVoiceHook(
             receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug),

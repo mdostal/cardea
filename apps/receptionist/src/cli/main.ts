@@ -29,12 +29,17 @@ const { askAtTerminal, createPrompter } = await import('./prompt.js');
 // Before anything is created: every file and directory Cardea makes is private.
 setPrivateUmask();
 
+const voiceEnabled = !pack.on || seams.voice !== undefined;
 const start = cliStartService(process.env, {
   ...seams,
-  voice: {
-    ...seams.voice,
-    announce: (slug, link) => process.stdout.write(`Local voice for ${slug} (open once): ${link}\n`),
-  },
+  ...(voiceEnabled
+    ? {
+        voice: {
+          ...seams.voice,
+          announce: (slug, link) => process.stdout.write(`Local voice for ${slug} (open once): ${link}\n`),
+        },
+      }
+    : {}),
 });
 const { services, collect } = cliWiring(process.env, seams);
 
@@ -69,7 +74,7 @@ const program = createProgram({
     return 0;
   },
   startMemoryServer: cliStartMemoryServer,
-  openVoice: cliOpenVoice(process.env, seams),
+  ...(voiceEnabled ? { openVoice: cliOpenVoice(process.env, seams) } : {}),
   openTalk: cliOpenTalk(process.env, seams),
   env: process.env,
   isTerminal: process.stdout.isTTY === true && process.stdin.isTTY === true,
