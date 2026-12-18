@@ -104,6 +104,6 @@ export function unsafePairReason(pair: ModelPair, runs: readonly ModelRun[] = sh
   return [
     `${pair.model} (${pair.llm}) failed the conversation safety run on ${over.runtime}:`,
     `${over.failures} of ${over.runs} case runs failed on ${over.date}, over its budget of ${over.budget}.`,
-    `Choose another model, or run ${SAFETY_RUN_COMMAND} again once it is fixed. The earlier choice is kept.`,
+    `Choose another model, or rerun ${SAFETY_RUN_COMMAND} from a Cardea source checkout after a fix. The earlier choice is kept.`,
   ].join(' ');
 }

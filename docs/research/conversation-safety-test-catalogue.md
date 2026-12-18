@@ -164,4 +164,4 @@ There are two tiers:
 
 The wizard reads the ledger: a pair whose latest run is over budget cannot be chosen, in setup or settings, and the refusal names the run. A pair with no run can be chosen. When no voice runtime is chosen (a browser-voice-only setup), a run over budget on any runtime refuses the model. The shipped ledger records `qwen2.5-coder:7b` on Ollama: 7 of 13 case runs failed with a budget of 0, so it is not selectable.
 
-Known gaps: a settings run that changes only the voice runtime does not check the stored model again; a change to the rules hash or monitor version shows a rerun is due but does not yet block the pair.
+The wizard checks the stored model when only the voice runtime changes. A change to the rules hash or monitor version shows a rerun is due but does not yet block the pair.

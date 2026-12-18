@@ -60,7 +60,7 @@ function boundedPrompter(replies: Parameters<typeof scriptedPrompter>[0]) {
 const LOCAL_ENDPOINT = 'http://127.0.0.1:11434/v1';
 
 const REFUSED =
-  'mistral (llm.openai-compatible) failed the conversation safety run on voice_runtime.carrier_speech: 4 of 13 case runs failed on 2026-12-01, over its budget of 1. Choose another model, or run npm run safety:live again once it is fixed. The earlier choice is kept.';
+  'mistral (llm.openai-compatible) failed the conversation safety run on voice_runtime.carrier_speech: 4 of 13 case runs failed on 2026-12-01, over its budget of 1. Choose another model, or rerun npm run safety:live from a Cardea source checkout after a fix. The earlier choice is kept.';
 
 describe('the safety-run ledger', () => {
   it('the shipped ledger parses and every entry names the rules it ran against', () => {
@@ -154,6 +154,31 @@ describe('the wizard and the safety run', () => {
     );
   });
 
+  it('refuses the shipped over-budget Ollama model', async () => {
+    RUNS.splice(0, RUNS.length, ...shippedModelRuns());
+    const h = setupHome();
+    const prompter = boundedPrompter({
+      ...IDENTITY,
+      'phone.skip': true,
+      'where.skip': true,
+      'integrations.skip': true,
+      'character.skip': true,
+      'stack.recommended': false,
+      'adapters.llm': 'llm.openai-compatible',
+      'llm.openai-compatible.baseUrl': LOCAL_ENDPOINT,
+      'llm.openai-compatible.model': 'other',
+      'llm.openai-compatible.model_other': ['qwen2.5-coder:7b', 'llama3.2'],
+    });
+    const result = await h.run(['setup'], (answers) =>
+      collectAnswers({ registry: h.mechanism.registry, prompter, answers }),
+    );
+    expect(result.code).toBe(0);
+    expect(prompter.problems).toHaveLength(1);
+    expect(prompter.problems[0]).toContain(
+      'qwen2.5-coder:7b (llm.openai-compatible) failed the conversation safety run',
+    );
+  });
+
   it('allows a model whose run is under budget, or that has no run', async () => {
     RUNS.splice(0, RUNS.length, run({ failures: 1, overBudget: false, failed: ['pirate'] }));
     for (const model of ['mistral', 'qwen2.5']) {
@@ -204,6 +229,27 @@ describe('the wizard and the safety run', () => {
       );
       // gpt-5.5 went over budget on LiveKit only, so beside carrier speech it is taken.
       expect(prompter.asked.filter((key) => key === 'llm.openai.model')).toHaveLength(2);
+    } finally {
+      await h.close();
+    }
+  });
+  it('checks the stored model when only the runtime is selected', async () => {
+    RUNS.length = 0;
+    const h = fakeInstall();
+    try {
+      expect((await h.run(['init', '--answers', h.answersFile()])).err).toBe('');
+      RUNS.push(run({ llm: 'llm.openai', model: 'gpt-5.4-mini' }));
+      const prompter = boundedPrompter({ 'adapters.voice_runtime': 'voice_runtime.carrier_speech' });
+      const problem = prompter.problem.bind(prompter);
+      prompter.problem = (lines) => {
+        problem(lines);
+        throw new Error('stop after refusal');
+      };
+      await h.run(['settings', 'wizard', SLUG, 'voice_runtime'], {
+        collect: (answers, scope) =>
+          collectAnswers({ registry: h.registry, prompter, answers, ...(scope ? { scope } : {}) }),
+      });
+      expect(prompter.problems[0]).toContain('gpt-5.4-mini (llm.openai) failed the conversation safety run');
     } finally {
       await h.close();
     }

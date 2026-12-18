@@ -188,6 +188,8 @@ export interface TypePreset {
    * run checks a new choice against, so an incompatible pair is refused there too.
    */
   current?: Readonly<Record<string, string | null>>;
+  /** Only the model name is needed to check a runtime-only change. */
+  storedModel?: Answers;
 }
 
 export interface WizardPlan {
@@ -315,7 +317,7 @@ function choiceStep(
   /** Set for a piece "How it is built" asks: what Enter takes, and whether it is asked at all. */
   stack?: { default: string | undefined; silent: boolean },
   /** The answers so far, which mark the recommended adapter; and a settings run's stored adapters. */
-  context: { answers: Answers; current?: TypePreset['current'] } = { answers: {} },
+  context: { answers: Answers; storedModel?: Answers; current?: TypePreset['current'] } = { answers: {} },
 ): ResolvedStep {
   const ids: string[] = adapters.map((adapter) => adapter.id);
   const words = choiceWords(ask.capability);
@@ -373,7 +375,11 @@ function choiceStep(
     ...(piece
       ? {
           check: (answers: Answers) =>
-            choiceConflict(ask.capability, answers[key], withCurrent(answers, context.current)),
+            choiceConflict(
+              ask.capability,
+              answers[key],
+              withCurrent({ ...context.storedModel, ...answers }, context.current),
+            ),
         }
       : {}),
   };
@@ -514,7 +520,11 @@ function resolve(
       only === undefined && !inStack && ASKED_LATER.includes(ask.capability),
       isInternalMemory ? 'Account records for an internal call centre live in the chosen memory adapter.' : undefined,
       inStack ? { default: stackDefault(ask, adapters, answers), silent: !choosesEachPiece(answers) } : undefined,
-      { answers, ...(preset.current ? { current: preset.current } : {}) },
+      {
+        answers,
+        ...(preset.storedModel ? { storedModel: preset.storedModel } : {}),
+        ...(preset.current ? { current: preset.current } : {}),
+      },
     );
     const chosen = adapters.find((adapter) => adapter.id === answers[adapterChoiceKey(ask.capability)]);
     const own = chosen === undefined ? {} : adapterAnswers(chosen.id, answers);
