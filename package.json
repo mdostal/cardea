@@ -19,6 +19,7 @@
     "test:verify": "node scripts/test-rerun-crashed.mjs",
     "verify": "scripts/verify",
     "smoke:service": "node scripts/smoke.mjs",
+    "acceptance:daily-use": "CARDEA_DAILY_USE=1 vitest run --maxWorkers=1 daily-use.test.ts",
     "acceptance:memory": "node scripts/acceptance-memory.mjs",
     "scan": "node scripts/scan.mjs",
     "docs-check": "node scripts/docs-check.mjs",
