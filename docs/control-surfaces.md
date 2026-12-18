@@ -268,7 +268,7 @@ The text channels of a receptionist ([channels.md](channels.md)). All four are o
 | `channels.audience` | `cardea channels audience <slug> <adapter> operator_only\|guests` | approval-required to `guests`; confirmed to `operator_only`; `admin` | Widening to `guests` only creates a pending approval, whatever `confirm` says. Narrowing runs with `confirm` equal to its description |
 | `channels.disconnect` | `cardea channels disconnect <slug> <adapter>` | confirmed (`--yes` on the CLI); `admin` | Runs with `confirm` equal to its description: open sessions finish, then the entry, its secrets and its route binding are removed |
 
-`settings.set` refuses the `channels` key on every surface: only these operations write it. `notices.include_summary`, `identity.self_pairing`, `memory.mention_first` and `chattiness` are protected keys of `settings.set`, so over the API and MCP they only create a pending approval. `chattiness` is protected because it changes the fixed rules text (D41).
+`settings.set` refuses the `channels` key on every surface: only these operations write it. `notices.include_summary`, `identity.self_pairing`, `memory.mention_first` and `chattiness` are protected keys of `settings.set`, so over the API and MCP they only create a pending approval. `chattiness` is protected because it changes the fixed rules text (D41). The `persona.*` keys (`persona.offers.add`, `persona.offers.remove`, `persona.fillers`, `persona.examples.add`, `persona.examples.remove`, `persona.department`, `persona.purpose`, PANT-3003) are protected too, because callers hear their text ([screening.md](screening.md#what-can-you-do)).
 
 A change made with an exact `confirm` over the API or MCP is recorded as typed (`ChangeBy.typedConfirmation`): it lets a narrowing or a disconnect through and is never accepted for a widening, which needs a person at a terminal.
 
@@ -287,7 +287,7 @@ No operation returns a token. `cardea a2a peers token <slug> <peer-id>` makes on
 
 ## Meetings
 
-The meetings of a receptionist ([meetings.md](meetings.md)). All thirteen are on the CLI and the operator API. On MCP, `meetings.list`, `meetings.show` and `meetings.chat.list` are on every scope, `meetings.chat.live` needs write scope, `meetings.chat.import` needs `full`, `meetings.sync`, `meetings.approve`, `meetings.join` (when `meetings.ai_clients_may_join` is true, the default) and the two `meetings.joiners` operations need `full`, and `meetings.decline`, `meetings.leave` and `meetings.open` are excluded (see [Exclusion list](#exclusion-list)).
+The meetings of a receptionist ([meetings.md](meetings.md)). All eighteen are on the CLI and the operator API. [Meeting contact review](meeting-contacts.md) needs full MCP scope. On MCP, `meetings.list`, `meetings.show` and `meetings.chat.list` are on every scope, `meetings.chat.live` needs write scope, `meetings.chat.import` needs `full`, `meetings.sync`, `meetings.approve`, `meetings.join` (when `meetings.ai_clients_may_join` is true, the default) and the two `meetings.joiners` operations need `full`, and `meetings.decline`, `meetings.leave` and `meetings.open` are excluded (see [Exclusion list](#exclusion-list)).
 
 | Operation | CLI | Class and scope | Notes |
 |---|---|---|---|
@@ -304,6 +304,11 @@ The meetings of a receptionist ([meetings.md](meetings.md)). All thirteen are on
 | `meetings.chat.import` | `cardea meetings chat import <slug> <file> [--meeting <id> \| --title <title> --date <day>] [--format <format>] [--time-zone <zone>] [--dry-run]` | confirmed (not for a dry run); `write` | `chat` is `{ name, text }` (on the CLI a file, or `-` for what is piped in), at most 1 MB; the API takes a request of up to 3 MB for it. Answers with counts and the first five messages, whose authors and words are under `untrusted`. The description to confirm names the file and the meeting, never a word of the chat |
 | `meetings.chat.list` | `cardea meetings chat list <slug> <id> [--limit <n>] [--after <seq>]` | read; `read` | A meeting's chat in order: id, number, source (`import` or `live`) and time; every author and message under `untrusted`. `next` is the `after` of the next page |
 | `meetings.chat.live` | `cardea meetings chat live <slug> <id> --panel <file>` | write; `write` | Store a [Meet panel batch](live-meet-chat.md). The JSON object in the file (API and MCP field `panel`) holds `room` (Meet code) and `messages` (1–20 objects with `author`, `text` and UTC ISO `at`). Returns `added` |
+| `meetings.contacts.extract` | `cardea meetings contacts extract <slug> <id>` | confirmed; `write` | Extract drafts with the configured model |
+| `meetings.contacts.list` | `cardea meetings contacts list <slug> <id> [--offset <n>]` | read; `read_sensitive` | Review sources and possible updates under `untrusted` |
+| `meetings.contacts.approve` | `cardea meetings contacts approve <slug> <id> <contact>` | confirmed; `write` | Mark approved without sending |
+| `meetings.contacts.reject` | `cardea meetings contacts reject <slug> <id> <contact>` | confirmed; `write` | Mark rejected |
+| `meetings.contacts.edit` | `cardea meetings contacts edit <slug> <id> <contact> <field> --from <file>` | confirmed; `write` | Correct a field and hold again |
 
 `settings.set` refuses the `meetings.joiners` key on every surface: only these operations write it.
 

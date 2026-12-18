@@ -10,6 +10,7 @@ import type { CallRecordsAccess } from '../calls/records.js';
 import type { TalkSessions } from '../channels/local/types.js';
 import type { AccountMemoryAccess } from '../core/account-memory.js';
 import type { CallerCardsAccess } from '../core/caller-cards.js';
+import type { MeetingContactServices } from '../core/meeting-contacts.js';
 import type { MeetingChatServices } from '../core/meetings-chat.js';
 import type { MemoryMoveAccess } from '../core/memory-move.js';
 import type { DataHandlingAccess } from '../data-handling/types.js';
@@ -522,6 +523,7 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   meetings?: MeetingsServices;
   /** The chats of a receptionist's meetings (PANT-2758); absent in a process built without them. */
   meetingChat?: MeetingChatServices;
+  meetingContacts?: MeetingContactServices;
   /** Booking requests and Cardea-made bookings; absent in a process built without them. */
   booking?: BookingServices;
   /** Held replies waiting for operator approval; absent in a process built without them. */

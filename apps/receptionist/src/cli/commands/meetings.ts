@@ -3,6 +3,7 @@
 // which stays in the shell's history and shows in the list of processes.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
+import { approve, editContact, extract, list, reject } from '../../operations/ops/meeting-contacts.js';
 import {
   meetingsApproveOperation,
   meetingsDeclineOperation,
@@ -132,5 +133,20 @@ export function registerCommands(program: Command): void {
       { flags: '--limit <n>', field: 'limit', description: 'at most this many messages (default 500)', parse: Number },
       { flags: '--after <seq>', field: 'after', description: 'start after this message number', parse: Number },
     ],
+  });
+  const contacts = meetings.command('contacts').description('Extract and review held meeting contacts.');
+  const contact = { name: 'contact', field: 'contact', description: 'contact row id' } as const;
+  registerOperationCommand(contacts, extract, { name: 'extract', arguments: [slug, id] });
+  registerOperationCommand(contacts, list, {
+    name: 'list',
+    arguments: [slug, id],
+    options: [{ flags: '--offset <n>', field: 'offset', description: 'skip this many rows', parse: Number }],
+  });
+  registerOperationCommand(contacts, approve, { name: 'approve', arguments: [slug, id, contact] });
+  registerOperationCommand(contacts, reject, { name: 'reject', arguments: [slug, id, contact] });
+  registerOperationCommand(contacts, editContact, {
+    name: 'edit',
+    arguments: [slug, id, contact, { name: 'field', field: 'field', description: 'field to correct' }],
+    options: [{ flags: '--from <file>', field: 'value', description: 'file holding the corrected text', read: 'text' }],
   });
 }

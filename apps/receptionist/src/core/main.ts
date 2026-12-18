@@ -117,6 +117,7 @@ import { linkedinService } from './linkedin.js';
 import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } from './listen-config.js';
 import { createLiveRemoval } from './live-removal.js';
 import { createLiveSide, type LiveSide } from './live-side.js';
+import { meetingContacts } from './meeting-contacts.js';
 import { calendarDoctorFindings, createMeetingsServices, joinerDoctorFindings } from './meetings.js';
 import { createMeetingChatServices } from './meetings-chat.js';
 import { createLiveMeetings } from './meetings-live.js';
@@ -322,6 +323,7 @@ export function instanceServices(
       open: (home) => mechanism.open(home),
     }),
     meetingChat: createMeetingChatServices(),
+    meetingContacts: meetingContacts(mechanism),
     booking: createBookingServices({
       open: (home) => mechanism.open(home),
     }),

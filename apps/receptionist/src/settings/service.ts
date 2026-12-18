@@ -34,9 +34,10 @@ import {
 } from '../channels/autonomy.js';
 import { isChannel } from '../channels/kind.js';
 import { type InstalledCharacter, readInstalledCharacter } from '../character/store.js';
+import { OFFER_KINDS, type OfferKind } from '../contracts/screening.js';
 import { SECRETS_CAPABILITY } from '../core/adapters.js';
 import type { HomePath } from '../home/resolve.js';
-import { catalogue, grants, preservesLevels } from '../knowledge/catalogue.js';
+import { catalogue, grants, levelId, preservesLevels } from '../knowledge/catalogue.js';
 import {
   ADAPTER_CHANGED,
   type AuditActor,
@@ -71,6 +72,14 @@ import { type Store, StoreOpenError } from '../store/sqlite.js';
 import type { SystemStore } from '../store/system-store.js';
 import { channelProblem } from './channels.js';
 import { openInstalledRegistry, parseInstallSetting, readInstallDocument } from './install.js';
+import {
+  PERSONA_CAPS,
+  type PersonaBlock,
+  type PersonaSettings,
+  personaOf,
+  splitTagged,
+  taggedText,
+} from './persona.js';
 import { DEFAULT_TYPE, defaultSettings } from './presets.js';
 import { isKeepPeriod, isRepliesHoldKey, isRepliesHoldOff, protectedBlockOf } from './protected.js';
 import {
@@ -498,7 +507,9 @@ const meetingAddress = (key: 'invite_address' | 'operator_address'): Settable<st
 });
 
 /** A meeting key that holds one of a closed set of words, or a flag. */
-const meetingWord = <K extends 'auto_join' | 'select' | 'listen' | 'record_audio' | 'ai_clients_may_join'>(
+const meetingWord = <
+  K extends 'auto_join' | 'select' | 'listen' | 'record_audio' | 'ai_clients_may_join' | 'say_title',
+>(
   key: K,
   allowed: string,
   parse: (value: string) => MeetingSettings[K] | typeof INVALID,
@@ -557,6 +568,46 @@ const countriesText = (document: SettingsDocument): string =>
 
 /** A segment is one line of text: no line breaks or other control characters, not blank. */
 const SEGMENT = /^[^\p{Cc}]+$/u;
+
+/** The document with `patch` over its `persona` block; a field set to undefined is dropped. */
+function withPersona(document: SettingsDocument, patch: Partial<PersonaBlock>): SettingsDocument {
+  const next: Record<string, unknown> = { ...document.persona, ...patch };
+  for (const key of Object.keys(next)) if (next[key] === undefined) delete next[key];
+  return { ...document, persona: next as PersonaBlock };
+}
+
+/** A one-line persona text: empty or `none` clears it. */
+const personaText = (field: 'department' | 'purpose', max: number): Settable<string> => ({
+  allowed: `1 to ${max} characters on one line, or none to clear`,
+  parse: (value) => {
+    const trimmed = value.trim();
+    if (trimmed === '' || trimmed.toLowerCase() === 'none') return '';
+    return trimmed.length > max || /[\p{Cc}]/u.test(trimmed) ? INVALID : trimmed;
+  },
+  read: (document) => personaOf(document)[field] ?? '',
+  write: (document, value) => withPersona(document, { [field]: value === '' ? undefined : value }),
+});
+
+/** The persona block as settings show lists it (PANT-3003). */
+function personaRows(document: SettingsDocument): SettingsView['settings'] {
+  const p = personaOf(document);
+  return [
+    {
+      setting: 'persona.offers',
+      value:
+        p.offers.length === 0
+          ? 'default (built from what is on)'
+          : p.offers.map((o) => taggedText(o.kind, o.text)).join('; '),
+    },
+    { setting: 'persona.fillers', value: p.fillers },
+    {
+      setting: 'persona.examples',
+      value: p.examples.length === 0 ? 'none' : p.examples.map((e) => taggedText(e.level, e.text)).join('; '),
+    },
+    { setting: 'persona.department', value: p.department ?? 'none' },
+    { setting: 'persona.purpose', value: p.purpose ?? 'none' },
+  ];
+}
 
 // biome-ignore lint/suspicious/noExplicitAny: each entry is checked against its own value type where it is defined.
 const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
@@ -768,6 +819,8 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'meetings.opening_line': meetingText('opening_line', MEETING_OPENING_LINE_MAX),
   'meetings.display_name': meetingText('display_name', MEETING_DISPLAY_NAME_MAX),
   'meetings.ai_clients_may_join': meetingWord('ai_clients_may_join', 'true or false', bool),
+  // The opening names this meeting's own invitation title (PANT-3003): who hears it is the meeting.
+  'meetings.say_title': meetingWord('say_title', 'true or false', bool),
   'meetings.dial_in.allowed_countries': {
     allowed: `own (the country of the receptionist's own number), or up to ${DIAL_IN_COUNTRIES_MAX} two-letter country codes separated by commas`,
     parse: (value) => {
@@ -954,6 +1007,63 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => chattinessSettingOf(document) ?? null,
     write: (document, value) => ({ ...document, chattiness: value ?? undefined }),
   } satisfies Settable<Chattiness | null>,
+  // How it answers "what can you do" (PANT-3003). Protected: each changes what callers hear (D41).
+  'persona.offers.add': {
+    allowed: `<kind>: <words>, kind one of ${OFFER_KINDS.join(', ')}, words 1 to ${PERSONA_CAPS.offer} characters on one line (at most ${PERSONA_CAPS.offers})`,
+    parse: (value, document) => {
+      const tagged = splitTagged(value, PERSONA_CAPS.offer);
+      if (tagged === undefined || !(OFFER_KINDS as readonly string[]).includes(tagged.head)) return INVALID;
+      const offer = { kind: tagged.head as OfferKind, text: tagged.text };
+      const current = personaOf(document).offers;
+      if (current.some((o) => o.kind === offer.kind && o.text === offer.text)) return current;
+      return current.length >= PERSONA_CAPS.offers ? INVALID : [...current, offer];
+    },
+    read: (document) => personaOf(document).offers,
+    write: (document, value) => withPersona(document, { offers: value.map((o) => ({ ...o })) }),
+  } satisfies Settable<PersonaSettings['offers']>,
+  'persona.offers.remove': {
+    allowed: 'an offer as settings show lists it (<kind>: <words>), or its words',
+    parse: (value, document) => {
+      const wanted = value.trim();
+      const current = personaOf(document).offers;
+      const left = current.filter((o) => o.text !== wanted && taggedText(o.kind, o.text) !== wanted);
+      return wanted === '' || left.length === current.length ? INVALID : left;
+    },
+    read: (document) => personaOf(document).offers,
+    write: (document, value) => withPersona(document, { offers: value.map((o) => ({ ...o })) }),
+  } satisfies Settable<PersonaSettings['offers']>,
+  'persona.fillers': {
+    allowed: 'true or false (spoken conversations only; a typed one never uses fillers)',
+    parse: bool,
+    read: (document) => personaOf(document).fillers,
+    write: (document, value) => withPersona(document, { fillers: value }),
+  } satisfies Settable<boolean>,
+  'persona.examples.add': {
+    allowed: `<knowledge level id>: <task>, the task 1 to ${PERSONA_CAPS.example} characters on one line (at most ${PERSONA_CAPS.examples})`,
+    parse: (value, document) => {
+      const tagged = splitTagged(value, PERSONA_CAPS.example);
+      if (tagged === undefined || !levelId.safeParse(tagged.head).success) return INVALID;
+      const example = { level: tagged.head, text: tagged.text };
+      const current = personaOf(document).examples;
+      if (current.some((e) => e.level === example.level && e.text === example.text)) return current;
+      return current.length >= PERSONA_CAPS.examples ? INVALID : [...current, example];
+    },
+    read: (document) => personaOf(document).examples,
+    write: (document, value) => withPersona(document, { examples: value.map((e) => ({ ...e })) }),
+  } satisfies Settable<PersonaSettings['examples']>,
+  'persona.examples.remove': {
+    allowed: 'an example as settings show lists it (<level>: <task>), or its task',
+    parse: (value, document) => {
+      const wanted = value.trim();
+      const current = personaOf(document).examples;
+      const left = current.filter((e) => e.text !== wanted && taggedText(e.level, e.text) !== wanted);
+      return wanted === '' || left.length === current.length ? INVALID : left;
+    },
+    read: (document) => personaOf(document).examples,
+    write: (document, value) => withPersona(document, { examples: value.map((e) => ({ ...e })) }),
+  } satisfies Settable<PersonaSettings['examples']>,
+  'persona.department': personaText('department', PERSONA_CAPS.department),
+  'persona.purpose': personaText('purpose', PERSONA_CAPS.purpose),
 });
 
 /** The chattiness a conversation runs with, and where it comes from when the receptionist sets none. */
@@ -1022,6 +1132,7 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.opening_line', value: meetings.opening_line ?? 'default' },
     { setting: 'meetings.display_name', value: meetings.display_name ?? 'default' },
     { setting: 'meetings.ai_clients_may_join', value: meetings.ai_clients_may_join },
+    { setting: 'meetings.say_title', value: meetings.say_title },
   ];
 }
 
@@ -1134,6 +1245,7 @@ function view(
     ...sellersRows(document),
     ...speechRows(document),
     { setting: 'chattiness', value: chattinessShown(document, character) },
+    ...personaRows(document),
     { setting: 'character.name', value: character ? character.manifest.name : 'none' },
     ...(character
       ? [{ setting: 'character.source', value: `${character.source.adapter} (${character.source.source})` }]

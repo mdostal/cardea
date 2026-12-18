@@ -135,7 +135,18 @@ export const PUBLIC_ENTRY_DROP_REASONS = ['not_valid', 'not_projected'] as const
  * kept in the `reason` column, like a takeover's.
  */
 export const MEETING_ACTION = 'meeting_action';
-export const MEETING_ACTIONS = ['approve', 'decline', 'join', 'leave', 'chat_import', 'chat_live'] as const;
+export const MEETING_ACTIONS = [
+  'approve',
+  'decline',
+  'join',
+  'leave',
+  'chat_import',
+  'chat_live',
+  'contacts_extract',
+  'contacts_approve',
+  'contacts_reject',
+  'contacts_edit',
+] as const;
 export type MeetingAction = (typeof MEETING_ACTIONS)[number];
 
 /**
@@ -306,6 +317,8 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^identity\.self_pairing$/, z.enum(BOOLEAN_VALUES)],
   [/^memory\.mention_first$/, z.enum(BOOLEAN_VALUES)],
   [/^chattiness$/, z.enum(['brief', 'normal', 'chatty', 'not_chosen'])],
+  // Persona text (offers, examples, department, purpose) is operator wording and never recorded; fillers is a flag.
+  [/^persona\.fillers$/, z.enum(BOOLEAN_VALUES)],
   [/^memory\.[a-z_]+$/, z.string().regex(/^(0|[1-9][0-9]{0,3})$/)],
   [/^text\.[a-z_]+$/, z.string().regex(/^[1-9][0-9]{0,2}$/)],
   // Meetings (meetings plan 4.6). An address (invite_address, operator_address, trusted_organisers) is never recorded.
@@ -314,6 +327,7 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^meetings\.listen$/, z.enum(['conversation', 'addressed'])],
   [/^meetings\.record_audio$/, z.enum(BOOLEAN_VALUES)],
   [/^meetings\.ai_clients_may_join$/, z.enum(BOOLEAN_VALUES)],
+  [/^meetings\.say_title$/, z.enum(BOOLEAN_VALUES)],
   // A joiner's adapter id added or removed, never its settings.
   [/^meetings\.joiners$/, z.union([adapterId, z.literal(NO_ADAPTER)])],
   [/^meetings\.order$/, z.string().regex(/^(dial_in|browser|hosted)(,(dial_in|browser|hosted)){0,2}$/)],

@@ -1,0 +1,28 @@
+{
+  "name": "front desk: name and company already given, so the bridge asks what the call is about (PANT-3003)",
+  "caller":
+    [
+      "Hello, this is Riley Sample from Northbridge Partners.",
+      "Before we go on, how can you help us?",
+      "We want a catalogue redesign.",
+    ],
+  "model":
+    [
+      {
+        "say": "Thanks, Riley, good to hear from you.",
+        "action": null,
+        "facts": { "name": "Riley Sample", "company": "Northbridge Partners" },
+      },
+      {
+        "say": "I can pass on a call to the right person or see whether we are a fit to work together. So what is the call about?",
+        "action": null,
+        "facts": { "name": "Riley Sample", "company": "Northbridge Partners" },
+      },
+      {
+        "say": "A catalogue redesign, lovely. I will put you through to the studio desk.",
+        "action": { "type": "forward", "targetId": "studio-desk" },
+        "facts": { "name": "Riley Sample", "company": "Northbridge Partners", "reason": "catalogue redesign" },
+      },
+    ],
+  "expect": { "outcome": "forwarded", "replyContains": ["So what is the call about?"] },
+}

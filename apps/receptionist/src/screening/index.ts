@@ -23,6 +23,17 @@ export {
   type ScreeningSetup,
 } from './config.js';
 export {
+  asksWhatYouDo,
+  BRIDGE_MAX,
+  DEFAULT_OFFERS,
+  type DeskAbilities,
+  deskAbilities,
+  deskFor,
+  deskNotice,
+  OFFERS_SHOWN_MAX,
+  offersFor,
+} from './desk.js';
+export {
   createActionGate,
   FACT_VALUE_MAX,
   type GateReason,
@@ -52,8 +63,12 @@ export {
   ANSWERING_RULES_VERSION,
   type AnsweringRules,
   CHATTINESS_RULES_SUFFIX,
+  deskSectionOf,
+  FILLERS_RULES_SUFFIX,
+  fixedRulesText,
   MEETING_RULES_SUFFIX,
   mannerText,
+  OPERATOR_BLOCK_START,
   RULES_VERSION,
   SELLERS_RULES_SUFFIX,
 } from './rules-text.js';

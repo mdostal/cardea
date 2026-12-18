@@ -35,6 +35,7 @@ import {
   PRONUNCIATIONS_MAX,
   type PronunciationMap,
 } from '../speech/pronunciation.js';
+import { personaBlock } from './persona.js';
 
 export {
   CHATTINESS,
@@ -424,6 +425,7 @@ const meetings = z.strictObject({
     .regex(SINGLE_LINE, `meetings.display_name must be 1 to ${MEETING_DISPLAY_NAME_MAX} characters on one line`)
     .optional(),
   ai_clients_may_join: flag('meetings.ai_clients_may_join').optional(),
+  say_title: flag('meetings.say_title').optional(),
 });
 
 /** Booking mode (D41, d4-booking-contract): off, hold (default) or book. */
@@ -570,6 +572,11 @@ export const settingsDocument = z.strictObject({
    * `normal`. A protected key, since it changes the fixed rules text (D41).
    */
   chattiness: z.enum(CHATTINESS, { error: () => 'chattiness must be brief, normal or chatty' }).optional(),
+  /**
+   * How it answers "what can you do" (PANT-3003): offers, fillers, internal example tasks, department and
+   * purpose. Operator text below the fixed rules; protected keys (D41), since they change what callers hear.
+   */
+  persona: personaBlock.optional(),
 });
 
 export type SettingsDocument = z.infer<typeof settingsDocument>;
@@ -679,6 +686,8 @@ export interface MeetingSettings {
   display_name?: string;
   /** Whether an MCP client with write access may run `meetings.approve` and `meetings.join`. */
   ai_clients_may_join: boolean;
+  /** Whether the opening names the title of this meeting's invitation, when it reads as a plain title (PANT-3003). */
+  say_title: boolean;
 }
 
 /** The meeting settings of a document, each stored value or its default. */
@@ -712,6 +721,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     ...(stored.opening_line === undefined ? {} : { opening_line: stored.opening_line }),
     ...(stored.display_name === undefined ? {} : { display_name: stored.display_name }),
     ai_clients_may_join: stored.ai_clients_may_join ?? true,
+    say_title: stored.say_title ?? true,
   };
 }
 
