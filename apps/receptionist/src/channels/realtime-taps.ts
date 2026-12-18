@@ -89,6 +89,7 @@ export function tapRealtime(governor: RealtimeGovernor, tap: RealtimeTap): Realt
     outcome: () => governor.outcome(),
     state: () => governor.state(),
     end: (cause: Parameters<RealtimeGovernor['end']>[0]) => governor.end(cause),
+    notice: () => governor.notice(),
   });
 }
 

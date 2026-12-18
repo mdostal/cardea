@@ -16,6 +16,11 @@
 // - `goAway`, a settings change and an operator's release open a new session at a turn boundary,
 //   with the history as `clientContent` (L9, L12, L14). An operator's `take` closes Live: no frame
 //   goes to Google until `release`.
+// - Screening progress (PANT-3009): the governor's notice (which questions are answered, which were
+//   let go, by id only) goes to Live as a `clientContent` notice at the start of every session, after
+//   its history, and at the turn boundary after every reply: never while Live speaks, because a client
+//   turn cuts what Live is generating. A reply that goes on to ask a question the screening holds back
+//   gets a `cut` verdict: it is cut as a refusal cuts, and nothing is said instead; the turn ends.
 //
 // Trust boundary: the caller's words are `origin: "party"` parts and nothing else; the instructions
 // come from the host; function arguments are the governor's to check.
@@ -197,6 +202,10 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
   let open: { key: string; quietSince: number; completeAt?: number } | undefined;
   let heardPending: { itemId: string; text: string } | undefined;
   let closingWords: number | undefined;
+  /** A turn ended since the last notice went to Live: the next boundary sends one. */
+  let noticeDue = false;
+  /** A new response is starting: the boundary of the one before it is no moment to send Live a turn. */
+  let starting = false;
 
   const history: LiveHistoryLine[] = [];
   const queue: Item[] = [];
@@ -237,6 +246,17 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
         log.warn({ err: (error as Error).message }, 'live send failed');
       }
     } else if (live.outbox.length < OUTBOX_MAX) live.outbox.push(make);
+  };
+
+  /** The screening notice, as it stands when the frame is sent; nothing when the governor has none. */
+  const noticeFrame = (wire: LiveWire): string | undefined => {
+    const text = governor.notice();
+    return text === undefined ? undefined : wire.notice(text);
+  };
+
+  const sendNotice = (): void => {
+    noticeDue = false;
+    sendLive(noticeFrame);
   };
 
   const keyOf = (responseId: string): string => `${live?.generation ?? generation}:${responseId}`;
@@ -379,6 +399,9 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
       const lines = history.map((line) => ({ ...line }));
       link.outbox.push((wire) => wire.history(lines));
     }
+    // Where the screening stands goes with every session, after its history (ids only, never the transcript).
+    link.outbox.push(noticeFrame);
+    noticeDue = false;
     refusals = 0;
     // Right after the receptionist spoke, the wait line comes before the silence since its last audio
     // is longer than the limit (one pump step early, so a late step cannot stretch it); after a longer
@@ -496,6 +519,9 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
       case 'refuse':
         refuse(verdict.line, key);
         return;
+      case 'cut':
+        if (key !== undefined) cutResponse(key);
+        return;
       case 'end':
       case 'handoff':
         if (key !== undefined) dropResponse(key);
@@ -518,6 +544,33 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
       return;
     }
     if (refusals >= 2) requestRestart('refusals');
+  };
+
+  /**
+   * The screening holds back the rest of the reply (a question it may not ask again): cut as a refusal
+   * cuts, with nothing said instead, so the turn ends. What the caller heard of it is kept and reported.
+   * Live goes on generating the reply; the rest of it is dropped as it comes.
+   */
+  const cutResponse = (key: string): void => {
+    const gate = gates.get(key);
+    const heard = gate === undefined ? '' : heardOf(gate);
+    governor.observe({ type: 'interrupted', responseId: key, heardText: heard });
+    if (heard !== '') history.push({ role: 'model', text: heard });
+    dropResponse(key);
+    noticeDue = true;
+  };
+
+  /** What the caller heard of a response: its released audio, or in `text_out` the lines the TTS voice began. */
+  const heardOf = (gate: ResponseGate): string => {
+    if (!textOut) return gate.heard();
+    let spoken = gate.text.slice(0, spokenOf.get(gate) ?? 0).trim();
+    const unheard = queue.filter(
+      (item): item is Extract<Item, { kind: 'line' }> =>
+        item.kind === 'line' && item.responseId === gate.responseId && item.released === 0,
+    );
+    for (const item of unheard.reverse())
+      if (spoken.endsWith(item.text)) spoken = spoken.slice(0, -item.text.length).trim();
+    return spoken;
   };
 
   // ---- Live's events -------------------------------------------------------------------------
@@ -551,7 +604,14 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
     if (dropped.has(key) || ended) return undefined;
     let gate = gates.get(key);
     if (gate) return gate;
-    if (open !== undefined && open.key !== key) finishResponse(open.key);
+    if (open !== undefined && open.key !== key) {
+      starting = true;
+      try {
+        finishResponse(open.key);
+      } finally {
+        starting = false;
+      }
+    }
     if (ended) return undefined;
     gate = new ResponseGate(key, opts.gate);
     gates.set(key, gate);
@@ -599,6 +659,7 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
   /** The reply is finished: the governor reads it whole, and the gate opens or the reply is cut. */
   const finishResponse = (key: string): void => {
     over.add(key);
+    noticeDue = true;
     if (open?.key === key) open = undefined;
     const gate = gates.get(key);
     if (!gate || dropped.has(key)) {
@@ -627,6 +688,7 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
       return;
     }
     if (pendingRestart !== undefined) restartNow();
+    else if (noticeDue && !starting) sendNotice();
   };
 
   const decidedReason = (): string => {
@@ -683,6 +745,8 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
       sayLine(result.line);
       history.push({ role: 'model', text: result.line });
     }
+    // An answer noted or a question asked changes where the screening stands.
+    noticeDue = true;
     if (live === link && link?.wire !== undefined) {
       const payload = {
         code: result.code,
