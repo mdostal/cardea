@@ -20,13 +20,13 @@ interface FakeMnemosyne {
 }
 
 /** A server that answers /health, and /v1/spaces with 401 only when `spaces` is set. */
-async function fakeMnemosyne(spaces: boolean): Promise<FakeMnemosyne> {
+async function fakeMnemosyne(spaces: boolean | 'catch-all'): Promise<FakeMnemosyne> {
   const paths: string[] = [];
   const server = createServer((req, res) => {
     paths.push(req.url ?? '');
     if (req.url === '/health') {
       res.writeHead(200, { 'content-type': 'application/json' }).end('{"status":"ok"}');
-    } else if (spaces && req.url?.startsWith('/v1/spaces')) {
+    } else if (spaces === 'catch-all' || (spaces && req.url === '/v1/spaces')) {
       res.writeHead(401, { 'content-type': 'application/json' }).end('{"error":"key required"}');
     } else {
       res.writeHead(404).end();
@@ -87,6 +87,17 @@ describe('memory.mnemosyne waits for Mnemosyne spaces (PANT-2794)', () => {
     const gone = await fakeMnemosyne(true);
     await new Promise((done) => gone.server.close(done));
     expect(await probeMnemosyneSpaces(gone.url)).toBe(false);
+  });
+
+  it('withholds Mnemosyne when even unknown routes require a key', async () => {
+    const guarded = await fakeMnemosyne('catch-all');
+    try {
+      const choices = await memoryChoices({ CARDEA_TEST: '1', CARDEA_MNEMOSYNE_URL: guarded.url });
+      expect(choices).toContain('memory.builtin');
+      expect(choices).not.toContain('memory.mnemosyne');
+    } finally {
+      await new Promise((done) => guarded.server.close(done));
+    }
   });
 
   it('under CARDEA_TEST nothing is probed unless a test names the server', async () => {

@@ -124,8 +124,8 @@ export async function probeMnemosyne(
 /**
  * Probes whether the Mnemosyne server at `baseUrl` has install spaces, which this adapter needs for
  * every call (PANT-2794). A server that answers `/health` is not enough: Mnemosyne without spaces
- * (before PANT-2576) answers 404 on `/v1/spaces`. The route counts as there when it answers 2xx, or
- * 401 or 403 to a call without a key.
+ * may require authentication even for unknown paths. Only trust a successful response or a key
+ * challenge when the server distinguishes an unknown route from the spaces route.
  */
 export async function probeMnemosyneSpaces(
   baseUrl: string = MNEMOSYNE_DEFAULT_URL,
@@ -136,11 +136,12 @@ export async function probeMnemosyneSpaces(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 500);
   try {
-    const res = await fetchFn(`${baseUrl.replace(/\/+$/, '')}/v1/spaces`, {
-      method: 'GET',
-      signal: controller.signal,
-    });
-    return res.ok || res.status === 401 || res.status === 403;
+    const base = baseUrl.replace(/\/+$/, '');
+    const request = { method: 'GET', signal: controller.signal, redirect: 'error' } as const;
+    const res = await fetchFn(`${base}/v1/spaces`, request);
+    if (!res.ok && res.status !== 401 && res.status !== 403) return false;
+    const missing = await fetchFn(`${base}/v1/cardea-probe-missing`, request);
+    return missing.status === 404;
   } catch {
     return false;
   } finally {
