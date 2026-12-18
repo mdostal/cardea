@@ -27,12 +27,12 @@ it('counts one outcome per original route, restarts the streak and never self-pr
   expect((await dailyReport(db, day())).waiting).toBe(1);
   await dropHeldReply(db, held.id);
   await dropHeldReply(db, held.id);
-  async function send(text: string, sent = text) {
+  const send = async (text: string, sent = text) => {
     const h = await holdReply(db, { ...held, draftText: text, expireDays: 1 });
     if (!h.ok) throw new Error(h.reason);
     await claimHeldReplyForSend(db, h.reply.id);
     await markHeldReplySent(db, h.reply.id, sent);
-  }
+  };
   await send('Hello');
   await send('Hello', 'Edited');
   await send('https://example.com');
