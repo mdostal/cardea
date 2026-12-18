@@ -1,6 +1,7 @@
 // `cardea start` and `cardea status` on the real program, the real operations and the real
 // composition root (R0.3, R0.5, R0.6). Every service binds 127.0.0.1 on an ephemeral port and is
 // closed after its test; every home is fresh, under TMPDIR.
+
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -8,11 +9,12 @@ import { NO_CHANNEL_LINE } from '../../src/cli/output.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { COMMAND_EXCLUSIONS } from '../../src/operations/exclusions.js';
 import { operations } from '../../src/operations/index.js';
+import { testHomeRoot } from '../support/test-home.js';
 import { cardea, startedServices } from './helpers.js';
 
 /** A home that does not exist yet, inside the per-test scratch directory. */
 function cleanHome(): HomePath {
-  return join(process.env.CARDEA_HOME ?? '', 'instance') as HomePath;
+  return join(testHomeRoot(), 'instance') as HomePath;
 }
 
 async function initialised(): Promise<HomePath> {
