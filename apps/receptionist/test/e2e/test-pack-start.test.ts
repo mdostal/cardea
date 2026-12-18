@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { INSTALL_MEMORY_APPLICATION_ID } from '../../src/store/install-memory-store.js';
 import { RECEPTIONIST_APPLICATION_ID } from '../../src/store/receptionist-store.js';
-import { openStoreForReading } from '../../src/store/sqlite.js';
+import { openStoreForReading, type Store } from '../../src/store/sqlite.js';
 import { packFetch, readTestPack, TEST_HOME_MARKER, TEST_PACK_ENV } from '../../src/testing/pack.js';
 import { fixtureDecisions } from '../adapters/phone/helpers.js';
 import { calcomBooking, fakeCalcom } from '../support/fake-calcom-calendar.js';
@@ -354,9 +354,10 @@ async function serveDesks(slugs: string[]) {
     const result = await runCli(args, env);
     expect(result.code, result.err + result.out).toBe(0);
   }
-  const desks = [];
+  const desks: Array<{ number: string; model: Awaited<ReturnType<typeof stubModelServer>>; db: Store }> = [];
   for (const [index, slug] of slugs.entries()) {
-    const number = numbers[index] as string;
+    const number = numbers[index];
+    if (!number) throw new Error('missing fake phone number');
     // Separate endpoints prove which receptionist actually answered. No state carries between requests.
     const model = track(
       await stubModelServer((request) => {
@@ -382,7 +383,7 @@ async function serveDesks(slugs: string[]) {
       '--answers',
       answersFile(scratchDir('cardea-answers-'), model.url, calcom.apiKey, slug),
     );
-    available.shift();
+    available.shift(); // Withdraw the purchased number before the next search.
     const db = await openStoreForReading(join(home, 'receptionists', slug, 'cardea.db'), {
       applicationId: RECEPTIONIST_APPLICATION_ID,
     });
@@ -415,6 +416,7 @@ async function serveDesks(slugs: string[]) {
     expect(relay.spoken()).toContain(expected);
     const prompt = JSON.stringify(model.asked.slice(offset));
     expect(prompt).toContain(line);
+    if (stirVerstat !== attested) expect(prompt).not.toContain(fact);
     if (line === question) {
       expect(prompt).not.toContain(poison);
       expect(prompt.includes(fact)).toBe(expected === fact);
@@ -423,6 +425,20 @@ async function serveDesks(slugs: string[]) {
     await expect
       .poll(async () => (await db.all('select id from calls')).length, { timeout: 20000 })
       .toBe(before.length + 1);
+    if (stirVerstat === attested) {
+      // Finish asynchronous card and transcript writes before the next call or snapshot.
+      await expect
+        .poll(
+          async () =>
+            (
+              await db.all(
+                "select call_id from card_updates join conversation_index using (call_id) where state = 'done'",
+              )
+            ).length,
+          { timeout: 30000 },
+        )
+        .toBe((await db.all("select id from calls where caller_assurance = 'carrier_attested'")).length);
+    }
   }
   return { call, cli, memory, desks };
 }
@@ -447,6 +463,7 @@ it('acceptance:callers on built cardea start (PANT-2792)', async () => {
     local: await db.all('select * from adapter_kv'),
     shared: await memory.all('select * from adapter_kv'),
     conversations: await memory.all('select * from memory_conversations'),
+    indexed: await memory.all('select * from conversation_index'),
     cards: await db.all('select * from card_updates'),
   });
   const before = await snapshot();
@@ -460,4 +477,4 @@ it('acceptance:callers on built cardea start (PANT-2792)', async () => {
   const other = await serveDesks([SLUG]);
   await other.call(0, question, unknown);
   console.log('PASS same number in a second install knows nothing');
-}, 180000);
+}, 360_000);
