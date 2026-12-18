@@ -1,9 +1,12 @@
 import { LiveKitSettingsSchema, SPEECH_KEY_SECRET } from '../adapters/voice-runtime/livekit/descriptor.js';
-import { LIVEKIT_START_HOOK, type VoiceReceptionist } from '../channels/local/voice-start-hook.js';
+import { DEFAULT_SIGNAL_PORT } from '../adapters/voice-runtime/livekit/local.js';
+import { LIVEKIT_START_HOOK, livekitStartHook, type VoiceReceptionist } from '../channels/local/voice-start-hook.js';
 import { TALK_LIMITS } from '../operations/interactive/talk.js';
 import { voiceServerBinary } from '../operations/interactive/talk-voice.js';
 import { readReceptionistFile } from '../store/receptionist-store.js';
+import type { Slug } from '../store/slug.js';
 import { openReceptionistRuntime, type ReceptionistRuntimeDeps } from './receptionist-runtime.js';
+import type { StartHook } from './start-hooks.js';
 
 type VoiceDeps = Pick<ReceptionistRuntimeDeps, 'home' | 'slug' | 'runtime' | 'registry' | 'settings' | 'live' | 'warn'>;
 
@@ -59,5 +62,57 @@ export async function openStoredVoice(deps: VoiceDeps, signal?: AbortSignal): Pr
     },
     labelOf: (id) => labels.get(id),
     close: () => opened.close(),
+  };
+}
+
+export interface VoiceOptions {
+  announce?(slug: string, link: string): void;
+  workerScript?: string;
+  basePort?: number;
+}
+
+/** A failed voice setup must not take down another receptionist or the phone listener. */
+export function storedVoiceHook(
+  slugs: Slug[],
+  open: (slug: Slug) => Promise<StoredVoice | undefined>,
+  ready: Set<string>,
+  opts: VoiceOptions = {},
+): StartHook {
+  const stops: Array<() => Promise<void>> = [];
+  return {
+    name: LIVEKIT_START_HOOK,
+    async start(ctx) {
+      for (const slug of slugs) {
+        try {
+          const desk = await open(slug);
+          if (!desk) continue;
+          const hook = livekitStartHook({
+            basePort: (opts.basePort ?? DEFAULT_SIGNAL_PORT) + 3 * stops.length,
+            receptionists: async () => [desk],
+            announce(name, link) {
+              opts.announce?.(name, link);
+              ready.add(name);
+            },
+            onEnded: (name) => ready.delete(name),
+            ...(opts.workerScript ? { worker: { workerScript: opts.workerScript } } : {}),
+          });
+          try {
+            await hook.start(ctx);
+          } catch (error) {
+            await desk.close();
+            throw error;
+          }
+          stops.push(async () => {
+            ready.delete(slug);
+            await hook.stop().finally(() => desk.close());
+          });
+        } catch (err) {
+          ctx.log.warn({ slug, err }, 'local voice unavailable; check the browser voice settings');
+        }
+      }
+    },
+    async stop() {
+      await Promise.all(stops.splice(0).map((stop) => stop()));
+    },
   };
 }

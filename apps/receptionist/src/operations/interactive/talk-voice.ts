@@ -3,7 +3,7 @@
 // the talk page and runs until Ctrl-C or until the server or the worker ends. Like `cardea talk` it is an
 // interactive session, listed in operations/exclusions.ts.
 //
-// The screening config and the model come from `--config <file>` and the CARDEA_TALK_* environment, as
+// With an explicit development config only, the screening config and the model come from `--config <file>` and the CARDEA_TALK_* environment, as
 // for a typed session. The speech key comes from OPENAI_API_KEY in the environment, never from a flag.
 // The server binary is CARDEA_LIVEKIT_SERVER when set (an absolute path; LiveKit publishes no macOS
 // release), otherwise the pinned livekit-server under the home, fetched on first use.
@@ -15,11 +15,14 @@ import { DEFAULT_SIGNAL_PORT, startLocalVoice } from '../../adapters/voice-runti
 import { LIVEKIT_SERVER_PINS } from '../../adapters/voice-runtime/livekit/pins.js';
 import { printingOutcomeSink } from '../../channels/console/render.js';
 import { createConversationHost } from '../../channels/host.js';
+import type { VoiceReceptionist } from '../../channels/local/voice-start-hook.js';
 import { consoleDevSalt } from '../../channels/scripted.js';
 import type { CallOutcome, ScreeningConfig } from '../../contracts/index.js';
+import type { HomePath } from '../../home/resolve.js';
 import { resolveHome } from '../../home/resolve.js';
 import { createSafetyFactories } from '../../safety/factories.js';
 import { fileConfigSource } from '../../screening/index.js';
+import type { Slug } from '../../store/slug.js';
 import { parseSlug } from '../../store/slug.js';
 import { openSystemStore } from '../../store/system-store.js';
 import { ensureBinary } from '../../tunnel/binary.js';
@@ -39,6 +42,7 @@ export interface TalkVoiceIo {
   /** Aborting it stops the voice session; the CLI aborts on SIGINT and SIGTERM. */
   signal: AbortSignal;
   llm?: LlmAdapter;
+  openStored?(home: HomePath, slug: Slug, signal: AbortSignal): Promise<VoiceReceptionist & { close(): Promise<void> }>;
   /** Overrides for tests. */
   serverBinary?: string;
   nodeBinary?: string;
@@ -96,6 +100,15 @@ export async function runTalkVoice(opts: TalkVoiceOptions, io: TalkVoiceIo): Pro
   }
   const slug = parseSlug(opts.slug);
   if (!slug.ok) throw new TalkError(`cardea talk: ${slug.reason}`);
+  const home = resolveHome({ flag: opts.home, env: io.env });
+  if (opts.config === undefined && io.openStored) {
+    const desk = await io.openStored(home, slug.slug, io.signal);
+    try {
+      return await serveVoice(desk, io);
+    } finally {
+      await desk.close();
+    }
+  }
   if (opts.config === undefined) {
     throw new TalkError(
       'cardea talk needs the receptionist screening settings: pass --config <file> with a JSON screening config ' +
@@ -116,7 +129,6 @@ export async function runTalkVoice(opts: TalkVoiceOptions, io: TalkVoiceIo): Pro
   }
   // The model is checked first: a missing one costs no download.
   const { llm, secrets, names } = io.llm ? { llm: io.llm, secrets: [], names: [] } : talkModelFromEnv(io.env);
-  const home = resolveHome({ flag: opts.home, env: io.env });
   let serverBinary: string;
   try {
     serverBinary =
@@ -160,15 +172,24 @@ export async function runTalkVoice(opts: TalkVoiceOptions, io: TalkVoiceIo): Pro
   } catch {
     // No initialized home; fall back to the dev salt for standalone --config runs.
   }
+  return serveVoice(
+    {
+      slug: slug.slug,
+      host,
+      salt,
+      settings: LiveKitSettingsSchema.parse({}),
+      serverBinary,
+      speechKey,
+      labelOf: (id) => labels.get(id),
+    },
+    io,
+  );
+}
+
+async function serveVoice(desk: VoiceReceptionist, io: TalkVoiceIo): Promise<CallOutcome[]> {
   const outcomes: CallOutcome[] = [];
   const voice = await startLocalVoice({
-    slug: slug.slug,
-    host,
-    salt,
-    settings: LiveKitSettingsSchema.parse({}),
-    serverBinary,
-    speechKey,
-    labelOf: (id) => labels.get(id),
+    ...desk,
     port: io.port ?? DEFAULT_SIGNAL_PORT,
     ...(io.nodeBinary ? { nodeBinary: io.nodeBinary } : {}),
     ...(io.workerScript ? { workerScript: io.workerScript } : {}),

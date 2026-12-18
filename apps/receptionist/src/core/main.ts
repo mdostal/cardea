@@ -127,6 +127,7 @@ import { channelFindings } from './service-view.js';
 import { runStartHooks, type StartHook, type StartHookContext, startHooks } from './start-hooks.js';
 import { receptionistStatus } from './status.js';
 import { createStoredTalk } from './stored-talk.js';
+import { openStoredVoice, storedVoiceHook, type VoiceOptions } from './stored-voice.js';
 import { rotateOperatorToken } from './token.js';
 import { version } from './version.js';
 import { openSampleSpeaker } from './voice-sample.js';
@@ -147,6 +148,7 @@ export interface StartServiceOptions {
   mechanism?: AdapterMechanism;
   /** Test seam: the start hooks to run instead of the static `startHooks` list. */
   hooks?: readonly StartHook[];
+  voice?: VoiceOptions;
   /** Test seam: the clock meetings are read, joined and limited by. */
   meetingsClock?: MeetingRunnerClock;
   /** Test seam: how often the connected channels read the settings again; 0 turns the poll off. */
@@ -481,10 +483,12 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     return runtime;
   };
   // The typed test conversations of the Talk page, on the stored receptionists and the same live side.
+  const voiceReady = new Set<string>();
   const talk =
     mechanism.stored === undefined
       ? undefined
       : createStoredTalk({
+          voiceReady,
           runtime: openedHome,
           registry: mechanism.registry,
           settings: mechanism.stored,
@@ -708,8 +712,29 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       throw bindError(error);
     }
     try {
+      const hooks = [...(opts.hooks ?? startHooks)];
+      const settings = mechanism.stored;
+      if (settings) {
+        hooks.push(
+          storedVoiceHook(
+            receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug),
+            (slug) =>
+              openStoredVoice({
+                home,
+                slug,
+                runtime: openedHome(),
+                registry: mechanism.registry,
+                settings,
+                live,
+                warn: (error, message) => warnFor(slug, error, message),
+              }),
+            voiceReady,
+            opts.voice,
+          ),
+        );
+      }
       stopHooks = await runStartHooks(
-        opts.hooks ?? startHooks,
+        hooks,
         {
           home,
           env,
