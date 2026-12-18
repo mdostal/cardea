@@ -52,3 +52,17 @@ A model on this machine needs no host entry. Give the wizard `llm.openai-compati
 - `stubModelServer`: an OpenAI-compatible chat completions endpoint. `script(decisions)` queues its answers. `asked` records every request.
 - `fetchFakeServer`: serves an existing in-process fake (`fakeCalcom`, `fakeCalendly`, `fakeGoogle`, `fakeSpeech`) on loopback under its real host name.
 - For Google, map both the calendar and OAuth hosts to the origin of `google.server.httpUrl` after `const google = await fakeGoogle()`. The same server handles token refresh and calendar reads.
+
+## Booking acceptance (PANT-2798)
+
+Run `npm run acceptance:daily-use` after building. Set `CARDEA_UI_E2E_CHROMIUM` to a Chromium executable if Playwright has no default browser installed. For Cal.com and Calendly, start with an empty marked home and scripted setup. Select an account event and time zone, call through the fake carrier, confirm an email and check the same held request in the CLI, operator API, MCP and bookings screen. Expect one operator notice, no write before approval and one provider booking after repeated approval. Exercise paid event refusal before creation and doctor during a slot outage.
+
+Keep provider data out of diagnostics, validate the selection again on apply, and leave Google provisioning, meeting callers and one-use link delivery outside this story.
+
+## Repeat callers (PANT-2792)
+
+After a build, run `npm run acceptance:callers`. The check places separate calls through the numbers bound by
+`cardea start`. The model must derive its answer from the current request so a scripted success cannot hide
+missing recall. Check the spoken answer on a reworded question, repeat it at another receptionist with sharing
+off and on, and repeat it in a fresh home. For unvouched calls, check the stored private memory as well as
+the next attested reply. Ordinary call history is separate from private caller memory.
