@@ -6,7 +6,7 @@ The first part is the mechanism: the capabilities, the descriptor, the scope and
 
 ## Capabilities
 
-A capability is one kind of outside service. There are eleven capability ids. The engine (`packages/conversation/src/capabilities/ids.ts`) declares five and the application (`apps/receptionist/src/capabilities.ts`) reserves six more.
+A capability is one kind of outside service. The engine (`packages/conversation/src/capabilities/ids.ts`) declares five and the application (`apps/receptionist/src/capabilities.ts`) declares the rest.
 
 | Id | Declared by | What it is | Adapters in this build |
 | --- | --- | --- | --- |
@@ -23,9 +23,7 @@ A capability is one kind of outside service. There are eleven capability ids. Th
 | `email` | application | Sending and reading mail. | none |
 | `translation` | application | Translating what is said, for the operator or the other party. | `translation.llm` |
 | `storage` | application | Install-level file store for recordings, exports and backups. | `storage.local`, `storage.folder` |
-| `contacts_sink` | application | Where the people a receptionist meets are offered (a contact book). Never chosen means `contacts_sink.none`, which keeps nothing. See [Contacts sink](#contacts-sink-contacts_sink). | `contacts_sink.none` |
-
-**Planned: `contacts_sink` (D81).** A twelfth capability, declared by the application, will offer the people a receptionist meets to the operator's contact book. Its adapters are `contacts_sink.none` (the default: Cardea keeps only each contact's level and reason, the basic lists and handovers) and `contacts_sink.rolodex` (Rolodex, through its contacts slot). Others can add one, for example a vCard export. Every proposal waits for the operator's OK unless `contacts_sink.auto_send` is on for that receptionist. What the other party said travels as untrusted data (D38). It is not in this build yet: the capability, its contract and conformance suite come with PANT-2880, and the Rolodex adapter with its own story.
+| `contacts_sink` | application | Where the people a receptionist meets are offered (a contact book). Skipping this step selects `contacts_sink.none`, which keeps nothing. See [Contacts sink](#contacts-sink-contacts_sink). | `contacts_sink.none` |
 
 - `channel` is one capability with two kinds, `message` (threaded text) and `live` (two-way audio). The kind and the features (`text`, `audio`, `dtmf`, `threads`, `can_join_meeting`) are the `ChannelTraits` of a channel adapter.
 - The `message` kind, its contract for text platforms, the text session runner and its limits are in [channels.md](channels.md).
@@ -126,7 +124,7 @@ The hook is reserved. The application passes no selector, and this version's ada
 
 - An adapter lives in this repository, under `apps/receptionist/src/adapters/`.
 - The adapters of a build are one static list, `ADAPTERS` in `apps/receptionist/src/adapters/index.ts`. To add an adapter, import its descriptor there and name it in the list.
-- `apps/receptionist/src/core/main.ts` is the composition root. It builds the registry from `ADAPTERS` and the eleven capability ids, and one resolver per opened instance home. No other module builds either.
+- `apps/receptionist/src/core/main.ts` is the composition root. It builds the registry from `ADAPTERS` and the registered capability ids, and one resolver per opened instance home. No other module builds either.
 - An adapter does not import the core, the HTTP layer, the CLI, the home or the store, and it never sees the registry or the resolver. The one written exception is `secrets.local`, which opens its temporary file with the private mode from `home/guards`.
 - The test-only adapters (`toyAdapter`, `secretBearingAdapter`, `failingAdapter`, `drainingAdapter`) are in `@cardea/conversation/testing`. The application registers none of them.
 - Wrap an existing framework behind an adapter before building one. `.pHive/epics/cardea-s0-foundation/docs/reuse-brief.md` records what is reused and what was rejected.
@@ -317,8 +315,8 @@ The install-level setting `public_base_url` is stored in the registry database (
 - **The methods.** `propose` offers one person (it creates the record or updates the one the idempotency key names; the key is `cardea:<install>:<kind>:<ref>:<contact>`), `log` records one conversation beside the contact, and `forget` removes the records this install's Cardea created for one contact and can be repeated. `held` is optional and only for tests and the doctor.
 - **Untrusted stays untrusted (D38, D41).** A sink stores `untrusted` as a separate, marked object, never flattens it into the trusted half, a note or an instruction, and never echoes it in a result. The operations return it to the API and MCP in the separate `untrusted` field.
 - **`contacts_sink.none`** is the default: `propose` and `log` answer `not_kept`, `forget` removes nothing. A receptionist with no sink chosen uses it. A sink that is chosen but cannot be built is a refusal that names why; it never falls back to `none`.
-- **Operations.** `contacts.sink.show <slug>` says which sink a receptionist uses. `contacts.sink.propose <slug> --name … --email …` offers one person by hand; it needs a person at the terminal and over the API and MCP only creates a pending approval (D41). Holding every proposal for the operator's OK, and the Rolodex adapter, are separate stories.
-- **Adding a sink.** Implement `ContactsSink`, declare credentials in `descriptor.secrets`, add the descriptor to `ADAPTERS`, and run `contactsSinkConformance` (`apps/receptionist/test/conformance/contacts-sink.suite.ts`) against it: idempotency on `source.ref`, an untrusted envelope that is kept apart and whole, and `forget`.
+- **Operations.** `cardea contacts sink show <slug>` says which sink a receptionist uses. `cardea contacts sink propose <slug> --name … --email …` offers one person by hand; it needs a person at the terminal and over the API and MCP only creates a pending approval (D41). Holding every proposal for the operator's OK, and the Rolodex adapter, are separate stories.
+- **Adding a sink.** Implement `ContactsSink`, declare credentials in `descriptor.secrets`, add the descriptor to `ADAPTERS`, and run `contactsSinkConformance` (`apps/receptionist/test/conformance/contacts-sink.suite.ts`) against it: idempotency on `source.ref`, an untrusted envelope that is kept apart and whole, and `forget`. For a sink that retains records, expose `held()` on the test fixture so the suite can inspect the stored envelope.
 
 ## The guarded reader
 

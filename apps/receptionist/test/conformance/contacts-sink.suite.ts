@@ -3,8 +3,7 @@
 // `untrusted` object and is never flattened into the trusted half or echoed back, `level_reason`
 // stays internal, and `forget` removes only this install's records for one contact and can be repeated.
 // A sink that keeps nothing (`contacts_sink.none`) answers `not_kept` and passes by keeping nothing.
-// A sink whose records live in another system leaves `held` out; the rules that need it are then
-// checked by that adapter's own test against the other system.
+// For a remote sink, supply held() on the test fixture to inspect what the fake service received.
 import { defineConformance, type Harness } from '@cardea/conversation/testing';
 import type { expect } from 'vitest';
 import {
@@ -122,9 +121,11 @@ export const contactsSinkConformance = defineConformance('contacts_sink', (adapt
     const sink = await make();
     const input = deepFreeze(proposalOf());
     const before = JSON.stringify(input);
-    await h.expect(sink.propose(input)).resolves.toBeDefined();
+    const result = await sink.propose(input);
     h.expect(JSON.stringify(input)).toBe(before);
-    h.expect(envelopeProblems(input, (await heldOf(sink)) ?? [])).toEqual([]);
+    const records = (await heldOf(sink)) ?? [];
+    h.expect(records).toHaveLength(result.status === 'not_kept' ? 0 : 1);
+    h.expect(envelopeProblems(input, records)).toEqual([]);
   });
 
   h.it('logs a conversation once per source.ref, and answers a second time without failing', async () => {
