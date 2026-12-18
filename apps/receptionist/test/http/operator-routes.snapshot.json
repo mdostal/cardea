@@ -64,6 +64,7 @@
   { "method": "POST", "url": "/api/v1/operations/handover.in" },
   { "method": "POST", "url": "/api/v1/operations/handover.out" },
   { "method": "POST", "url": "/api/v1/operations/handover.show" },
+  { "method": "POST", "url": "/api/v1/operations/inbound.cheatsheet" },
   { "method": "POST", "url": "/api/v1/operations/inbound.list" },
   { "method": "POST", "url": "/api/v1/operations/knowledge.add" },
   { "method": "POST", "url": "/api/v1/operations/knowledge.import" },

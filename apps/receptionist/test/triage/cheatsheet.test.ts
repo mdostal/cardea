@@ -17,7 +17,7 @@ const thread = (over: Partial<CheatsheetInput['thread']> = {}): CheatsheetInput[
   subject: 'Fractional CTO for a portfolio company',
   preview: 'We need a fractional CTO for six months, three days a week, starting in January.',
   route: 'escalate_or_book',
-  signals: [{ signal: 'time_zone_conflict', by: 'rule', note: 'sender works in GMT+4' }],
+  signals: [{ signal: 'time_zone_conflict', by: 'rules', note: 'sender works in GMT+4' }],
   notes: ['classifier: plausible engagement'],
   verified: true,
   knownContact: true,

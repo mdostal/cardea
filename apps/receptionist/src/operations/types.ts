@@ -535,6 +535,18 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   /** The chats of a receptionist's meetings (PANT-2758); absent in a process built without them. */
   meetingChat?: MeetingChatServices;
   meetingContacts?: MeetingContactServices;
+  /**
+   * The busy times of one receptionist's calendar over a window (PANT-2946), read across the calendars the
+   * policy names. Resolves undefined when the receptionist has no calendar set up; rejects when it cannot
+   * be opened. Absent in a stub, where only the policy decides the cheatsheet's slots.
+   */
+  calendarBusy?(
+    home: HomePath,
+    slug: Slug,
+    calendars: readonly string[] | undefined,
+    window: { from: string; to: string },
+    signal: AbortSignal,
+  ): Promise<{ intervals: readonly { start: string; end: string }[]; complete: boolean } | undefined>;
   /** Booking requests and Cardea-made bookings; absent in a process built without them. */
   booking?: BookingServices;
   /** Held replies waiting for operator approval; absent in a process built without them. */

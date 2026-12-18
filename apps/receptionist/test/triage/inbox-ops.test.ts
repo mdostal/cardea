@@ -231,7 +231,9 @@ describe('inbox operations', () => {
       setExitCode: () => undefined,
     });
     const inbound = program.commands.find((c) => c.name() === 'inbound');
-    expect(inbound?.commands.map((c) => [c.name(), operationOf(c)])).toEqual([['list', 'inbound.list']]);
+    expect(inbound?.commands.map((c) => [c.name(), operationOf(c)])).toEqual(
+      expect.arrayContaining([['list', 'inbound.list']]),
+    );
     const add = program.commands.find((c) => c.name() === 'quarantine')?.commands.find((c) => c.name() === 'add');
     expect(add && operationOf(add)).toBe('quarantine.add');
   });

@@ -19,7 +19,7 @@ const ASKS: ContextAsks = {
   closing: 'Best regards',
 };
 
-const signal = (s: FoundSignal['signal'], note: string): FoundSignal => ({ signal: s, by: 'rule', note });
+const signal = (s: FoundSignal['signal'], note: string): FoundSignal => ({ signal: s, by: 'rules', note });
 
 const decision = (
   signals: FoundSignal[],

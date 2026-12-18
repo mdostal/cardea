@@ -97,6 +97,7 @@ import {
 } from './adapters.js';
 import { agentChannelFindings, createAgentPeerServices, createAgentPeers } from './agent-peers.js';
 import { createBookingServices } from './booking.js';
+import { createCalendarBusy } from './calendar-busy.js';
 import { hasWaitingMemory, openCallerCards, startCardRetries } from './caller-cards.js';
 import { bookingNoticeFindings, createChannelsServices } from './channels-services.js';
 import { startComparisons } from './comparisons.js';
@@ -336,6 +337,7 @@ export function instanceServices(
     }),
     meetingChat: createMeetingChatServices(),
     meetingContacts: meetingContacts(mechanism),
+    calendarBusy: createCalendarBusy({ open: (home) => mechanism.open(home) }),
     booking: createBookingServices({
       open: (home) => mechanism.open(home),
     }),
