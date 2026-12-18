@@ -115,6 +115,8 @@ The conversations are fixtures in `apps/receptionist/test/fixtures/conversations
 
 `cardea talk --caller <label>` is a claimed caller, so it has no card and is asked every question.
 
+On Gemini Live, where the model speaks for itself, the notice goes into the Live session at each turn boundary and the speech gate cuts a reply that goes on to ask a question answered on the card or let go, with nothing said instead (PANT-3009, [adapters.md](adapters.md#voice-runtime-gemini-live)).
+
 ## What the receptionist will not do
 
 - Put a caller through to any number the operator did not configure.

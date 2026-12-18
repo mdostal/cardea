@@ -17,6 +17,7 @@ import {
   type OutputGuardOptions,
   type RealtimeCostMapping,
   type RealtimeGovernor,
+  type RealtimeGovernorConfig,
   type RealtimeVerdict,
   type ReplyEvent,
   type Turn,
@@ -42,13 +43,17 @@ export interface CallHostDeps {
   /**
    * Set for a speech-to-speech runtime (PANT-2921): the session runs on a realtime governor built from
    * the same engine configuration, and no turn-loop model is called. `instructions` are what the
-   * runtime's model is set up with; `wrap` lets the host listen in on the governor.
+   * runtime's model is set up with; `wrap` lets the host listen in on the governor. `checkReply` and
+   * `noteSaid` are the screening's own hold on the streamed reply and its count of what was asked
+   * (PANT-3009); the engine's `progressNotice` reaches the runtime through the governor's `notice()`.
    */
   realtime?: {
     costMapping: RealtimeCostMapping;
     guard: Omit<OutputGuardOptions, 'lines'>;
     instructions: string;
     wrap?(governor: RealtimeGovernor): RealtimeGovernor;
+    checkReply?: RealtimeGovernorConfig['checkReply'];
+    noteSaid?: RealtimeGovernorConfig['noteSaid'];
   };
 }
 
@@ -155,6 +160,9 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
         ...(engine.factKeys ? { factKeys: engine.factKeys } : {}),
         ...(engine.acceptFact ? { acceptFact: engine.acceptFact } : {}),
         ...(engine.askBeforeForward ? { askBeforeForward: engine.askBeforeForward } : {}),
+        ...(engine.progressNotice ? { progressNotice: engine.progressNotice } : {}),
+        ...(realtime.checkReply ? { checkReply: realtime.checkReply } : {}),
+        ...(realtime.noteSaid ? { noteSaid: realtime.noteSaid } : {}),
         ...(engine.context ? { context: engine.context } : {}),
         ...(engine.onSignal ? { onSignal: engine.onSignal } : {}),
         scriptedLines: engine.scriptedLines,
