@@ -25,7 +25,7 @@ import {
 import type { AccountsProvider } from '../answers/accounts-provider.js';
 import type { AnswersProvider } from '../answers/provider.js';
 import type { BookingSession } from '../booking/session.js';
-import { createCallHost } from '../calls/host.js';
+import { createCallHost, readVisibleCard } from '../calls/host.js';
 import type { MemoryCapability } from '../calls/memory-seam.js';
 import { type RecallDeps, type RecallHook, startRecall } from '../calls/recall.js';
 import {
@@ -42,8 +42,10 @@ import {
   type AnsweringRules,
   answerKind,
   answersQuestion,
+  createAskedTracker,
   createScreeningPolicy,
   isStated,
+  knownFromCard,
   type ScreeningPolicyHandle,
 } from '../screening/index.js';
 import { behaviourOf, type ReceptionistTypeId } from '../types/behaviour.js';
@@ -273,6 +275,20 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               return parts;
             };
       const mentionFirst = deps.memory !== undefined && (await deps.mentionFirst?.()) === true;
+      // What the caller's card already answers counts as answered and is not asked again (PANT-3001). A card
+      // that cannot be read answers nothing: the questions are asked as for anyone else.
+      const known =
+        deps.memory === undefined
+          ? new Set<string>()
+          : await readVisibleCard(deps.memory, contact, {
+              ...(deps.receptionistId !== undefined ? { receptionistId: deps.receptionistId } : {}),
+              ...(deps.sharedMemory !== undefined ? { sharedMemory: deps.sharedMemory } : {}),
+            }).then(
+              (card) => knownFromCard(effective, card.lines),
+              () => new Set<string>(),
+            );
+      // How often each question was asked: at most twice, never again while the caller is asking (PANT-3001).
+      const asked = createAskedTracker(effective, known);
       // Before anything that writes to the other party: its tier decides which booking page may reach them.
       const sessionPolicy = await deps.calendarPolicy?.({
         sessionId,
@@ -356,7 +372,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             : {}),
           gate: (action, state) => {
             stated = state.facts;
-            return policy.gate(action, state);
+            return policy.gate.check(action, state.facts, known).action;
           },
           factKeys: [
             ...new Set([
@@ -366,8 +382,14 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           ],
           // The caller said it (PANT-2384) and it answers what was asked, not a claim or a demand (PANT-2730).
           acceptFact: (key, value, said) => isStated(value, said) && answersQuestion(kinds.get(key) ?? 'other', value),
-          askBeforeForward: (state) => policy.nextRequiredQuestion(state.facts),
-          progressNotice: (state) => policy.progressNotice(state.facts),
+          // Counted when it is said: the engine passes the line through `shapeReply`.
+          askBeforeForward: (state) => asked.nextRequiredQuestion(state.facts),
+          progressNotice: (state, party) => {
+            const turn = asked.turnNotice(state.facts, party);
+            const progress = policy.progressNotice(state.facts, known);
+            return turn === undefined ? progress : `${progress} ${turn}`;
+          },
+          shapeReply: (text, state, party) => asked.shape(text, state.facts, party),
           ...(combinedContextHook === undefined ? {} : { context: combinedContextHook }),
           ...(recall === undefined ? {} : { rememberedContext: recall }),
           monitor,
