@@ -23,7 +23,7 @@ import {
 } from '@cardea/conversation';
 import type { CallOutcome, ConversationHost, EndHow, LiveConversation } from '../contracts/index.js';
 import { ABOUT_CALLER } from '../screening/memory-items.js';
-import { CARD_KEY, filterCardByReceptionist, readCard, renderCard } from './card.js';
+import { CARD_KEY, type CallerCard, filterCardByReceptionist, readCard, renderCard } from './card.js';
 import { type FinishDeps, finishCall } from './finish.js';
 import type { MemoryCapability } from './memory-seam.js';
 import { LAST_CALL_KEY } from './memory-writer.js';
@@ -68,6 +68,24 @@ const asGuardVerdict = (verdict: RealtimeVerdict): GuardVerdict | undefined =>
 /** The card and the note of the last call reach the model under the name the fixed rules give them. */
 const MEMORY_LABELS = Object.freeze({ [CARD_KEY]: ABOUT_CALLER, [LAST_CALL_KEY]: ABOUT_CALLER });
 
+/**
+ * The caller's card as this receptionist may see it: the install's card, or the receptionist's own when
+ * the install has none, without the lines of other receptionists when `callers.shared_memory` is off.
+ * The memory adapter hands out nothing for a caller nobody vouched for.
+ */
+export async function readVisibleCard(
+  memory: MemoryCapability,
+  contact: ContactRef,
+  opts: Pick<CallHostDeps, 'receptionistId' | 'sharedMemory'>,
+): Promise<CallerCard> {
+  const shared = opts.sharedMemory === undefined ? true : await opts.sharedMemory();
+  const rawCard =
+    (await memory.get(CARD_KEY, { contact, scope: 'install' })) ??
+    (shared ? await memory.get(CARD_KEY, { contact }) : undefined);
+  const parsed = readCard(rawCard) ?? { v: 1, lines: [] };
+  return !shared && opts.receptionistId !== undefined ? filterCardByReceptionist(parsed, opts.receptionistId) : parsed;
+}
+
 export function createCallHost(deps: CallHostDeps): ConversationHost {
   const { memory, receptionistId, sharedMemory } = deps;
   // The engine gets `get` only, so nothing on the model-facing path can write.
@@ -89,12 +107,7 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
             if (fromInstall !== undefined) return fromInstall;
             return shared ? memory.get(key, opts) : undefined;
           }
-          const rawCard =
-            (await memory.get(key, { ...opts, scope: 'install' })) ??
-            (shared ? await memory.get(key, opts) : undefined);
-          const parsed = readCard(rawCard) ?? { v: 1, lines: [] };
-          const visible =
-            !shared && receptionistId !== undefined ? filterCardByReceptionist(parsed, receptionistId) : parsed;
+          const visible = await readVisibleCard(memory, opts.contact, { receptionistId, sharedMemory });
           card = renderCard(visible);
           return card === '' ? undefined : card;
         },
