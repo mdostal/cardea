@@ -24,6 +24,11 @@ export interface ConversationHost {
     identity?: RecipientIdentity;
     /** How inbound triage routed the message the session opened on (PANT-2985); absent on a call. */
     inbound?: InboundRoute;
+    /**
+     * Who vouched for the contact when the channel did not: `terminal` when the operator vouched for a typed
+     * caller with `cardea talk --vouched` (PANT-3005). Absent when the assurance is the channel's own.
+     */
+    vouchedBy?: 'terminal';
   }): Promise<LiveConversation>;
 }
 

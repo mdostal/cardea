@@ -61,6 +61,8 @@ export interface CallSummary {
   /** The meeting it was held in, and why the receptionist left it; null for any other call. */
   meeting_id: string | null;
   leave_reason: string | null;
+  /** Who vouched for the caller: the channel, or the operator at the terminal (PANT-3005). Null: a claim. */
+  vouched_by?: 'terminal' | 'channel' | null;
 }
 
 /**

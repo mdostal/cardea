@@ -256,6 +256,8 @@ export function withEvents(host: ConversationHost, bus: ConversationEventBus, me
           rulesHash: known.rulesHash,
           ...(known.recording === undefined ? {} : { recording: known.recording }),
           controls: [...(known.controls ?? [])],
+          // Told apart from a carrier-vouched call (PANT-3005): the operator vouched at the terminal.
+          ...(init.vouchedBy === 'terminal' ? { vouchedBy: 'terminal' as const } : {}),
         },
         untrusted: callerLabel === undefined ? undefined : { caller: untrustedText(callerLabel, 'party') },
       });
