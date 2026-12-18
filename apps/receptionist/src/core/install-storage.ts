@@ -48,7 +48,12 @@ export function installStorageDir(home: HomePath, adapterId: string): string {
 }
 
 /** The `_install` secrets of one storage adapter. */
-export function installStorageSecrets(home: HomePath, env: Env, adapter: AdapterDescriptor<'storage'>, backend?: SecretBackend) {
+export function installStorageSecrets(
+  home: HomePath,
+  env: Env,
+  adapter: AdapterDescriptor<'storage'>,
+  backend?: SecretBackend,
+) {
   return createScopedSecrets({
     scopeId: INSTALL_SCOPE,
     adapterId: adapter.id,
@@ -77,7 +82,8 @@ export async function openInstallStorage(
   }
   let settings: Record<string, string> = {};
   if (descriptor.id === storageFolder.id) {
-    if (choice.folder === undefined) throw new Error('storage_folder is not set; run cardea settings install set storage_folder <path>.');
+    if (choice.folder === undefined)
+      throw new Error('storage_folder is not set; run cardea settings install set storage_folder <path>.');
     settings = { path: choice.folder };
   } else if (descriptor.id === storageRestic.id) {
     if (choice.repository === undefined) {

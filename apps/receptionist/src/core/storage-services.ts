@@ -9,8 +9,8 @@ import {
   findResticBinary,
   RESTIC_SECRETS,
   type ResticRunner,
-  spawnResticRunner,
   STORAGE_RESTIC_ID,
+  spawnResticRunner,
   storageRestic,
 } from '../adapters/storage/restic.js';
 import type { HomePath } from '../home/resolve.js';

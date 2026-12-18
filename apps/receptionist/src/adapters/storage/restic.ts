@@ -38,7 +38,9 @@ export type ResticRepositoryKind = 's3' | 'sftp' | 'local';
  * The kind of a restic repository location, or a reason it is refused. A location never carries a
  * password or key: those are secrets, typed at the terminal.
  */
-export function checkResticRepository(value: string): { ok: true; kind: ResticRepositoryKind } | { ok: false; reason: string } {
+export function checkResticRepository(
+  value: string,
+): { ok: true; kind: ResticRepositoryKind } | { ok: false; reason: string } {
   if (value.length === 0 || value.length > 1024 || /[\0\r\n]/.test(value)) {
     return { ok: false, reason: 'repository must be one line of at most 1024 characters.' };
   }
@@ -55,7 +57,8 @@ export function checkResticRepository(value: string): { ok: true; kind: ResticRe
       if (url.username !== '' || url.password !== '') {
         return { ok: false, reason: 'repository must not carry credentials; enter the keys as secrets.' };
       }
-      if (url.search !== '' || url.hash !== '') return { ok: false, reason: 'repository must have no query or fragment.' };
+      if (url.search !== '' || url.hash !== '')
+        return { ok: false, reason: 'repository must have no query or fragment.' };
       if (url.pathname.length <= 1) return { ok: false, reason: 'repository s3:<url> must name a bucket.' };
       host = url.host;
     } else {
@@ -64,7 +67,8 @@ export function checkResticRepository(value: string): { ok: true; kind: ResticRe
         return { ok: false, reason: 'repository must look like s3:https://<endpoint>/<bucket>[/<path>].' };
       }
     }
-    if (host === '' || host.includes('@')) return { ok: false, reason: 'repository must name an endpoint without credentials.' };
+    if (host === '' || host.includes('@'))
+      return { ok: false, reason: 'repository must name an endpoint without credentials.' };
     return { ok: true, kind: 's3' };
   }
   if (value.startsWith('sftp:')) {

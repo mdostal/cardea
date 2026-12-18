@@ -47,8 +47,8 @@ import { removeRunFile, writeRunFile } from '../home/run-file.js';
 import { createTokenReader, createTokenResolver, secretsPath } from '../home/token.js';
 import { type Listeners, startListeners } from '../http/listeners.js';
 import { createPublicServer } from '../http/public.js';
-import type { InstallAuditKind } from '../log/audit.js';
 import { startNightlyStorageCopy } from '../lifecycle/storage-copy.js';
+import type { InstallAuditKind } from '../log/audit.js';
 import { createLogger, type Logger } from '../log/logger.js';
 import { storedHostedWiring } from '../meetings/hosted.js';
 import { buildJoinerKinds, type JoinerKinds } from '../meetings/joiners.js';
@@ -106,8 +106,6 @@ import type { ConnectedChannelView } from './connected-channels.js';
 import { type ConnectedSide, channelAwareResolve, createConnectedSide } from './connected-side.js';
 import { createContactLinksServices } from './contact-links.js';
 import { openContactsSink } from './contacts-sink.js';
-import { openInstallStorage } from './install-storage.js';
-import { createStorageServices } from './storage-services.js';
 import { hasSomethingToExpire, openDataHandling, type RetentionSchedule, startRetention } from './data-handling.js';
 import { type AdapterFinding, runDoctor } from './doctor.js';
 import {
@@ -118,6 +116,7 @@ import {
   notInitialised,
   publicKnowledgeFindings,
 } from './init.js';
+import { openInstallStorage } from './install-storage.js';
 import { openKnowledge } from './knowledge.js';
 import { linkedinService } from './linkedin.js';
 import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } from './listen-config.js';
@@ -133,6 +132,7 @@ import type { StoredSettingsAccess } from './receptionist-runtime.js';
 import { channelFindings } from './service-view.js';
 import { runStartHooks, type StartHook, type StartHookContext, startHooks } from './start-hooks.js';
 import { receptionistStatus } from './status.js';
+import { createStorageServices } from './storage-services.js';
 import { createStoredTalk } from './stored-talk.js';
 import { createStoredTry } from './stored-try.js';
 import { openStoredVoice, storedVoiceHook, type VoiceOptions } from './stored-voice.js';
