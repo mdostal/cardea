@@ -404,3 +404,10 @@ it('acceptance:callers on built cardea start (PANT-2792)', async () => {
   await other.call(0, question, unknown);
   console.log('PASS same number in a second install knows nothing');
 }, 360_000);
+
+it('explains the memory limit of talk --caller (PANT-2793)', async () => {
+  const help = await runCli(['talk', '--help'], {});
+  expect(help.code).toBe(0);
+  expect(help.out.replace(/\s+/g, ' ')).toMatch(/--caller <label> .*Claimed callers are not remembered/);
+  expect(help.out).not.toContain('memory follows');
+});

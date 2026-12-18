@@ -32,7 +32,7 @@ export function registerCommands(program: Command): void {
     .command('talk')
     .description('Talk to a receptionist in the terminal, as a caller would; Ctrl-D or Ctrl-C hangs up.')
     .argument('[slug]', 'the receptionist to talk to')
-    .option('--caller <label>', 'who you are playing; memory follows this label (default: console)')
+    .option('--caller <label>', 'caller label (default console). Claimed callers are not remembered.')
     .option('--script <file>', 'replay a *.convo.yaml conversation fixture instead of typing')
     .option(
       '--config <file>',
