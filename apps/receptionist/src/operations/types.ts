@@ -10,6 +10,7 @@ import type { CallRecordsAccess } from '../calls/records.js';
 import type { TalkSessions } from '../channels/local/types.js';
 import type { AccountMemoryAccess } from '../core/account-memory.js';
 import type { CallerCardsAccess } from '../core/caller-cards.js';
+import type { ContactsSinkAccess } from '../core/contacts-sink.js';
 import type { MeetingContactServices } from '../core/meeting-contacts.js';
 import type { MeetingChatServices } from '../core/meetings-chat.js';
 import type { MemoryMoveAccess } from '../core/memory-move.js';
@@ -498,6 +499,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    * closes it. Absent in a stub, where those operations fail naming why.
    */
   dataHandling?(home: HomePath, slug: Slug): Promise<DataHandlingAccess>;
+  /** The contact book of one receptionist (`contacts.sink.*`, D81). The caller closes it. Absent in a stub. */
+  contactsSink?(home: HomePath, slug: Slug): Promise<ContactsSinkAccess>;
   /** Operator-side per-caller account memory (`memory.account.*`). Absent in a stub. */
   accountMemory?(home: HomePath, slug: Slug): Promise<AccountMemoryAccess>;
   /** The cards of callers, for `memory.cards.build`. The caller closes it. Absent in a stub. */

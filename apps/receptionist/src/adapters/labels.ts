@@ -116,6 +116,11 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Instantly and HeyReach',
     about: 'Checks both before a reply is drafted.',
   },
+  'contacts_sink.none': {
+    label: 'Keep contacts in Cardea only',
+    about:
+      'Offers the people it meets to no contact book. Each contact’s level, the basic lists and handovers stay here.',
+  },
   'calendar.ics-feed': {
     label: 'Private calendar link',
     about: 'A private link to your calendar that most calendar apps can give you. Read only; no sign-up.',

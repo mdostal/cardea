@@ -483,7 +483,7 @@ The migrations behind this are `src/store/migrations/receptionist/0003_settings.
 
 ### Adapters
 
-Every outside capability sits behind an adapter. There are eleven capability ids: the engine declares `secrets`, `memory`, `llm`, `stt` and `tts`, and the application reserves `channel`, `numbers`, `voice_runtime`, `calendar`, `email` and `translation` (`apps/receptionist/src/capabilities.ts`). The adapters of a build are one static list, `ADAPTERS` in `apps/receptionist/src/adapters/index.ts`; `apps/receptionist/src/core/main.ts` builds the registry and the resolver from it and is the only module that does.
+Every outside capability sits behind an adapter. The engine declares `secrets`, `memory`, `llm`, `stt` and `tts`. The application declares the remaining capabilities in `apps/receptionist/src/capabilities.ts`, including [contacts_sink](docs/adapters.md#contacts-sink-contacts_sink). Skip Contact book in the wizard to keep contacts in Cardea only. The adapters of a build are one static list, `ADAPTERS` in `apps/receptionist/src/adapters/index.ts`; `apps/receptionist/src/core/main.ts` builds the registry and the resolver from it and is the only module that does.
 
 [`docs/adapters.md`](docs/adapters.md) is the contract for adapter authors: the capabilities, the descriptor, the scope and its secrets, the key grammar, the lifetime rule, the conformance harness and the limits. Adapters are trusted in-process code, and there are no adapters outside this repository.
 
