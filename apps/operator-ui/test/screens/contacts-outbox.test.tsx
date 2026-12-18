@@ -64,7 +64,7 @@ describe('the Contacts outbox screen', () => {
       'contacts.outbox.list': () => listed([row()]),
       'contacts.outbox.send': () => ({
         kind: 'pending_approval',
-        approval: { id: 'ap_example', expires_at: '2026-12-18T11:00:00.000Z' },
+        approval: { id: 'ap_example', summary: 'Send contact proposal.', expires_at: '2026-12-18T11:00:00.000Z' },
         untrusted: {},
       }),
     });

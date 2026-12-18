@@ -88,6 +88,7 @@ export async function sinkHome() {
     book,
     asked,
     mcp,
+    approvals,
     person,
     api: (operation: string, payload: Record<string, unknown>) =>
       app.inject({ method: 'POST', url: `/api/v1/operations/${operation}`, headers: bearer(TOKEN), payload }),
