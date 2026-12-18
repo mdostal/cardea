@@ -29,6 +29,7 @@ import { CALENDAR_ICS_FEED_ID, ICS_FEED_SECRET_NAME, parseFeedUrl } from '../ada
 import { MEMORY_BUILTIN_ID } from '../adapters/memory/builtin/index.js';
 import { checkCircleback, circleback } from '../adapters/notes-source/circleback.js';
 import { createLocalSecretBackend, SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
+import type { BookingAdapter } from '../contracts/booking.js';
 import { CalendarReadError } from '../contracts/calendar.js';
 import { writeAudit } from '../log/audit.js';
 import type { Logger } from '../log/logger.js';
@@ -39,7 +40,7 @@ import type {
   AdapterListEntry,
   AdapterServices,
 } from '../operations/types.js';
-import { meetingsOf } from '../settings/schema.js';
+import { bookingOf, meetingsOf } from '../settings/schema.js';
 import { receptionistSettings } from '../settings/service.js';
 import { ReceptionistStores } from '../store/receptionist-store.js';
 import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
@@ -275,7 +276,7 @@ async function chosen(choose: ChooseAdapter, scopeId: string, capability: string
   }
 }
 
-/** The adapter findings of every receptionist in a home: each capability's configured adapter. Model warm-up is opt-in and local only. */
+/** Check configured adapters, including Circleback and active booking providers. Local model warm-up is opt-in. */
 export async function homeAdapterFindings(
   core: AdapterCoreOptions,
   home: HomePath,
@@ -332,6 +333,41 @@ export async function homeAdapterFindings(
           if (adapter === circleback) {
             const key = await runtime.access.secretsFor(row.slug, adapter).get('API_KEY');
             if (key) findings.push({ receptionist: row.slug, adapter: adapter.id, ...(await checkCircleback(key)) });
+          }
+          if (adapter.id === 'booking.calcom' || adapter.id === 'booking.calendly') {
+            const stored = await receptionistSettings(home, row.slug);
+            if (stored.ok) {
+              const cfg = bookingOf(stored.settings.document);
+              const fail = (message: string) =>
+                findings.push({
+                  receptionist: row.slug,
+                  adapter: adapter.id,
+                  level: 'fail',
+                  message,
+                  fix: 'Check the booking account and run cardea settings wizard ' + row.slug + ' booking.',
+                });
+              if (cfg.mode !== 'off') {
+                if (!cfg.event_type) fail('No booking event type is selected. Calls cannot offer times.');
+                else
+                  try {
+                    const resolved = await runtime.resolver.get(row.slug, capability);
+                    if (!resolved.ok) throw new Error('booking unavailable');
+                    const provider = resolved.instance as BookingAdapter;
+                    const now = Date.now();
+                    await provider.slots(
+                      {
+                        eventTypeId: cfg.event_type,
+                        from: new Date(now + 60000).toISOString(),
+                        to: new Date(now + 86400000).toISOString(),
+                        timeZone: cfg.time_zone,
+                      },
+                      AbortSignal.timeout(10000),
+                    );
+                  } catch {
+                    fail('Booking provider could not list free times. Calls cannot offer appointments.');
+                  }
+              }
+            }
           }
           if (capability === 'calendar') {
             // Offline calendar checks (J3.26, J3.131): address well-formed and invite_address set when select is attendee.

@@ -345,6 +345,7 @@ export interface SettingsServices {
       adapter: string | null;
       settings?: Record<string, unknown>;
       /** Which events are invitations, stored in the same change. Another answer than now needs a person. */
+      booking?: { mode: 'hold'; event_type: string; time_zone: string } | undefined;
       invitations?: { select: 'attendee' | 'every_event'; invite_address?: string };
     },
     by: ChangeBy,
