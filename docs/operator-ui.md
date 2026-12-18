@@ -451,4 +451,6 @@ takes over, speaks on, releases, puts through and ends a call, checking what the
 opens the other screens on the real service. `CARDEA_UI_E2E_SHOTS=<folder>` saves a picture of each
 state, at phone and desktop size, light and dark; keep that folder outside the repository.
 
-Both are run by hand. Neither is part of `npm test` or `scripts/verify`.
+Both run in `scripts/verify` separately from `npm test`. The [browser gate](browser-gate.md)
+also walks setup, audits contrast and checks PWA installability. A missing browser skips both
+steps and fails verification.

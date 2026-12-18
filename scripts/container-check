@@ -40,6 +40,7 @@ fail() {
 
 skip() {
   say "skipped: no container engine ($*); the container check did not run"
+  if [[ -n "${CARDEA_VERIFY_STEP:-}" ]]; then exit 77; fi
   exit 0
 }
 
