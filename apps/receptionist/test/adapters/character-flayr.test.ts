@@ -35,9 +35,11 @@ it('places all eight approved conversation faces without manual mapping', async 
     canonical: 'expression',
     state,
     approved: true,
-    url: 'https://images.example/' + state,
+    url: `https://images.example/${state}`,
   });
   assets.push({ ...face('idle'), approved: false }, ...names.map(face), face('idle'), face('custom'));
   const { read } = await install();
-  expect(read()?.manifest.states).toEqual(Object.fromEntries(names.map((name, i) => [name, `expression-${i + 2}.png`])));
+  expect(read()?.manifest.states).toEqual(
+    Object.fromEntries(names.map((name, i) => [name, `expression-${i + 2}.png`])),
+  );
 });

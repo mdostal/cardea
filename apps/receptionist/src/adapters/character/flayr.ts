@@ -6,9 +6,9 @@ import { stringify } from 'yaml';
 import { z } from 'zod';
 import {
   CHARACTER_MODEL_MAX_COUNT,
+  CHARACTER_STATES,
   CHARACTER_WIKI_MAX_BYTES,
   CHARACTER_WIKI_MAX_PAGES,
-  CHARACTER_STATES,
   type CharacterLayers,
   type CharacterModelEntry,
   type CharacterWikiPage,
