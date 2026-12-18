@@ -14,6 +14,7 @@ description: |
   IN SCOPE.
   - The wizard step asks for a Flayr API key (to the secret store), lists the characters it can read (`GET /api/v2/characters`) and the operator picks one by name.
   - The import reads `GET /api/v2/characters/{id}`, `/bible` and `/assets`, and nothing that spends credits. Bible to format: `identity.name` to name; `personality` (traits, toneWords, boundaries, sampleLines, humor) to persona, capped; `voice` (gatewayModelId, gatewayVoice, instructions) to voice; `look.palette` to palette; the approved hero to `idle`; the approved expression images are imported unassigned, for the operator to place on states (s9-character-states).
+  - PANT-2891. Split qualified gateway voice IDs and validate against the named Google or OpenAI speech catalog. Skip the entire override and warn on unsupported pairs so a leftover voice cannot select a default provider. Preserve legacy bare models. Verify a synthetic dragon bible through scripted setup and a Puck speech turn with fake transport.
   - Images are downloaded from the asset URLs Flayr returns, with the same byte, size and pixel checks as a folder; a URL that is not https is refused.
   - `character refresh <slug>` imports again and shows what changed before it is applied (pending approval over API and MCP).
   - A fake Flayr server in the tests, built from the OpenAPI shapes with placeholder data; no test reaches the network.

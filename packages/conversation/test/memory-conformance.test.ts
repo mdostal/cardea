@@ -433,8 +433,12 @@ describe('R0.8 memory conformance', () => {
       'transport.ts',
       'voice-runtime.ts',
       ...listSourceFiles(join(engineSrc, 'loop')).map((file) => join('loop', file.slice(file.lastIndexOf('/') + 1))),
+      ...listSourceFiles(join(engineSrc, 'realtime')).map((file) =>
+        join('realtime', file.slice(file.lastIndexOf('/') + 1)),
+      ),
     ];
     expect(modelFacing).toContain(join('loop', 'conversation.ts'));
+    expect(modelFacing).toContain(join('realtime', 'governor.ts'));
     const findings: string[] = [];
     for (const name of modelFacing) {
       const visit = (node: ts.Node): void => {

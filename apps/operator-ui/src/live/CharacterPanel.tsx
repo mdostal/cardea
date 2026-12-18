@@ -4,6 +4,31 @@ import { useServices } from '../app/services';
 
 type Gallery = OperationOutput<'character.gallery'>;
 
+/**
+ * The words for each state, as the meeting camera draws them (`apps/receptionist/src/character/cues.ts`,
+ * PANT-2801). A character with one picture shows the same frame in every state, so the state is also
+ * said in words: the operator sees what the people in the meeting see.
+ */
+const STATE_LABELS: Readonly<Record<string, string>> = {
+  listening: 'Listening',
+  thinking: 'Thinking',
+  speaking: 'Speaking',
+  pleased: 'Pleased',
+  sorry: 'Sorry',
+  confused: 'Not sure',
+  goodbye: 'Goodbye',
+};
+
+/** The state badge over the picture; nothing at rest. Caller text never reaches it: it is a fixed word. */
+function StateBadge({ state }: { state: string }) {
+  const label = STATE_LABELS[state];
+  return label ? (
+    <span className="character-state" role="status">
+      {label}
+    </span>
+  ) : null;
+}
+
 export function CharacterPanel({ slug, state }: { slug: string; state: string }) {
   const { client } = useServices();
   const [gallery, setGallery] = useState<Gallery>();
@@ -61,12 +86,13 @@ export function CharacterPanel({ slug, state }: { slug: string; state: string })
       const eyeSrc = eyeId ? images.get(eyeId) : undefined;
       const mouthSrc = mouthId ? images.get(mouthId) : undefined;
       return (
-        <div className="character-panel" style={{ backgroundColor: colour }}>
+        <div className="character-panel" data-state={state} style={{ backgroundColor: colour }}>
           {backdrop && <img className="backdrop" src={backdrop} alt="" />}
           <img className="layer-body" src={bodySrc} alt={`Character ${frame?.state ?? state}`} />
           {browSrc && <img className="layer-part" src={browSrc} alt="" />}
           {eyeSrc && <img className="layer-part" src={eyeSrc} alt="" />}
           {mouthSrc && <img className="layer-part" src={mouthSrc} alt="" />}
+          <StateBadge state={state} />
         </div>
       );
     }
@@ -75,9 +101,10 @@ export function CharacterPanel({ slug, state }: { slug: string; state: string })
   const src = frame && images.get(frame.image);
   if (!src || !frame) return null;
   return (
-    <div className="character-panel" style={{ backgroundColor: colour }}>
+    <div className="character-panel" data-state={state} style={{ backgroundColor: colour }}>
       {backdrop && <img className="backdrop" src={backdrop} alt="" />}
       <img key={frame.image} src={src} alt={`Character ${frame.state}`} />
+      <StateBadge state={state} />
     </div>
   );
 }

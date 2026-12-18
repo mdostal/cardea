@@ -4,6 +4,7 @@
 // end of setup, which asks a person through cli/prompt.ts, and the function that starts the service.
 import type { AdapterDescriptor, Registry } from '@cardea/conversation';
 import { serveMemoryStdio } from '../adapters/memory/mcp/bundled-server.js';
+import { mnemosyneSpacesHere } from '../adapters/memory/mnemosyne/index.js';
 import { printingOutcomeSink } from '../channels/console/render.js';
 import { isInitialised } from '../core/init.js';
 import type { ListenConfig } from '../core/listen-config.js';
@@ -16,6 +17,7 @@ import {
 } from '../core/receptionist-runtime.js';
 import { withRunningService } from '../core/service-view.js';
 import type { StartHook } from '../core/start-hooks.js';
+import { openStoredVoice, type VoiceOptions } from '../core/stored-voice.js';
 import type { HomePath } from '../home/resolve.js';
 import { createLogger, type Logger } from '../log/logger.js';
 import type { JoinerKinds } from '../meetings/joiners.js';
@@ -52,6 +54,7 @@ export interface CliSeams {
   joinerKinds?: JoinerKinds;
   /** The start hooks to run, in place of this build's. */
   hooks?: readonly StartHook[];
+  voice?: VoiceOptions;
   /** Where to listen, in place of what the environment says. */
   listen?: ListenConfig;
   logger?: Logger;
@@ -90,6 +93,7 @@ export function cliWiring(env: NodeJS.ProcessEnv = process.env, seams: CliSeams 
         prompter: createPrompter(),
         answers,
         ...(scope ? { scope } : {}),
+        mnemosyneSpaces: () => mnemosyneSpacesHere(env),
       }),
   };
 }
@@ -114,6 +118,7 @@ export function cliStartService(
       env,
       logger,
       mechanism: mechanismFor(env, seams, logger),
+      ...(seams.voice ? { voice: seams.voice } : {}),
       ...(seams.hooks ? { hooks: seams.hooks } : {}),
       ...(seams.listen ? { config: seams.listen } : {}),
       ...(seams.meetingsClock ? { meetingsClock: seams.meetingsClock } : {}),
@@ -186,6 +191,30 @@ export function cliOpenTalk(env: NodeJS.ProcessEnv, seams: CliSeams = {}): NonNu
       };
     } catch (error) {
       await runtime.close().catch(() => undefined);
+      throw error;
+    }
+  };
+}
+
+export function cliOpenVoice(env: NodeJS.ProcessEnv, seams: CliSeams = {}): NonNullable<CliRuntime['openVoice']> {
+  return async (home, slug, signal) => {
+    if (!isInitialised(home)) throw new Error('Run cardea setup to configure browser voice.');
+    const mechanism = mechanismFor(env, seams);
+    const runtime = mechanism.open(home);
+    try {
+      const desk = await openStoredVoice(
+        { home, slug, runtime, registry: mechanism.registry, settings: storedSettings },
+        signal,
+      );
+      if (!desk) throw new Error(`Set up browser voice for ${slug} in the setup wizard.`);
+      return {
+        ...desk,
+        ...(seams.voice?.basePort ? { port: seams.voice.basePort } : {}),
+        ...(seams.voice?.workerScript ? { workerScript: seams.voice.workerScript } : {}),
+        close: () => desk.close().finally(() => runtime.close()),
+      };
+    } catch (error) {
+      await runtime.close();
       throw error;
     }
   };

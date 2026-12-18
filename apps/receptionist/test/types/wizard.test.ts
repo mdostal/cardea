@@ -36,12 +36,17 @@ describe('M5.68 receptionist types wizard', () => {
     const memoryField = memoryStep?.fields[0];
     expect(memoryField?.choices).toEqual(['memory.other', 'memory.builtin']);
 
-    // Accounts step collects keys and min_assurance with plain-language carrier_attested explanation.
+    // Accounts step collects keys and min_assurance with a plain-language explanation of each
+    // assurance; since PANT-2740 they read by label, the ids staying the answers.
     const accountsStep = centre.steps.find((s) => s.id === ACCOUNTS_STEP_ID);
     expect(accountsStep).toBeDefined();
-    expect(accountsStep?.help).toMatch(/carrier_attested/);
+    expect(accountsStep?.help).not.toMatch(/carrier_attested/);
     expect(accountsStep?.help).toMatch(/calling number/i);
     expect(accountsStep?.help).toMatch(/verified/);
+    expect(accountsStep?.fields[0]?.options?.map((option) => [option.value, option.label])).toEqual([
+      ['carrier_attested', 'The phone company vouches for the number'],
+      ['verified', 'The caller is verified'],
+    ]);
     expect(accountsStep?.fields.map((f) => f.name)).toEqual([ACCOUNTS_MIN_ASSURANCE_KEY, ACCOUNTS_KEYS_KEY]);
   });
 });

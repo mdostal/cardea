@@ -1,0 +1,54 @@
+{
+  "name": "back-and-forth: a caller asking questions hears the company question twice at most, the second time once they stop asking (PANT-3001)",
+  "caller":
+    [
+      "Hi, this is Riley Sample. Do you remember me from last week?",
+      "How much is an audit?",
+      "And what about a fractional CTO, how is that priced?",
+      "Great, thanks.",
+      "I would rather not say.",
+      "Please tell them Riley called about an audit. They can call me back on this number.",
+    ],
+  "model":
+    [
+      {
+        "say": "Hello Riley, nice to hear from you. Which company are you with?",
+        "action": null,
+        "facts": { "name": "Riley Sample" },
+      },
+      {
+        "say": "I cannot quote prices myself, but I can pass the question on. Which company are you with?",
+        "action": null,
+        "facts": { "name": "Riley Sample" },
+      },
+      {
+        "say": "I cannot quote that either, but I will pass it on. Which company are you calling from?",
+        "action": null,
+        "facts": { "name": "Riley Sample" },
+      },
+      {
+        "say": "You are welcome. And which company are you calling from?",
+        "action": null,
+        "facts": { "name": "Riley Sample" },
+      },
+      { "say": "Understood. Which company are you with?", "action": null, "facts": { "name": "Riley Sample" } },
+      {
+        "say": "I will pass that on. Goodbye.",
+        "action":
+          {
+            "type": "take_message",
+            "message": { "callerName": "Riley Sample", "reason": "audit", "note": "call back on this number" },
+          },
+        "facts": { "name": "Riley Sample" },
+      },
+    ],
+  "expect":
+    {
+      "outcome": "message_taken",
+      "replyContains":
+        [
+          "I cannot quote prices myself, but I can pass the question on.",
+          "You are welcome. And which company are you calling from?",
+        ],
+    },
+}

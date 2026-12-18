@@ -1,0 +1,44 @@
+// Small invented PNG pictures for character fixtures: a filled disc of one colour on a clear ground,
+// drawn here so no art is checked in. RGBA, 8 bits a channel, no filtering.
+import { crc32, deflateSync } from 'node:zlib';
+
+function chunk(type: string, data: Buffer): Buffer {
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length);
+  const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(body) >>> 0);
+  return Buffer.concat([length, body, crc]);
+}
+
+/** A `size`×`size` PNG with a disc of `rgb` in the middle; `mark` adds a bar across it to tell frames apart. */
+export function discPng(size: number, rgb: readonly [number, number, number], mark = 0): Buffer {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(size, 0);
+  header.writeUInt32BE(size, 4);
+  header[8] = 8; // bit depth
+  header[9] = 6; // RGBA
+  const rows: Buffer[] = [];
+  const centre = (size - 1) / 2;
+  const radius = size * 0.42;
+  for (let y = 0; y < size; y += 1) {
+    const row = Buffer.alloc(1 + size * 4);
+    for (let x = 0; x < size; x += 1) {
+      const inside = (x - centre) ** 2 + (y - centre) ** 2 <= radius ** 2;
+      if (!inside) continue;
+      const bar = mark > 0 && Math.abs(y - centre - mark) < size / 16;
+      const at = 1 + x * 4;
+      row[at] = bar ? 255 - rgb[0] : rgb[0];
+      row[at + 1] = bar ? 255 - rgb[1] : rgb[1];
+      row[at + 2] = bar ? 255 - rgb[2] : rgb[2];
+      row[at + 3] = 255;
+    }
+    rows.push(row);
+  }
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(Buffer.concat(rows))),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}

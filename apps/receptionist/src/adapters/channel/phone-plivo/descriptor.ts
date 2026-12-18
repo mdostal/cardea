@@ -40,13 +40,18 @@ export function plivoDescriptor(wire?: (scope: Scope) => Promise<PlivoWiring>): 
     ],
     secrets: [
       { name: 'AUTH_TOKEN', purpose: 'Verify Plivo call signatures.', required: true, receptionistOnly: true },
-      { name: 'DEEPGRAM_API_KEY', purpose: 'Transcribe and speak live calls.', required: true, receptionistOnly: true },
+      {
+        name: 'DEEPGRAM_API_KEY',
+        purpose: 'Transcribe live calls, and speak them when no text-to-speech adapter is set.',
+        required: true,
+        receptionistOnly: true,
+      },
     ],
     wizardSteps: [
       {
         id: 'calls',
         title: 'Plivo calls',
-        help: 'Create a key at https://console.deepgram.com/ for English speech. Caller audio and replies go to Deepgram. Cardea keeps only transcripts on this path. Leave routing blank for a dedicated line. On a shared line use comma-separated number=slug and digit=slug pairs. Known callers take priority, then the menu, then this receptionist. On other receptionists choose skip for the number and enter the line owner below.',
+        help: 'Create a key at https://console.deepgram.com/ for English speech. Caller audio goes to Deepgram for transcription. Replies are spoken by this receptionist’s text-to-speech voice when one is set (Google or OpenAI, with its character’s voice), otherwise by Deepgram. Cardea keeps only transcripts on this path. Leave routing blank for a dedicated line. On a shared line use comma-separated number=slug and digit=slug pairs. Known callers take priority, then the menu, then this receptionist. On other receptionists choose skip for the number and enter the line owner below.',
         fields: [
           {
             name: 'same_account_as_number',
@@ -75,7 +80,13 @@ export function plivoDescriptor(wire?: (scope: Scope) => Promise<PlivoWiring>): 
       for (const name of ['AUTH_TOKEN', 'DEEPGRAM_API_KEY'])
         if (!(await ctx.hasSecret(name)))
           return [{ level: 'fail', message: `Missing ${name}`, fix: 'Run Plivo setup.' }];
-      return [{ level: 'ok', message: 'Plivo call credentials are set (offline check).' }];
+      return [
+        {
+          level: 'ok',
+          message:
+            'Plivo call credentials are set (offline check). Deepgram transcribes; replies use the text-to-speech adapter when one is set, otherwise Deepgram.',
+        },
+      ];
     },
     async create(scope, settings) {
       const parsed = settingsSchema.parse(settings ?? {});

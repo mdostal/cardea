@@ -7,6 +7,7 @@ import { CHARACTER_CAPABILITY } from '../../contracts/character.js';
 import { blurbField, brandField, slugField } from '../../operations/ops/fields.js';
 import { DEFAULT_TYPE as SETTINGS_DEFAULT_TYPE, TYPE_PRESETS as SETTINGS_PRESETS } from '../../settings/presets.js';
 import { TYPE_IDS } from '../../settings/schema.js';
+import { optionWords } from '../options.js';
 import type { AnswerValue, CapabilityAsk, CoreWizardStep, PlanField, PlanStep, StackRow, TypePreset } from '../plan.js';
 import { suggestShortName } from '../short-name.js';
 import { STORAGE_ADAPTER_KEY } from './storage.js';
@@ -42,6 +43,7 @@ export const TYPE_KEY = 'type';
 
 export const CALENDAR_CAPABILITY = 'calendar';
 export const CHANNEL_CAPABILITY = 'channel';
+export const LLM_CAPABILITY = 'llm';
 export const MEMORY_CAPABILITY = 'memory';
 export const NUMBERS_CAPABILITY = 'numbers';
 export const VOICE_RUNTIME_CAPABILITY = 'voice_runtime';
@@ -63,7 +65,7 @@ export const SETUP_CHOICES = [
   {
     id: 'where',
     title: 'Where it runs',
-    capability: 'llm',
+    capability: LLM_CAPABILITY,
     help: 'Choose a hosted or local model and memory. Skip to use built-in memory without a model.',
   },
   {
@@ -108,7 +110,7 @@ export function setupGroup(capability: string): SetupChoice {
     case VOICE_RUNTIME_CAPABILITY:
       return 'phone';
     case MEMORY_CAPABILITY:
-    case 'llm':
+    case LLM_CAPABILITY:
     case 'stt':
     case 'tts':
       return 'where';
@@ -125,7 +127,7 @@ export function setupGroup(capability: string): SetupChoice {
  */
 export const SECTION_PIECES: Readonly<Record<string, SetupChoice>> = Object.freeze({
   [VOICE_RUNTIME_CAPABILITY]: 'phone',
-  llm: 'where',
+  [LLM_CAPABILITY]: 'where',
   [MEMORY_CAPABILITY]: 'where',
 });
 
@@ -235,23 +237,12 @@ export function identityStep(answers: Answers, taken: readonly string[] = []): C
   };
 }
 
-/**
- * Each type in plain words, with when to choose it. Nineteen of thirty simulated personas hesitated
- * between the types when they were listed by level (PANT-2702, f02); a type missing here shows its title.
- */
-const TYPE_HELP: Readonly<Record<string, string>> = Object.freeze({
-  'incoming-calls': 'answers calls and takes a message. Choose it to start simply.',
-  full: 'talks with each caller, then puts the ones who fit through to you or books a time. Choose it to screen your calls.',
-  'internal-call-centre': 'answers for a team; setup then asks which memory to use.',
-});
-
+// Each type reads by its label and what it does, from adapters/labels.ts. Nineteen of thirty simulated
+// personas hesitated between the types when they were listed by level (PANT-2702, f02).
 export const TYPE_STEP: CoreWizardStep = {
   id: TYPE_STEP_ID,
   title: 'What kind of receptionist',
-  help: [
-    ...TYPE_PRESETS.map((preset) => `${preset.id}: ${TYPE_HELP[preset.id] ?? preset.title}`),
-    'Whichever you choose, it does not reply to anyone on its own until you switch that on yourself after setup, so you can try it first.',
-  ].join('\n'),
+  help: 'Whichever you choose, it does not reply to anyone on its own until you switch that on yourself after setup, so you can try it first.',
   fields: [
     {
       name: TYPE_KEY,
@@ -290,13 +281,13 @@ export function shownAdapter(adapter: string | null | undefined): string {
 
 /** One piece of the stack as the "How it is built" step and the review list it: group, piece, adapter, why. */
 export function stackRowLine(row: StackRow): string {
-  const value = row.state === 'skipped' ? 'not set' : shownAdapter(row.adapter);
+  const value = row.adapterLabel;
   const why =
     row.state === 'recommended'
       ? ' (recommended)'
       : row.state === 'skipped'
         ? ` (${row.from} skipped)`
-        : ` (chosen${row.from === undefined ? '' : ` in ${row.from}`}; recommended: ${shownAdapter(row.recommended)})`;
+        : ` (chosen${row.from === undefined ? '' : ` in ${row.from}`}; recommended: ${row.recommendedLabel})`;
   return `${row.group} · ${row.label}: ${value}${why}`;
 }
 
@@ -340,19 +331,13 @@ function plainLabel(label: string): string {
 }
 
 /** The review's stack: how it was set, one line per piece by name, and how to change one piece later. */
-function stackReview(steps: readonly PlanStep[], answers: Answers, named: (value: string) => string): string[] {
+function stackReview(steps: readonly PlanStep[], answers: Answers): string[] {
   const rows = steps.find((step) => step.stack !== undefined)?.stack;
   if (rows === undefined) return [];
   const how = answers['stack.recommended'] === false ? 'chosen piece by piece' : 'the recommended set';
   return [
     `How it is built: ${how}`,
-    ...rows.map((row) =>
-      stackRowLine({
-        ...row,
-        adapter: row.adapter === null ? null : named(row.adapter),
-        recommended: row.recommended === null ? null : named(row.recommended),
-      }),
-    ),
+    ...rows.map(stackRowLine),
     `To change one piece later, in the terminal: cardea settings wizard ${String(answers[SLUG_KEY])} <piece>`,
     'To change where data is kept, in the terminal: cardea settings install set storage_adapter <adapter>',
   ];
@@ -412,7 +397,8 @@ export function reviewLines(
   const shown = (field: PlanField, value: AnswerValue | undefined): string => {
     if (value === undefined || value === '') return 'none given';
     if (typeof value === 'boolean') return (value ? field.labels?.yes : field.labels?.no) ?? (value ? 'yes' : 'no');
-    return field.kind === 'choice' ? named(String(value)) : String(value);
+    if (field.kind !== 'choice') return String(value);
+    return optionWords(field.name, String(value))?.label ?? named(String(value));
   };
   const stackIndex = SETUP_CHOICES.length;
   const lines: string[] = [];
@@ -423,7 +409,7 @@ export function reviewLines(
   };
   for (const step of steps) {
     if (step.stack !== undefined) {
-      lines.push(...stackReview(steps, answers, named));
+      lines.push(...stackReview(steps, answers));
       heading = 'How it is built';
       continue;
     }

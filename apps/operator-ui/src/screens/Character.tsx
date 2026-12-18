@@ -3,6 +3,7 @@ import type { OperationOutput } from '../api/operations';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
+import { CharacterVoices } from './CharacterVoices';
 
 type Gallery = OperationOutput<'character.gallery'>;
 export function Character() {
@@ -21,6 +22,7 @@ export function Character() {
         </Button>
       </header>
       <Editor key={`${slug}:${revision}`} slug={slug} />
+      <CharacterVoices key={slug} slug={slug} />
     </section>
   );
 }

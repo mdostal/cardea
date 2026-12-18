@@ -69,8 +69,8 @@ Where the 25 personas who reached the review expected each of the five choices (
 | f02 | partly | Each type says what it does and when to choose it. Personas now pick the type they need; most still note that the basic type is preselected (see below). | same file |
 | f03 | fixed (PANT-2741) | The name callers hear comes first, then "Short name for commands"; the word "slug" is gone from the browser. The short name is now filled in from the name as it is typed (browser) or preselected once it is typed (terminal), avoids the receptionists that exist, and says in plain words what it is for. See "f03, second pass" below. | `apps/receptionist/test/wizard/short-name.test.ts`, `apps/operator-ui/test/wizard/short-name.test.tsx` |
 | f05 | not fixed | The phone question now comes first and its no reads "not now"; the rerun shows that the preselected no is the problem (see below). | same file |
-| f06 | not fixed | The public address is explained in plain words and names cloudflared as the easy choice; the option names themselves remain (see below). | same file |
-| f09, f11 | not fixed | The model and memory steps now lead with the recommended adapter; personas still read raw ids and adapter jargon in the options (see below). | same file |
+| f06 | fixed (PANT-2740) | The public address is explained in plain words; since PANT-2740 its options read "A free temporary link (recommended)" and "Your own web address" instead of `cloudflared` and `own_url`. See "f06, f09, f11, f27, f35: plain labels" below. | `apps/receptionist/test/wizard/plain-labels.test.ts` |
+| f09, f11 | mostly fixed (PANT-2740) | The model and memory steps lead with the recommended adapter; since PANT-2740 every option reads by a plain label, what it is for and its cost and speed. See below. | same file, `apps/operator-ui/test/wizard/plain-labels.test.tsx` |
 
 The rerun took the 26 personas behind these findings through the fixed install and wizard. A note counts only when it is on the finding's own screens and reports the same problem:
 
@@ -92,7 +92,7 @@ Why the rest did not move, from the rerun's own notes:
 
 - **f02, f05 are defaults, not words.** In the rerun personas read the types correctly and say "I almost left it on incoming-calls"; they chose "Set up now" for the phone and then found "not now" preselected. Changing either default would break the tested promise that Enter through the whole setup gives a terminal-only receptionist that needs no key (B6.6), so it is the operator's call.
 - **f03 moved from the word to the work.** Nobody asked what a slug is any more; they stopped to type their business name again in lowercase with dashes. Suggesting the short name from the name needs the identity step split in two.
-- **f06, f09, f11 are the option names.** The browser shows each option as its raw id (`cloudflared`, `own_url`, `llm.google`, `memory.mcp`), and the adapters' own summaries name MCP, stdio and Mnemosyne. The help around them is now plain; the options are not. That needs display labels for choices, in the plan and the operator UI.
+- **f06, f09, f11 are the option names.** The browser shows each option as its raw id (`cloudflared`, `own_url`, `llm.google`, `memory.mcp`), and the adapters' own summaries name MCP, stdio and Mnemosyne. The help around them is now plain; the options are not. That needs display labels for choices, in the plan and the operator UI. Done in PANT-2740 (below).
 
 ### f03, second pass (PANT-2741)
 
@@ -113,10 +113,10 @@ The 19 personas behind f03 (18 browser, 1 terminal) were rerun twice on `gemini-
 The review page now reads in plain words, in the browser and the terminal alike (both show the lines `reviewLines` returns):
 
 - **Keys first.** Each key still to be given is one line: its label and the service it belongs to, what it is for, that setup finishes without it, what the receptionist does until it is given, and the command that gives it at a terminal (D41). For example: `API key (Google): lets the receptionist think and talk with the model you chose. Setup finishes without it; until it is given, studio cannot hold a conversation. Type it in the terminal: cardea settings wizard studio llm`. A carrier key left for later (PANT-2743) adds the command that finishes the phone. No line reads "not set".
-- **Labels, grouped by choice.** Every other answer is shown by its label under the choice that asked it (Your receptionist, Phone provider, Where it runs, Integrations, Character, How it is built), and an adapter or receptionist type by its name (`Google`, `Built-in memory`, `Screens callers in conversation, then forwards or books`). A skipped choice says how to set it up later.
+- **Labels, grouped by choice.** Every other answer is shown by its label under the choice that asked it (Your receptionist, Phone provider, Where it runs, Integrations, Character, How it is built), and an adapter or receptionist type by its name (`Google Gemini`, `Built-in memory`, `Screen my calls`). A skipped choice says how to set it up later.
 - `apps/receptionist/test/wizard/review-plain.test.ts` takes the browser wizard through every choice with the real adapters and checks that no review line holds a field's key and that every key not set has its line and command.
 
-Raw option values (`plivo`, `search_and_buy`, `cloudflared`, `this-machine`) and labels that carry a key in brackets (`line owner (slug)`) are still shown as they are: they belong to tickets 2 and 11 below.
+The review uses the same plain option labels as the questions (PANT-2740).
 
 | Finding | First run | Rerun after the fix |
 |---|---|---|
@@ -125,6 +125,25 @@ Raw option values (`plivo`, `search_and_buy`, `cloudflared`, `this-machine`) and
 
 The rerun (`--rerun docs/research/persona-sim/first --findings f10,f29`, 16 personas) needs a `gemini-3.5-flash` key, and the machine this change was made on has none; it is to be run where the key is held.
 
+### f06, f09, f11, f27, f35: plain labels (PANT-2740)
+
+Every option of the wizard now reads by a plain label and one line on what it is for, with the cost and speed in words where the stack knows them; the raw id stays the answer. The words live in one table, `apps/receptionist/src/adapters/labels.ts`, next to the stack's notes. The browser keeps the ids behind a closed "Technical names" toggle; the terminal lists the options by number and label, shows the ids on "?" (and as the hint of the option under the cursor), and takes a number, a label or an id. Step help no longer repeats the options as "id: description" lines, and a terminal question no longer prints its key beside its label (`Short name for commands (slug)`, the PANT-2741 leftover). Model and voice names stay as the provider writes them.
+
+The 20 personas behind these findings were rerun on `gemini-3.5-flash` with `--rerun docs/research/persona-sim/first --findings f06,f09,f11,f27,f35`:
+
+| Finding | First run | Rerun after the fix |
+|---|---|---|
+| f06 Unclear technical terms like https, wss, or reverse proxy on public_address screen | 14 of 20 | 0 of 20 |
+| f09 Hesitation selecting LLM adapter based on cost recommendation or performance trade-offs | 12 of 20 | 4 of 20 |
+| f11 Jargon and technical memory server terms on adapters.memory screen | 11 of 20 | 1 of 20 |
+| f27 Hesitation selecting built-in memory adapter option based on recommendations or safety | 8 of 20 | 0 of 20 |
+| f35 Confusing technical terms and brand names on adapters.translation screen | 5 of 20 | 0 of 20 |
+
+- **What is left of f09 is the choice itself, not its words.** Three of the four weigh privacy against speed ("I wanted the local option for privacy, but a slow computer makes callers wait") or ask whether the hosted model is safe for patient data; one noticed the model choice preselects the local model after it had chosen a model on its own computer earlier. None stopped at an id or a term.
+- **f11:** one persona still did not know what Mnemosyne is; it kept built-in memory.
+- Runs that ended, unrelated to these screens: two browser personas at the Google Calendar client screen (ticket 8 below).
+- Cost: 670 calls and 628419 tokens. Raw output: `docs/research/persona-sim/rerun-plain-labels/`.
+
 ## Remaining findings, to be filed
 
 Ranked by the personas behind them in the first run. Related findings are merged into one ticket.
@@ -132,7 +151,7 @@ Ranked by the personas behind them in the first run. Related findings are merged
 | # | Ticket | Findings | Personas |
 |---|---|---|---|
 | 1 | A non-technical operator cannot install from the README: it needs a terminal, Node and git. An installer or the PWA path (D77) is the fix; until then, name who should run it. | f04 | 15 (13 blocked) |
-| 2 | Show options by a plain label, not their raw id, in the browser and the terminal (`cloudflared`, `llm.google`, `memory.mcp`, `channel.phone-twilio`, …). Plan and operator UI. | f06, f09, f11, f27, f35 | 14 |
+| 2 | ~~Show options by a plain label, not their raw id, in the browser and the terminal.~~ Done in PANT-2740, see above. | f06, f09, f11, f27, f35 | 14 |
 | 3 | Operator decision: after "Set up now" on Phone provider, preselect "yes, set up a phone number"; this changes B6.6. | f05 | 15 |
 | 4 | Operator decision: the preselected type is the basic one, while most personas want screening (`full`). | f02 | 19 (17 in the rerun) |
 | 5 | ~~Suggest the short name from the name callers hear.~~ Done in PANT-2741, see above. | f03 | 19 |

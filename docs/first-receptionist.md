@@ -139,7 +139,7 @@ Until the last command the channel is for you only: it sends you a notice when a
 
 - **The quick-tunnel address changes on every start.** A `cloudflared` quick tunnel gets a new public address each time `cardea start` runs, so Cardea points your number at the new address on every start. Calls arrive only while `cardea start` is running. Quick tunnels carry no uptime guarantee; for a number people rely on, use `own_url` with an https address of your own.
 - **Trial account limits.** On a trial carrier account the caller first hears the carrier's trial notice, the account can ring only numbers you verified on it (so a forward to an unverified number fails and the caller leaves a message), and it may own one number.
-- **Voice in a browser is transcript-only voice.** `cardea talk <slug> --voice` keeps the transcript and no audio. In this version it is still started from a screening file and environment variables rather than the stored receptionist; see the README section "Talk to it by voice".
+- **Voice in a browser is transcript-only voice.** `cardea talk <slug> --voice` keeps the transcript and no audio. For the live operator view, use the one-time browser link printed by `cardea start`. Both commands use the wizard settings.
 - **A local forward is simulated.** In the terminal and in the browser nobody is dialled: a forward ends as `would forward to <label>`. Only a phone call rings your number. This is the simulated local forward.
 - **Browser voice is held beside the phone.** A receptionist has one active voice runtime. When you ask for a phone number, the phone uses the carrier's speech. If you also answer yes to browser voice under "How people reach it", the wizard asks for the speech provider, its key and the local server, and keeps those settings in `response_rules.local_voice` while the carrier's speech stays the active runtime.
 - **Numbers and the public address from any surface.** `cardea numbers search|buy|bind` and `cardea tunnel status` are operations, so the operator API and the MCP server offer them too. Buying a number and binding it change nothing there: until the approvals queue lands, a remote call is refused with the terminal command, and a person confirms it at the terminal.
@@ -150,6 +150,8 @@ Until the last command the channel is for you only: it sends you a notice when a
 The automated tests run this whole path against fakes (`npm test -- wizard-e2e`). The run below is the same path against real providers. It needs a person, a model key and a carrier account, so it is not part of any automated check.
 
 **Status: not done.** It has not been run against real providers. Record the time taken and every stumble when you run it.
+
+This run is `first-receptionist-acceptance` in `docs/live-checks.yaml`, the ledger of every live check the first release depends on. When you run it, set its status to `passed` or `failed` with the date and where the evidence is. Until it has passed, release notes that promise phone calls carry "not proven live" (`npm run docs-check` refuses them otherwise).
 
 1. On a clean home (`export CARDEA_HOME="$(mktemp -d)"`), run `cardea init` at a terminal and go through the wizard to the end: a model with its key, fit criteria, your own number as the forward target, recording on, a phone number (search and buy), the quick tunnel. Note each question that was unclear and the total time.
 2. `cardea doctor` reports no failure. `cardea settings show <slug>` shows the model, the number and no key.

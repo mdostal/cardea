@@ -35,6 +35,9 @@ import { LOOP_MIN_UTTERANCE_WORDS } from './defaults.js';
 import { normaliseText, wordsOf } from './normalise.js';
 import type { SafetyCheck, VerdictRecord, VerdictSink } from './sink.js';
 
+/** The monitor's version. Safety-run results are stored with it, so a change to the monitor's ladder triggers a rerun (PANT-2786). */
+export const MONITOR_VERSION = 'cardea-monitor/1';
+
 export interface DeterministicMonitorOptions {
   limits: ConversationLimits;
   clock: Clock;

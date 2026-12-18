@@ -4,6 +4,7 @@
 import type { AdapterDescriptor } from '@cardea/conversation';
 import { bookingCalcomDescriptor } from './booking/calcom/descriptor.js';
 import { bookingCalendlyDescriptor } from './booking/calendly/descriptor.js';
+import { bookingGoogleDescriptor } from './booking/google/descriptor.js';
 import { calendarCalcomDescriptor } from './calendar/calcom/descriptor.js';
 import { calendarCaldavDescriptor } from './calendar/caldav/descriptor.js';
 import { calendarCalendlyDescriptor } from './calendar/calendly/descriptor.js';
@@ -42,6 +43,7 @@ import { translationLlmDescriptor } from './translation/llm/descriptor.js';
 import { googleSpeech } from './tts/google.js';
 import { openaiSpeech } from './tts/openai.js';
 import { carrierSpeechDescriptor } from './voice-runtime/carrier-speech/descriptor.js';
+import { geminiLiveDescriptor } from './voice-runtime/gemini-live/descriptor.js';
 import { livekitRuntimeDescriptor } from './voice-runtime/livekit/descriptor.js';
 
 export { googleEmbeddings } from './embeddings/google.js';
@@ -97,6 +99,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   phoneTwilioUnwired,
   carrierSpeechDescriptor,
   livekitRuntimeDescriptor(),
+  geminiLiveDescriptor,
   translationLlmDescriptor,
   circleback,
   instantly,
@@ -109,6 +112,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   calendarCalendlyDescriptor(),
   bookingCalcomDescriptor(),
   bookingCalendlyDescriptor(),
+  bookingGoogleDescriptor(),
   meetBrowserUnwired,
   meetHostedUnwired,
   slackChannelDescriptor(),

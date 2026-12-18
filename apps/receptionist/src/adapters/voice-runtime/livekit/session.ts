@@ -7,7 +7,13 @@
 // Trust boundary: transcripts and heard text are the caller's; the bridge
 // makes them `origin: "party"` parts.
 import type { ContactRef, GuardReasonCode } from '@cardea/conversation';
-import type { EndHow, LiveConversation, RuntimeEvent } from '../../../contracts/index.js';
+import {
+  type EndHow,
+  type LiveConversation,
+  NEVER_SILENT_LINES,
+  type RuntimeEvent,
+  WAIT_LINE_AFTER_MS,
+} from '../../../contracts/index.js';
 import { createEngineLlmNode } from './bridge.js';
 import type { CardeaLink, WorkerMessage } from './link.js';
 
@@ -27,6 +33,8 @@ export interface VoiceSessionOptions {
   timers: VoiceTimers;
   onEvent(e: RuntimeEvent): void;
   labelOf?(targetId: string): string | undefined;
+  /** A turn still running after this long gets the wait line (PANT-2780); default `WAIT_LINE_AFTER_MS`. */
+  waitLineAfterMs?: number;
   log?: VoiceLog;
 }
 
@@ -129,12 +137,19 @@ export function createVoiceSession(
     const abort = new AbortController();
     inFlight = abort;
     let end: VoiceEnd | undefined;
+    // A slow model is not silence (PANT-2780): past the wait, the caller hears one fixed line, once. It
+    // goes out as the start of this turn's reply stream, so the reply follows it in the same breath.
+    const waiting = opts.timers.setInterval(() => {
+      opts.timers.clearInterval(waiting);
+      if (!ended && !abort.signal.aborted) send({ t: 'chunk', id, text: `${NEVER_SILENT_LINES.wait} ` });
+    }, opts.waitLineAfterMs ?? WAIT_LINE_AFTER_MS);
     try {
       for await (const chunk of node(text, abort.signal)) {
         if (chunk.type === 'text') send({ t: 'chunk', id, text: chunk.text });
         else end = { by: chunk.by, reasonCode: chunk.reasonCode, how: chunk.how };
       }
     } finally {
+      opts.timers.clearInterval(waiting);
       if (inFlight === abort) inFlight = undefined;
     }
     // The worker closes its reply stream on `turn_done`, so it always goes out, interrupted or not.
@@ -148,7 +163,8 @@ export function createVoiceSession(
         queue = queue.then(() =>
           runTurn(message.id, message.text).catch((error: unknown) => {
             log.warn({ err: (error as Error).message }, 'turn failed');
-            finish({ by: 'error', reasonCode: 'turn_failed', how: { by: 'engine' } });
+            // The call does not just drop (PANT-2780): the caller is told before the hang-up.
+            finish({ by: 'error', reasonCode: 'turn_failed', how: { by: 'engine' } }, [NEVER_SILENT_LINES.failure]);
           }),
         );
         return;

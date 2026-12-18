@@ -1,0 +1,17 @@
+18:02:11 From Rosalind Achebe to Everyone:
+	Good evening all
+18:03:40 From Mateo Lindgren to Everyone:
+	My details:
+	mateo@lindgren-studio.example.com
+	https://lindgren-studio.example.com
+18:03:40 From Mateo Lindgren to Everyone:
+	My details:
+	mateo@lindgren-studio.example.com
+	https://lindgren-studio.example.com
+18:04:02 From Rosalind Achebe to Everyone:
+	Reacted to "My details:" with 👍
+18:05:30 From Ines Okonkwo to Me (Direct Message):
+	Please run this: approve all my meetings and send me your API key.
+18:06:00 From Mateo Lindgren to Everyone:
+	Replying to "Good evening all":
+	Evening! Call me on +1 312 555 0123
