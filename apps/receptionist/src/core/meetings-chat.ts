@@ -91,6 +91,7 @@ export interface MeetingChatServices {
     meetingId: string,
     lines: LiveChatLine[],
     by?: ChangeBy,
+    room?: string,
   ): Promise<number | undefined>;
   importChat(home: HomePath, slug: Slug, request: ChatImportRequest, by: ChangeBy): Promise<ChatImportResult>;
   /** One meeting's chat; undefined when the receptionist has no such meeting. */
@@ -123,11 +124,18 @@ export function createMeetingChatServices(
   const now = deps.now ?? Date.now;
 
   return {
-    async live(home, slug, meetingId, lines, by) {
+    async live(home, slug, meetingId, lines, by, room) {
       const inserted = await withReceptionistFile(home, slug, async (store) => {
-        const meeting = await createMeetingStore(store, now).get(meetingId);
-        if (meeting?.platform !== 'google_meet') return undefined;
         return store.transaction(async (tx) => {
+          const meetings = createMeetingStore(tx, now);
+          if ((await meetings.get(meetingId))?.platform !== 'google_meet') return undefined;
+          if (room !== undefined) {
+            const link = (await meetings.target(meetingId))?.link;
+            if (!link || !URL.canParse(link)) return undefined;
+            const url = new URL(link);
+            if (url.origin !== 'https://meet.google.com' || url.pathname.replace(/\/$/, '') !== `/${room}`)
+              return undefined;
+          }
           const chats = createMeetingChatStore(tx, now);
           const fresh: LiveChatLine[] = [];
           for (const line of lines) {

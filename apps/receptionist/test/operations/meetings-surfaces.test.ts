@@ -31,6 +31,7 @@ const PLAN = [
   ['meetings.joiners.remove', 'confirmed', 'admin', true, JOINER],
   ['meetings.chat.import', 'confirmed', 'write', true, CHAT],
   ['meetings.chat.list', 'read', 'read', true, ONE],
+  ['meetings.chat.live', 'plain', 'write', true, ONE],
   ['meetings.sync', 'plain', 'write', true, { slug: 'studio' }],
 ] as const;
 
