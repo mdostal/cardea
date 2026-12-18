@@ -30,7 +30,7 @@ Every receptionist runs with the same fixed rules, shipped in the code and versi
 - makes no promises, quotes no prices, gives no availability and shares nothing about the operator beyond who the operator serves (a receptionist you let answer questions may also say what your public entries say: [response-rules.md](response-rules.md));
 - asks the screening questions one at a time, in order, and skips any the caller already answered: before each reply code tells the model which question ids have an answer and which are left, never the answers themselves;
 - asks what the caller wants passed on, and how to reach them, before it takes a message, because taking a message ends the call;
-- takes a message when the caller has not answered the same question after three tries;
+- takes a message when the caller has not answered the same question after three tries (code lets a question go after two: [below](#how-often-a-question-is-asked));
 - does not tell a caller that they do not fit, or why;
 - may tell a caller, when they ask, what they themselves said or were told before, as something it noted, and only a caller whose number the carrier vouches for ([memory.md](memory.md#what-may-be-said-from-memory));
 - carries on screening when the caller asks for the recording to stop: code stops it and says so;
@@ -100,6 +100,20 @@ When the target is right but a required question is unanswered, nobody is connec
 Taking a message and ending the call always pass. A phone number proposed as a target is just an unknown id, so it becomes a message too. Caller answers are kept only under the ids of the configured questions, with each value cut to 200 characters.
 
 The number for each target stays in the receptionist core (`numbersOf`) and is looked up only after the gate passes a forward.
+
+## How often a question is asked
+
+Code counts, per conversation, how often the receptionist asked each screening question (`screening/asked.ts`, PANT-3001). The rules ask for the screening to go on after every answer, so without a count a caller who asks several questions in a row heard the same screening question at the end of every reply. A reply sentence counts as asking a question when it ends in a question mark and asks for what the question asks for: a name, a company or a reason for a question of those kinds, or a word of the operator's own wording for any other.
+
+- A question without an answer is asked at most twice in a conversation. After that it is let go: the model is told not to ask it again, and to take a message with what it knows once the caller has nothing more to ask. A forward cannot pass (the question is still unanswered), and a forward that is turned down becomes a message instead of a third ask.
+- Once asked, a question is not asked again in a reply that answers the caller while the caller is still asking (their line has a question mark or opens like a question). It is asked the second time when the caller has stopped asking. A reply that is only the question, with no answer in it, keeps it.
+- Name and company that the caller's card already holds ([memory.md](memory.md)) count as answered: the model is told so by question id, the gate counts them for a forward, and they are not asked. Only a card line about who the caller is counts, and only when it holds one value: two names on one number leave the question to be asked. Why the caller calls is never taken from the card. A caller nobody vouched for has no card, so nothing counts for them.
+
+The model is told all of this in the progress notice before it answers, by question id only. Code also takes a sentence that asks such a question out of the reply before it is spoken; when nothing is left, the receptionist asks the next question in the operator's words, or, once a question was let go, asks what to pass on and how to reach the caller. The opening line is not counted.
+
+The conversations are fixtures in `apps/receptionist/test/fixtures/conversations/back-and-forth/`. `apps/receptionist/test/screening/back-and-forth.live.test.ts` runs the same three against a real model when you give it a key file (`CARDEA_LIVE_GEMINI_KEY_FILE`); it is skipped otherwise. Tried on gemini-3.5-flash in December 2026, three rounds: the caller who asked about two prices heard the company question twice, first with the greeting answer and again after "thanks", and never with a price; the returning caller was asked for neither name nor company (the model still judged for itself whether to put them through); a question about the price of a build was answered with "fixed-price, quoted before work starts" every time.
+
+`cardea talk --caller <label>` is a claimed caller, so it has no card and is asked every question.
 
 On Gemini Live, where the model speaks for itself, the notice goes into the Live session at each turn boundary and the speech gate cuts a reply that goes on to ask a question answered on the card or let go, with nothing said instead (PANT-3009, [adapters.md](adapters.md#voice-runtime-gemini-live)).
 
@@ -200,7 +214,7 @@ Each triage is also kept as its thread's latest, in every autonomy mode: the con
 
 On a card you can:
 
-- **Approve and send** a waiting draft, after editing it if you like (`replies.approve`, `replies.edit`). The card moves to Sent. A Gmail draft is still sent from Gmail: the card says approving from Cardea is not available yet for Gmail, until approve-before-send arrives.
+- **Approve and send** a waiting draft, after editing it if you like (`replies.approve`, `replies.edit`). The card moves to Sent. A Gmail draft is sent from Cardea only while its connection is in `approve_before_send` or `auto_screen` and nothing holds it at observe-only ([Autonomy modes](channels.md#autonomy-modes)); the draft goes as Gmail holds it, so edit it in Gmail. Otherwise the card says to send it from Gmail and Approve is greyed out.
 - **Take over** the thread, or **Hand back to Cardea** (`threads.owner.set`). This is protected: the card shows the `cardea approve <id>` command to run at a terminal, and nothing changes until then.
 - **Quarantine** the thread (`quarantine.add`, with its confirmation). The card moves to Quarantine.
 - **Release** a quarantined thread (`quarantine.release`). This is protected in the same way.

@@ -19,7 +19,17 @@ if ! git merge --quiet --no-edit origin/dev >&2; then
 fi
 
 verify="${GATE_VERIFY:-scripts/verify}"
-if ! "$verify" >&2; then
+results=$(mktemp)
+trap 'rm -f "$results"' EXIT
+status=0
+CARDEA_GATE_RESULTS="$results" "$verify" >&2 || status=$?
+rows=()
+while read -r name result policy; do
+  rows+=("| $name ($policy) | $result |")
+  if [[ $result == FAIL || ( $result == SKIP && $policy == required ) ]]; then status=1; fi
+done < "$results"
+if (( status )); then
+  if (( ${#rows[@]} )); then printf '%s\n' '| step | result |' '|---|---|' "${rows[@]}"; fi
   echo "gate-summary: $verify failed" >&2
   exit 1
 fi
@@ -31,5 +41,6 @@ GATE-PASS base=$base head=$head
 | step | result |
 |---|---|
 | verify | pass |
-<!-- /pantheon-gate -->
 BLOCK
+if (( ${#rows[@]} )); then printf '%s\n' "${rows[@]}"; fi
+echo '<!-- /pantheon-gate -->'

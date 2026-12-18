@@ -52,8 +52,9 @@ export const gmailStep: WizardStep = {
   help: [
     'Your chosen model provider reads the mail Cardea handles. Replies wait as drafts. Review, edit, send or delete them in Gmail.',
     'In https://console.cloud.google.com/apis/library enable Gmail API in your own project. Choose Personal in Google Auth Platform and create a Desktop app at https://console.cloud.google.com/auth/clients or reuse your Google Calendar client.',
-    'Supply client_id, operator and organisation in channel settings. Enter the client secret here. Open the link on this computer and allow reading mail and composing drafts. Google also allows sending under compose. Cardea only creates drafts.',
+    'Supply client_id, operator and organisation in channel settings. Enter the client secret here. Open the link on this computer and allow reading mail and composing drafts. Google also allows sending under compose. Cardea creates drafts and sends one only when you approve it.',
     'Once connected, Cardea reads the inbox and keeps a session per thread without drafting anything (observe). Approve the guests audience to let it prepare drafts.',
+    'To let Cardea send each draft you approve, run cardea settings set <slug> autonomy.channel.gmail approve_before_send at this terminal (draft_only keeps sending in Gmail; observe_only drafts nothing).',
     'To link another Gmail account to the same receptionist, run cardea channels connect <slug> channel.gmail --account <label> (for example --account work): it asks for its own permission and keeps its own grant.',
   ].join('\n'),
   fields: [{ name: GOOGLE_CLIENT_SECRET, label: 'Google Desktop client secret', kind: 'secret', required: true }],
