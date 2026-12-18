@@ -128,13 +128,20 @@ export function createMeetingChatServices(
       const inserted = await withReceptionistFile(home, slug, async (store) => {
         return store.transaction(async (tx) => {
           const meetings = createMeetingStore(tx, now);
-          if ((await meetings.get(meetingId))?.platform !== 'google_meet') return undefined;
+          const meeting = await meetings.get(meetingId);
+          if (meeting?.platform !== 'google_meet') return undefined;
           if (room !== undefined) {
             const link = (await meetings.target(meetingId))?.link;
-            if (!link || !URL.canParse(link)) return undefined;
-            const url = new URL(link);
-            if (url.origin !== 'https://meet.google.com' || url.pathname.replace(/\/$/, '') !== `/${room}`)
-              return undefined;
+            // The scheduler deletes the target at the start of an unapproved invitation.
+            // For a missed, skipped or failed join the operator selects the record by id alone.
+            if (!link) {
+              if (!['missed', 'skipped', 'failed'].includes(meeting.state)) return undefined;
+            } else {
+              if (!URL.canParse(link)) return undefined;
+              const url = new URL(link);
+              if (url.origin !== 'https://meet.google.com' || url.pathname.replace(/\/$/, '') !== `/${room}`)
+                return undefined;
+            }
           }
           const chats = createMeetingChatStore(tx, now);
           const fresh: LiveChatLine[] = [];

@@ -15,7 +15,7 @@ Use the normal signed-in Chrome attach mode described in [meetings](meetings.md)
 
 ## From your own tab
 
-Use this when attending a meeting yourself. Pick a held invitation for this receptionist from `cardea meetings list <slug>`. The service must still have its Meet link to check the room code. A meeting that already lost its link cannot receive bridge batches. Get permission to keep chat before capturing it.
+Use this when attending a meeting yourself. Pick a Google Meet invitation for this receptionist from `cardea meetings list <slug>`. The service checks the room code against the stored link. When the scheduler has deleted that link after a missed, skipped or failed join, only your choice of meeting id identifies the destination. Double-check the id before starting. Get permission to keep chat before capturing it.
 
 Build with `npm run build` and run Cardea on the default local operator port. Outside the repository, use a private directory for the operator's Chrome profile and header. Use a separate profile from the joiner. The debugging port gives local processes control of this Chrome. Use it only on a trusted machine and quit Chrome after capture.
 

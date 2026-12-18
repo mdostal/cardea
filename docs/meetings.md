@@ -124,7 +124,7 @@ The decision is one pure function (`apps/receptionist/src/meetings/policy.ts`). 
 
 ## A meeting's chat
 
-The chat of a meeting is kept with the meeting: what people typed into it, who typed it and when. It comes from a chat you saved and import, and later from the receptionist reading it while it is in the meeting. Both go into one store, one message type, so whatever reads it (finding contacts in it, for one) reads it the same way.
+The chat of a meeting is kept with the meeting: what people typed into it, who typed it and when. It comes from a chat you saved and import, or [live from Google Meet](live-meet-chat.md) through the browser joiner or your own tab. Both go into one store, one message type, so whatever reads it (finding contacts in it, for one) reads it the same way.
 
 ### Importing a saved chat
 
