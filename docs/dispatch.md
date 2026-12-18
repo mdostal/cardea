@@ -1,0 +1,89 @@
+# Dispatch and outcomes (S13.10, D86–D88)
+
+A pipeline outside Cardea (a lead product, a CRM, a script) can hand an outbound-role receptionist a **message list**. Cardea does the communicating (D86): it prepares one message per person on the receptionist's own connection, under that connection's autonomy mode (D88), and reports what happened as **outcomes**. Cardea keeps no CRM and no campaign logic; the pipeline owns the list, the targeting and the follow-up policy (D87).
+
+Everything here is off until someone submits a list. With no pipeline, nothing in this page exists for the operator, and `dispatch.*` and `outcomes.*` are only on the operator surfaces (CLI, operator API, MCP); none is on the public listener.
+
+## A list
+
+```json
+{
+  "source": "pipeline-one",
+  "list_ref": "week-51",
+  "channel": "email",
+  "connection": "channel.gmail",
+  "reason": "A follow-up on the proposal we sent",
+  "subject": "The proposal",
+  "wording": "Hello {name}, a follow-up on the proposal we sent. Is there a good time to talk this week?",
+  "follow_up": { "after_days": 3, "wording": "Hello {name}, a quick nudge on my last note.", "max": 2 },
+  "context": [{ "key": "segment", "value": "agency owners" }],
+  "people": [{ "ref": "p1", "name": "Quinn Harper", "address": "quinn@northbridge-partners.example", "note": "met at a conference" }]
+}
+```
+
+- `channel` is `email` or `linkedin`. `call` is reserved for outbound calls (S13.15) and is refused for now.
+- `wording` is **operator-approved**: the text of every message is this wording with `{name}` filled in. No model writes or rewrites it, and `context` and each person's `note` are never put in a message or shown to a model. They are kept for the operator and for the outcomes you read back.
+- `source` + `list_ref` make a submit idempotent: sending the same list again returns the first one.
+- Up to 200 people; each `ref` is yours and must be unique in the list.
+
+Text in a list is **data**. Names, addresses, notes, the reason and the wording are returned to API and MCP clients in the separate `untrusted` field (D38, D41) and rendered as text.
+
+## Approval, autonomy, and what is prepared
+
+`dispatch.submit` always needs a person at a terminal: over the API or MCP it only creates a **pending approval** (`cardea approvals list`, then approve at the terminal). The CLI asks for the same approval, and a script cannot approve it.
+
+After approval each person is handled by the connection's autonomy mode:
+
+| Mode | What Cardea does for each person |
+|---|---|
+| observe-only | nothing; each person is `skipped` (`observe_only`) |
+| draft-only | holds a draft; the operator sends it by hand (Gmail draft, or LinkedIn by hand and `linkedin mark-sent`) |
+| approve-before-send | holds a draft; `replies approve` sends exactly that draft after the leak guard |
+| auto-screen | like approve-before-send for now; nothing is sent without a person approving |
+
+A person is skipped, with a fixed reason, when they opted out, are marked as handled by another tool (`outreach mark`), already have an active conversation, or the receptionist may not respond. Each message is held as a waiting reply, so the existing **Waiting replies** screen, `replies list` and `replies approve` apply; the thread's owner is `cardea` and a person who answers is handled by the receptionist from then on.
+
+An email draft exists only while the service runs (it holds the Gmail connection). A list submitted on the CLI with no service waits and is worked when the service next runs; `cardea dispatch work <slug>` works it now.
+
+## Commands
+
+```
+cardea dispatch submit <slug> --file list.json
+cardea dispatch list <slug>
+cardea dispatch show <slug> <dispatch>
+cardea dispatch cancel <slug> <dispatch>
+cardea dispatch work <slug>
+cardea outcomes list <slug> [--since <time>] [--after <cursor>] [--dispatch <id>] [--kind <kind>]
+cardea outcomes record <slug> <person> <kind> [--notes <text>]
+cardea dispatch webhook show|set|clear <slug>
+cardea dispatch webhook secret <slug>        # terminal only, shows the secret once
+```
+
+The same operations are on the operator API (`POST /api/v1/operations/<name>`) and MCP: `dispatch.submit`, `dispatch.list`, `dispatch.show`, `dispatch.cancel`, `dispatch.work`, `outcomes.list`, `outcomes.record`, `dispatch.webhook.show`, `dispatch.webhook.set` and `dispatch.webhook.clear`.
+
+## Outcomes
+
+One record per fact, never twice. `outcomes.list` returns them oldest first with a `cursor`; pass it back as `after` to read only what is new.
+
+| kind | when |
+|---|---|
+| `dispatched` | a draft was prepared for the person |
+| `sent` | the draft went out (approved, or sent by hand and marked) |
+| `replied` | the person wrote back; carries the thread link |
+| `skipped` | not messaged; `detail` is the fixed reason |
+| `cancelled` | the dispatch was cancelled before the person was messaged |
+| `flagged_scam` | their reply was routed as a scam by triage |
+| `booked`, `opted_out`, `handover_notes`, `connected`, `voicemail` | recorded with `outcomes.record` (or by the call driver, S13.15); notes are marked untrusted |
+
+Notes and the thread id are untrusted text.
+
+## The signed webhook (optional)
+
+`dispatch webhook set` (terminal approval; a pending approval over API/MCP) sends every outcome as a `POST` to an address you give: `https`, or `http` to this machine only, no credentials in the address. The secret is made by Cardea and shown **once** at the terminal with `cardea dispatch webhook secret`; no operation returns it.
+
+Headers: `x-cardea-timestamp` (seconds), `x-cardea-signature` (`v1=` + hex HMAC-SHA256 of `"<timestamp>.<body>"` with the secret), `x-cardea-delivery` (outcome id). Verify the signature over the raw body, reject a timestamp more than five minutes old, and treat `x-cardea-delivery` as an idempotency key. A non-2xx answer or a redirect is a failure: Cardea retries with a growing pause (up to eight attempts) and keeps outcomes in order. Text from the pipeline inside the body is under `untrusted`.
+
+## What builds on this
+
+- **Outbound calls (S13.15)** plug a `call` driver into `DispatchDriver` (`src/dispatch/service.ts`) and record `connected` and `voicemail` with `engine.record`.
+- **Pipeline products (S13.12 and later)** read `outcomes.list --after <cursor>` or the webhook; they never need the receptionist's memory or contacts.

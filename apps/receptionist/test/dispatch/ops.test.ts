@@ -70,7 +70,10 @@ function rig() {
 describe('the dispatch operations', () => {
   it('are on every surface with nothing excluded; the list and the webhook address wait for a person', () => {
     for (const name of NAMES) expect(operations.get(name)?.surfaces).toEqual({ cli: true, api: true, mcp: true });
-    expect(operations.get('dispatch.submit')).toMatchObject({ class: 'approval_required', confirm: { scriptable: false } });
+    expect(operations.get('dispatch.submit')).toMatchObject({
+      class: 'approval_required',
+      confirm: { scriptable: false },
+    });
     expect(operations.get('dispatch.webhook.set')).toMatchObject({ class: 'approval_required', scopes: ['admin'] });
     for (const name of ['dispatch.list', 'dispatch.show', 'outcomes.list']) {
       expect(operations.get(name)).toMatchObject({ mutates: false, scopes: ['read_sensitive'] });
@@ -140,15 +143,19 @@ describe('the dispatch operations', () => {
 
       const outcomes = await r.api('outcomes.list', { slug: SLUG });
       expect(outcomes.status).toBe(200);
-      expect(outcomes.body.data.outcomes.map((o: { kind: string; person_ref: string }) => [o.kind, o.person_ref])).toEqual(
-        [
-          ['dispatched', 'p1'],
-          ['dispatched', 'p2'],
-          ['dispatched', 'p3'],
-        ],
-      );
+      expect(
+        outcomes.body.data.outcomes.map((o: { kind: string; person_ref: string }) => [o.kind, o.person_ref]),
+      ).toEqual([
+        ['dispatched', 'p1'],
+        ['dispatched', 'p2'],
+        ['dispatched', 'p3'],
+      ]);
       // `detail` says what the draft was made under; the thread opens the inbox.
-      expect(outcomes.body.data.outcomes[0]).toMatchObject({ detail: 'approve_before_send', channel: 'email', source: 'pipeline' });
+      expect(outcomes.body.data.outcomes[0]).toMatchObject({
+        detail: 'approve_before_send',
+        channel: 'email',
+        source: 'pipeline',
+      });
       expect(outcomes.body.data.cursor).toBe(3);
 
       const list = await r.api('dispatch.list', { slug: SLUG });
@@ -183,16 +190,24 @@ describe('the dispatch operations', () => {
       if (hookApproval === undefined) throw new Error('Expected a pending approval');
       expect((await r.approvals.approve(hookApproval.id, 'operator')).ok).toBe(true);
       const shown = await r.api('dispatch.webhook.show', { slug: SLUG });
-      expect(shown.body.data).toMatchObject({ configured: true, secret: 'unshown', url: 'https://hooks.pipeline.example/cardea' });
+      expect(shown.body.data).toMatchObject({
+        configured: true,
+        signing: 'unshown',
+        url: 'https://hooks.pipeline.example/cardea',
+      });
       expect(JSON.stringify(shown.body)).not.toMatch(/[0-9a-f]{64}/);
       const secretRun = await h.run(['dispatch', 'webhook', 'secret', SLUG], { isTerminal: true });
       expect(secretRun.err).toBe('');
       const secret = /\n\s+([0-9a-f]{64})\n/.exec(secretRun.out)?.[1];
       expect(secret).toBeDefined();
       // Shown once.
-      expect((await h.run(['dispatch', 'webhook', 'secret', SLUG], { isTerminal: true })).err).toContain('shown already');
-      expect((await h.run(['dispatch', 'webhook', 'secret', SLUG], { isTerminal: false })).err).toContain('not a terminal');
-      expect((await r.api('dispatch.webhook.show', { slug: SLUG })).body.data.secret).toBe('shown');
+      expect((await h.run(['dispatch', 'webhook', 'secret', SLUG], { isTerminal: true })).err).toContain(
+        'shown already',
+      );
+      expect((await h.run(['dispatch', 'webhook', 'secret', SLUG], { isTerminal: false })).err).toContain(
+        'not a terminal',
+      );
+      expect((await r.api('dispatch.webhook.show', { slug: SLUG })).body.data.signing).toBe('shown');
 
       await r.api('dispatch.submit', { slug: SLUG, list: sampleList() });
       const [approval] = await r.approvals.list();
@@ -203,7 +218,9 @@ describe('the dispatch operations', () => {
       const thread = r.composed[1] ? await threadOf(r.composed[1].replyId) : '';
 
       // The second person replies in the thread the dispatch started.
-      await withStore(h.home, (store) => noteInbound(store, { connection: 'channel.gmail', thread, ref: 'msg-9' }, r.clock.at));
+      await withStore(h.home, (store) =>
+        noteInbound(store, { connection: 'channel.gmail', thread, ref: 'msg-9' }, r.clock.at),
+      );
       const outcomes = await r.api('outcomes.list', { slug: SLUG, kind: 'replied' });
       expect(outcomes.body.data.outcomes).toHaveLength(1);
       expect(outcomes.body.data.outcomes[0]).toMatchObject({ kind: 'replied', person_ref: 'p2' });
@@ -260,11 +277,17 @@ describe('the dispatch operations', () => {
       // No dispatch, no webhook: the other operations work as before and dispatch reads are empty.
       expect((await r.api('dispatch.list', { slug: SLUG })).body.data.dispatches).toEqual([]);
       expect((await r.api('outcomes.list', { slug: SLUG })).body.data).toEqual({ outcomes: [], cursor: 0 });
-      expect((await r.api('dispatch.webhook.show', { slug: SLUG })).body.data).toMatchObject({ configured: false, secret: 'none' });
+      expect((await r.api('dispatch.webhook.show', { slug: SLUG })).body.data).toMatchObject({
+        configured: false,
+        signing: 'none',
+      });
       expect((await r.api('replies.list', { slug: SLUG })).status).toBe(200);
       expect((await r.api('threads.owner.show', { slug: SLUG })).status).toBe(200);
       // `dispatch.work` with nothing to do is a no-op.
-      expect((await r.api('dispatch.work', { slug: SLUG })).body.data).toMatchObject({ drafted: 0, webhook_delivered: 0 });
+      expect((await r.api('dispatch.work', { slug: SLUG })).body.data).toMatchObject({
+        drafted: 0,
+        webhook_delivered: 0,
+      });
     } finally {
       await r.mcp.close();
       await r.app.close();

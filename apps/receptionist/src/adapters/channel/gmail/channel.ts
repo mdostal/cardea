@@ -252,7 +252,10 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
     const { text, recipients } = outgoing(message.payload);
     if (!text.trim() || recipients.length === 0) throw new Error('This draft has no text or no recipient in Gmail');
     // Only the sender of the message answered can be verified, by that message's own results.
-    const answered = (await api.thread(item.thread)).find((m) => header(m.payload, 'message-id') === item.parent);
+    const answered =
+      item.parent === ''
+        ? undefined
+        : (await api.thread(item.thread)).find((m) => header(m.payload, 'message-id') === item.parent);
     const sender = answered === undefined ? undefined : senderOf(answered.payload);
     const meta = answered === undefined ? undefined : metadata(answered.payload, s);
     const identities = recipients.map(

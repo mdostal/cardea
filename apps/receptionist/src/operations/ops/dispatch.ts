@@ -39,6 +39,7 @@ import {
 import { webhookUrl } from '../../dispatch/webhook.js';
 import { openReceptionistFile } from '../../store/receptionist-store.js';
 import type { Store } from '../../store/sqlite.js';
+import { dispatchSettings } from '../dispatch-settings.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
@@ -49,7 +50,7 @@ function withEngine<T>(
   slug: z.infer<typeof slugField>,
   fn: (engine: DispatchEngine, store: Store) => Promise<T>,
 ): Promise<T> {
-  return withDispatch(ctx.home, slug, ctx.services.dispatch ?? {}, fn);
+  return withDispatch(ctx.home, slug, ctx.services.dispatch ?? {}, dispatchSettings, fn);
 }
 
 const dispatchId = z.string().regex(DISPATCH_ID, 'a dispatch id, from cardea dispatch list');
@@ -471,7 +472,7 @@ const showHookOutput = z.strictObject({
   configured: z.boolean(),
   url: z.string().nullable(),
   /** `unshown`: the secret has not been shown yet; `cardea dispatch webhook secret` shows it once. */
-  secret: z.enum(['none', 'unshown', 'shown']),
+  signing: z.enum(['none', 'unshown', 'shown']),
   pending: z.number().int(),
   failed: z.number().int(),
 });
@@ -499,7 +500,7 @@ export const dispatchWebhookShowOperation: Operation<typeof showHookInput, typeo
       return {
         configured: hook !== undefined,
         url: hook?.url ?? null,
-        secret: hook === undefined ? 'none' : hook.secretShownAt === null ? 'unshown' : 'shown',
+        signing: hook === undefined ? 'none' : hook.secretShownAt === null ? 'unshown' : 'shown',
         pending: hook === undefined ? 0 : (pending?.n ?? 0),
         failed: failed?.n ?? 0,
       };

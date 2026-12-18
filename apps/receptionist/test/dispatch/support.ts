@@ -3,12 +3,12 @@
 // nothing, a webhook receiver that records what it was sent, and an invented list. No network.
 import { randomUUID } from 'node:crypto';
 import type { Autonomy } from '../../src/channels/autonomy.js';
-import type { DispatchList } from '../../src/dispatch/types.js';
 import type { MailComposer } from '../../src/dispatch/drivers.js';
+import type { DispatchList } from '../../src/dispatch/types.js';
+import type { HomePath } from '../../src/home/resolve.js';
 import { holdReply } from '../../src/replies/store.js';
 import { readSettings } from '../../src/settings/service.js';
 import { openReceptionistFile } from '../../src/store/receptionist-store.js';
-import type { HomePath } from '../../src/home/resolve.js';
 import type { Store } from '../../src/store/sqlite.js';
 import { slug } from '../store/fixtures.js';
 import { settings as gmailSettings } from '../support/fake-gmail.js';

@@ -54,6 +54,7 @@ import { createLogger, type Logger } from '../log/logger.js';
 import { storedHostedWiring } from '../meetings/hosted.js';
 import { buildJoinerKinds, type JoinerKinds } from '../meetings/joiners.js';
 import type { MeetingRunnerClock } from '../meetings/runner.js';
+import { dispatchSettings } from '../operations/dispatch-settings.js';
 import { operations } from '../operations/index.js';
 import type {
   AdapterServices,
@@ -822,7 +823,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   const dispatches = startDispatchTicker({
     receptionists: () => receptionists.filter((r) => r.state === 'ready').map((r) => r.slug),
     work: (slug) =>
-      withDispatch(home, slug as Slug, { ...(services.dispatch ?? {}) }, async (engine) => {
+      withDispatch(home, slug as Slug, { ...(services.dispatch ?? {}) }, dispatchSettings, async (engine) => {
         await engine.work();
       }),
     log: logger,
