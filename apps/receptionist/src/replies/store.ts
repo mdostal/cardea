@@ -3,6 +3,7 @@
 // both the original draft and any edited text, guarantees single-send on concurrent approvals via
 // an atomic `held -> sending` claim, and drops expired drafts after `replies.expire_days`.
 import { randomUUID } from 'node:crypto';
+import { replyKind } from './trust.js';
 import { LINKEDIN } from '../adapters/channel/linkedin-paste.js';
 import type { Store } from '../store/sqlite.js';
 import { threadQuarantined } from '../triage/quarantine.js';
@@ -108,8 +109,9 @@ export async function holdReply(
     await store.run(
       `INSERT INTO held_replies (
         id, session_id, channel_id, thread_id, thread_kind, in_reply_to, contact_id,
-        draft_text, edited_text, sent_text, state, created_at, updated_at, expires_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 'held', ?, ?, ?)`,
+        draft_text, edited_text, sent_text, state, created_at, updated_at, expires_at, route, reply_kind
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 'held', ?, ?, ?,
+      (SELECT route FROM inbound_threads WHERE channel_id=? AND thread_id=? AND session_id=? AND message_id=? AND held=0 AND route<>'quarantine_scam'), ?)`,
       [
         id,
         input.sessionId,
@@ -121,7 +123,7 @@ export async function holdReply(
         input.draftText,
         nowIso,
         nowIso,
-        expiresAt,
+        expiresAt, input.channelId,input.threadId,input.sessionId,input.inReplyTo??null,replyKind(input.draftText),
       ],
     );
   } catch (error) {
@@ -249,12 +251,12 @@ export async function markHeldReplySent(
   store: Store,
   id: string,
   sentText: string,
-  now: Date = new Date(),
+  now: Date = new Date(), automatic=false,
 ): Promise<StoredHeldReply> {
   const nowIso = now.toISOString();
   await store.run(
-    "UPDATE held_replies SET state = 'sent', sent_text = ?, sent_at = ?, updated_at = ? WHERE id = ? AND state = 'sending'",
-    [sentText, nowIso, nowIso, id],
+    "UPDATE held_replies SET state = 'sent', automatic=?, sent_text = ?, sent_at = ?, updated_at = ? WHERE id = ? AND state = 'sending'",
+    [Number(automatic),sentText, nowIso, nowIso, id],
   );
   const row = await getHeldReply(store, id);
   if (row === undefined) throw new Error(`held reply ${id} missing after mark sent`);

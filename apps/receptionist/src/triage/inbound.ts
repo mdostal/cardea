@@ -126,7 +126,8 @@ export async function recordInbound(
   sessionId: string,
   now: Date = new Date(),
 ): Promise<void> {
-  await store.run(
+  await store.transaction(async tx=>{
+  const result=await tx.run(
     `INSERT INTO inbound_threads (channel_id, thread_id, session_id, message_id, sender_address, sender_name, subject,
        preview, route, held, verified, seller, known_contact, signals_json, notes_json, received_at, triaged_at, messages)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
@@ -136,7 +137,7 @@ export async function recordInbound(
        held=excluded.held, verified=excluded.verified, seller=excluded.seller, known_contact=excluded.known_contact,
        signals_json=excluded.signals_json, notes_json=excluded.notes_json, received_at=excluded.received_at,
        triaged_at=excluded.triaged_at,
-       messages=inbound_threads.messages + (inbound_threads.message_id <> excluded.message_id OR excluded.message_id = '')`,
+       messages=inbound_threads.messages + (inbound_threads.message_id <> excluded.message_id OR excluded.message_id = '') WHERE inbound_threads.message_id <> excluded.message_id OR excluded.message_id = ''`,
     [
       input.channel.id,
       input.thread,
@@ -157,6 +158,9 @@ export async function recordInbound(
       now.toISOString(),
     ],
   );
+  if(result.changes) await tx.run(`INSERT INTO daily_routes VALUES(?,?,1)
+    ON CONFLICT(day,route) DO UPDATE SET total=total+1`,[now.toISOString().slice(0,10),decision.route]);
+  });
 }
 
 async function latestQuarantine(store: Store, channelId: string, threadId: string) {
