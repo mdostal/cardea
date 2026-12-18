@@ -16,6 +16,7 @@ import { joinsByLinkOnly } from '../meetings/joiners.js';
 import { keyMayWait } from '../phone/carrier-keys.js';
 import { AUDIO_CAPABLE_CHANNELS } from '../recording/paths.js';
 import { ADAPTER_FIELD_DEFAULTS, ADAPTER_SILENT_FIELDS } from './adapter-defaults.js';
+import { bookingStep } from './booking-event.js';
 import { choiceWords } from './choice-words.js';
 import { type ChoiceOption, choiceOptions, labelChoices, optionLabel } from './options.js';
 import { ACCOUNTS_SECTION, type AccountsAsk, accountsStep } from './steps/accounts.js';
@@ -42,6 +43,7 @@ import {
   CHANNEL_CAPABILITY,
   choiceHeader,
   identityStep,
+  LLM_CAPABILITY,
   laterCommand,
   MEMORY_CAPABILITY,
   NUMBERS_CAPABILITY,
@@ -73,6 +75,7 @@ import {
   recommendedFor,
   STACK_RECOMMENDED_KEY,
   STORAGE_PIECE,
+  safetyRunConflict,
   stackHeader,
   stackRows,
   withCurrent,
@@ -185,6 +188,8 @@ export interface TypePreset {
    * run checks a new choice against, so an incompatible pair is refused there too.
    */
   current?: Readonly<Record<string, string | null>>;
+  /** Only the model name is needed to check a runtime-only change. */
+  storedModel?: Answers;
 }
 
 export interface WizardPlan {
@@ -200,6 +205,9 @@ export interface WizardPlan {
 
 /** The adapter choice that means "no adapter for this capability". */
 export const NO_ADAPTER = 'none';
+
+/** Offered only where a Mnemosyne server with install spaces answers (PANT-2794). */
+const MEMORY_MNEMOSYNE = 'memory.mnemosyne';
 
 /**
  * What an answers document holds for a `secret` field once its value is held elsewhere: typed at the
@@ -241,7 +249,11 @@ function adapterAnswers(adapterId: string, answers: Answers): Answers {
   return own;
 }
 
-function adapterStep(adapter: AdapterDescriptor<string>, step: WizardStep): ResolvedStep {
+function adapterStep(
+  adapter: AdapterDescriptor<string>,
+  step: WizardStep,
+  current?: TypePreset['current'],
+): ResolvedStep {
   const view: PlanStep = {
     id: adapterFieldKey(adapter.id, step.id),
     title: step.title,
@@ -266,14 +278,21 @@ function adapterStep(adapter: AdapterDescriptor<string>, step: WizardStep): Reso
   // key that is not there.
   const names = step.fields.map((field) => field.name);
   const copies = isStackPiece(adapter.capability);
-  if (step.check === undefined && !copies) return { view };
+  // A model whose latest safety run with the chosen voice runtime went over budget is refused (PANT-2786).
+  const namesModel =
+    adapter.capability === LLM_CAPABILITY && names.some((name) => name === 'model' || name === 'model_other');
+  if (step.check === undefined && !copies && !namesModel) return { view };
   return {
     view,
     check: (answers) => {
       const own = adapterAnswers(adapter.id, answers);
       const problem = step.check?.(own);
-      if (problem !== undefined || !copies) return problem;
-      return copyConflict(adapter.id, own, answers, names);
+      if (problem !== undefined) return problem;
+      if (namesModel) {
+        const unsafe = safetyRunConflict(adapter.id, withCurrent(answers, current));
+        if (unsafe !== undefined) return unsafe;
+      }
+      return copies ? copyConflict(adapter.id, own, answers, names) : undefined;
     },
   };
 }
@@ -301,7 +320,7 @@ function choiceStep(
   /** Set for a piece "How it is built" asks: what Enter takes, and whether it is asked at all. */
   stack?: { default: string | undefined; silent: boolean },
   /** The answers so far, which mark the recommended adapter; and a settings run's stored adapters. */
-  context: { answers: Answers; current?: TypePreset['current'] } = { answers: {} },
+  context: { answers: Answers; storedModel?: Answers; current?: TypePreset['current'] } = { answers: {} },
 ): ResolvedStep {
   const ids: string[] = adapters.map((adapter) => adapter.id);
   const words = choiceWords(ask.capability);
@@ -359,7 +378,11 @@ function choiceStep(
     ...(piece
       ? {
           check: (answers: Answers) =>
-            choiceConflict(ask.capability, answers[key], withCurrent(answers, context.current)),
+            choiceConflict(
+              ask.capability,
+              answers[key],
+              withCurrent({ ...context.storedModel, ...answers }, context.current),
+            ),
         }
       : {}),
   };
@@ -419,8 +442,12 @@ function storageStep(answers: Answers): CoreWizardStep {
 }
 
 export interface WizardPlanOptions {
-  /** When true, a running Mnemosyne server was detected on this machine and is suggested first (M6-08). */
-  readonly mnemosyneRunning?: boolean;
+  /**
+   * True when a Mnemosyne server with install spaces answers on this machine: `memory.mnemosyne` is
+   * then suggested first (M6-08). Otherwise it is not offered at all, because the adapter needs
+   * spaces for every call (PANT-2794); a receptionist that already uses it still sees it.
+   */
+  readonly mnemosyneSpaces?: boolean;
   /** The short names (slugs) of the receptionists that exist: the suggested short name avoids them. */
   readonly takenSlugs?: readonly string[];
 }
@@ -476,20 +503,25 @@ function resolve(
     if (home === 'deferred' || (home === undefined && skipped(groupId))) continue;
     const inStack = home === 'stack';
     const isInternalMemory = preset.id === 'internal-call-centre' && ask.capability === MEMORY_CAPABILITY;
-    const preferMnemosyne = ask.capability === MEMORY_CAPABILITY && opts?.mnemosyneRunning === true;
+    const preferMnemosyne = ask.capability === MEMORY_CAPABILITY && opts?.mnemosyneSpaces === true;
+    const withholdMnemosyne =
+      ask.capability === MEMORY_CAPABILITY &&
+      !preferMnemosyne &&
+      preset.current?.[MEMORY_CAPABILITY] !== MEMORY_MNEMOSYNE;
+    const offered = withholdMnemosyne ? rawAdapters.filter((adapter) => adapter.id !== MEMORY_MNEMOSYNE) : rawAdapters;
     const adapters = preferMnemosyne
-      ? [...rawAdapters].sort((a, b) => {
-          const aMnem = a.id === 'memory.mnemosyne' ? 0 : 1;
-          const bMnem = b.id === 'memory.mnemosyne' ? 0 : 1;
+      ? [...offered].sort((a, b) => {
+          const aMnem = a.id === MEMORY_MNEMOSYNE ? 0 : 1;
+          const bMnem = b.id === MEMORY_MNEMOSYNE ? 0 : 1;
           return aMnem - bMnem;
         })
       : isInternalMemory
-        ? [...rawAdapters].sort((a, b) => {
+        ? [...offered].sort((a, b) => {
             const aBuiltin = a.id === 'memory.builtin' ? 1 : 0;
             const bBuiltin = b.id === 'memory.builtin' ? 1 : 0;
             return aBuiltin - bBuiltin;
           })
-        : rawAdapters;
+        : offered;
     const group = inStack ? stack : groups[groupId];
     // In settings there is no reach question to choose the carrier on the operator's behalf.
     const phoneAdapter = only === undefined && !inStack ? phonePath[ask.capability] : undefined;
@@ -498,9 +530,20 @@ function resolve(
       adapters,
       phoneAdapter === undefined ? undefined : { adapter: phoneAdapter, chosen: byPhone },
       only === undefined && !inStack && ASKED_LATER.includes(ask.capability),
-      isInternalMemory ? 'Account records for an internal call centre live in the chosen memory adapter.' : undefined,
+      [
+        ...(isInternalMemory ? ['Account records for an internal call centre live in the chosen memory adapter.'] : []),
+        ...(withholdMnemosyne && offered.length < rawAdapters.length
+          ? [
+              `${optionLabel(adapterChoiceKey(ask.capability), MEMORY_MNEMOSYNE)} is unavailable. Cardea could not confirm that the server supports separate spaces.`,
+            ]
+          : []),
+      ].join('\n') || undefined,
       inStack ? { default: stackDefault(ask, adapters, answers), silent: !choosesEachPiece(answers) } : undefined,
-      { answers, ...(preset.current ? { current: preset.current } : {}) },
+      {
+        answers,
+        ...(preset.storedModel ? { storedModel: preset.storedModel } : {}),
+        ...(preset.current ? { current: preset.current } : {}),
+      },
     );
     const chosen = adapters.find((adapter) => adapter.id === answers[adapterChoiceKey(ask.capability)]);
     const own = chosen === undefined ? {} : adapterAnswers(chosen.id, answers);
@@ -509,7 +552,7 @@ function resolve(
         ? []
         : chosen.wizardSteps
             .filter((step) => step.when === undefined || step.when(own))
-            .map((step) => adapterStep(chosen, step));
+            .map((step) => adapterStep(chosen, step, preset.current));
     if (inStack) {
       // Piece by piece: each choice, then the chosen adapter's own steps.
       stackSteps.set(ask.capability, [choice, ...steps]);
@@ -519,6 +562,8 @@ function resolve(
     if (chosen === undefined) continue;
     if (group === reach) reachSteps.set(ask.capability, steps);
     else group.adapterSteps.push(...steps);
+    if (chosen.id === 'booking.calcom' || chosen.id === 'booking.calendly')
+      group.adapterSteps.push(coreStep(bookingStep));
     // Whatever the calendar, the receptionist has to know which of its events are invitations.
     if (ask.capability === CALENDAR_CAPABILITY) {
       hasCalendar = true;
@@ -755,7 +800,8 @@ export function stepProblems(
   stepId: string,
   answers: Answers,
   only?: string,
+  opts?: WizardPlanOptions,
 ): string[] {
-  const step = resolve(registry, preset, answers, only).steps.find((candidate) => candidate.view.id === stepId);
+  const step = resolve(registry, preset, answers, only, opts).steps.find((candidate) => candidate.view.id === stepId);
   return step === undefined ? [] : problemsOf(step, answers);
 }

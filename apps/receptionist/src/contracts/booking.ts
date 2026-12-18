@@ -149,6 +149,7 @@ export interface BookingAdapter {
   readonly dailyLimit?: number;
   /** Lists bookable event types for the configured account. */
   eventTypes(signal: AbortSignal): Promise<BookingEventType[]>;
+  checkEventType?(id: string, signal: AbortSignal): Promise<{ ok: true } | { ok: false; reason: string }>;
   /** Lists free slots in the given UTC window for an event type. */
   slots(window: BookingWindow, signal: AbortSignal): Promise<BookingSlot[]>;
   /** Books one slot for an attendee. Throws `BookingError('slot_taken')` if the slot is gone. */

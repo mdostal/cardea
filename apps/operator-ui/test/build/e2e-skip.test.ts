@@ -15,7 +15,7 @@ describe('UI.27 browser smoke', () => {
     const browsers = mkdtempSync(join(tmpdir(), 'operator-ui-no-browsers-'));
     const result = spawnSync(process.execPath, ['e2e/smoke.spec.ts'], {
       cwd: root,
-      env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: browsers },
+      env: { ...process.env, CARDEA_UI_E2E_CHROMIUM: '', PLAYWRIGHT_BROWSERS_PATH: browsers },
       encoding: 'utf8',
       timeout: 60_000,
     });

@@ -16,6 +16,11 @@ import { MINUTE } from './store-rig.js';
 
 /** The receptionist of the full setup, and whom it answers for. */
 export const NAMES = { receptionistName: 'Example Studio', answersFor: 'Example Studio' };
+/**
+ * The same, as a meeting of the calendar double opens: it names the invitation's title (PANT-3003). The organiser
+ * shares the receptionist's own domain, so no company is said.
+ */
+export const INVITED = { ...NAMES, about: { title: 'Example planning' } };
 export const NOTES_ONLY: Kept = { notes: true, audio: false };
 
 export const talk = (say: string): TurnDecision => ({ say, action: null });

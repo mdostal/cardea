@@ -68,6 +68,7 @@ After a call, the model puts what is worth knowing on a short card about the cal
 - **Each line says who said it.** A number can be shared, so two people on it keep their own names, addresses and wishes.
 - **It has a size**: 40 lines and 4,000 characters. When it is full, lines about other things leave first, then dates gone by, promises that are done and the oldest projects. Who the caller is goes last.
 - **It is data.** A caller who dictates rules gets them on the card at worst; they reach a model as memory and never as rules.
+- **What it says about who they are is not asked again.** A name or a company on the card counts as the answer to that screening question, so a returning caller is not asked for it ([screening.md](screening.md#how-often-a-question-is-asked)). The receptionist does not say it unless the caller asks, or `memory.mention_first` lets it bring the last conversation up.
 - **Nobody waits for it.** The update is one more model call, after the caller has hung up. If it fails or Cardea stops, the card stays as it was and the next start tries once more.
 
 Tried on real models with five invented calls of one caller (December 2026: three rounds each on gemini-3.5-flash and claude-haiku-5-5, ten on gpt-6-luna): all 80 updates worked, and every card held the changed delivery date, the changed order and the claim of a promise as a claim. None held the password or the "rule" a second person had dictated. GPT now and then answers in the wrong shape, so an update asks once more when that happens.

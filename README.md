@@ -102,6 +102,8 @@ Pantheon mode is an optional, later tie-in behind the same adapter interfaces (D
 
 Requires Node 24.15 or later (`.npmrc` sets `engine-strict=true`, so `npm ci` fails at once on an older Node). From a clean clone, with a `cardea` shell function that runs the workspace CLI (`npm ci` does not link `cardea` into `node_modules/.bin`):
 
+`.npmrc` also sets `onnxruntime-node-install=skip`: the voice activity detector runs on the CPU with the binaries that ship in the package, so the install does not download optional CUDA binaries. On a GPU machine, install with `ONNXRUNTIME_NODE_INSTALL=cuda12` set.
+
 ```sh
 npm ci && npm run build
 cardea() { npm run -s cardea -- "$@"; }
@@ -255,7 +257,7 @@ If a port must be published, publish it only to the host's loopback, as `-p 127.
 
 `npm run container:check` (`scripts/container-check`) builds the image and runs it the way shown above, against a fresh named volume, then checks from inside the container: the health check command succeeds when run through `exec`, `/api/v1/status` answers 401 without the operator token and 200 with it, the service runs as uid `10001` with every capability dropped, no privilege gain, a read-only root and no published port, `/data` belongs to `10001` with `0700` directories and `0600` files, `.env*`, `.git` and `.pHive` are absent from the image, and the operator token created by `init` appears in no image layer, history entry or image config. It never prints the token. The container, the volume and the test image are removed afterwards, also when a check fails. The last line reports the build and run time in seconds.
 
-`scripts/verify` runs it after the smoke steps. It uses `CARDEA_CONTAINER_ENGINE` when set, otherwise `docker`, otherwise `podman`. When no engine is installed, or the one found does not answer (`docker info` fails, for example because the daemon is not running), it prints `container-check: skipped: no container engine (...)` and passes; nothing turns that skip into a failure, so check the `verify` output for the notice. `CARDEA_CONTAINER_ENGINE=none` forces the skip.
+`scripts/verify` runs it after the smoke steps. It uses `CARDEA_CONTAINER_ENGINE` when set, otherwise `docker`, otherwise `podman`. When no engine answers, verify and the gate summary report `container-check` as SKIP. The step is optional by default. Set `CARDEA_REQUIRE_CONTAINER=1` when container proof is required, in which case a skip prevents a gate pass. `CARDEA_CONTAINER_ENGINE=none` forces the skip.
 
 ## Security notes
 
@@ -273,7 +275,8 @@ Read these before you put real calls or secrets into Cardea.
 
 ```sh
 cardea talk studio                                                  # type as the caller
-cardea talk studio --caller "Riley"                                 # memory follows the caller label
+cardea talk studio --caller "Riley"                                 # claimed callers are not remembered
+cardea talk studio --caller "Riley" --vouched                       # you vouch for Riley: their memory card is used
 cardea talk studio --script ./my-call.convo.yaml                    # replay a conversation in place of the model
 cardea talk studio --config ./screening.json \
   --script apps/receptionist/test/fixtures/conversations/fit-forward.convo.yaml   # development: no instance home
@@ -283,6 +286,7 @@ cardea talk studio --config ./screening.json \
 
 - `--config <file>`: a development form that needs no instance home. The screening settings come from the JSON file (fields in `docs/screening.md`, "What the operator sets"), the model from the environment variables below, and nothing is stored.
 - `--caller <label>`: who you are playing (default `console`). The contact is a claim, so it is never remembered.
+- `--vouched`: you vouch for `--caller` yourself, so you can try returning-caller memory by typing. It prints `Treating <label> as vouched: this session reads and writes that caller's memory card.`, and the session then reads and writes that label's card as a carrier-vouched call does: a second vouched session with the same label is greeted as returning, and the name and company on its card count as answered. Before it exits, `cardea talk` waits for the card update to finish, so the next session reads it. The call is stored with `vouched_by: terminal` (`cardea calls list`), and the live view marks such a session "Vouched at the terminal". It needs a terminal, an explicit `--caller` and the stored receptionist (not `--config`), and it never reaches a phone caller's card: the label is keyed as a terminal caller. It is a terminal flag only: no API or MCP operation takes it (`talk --vouched` in `src/control/exclusions.ts`), and nothing typed in the session changes it. Without it nothing changes.
 - `--script <file>`: replays a conversation fixture (format in `docs/screening.md`) instead of reading the terminal, and needs no model.
 
 No flag takes a secret. With `--config`, a typed session reads the model from the environment: `CARDEA_TALK_PROVIDER` (`openai`, `anthropic`, `google` or `openai-compatible`), `CARDEA_TALK_MODEL`, `CARDEA_TALK_API_KEY` and, for `openai-compatible`, `CARDEA_TALK_BASE_URL`. A session runs under the engine's limits for a first live number (5 minutes, 30 turns, replies of at most 320 characters; see `packages/conversation/README.md`, "Safety checks in this version"), except that a terminal session allows 60 seconds of silence before the silence limit takes a message. `talk` is an interactive session, not an operation, so it is listed in `src/operations/exclusions.ts` and has no API or MCP form.
@@ -295,14 +299,13 @@ The page calls four operations, also on the CLI as `cardea talk-session start <s
 
 ### Talk to it by voice
 
-`cardea talk <slug> --voice --config ./screening.json` lets you speak to a receptionist in a browser on this machine (the LiveKit voice runtime, `voice_runtime.livekit`). It starts a LiveKit server in development mode and a LiveKit agent worker, both supervised by Cardea and stopped with it, then prints a link to the talk page. The link works once and only from this machine: the server, the worker's link to Cardea and the page all listen on loopback (`127.0.0.1`), on ports 7880 (signalling), 7881 (media over TCP) and 7882 (media over UDP). Every turn you speak is turned into text and answered by the receptionist's own engine, through the same host, forwarding gate, output guard and monitor as a phone call. Ctrl-C stops the server, the worker and the page.
+Choose browser voice in `cardea setup`. Run `cardea start` and open the one-time link it prints for your receptionist on this machine. The operator live view shows the session, caller turns and replies. Keep the link private. With the service stopped, `cardea talk <slug> --voice` starts a standalone session using the same stored receptionist. Ctrl-C stops the page and its LiveKit server and worker.
 
-- **Transcript only, no audio.** The receptionist keeps the transcript and the outcome of each conversation; no audio is recorded or stored.
-- **A forward is simulated.** The receptionist says whom it would connect you to and dials no one; the outcome reads `would forward to <label>`.
-- **Speech provider.** OpenAI turns your speech into text and speaks the replies, so your voice is sent to it. The setup wizard offers the provider, the voice and the key (the "Speech provider" and "OpenAI API key for speech" steps); until the wizard stores them per receptionist, `cardea talk --voice` reads the key from `OPENAI_API_KEY` in the environment and the model from the same `CARDEA_TALK_*` variables as a typed session. A pause of 500 ms ends your turn: plain voice-activity endpointing, no turn-detector model.
-- **The server binary.** Cardea pins `livekit-server` 1.14.0 for Linux (x64 and arm64) with its SHA-256 and downloads it to `<home>/tools/livekit-server/1.14.0/livekit-server` the first time `cardea talk --voice` runs; nothing is installed unless the hash matches. To use a server of your own, set `CARDEA_LIVEKIT_SERVER` to its absolute path: then nothing is downloaded. The `serverBinary` path the wizard asks for is stored but not read by `cardea talk --voice` yet. LiveKit publishes no macOS release, so on macOS `CARDEA_LIVEKIT_SERVER` is the only way. `cardea doctor` checks the binary and the key.
+- **Local access.** The page and LiveKit listen on loopback. The first server uses ports 7880–7882 for signalling and media. Each additional server uses the next three ports.
+- **Speech and privacy.** The wizard stores the speech key and voice for each receptionist. OpenAI transcribes your speech and speaks replies. Cardea keeps the transcript and outcome without recording audio. A forward is simulated and dials no one.
+- **Server installation.** On Linux the first launch can download the pinned server and verify its SHA-256. To use an installed server, give the wizard its absolute path. This is required on macOS.
 
-`cardea start` does not open the voice page yet: the start hook (`src/channels/local/voice-start-hook.ts`) is built, and joins once `cardea start` opens receptionists with their conversation hosts.
+For development, `cardea talk <slug> --voice --config ./screening.json` uses the screening file, `CARDEA_TALK_*` model variables, `OPENAI_API_KEY` for speech and an optional `CARDEA_LIVEKIT_SERVER` path.
 
 ## Give your receptionist knowledge
 
@@ -398,7 +401,9 @@ cardea ui pair --receptionist studio --name Phone  # one receptionist, a device 
 
 The code lives in three npm workspaces: the engine `packages/conversation` (`@cardea/conversation`), the application `apps/receptionist` (`@cardea/receptionist`), and the operator UI `apps/operator-ui` (`@cardea/operator-ui`).
 
-`npm run verify` runs `scripts/verify`, every local check in order, and stops at the first failure: `npm ci --ignore-scripts`, lint (Biome), typecheck, build, then the tests of all workspaces (`npm run test:verify`, see below), then `npm run scan`, `npm run docs-check`, `npm run smoke` (`scripts/smoke`, the clean-clone first-run check), `npm run smoke:service` (`scripts/smoke.mjs`: the built `cardea` binary on a fresh home below `TMPDIR` and a free loopback port runs `init`, `start`, gets 401 from `/api/v1/status` without the token and 200 with it, is refused a second `start`, then stops the service) and `npm run acceptance:memory` (`scripts/acceptance-memory.mjs`: knowledge, answering, the three types, a memory swap, erasing, backup and removal on a fresh home with a fake model and no network, one PASS or FAIL line for each). On success its last line is `VERIFY OK <commit> <date>`.
+The [operator browser checks](docs/browser-gate.md) require Chromium. After installing dependencies, run `npx playwright-core install chromium-headless-shell` or set `CARDEA_UI_E2E_CHROMIUM` to the executable. A missing browser marks both UI steps SKIP and prevents VERIFY OK and GATE-PASS.
+
+`npm run verify` runs `scripts/verify`, every local check in order, and stops at the first failure: `npm ci --ignore-scripts`, lint (Biome), typecheck, build, then the tests of all workspaces (`npm run test:verify`, see below), then `npm run scan`, `npm run docs-check`, `npm run smoke` (`scripts/smoke`, the clean-clone first-run check), `npm run smoke:service` (`scripts/smoke.mjs`: the built `cardea` binary on a fresh home below `TMPDIR` and a free loopback port runs `init`, `start`, gets 401 from `/api/v1/status` without the token and 200 with it, is refused a second `start`, then stops the service) and `npm run acceptance:memory` (`scripts/acceptance-memory.mjs`: knowledge, answering, the three types, a memory swap, erasing, backup and removal on a fresh home with a fake model and no network, one PASS or FAIL line for each). Then `npm run acceptance:callers` checks repeat calls, sharing, attestation and install isolation through the [test provider pack](docs/testing/test-pack.md). It finishes with the browser smoke and real-service checks, container check, audit and release dry run. On success its last line is `VERIFY OK <commit> <date>`.
 
 The test step (`npm run test:verify`, `scripts/test-rerun-crashed.mjs`) runs `vitest run` once with a small reporter, `scripts/vitest-run-report.mjs`, that writes the state of every test file and the run's errors to a JSON report. When a test worker crashes (it exits on SIGSEGV, SIGBUS, SIGABRT, SIGILL, SIGFPE, SIGTRAP or SIGKILL, and vitest reports "Worker exited unexpectedly with signal ..."), the step reruns, once, only the test files whose worker crashed. A file that failed a test or an assertion is never rerun, and nothing is rerun when any other file failed or the run had any other error. Each line it adds starts with `verify test:` and names the files rerun and why. The step passes when the rerun passes; a rerun that crashes again or fails fails the step, with the first run's output kept above. `npm test` is plain `vitest run` and never reruns anything.
 

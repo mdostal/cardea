@@ -78,6 +78,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', brand: 'Example Studio', blurb: 'Test receptionist' },
     output: { slug: 'studio', recovered: false, next: 'cardea start' },
   },
+  'scenario.apply': {
+    input: { scenario: 'brand: Example\nreceptionists: [{slug: front, levels: [public]}]' },
+    output: { next: 'cardea receptionist list' },
+  },
   'settings.set': {
     input: { slug: 'studio', key: 'type', value: 'full' },
     output: {
@@ -302,7 +306,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       handover: {
         id: 'ho_00000000-0000-0000-0000-000000000001',
         source: 'gigradar',
-        contact_key: 'email:guest@example.com',
+        contact_id: 'ct_000000000000000000000003',
         person_name: '',
         person_email: 'guest@example.com',
         person_phone: null,
@@ -316,7 +320,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
         updated_at: '2026-01-01T00:00:00.000Z',
       },
       contact_level: {
-        contact_key: 'email:guest@example.com',
+        contact_id: 'ct_000000000000000000000003',
         person_name: '',
         level: 'public',
         reason: 'Handed over by gigradar: Intro call',
@@ -339,7 +343,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       handover: {
         id: 'ho_00000000-0000-0000-0000-000000000001',
         source: 'gigradar',
-        contact_key: 'email:guest@example.com',
+        contact_id: 'ct_000000000000000000000003',
         person_name: '',
         person_email: 'guest@example.com',
         person_phone: null,
@@ -353,7 +357,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
         updated_at: '2026-01-01T00:00:00.000Z',
       },
       contact_level: {
-        contact_key: 'email:guest@example.com',
+        contact_id: 'ct_000000000000000000000003',
         person_name: '',
         level: 'role',
         reason: 'Screened and approved',
@@ -368,7 +372,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', email: 'guest@example.com', level: 'role', reason: 'Screened' },
     output: {
       contact_level: {
-        contact_key: 'email:guest@example.com',
+        contact_id: 'ct_000000000000000000000003',
         person_name: '',
         level: 'role',
         reason: 'Screened',
@@ -568,6 +572,27 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   'meetings.leave': {
     input: { slug: 'studio', id: 'meeting-1' },
     output: { id: 'meeting-1', state: 'ended', changed: true },
+  },
+  'meetings.chat.live': {
+    input: {
+      slug: 'studio',
+      id: 'meeting-1',
+      panel: { room: 'abc-defg-hij', messages: [{ author: 'Guest', at: '2026-01-01T00:00:00.000Z', text: 'Hello' }] },
+    },
+    output: { added: 1 },
+  },
+  'meetings.contacts.extract': { input: { slug: 'studio', id: 'meeting-1' }, output: { added: 1, incomplete: false } },
+  'meetings.contacts.approve': {
+    input: { slug: 'studio', id: 'meeting-1', contact: 'draft-1' },
+    output: { id: 'draft-1', state: 'draft' },
+  },
+  'meetings.contacts.reject': {
+    input: { slug: 'studio', id: 'meeting-1', contact: 'draft-1' },
+    output: { id: 'draft-1', state: 'draft' },
+  },
+  'meetings.contacts.edit': {
+    input: { slug: 'studio', id: 'meeting-1', contact: 'draft-1', field: 'role', value: 'Designer' },
+    output: { id: 'draft-1', state: 'draft' },
   },
   'meetings.chat.import': {
     input: { slug: 'studio', chat: { name: 'chat.txt', text: 'Ada Example\n10:00 AM\nHello' }, meeting: 'meeting-1' },

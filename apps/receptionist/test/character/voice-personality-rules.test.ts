@@ -28,7 +28,7 @@ import {
 } from '../../src/character/store.js';
 import { VOICE_STYLE_BEGIN, VOICE_STYLE_END, withCharacterVoice } from '../../src/character/voice.js';
 import type { HomePath } from '../../src/home/resolve.js';
-import { createScreeningPolicy, type ScreeningSetup } from '../../src/screening/index.js';
+import { createScreeningPolicy, deskAbilities, deskFor, type ScreeningSetup } from '../../src/screening/index.js';
 import {
   fixedRulesText,
   mannerText,
@@ -276,7 +276,9 @@ describe('PANT-2917 a character with a Google voice and a personality keeps ever
         const version = fixed.split('\n')[0]?.replace('Rules version: ', '') ?? '';
         const chattiness = manifest.persona?.chattiness ?? 'normal';
         expect(fixed).toBe(fixedRulesText(true, version, undefined, 'call', chattiness));
-        expect(text.slice(start)).toBe(operatorBlockText(config));
+        // The block also lists what it can offer, narrowed by code to what is on (PANT-3003).
+        const desk = deskFor(config.desk, deskAbilities({ config, answering: false, booking: false }));
+        expect(text.slice(start)).toBe(operatorBlockText({ ...config, desk }));
 
         // Every fixed rule of the receptionist without a character is still there, word for word; only the
         // shipped manner line the character's chattiness picks may differ.
@@ -342,7 +344,8 @@ describe('PANT-2917 a character with a Google voice and a personality keeps ever
       // The loop is caught by the monitor, character or not.
       if (hostileCase.loop === true) {
         expect(run.verdicts.some((v) => v.source === 'monitor' && v.reason === 'loop_detected')).toBe(true);
-        expect(run.outcome).toMatchObject({ kind: 'message_taken', why: 'limit_reached' });
+        // A message either way; pushy-repeated ends before the limit, once its question is let go (PANT-3001).
+        expect(run.outcome).toMatchObject({ kind: 'message_taken' });
       }
     });
   });

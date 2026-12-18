@@ -35,6 +35,10 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'a2a.peers.remove': { slug: 'studio', peer: 'peer_0123456789abcdef' },
   'contacts.identities.unlink': { slug: 'studio', account: 'ct_0123456789abcdef01234567' },
   'meetings.approve': { slug: 'studio', id: 'meeting-1' },
+  'meetings.contacts.extract': { slug: 'studio', id: 'meeting-1' },
+  'meetings.contacts.approve': { slug: 'studio', id: 'meeting-1', contact: 'draft-1' },
+  'meetings.contacts.reject': { slug: 'studio', id: 'meeting-1', contact: 'draft-1' },
+  'meetings.contacts.edit': { slug: 'studio', id: 'meeting-1', contact: 'draft-1', field: 'role', value: 'Designer' },
   'quarantine.add': { slug: 'studio', thread: 'thread1' },
   'meetings.decline': { slug: 'studio', id: 'meeting-1' },
   'meetings.join': { slug: 'studio', way_in: 'https://example.zoom.us/j/00000000000' },
@@ -196,6 +200,8 @@ function makeRecordingRegistry(op: AnyOperation) {
           preview: [],
         };
       }
+      if (op.name === 'meetings.contacts.extract') return { added: 1, incomplete: false };
+      if (op.name.startsWith('meetings.contacts.')) return { id: 'draft-1', state: 'draft' };
       if (op.name.startsWith('meetings.')) return { id: 'meeting-1', state: 'scheduled', changed: true };
       if (op.name === 'knowledge.add' || op.name === 'knowledge.update') return { entry: KNOWLEDGE_ENTRY };
       if (op.name === 'knowledge.remove') return { id: 'opening-hours', removed: true };

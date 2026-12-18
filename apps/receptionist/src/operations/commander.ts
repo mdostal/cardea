@@ -69,6 +69,7 @@ export interface CliRuntime {
    * Opens a stored receptionist for a terminal conversation (`cardea talk <slug>`); cli/main.ts
    * supplies it from the composition root. Absent, `talk` needs `--config`.
    */
+  openVoice?: NonNullable<import('./interactive/talk-voice.js').TalkVoiceIo['openStored']>;
   openTalk?(
     home: HomePath,
     input: { slug: Slug; llm?: LlmAdapter; limits: ConversationLimits; write(line: string): void },

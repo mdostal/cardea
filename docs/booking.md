@@ -4,15 +4,23 @@ A caller who wants an appointment is offered free times from your booking page, 
 
 It needs two things: a booking adapter (`booking.calcom`, for Cal.com in the cloud or your own, `booking.calendly`, for Calendly, or `booking.google`, for a calendar of the receptionist's own in a Google account) and the event type callers may book.
 
-```sh
-cardea settings wizard <slug> booking                  # the Cal.com API key and address
-cardea settings set <slug> booking.event_type <id>     # nothing is offered until this is set
+Choose Cal.com or Calendly in setup, or run `cardea settings wizard <slug> booking` for an existing receptionist. Enter the account key, choose the time zone and pick an event from the account. The wizard sets the mode to `hold`, so you approve each request. Calendly events with payment or required custom questions are refused.
+
+For scripted setup, include these answers alongside the other receptionist settings. Replace the example event ID with one from your account.
+
+```yaml
+adapters.booking: booking.calcom
+booking.calcom.API_KEY_FILE: ./calcom.key
+booking.event_type: "101"
+booking.time_zone: Europe/Paris
 ```
+
+For Calendly use `booking.calendly`, `booking.calendly.PERSONAL_ACCESS_TOKEN_FILE` and the full event type URI. Setup checks the event before saving. If calls stop offering times, run `cardea doctor`. It checks for a missing selection and asks the active provider for free times. An empty calendar response is valid.
 
 | Setting | Default | |
 | --- | --- | --- |
 | `booking.mode` | `hold` | `hold`: you approve each request. `book`: booked during the call. `off`: never offered |
-| `booking.event_type` | none | The id of the Cal.com event type |
+| `booking.event_type` | none | The event ID or Calendly event type URI |
 | `booking.days_ahead` | 14 | How far ahead times are offered, 1 to 90 |
 | `booking.daily_limit` | 10 | In `book` mode, after this many in a day the rest are held for you |
 | `booking.notice_hours` | 4 | Minimum notice before an offered time, in hours, 0 to 168 |
@@ -138,9 +146,29 @@ A file that could not be enforced is refused, naming the key: a page that is not
 
 ### Booking tiers and verified identity
 
-A **booking tier** (`outsiders`, `clients`, `insiders`) is a list of knowledge-level ids and an optional static booking page. A recipient is in the tier of their contact's level only when their identity is verified; everyone else is an outsider. For mail that means both: DMARC passed for the domain of the From address, and the address is a contact of this receptionist (`cardea levels set <slug> --email <address> --level <level>`). A forged From, a message with no authentication result, a stranger and a caller on the phone are outsiders, whatever they say about themselves. The mail listener hands over the DMARC result; the check is `apps/receptionist/src/policy/identity.ts`.
+A **booking tier** (`outsiders`, `clients`, `insiders`) is a list of knowledge-level ids and an optional static booking page. A recipient is in the tier of their contact's level only when their identity is verified; everyone else is an outsider. For mail that means both: DMARC passed for the domain of the From address, and the address is a contact of this install (`cardea levels set <slug> --email <address> --level <level> --reason <text>`). A forged From, a message with no authentication result, a stranger and a caller on the phone are outsiders, whatever they say about themselves. The mail listener hands over the DMARC result; the check is `apps/receptionist/src/policy/identity.ts`.
+
+Use `cardea levels list <slug>` to find an install contact ID. Pass `--contact-id <ct_id>` to filter that list or to set a level with `cardea levels set <slug> --contact-id <ct_id> --level <level> --reason <text>`. The API and MCP operations `contacts.levels.list` and `contacts.levels.set` use `contact_id`. The level follows the caller across receptionists. Only the originating receptionist can open or complete a handover.
+
+Each receptionist transfers its existing levels and handovers when its database first opens after upgrade. If several records resolve to the same ID, the most recently updated level wins.
 
 Cardea's own offers stay one-use links and discrete times (D6). A tier's static page (D7) goes only to a verified recipient of that tier or above; the outsiders page is the public default. On a typed channel the model is told the one page the recipient may be given, and nothing else of the policy. On a call no page is put in front of it: a link is never read aloud.
+
+### Times offered under a policy
+
+With a policy, the provider's free times are offered only when they sit inside `working_hours`, outside every hard block and approval-only window, after the notice, and clear of every busy interval of the receptionist's calendar and the policy's `busy_calendars` (S13.6). Busy times are read as intervals only, never titles ([calendar.md](calendar.md#busy-times)). When a listed calendar cannot be read, no time is offered and the conversation goes on without them.
+
+`proposeSlots` (`apps/receptionist/src/policy/slots.ts`) gives the times for a draft: two or three discrete segments of `segment_minutes`, never a range, spread over days, each labelled in your zone and, when the other side's zone is known, theirs (`Tue Dec 15, 2:00–3:00 PM CT (3:00–4:00 PM ET)`). The other side's `counterparty_hours` (default 08:00-20:00 in their zone) are kept. A time someone asks for inside a hard block is refused, whoever asks. When fewer than two times fit, the `fallbacks` follow in your order: your `evening_window` as their morning, an async video, a screener call no sooner than `screener_call_min_lead_days`.
+
+| Key | What it is |
+| --- | --- |
+| `working_hours` | `{ days, start, end }`: when ordinary times are offered (default Monday to Friday 09:00-17:00) |
+| `busy_calendars` | Further calendars of the same account whose busy times count (Google calendar ids); never written to |
+| `counterparty_hours` | `{ start, end }` in the other side's zone (default 08:00-20:00) |
+
+### Booking in a typed conversation
+
+A conversation on a text channel books as a call does (S13.6): the same free times, the same read-back of the address and the same hold or book. A call that only takes a message still books nothing.
 
 ### The leak guard
 

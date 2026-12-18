@@ -132,6 +132,11 @@ export interface SessionRecording {
   openingLine(line: string): string;
   /** Who is speaking in the next turn, by the platform's label: kept with that turn, as untrusted text. */
   noteSpeaker(label: string): void;
+  /**
+   * Keeps one line of a conversation that does not run through `handler` (a speech-to-speech runtime,
+   * PANT-2921): what the caller said, or what they heard.
+   */
+  noteLine(role: 'party' | 'assistant', text: string): void;
   /** The session is over: the carrier recording stops. Never rejects. */
   finish(): Promise<void>;
 }
@@ -281,6 +286,10 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
               : (announcedGreeting(sessions.mode(sessionId) ?? decided, line) ?? line);
           sessions.noteTurn(sessionId, 'assistant', spoken);
           return spoken;
+        },
+        noteLine(role, text) {
+          const line = text.trim();
+          if (line !== '') sessions.noteTurn(sessionId, role, line);
         },
         noteSpeaker(label) {
           // A platform's text: one line of it, and not more than a name needs.

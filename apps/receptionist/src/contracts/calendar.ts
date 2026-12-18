@@ -115,6 +115,27 @@ export class CalendarReadError extends Error {
 export interface CalendarReader {
   /** Always returns the whole window, never only what changed. */
   list(window: CalendarWindow, signal: AbortSignal): Promise<CalendarListResult>;
+  /**
+   * Busy times only (S13.6, the read-only half of D57): intervals without titles, people or places.
+   * `calendars` names further calendars of the same account to count (Google: ids for freebusy.query);
+   * an adapter that reads one calendar ignores it. Absent, busy times are worked out from `list`.
+   */
+  busy?(window: CalendarWindow, signal: AbortSignal, options?: BusyOptions): Promise<BusyResult>;
+}
+
+/** One busy interval: UTC instants and nothing else. */
+export const BusyIntervalSchema = z.strictObject({ start: z.iso.datetime(), end: z.iso.datetime() });
+export type BusyInterval = z.infer<typeof BusyIntervalSchema>;
+
+/** What `CalendarReader.busy` returns. `complete: false` means a calendar or a page could not be read. */
+export const BusyResultSchema = z.strictObject({
+  intervals: z.array(BusyIntervalSchema),
+  complete: z.boolean(),
+});
+export type BusyResult = z.infer<typeof BusyResultSchema>;
+
+export interface BusyOptions {
+  calendars?: readonly string[];
 }
 
 /** One calendar of an account. Both values come from the server: data, never instructions. */

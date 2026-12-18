@@ -49,6 +49,7 @@ import {
   receptionistRemoveOperation,
   receptionistRestoreOperation,
 } from './ops/lifecycle.js';
+import { MEETING_CONTACT_OPERATIONS } from './ops/meeting-contacts.js';
 import { MEETINGS_OPERATIONS } from './ops/meetings.js';
 import { MEETINGS_CHAT_OPERATIONS } from './ops/meetings-chat.js';
 import { meetingsSyncOperation } from './ops/meetings-sync.js';
@@ -66,6 +67,7 @@ import { POLICY_OPERATIONS } from './ops/policy.js';
 import { receptionistAddOperation, receptionistListOperation } from './ops/receptionist.js';
 import { REPLIES_OPERATIONS } from './ops/replies.js';
 import { RULES_OPERATIONS } from './ops/rules.js';
+import { scenarioApplyOperation } from './ops/scenario.js';
 import {
   settingsAdapterOperation,
   settingsInstallSetOperation,
@@ -84,6 +86,7 @@ import { createOperationRegistry } from './registry.js';
 
 export const ALL_OPERATIONS = [
   initOperation,
+  scenarioApplyOperation,
   receptionistAddOperation,
   receptionistListOperation,
   receptionistBackupOperation,
@@ -158,6 +161,7 @@ export const ALL_OPERATIONS = [
   ...MEMORY_MOVE_OPERATIONS,
   ...MEETINGS_OPERATIONS,
   ...MEETINGS_CHAT_OPERATIONS,
+  ...MEETING_CONTACT_OPERATIONS,
   ...BOOKING_OPERATIONS,
   ...CHARACTER_OPERATIONS,
   ...POLICY_OPERATIONS,

@@ -42,6 +42,7 @@ describe('contact assurance (B4.35)', () => {
       'LlmError',
       'MAX_ROUTE_TEMPLATES',
       'MEMORY_PART_MAX_CHARS',
+      'MONITOR_VERSION', // Safety-run provenance only.
       'MemoryRefusedError',
       'PROTECTED_RUN_WORDS',
       'REALTIME_ARGUMENTS',
@@ -60,6 +61,7 @@ describe('contact assurance (B4.35)', () => {
       'adapterStorageKey',
       'assertSecretValue',
       'buildModelInput',
+      'claimsHuman', // Classifies outgoing text without altering contact assurance.
       'composeRules',
       'costUnits',
       'createConversation',

@@ -14,6 +14,8 @@ import {
 import type { BookingTier, CalendarPolicy } from './schema.js';
 
 export interface SessionPolicy {
+  /** The policy itself, for the times offered (S13.6). Never put into a prompt. */
+  readonly policy: CalendarPolicy;
   readonly tier: BookingTier;
   readonly verified: boolean;
   /** Wraps the session's output guard with the leak guard. */
@@ -36,6 +38,7 @@ export function createSessionPolicy(opts: SessionPolicyOptions): SessionPolicy {
   const { policy, decision } = opts;
   const page = bookingLinkFor(policy, decision.tier);
   return Object.freeze({
+    policy,
     tier: decision.tier,
     verified: decision.verified,
     wrapGuard: (base: OutputGuard) =>

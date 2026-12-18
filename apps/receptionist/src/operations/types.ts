@@ -10,6 +10,7 @@ import type { CallRecordsAccess } from '../calls/records.js';
 import type { TalkSessions } from '../channels/local/types.js';
 import type { AccountMemoryAccess } from '../core/account-memory.js';
 import type { CallerCardsAccess } from '../core/caller-cards.js';
+import type { MeetingContactServices } from '../core/meeting-contacts.js';
 import type { MeetingChatServices } from '../core/meetings-chat.js';
 import type { MemoryMoveAccess } from '../core/memory-move.js';
 import type { DataHandlingAccess } from '../data-handling/types.js';
@@ -259,6 +260,8 @@ export interface WizardServices {
    * field. Says only whether one is held; the value never leaves the secret store.
    */
   secretPresent(home: HomePath, key: { slug: Slug; adapterId: string; name: string }): Promise<boolean>;
+  /** Whether a Mnemosyne server with install spaces answers here; without it `memory.mnemosyne` is not offered (PANT-2794). */
+  mnemosyneSpaces?(): Promise<boolean>;
 }
 
 /** Who makes a settings change, for its audit row. `confirmedVia` is absent when nothing was confirmed. */
@@ -345,6 +348,7 @@ export interface SettingsServices {
       adapter: string | null;
       settings?: Record<string, unknown>;
       /** Which events are invitations, stored in the same change. Another answer than now needs a person. */
+      booking?: { mode: 'hold'; event_type: string; time_zone: string } | undefined;
       invitations?: { select: 'attendee' | 'every_event'; invite_address?: string };
     },
     by: ChangeBy,
@@ -505,7 +509,7 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    */
   speech?(home: HomePath, slug: Slug, adapterId: string, settings: Record<string, unknown>): Promise<TtsAdapter>;
   /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */
-  doctor(home: HomePath): Promise<DoctorFinding[]>;
+  doctor(home: HomePath, probeModel?: boolean): Promise<DoctorFinding[]>;
   /**
    * Writes an install-level `system_audit` row about browser sessions (ui-auth-session). Absent in a
    * stub: the session change is then made without the row.
@@ -521,6 +525,7 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   meetings?: MeetingsServices;
   /** The chats of a receptionist's meetings (PANT-2758); absent in a process built without them. */
   meetingChat?: MeetingChatServices;
+  meetingContacts?: MeetingContactServices;
   /** Booking requests and Cardea-made bookings; absent in a process built without them. */
   booking?: BookingServices;
   /** Held replies waiting for operator approval; absent in a process built without them. */

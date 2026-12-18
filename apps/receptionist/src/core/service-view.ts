@@ -107,8 +107,8 @@ export function withRunningService(services: OperationServices): OperationServic
         return channels === undefined ? row : { ...row, channels };
       });
     },
-    async doctor(home) {
-      const findings = await services.doctor(home);
+    async doctor(home, probeModel) {
+      const findings = await services.doctor(home, probeModel);
       const now = await statusOf(home);
       if (now === undefined) return [...findings, ...(await bookingNoticeFindings(home, []))];
       if (now === NO_ANSWER) {

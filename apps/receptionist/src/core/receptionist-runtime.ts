@@ -9,10 +9,18 @@
 // adapters its own settings name (D10).
 
 import { createHash } from 'node:crypto';
-import type { Clock, ConversationLimits, LlmAdapter, LlmError, Registry } from '@cardea/conversation';
+import type {
+  Clock,
+  ConversationLimits,
+  LlmAdapter,
+  LlmError,
+  RealtimeCostMapping,
+  Registry,
+} from '@cardea/conversation';
 import { createAccountsProvider } from '../answers/accounts-provider.js';
 import { createAnswersProvider } from '../answers/provider.js';
 import { createBookingSession, openBookingStore } from '../booking/index.js';
+import { busyAcross } from '../calendar/busy.js';
 import { createCardQueue } from '../calls/card-queue.js';
 import { createRecallIndex, lastConversation } from '../calls/recall-index.js';
 import { type CallFacts, createSqliteOutcomeSink, UNKNOWN_CALL_FACTS } from '../calls/sqlite-store.js';
@@ -23,15 +31,23 @@ import type { PhonePairing } from '../channels/pairing.js';
 import { createPairingFilter, type PairingFilter } from '../channels/pairing-filter.js';
 import { meetingSpeakingName } from '../character/meeting-name.js';
 import { readInstalledCharacter } from '../character/store.js';
-import type { BookingAdapter } from '../contracts/booking.js';
+import type { BookingAdapter, BookingSlot } from '../contracts/booking.js';
+import type { BusyResult, CalendarReader } from '../contracts/calendar.js';
 import type { EmbeddingsAdapter } from '../contracts/embeddings.js';
-import type { ConversationHost, OutcomeSink } from '../contracts/index.js';
+import type { ConversationHost, FrontDesk, OutcomeSink } from '../contracts/index.js';
 import { composeEvents, emitSafely, type HostEventMeta, recordingReports } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
-import { levelSearchFor, publicKnowledgeFor } from '../knowledge/public-knowledge.js';
+import { levelSearchFor, publicKnowledgeFor, readableLevelIds } from '../knowledge/public-knowledge.js';
 import { writeAudit } from '../log/audit.js';
 import type { RecordingAccess } from '../operations/types.js';
-import { createSessionPolicy, readCalendarPolicy, recipientTier, storedContactLevels } from '../policy/index.js';
+import {
+  type CalendarPolicy,
+  createSessionPolicy,
+  readCalendarPolicy,
+  recipientTier,
+  storedContactLevels,
+} from '../policy/index.js';
+import { refusalOf } from '../policy/slots.js';
 import {
   type CallRecorder,
   createHostRecording,
@@ -45,6 +61,7 @@ import {
 } from '../recording/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
 import { meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.js';
+import { personaOf } from '../settings/persona.js';
 import {
   bookingOf,
   chattinessSettingOf,
@@ -60,6 +77,7 @@ import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import { withTakeover } from '../takeover/host-wrapper.js';
 import { createTakeoverService, type OperatorOutput, type TakeoverService } from '../takeover/service.js';
+import { CALENDAR_CAPABILITY } from '../wizard/steps/core.js';
 import type { ChooseAdapter, HomeRuntime } from './adapters.js';
 import type { LiveSide } from './live-side.js';
 import { reportingModel } from './model-failures.js';
@@ -122,10 +140,17 @@ export interface ReceptionistRuntimeDeps {
     opening?: HostEventMeta['opening'];
     /** The meeting the conversation is held in; absent on every other path. */
     meeting?: MeetingPath;
+    /**
+     * Set when the path's voice runtime is speech-to-speech (PANT-2921): every session runs on the
+     * engine's realtime governor, with this runtime's cost mapping.
+     */
+    realtime?: { costMapping: RealtimeCostMapping };
   };
   /** The carrier's call recording, on a path that has one. */
   recorder?: CallRecorder;
   limits: ConversationLimits;
+  /** Secrets used outside the active adapter choices, such as browser speech beside phone service. */
+  extraSecrets?: readonly string[];
   clock?: Clock;
   /** Replaces the stored model (a replayed conversation fixture). */
   llm?: LlmAdapter;
@@ -162,6 +187,12 @@ export interface ReceptionistRuntime {
   holds(sessionId: string): boolean;
   /** Whether a model-written text holds anything the guard protects, for a printed field. */
   withholds(text: string): boolean;
+  /**
+   * Waits for what finished conversations still write to memory (the caller's card, the recall index) and lets
+   * it finish; `close` cuts it short. `cardea talk --vouched`, a process that ends after one conversation, calls
+   * this first, so the next conversation reads the card this one wrote (PANT-3005).
+   */
+  settle(): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -188,15 +219,33 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       readSettings: () => deps.settings.document(store),
     });
     const meeting = deps.path.meeting;
+    const audience = deps.path.audience ?? 'guests';
+    /**
+     * How it answers "what can you do" (PANT-3003): the operator's `persona.*`, with the example tasks of the
+     * knowledge levels it reads on this path only (D58), and fillers only in a spoken conversation.
+     */
+    const frontDesk = async (document: object): Promise<FrontDesk> => {
+      const persona = personaOf(document);
+      const readable = persona.examples.length === 0 ? new Set<string>() : await readableLevelIds(store, audience);
+      return {
+        offers: persona.offers,
+        examples: persona.examples.filter((example) => readable.has(example.level)).map((example) => example.text),
+        fillers: persona.fillers && deps.path.channelKind !== 'message',
+        ...(persona.department === undefined ? {} : { department: persona.department }),
+        ...(persona.purpose === undefined ? {} : { purpose: persona.purpose }),
+      };
+    };
     const screening = async (): Promise<ScreeningSetup> => {
       try {
         const setup = await source.load();
         const character = readInstalledCharacter(home, slug);
         const persona = character?.manifest.persona;
+        const document = await deps.settings.document(store);
         // The receptionist's own chattiness, read as each conversation starts; absent, the character's applies.
-        const chattiness = chattinessSettingOf(await deps.settings.document(store));
+        const chattiness = chattinessSettingOf(document);
         const withPersona = persona ? { ...setup, characterPersona: persona } : setup;
-        const configured = chattiness === undefined ? withPersona : { ...withPersona, chattiness };
+        const withManner = chattiness === undefined ? withPersona : { ...withPersona, chattiness };
+        const configured = { ...withManner, desk: await frontDesk(document) };
         if (meeting === undefined) return configured;
         // A meeting hears the character's name, as the opening line and the shown name say (PANT-2801).
         const named = { ...configured, receptionistName: meetingSpeakingName(configured.receptionistName, character) };
@@ -217,7 +266,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     let secrets: string[] = [];
     let names: string[] = [];
     const refreshForbidden = async (): Promise<void> => {
-      const held: string[] = [];
+      const held: string[] = [...(deps.extraSecrets ?? [])];
       const internal: string[] = [];
       for (const capability of registry.capabilities) {
         const choice = await runtime.choose(slug, capability);
@@ -252,7 +301,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     const memory = runtime.memory(slug);
     const answers = createAnswersProvider({
       publicKnowledge: publicKnowledgeFor(store),
-      levelSearch: levelSearchFor(store, deps.path.audience ?? 'guests'),
+      levelSearch: levelSearchFor(store, audience),
       settings: () => deps.settings.document(store),
     });
     const accounts = createAccountsProvider({
@@ -452,6 +501,39 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       if (bus && ref && ref.scopeId === slug)
         emitSafely(bus, { ...ref, type: 'conversation.signal', data: { signal } });
     };
+    /**
+     * The provider's free times the calendar policy lets through (S13.6): busy times are read across the
+     * receptionist's calendar and the policy's `busy_calendars`; when one cannot be read, nothing is offered.
+     */
+    const allowedByPolicy = async (
+      policy: CalendarPolicy,
+      slots: readonly BookingSlot[],
+      signal: AbortSignal,
+      noticeHours: number | undefined,
+      daysAhead: number | undefined,
+    ): Promise<BookingSlot[]> => {
+      const now = clock.now();
+      const window = {
+        from: new Date(now).toISOString(),
+        to: new Date(now + (daysAhead ?? 14) * 86_400_000 + 86_400_000).toISOString(),
+      };
+      let busy: BusyResult = { intervals: [], complete: true };
+      // No calendar set up: the policy alone decides. A calendar that could not be opened: busy times are unknown.
+      const calendar = await Promise.resolve()
+        .then(() => runtime.resolver.get(slug, CALENDAR_CAPABILITY))
+        .catch(() => 'failed' as const);
+      if (calendar === 'failed') return [];
+      if (calendar.ok) {
+        busy = await busyAcross(
+          [{ reader: calendar.instance as CalendarReader, calendars: policy.busy_calendars }],
+          window,
+          signal,
+        );
+      }
+      if (!busy.complete) return [];
+      const opts = { policy, busy: busy.intervals, now, ...(noticeHours === undefined ? {} : { noticeHours }) };
+      return slots.filter((slot) => refusalOf(opts, Date.parse(slot.start)) === undefined);
+    };
     const buildHost = (outcomeSink: OutcomeSink): HostedConversationHost =>
       createConversationHost({
         recording,
@@ -471,7 +553,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         accounts,
         receptionistType: async () => ((await deps.settings.document(store)).type as TypeId) ?? 'incoming-calls',
         onSignal,
-        calendarPolicy: async ({ sessionId, contact, identity }) => {
+        calendarPolicy: async ({ sessionId, identity }) => {
           // Read as each conversation starts, so an import applies from the next one (S13.5).
           const stored = readCalendarPolicy(home, slug);
           if (stored === undefined) return undefined;
@@ -495,8 +577,10 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
               }),
           });
         },
-        booking: async ({ contact, sessionId, calendarPolicy }) => {
+        booking: async ({ contact, sessionId, mode, calendarPolicy }) => {
           if (meeting !== undefined) return undefined; // Nobody in a meeting is vouched for, and several may speak.
+          // A typed conversation books in either mode (S13.6); a call that only takes a message does not.
+          if (mode !== 'screen' && deps.path.channelKind !== 'message') return undefined;
           const doc = (await deps.settings.document(store)) as { booking?: Parameters<typeof bookingOf>[0]['booking'] };
           const cfg = bookingOf(doc);
           if (cfg.mode === 'off' || !cfg.event_type) return undefined;
@@ -519,11 +603,20 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             now: () => clock.now(),
             ...(calendarPolicy === undefined
               ? {}
-              : { guardLink: (url: string) => calendarPolicy.guardText(url, 'booking_link') }),
+              : {
+                  guardLink: (url: string) => calendarPolicy.guardText(url, 'booking_link'),
+                  allowSlots: (slots: readonly BookingSlot[], signal: AbortSignal) =>
+                    allowedByPolicy(calendarPolicy.policy, slots, signal, cfg.notice_hours, cfg.days_ahead),
+                }),
           });
           // Not awaited: the caller is answered at once, and the times join the conversation when they are
           // there. Without them it runs as one that does not book.
-          session.refreshOffers(AbortSignal.timeout(10_000)).catch(() => {});
+          session.refreshOffers(AbortSignal.timeout(10_000)).catch(() => {
+            warn(
+              new Error('Booking availability unavailable'),
+              'Could not list free times. Run cardea doctor to check booking.',
+            );
+          });
           return session;
         },
         memory,
@@ -559,6 +652,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           return safety.guardFactory(info);
         },
         monitorFactory: safety.monitorFactory,
+        ...(deps.path.realtime === undefined
+          ? {}
+          : { realtime: { costMapping: deps.path.realtime.costMapping, guardOptions: safety.guardOptions } }),
         limits: deps.limits,
         ...(pairing === undefined || meeting !== undefined
           ? {}
@@ -686,6 +782,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       },
       holds: (sessionId) => takeover?.holds(sessionId) ?? false,
       withholds: (text) => (lastConfig === undefined ? false : safety.withholds(lastConfig)(text)),
+      async settle() {
+        while (updates.size > 0) await Promise.all(updates);
+      },
       async close() {
         closing.abort();
         leave?.();

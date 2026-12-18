@@ -25,9 +25,12 @@ import {
   plivoUnwired,
 } from '../adapters/index.js';
 import { LLM_KEY_SECRET } from '../adapters/llm/descriptor-common.js';
+import { mnemosyneSpacesHere } from '../adapters/memory/mnemosyne/index.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
 import { googleSpeech } from '../adapters/tts/google.js';
+import { takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
+import { respondingOf } from '../channels/autonomy.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
 import { followCharacterState } from '../character/states.js';
 import { readInstalledCharacter } from '../character/store.js';
@@ -39,6 +42,7 @@ import { createMcpHttpPlugin } from '../control/mcp/http.js';
 import { createOperatorUi } from '../control/ui/mount.js';
 import { type ConversationEventBus, createEventBus } from '../events/bus.js';
 import { createLiveJournal, LIVE_JOURNAL_DEFAULTS, type LiveJournal } from '../events/journal.js';
+import { askService } from '../home/ask-service.js';
 import { removeRunFile, writeRunFile } from '../home/run-file.js';
 import { createTokenReader, createTokenResolver, secretsPath } from '../home/token.js';
 import { type Listeners, startListeners } from '../http/listeners.js';
@@ -70,6 +74,7 @@ import {
   createSettingsServices,
   readSettings,
   receptionistSettings,
+  storedMailConnections,
 } from '../settings/service.js';
 import { readReceptionistFile } from '../store/receptionist-store.js';
 import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
@@ -113,6 +118,7 @@ import { linkedinService } from './linkedin.js';
 import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } from './listen-config.js';
 import { createLiveRemoval } from './live-removal.js';
 import { createLiveSide, type LiveSide } from './live-side.js';
+import { meetingContacts } from './meeting-contacts.js';
 import { calendarDoctorFindings, createMeetingsServices, joinerDoctorFindings } from './meetings.js';
 import { createMeetingChatServices } from './meetings-chat.js';
 import { createLiveMeetings } from './meetings-live.js';
@@ -123,6 +129,7 @@ import { channelFindings } from './service-view.js';
 import { runStartHooks, type StartHook, type StartHookContext, startHooks } from './start-hooks.js';
 import { receptionistStatus } from './status.js';
 import { createStoredTalk } from './stored-talk.js';
+import { openStoredVoice, storedVoiceHook, type VoiceOptions } from './stored-voice.js';
 import { rotateOperatorToken } from './token.js';
 import { version } from './version.js';
 import { openSampleSpeaker } from './voice-sample.js';
@@ -143,6 +150,7 @@ export interface StartServiceOptions {
   mechanism?: AdapterMechanism;
   /** Test seam: the start hooks to run instead of the static `startHooks` list. */
   hooks?: readonly StartHook[];
+  voice?: VoiceOptions;
   /** Test seam: the clock meetings are read, joined and limited by. */
   meetingsClock?: MeetingRunnerClock;
   /** Test seam: how often the connected channels read the settings again; 0 turns the poll off. */
@@ -211,6 +219,9 @@ async function linkedinPolicy(store: import('../store/sqlite.js').Store) {
   };
 }
 
+/** How long a command waits for the running service to send an approved mail (PANT-2940). */
+const SEND_ANSWER_MS = 60_000;
+
 /**
  * Every core function the operations layer calls, for the CLI and the running service alike; `env` is
  * what `doctor` checks the listener settings against. `startService` passes its own adapter mechanism.
@@ -258,7 +269,13 @@ export function instanceServices(
     ...coreServices,
     receptionistStatus,
     rotateOperatorToken,
-    ...createSetupServices({ registry: mechanism.registry, open: mechanism.open, phone, where }),
+    ...createSetupServices({
+      registry: mechanism.registry,
+      open: mechanism.open,
+      phone,
+      where,
+      mnemosyneSpaces: () => mnemosyneSpacesHere(env),
+    }),
     where,
     async finishPhoneSetup(home, slug, by) {
       const outcome = await phone.finish(home, slug, by);
@@ -315,6 +332,7 @@ export function instanceServices(
       open: (home) => mechanism.open(home),
     }),
     meetingChat: createMeetingChatServices(),
+    meetingContacts: meetingContacts(mechanism),
     booking: createBookingServices({
       open: (home) => mechanism.open(home),
     }),
@@ -323,14 +341,20 @@ export function instanceServices(
       deliver: async () => {
         throw new Error('The receptionist service must be running to send an approved reply.');
       },
+      mailConnections: storedMailConnections,
+      // A Gmail draft is sent by the running service, which has the connection (PANT-2940).
+      async forward(home, slug, id) {
+        const answer = await askService(home, 'replies.approve', { slug, id }, SEND_ANSWER_MS);
+        return answer === undefined ? undefined : answer.ok ? { ok: true } : answer;
+      },
     }),
     recordUiAudit,
-    async doctor(home: HomePath): Promise<DoctorFinding[]> {
+    async doctor(home: HomePath, probeModel?: boolean): Promise<DoctorFinding[]> {
       const findings = await runDoctor({ home, env });
       // An uninitialised home has no receptionists; the instance checks already say to run init.
       if (!isInitialised(home)) return findings;
       try {
-        const adapters = await mechanism.doctor(home);
+        const adapters = await mechanism.doctor(home, probeModel);
         for (const { receptionist, adapter, level, message, fix } of adapters) {
           // Most adapter messages already start with the adapter id; name it once.
           const text = message.startsWith(`${adapter}:`)
@@ -468,10 +492,12 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     return runtime;
   };
   // The typed test conversations of the Talk page, on the stored receptionists and the same live side.
+  const voiceReady = new Set<string>();
   const talk =
     mechanism.stored === undefined
       ? undefined
       : createStoredTalk({
+          voiceReady,
           runtime: openedHome,
           registry: mechanism.registry,
           settings: mechanism.stored,
@@ -498,6 +524,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
               channels: document.channels ?? [],
               text: textLimitsOf(document),
               expireDays: repliesExpireDaysOf(document),
+              responding: respondingOf(document),
             };
           },
           ...(opts.channelsPollMs === undefined ? {} : { pollMs: opts.channelsPollMs }),
@@ -519,6 +546,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     ...baseServices,
     linkedin: linkedinService(mechanism, linkedinPolicy, live),
     ...live.services,
+    meetingChat: createMeetingChatServices({ bus }),
     ...(talk === undefined ? {} : { talk }),
     meetings: createMeetingsServices({
       registry: mechanism.registry,
@@ -538,6 +566,14 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
                 throw new Error(`Channel ${reply.channelId} is not running for ${slug}.`);
               }
               await instance.deliver({ id: reply.threadId }, text, reply.inReplyTo ?? undefined);
+            },
+            mailConnections: storedMailConnections,
+            sendHeld: async (slug, reply) => {
+              const instance = connected.get(slug)?.instance(reply.channelId);
+              if (instance?.sendHeld === undefined) {
+                throw new Error(`Channel ${reply.channelId} is not running for ${slug}.`);
+              }
+              return instance.sendHeld(reply.id);
             },
             resume: (slug, channelId, sessionId) => {
               connected.get(slug)?.instance(channelId)?.resumeHeldReply?.(sessionId);
@@ -559,8 +595,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
               return channels === undefined || channels.length === 0 ? row : { ...row, channels };
             });
           },
-          async doctor(h) {
-            const findings = await baseServices.doctor(h);
+          async doctor(h, probeModel) {
+            const findings = await baseServices.doctor(h, probeModel);
             if (h === home) {
               const rows = channelRows(connected);
               findings.push(...channelFindings(rows), ...(await bookingNoticeFindings(h, rows)));
@@ -686,8 +722,31 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       throw bindError(error);
     }
     try {
+      const hooks = [...(opts.hooks ?? startHooks)];
+      const settings = mechanism.stored;
+      // Without a terminal sink the one-time link cannot be delivered. Embedded
+      // services with their own hooks must never start or download voice children.
+      if (settings && opts.voice?.announce) {
+        hooks.push(
+          storedVoiceHook(
+            receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug),
+            (slug) =>
+              openStoredVoice({
+                home,
+                slug,
+                runtime: openedHome(),
+                registry: mechanism.registry,
+                settings,
+                live,
+                warn: (error, message) => warnFor(slug, error, message),
+              }),
+            voiceReady,
+            opts.voice,
+          ),
+        );
+      }
       stopHooks = await runStartHooks(
-        opts.hooks ?? startHooks,
+        hooks,
         {
           home,
           env,
@@ -876,7 +935,7 @@ export interface AdapterMechanism {
    */
   open(home: HomePath, live?: LiveSide): HomeRuntime;
   /** The adapter findings and install-default notes of every receptionist, for `doctor`. */
-  doctor(home: HomePath): Promise<AdapterFinding[]>;
+  doctor(home: HomePath, probeModel?: boolean): Promise<AdapterFinding[]>;
 }
 
 /**
@@ -916,7 +975,12 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       ...(origin.live === undefined ? {} : { live: origin.live }),
     });
   };
-  const wiredPhone = phoneTwilioDescriptor(wirePhone);
+  const wiredPhone = phoneTwilioDescriptor(async (scope) => {
+    const wiring = await wirePhone(scope);
+    // Stored wiring refuses a raw-stream runtime off the Plivo path; this says so to the type checker too.
+    if (takesMedia(wiring.runtime)) throw new Error(`${phoneTwilioUnwired.id}: Gemini Live answers Plivo lines only`);
+    return { ...wiring, runtime: wiring.runtime };
+  });
   const wiredPlivo = plivoDescriptor(async (scope) => {
     const origin = made.get(scope);
     if (!origin) throw new Error('Unknown Plivo scope');
@@ -969,6 +1033,11 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       const origin = made.get(scope);
       if (origin === undefined) return undefined;
       return loadMeetCameraConfig(origin.home, scope.id);
+    },
+    async onChat(scope, id, lines) {
+      const origin = made.get(scope);
+      if (!origin?.live) return;
+      await createMeetingChatServices({ bus: origin.live.bus }).live(origin.home, scope.id as Slug, id, lines);
     },
     subscribeCharacterState(scope, onState) {
       const bus = made.get(scope)?.live?.bus;
@@ -1035,14 +1104,18 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   };
 
   const core: AdapterCoreOptions = { registry, choose: fixed, open };
-  const wizard: WizardServices = { registry, secretPresent: (home, key) => secretHeld(home, env, key) };
+  const wizard: WizardServices = {
+    registry,
+    secretPresent: (home, key) => secretHeld(home, env, key),
+    mnemosyneSpaces: () => mnemosyneSpacesHere(env),
+  };
   return {
     registry,
     joinerKinds: opts.joinerKinds ?? buildJoinerKinds,
     ...(stored === undefined ? {} : { stored }),
     services: { ...createAdapterServices(core), wizard },
     open,
-    doctor: (home) => homeAdapterFindings(core, home),
+    doctor: (home, probeModel) => homeAdapterFindings(core, home, probeModel),
   };
 }
 

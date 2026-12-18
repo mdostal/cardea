@@ -19,13 +19,15 @@ import {
   type LlmAdapter,
   LlmError,
   type OutputGuard,
+  type OutputGuardOptions,
+  type RealtimeCostMapping,
   type ScriptedLines,
   type Turn,
 } from '@cardea/conversation';
 import type { AccountsProvider } from '../answers/accounts-provider.js';
 import type { AnswersProvider } from '../answers/provider.js';
 import type { BookingSession } from '../booking/session.js';
-import { createCallHost } from '../calls/host.js';
+import { createCallHost, readVisibleCard } from '../calls/host.js';
 import type { MemoryCapability } from '../calls/memory-seam.js';
 import { type RecallDeps, type RecallHook, startRecall } from '../calls/recall.js';
 import {
@@ -43,13 +45,19 @@ import {
   type AnsweringRules,
   answerKind,
   answersQuestion,
+  asksWhatYouDo,
+  createAskedTracker,
   createScreeningPolicy,
+  deskNotice,
   isStated,
+  knownFromCard,
   type ScreeningPolicyHandle,
+  speechHold,
 } from '../screening/index.js';
 import { behaviourOf, type ReceptionistTypeId } from '../types/behaviour.js';
 import type { ElevationFilter } from './elevation-filter.js';
 import type { PairingFilter } from './pairing-filter.js';
+import { realtimeTurnText, tapRealtime } from './realtime-taps.js';
 
 /** The name and reason a caller gave, from the screening facts; untrusted data for the whisper. */
 export function callerStated(facts: Readonly<Record<string, string>>): { name?: string; reason?: string } {
@@ -116,6 +124,15 @@ export interface ConversationHostDeps {
    * a factory that throws refuses the session before it starts.
    */
   monitorFactory(info: HostSessionInfo): ConversationMonitor;
+  /**
+   * Set when the path's voice runtime is speech-to-speech (PANT-2921): every session then runs on the
+   * engine's realtime governor, with the runtime's cost mapping and the guard's options, and its
+   * model is set up with the session's rules text (the persona and flair are fenced inside it).
+   */
+  realtime?: {
+    costMapping: RealtimeCostMapping;
+    guardOptions(info: HostSessionInfo): Omit<OutputGuardOptions, 'lines'>;
+  };
   limits: ConversationLimits;
   /**
    * The receptionist's recording (s1-recording-minimum): the default decides how each session is
@@ -135,6 +152,8 @@ export interface ConversationHostDeps {
   booking?(info: {
     contact: ContactRef;
     sessionId: string;
+    /** `message_only` books only where the factory says so: on a typed channel, never on a call. */
+    mode: HostMode;
     calendarPolicy?: SessionPolicy;
   }): Promise<BookingSession | undefined>;
   /**
@@ -175,6 +194,8 @@ export interface HostedConversation extends LiveConversation {
   noteOutsideParty?(): string | undefined;
   /** True while the session has unlocked internal knowledge levels. */
   isElevated?(): boolean;
+  /** A speech-to-speech session's instructions: the session's rules text. */
+  readonly realtimeInstructions?: string;
 }
 
 export interface HostedConversationHost extends ConversationHost {
@@ -189,6 +210,10 @@ export interface HostedConversationHost extends ConversationHost {
     inbound?: InboundRoute;
   }): Promise<HostedConversation>;
 }
+
+/** What the other party said this turn, read for what code decides; it is never copied into a notice. */
+const partyText = (turn: Turn): string =>
+  turn.parts.map((part) => (part.type === 'text' && part.origin === 'party' ? part.text : '')).join(' ');
 
 /** What a booking needs to know about the caller, also when no screening question asks for it. */
 const BOOKING_FACTS = ['name', 'email'] as const;
@@ -276,6 +301,20 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               return parts;
             };
       const mentionFirst = deps.memory !== undefined && (await deps.mentionFirst?.()) === true;
+      // What the caller's card already answers counts as answered and is not asked again (PANT-3001). A card
+      // that cannot be read answers nothing: the questions are asked as for anyone else.
+      const known =
+        deps.memory === undefined
+          ? new Set<string>()
+          : await readVisibleCard(deps.memory, contact, {
+              ...(deps.receptionistId !== undefined ? { receptionistId: deps.receptionistId } : {}),
+              ...(deps.sharedMemory !== undefined ? { sharedMemory: deps.sharedMemory } : {}),
+            }).then(
+              (card) => knownFromCard(effective, card.lines),
+              () => new Set<string>(),
+            );
+      // How often each question was asked: at most twice, never again while the caller is asking (PANT-3001).
+      const asked = createAskedTracker(effective, known);
       // Before anything that writes to the other party: its tier decides which booking page may reach them.
       const sessionPolicy = await deps.calendarPolicy?.({
         sessionId,
@@ -285,14 +324,15 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       // Only a message triage routed to escalate_or_book may be offered a booking (PANT-2985, G12): a
       // quarantined, deflected or context-first thread never is. A call carries no route.
       const mayBook = inbound === undefined || inbound.route === 'escalate_or_book';
-      const bookingSession =
-        mode === 'screen' && mayBook
-          ? await deps.booking?.({
-              contact,
-              sessionId,
-              ...(sessionPolicy === undefined ? {} : { calendarPolicy: sessionPolicy }),
-            })
-          : undefined;
+      // On a call only a screening books; a typed conversation books in either mode (S13.6): the factory decides.
+      const bookingSession = mayBook
+        ? await deps.booking?.({
+            contact,
+            sessionId,
+            mode,
+            ...(sessionPolicy === undefined ? {} : { calendarPolicy: sessionPolicy }),
+          })
+        : undefined;
       // The caller's stated facts as of the last action the engine proposed (s11-one-phone whisper).
       let stated: Readonly<Record<string, string>> = {};
       const policy = makePolicy(
@@ -321,23 +361,25 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       // Outermost: whatever the other guards let through or wrote themselves is checked for higher-tier pages.
       const guard = sessionPolicy ? sessionPolicy.wrapGuard(bookingGuard) : bookingGuard;
       const policyParts = sessionPolicy?.contextParts() ?? [];
-      const combinedContextHook: ((turn: Turn) => Promise<readonly ContentPart[]>) | undefined =
-        contextHook === undefined && bookingSession === undefined && policyParts.length === 0
-          ? undefined
-          : async (turn: Turn): Promise<readonly ContentPart[]> => {
-              const parts: ContentPart[] = [];
-              if (contextHook) parts.push(...(await contextHook(turn)));
-              if (bookingSession) {
-                bookingSession.heard(
-                  turn.parts
-                    .map((part) => (part.type === 'text' && part.origin === 'party' ? part.text : ''))
-                    .join(' '),
-                );
-                parts.push(...bookingSession.contextParts());
-              }
-              parts.push(...policyParts);
-              return parts;
-            };
+      // The facts as the engine last reported them, read by the desk notice of the same turn: the engine asks
+      // for the progress notice before it asks for the context.
+      let progressFacts: Readonly<Record<string, unknown>> = {};
+      const combinedContextHook = async (turn: Turn): Promise<readonly ContentPart[]> => {
+        const parts: ContentPart[] = [];
+        // The caller asks what it can do: the answer's shape and its one bridge question, by id only.
+        if (asksWhatYouDo(partyText(turn))) {
+          // Only what this reply may ask: not answered (here or on their card), not let go, not held (PANT-3001).
+          const left = asked.askable(progressFacts, partyText(turn));
+          parts.push({ type: 'text', text: deskNotice(left), origin: 'system_notice' });
+        }
+        if (contextHook) parts.push(...(await contextHook(turn)));
+        if (bookingSession) {
+          bookingSession.heard(partyText(turn));
+          parts.push(...bookingSession.contextParts());
+        }
+        parts.push(...policyParts);
+        return parts;
+      };
 
       // A conversation is never refused for want of its memory.
       const recall =
@@ -362,7 +404,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             : {}),
           gate: (action, state) => {
             stated = state.facts;
-            return policy.gate(action, state);
+            return policy.gate.check(action, state.facts, known).action;
           },
           factKeys: [
             ...new Set([
@@ -372,9 +414,16 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           ],
           // The caller said it (PANT-2384) and it answers what was asked, not a claim or a demand (PANT-2730).
           acceptFact: (key, value, said) => isStated(value, said) && answersQuestion(kinds.get(key) ?? 'other', value),
-          askBeforeForward: (state) => policy.nextRequiredQuestion(state.facts),
-          progressNotice: (state) => policy.progressNotice(state.facts),
-          ...(combinedContextHook === undefined ? {} : { context: combinedContextHook }),
+          // Counted when it is said: the engine passes the line through `shapeReply`.
+          askBeforeForward: (state) => asked.nextRequiredQuestion(state.facts),
+          progressNotice: (state, party) => {
+            progressFacts = state.facts;
+            const turn = asked.turnNotice(state.facts, party);
+            const progress = policy.progressNotice(state.facts, known);
+            return turn === undefined ? progress : `${progress} ${turn}`;
+          },
+          shapeReply: (text, state, party) => asked.shape(text, state.facts, party),
+          context: combinedContextHook,
           ...(recall === undefined ? {} : { rememberedContext: recall }),
           monitor,
           scriptedLines: hostScriptedLines(config),
@@ -390,6 +439,28 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           now: () => new Date(deps.clock.now()).toISOString(),
         },
         newSessionId: () => sessionId,
+        ...(deps.realtime === undefined
+          ? {}
+          : {
+              realtime: {
+                costMapping: deps.realtime.costMapping,
+                guard: deps.realtime.guardOptions(info),
+                instructions: rules.text,
+                // The re-ask check on speech (PANT-3009): a question the card answers or that was let go is
+                // not released; what the caller heard is counted, as `shapeReply` counts on the turn path.
+                checkReply: (text, state) =>
+                  speechHold(effective, new Set([...known, ...asked.letGo(state.facts)]), text),
+                noteSaid: (text) => asked.noteSaid(text),
+                // The transcript keeps what the caller said and heard, as the handler does on the turn path.
+                wrap: (governor) =>
+                  recording === undefined
+                    ? governor
+                    : tapRealtime(governor, {
+                        heard: (turn) => recording.noteLine('party', realtimeTurnText(turn)),
+                        spoke: (text) => recording.noteLine('assistant', text),
+                      }),
+              },
+            }),
       });
       const live = await (deps.wrapEngine?.(calls) ?? calls).begin({ channelSessionRef, contact, mode });
 
@@ -437,6 +508,12 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         contact,
         mode,
         openingLine: recording ? recording.openingLine(openingLine) : openingLine,
+        ...(live.realtime === undefined
+          ? {}
+          : {
+              realtime: live.realtime,
+              realtimeInstructions: (live as { realtimeInstructions?: string }).realtimeInstructions ?? rules.text,
+            }),
       });
     },
   };

@@ -132,6 +132,12 @@ export const OBSERVE_REASONS = [
 ] as const;
 export type ObserveReasonNote = (typeof OBSERVE_REASONS)[number];
 
+/**
+ * Who let a held reply go out (`reply.sent`, PANT-2940): the operator, approving that one item.
+ * Earned trust (S13.9, PANT-2947) adds the reply kinds the operator promoted.
+ */
+export const SEND_APPROVALS = ['operator'] as const;
+
 /** Who answers a thread (PANT-2937), as `thread.owner_changed` carries it. */
 const THREAD_OWNER = z.enum(['cardea', 'other_tool', 'operator']);
 
@@ -161,6 +167,8 @@ export const EVENT_SCHEMAS = {
       /** How the call is recorded as it starts; absent when the host does not say. */
       recording: z.enum(['audio', 'transcript_only']).optional(),
       controls: z.array(z.enum(SESSION_CONTROLS)),
+      /** `terminal`: the operator vouched for a typed caller (`cardea talk --vouched`, PANT-3005); absent otherwise. */
+      vouchedBy: z.enum(['terminal']).optional(),
     }),
     untrusted: untrusted({ caller: untrustedSchema('party') }),
   },
@@ -284,6 +292,15 @@ export const EVENT_SCHEMAS = {
       owner: THREAD_OWNER,
       from: z.union([THREAD_OWNER, z.literal('none')]),
       by: z.enum(['detected', 'operator', 'dispatch']),
+    }),
+    untrusted: untrusted({}),
+  },
+  'reply.sent': {
+    // Cardea sent a held reply on its platform (PANT-2940): the held reply's id and who let it go,
+    // never the text or an address.
+    data: z.strictObject({
+      replyId: eventId(),
+      approval: z.enum(SEND_APPROVALS),
     }),
     untrusted: untrusted({}),
   },
@@ -514,3 +531,21 @@ export const MeetingStateEventSchema = z.strictObject({
   data: MEETING_STATE_SCHEMAS.data,
   untrusted: MEETING_STATE_SCHEMAS.untrusted.optional(),
 });
+
+// Like meeting.state, chat has no conversation or journal. The message time is distinct from the bus stamp.
+export const MeetingChatEventSchema = z.strictObject({
+  seq: z.number().int().positive(),
+  scopeId: eventId(),
+  meetingId: eventId(),
+  at: z.iso.datetime(),
+  type: z.literal('meeting.chat'),
+  data: z.strictObject({ sentAtMs: count() }),
+  untrusted: z.strictObject({
+    author: untrustedSchema('party'),
+    // The event limit counts code points. A supplementary character uses two UTF-16 units.
+    text: untrustedSchema('party').extend({
+      text: z.string().refine((value) => Array.from(value).length <= UNTRUSTED_TEXT_MAX),
+    }),
+  }),
+});
+export type MeetingChatEvent = z.infer<typeof MeetingChatEventSchema>;

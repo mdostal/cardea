@@ -26,6 +26,7 @@
 // adopted when it is complete and removed when it still holds `setup.pending`, both only after the
 // adoption checks pass. An adopted receptionist is what the dead run built: this run reports it as
 // recovered and writes none of its own settings or protected values.
+
 import { resolve } from 'node:path';
 import {
   type AdapterDescriptor,
@@ -70,6 +71,7 @@ import {
 import { osUserName } from '../settings/service.js';
 import { parseSlug, type Slug } from '../store/slug.js';
 import { ADAPTER_ANSWERS } from './adapter-answers.js';
+import { bookingChoice, checkBookingEvent } from './booking-event.js';
 import { allowsPrivateCalendar, readCalendarOnce } from './calendar-read.js';
 import {
   adapterChoiceKey,
@@ -101,6 +103,7 @@ import {
   BRAND_KEY,
   CALENDAR_CAPABILITY,
   keysLeftForLater,
+  LLM_CAPABILITY,
   MEMORY_CAPABILITY,
   NUMBERS_CAPABILITY,
   presetOf,
@@ -108,6 +111,7 @@ import {
   SLUG_KEY,
   TYPE_KEY,
   TYPE_PRESETS,
+  VOICE_RUNTIME_CAPABILITY,
 } from './steps/core.js';
 import {
   NUMBER_CHOICE_FIELD,
@@ -154,6 +158,7 @@ export type ApplyResult =
       recovered?: readonly InitItem[];
       /** What is left to do about the phone path, when this run created a receptionist that answers a number. */
       phone?: PhoneIntent;
+      characterWarning?: string;
     }
   | { ok: false; reason: string };
 
@@ -304,6 +309,11 @@ function adapterSetup(
   return { ok: true, choice: { id: adapter.id, settings: parsed.data as Record<string, unknown> }, secrets };
 }
 
+/** Plans with the choices the run offered: `memory.mnemosyne` only where its probe found spaces (PANT-2794). */
+function spacesOption(input: WizardApplyInput): { mnemosyneSpaces?: boolean } {
+  return input.mnemosyneSpaces === undefined ? {} : { mnemosyneSpaces: input.mnemosyneSpaces };
+}
+
 /**
  * Works out, from complete answers, what to create. Pure: nothing is read or written. An answer that
  * is not a question of the plan, an incomplete plan or anything that cannot be stored is refused here.
@@ -315,7 +325,7 @@ export function planSetup(
 ): ({ ok: true } & PlannedSetup) | { ok: false; reason: string } {
   const { answers } = input;
   const preset = presetOf(answers);
-  const plan = buildWizardPlan(registry, preset, answers);
+  const plan = buildWizardPlan(registry, preset, answers, undefined, spacesOption(input));
   if (plan.next !== null) return refused(`the step ${plan.next.id} is not answered.`);
   const fields = plan.steps.flatMap((step) => step.fields);
   const asked = new Set(fields.map((field) => field.name));
@@ -469,7 +479,13 @@ export function planSetup(
       brand: brand.data,
       blurb: blurb.data,
       type: type as TypeId,
-      choices: { ...(recording ? { recording } : {}), adapters, ...(invitations ? { invitations } : {}), rules },
+      choices: {
+        booking: bookingChoice(answers),
+        ...(recording ? { recording } : {}),
+        adapters,
+        ...(invitations ? { invitations } : {}),
+        rules,
+      },
     },
     secrets,
     storage,
@@ -500,6 +516,10 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
     return out;
   };
 
+  if (input.answers['adapters.booking'] && ctx.by.via !== 'cli' && input.answers['booking.event_type'] !== undefined)
+    return refused('Set up booking at the terminal.');
+  const event = await checkBookingEvent(ctx.registry, input.answers, input.secrets, slug);
+  if (!event.ok) return refused(event.reason);
   const tried = await tryCalendar(
     ctx.registry,
     planned.receptionist,
@@ -523,6 +543,7 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
     const before = new Map<PlannedSecret, string | undefined>();
     for (const secret of planned.secrets) before.set(secret, await backend.read(secret.key));
 
+    let characterWarning: string | undefined;
     stage = 'creating the receptionist';
     const receptionist: ReceptionistInput = {
       ...planned.receptionist,
@@ -574,6 +595,7 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
           [FLAYR_PICK]: input.answers[adapterFieldKey(FLAYR, FLAYR_PICK)],
         });
         try {
+          characterWarning = prepared.warning;
           const result = importCharacterFromFolder(home, slug, prepared.folder, {
             adapter: FLAYR,
             source: prepared.source,
@@ -607,7 +629,14 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
       osUser: (ctx.osUser ?? osUserName)(),
     });
 
-    return { ok: true, slug, created, existed, ...(planned.phone === undefined ? {} : { phone: planned.phone }) };
+    return {
+      ok: true,
+      slug,
+      created,
+      existed,
+      ...(characterWarning ? { characterWarning } : {}),
+      ...(planned.phone === undefined ? {} : { phone: planned.phone }),
+    };
   } catch (error) {
     // A kill is not a failure to clean up after: the process is gone. The next run removes what is left.
     if (error instanceof ProcessKilled) throw error;
@@ -689,6 +718,8 @@ export function capabilityScope(
   );
   const invitations = capability === CALENDAR_CAPABILITY ? { invitations: { ...meetingsOf(document), canRecord } } : {};
   // The other adapters in use, so a choice that cannot run beside one of them is refused.
+  const llm = document.adapters[LLM_CAPABILITY];
+  const model = llm?.settings?.model;
   const inUse = Object.fromEntries(
     Object.entries(document.adapters).map(([name, choice]) => [name, choice === null ? null : choice.id]),
   );
@@ -700,6 +731,9 @@ export function capabilityScope(
         asks: [keep === undefined ? rest : { ...rest, default: keep }],
         ...invitations,
         current: inUse,
+        ...(capability === VOICE_RUNTIME_CAPABILITY && llm && typeof model === 'string'
+          ? { storedModel: { [`${llm.id}.model`]: model } }
+          : {}),
       },
       capability,
     },
@@ -745,7 +779,7 @@ export function planCapability(
   | { ok: false; reason: string } {
   const { answers } = input;
   const { capability, preset } = scope;
-  const plan = buildWizardPlan(registry, preset, answers, capability);
+  const plan = buildWizardPlan(registry, preset, answers, capability, spacesOption(input));
   if (plan.next !== null) return refused(`the step ${plan.next.id} is not answered.`);
   const fields = plan.steps.flatMap((step) => step.fields);
   const asked = new Set(fields.map((field) => field.name));

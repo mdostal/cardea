@@ -8,6 +8,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { stringify } from 'yaml';
+import { loadLedger } from '../../scripts/live-checks.mjs';
+
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const script = join(repoRoot, 'scripts', 'docs-check.mjs');
 
@@ -21,6 +24,7 @@ const CHECKED = [
   'docs/adapters.md',
   'docs/control-surfaces.md',
   'docs/first-receptionist.md',
+  'docs/live-checks.yaml',
   'docs/memory.md',
   'docs/knowledge.md',
   'docs/receptionist-lifecycle.md',
@@ -86,6 +90,11 @@ function copyDocs(): string {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     cpSync(from, join(dir, path), { recursive: true });
   }
+  // Make the negative cases repeatable when live evidence lands.
+  const ledger = loadLedger(dir);
+  if (!ledger) throw new Error('Missing live checks');
+  for (const check of ledger.checks) Object.assign(check, { status: 'not_run', date: null, evidence: null });
+  writeFileSync(join(dir, 'docs/live-checks.yaml'), stringify(ledger));
   return dir;
 }
 
@@ -181,4 +190,75 @@ describe('docs-check', () => {
       expect(run.stderr).toContain(`docs/handoff-epic-2.md: missing heading "${heading}"`);
     }
   });
+
+  it('release notes that promise a behaviour whose live check has not passed fail unless marked "not proven live"', () => {
+    const dir = copyDocs();
+    writeFileSync(join(dir, 'CHANGELOG.md'), '## 0.1.0\n\n- Cardea answers phone calls and forwards them.\n');
+    const claimed = docsCheck(dir);
+    expect(claimed.status).toBe(1);
+    expect(claimed.stderr).toContain('CHANGELOG.md:3');
+    expect(claimed.stderr).toContain('first-receptionist-acceptance');
+
+    // The same item, marked, passes; so do notes that claim nothing live.
+    writeFileSync(
+      join(dir, 'CHANGELOG.md'),
+      '## 0.1.0\n\n- Cardea answers phone calls and forwards them (not proven live).\n\n- Docs fixes.\n',
+    );
+    expect(docsCheck(dir).stderr).toBe('');
+
+    // Notes under docs/release-notes/ are read too.
+    mkdirSync(join(dir, 'docs/release-notes'), { recursive: true });
+    writeFileSync(join(dir, 'docs/release-notes/0.1.0.md'), 'Install the app on your phone as a PWA.\n');
+    const pwa = docsCheck(dir);
+    expect(pwa.status).toBe(1);
+    expect(pwa.stderr).toContain('pwa-on-a-phone');
+  });
+
+  it('requires evidence for wrapped claims and accepts a recorded pass', () => {
+    const dir = copyDocs();
+    writeFileSync(join(dir, 'CHANGELOG.md'), '- Move to your own\n  server.\n');
+    expect(docsCheck(dir).stderr).toContain('s11-09-own-server');
+    const ledger = loadLedger(dir);
+    const check = ledger?.checks.find((entry) => entry.id === 's11-09-own-server');
+    if (!check) throw new Error('Missing own-server check');
+    Object.assign(check, { status: 'passed', date: '2026-02-30', evidence: 'test run' });
+    const file = join(dir, 'docs/live-checks.yaml');
+    writeFileSync(file, stringify(ledger));
+    expect(docsCheck(dir).status).toBe(1);
+    check.date = '2026-12-16';
+    writeFileSync(file, stringify(ledger));
+    expect(docsCheck(dir).status).toBe(0);
+    rmSync(file);
+    expect(docsCheck(dir).stderr).toContain('live-checks.yaml: file is missing');
+  });
+
+  it('a malformed ledger fails: a passed check needs a date and evidence, and no required check may go', () => {
+    const dir = copyDocs();
+    edit(dir, 'docs/live-checks.yaml', (text) => text.replace('status: not_run', 'status: passed'));
+    const passed = docsCheck(dir);
+    expect(passed.status).toBe(1);
+    expect(passed.stderr).toContain('passed needs the date of the run');
+    expect(passed.stderr).toContain('passed needs evidence');
+
+    const fresh = copyDocs();
+    edit(fresh, 'docs/live-checks.yaml', (text) => text.replace('id: pwa-on-a-phone', 'id: pwa-somewhere'));
+    const dropped = docsCheck(fresh);
+    expect(dropped.status).toBe(1);
+    expect(dropped.stderr).toContain('pwa-on-a-phone: required check is missing');
+  });
+});
+
+it('rejects scratch commands in nested operator guides but permits scratch output', () => {
+  const root = copyDocs();
+  const dir = join(root, 'docs', 'research', 'nested');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, 'guide.md'),
+    'node scripts/demo.mjs --out "$SCRATCH/results"\nRun `node "$SCRATCH/install.mjs"`\ncd /tmp/example\n',
+  );
+  const result = docsCheck(root);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain('scratch command in docs/research/nested/guide.md:2');
+  expect(result.stderr).toContain('guide.md:3');
+  expect(result.stderr).not.toContain('guide.md:1');
 });
