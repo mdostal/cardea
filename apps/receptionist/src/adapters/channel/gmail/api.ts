@@ -22,7 +22,7 @@ const history = z.object({
 });
 const list = z.object({ nextPageToken, messages: z.array(ref).default([]) });
 const base = 'https://gmail.googleapis.com/gmail/v1/users/me/';
-export function gmailApi(scope: Scope, s: MailSettings, signal: AbortSignal, limits: GoogleLimits = {}) {
+export function gmailApi(scope: Scope, s: MailSettings & {client_id:string}, signal: AbortSignal, limits: GoogleLimits = {}) {
   const tokens = createAccessTokens({
     clientId: s.client_id,
     clientSecret: () => scope.secrets.get(GOOGLE_CLIENT_SECRET),
