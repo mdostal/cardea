@@ -8,6 +8,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, matchRoute, useLocation, useRouter } from 'wouter';
 import { Button } from '../components/Button';
+import { SETUP_PATH } from '../screens/Settings';
 import type { ScreenRoute } from './routes';
 
 function Sheet({ id, items, onClose }: { id: string; items: readonly ScreenRoute[]; onClose(): void }) {
@@ -59,6 +60,12 @@ function Sheet({ id, items, onClose }: { id: string; items: readonly ScreenRoute
               </li>
             );
           })}
+          {/* Keep setup two presses away, as it is through Settings on desktop. */}
+          <li>
+            <Link href={SETUP_PATH} onClick={onClose}>
+              Set up another receptionist
+            </Link>
+          </li>
         </ul>
       </nav>
       <Button variant="secondary" className="nav-sheet-close" onClick={onClose}>

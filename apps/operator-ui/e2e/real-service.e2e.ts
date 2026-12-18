@@ -296,7 +296,8 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
         expect(presses.length, presses.join(' → ')).toBeLessThanOrEqual(10);
         await page.getByRole(role, { name, exact: role !== 'radio' }).click();
       };
-      await press('link', 'Settings');
+      if (size === 'phone') await press('button', 'More');
+      else await press('link', 'Settings');
       await press('link', 'Set up another receptionist');
       await page.getByLabel('Short name for commands', { exact: true }).fill('front-desk');
       await page.getByLabel('Name callers hear', { exact: true }).fill('Front Desk');

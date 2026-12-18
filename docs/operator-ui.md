@@ -55,7 +55,8 @@ in the navigation on the left.
 The bottom bar (PANT-2739) holds the screens where the daily flows start: Live, Messages, Meetings and
 Approvals, the two with a count among them. Each is marked `bar: true` in `src/app/routes.tsx`. The fifth
 item, "More", opens a sheet from the bottom (`src/app/MoreSheet.tsx`, a native modal dialog) with every other
-screen in route order: Inbox, Calls, Contacts, Levels, Waiting replies, LinkedIn, Talk, Character and Settings. So
+screen in route order, including Inbox. A shortcut to "Set up another receptionist" lets the operator
+reach setup in two taps, just as through Settings on desktop. With the bar and sheet together,
 every screen is at most two taps from any screen, and nothing scrolls sideways. Choosing a screen closes the
 sheet, and so do Close, Escape and a tap outside it. More is marked when the open screen is one of the sheet's.
 Its name stays "More", so a screen reader, or a crawler replaying a press, finds it the same way every time.
