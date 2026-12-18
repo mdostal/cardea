@@ -10,6 +10,7 @@ import { LocalTalkError } from '../../channels/local/adapter.js';
 import { CHATTINESS } from '../../contracts/screening.js';
 import { untrusted } from '../../control/untrusted.js';
 import { TryError, type TrySessions } from '../../core/stored-try.js';
+import type { TuningChange } from '../../tryit/tuning.js';
 import { SUGGESTED_FIRST_LINE } from '../../wizard/steps/sound.js';
 import { RefusedOperationError } from '../registry.js';
 import { mayReach, type Operation, type OperationContext } from '../types.js';
@@ -31,7 +32,8 @@ const textField = z
 const soundOutput = z.strictObject({ fillers: z.boolean(), chattiness: z.enum(CHATTINESS) });
 
 const changeOutput = z.strictObject({
-  key: z.enum(['persona.fillers', 'chattiness']),
+  /** The setting, as `settings.set` names it. */
+  setting: z.enum(['persona.fillers', 'chattiness']),
   value: z.string(),
   /** The terminal command that keeps it; over the API and MCP, `settings.set` with it is a pending approval. */
   command: z.string(),
@@ -68,8 +70,12 @@ async function refusing<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-const keepCommand = (slug: string | undefined, key: string, value: string): string =>
-  `cardea settings set ${slug ?? '<slug>'} ${key} ${value}`;
+/** One change as the operations return it, with the terminal command that keeps it. */
+const changeOf = (slug: string | undefined, change: TuningChange) => ({
+  setting: change.key,
+  value: change.value,
+  command: `cardea settings set ${slug ?? '<slug>'} ${change.key} ${change.value}`,
+});
 
 const startInput = z.strictObject({ slug: slugField });
 const startOutput = z.strictObject({
@@ -146,7 +152,7 @@ export const trySayOperation: Operation<typeof sayInput, typeof sayOutput> = {
         ...base,
         replies: [],
         tuned: {
-          changes: turn.changes.map((change) => ({ ...change, command: keepCommand(slug, change.key, change.value) })),
+          changes: turn.changes.map((change) => changeOf(slug, change)),
           words: turn.words,
           opening_line: turn.openingLine ?? null,
         },
@@ -183,7 +189,7 @@ export const tryEndOperation: Operation<typeof endInput, typeof endOutput> = {
     const { pending } = await refusing(() => tried.end(ctx.home, { sessionId: session_id }));
     return {
       session_id,
-      to_keep: pending.map((change) => ({ ...change, command: keepCommand(slug, change.key, change.value) })),
+      to_keep: pending.map((change) => changeOf(slug, change)),
     };
   },
 };

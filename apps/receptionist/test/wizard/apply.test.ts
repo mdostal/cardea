@@ -322,6 +322,8 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
         'screening.greeting': '',
         'forward.number': '',
         'forward.label': 'the owner',
+        'persona.sound': 'casual',
+        'persona.offers': '',
         'reach.browser_voice': false,
         'reach.phone': false,
         'character.mode': 'none',

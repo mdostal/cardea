@@ -6,12 +6,9 @@
 // operator service, so in a one-shot CLI process they fail naming the fix; they are here so every operation has
 // its CLI form.
 import type { Command } from 'commander';
-import { resolveHome } from '../../home/resolve.js';
 import { cliRuntimeOf, registerOperationCommand } from '../../operations/commander.js';
-import { stdinLines } from '../../operations/interactive/talk.js';
-import { confirmAtTerminal, keepAtTerminal, runSpokenTry, runTryIt } from '../../operations/interactive/try-it.js';
+import { runTryCommand } from '../../operations/interactive/try-it.js';
 import { tryEndOperation, trySayOperation, tryStartOperation } from '../../operations/ops/try.js';
-import { parseSlug } from '../../store/slug.js';
 import { formatError } from '../output.js';
 
 export function registerCommands(program: Command): void {
@@ -26,23 +23,7 @@ export function registerCommands(program: Command): void {
     .action(async (named: string, flags: { voice?: boolean; home?: string }, self: Command) => {
       const runtime = cliRuntimeOf(self);
       try {
-        const slug = parseSlug(named);
-        if (!slug.ok) throw new Error(`cardea try: ${slug.reason}`);
-        const home = resolveHome({ flag: flags.home, env: runtime.env });
-        if (flags.voice) {
-          await runSpokenTry(runtime, { slug: slug.slug, home });
-          return;
-        }
-        await runTryIt(
-          { slug: slug.slug, home },
-          {
-            ...(runtime.openTry === undefined ? {} : { openTrial: runtime.openTry }),
-            lines: stdinLines(),
-            write: (line) => runtime.stdout(`${line}\n`),
-            confirm: confirmAtTerminal(runtime),
-            keep: keepAtTerminal(runtime, home),
-          },
-        );
+        await runTryCommand(runtime, named, flags);
       } catch (error) {
         runtime.stderr(formatError(error instanceof Error ? error.message : String(error)));
         runtime.setExitCode(1);

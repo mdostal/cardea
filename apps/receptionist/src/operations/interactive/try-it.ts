@@ -10,7 +10,7 @@
 // with the person's confirmation at this terminal (D41); nothing else can change from this conversation.
 import type { LlmAdapter } from '@cardea/conversation';
 import type { ConsoleTimers } from '../../channels/console/session.js';
-import type { HomePath } from '../../home/resolve.js';
+import { type HomePath, resolveHome } from '../../home/resolve.js';
 import { parseSlug, type Slug } from '../../store/slug.js';
 import {
   startTryConversation,
@@ -263,3 +263,28 @@ export const tryAfterSetup: NonNullable<CommandSpec['after']> = async ({ runtime
     spoken: () => runSpokenTry(runtime, { slug: slug.slug, home }),
   });
 };
+
+/** `cardea try <slug> [--voice]`: a typed try at this terminal, or a spoken one on the local voice page. */
+export async function runTryCommand(
+  runtime: TryTerminal & Pick<CliRuntime, 'env'>,
+  named: string,
+  flags: { voice?: boolean; home?: string },
+): Promise<void> {
+  const slug = parseSlug(named);
+  if (!slug.ok) throw new Error(`cardea try: ${slug.reason}`);
+  const home = resolveHome({ flag: flags.home, env: runtime.env });
+  if (flags.voice === true) {
+    await runSpokenTry(runtime, { slug: slug.slug, home });
+    return;
+  }
+  await runTryIt(
+    { slug: slug.slug, home },
+    {
+      ...(runtime.openTry === undefined ? {} : { openTrial: runtime.openTry }),
+      lines: stdinLines(),
+      write: (line) => runtime.stdout(`${line}\n`),
+      confirm: confirmAtTerminal(runtime),
+      keep: keepAtTerminal(runtime, home),
+    },
+  );
+}

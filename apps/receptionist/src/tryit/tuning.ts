@@ -90,7 +90,7 @@ const REFUSALS: readonly { match: RegExp; reason: string }[] = [
   {
     match: /\b(?:record|recording|recorded|announce)\b/,
     reason:
-      'Recording is changed in settings and confirmed by a person at the terminal: cardea settings set <slug> recording.audio_default.',
+      'Recording is changed in settings and confirmed by a person at the terminal: cardea settings show <slug> lists the recording keys.',
   },
   {
     match: /\b(?:forward|transfer|put (?:me|them|people|everyone|callers) through|number|phone)\b/,
