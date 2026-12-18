@@ -131,7 +131,7 @@ const STEPS: readonly WizardStep[] = Object.freeze([
     title: 'The Google voice',
     help: [
       'Speaks replies with a Google Gemini TTS voice (WAV output only).',
-      'Only channels that play WAV audio can use this adapter; phone calls and MP3-only channels use their own voice runtime or an MP3-capable TTS adapter.',
+      'Channels that play WAV audio use it, and so do Plivo phone calls, which get it as 8 kHz phone audio; Twilio calls and MP3-only channels use their own voice runtime or an MP3-capable TTS adapter.',
       `${GOOGLE_SPEECH_MODELS[0]} is the default model and ${GOOGLE_SPEECH_VOICES[0]} is the default voice.`,
       'What the receptionist says is sent to Google, which charges for it.',
     ].join('\n'),
