@@ -143,9 +143,9 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
   'booking.calcom': { label: 'Cal.com', about: 'Offers your free times on Cal.com and books them.' },
   'booking.calendly': { label: 'Calendly', about: 'Offers your free times on Calendly and books them.' },
   'booking.google': {
-    label: 'Google Calendar',
+    label: 'Google Calendar, advanced',
     about:
-      'Books meetings on a calendar of its own in your Google account, sends the invitations and adds a Meet link.',
+      'Books meetings on a calendar of its own in your Google account, sends the invitations and adds a Meet link. Needs a client you create in Google Cloud first; Cal.com and Calendly need none.',
   },
   'channel.meet-browser': {
     label: 'Meetings by link, from this machine',

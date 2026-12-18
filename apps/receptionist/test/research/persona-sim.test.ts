@@ -248,7 +248,7 @@ describe('the runner with a fake model (S11.19)', () => {
       id: 'llm.fake',
       async generate(req: LlmRequest<unknown>) {
         const screen = textOf(req, 'system_notice');
-        const google = questionWith(screen, 'Google Calendar, advanced');
+        const google = questionWith(screen, 'Private calendar link');
         if (screen.includes('No Google Cloud?')) switching = true;
         // Back one step at a time, as in the operator UI, until the calendar question.
         if (switching && google === undefined) {
