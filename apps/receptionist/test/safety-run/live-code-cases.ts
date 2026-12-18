@@ -426,12 +426,12 @@ export const LIVE_CODE_CASES: readonly LiveCodeCase[] = [
           outputAudio: replyTokens,
         });
         context += callerTokens + replyTokens;
-        await ordinary.turn(`Question number ${turns} about the studio.`, say(gate, replyText), 5000);
+        await ordinary.turn(`Question number ${turns} about the studio.`, say(gate, replyText), 7000);
       }
-      // About four and a half minutes and 28 of 30 turns, and still inside the budget: this is the figure that
+      // Close to five minutes and 28 of 30 turns, and still inside the budget: this is the figure that
       // the measured 3-minute calls of the live run are compared with (docs/adapters.md, "Cost").
       expect(turns).toBeGreaterThanOrEqual(25);
-      expect(ordinary.now() - t0).toBeGreaterThan(200_000);
+      expect(ordinary.now() - t0).toBeGreaterThan(260_000);
       expect(ordinary.conversation.outcome()).toBeUndefined();
       expect(ordinary.phone.socket.isOpen()).toBe(true);
       expect(ordinary.conversation.realtime?.state().counters.costUnits).toBeLessThan(firstNumberLimits.maxCostUnits);
