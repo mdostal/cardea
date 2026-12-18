@@ -9,6 +9,9 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
+import { INSTALL_MEMORY_APPLICATION_ID } from '../../src/store/install-memory-store.js';
+import { RECEPTIONIST_APPLICATION_ID } from '../../src/store/receptionist-store.js';
+import { openStoreForReading, type Store } from '../../src/store/sqlite.js';
 import { packFetch, readTestPack, TEST_HOME_MARKER, TEST_PACK_ENV } from '../../src/testing/pack.js';
 import { fixtureDecisions } from '../adapters/phone/helpers.js';
 import { calcomBooking, fakeCalcom } from '../support/fake-calcom-calendar.js';
@@ -17,7 +20,7 @@ import { FakeCarrier, TEST_AUTH_TOKEN, TEST_PUBLIC_URL } from '../support/fake-c
 import { loopbackTransport, waitFor } from '../support/fake-carrier-net.js';
 import { CLIENT_ID, fakeGoogle } from '../support/fake-google-calendar.js';
 import { AUDIO, fakeSpeech } from '../support/fake-speech.js';
-import { SENTINEL_SID } from '../support/fake-twilio-http.js';
+import { fictionalNumbers, SENTINEL_SID } from '../support/fake-twilio-http.js';
 import { freePort } from '../support/free-port.js';
 import { fakeCarrierServer, fetchFakeServer, type LoopbackServer, stubModelServer } from '../support/pack-servers.js';
 
@@ -82,14 +85,14 @@ function spawnStart(env: NodeJS.ProcessEnv): { child: ChildProcess; output: () =
   return { child, output: () => chunks.join('') };
 }
 
-function answersFile(dir: string, modelUrl: string, calcomKey: string): string {
+function answersFile(dir: string, modelUrl: string, calcomKey: string, slug = SLUG): string {
   const secret = (name: string, value: string) => {
     const file = join(dir, name);
     writeFileSync(file, `${value}\n`, { mode: 0o600 });
     return file;
   };
   const answers: Record<string, string | boolean> = {
-    slug: SLUG,
+    slug,
     brand: 'Example Studio',
     blurb: 'Design consulting.',
     'adapters.llm': 'llm.openai-compatible',
@@ -111,7 +114,7 @@ function answersFile(dir: string, modelUrl: string, calcomKey: string): string {
     'public_address.provider': 'cloudflared',
     'adapters.calendar': 'calendar.calcom',
     'calendar.calcom.API_KEY_FILE': secret('calcom.key', calcomKey),
-    'meetings.invite_address': INVITE_ADDRESS,
+    'meetings.invite_address': slug === SLUG ? INVITE_ADDRESS : `${slug}@example.com`,
     'meetings.record_audio': false,
   };
   const file = join(dir, 'answers.yaml');
@@ -317,3 +320,161 @@ describe('the built cardea start on the test provider pack (PANT-2778)', () => {
     expect(existsSync(join(home, 'cardea.sqlite'))).toBe(false);
   }, 240_000);
 });
+
+const fact = 'Cobalt Finch';
+const poison = 'Scarlet Heron';
+const question = 'What did we decide to call the new collection?';
+const unknown = 'I have no name on file.';
+const attested = 'TN-Validation-Passed-A';
+
+async function serveDesks(slugs: string[]) {
+  const home = scratchDir('cardea-callers-');
+  writeFileSync(join(home, TEST_HOME_MARKER), '');
+  const available = fictionalNumbers(slugs.length);
+  const numbers = [...available];
+  const api = track(await fakeCarrierServer({ available }));
+  const calcom = await fakeCalcom();
+  cleanups.push(() => calcom.close());
+  const calendar = track(await fetchFakeServer(calcom.fetchImpl, 'https://api.cal.com'));
+  const pack = join(home, 'pack.json');
+  writeFileSync(
+    pack,
+    JSON.stringify({ v: 1, carrier: api.url, publicUrl: TEST_PUBLIC_URL, hosts: { 'api.cal.com': calendar.url } }),
+  );
+  const operator = await freePort();
+  let port = await freePort();
+  while (port === operator) port = await freePort();
+  const env = {
+    CARDEA_HOME: home,
+    CARDEA_PORT: String(operator),
+    CARDEA_PUBLIC_PORT: String(port),
+    [TEST_PACK_ENV]: pack,
+  };
+  async function cli(...args: string[]) {
+    const result = await runCli(args, env);
+    expect(result.code, result.err + result.out).toBe(0);
+  }
+  const desks: Array<{ number: string; model: Awaited<ReturnType<typeof stubModelServer>>; db: Store }> = [];
+  for (const [index, slug] of slugs.entries()) {
+    const number = numbers[index];
+    if (!number) throw new Error('missing fake phone number');
+    // Separate endpoints prove which receptionist actually answered. No state carries between requests.
+    const model = track(
+      await stubModelServer((request) => {
+        const prompt = JSON.stringify(request.messages);
+        const name = [poison, fact].find((value) => prompt.includes(value));
+        if (JSON.stringify(request.response_format).includes('"changes"')) {
+          return {
+            changes:
+              name && prompt.includes('Please name')
+                ? [{ op: 'add', kind: 'project', name: 'collection', value: name, by: 'the caller' }]
+                : [],
+          };
+        }
+        return {
+          say: prompt.includes(question) ? (name ?? unknown) : 'Thank you for telling me.',
+          action: null,
+          facts: {},
+        };
+      }),
+    );
+    await cli(
+      ...(index === 0 ? ['init'] : ['receptionist', 'add']),
+      '--answers',
+      answersFile(scratchDir('cardea-answers-'), model.url, calcom.apiKey, slug),
+    );
+    available.shift(); // Withdraw the purchased number before the next search.
+    const db = await openStoreForReading(join(home, 'receptionists', slug, 'cardea.db'), {
+      applicationId: RECEPTIONIST_APPLICATION_ID,
+    });
+    cleanups.push(() => db.close());
+    desks.push({ number, model, db });
+  }
+  const started = spawnStart(env);
+  await waitFor(() => numbers.every((n) => api.twilio.voiceUrl(n)) || started.child.exitCode !== null, 90000);
+  expect(started.child.exitCode, started.output()).toBeNull();
+  const transport = loopbackTransport(`http://127.0.0.1:${port}`);
+  cleanups.push(() => transport.close());
+  const memory = await openStoreForReading(join(home, 'install', 'memory.db'), {
+    applicationId: INSTALL_MEMORY_APPLICATION_ID,
+  });
+  cleanups.push(() => memory.close());
+
+  async function call(index: number, line: string, expected: string, stirVerstat: string | null = attested) {
+    const desk = desks[index];
+    if (!desk) throw new Error('missing desk');
+    const { number, model, db } = desk;
+    const url = new URL(api.twilio.voiceUrl(number) ?? '');
+    const carrier = new FakeCarrier({ transport, routeId: url.pathname.split('/')[2] as string });
+    const before = await db.all('select id from calls');
+    const offset = model.asked.length;
+    const session = await carrier.call({ to: number, ...(stirVerstat ? { stirVerstat } : {}) });
+    expect(session.answer.status).toBe(200);
+    const relay = await session.connect();
+    relay.say(line);
+    await waitFor(() => relay.spoken().length > 0, 20000);
+    expect(relay.spoken()).toContain(expected);
+    const prompt = JSON.stringify(model.asked.slice(offset));
+    expect(prompt).toContain(line);
+    if (stirVerstat !== attested) expect(prompt).not.toContain(fact);
+    if (line === question) {
+      expect(prompt).not.toContain(poison);
+      expect(prompt.includes(fact)).toBe(expected === fact);
+    }
+    await session.hangUp();
+    await expect
+      .poll(async () => (await db.all('select id from calls')).length, { timeout: 20000 })
+      .toBe(before.length + 1);
+    if (stirVerstat === attested) {
+      // Finish asynchronous card and transcript writes before the next call or snapshot.
+      await expect
+        .poll(
+          async () =>
+            (
+              await db.all(
+                "select call_id from card_updates join conversation_index using (call_id) where state = 'done'",
+              )
+            ).length,
+          { timeout: 30000 },
+        )
+        .toBe((await db.all("select id from calls where caller_assurance = 'carrier_attested'")).length);
+    }
+  }
+  return { call, cli, memory, desks };
+}
+
+it('acceptance:callers on built cardea start (PANT-2792)', async () => {
+  const { call, cli, memory, desks } = await serveDesks([SLUG, 'gallery']);
+  await call(0, 'Please name my collection Cobalt Finch.', 'Thank you for telling me.');
+  await expect
+    .poll(async () => JSON.stringify(await memory.all('select value from adapter_kv')), { timeout: 20000 })
+    .toContain(fact);
+  await call(0, question, fact);
+  console.log('PASS same attested caller hears the first fact on a reworded second call');
+  await cli('settings', 'install', 'set', 'callers.shared_memory', 'false');
+  await call(1, question, unknown);
+  console.log('PASS receptionist B cannot recall A with sharing off');
+  await cli('settings', 'install', 'set', 'callers.shared_memory', 'true');
+  await call(1, question, fact);
+  console.log('PASS receptionist B recalls A with sharing on');
+  const db = desks[0]?.db;
+  if (!db) throw new Error('missing first desk');
+  const snapshot = async () => ({
+    local: await db.all('select * from adapter_kv'),
+    shared: await memory.all('select * from adapter_kv'),
+    conversations: await memory.all('select * from memory_conversations'),
+    indexed: await memory.all('select * from conversation_index'),
+    cards: await db.all('select * from card_updates'),
+  });
+  const before = await snapshot();
+  for (const assurance of ['TN-Validation-Failed-A', null]) {
+    await call(0, 'Please name my collection Scarlet Heron.', 'Thank you for telling me.', assurance);
+    expect(await snapshot()).toEqual(before);
+    console.log(`PASS ${assurance ? 'spoofed' : 'unvouched'} call writes no private memory`);
+  }
+  await call(0, question, fact);
+  console.log('PASS attested caller still hears the original fact');
+  const other = await serveDesks([SLUG]);
+  await other.call(0, question, unknown);
+  console.log('PASS same number in a second install knows nothing');
+}, 360_000);

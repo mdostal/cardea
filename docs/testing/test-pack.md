@@ -52,3 +52,11 @@ A model on this machine needs no host entry. Give the wizard `llm.openai-compati
 - `stubModelServer`: an OpenAI-compatible chat completions endpoint. `script(decisions)` queues its answers. `asked` records every request.
 - `fetchFakeServer`: serves an existing in-process fake (`fakeCalcom`, `fakeCalendly`, `fakeGoogle`, `fakeSpeech`) on loopback under its real host name.
 - For Google, map both the calendar and OAuth hosts to the origin of `google.server.httpUrl` after `const google = await fakeGoogle()`. The same server handles token refresh and calendar reads.
+
+## Repeat callers (PANT-2792)
+
+After a build, run `npm run acceptance:callers`. The check places separate calls through the numbers bound by
+`cardea start`. The model must derive its answer from the current request so a scripted success cannot hide
+missing recall. Check the spoken answer on a reworded question, repeat it at another receptionist with sharing
+off and on, and repeat it in a fresh home. For unvouched calls, check the stored private memory as well as
+the next attested reply. Ordinary call history is separate from private caller memory.
