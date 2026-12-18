@@ -2,9 +2,9 @@ import { z } from 'zod';
 import { entriesPerTurn, neverSayList, WHEN_UNKNOWN } from '../../answers/rules.js';
 import { withApprovalsStore } from '../../control/approvals/store.js';
 import { assertHomeSafe, mkdirPrivate } from '../../home/guards.js';
-import { catalogue, defaults, grants, levelSchema } from '../../knowledge/catalogue.js';
-import { validateImportDocument } from '../../knowledge/service.js';
-import { AUTO_JOIN, MEETING_SELECT } from '../../settings/schema.js';
+import { catalogue, defaults, grants, levelSchema, preservesLevels } from '../../knowledge/catalogue.js';
+import { PUBLIC_ENTRY_KINDS, validateImportDocument } from '../../knowledge/service.js';
+import { AUTO_JOIN, MEETING_SELECT, settingsDocument } from '../../settings/schema.js';
 import { parseStrictYaml } from '../../wizard/answers.js';
 import { OperationError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
@@ -15,9 +15,20 @@ import { receptionistAddOperation } from './receptionist.js';
 import { settingsRulesSetOperation } from './rules.js';
 import { settingsInstallSetOperation, settingsSetOperation } from './settings.js';
 
+const meetingFields = settingsDocument.shape.meetings.unwrap().shape;
 const shared = {
   blurb: blurbField.optional(),
-  segments: z.array(z.string().trim().min(1).max(200)).optional(),
+  segments: z
+    .array(
+      z
+        .string()
+        .trim()
+        .min(1)
+        .max(600)
+        .regex(/^[^\p{Cc}]+$/u),
+    )
+    .max(64)
+    .optional(),
   max_entries_per_turn: entriesPerTurn.optional(),
   when_unknown: z.enum(WHEN_UNKNOWN).optional(),
 };
@@ -40,8 +51,8 @@ const document = z.strictObject({
             'meetings.auto_join': z.enum(AUTO_JOIN).optional(),
             'meetings.select': z.enum(MEETING_SELECT).optional(),
             'meetings.record_audio': z.boolean().optional(),
-            'meetings.opening_line': z.string().min(1).max(200).optional(),
-            'meetings.display_name': z.string().min(1).max(60).optional(),
+            'meetings.opening_line': meetingFields.opening_line,
+            'meetings.display_name': meetingFields.display_name,
           })
           .default({}),
       }),
@@ -63,8 +74,15 @@ function plan(text: string) {
     seen.add(r.slug);
     if (r.levels.some((id) => !known.has(id))) throw new OperationError('Unknown knowledge grant.');
     const entries = validateImportDocument({ version: 1, entries: r.knowledge }, 'scenario.yaml').map((entry) => {
-      const level = entry.level ?? (entry.public ? 'public' : r.levels.at(-1));
-      if (!level || !known.has(level) || (entry.public !== undefined && entry.public !== (level === 'public')))
+      const level = entry.level ?? (entry.public ? 'public' : undefined);
+      const definition = levels.find((l) => l.id === level);
+      if (
+        !level ||
+        !definition ||
+        definition.per_contact !== (entry.contact_id !== undefined) ||
+        (definition.kind === 'sayable' && !PUBLIC_ENTRY_KINDS.includes(entry.kind)) ||
+        (entry.public !== undefined && entry.public !== (level === 'public'))
+      )
         throw new OperationError('Invalid or conflicting knowledge level.');
       return level === 'public' ? { ...entry, public: true } : { ...entry, level };
     });
@@ -117,6 +135,12 @@ async function apply(ctx: OperationContext, batch: ReturnType<typeof plan>) {
   const existing = await ctx.services.listReceptionists(ctx.home);
   if (batch.receptionists.some((r) => existing.some((row) => row.slug === r.slug)))
     throw new OperationError('A scenario slug already exists. Choose new slugs.');
+  if (existing.length) {
+    const current = await ctx.services.showInstallSettings(ctx.home);
+    if (!current.ok) throw new OperationError(current.reason);
+    if (!preservesLevels(current.knowledge_levels ?? defaults, batch.levels))
+      throw new OperationError('Include all existing knowledge levels in the scenario.');
+  }
   for (const [i, r] of batch.receptionists.entries()) {
     const answers = {
       brand: r.brand,

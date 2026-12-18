@@ -123,10 +123,14 @@ describe('the knowledge levels suite (PANT-2676)', () => {
 // util-linux script gives the built CLI a real terminal. Respond only to the approval prompt.
 async function approveAtTerminal(home: string, id: string) {
   const cli = fileURLToPath(new URL('../../dist/cli/main.js', import.meta.url));
-  const child = spawn('script', ['-qec', 'exec "$NODE" "$CLI" approve "$APPROVAL"', '/dev/null'], {
-    env: { ...process.env, CARDEA_HOME: home, NODE: process.execPath, CLI: cli, APPROVAL: id },
-    timeout: 60000,
-  });
+  const child = spawn(
+    'script',
+    ['-qec', 'stty cols 120 rows 40 && exec "$NODE" "$CLI" approve "$APPROVAL"', '/dev/null'],
+    {
+      env: { ...process.env, CARDEA_HOME: home, NODE: process.execPath, CLI: cli, APPROVAL: id },
+      timeout: 60000,
+    },
+  );
   let output = '';
   let sent = false;
   child.stdout.on('data', (chunk) => {
@@ -144,6 +148,7 @@ async function approveAtTerminal(home: string, id: string) {
     child.once('close', resolve);
   });
   expect(code, output.slice(-600)).toBe(0);
+  expect(sent, output.slice(-400)).toBe(true);
   expect(output).toContain('meetings.auto_join');
   expect(output).toContain('Northwind Freight');
 }
