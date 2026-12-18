@@ -313,7 +313,7 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
       const review = await page.getByRole('list', { name: 'Changes' }).innerText();
       if (path === 'phone') {
         expect(review).toContain('reach.phone: true');
-        expect(review).toContain('number_choice: search_and_buy');
+        expect(review).toContain('Number: search_and_buy');
       } else {
         for (const choice of ['Phone provider', 'Where it runs', 'Integrations', 'Character'])
           expect(review).toContain(`Skipped ${choice}`);

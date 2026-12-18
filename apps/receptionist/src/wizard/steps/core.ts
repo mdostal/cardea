@@ -2,6 +2,7 @@
 // types as setup sees them. Identity and type ask; review, apply and verify have nothing to answer and are
 // carried out by the runner in that order once every other step is answered.
 import type { Answers } from '@cardea/conversation';
+import { ADAPTER_LABELS } from '../../adapters/labels.js';
 import { CAPABILITY_IDS } from '../../capabilities.js';
 import { CHARACTER_CAPABILITY } from '../../contracts/character.js';
 import { blurbField, brandField, slugField } from '../../operations/ops/fields.js';
@@ -337,12 +338,20 @@ export function reviewLines(steps: readonly PlanStep[], answers: Answers): strin
       .flatMap((step) =>
         step.fields.flatMap((field) => {
           const value = answers[field.name];
+          // The answer keys stay stable for scripts. On screen use the same provider and
+          // option labels as the questions, including for protected fields under an adapter.
+          const adapter = ADAPTER_LABELS[field.name.split('.').slice(0, 2).join('.')];
+          const name = adapter ? `${adapter.label} · ${field.label}` : field.name;
           const empty = value === undefined || value === '';
-          if (field.kind !== 'secret') return [`${field.name}: ${empty ? '-' : String(value)}`];
-          if (value === SECRET_LATER && field.later !== undefined) {
-            return [`${field.name}: given later — ${laterCommand(answers[SLUG_KEY], field.later)}`];
+          if (field.kind !== 'secret') {
+            const label =
+              field.kind === 'choice' && typeof value === 'string' ? ADAPTER_LABELS[value]?.label : undefined;
+            return [`${name}: ${empty ? '-' : (label ?? String(value))}`];
           }
-          return field.silent === true && empty ? [] : [`${field.name}: ${empty ? 'not set' : 'set'}`];
+          if (value === SECRET_LATER && field.later !== undefined) {
+            return [`${name}: given later — ${laterCommand(answers[SLUG_KEY], field.later)}`];
+          }
+          return field.silent === true && empty ? [] : [`${name}: ${empty ? 'not set' : 'set'}`];
         }),
       ),
   ];
