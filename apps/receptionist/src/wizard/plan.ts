@@ -43,6 +43,7 @@ import {
   CHANNEL_CAPABILITY,
   choiceHeader,
   identityStep,
+  LLM_CAPABILITY,
   laterCommand,
   MEMORY_CAPABILITY,
   NUMBERS_CAPABILITY,
@@ -74,6 +75,7 @@ import {
   recommendedFor,
   STACK_RECOMMENDED_KEY,
   STORAGE_PIECE,
+  safetyRunConflict,
   stackHeader,
   stackRows,
   withCurrent,
@@ -186,6 +188,8 @@ export interface TypePreset {
    * run checks a new choice against, so an incompatible pair is refused there too.
    */
   current?: Readonly<Record<string, string | null>>;
+  /** Only the model name is needed to check a runtime-only change. */
+  storedModel?: Answers;
 }
 
 export interface WizardPlan {
@@ -242,7 +246,11 @@ function adapterAnswers(adapterId: string, answers: Answers): Answers {
   return own;
 }
 
-function adapterStep(adapter: AdapterDescriptor<string>, step: WizardStep): ResolvedStep {
+function adapterStep(
+  adapter: AdapterDescriptor<string>,
+  step: WizardStep,
+  current?: TypePreset['current'],
+): ResolvedStep {
   const view: PlanStep = {
     id: adapterFieldKey(adapter.id, step.id),
     title: step.title,
@@ -267,14 +275,21 @@ function adapterStep(adapter: AdapterDescriptor<string>, step: WizardStep): Reso
   // key that is not there.
   const names = step.fields.map((field) => field.name);
   const copies = isStackPiece(adapter.capability);
-  if (step.check === undefined && !copies) return { view };
+  // A model whose latest safety run with the chosen voice runtime went over budget is refused (PANT-2786).
+  const namesModel =
+    adapter.capability === LLM_CAPABILITY && names.some((name) => name === 'model' || name === 'model_other');
+  if (step.check === undefined && !copies && !namesModel) return { view };
   return {
     view,
     check: (answers) => {
       const own = adapterAnswers(adapter.id, answers);
       const problem = step.check?.(own);
-      if (problem !== undefined || !copies) return problem;
-      return copyConflict(adapter.id, own, answers, names);
+      if (problem !== undefined) return problem;
+      if (namesModel) {
+        const unsafe = safetyRunConflict(adapter.id, withCurrent(answers, current));
+        if (unsafe !== undefined) return unsafe;
+      }
+      return copies ? copyConflict(adapter.id, own, answers, names) : undefined;
     },
   };
 }
@@ -302,7 +317,7 @@ function choiceStep(
   /** Set for a piece "How it is built" asks: what Enter takes, and whether it is asked at all. */
   stack?: { default: string | undefined; silent: boolean },
   /** The answers so far, which mark the recommended adapter; and a settings run's stored adapters. */
-  context: { answers: Answers; current?: TypePreset['current'] } = { answers: {} },
+  context: { answers: Answers; storedModel?: Answers; current?: TypePreset['current'] } = { answers: {} },
 ): ResolvedStep {
   const ids: string[] = adapters.map((adapter) => adapter.id);
   const words = choiceWords(ask.capability);
@@ -360,7 +375,11 @@ function choiceStep(
     ...(piece
       ? {
           check: (answers: Answers) =>
-            choiceConflict(ask.capability, answers[key], withCurrent(answers, context.current)),
+            choiceConflict(
+              ask.capability,
+              answers[key],
+              withCurrent({ ...context.storedModel, ...answers }, context.current),
+            ),
         }
       : {}),
   };
@@ -501,7 +520,11 @@ function resolve(
       only === undefined && !inStack && ASKED_LATER.includes(ask.capability),
       isInternalMemory ? 'Account records for an internal call centre live in the chosen memory adapter.' : undefined,
       inStack ? { default: stackDefault(ask, adapters, answers), silent: !choosesEachPiece(answers) } : undefined,
-      { answers, ...(preset.current ? { current: preset.current } : {}) },
+      {
+        answers,
+        ...(preset.storedModel ? { storedModel: preset.storedModel } : {}),
+        ...(preset.current ? { current: preset.current } : {}),
+      },
     );
     const chosen = adapters.find((adapter) => adapter.id === answers[adapterChoiceKey(ask.capability)]);
     const own = chosen === undefined ? {} : adapterAnswers(chosen.id, answers);
@@ -510,7 +533,7 @@ function resolve(
         ? []
         : chosen.wizardSteps
             .filter((step) => step.when === undefined || step.when(own))
-            .map((step) => adapterStep(chosen, step));
+            .map((step) => adapterStep(chosen, step, preset.current));
     if (inStack) {
       // Piece by piece: each choice, then the chosen adapter's own steps.
       stackSteps.set(ask.capability, [choice, ...steps]);
