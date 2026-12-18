@@ -215,6 +215,7 @@ describe('a browser signed in with a pairing code', () => {
       'knowledge.search',
       'knowledge.show',
       'knowledge.update',
+      'meetings.chat.live',
       'meetings.joiners.remove',
       'memory.account.import',
       'memory.account.set',
