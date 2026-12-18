@@ -75,8 +75,10 @@ export function checkResticRepository(
     const rest = value.slice(5);
     // sftp:user@host:/path or sftp://user@host[:port]//path. A user is allowed; a password is not.
     const authority = rest.startsWith('//') ? (rest.slice(2).split('/')[0] ?? '') : (rest.split(':')[0] ?? '');
-    const user = authority.includes('@') ? authority.slice(0, authority.lastIndexOf('@')) : '';
-    if (user.includes(':')) return { ok: false, reason: 'repository must not carry a password; use an SSH key.' };
+    const at = rest.indexOf('@');
+    const user = at < 0 ? '' : rest.slice(rest.startsWith('//') ? 2 : 0, at);
+    if (!user.includes('/') && user.includes(':'))
+      return { ok: false, reason: 'repository must not carry a password; use an SSH key.' };
     if (authority === '' || authority.endsWith('@')) return { ok: false, reason: 'repository sftp: must name a host.' };
     if (!rest.startsWith('//') && !rest.includes(':')) {
       return { ok: false, reason: 'repository must look like sftp:<user>@<host>:<path>.' };
@@ -261,7 +263,9 @@ export function createResticStorage(opts: {
       for (const line of backup.stdout.split('\n')) {
         try {
           const row = JSON.parse(line) as { message_type?: string; snapshot_id?: string };
-          if (row.message_type === 'summary' && typeof row.snapshot_id === 'string') snapshot = row.snapshot_id;
+          if (row.message_type === 'summary' && typeof row.snapshot_id === 'string') {
+            snapshot = row.snapshot_id.slice(0, 8);
+          }
         } catch {
           // Not a JSON line.
         }
@@ -295,7 +299,7 @@ export function createResticStorage(opts: {
       const rows = snapshotRows.parse(JSON.parse(probe.stdout || '[]'));
       return rows
         .map((row) => ({ id: row.short_id ?? row.id.slice(0, 8), time: row.time }))
-        .sort((a, b) => (a.time < b.time ? 1 : a.time > b.time ? -1 : 0));
+        .sort((a, b) => Date.parse(b.time) - Date.parse(a.time));
     },
   };
 }
