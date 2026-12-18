@@ -49,6 +49,7 @@ export const extract: Operation<typeof meeting, typeof extracted> = {
   input: meeting,
   output: extracted,
   confirm: {
+    required: () => true,
     scriptable: true,
     describe: ({ slug, id }) => `Extract contacts with the configured model for ${slug}, meeting ${id}.`,
   },
@@ -91,6 +92,7 @@ function decision(action: 'approve' | 'reject'): Operation<typeof row, typeof ch
     input: row,
     output: changed,
     confirm: {
+      required: () => true,
       scriptable: true,
       describe: ({ slug, id, contact }) => `Record ${action} for ${slug}, meeting ${id}, contact ${contact}.`,
     },
@@ -107,6 +109,7 @@ export const editContact: Operation<typeof edit, typeof changed> = {
   input: edit,
   output: changed,
   confirm: {
+    required: () => true,
     scriptable: true,
     describe: ({ slug, id, contact, field }) =>
       `Edit ${field} for ${slug}, meeting ${id}, contact ${contact} and hold again.`,

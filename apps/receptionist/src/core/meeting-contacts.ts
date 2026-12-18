@@ -92,7 +92,7 @@ export function meetingContacts(mechanism: AdapterMechanism) {
         store.transaction(async (tx) => {
           const row = await tx.get<Row>('select * from meeting_contacts where meeting_id=? and id=?', [id, contact]);
           if (!row) throw new RefusedOperationError('No such meeting contact. List the contacts again.');
-          const state = decision.action === 'edit' ? 'draft' : decision.action === 'approve' ? 'approved' : 'rejected';
+          const state: Row['state'] = decision.action === 'edit' ? 'draft' : decision.action === 'approve' ? 'approved' : 'rejected';
           // Rotate the id on edit so that an old confirmation cannot approve changed data.
           let current = contact;
           if (decision.action === 'edit') {
@@ -109,7 +109,7 @@ export function meetingContacts(mechanism: AdapterMechanism) {
             await tx.run('update meeting_contacts set state=? where id=?', [state, contact]);
           }
           await auditMeeting(tx, store.receptionistId, `contacts_${decision.action}`, id, by);
-          return { id: current, state };
+          return { id: current, state } as const;
         }),
       );
     },
