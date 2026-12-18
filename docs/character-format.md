@@ -124,6 +124,8 @@ In the interactive setup wizard choose `character.flayr`. Open API keys at flayr
 
 The importer uses only GET requests. The approved hero becomes idle. Up to 32 approved expressions are listed in the optional `expressions` array as relative image paths, initially unassigned. Cardea checks them like state images. It skips unusable expressions and refuses an import without a usable hero. Downloads require an HTTPS hostname resolving to a public address and never follow redirects. The first four palette colors map to primary, accent, background and foreground in that order.
 
+Approved, unblocked Flayr backgrounds appear in the background picker. Cardea tries up to 16 images, checks their dimensions against the listing and requires at least 1280 × 720. Names become lowercase keys such as `office`. A generated key distinguishes duplicate names or replaces names without usable letters or digits. Select a background and approve it in the terminal before starting the meeting.
+
 Run `cardea character refresh <slug>` to review changes. API and MCP callers can request `character.refresh` with a slug. A person runs `cardea approve <id>` to see the changes and decide. The terminal reads the character again on confirmation and refuses to apply if the reviewed content changed. Remote clients can read the imported name and source under `untrusted` through `character.show`.
 
 ## Conversation states and placements (PANT-2672)
