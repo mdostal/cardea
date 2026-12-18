@@ -15,7 +15,7 @@ export const SKIP_LINE = 'skipped: no browser installed';
 async function launch(): Promise<Browser | null> {
   try {
     const executablePath = process.env.CARDEA_UI_E2E_CHROMIUM || undefined;
-    return await chromium.launch({ headless: true, executablePath });
+    return await chromium.launch({ headless: true, args: ['--disable-gpu'], executablePath });
   } catch (error) {
     if (error instanceof Error && /Executable doesn't exist|playwright[\w-]* install/i.test(error.message)) return null;
     throw error;
@@ -97,6 +97,7 @@ async function main() {
   const browser = await launch();
   if (!browser) {
     console.log(SKIP_LINE);
+    if (process.env.CARDEA_VERIFY_STEP) process.exitCode = 77;
     return;
   }
 
