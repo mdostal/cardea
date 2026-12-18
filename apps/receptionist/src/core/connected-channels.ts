@@ -28,8 +28,10 @@ import {
   TEXT_LIMITS,
   type TextLimits,
 } from '../settings/schema.js';
+import type { Store } from '../store/sqlite.js';
 import { storeForScopeStorage } from '../store/storage.js';
 import { threadOwners } from '../threads/owners.js';
+import type { MailTriage } from '../triage/mail.js';
 import type { HomeRuntime } from './adapters.js';
 import { accountDescriptor, accountScope } from './connection-secrets.js';
 import { outreachGuard } from './outreach.js';
@@ -102,6 +104,11 @@ export interface ConnectedChannelsDeps {
   bindRoute?(adapterId: string): Promise<void>;
   /** Stores a held reply draft when `replies.hold` is on for a channel. */
   onHoldReply?(channelId: string, draft: HeldReplyDraft): Promise<void>;
+  /**
+   * Inbound triage of a mail connection (PANT-2985), over the receptionist's own store and under the
+   * connection's key. The running service always gives it; without it a mail connection routes nothing.
+   */
+  triage?(store: Store, connection: string): MailTriage;
   /** Receives failures, never anything a party wrote. */
   warn?(error: unknown, message: string): void;
   /** How long a stop waits for `run` to settle before it disposes anyway; default 10 s. */
@@ -244,6 +251,7 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
         if (store && deps.runtime) context.stayOut = outreachGuard(deps.runtime(), deps.slug, store, adapter.id);
         if (store) context.mailbox = mailboxReplies(store, key, (await deps.read()).expireDays ?? 7);
         if (store) context.threads = threadOwners(store, key);
+        if (store && deps.triage) context.triage = deps.triage(store, key);
       }
       const instance = await create(scope, settings, context);
       if (!isInstance(instance)) throw new Error(`${key} did not create a channel`);
