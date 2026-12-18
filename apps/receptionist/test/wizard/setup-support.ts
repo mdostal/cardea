@@ -2,6 +2,7 @@
 // memory among them) and one test `numbers` adapter that has settings, a required and an optional
 // protected value; the real setup services over them, with faults a test can inject; and readers for
 // what a home holds afterwards.
+
 import { createHash } from 'node:crypto';
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,6 +24,7 @@ import { parseSlug } from '../../src/store/slug.js';
 import { openSystemStore, type ReceptionistRow, type SystemAuditEntry } from '../../src/store/system-store.js';
 import type { ApplyFaultPoint, ApplyFaults } from '../../src/wizard/apply.js';
 import { createSetupServices } from '../../src/wizard/setup.js';
+import { testHomeRoot } from '../support/test-home.js';
 import { testAdapter } from './support.js';
 
 export const OS_USER = 'operator-example';
@@ -131,7 +133,7 @@ export interface SetupHome {
 
 /** A home that does not exist yet, with the real setup services over the test registry and `extra` adapters, which replace the build's own of the same id. */
 export function setupHome(extra: readonly AdapterDescriptor<string>[] = []): SetupHome {
-  const home = join(process.env.CARDEA_HOME ?? '', 'instance') as HomePath;
+  const home = join(testHomeRoot(), 'instance') as HomePath;
   const mechanism = createAdapterMechanism({
     env: {},
     adapters: [...ADAPTERS.filter(({ id }) => !extra.some((own) => own.id === id)), NUMBERS_ALPHA, ...extra],

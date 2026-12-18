@@ -29,6 +29,7 @@ import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twil
 import { googleSpeech } from '../adapters/tts/google.js';
 import { takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
+import { respondingOf } from '../channels/autonomy.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
 import { followCharacterState } from '../character/states.js';
 import { readInstalledCharacter } from '../character/store.js';
@@ -40,6 +41,7 @@ import { createMcpHttpPlugin } from '../control/mcp/http.js';
 import { createOperatorUi } from '../control/ui/mount.js';
 import { type ConversationEventBus, createEventBus } from '../events/bus.js';
 import { createLiveJournal, LIVE_JOURNAL_DEFAULTS, type LiveJournal } from '../events/journal.js';
+import { askService } from '../home/ask-service.js';
 import { removeRunFile, writeRunFile } from '../home/run-file.js';
 import { createTokenReader, createTokenResolver, secretsPath } from '../home/token.js';
 import { type Listeners, startListeners } from '../http/listeners.js';
@@ -71,6 +73,7 @@ import {
   createSettingsServices,
   readSettings,
   receptionistSettings,
+  storedMailConnections,
 } from '../settings/service.js';
 import { readReceptionistFile } from '../store/receptionist-store.js';
 import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
@@ -212,6 +215,9 @@ async function linkedinPolicy(store: import('../store/sqlite.js').Store) {
   };
 }
 
+/** How long a command waits for the running service to send an approved mail (PANT-2940). */
+const SEND_ANSWER_MS = 60_000;
+
 /**
  * Every core function the operations layer calls, for the CLI and the running service alike; `env` is
  * what `doctor` checks the listener settings against. `startService` passes its own adapter mechanism.
@@ -323,6 +329,12 @@ export function instanceServices(
     replies: createRepliesService({
       deliver: async () => {
         throw new Error('The receptionist service must be running to send an approved reply.');
+      },
+      mailConnections: storedMailConnections,
+      // A Gmail draft is sent by the running service, which has the connection (PANT-2940).
+      async forward(home, slug, id) {
+        const answer = await askService(home, 'replies.approve', { slug, id }, SEND_ANSWER_MS);
+        return answer === undefined ? undefined : answer.ok ? { ok: true } : answer;
       },
     }),
     recordUiAudit,
@@ -499,6 +511,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
               channels: document.channels ?? [],
               text: textLimitsOf(document),
               expireDays: repliesExpireDaysOf(document),
+              responding: respondingOf(document),
             };
           },
           ...(opts.channelsPollMs === undefined ? {} : { pollMs: opts.channelsPollMs }),
@@ -539,6 +552,14 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
                 throw new Error(`Channel ${reply.channelId} is not running for ${slug}.`);
               }
               await instance.deliver({ id: reply.threadId }, text, reply.inReplyTo ?? undefined);
+            },
+            mailConnections: storedMailConnections,
+            sendHeld: async (slug, reply) => {
+              const instance = connected.get(slug)?.instance(reply.channelId);
+              if (instance?.sendHeld === undefined) {
+                throw new Error(`Channel ${reply.channelId} is not running for ${slug}.`);
+              }
+              return instance.sendHeld(reply.id);
             },
             resume: (slug, channelId, sessionId) => {
               connected.get(slug)?.instance(channelId)?.resumeHeldReply?.(sessionId);

@@ -1,4 +1,6 @@
 import { createGmail } from '../../../../src/adapters/channel/gmail/descriptor.js';
+import type { Autonomy } from '../../../../src/channels/autonomy.js';
+import type { ChannelContext } from '../../../../src/channels/kind.js';
 import { TEXT_LIMIT_DEFAULTS } from '../../../../src/channels/text/limits.js';
 import type { ConversationHost } from '../../../../src/contracts/index.js';
 import type { OutreachCheck } from '../../../../src/contracts/outreach.js';
@@ -17,6 +19,10 @@ export async function mailRig(
   tool?: OutreachCheck,
   opts: {
     audience?: 'guests' | 'operator_only';
+    /** The connection's mode now (PANT-2940); by default it follows the audience. */
+    autonomy?: () => Autonomy;
+    /** The leak guard on a mail about to be sent; none by default, so nothing is sent. */
+    outbound?: ChannelContext['outbound'];
     before?: (rig: Awaited<ReturnType<typeof textRig>>) => Promise<void>;
     /** Inbound triage over the rig's store, under the connection's key (PANT-2985); none by default. */
     triage?: (store: Store, connection: string) => MailTriage;
@@ -43,6 +49,8 @@ export async function mailRig(
       ...(opts.triage === undefined ? {} : { triage: opts.triage(rig.store, channelId) }),
       events: { bus: rig.bus, scopeId: rig.slug, channelId },
       onError: (e) => void rig.errors.push(e),
+      ...(opts.autonomy === undefined ? {} : { autonomy: opts.autonomy }),
+      ...(opts.outbound === undefined ? {} : { outbound: opts.outbound }),
     },
     { fetchImpl: fake.fetchImpl },
     time.wait,
@@ -62,6 +70,7 @@ export async function mailRig(
     ...rig,
     fake,
     kv,
+    channel,
     advance: time.advance,
     begun,
     replies: () => listHeldReplies(rig.store),
