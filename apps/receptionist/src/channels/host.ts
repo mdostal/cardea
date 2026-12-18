@@ -47,8 +47,6 @@ import {
   answersQuestion,
   asksWhatYouDo,
   createScreeningPolicy,
-  deskAbilities,
-  deskFor,
   deskNotice,
   isStated,
   type ScreeningPolicyHandle,
@@ -317,13 +315,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           : undefined;
       // The caller's stated facts as of the last action the engine proposed (s11-one-phone whisper).
       let stated: Readonly<Record<string, string>> = {};
-      // What it offers when asked what it can do (PANT-3003): only what is on in this conversation.
-      const desk = deskFor(
-        config.desk,
-        deskAbilities({ config: effective, answering: answering !== undefined, booking: bookingSession !== undefined }),
-      );
       const policy = makePolicy(
-        Object.freeze({ ...effective, desk }),
+        effective,
         mentionFirst || bookingSession !== undefined || config.sellers !== undefined
           ? { ...answering, mentionFirst, booking: bookingSession !== undefined, sellers: config.sellers !== undefined }
           : answering,

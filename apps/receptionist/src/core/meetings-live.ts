@@ -162,7 +162,7 @@ function meetingAbout(
   const own = [settings.invite_address, settings.operator_address, ...settings.trusted_organisers].filter(
     (address): address is string => address !== undefined,
   );
-  const title = speakableTitle(invitation?.title);
+  const title = settings.say_title ? speakableTitle(invitation?.title) : undefined;
   const company = companyFromAddress(invitation?.organiser, own);
   const about: MeetingAbout = {
     ...(title === undefined ? {} : { title }),

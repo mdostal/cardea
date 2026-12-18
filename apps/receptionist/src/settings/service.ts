@@ -451,7 +451,9 @@ const meetingAddress = (key: 'invite_address' | 'operator_address'): Settable<st
 });
 
 /** A meeting key that holds one of a closed set of words, or a flag. */
-const meetingWord = <K extends 'auto_join' | 'select' | 'listen' | 'record_audio' | 'ai_clients_may_join'>(
+const meetingWord = <
+  K extends 'auto_join' | 'select' | 'listen' | 'record_audio' | 'ai_clients_may_join' | 'say_title',
+>(
   key: K,
   allowed: string,
   parse: (value: string) => MeetingSettings[K] | typeof INVALID,
@@ -761,6 +763,8 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'meetings.opening_line': meetingText('opening_line', MEETING_OPENING_LINE_MAX),
   'meetings.display_name': meetingText('display_name', MEETING_DISPLAY_NAME_MAX),
   'meetings.ai_clients_may_join': meetingWord('ai_clients_may_join', 'true or false', bool),
+  // The opening names this meeting's own invitation title (PANT-3003): who hears it is the meeting.
+  'meetings.say_title': meetingWord('say_title', 'true or false', bool),
   'meetings.dial_in.allowed_countries': {
     allowed: `own (the country of the receptionist's own number), or up to ${DIAL_IN_COUNTRIES_MAX} two-letter country codes separated by commas`,
     parse: (value) => {
@@ -1072,6 +1076,7 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.opening_line', value: meetings.opening_line ?? 'default' },
     { setting: 'meetings.display_name', value: meetings.display_name ?? 'default' },
     { setting: 'meetings.ai_clients_may_join', value: meetings.ai_clients_may_join },
+    { setting: 'meetings.say_title', value: meetings.say_title },
   ];
 }
 

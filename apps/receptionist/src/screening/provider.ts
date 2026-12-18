@@ -4,6 +4,7 @@
 // cannot reach the rules or change their hash (catalogue case 4).
 import { createRulesProvider, type RulesProvider, rulesHash, type TrustedRules } from '@cardea/conversation';
 import { chattinessOf, type ScreeningConfig } from '../contracts/index.js';
+import { deskAbilities, deskFor } from './desk.js';
 import {
   ACCOUNT_RULES_SUFFIX,
   ANSWERING_RULES_VERSION,
@@ -37,12 +38,21 @@ function provide(
   place?: ScreeningPlace,
 ): ScreeningRulesProvider {
   const chattiness = chattinessOf(config);
+  // What it offers when asked what it can do (PANT-3003): only what is on under these rules, whatever was written.
+  const desk = deskFor(
+    config.desk,
+    deskAbilities({
+      config,
+      answering: answering?.whenUnknown !== undefined || answering?.accounts === true,
+      booking: answering?.booking === true && place !== 'meeting',
+    }),
+  );
   // Fillers (`persona.fillers`, PANT-3003): already off on a typed channel when the config was loaded.
   const fillers = config.desk?.fillers === true;
   const version = `${base}${CHATTINESS_RULES_SUFFIX[chattiness]}${fillers ? FILLERS_RULES_SUFFIX : ''}`;
   const provider = createRulesProvider({
     shipped: fixedRulesText(config.forwardTargets.length > 0, version, answering, place, chattiness, fillers),
-    operator: [operatorBlockText(config)],
+    operator: [operatorBlockText({ ...config, desk })],
   });
   const rules: TrustedRules = provider.rules();
   return Object.freeze({ rules: () => rules, rulesHash: rulesHash(rules), version });

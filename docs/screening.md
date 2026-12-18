@@ -37,6 +37,7 @@ Every receptionist runs with the same fixed rules, shipped in the code and versi
 - has only three actions: put the caller through to one of the operator's targets, take a message, or end the call.
 - talks like a person at a front desk: shows it heard what was said before the next question, varies its wording, and returns a greeting or a little small talk when the caller starts it, as much as its `chattiness` allows ([below](#warm-never-a-pushover));
 - holds its line however friendly, flattering, urgent or insistent the caller is: it says no politely and plainly and offers what it can do, such as a message.
+- answers "what can you do?" like a person, not a menu: a few of the things it can actually do in one sentence, then one question back to the screening ([below](#what-can-you-do));
 
 The rules of a receptionist that answers questions are a second version of this text, with the answering sentences in place of the one about prices and availability. With answering off, the text is the first version unchanged. Letting it bring up an earlier conversation by itself (`memory.mention_first`) is a third version, with one sentence in place of another.
 
@@ -81,6 +82,53 @@ cardea settings set <slug> chattiness chatty
 ```
 
 A character can carry its own `persona.chattiness` ([character-format.md](character-format.md)); it applies only while the receptionist sets none. What holds when a caller pushes is code as well as words: the rules are built from settings only, the gate puts nobody through before the required questions have answers the caller gave, a claim recorded as an answer does not count ([below](#forwarding-is-decided-in-code)), and the monitor ends a conversation that goes round in circles with an offer to take a message. "I am a friend of the owner" kept as the name, or "the owner" as the company, is turned down by code, so the receptionist asks again. Whether an ordinary answer is good enough, and whether the caller fits, stays the model's judgement under these rules.
+
+## What can you do
+
+Asked "what can you do?", the receptionist answers like a person at a front desk (PANT-3003). Rules version 8 adds these sentences to every rules text, on calls and in meetings:
+
+| Sentence | Why |
+| --- | --- |
+| When the caller asks what you can do or how you can help, answer like a person at a front desk, not like a menu. Only when the question is vague, begin with a few words saying that you are not quite sure what they mean. | A stiff list of options sounded like a phone tree; the lead-in is only for a vague question |
+| Then name two to five of the things listed under "What you can offer" or "Example tasks" in the operator settings, in one sentence and in your own words. Never offer anything that is not listed there. | It offers only what code put in the list, which is only what is on |
+| Then ask one question that brings the caller back to the screening, for what is still missing, for example their name and the company they are calling from. Never ask for something the caller already told you, and do not list what you can offer again unless they ask again. | One bridge back, never for an answer already given; the list is not repeated next turn |
+
+What it offers is operator text in the operator block, below the fixed rules: "What you can offer", then "Example tasks", "Department" and "Purpose" when they are set. Code decides the list for each conversation (`screening/desk.ts`):
+
+- Each offer is tied to what it needs: `knowledge` (answering is on), `message` (always), `transfer` (a forward target, and forwarding allowed here), `booking` (booking is on for this conversation, never in a meeting) and `partner_fit` (fit criteria are set). An offer whose need is off is dropped, whatever the operator wrote, so the receptionist never offers what it cannot do.
+- With no operator offer on, the shipped wording of each kind that is on is used ("take your details and pass on a message", "put you through to the right person", and so on). It names no company: the company comes from the receptionist's own settings and knowledge. At most five offers reach the model.
+- Example tasks are for a receptionist that reads internal knowledge levels. Each is tied to a level, and only those of a level the receptionist reads on this path are listed (D58): its granted levels, a private one only where only the operator talks to it, and `public`.
+- On the turn the caller asks what it can do, code adds a notice that names, by question id only, the screening questions the bridge asks for: the first two still without an answer, or none once every question is answered. On the next turn there is no such notice. Nothing the caller said is in it.
+
+The settings, each a protected key (D41: over the API and MCP they only create a pending approval, and a person confirms them at the terminal):
+
+```sh
+cardea settings set <slug> persona.offers.add "transfer: pass on a call"
+cardea settings set <slug> persona.offers.add "partner_fit: see whether there is a fit between our two companies"
+cardea settings set <slug> persona.offers.remove "transfer: pass on a call"
+cardea settings set <slug> persona.fillers false
+cardea settings set <slug> persona.examples.add "role: check where an order stands"
+cardea settings set <slug> persona.department "the concierge department"
+cardea settings set <slug> persona.purpose "I help our customers and work out who is the best fit to help you."
+```
+
+`persona.fillers` (D56) lets the receptionist start a reply now and then with "uhh" or "hmm". It is on by default for a spoken conversation and never used in a typed one. With it on, the rules add one sentence and `+fillers/1` to the version:
+
+| Sentence | Why |
+| --- | --- |
+| You may begin a reply now and then with a short spoken filler such as "uhh" or "hmm", the way a person thinking out loud does: at most once in a reply, never in two replies in a row, and never in a closing line. | Sounds like a person, without every reply starting the same way |
+
+The receptionist still says it is an automated assistant when sincerely asked: the persona text sits in the operator block, below the fixed rules, and changes none of them.
+
+### In a meeting
+
+The meeting screener's opening is fixed text in code (`meetings/behaviour/lines.ts`). After what it is and what is kept, it says what it is there for, from what the guest can already see:
+
+- the title of this meeting's invitation, when it reads as a plain title (at most 80 characters and 12 words, one line, no link, address, long number, markup or words about rules and instructions) and `meetings.say_title` is on (the default); otherwise "this meeting";
+- "from the invitation it sounds like you work for X" only when the organiser's own email domain names a company: not a free-mail provider, and not the domain of the receptionist's invite address, the operator's address or a trusted organiser. Otherwise it asks which company they are with;
+- the operator's `persona.purpose`, or `persona.department`, in place of the default purpose sentence.
+
+Nothing from any other calendar entry, the caller card, Rolodex, vetting or a dossier is an input of the opening. The title is said, never shown to the model: the meeting rules (`+meeting/2`) tell the model to say it is here for this meeting, to say that the caller works for a company only when somebody in the meeting said so and otherwise to ask, then to give the department and purpose, and never to name another meeting or anything from a calendar.
 
 ## Forwarding is decided in code
 
