@@ -6,6 +6,7 @@ import { catalogue, defaults, grants, levelSchema, preservesLevels } from '../..
 import { PUBLIC_ENTRY_KINDS, validateImportDocument } from '../../knowledge/service.js';
 import { AUTO_JOIN, MEETING_SELECT, settingsDocument } from '../../settings/schema.js';
 import { parseStrictYaml } from '../../wizard/answers.js';
+import { RECORDING_AUDIO_KEY } from '../../wizard/steps/recording.js';
 import { OperationError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
 import { blurbField, brandField, slugField } from './fields.js';
@@ -146,7 +147,7 @@ async function apply(ctx: OperationContext, batch: ReturnType<typeof plan>) {
       brand: r.brand,
       blurb: r.blurb,
       type: 'full',
-      'recording.audio_default': false,
+      [RECORDING_AUDIO_KEY]: false,
       'reach.browser_voice': false,
       'reach.phone': false,
       'adapters.llm': 'llm.openai-compatible',
