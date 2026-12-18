@@ -281,9 +281,9 @@ describe('follow-ups, sent and cancelled', () => {
     expect(await r.run('outcomes.add', { slug: SLUG, person: people[1].id, kind: 'flagged_scam' })).toMatchObject({
       state: 'closed',
     });
-    await expect(
-      r.run('outcomes.add', { slug: SLUG, person: people[2].id, kind: 'handover_notes' }),
-    ).rejects.toThrow(/needs notes/);
+    await expect(r.run('outcomes.add', { slug: SLUG, person: people[2].id, kind: 'handover_notes' })).rejects.toThrow(
+      /needs notes/,
+    );
     await r.run('outcomes.add', {
       slug: SLUG,
       person: people[2].id,
