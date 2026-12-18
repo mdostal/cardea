@@ -31,6 +31,17 @@ const PLAN = [
   ['meetings.joiners.remove', 'confirmed', 'admin', true, JOINER],
   ['meetings.chat.import', 'confirmed', 'write', true, CHAT],
   ['meetings.chat.list', 'read', 'read', true, ONE],
+  ['meetings.contacts.extract', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1' }],
+  ['meetings.contacts.list', 'read', 'read_sensitive', true, { slug: 'studio', id: 'meeting-1' }],
+  ['meetings.contacts.approve', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1', contact: 'draft-1' }],
+  ['meetings.contacts.reject', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1', contact: 'draft-1' }],
+  [
+    'meetings.contacts.edit',
+    'confirmed',
+    'write',
+    true,
+    { slug: 'studio', id: 'meeting-1', contact: 'draft-1', field: 'role', value: 'Designer' },
+  ],
   ['meetings.sync', 'plain', 'write', true, { slug: 'studio' }],
 ] as const;
 

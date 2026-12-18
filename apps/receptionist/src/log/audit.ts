@@ -135,7 +135,17 @@ export const PUBLIC_ENTRY_DROP_REASONS = ['not_valid', 'not_projected'] as const
  * kept in the `reason` column, like a takeover's.
  */
 export const MEETING_ACTION = 'meeting_action';
-export const MEETING_ACTIONS = ['approve', 'decline', 'join', 'leave', 'chat_import'] as const;
+export const MEETING_ACTIONS = [
+  'approve',
+  'decline',
+  'join',
+  'leave',
+  'chat_import',
+  'contacts_extract',
+  'contacts_approve',
+  'contacts_reject',
+  'contacts_edit',
+] as const;
 export type MeetingAction = (typeof MEETING_ACTIONS)[number];
 
 /**

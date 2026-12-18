@@ -33,7 +33,7 @@ const chatOf = (ctx: OperationContext): MeetingChatServices => {
   return ctx.services.meetingChat;
 };
 
-const changedBy = (ctx: OperationContext): ChangeBy => ({
+export const changedBy = (ctx: OperationContext): ChangeBy => ({
   actor: ctx.actor,
   via: ctx.via,
   typedConfirmation: true,
