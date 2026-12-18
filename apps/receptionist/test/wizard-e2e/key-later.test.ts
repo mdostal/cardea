@@ -66,7 +66,7 @@ describe('a carrier key given later at the terminal', () => {
 
     // The review says it, with the command, before anything is created.
     expect(shown).toContain(
-      'Account SID (Twilio numbers): lets Cardea use your phone carrier account for the number. Setup finishes without it; until it is given, studio answers no phone calls. Type it in the terminal: cardea settings wizard studio numbers',
+      'Account SID (Twilio numbers): lets Cardea use your phone carrier account for the number. Find the account ID and secret token on your phone provider’s dashboard. Setup finishes without it; until it is given, studio answers no phone calls. Type it in the terminal: cardea settings wizard studio numbers',
     );
     expect(shown).toContain('Auth Token (Twilio numbers): lets Cardea use your phone carrier account');
     expect(shown).toContain('Then finish the phone: cardea settings wizard studio phone');

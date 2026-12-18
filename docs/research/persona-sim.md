@@ -120,10 +120,10 @@ The review uses the same plain option labels as the questions (PANT-2740).
 
 | Finding | First run | Rerun after the fix |
 |---|---|---|
-| f10, review shows field names and code terms | 12 personas | not run yet |
-| f29, keys shown as "not set" with no next step | 7 personas, 3 blocked | not run yet |
+| f10, review shows field names and code terms | 12 personas | 9 of 16 |
+| f29, keys shown as "not set" with no next step | 7 personas, 3 blocked | 0 of 16 |
 
-The rerun (`--rerun docs/research/persona-sim/first --findings f10,f29`, 16 personas) needs a `gemini-3.5-flash` key, and the machine this change was made on has none; it is to be run where the key is held.
+All 16 personas reached review in the first rerun on `gemini-3.5-flash` (`--rerun docs/research/persona-sim/first --findings f10,f29`, 558 calls, 534579 tokens). Eight of the nine remaining f10 notes mentioned using a terminal. Two mentioned the phone account ID or token, including one who also mentioned the terminal. The review now explains where to open Terminal, when to enter keys and where to find the Twilio or Plivo account details. [PR #263](https://github.com/mdostal/cardea/pull/263) records the follow-up run.
 
 ### f06, f09, f11, f27, f35: plain labels (PANT-2740)
 

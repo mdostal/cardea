@@ -368,11 +368,17 @@ function keyLines(steps: readonly PlanStep[], answers: Answers, named: (value: s
       for: `connects ${named(adapter)}`,
       without: `does not use ${named(adapter)}`,
     };
-    return `${plainLabel(field.label)} (${named(adapter)}): ${purpose.for}. Setup finishes without it; until it is given, ${String(slug)} ${purpose.without}. Type it in the terminal: ${laterCommand(slug, capability)}`;
+    const source =
+      adapter === 'numbers.twilio' || adapter === 'numbers.plivo'
+        ? ' Find the account ID and secret token on your phone provider’s dashboard.'
+        : '';
+    return `${plainLabel(field.label)} (${named(adapter)}): ${purpose.for}.${source} Setup finishes without it; until it is given, ${String(slug)} ${purpose.without}. Type it in the terminal: ${laterCommand(slug, capability)}`;
   });
   const later = missing.some((field) => answers[field.name] === SECRET_LATER);
   return [
-    `Keys to type in the terminal (${missing.length}). A key is never typed in a browser; setup finishes without them.`,
+    `You can finish setup now and add keys later. Keys still needed: ${missing.length}.`,
+    'After setup, open Terminal on the computer running Cardea. This is the window where you type commands. If someone installed Cardea for you, ask them to help.',
+    'Copy each different command below once, press Enter and follow the questions. Enter keys only when asked, never in the browser or as part of a command.',
     ...lines,
     ...(later ? [`Then finish the phone: cardea settings wizard ${String(slug)} phone`] : []),
   ];

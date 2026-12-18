@@ -118,9 +118,10 @@ it('the review names no field by its key, and every key not set has its purpose 
     expect(line).toContain('Type it in the terminal: cardea settings wizard studio ');
   }
   // The keys come first, with how many there are and where they are typed.
-  expect(review[0]).toBe(
-    `Keys to type in the terminal (${missing.length}). A key is never typed in a browser; setup finishes without them.`,
-  );
+  expect(review[0]).toBe(`You can finish setup now and add keys later. Keys still needed: ${missing.length}.`);
+
+  expect(review[1]).toContain('open Terminal on the computer running Cardea');
+  expect(review[2]).toContain('Enter keys only when asked, never in the browser or as part of a command');
 
   // Answers are grouped under the choice that asked them, by label.
   for (const heading of ['Your receptionist', 'Phone provider', 'Where it runs', 'Integrations']) {
