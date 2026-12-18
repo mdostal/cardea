@@ -80,6 +80,11 @@ export interface BookingSessionOptions {
    * own tier page in place of a higher tier's. Absent: no policy applies.
    */
   guardLink?(url: string): string;
+  /**
+   * The calendar policy's say over the provider's free times (S13.6): hard blocks, approval-only windows,
+   * working hours and busy times across the listed calendars. Absent: every free time may be offered.
+   */
+  allowSlots?(slots: readonly BookingSlot[], signal: AbortSignal): Promise<BookingSlot[]>;
 }
 
 export interface BookingSession {
@@ -162,7 +167,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
     const fromMs = nowMs + noticeHours * 3_600_000;
     const toMs = nowMs + settings.days_ahead * 86_400_000;
     if (toMs <= fromMs) return [];
-    return adapter.slots(
+    const slots = await adapter.slots(
       {
         eventTypeId: settings.event_type,
         from: new Date(fromMs).toISOString(),
@@ -171,6 +176,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
       },
       signal,
     );
+    return opts.allowSlots === undefined ? slots : opts.allowSlots(slots, signal);
   }
 
   /** The address to book with, undefined when there is none to be had, or what to say to get it. */

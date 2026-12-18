@@ -147,6 +147,8 @@ export interface ConversationHostDeps {
   booking?(info: {
     contact: ContactRef;
     sessionId: string;
+    /** `message_only` books only where the factory says so: on a typed channel, never on a call. */
+    mode: HostMode;
     calendarPolicy?: SessionPolicy;
   }): Promise<BookingSession | undefined>;
   /**
@@ -299,14 +301,15 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       // Only a message triage routed to escalate_or_book may be offered a booking (PANT-2985, G12): a
       // quarantined, deflected or context-first thread never is. A call carries no route.
       const mayBook = inbound === undefined || inbound.route === 'escalate_or_book';
-      const bookingSession =
-        mode === 'screen' && mayBook
-          ? await deps.booking?.({
-              contact,
-              sessionId,
-              ...(sessionPolicy === undefined ? {} : { calendarPolicy: sessionPolicy }),
-            })
-          : undefined;
+      // On a call only a screening books; a typed conversation books in either mode (S13.6): the factory decides.
+      const bookingSession = mayBook
+        ? await deps.booking?.({
+            contact,
+            sessionId,
+            mode,
+            ...(sessionPolicy === undefined ? {} : { calendarPolicy: sessionPolicy }),
+          })
+        : undefined;
       // The caller's stated facts as of the last action the engine proposed (s11-one-phone whisper).
       let stated: Readonly<Record<string, string>> = {};
       const policy = makePolicy(
