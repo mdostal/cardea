@@ -111,6 +111,10 @@ Code counts, per conversation, how often the receptionist asked each screening q
 
 The model is told all of this in the progress notice before it answers, by question id only. Code also takes a sentence that asks such a question out of the reply before it is spoken; when nothing is left, the receptionist asks the next question in the operator's words, or, once a question was let go, asks what to pass on and how to reach the caller. The opening line is not counted.
 
+The conversations are fixtures in `apps/receptionist/test/fixtures/conversations/back-and-forth/`. `apps/receptionist/test/screening/back-and-forth.live.test.ts` runs the same three against a real model when you give it a key file (`CARDEA_LIVE_GEMINI_KEY_FILE`); it is skipped otherwise. Tried on gemini-3.5-flash in December 2026, three rounds: the caller who asked about two prices heard the company question twice, first with the greeting answer and again after "thanks", and never with a price; the returning caller was asked for neither name nor company (the model still judged for itself whether to put them through); a question about the price of a build was answered with "fixed-price, quoted before work starts" every time.
+
+`cardea talk --caller <label>` is a claimed caller, so it has no card and is asked every question.
+
 ## What the receptionist will not do
 
 - Put a caller through to any number the operator did not configure.
