@@ -1,6 +1,7 @@
+import type { Scope } from '@cardea/conversation';
 import { ImapFlow } from 'imapflow';
 import { z } from 'zod';
-import type { MessageChannelDescriptor } from '../../../channels/kind.js';
+import type { ChannelContext, MessageChannelDescriptor } from '../../../channels/kind.js';
 import { runMailbox } from '../gmail/descriptor.js';
 import { GmailSettings } from '../gmail/settings.js';
 import { imapApi } from './api.js';
@@ -52,7 +53,7 @@ export const imapDescriptor: MessageChannelDescriptor<'channel'> = {
       ? [{ level: 'ok', message: 'IMAP password present.' }]
       : [{ level: 'fail', message: 'IMAP password missing.', fix: 'Connect IMAP in the terminal.' }];
   },
-  async create(scope, settings, ctx) {
+  async create(scope: Scope, settings: unknown, ctx?: ChannelContext) {
     if (!scope.storage || !ctx) throw new Error('IMAP requires mailbox storage');
     const s = ImapSettings.parse(settings);
     const secret = await scope.secrets.get(password);
