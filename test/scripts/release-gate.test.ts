@@ -7,6 +7,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
+import { parse, stringify } from 'yaml';
+import { loadLedger } from '../../scripts/live-checks.mjs';
 import { isReleaseVersion } from '../../scripts/release-gate.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -34,6 +36,19 @@ function copy(): string {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     cpSync(join(repoRoot, path), join(dir, path));
   }
+  // Control mutable release state in the fixture, including after the release bump.
+  edit(dir, 'package.json', () => JSON.stringify({ version: '0.1.0-dev.0' }));
+  const ledger = loadLedger(dir);
+  if (!ledger) throw new Error('Missing live checks');
+  for (const check of ledger.checks) Object.assign(check, { status: 'not_run', date: null, evidence: null });
+  writeFileSync(join(dir, 'docs/live-checks.yaml'), stringify(ledger));
+  edit(dir, BLOCKERS, (text) => {
+    const register = parse(text);
+    for (const entry of register.findings) {
+      if (entry.id !== 'f115') Object.assign(entry, { status: 'open', accepted: null });
+    }
+    return stringify(register);
+  });
   return dir;
 }
 
@@ -50,22 +65,23 @@ function gate(root?: string, ...flags: string[]): { status: number | null; stdou
 
 /** Sets the root version of a copy to a release version. */
 function asRelease(dir: string): void {
-  edit(dir, 'package.json', (text) => text.replace(/"version": "[^"]+"/, '"version": "0.1.0"'));
+  edit(dir, 'package.json', () => JSON.stringify({ version: '0.1.0' }));
 }
 
 /** Marks every open finding in a copy as accepted by the operator. */
 function acceptAll(dir: string): void {
-  edit(dir, BLOCKERS, (text) =>
-    text.replace(
-      /status: open\n(\s+)accepted: null/g,
-      'status: open\n$1accepted:\n$1  by: operator\n$1  date: 2026-12-16\n$1  where: PANT-0000 test',
-    ),
-  );
+  edit(dir, BLOCKERS, (text) => {
+    const register = parse(text);
+    for (const entry of register.findings) {
+      if (entry.status === 'open') entry.accepted = { by: 'operator', date: '2026-12-16', where: 'PANT-0000 test' };
+    }
+    return stringify(register);
+  });
 }
 
 describe('release gate', () => {
   it('a -dev version reports what would block a release and passes', () => {
-    const repo = gate();
+    const repo = gate(copy());
     expect(repo.stderr).toBe('');
     expect(repo.status).toBe(0);
     expect(repo.stdout).toContain('would block a release: persona finding open and not accepted by the operator: f04');
@@ -99,6 +115,10 @@ describe('release gate', () => {
     const run = gate(dir);
     expect(run.status).toBe(1);
     expect(run.stderr).toContain('accepted needs by: operator');
+    const blank = copy();
+    acceptAll(blank);
+    edit(blank, BLOCKERS, (text) => text.replace('where: PANT-0000 test', "where: ''"));
+    expect(gate(blank).status).toBe(1);
   });
 
   it('a release fails on missing release notes and on notes that promise an unproven behaviour', () => {

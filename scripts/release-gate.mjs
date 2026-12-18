@@ -40,7 +40,11 @@ export function checkBlockers(root) {
   const path = join(root, BLOCKERS_FILE);
   if (!existsSync(path)) return { problems: [`${BLOCKERS_FILE}: file is missing`], open };
   const register = parse(readFileSync(path, 'utf8'));
-  if (!register || !Array.isArray(register.findings) || register.source !== 'docs/research/persona-sim/first/findings.json') {
+  if (
+    !register ||
+    !Array.isArray(register.findings) ||
+    register.source !== 'docs/research/persona-sim/first/findings.json'
+  ) {
     return { problems: [`${BLOCKERS_FILE}: expected "source" and a "findings" list`], open };
   }
   const sourcePath = join(root, register.source);
@@ -84,7 +88,8 @@ export function checkBlockers(root) {
       } else if (
         accepted.by !== 'operator' ||
         !isDate(accepted.date) ||
-        typeof accepted.where !== 'string' || !accepted.where.trim()
+        typeof accepted.where !== 'string' ||
+        !accepted.where.trim()
       ) {
         problems.push(`${where}: accepted needs by: operator, a date (YYYY-MM-DD) and where it was said`);
       }

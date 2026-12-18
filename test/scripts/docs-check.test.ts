@@ -8,6 +8,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { stringify } from 'yaml';
+import { loadLedger } from '../../scripts/live-checks.mjs';
+
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const script = join(repoRoot, 'scripts', 'docs-check.mjs');
 
@@ -87,6 +90,11 @@ function copyDocs(): string {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     cpSync(from, join(dir, path), { recursive: true });
   }
+  // Make the negative cases repeatable when live evidence lands.
+  const ledger = loadLedger(dir);
+  if (!ledger) throw new Error('Missing live checks');
+  for (const check of ledger.checks) Object.assign(check, { status: 'not_run', date: null, evidence: null });
+  writeFileSync(join(dir, 'docs/live-checks.yaml'), stringify(ledger));
   return dir;
 }
 
@@ -184,7 +192,6 @@ describe('docs-check', () => {
   });
 
   it('release notes that promise a behaviour whose live check has not passed fail unless marked "not proven live"', () => {
-    // PANT-2782: every check in docs/live-checks.yaml is not_run until someone runs it live.
     const dir = copyDocs();
     writeFileSync(join(dir, 'CHANGELOG.md'), '## 0.1.0\n\n- Cardea answers phone calls and forwards them.\n');
     const claimed = docsCheck(dir);
@@ -205,6 +212,24 @@ describe('docs-check', () => {
     const pwa = docsCheck(dir);
     expect(pwa.status).toBe(1);
     expect(pwa.stderr).toContain('pwa-on-a-phone');
+  });
+
+  it('requires evidence for wrapped claims and accepts a recorded pass', () => {
+    const dir = copyDocs();
+    writeFileSync(join(dir, 'CHANGELOG.md'), '- Move to your own\n  server.\n');
+    expect(docsCheck(dir).stderr).toContain('s11-09-own-server');
+    const ledger = loadLedger(dir);
+    const check = ledger?.checks.find((entry) => entry.id === 's11-09-own-server');
+    if (!check) throw new Error('Missing own-server check');
+    Object.assign(check, { status: 'passed', date: '2026-02-30', evidence: 'test run' });
+    const file = join(dir, 'docs/live-checks.yaml');
+    writeFileSync(file, stringify(ledger));
+    expect(docsCheck(dir).status).toBe(1);
+    check.date = '2026-12-16';
+    writeFileSync(file, stringify(ledger));
+    expect(docsCheck(dir).status).toBe(0);
+    rmSync(file);
+    expect(docsCheck(dir).stderr).toContain('live-checks.yaml: file is missing');
   });
 
   it('a malformed ledger fails: a passed check needs a date and evidence, and no required check may go', () => {

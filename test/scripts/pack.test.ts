@@ -166,24 +166,28 @@ describe('packaging and release dry run', () => {
     }
   });
 
-  it('release-dry-run packs, installs, runs cardea version, setup and a talk, then the release gate, creating no tag', () => {
-    const tagsBefore = execFileSync('git', ['tag'], { cwd: repoRoot, encoding: 'utf8' });
-    const result = spawnSync('bash', [dryRunScript], {
-      cwd: repoRoot,
-      encoding: 'utf8',
-    });
-    const tagsAfter = execFileSync('git', ['tag'], { cwd: repoRoot, encoding: 'utf8' });
+  it(
+    'release-dry-run packs, installs, runs cardea version, setup and a talk, then the release gate, creating no tag',
+    () => {
+      const tagsBefore = execFileSync('git', ['tag'], { cwd: repoRoot, encoding: 'utf8' });
+      const result = spawnSync('bash', [dryRunScript], {
+        cwd: repoRoot,
+        encoding: 'utf8',
+      });
+      const tagsAfter = execFileSync('git', ['tag'], { cwd: repoRoot, encoding: 'utf8' });
 
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toContain(`cardea version: ${rootVersion}`);
-    // Setup from the example answers and one scripted conversation run from the installed program.
-    expect(result.stdout).toContain('== cardea setup --answers answers.example.yaml ==');
-    expect(result.stdout).toContain('== cardea talk example-studio --script fit-forward.convo.yaml ==');
-    expect(result.stdout).toMatch(/would forward to/);
-    expect(result.stdout).toContain('== release gate ==');
-    expect(result.stdout).toContain(`release-dry-run: ok (${rootVersion})`);
-    expect(tagsAfter).toBe(tagsBefore);
-  }, INSTALL_LIMIT_MS);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout).toContain(`cardea version: ${rootVersion}`);
+      // Setup from the example answers and one scripted conversation run from the installed program.
+      expect(result.stdout).toContain('== cardea setup --answers answers.example.yaml ==');
+      expect(result.stdout).toContain('== cardea talk example-studio --script fit-forward.convo.yaml ==');
+      expect(result.stdout).toMatch(/would forward to/);
+      expect(result.stdout).toContain('== release gate ==');
+      expect(result.stdout).toContain(`release-dry-run: ok (${rootVersion})`);
+      expect(tagsAfter).toBe(tagsBefore);
+    },
+    INSTALL_LIMIT_MS,
+  );
 
   it('release-dry-run fails on an unexpected file', () => {
     const packDir = scratch('extra-pack');
