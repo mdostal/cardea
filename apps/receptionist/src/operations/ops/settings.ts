@@ -173,12 +173,13 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
-  approvalRequiredWhen: async ({ slug, key, value }, check) =>
+  // Synchronous for every key but `autonomy.<connection>`, which reads the stored mode.
+  approvalRequiredWhen: ({ slug, key, value }, check) =>
     RAISES[key]?.value === value ||
     protectedChange(key) !== undefined ||
     mayShorten(key, value) ||
     isRepliesHoldOff(key, value) ||
-    (await autonomyRaised(slug, key, value, check)),
+    (autonomyConnectionOf(key) === undefined ? false : autonomyRaised(slug, key, value, check)),
   approvalRequiredWhenLabel:
     'response_rules.may_respond=true | level=responding | recording.* | safety.* | notices.* | replies.hold=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day} | sellers.* | speech.* | chattiness | autonomy.<connection>=<a more autonomous mode>',
   confirm: {
