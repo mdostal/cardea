@@ -1,11 +1,11 @@
 // The capability ids of the application (D30 to D32, D59, B4.26). The engine declares `secrets`, `memory`,
-// `llm`, `stt` and `tts`; the application reserves eleven more. `channel` is one capability with two
+// `llm`, `stt` and `tts`; the application reserves twelve more. `channel` is one capability with two
 // kinds, `message` and `live`. `translation` (D48) is optional and off by default. `storage` (D59)
 // is install-level: where backups, exports and recordings are kept. The earlier ids `calls` and
 // `meetings` do not exist.
 import { ENGINE_CAPABILITY_IDS, type EngineCapabilityId } from '@cardea/conversation';
 
-/** The eleven capabilities the application reserves on top of the engine's. */
+/** The twelve capabilities the application reserves on top of the engine's. */
 export const APPLICATION_CAPABILITY_IDS = Object.freeze([
   'channel',
   'numbers',
@@ -19,11 +19,12 @@ export const APPLICATION_CAPABILITY_IDS = Object.freeze([
   'storage',
   'character',
   'outreach_check',
+  'contacts_sink',
 ] as const);
 
 export type ApplicationCapabilityId = (typeof APPLICATION_CAPABILITY_IDS)[number];
 
-/** All sixteen capability ids: the engine's five, then the application's eleven. */
+/** All seventeen capability ids: the engine's five, then the application's twelve. */
 export const CAPABILITY_IDS: readonly CapabilityId[] = Object.freeze([
   ...ENGINE_CAPABILITY_IDS,
   ...APPLICATION_CAPABILITY_IDS,

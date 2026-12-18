@@ -182,6 +182,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'channels-services.ts'),
       join('core', 'connected-channels.ts'),
       join('core', 'connected-side.ts'),
+      // Reads the `adapters` block only, to tell a chosen contact book from none.
+      join('core', 'contacts-sink.ts'),
       join('core', 'data-handling.ts'),
       join('core', 'doctor.ts'),
       join('core', 'init.ts'),

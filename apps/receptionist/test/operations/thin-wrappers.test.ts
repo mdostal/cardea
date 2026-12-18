@@ -258,6 +258,8 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'contacts identities list': 'contacts.identities.list',
       'contacts identities link': 'contacts.identities.link',
       'contacts identities unlink': 'contacts.identities.unlink',
+      'contacts sink show': 'contacts.sink.show',
+      'contacts sink propose': 'contacts.sink.propose',
     });
     expect(programFindings(program, [])).toEqual([]);
     expect(COMMAND_EXCLUSIONS.filter((e) => /^(knowledge|contacts)\b/.test(e.command))).toEqual([]);
