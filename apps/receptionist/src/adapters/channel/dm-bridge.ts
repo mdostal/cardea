@@ -9,7 +9,7 @@ export const SIGNING_KEY = 'SIGNING_KEY';
 export const bridge = {
   id: DM,
   secrets: [{ name: SIGNING_KEY, purpose: 'Authenticates local DM readers.', required: true, receptionistOnly: true }],
-};
+} as const;
 export const bridgeWizard: WizardStep = {
   id: 'dm-bridge',
   title: 'Local DM bridge',

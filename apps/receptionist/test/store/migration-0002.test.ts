@@ -128,6 +128,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       'contact_links',
       'conversation_index',
       'conversation_vectors',
+      'dm_receipts',
       'existing_numbers',
       'held_replies',
       'inbound_threads',

@@ -208,6 +208,8 @@ export function linkedinService(
           if (!key || !validKey(key.reveal())) throw new RefusedOperationError('Use 64 lowercase hex digits.');
           await secrets.set(SIGNING_KEY, key);
         }
+        if ((await secrets.get(SIGNING_KEY))?.reveal() !== (disable ? undefined : key?.reveal()))
+          throw new RefusedOperationError('An environment override masks the DM key. Check the service environment.');
       } finally {
         await runtime.close();
       }
