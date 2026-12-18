@@ -182,15 +182,11 @@ export function cliOpenTalk(env: NodeJS.ProcessEnv, seams: CliSeams = {}): NonNu
       return {
         host: receptionist.host,
         salt: receptionist.salt,
+        // A vouched session (PANT-3005) lets its card update finish before the process ends.
+        settle: () => receptionist.settle(),
         async close() {
-          // The process ends after this one conversation: what it writes to memory (a vouched caller's card,
-          // PANT-3005) is finished first, not cut short, so the next `cardea talk` reads it.
-          try {
-            await receptionist.settle();
-          } finally {
-            await receptionist.close();
-            await runtime.close();
-          }
+          await receptionist.close();
+          await runtime.close();
         },
       };
     } catch (error) {

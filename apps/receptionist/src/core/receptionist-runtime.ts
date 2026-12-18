@@ -189,8 +189,8 @@ export interface ReceptionistRuntime {
   withholds(text: string): boolean;
   /**
    * Waits for what finished conversations still write to memory (the caller's card, the recall index) and lets
-   * it finish; `close` cuts it short. A process that ends after one conversation, `cardea talk`, calls this
-   * first, so the next conversation reads the card this one wrote (PANT-3005).
+   * it finish; `close` cuts it short. `cardea talk --vouched`, a process that ends after one conversation, calls
+   * this first, so the next conversation reads the card this one wrote (PANT-3005).
    */
   settle(): Promise<void>;
   close(): Promise<void>;

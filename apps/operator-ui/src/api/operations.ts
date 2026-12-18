@@ -62,7 +62,7 @@ export interface CallSummary {
   meeting_id: string | null;
   leave_reason: string | null;
   /** Who vouched for the caller: the channel, or the operator at the terminal (PANT-3005). Null: a claim. */
-  vouched_by?: 'terminal' | 'channel' | null;
+  vouched_by: 'terminal' | 'channel' | null;
 }
 
 /**

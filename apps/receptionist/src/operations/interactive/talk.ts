@@ -58,6 +58,11 @@ export interface StoredTalk {
   host: ConversationHost;
   /** The receptionist's contact-id salt. */
   salt: string;
+  /**
+   * Waits for what the finished conversation still writes to memory, which `close` cuts short. A `--vouched`
+   * session calls it first (PANT-3005): the process ends after it, and the next session must read the card.
+   */
+  settle?(): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -215,6 +220,8 @@ export async function runTalk(opts: TalkOptions, io: TalkIo): Promise<CallOutcom
       const channel = session(stored.salt);
       await channel.run(stored.host, io.signal ?? new AbortController().signal);
       if (!channel.outcome) throw new TalkError('cardea talk: the session ended without an outcome');
+      // The caller's card is written before the process ends, so the next vouched session reads it.
+      if (vouchedLabel !== undefined) await stored.settle?.();
       return channel.outcome;
     } finally {
       await stored.close();
