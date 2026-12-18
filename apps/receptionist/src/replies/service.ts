@@ -141,8 +141,8 @@ async function runExpiry(
 }
 
 /** Mailbox drafts belong to the operator, including on named accounts. */
-const isImap = (channelId:string)=>/^channel\.imap(:|$)/.test(channelId);
-const IMAP_DRAFT_REASON='Manage this draft in your IMAP mail client. Cardea cannot send it.';
+const isImap = (channelId: string) => /^channel\.imap(:|$)/.test(channelId);
+const IMAP_DRAFT_REASON = 'Manage this draft in your IMAP mail client. Cardea cannot send it.';
 const isGmail = (channelId: string) => /^channel\.gmail(:|$)/.test(channelId);
 
 /** Why approving or editing a Gmail draft in Cardea is refused. */
@@ -156,7 +156,7 @@ export const GMAIL_DRAFT_REASON = 'Manage this draft in Gmail.';
  * from the channel alone; `replySentFrom` also reads the connection's autonomy mode (PANT-2940).
  */
 export function heldReplySentFrom(channelId: string): 'cardea' | 'in_gmail' | 'in_imap' {
-  if(isImap(channelId)) return 'in_imap';
+  if (isImap(channelId)) return 'in_imap';
   return isGmail(channelId) ? 'in_gmail' : 'cardea';
 }
 
@@ -172,7 +172,7 @@ async function mailSendCheck(
   read: RepliesServiceDeps['mailConnections'],
 ): Promise<Answer | undefined> {
   const reply = await getHeldReply(store, id);
-  if (reply && isImap(reply.channelId)) return {ok:false,reason:IMAP_DRAFT_REASON};
+  if (reply && isImap(reply.channelId)) return { ok: false, reason: IMAP_DRAFT_REASON };
   if (reply === undefined || !isGmail(reply.channelId)) return undefined;
   if (read === undefined) return { ok: false, reason: GMAIL_DRAFT_REASON };
   const { channels, responding } = await read(store);
@@ -231,10 +231,9 @@ export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
   const changeLocal = <T>(home: HomePath, slug: Slug, id: string, change: (store: Store) => Promise<T>) =>
     withStore(home, slug, async (store) => {
       // Gmail holds the draft: it is edited or dropped there, and sent only by an approval (PANT-2940).
-      const channel=(await getHeldReply(store,id))?.channelId??'';
-      if (isImap(channel)) return {ok:false as const, reason:IMAP_DRAFT_REASON};
-      if (isGmail(channel))
-        return { ok: false as const, reason: GMAIL_DRAFT_REASON };
+      const channel = (await getHeldReply(store, id))?.channelId ?? '';
+      if (isImap(channel)) return { ok: false as const, reason: IMAP_DRAFT_REASON };
+      if (isGmail(channel)) return { ok: false as const, reason: GMAIL_DRAFT_REASON };
       return change(store);
     });
 

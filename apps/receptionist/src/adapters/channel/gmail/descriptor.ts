@@ -6,7 +6,7 @@ import { emitSafely } from '../../../events/bus.js';
 import { GOOGLE_CLIENT_SECRET } from '../../calendar/google/settings.js';
 import type { GoogleLimits } from '../../calendar/google/tokens.js';
 import { gmailApi } from './api.js';
-import { gmailChannel, type MailboxContext, type MailApi } from './channel.js';
+import { gmailChannel, type MailApi, type MailboxContext } from './channel.js';
 import { GMAIL, GMAIL_GRANT, GmailSettings, gmailStep, type MailSettings } from './settings.js';
 
 export const gmailDescriptor: MessageChannelDescriptor<'channel'> = {
@@ -49,7 +49,14 @@ export async function createGmail(
   return runMailbox(scope.storage, s, ctx, stop, gmailApi(scope, s, stop.signal, limits), wait);
 }
 
-export function runMailbox(storage: NonNullable<Scope['storage']>, s: MailSettings, ctx: ChannelContext, stop: AbortController, api: MailApi, wait?: MailboxContext['wait']) {
+export function runMailbox(
+  storage: NonNullable<Scope['storage']>,
+  s: MailSettings,
+  ctx: ChannelContext,
+  stop: AbortController,
+  api: MailApi,
+  wait?: MailboxContext['wait'],
+) {
   if (!ctx.mailbox || !ctx.stayOut) throw new Error('Mail requires storage and an outreach guard');
   let runner: TextChannel;
   const events = ctx.events;
@@ -81,7 +88,14 @@ export function runMailbox(storage: NonNullable<Scope['storage']>, s: MailSettin
         data: { replyId: held, approval: 'operator' },
       });
     },
-    gap: () => ctx.onError(new Error(api.namespace ? 'IMAP UID validity changed; a gap is noted' : 'Gmail history expired; reading resumed from the newest mail and a gap is noted')),
+    gap: () =>
+      ctx.onError(
+        new Error(
+          api.namespace
+            ? 'IMAP UID validity changed; a gap is noted'
+            : 'Gmail history expired; reading resumed from the newest mail and a gap is noted',
+        ),
+      ),
     ...(triage === undefined
       ? {}
       : {

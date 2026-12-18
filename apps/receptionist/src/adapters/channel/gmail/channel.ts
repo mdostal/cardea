@@ -78,12 +78,14 @@ const digest = (value: string) => createHash('sha256').update(value).digest('hex
 
 // Both mailbox transports feed the same thread, triage and held-reply state machine.
 // Only Gmail supplies approval and send operations.
-export type MailApi = Omit<GmailApi, 'send' | 'draft' | 'thread'> & Partial<Pick<GmailApi, 'send' | 'draft'>> & {
-  thread(thread:string, parent?:string): ReturnType<GmailApi['thread']>;
-  namespace?: string;
-  wait?(signal: AbortSignal): Promise<void>;
-  close?(): void;
-};
+export type MailApi = Omit<GmailApi, 'send' | 'draft' | 'thread' | 'exists'> &
+  Partial<Pick<GmailApi, 'send' | 'draft'>> & {
+    exists(draft: string, parent: string): Promise<boolean>;
+    thread(thread: string, parent?: string): ReturnType<GmailApi['thread']>;
+    namespace?: string;
+    wait?(signal: AbortSignal): Promise<void>;
+    close?(): void;
+  };
 
 export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSettings, ctx: MailboxContext) {
   const stop = new AbortController();
@@ -105,8 +107,8 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
 
   async function reconcile() {
     for (const item of [...waiting]) {
-      if (await api.exists(item.draft)) continue;
-      const messages = await api.thread(item.thread,item.parent);
+      if (await api.exists(item.draft, item.parent)) continue;
+      const messages = await api.thread(item.thread, item.parent);
       const sent = messages.some(
         (m) => m.labelIds.includes('SENT') && header(m.payload, 'in-reply-to') === item.parent,
       );
@@ -221,7 +223,8 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
   async function open() {
     const profile = await api.profile();
     address = profile.emailAddress;
-    prefix = digest((api.namespace ?? '') + (ctx.account === undefined ? address : `${address}\u0000${ctx.account}`)) + '/';
+    prefix =
+      digest((api.namespace ?? '') + (ctx.account === undefined ? address : `${address}\u0000${ctx.account}`)) + '/';
     waiting = JSON.parse((await storage.get(prefix + 'waiting')) ?? '[]') as Waiting[];
     return profile;
   }
@@ -358,16 +361,19 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
             continue;
           }
         } catch {
-          if (!running.aborted) ctx.onError(new Error(api.namespace ? 'IMAP synchronization failed' : 'Gmail synchronization failed'));
+          if (!running.aborted)
+            ctx.onError(new Error(api.namespace ? 'IMAP synchronization failed' : 'Gmail synchronization failed'));
         }
         if (running.aborted) return;
-        await (ctx.wait?.(running) ?? delay(api.wait ? s.poll_seconds * 1000 : interval(), undefined, { signal: running })).catch(() => {});
+        await (
+          ctx.wait?.(running) ?? delay(api.wait ? s.poll_seconds * 1000 : interval(), undefined, { signal: running })
+        ).catch(() => {});
       }
     },
     async deliver(thread, text, ref) {
       if (!address) address = (await api.profile()).emailAddress;
       const result = await write(thread.id, text, ref);
-      if (!result) throw new Error('Gmail thread unavailable');
+      if (!result) throw new Error('Mail thread unavailable');
       return { messageRef: result.draft };
     },
     async dispose() {

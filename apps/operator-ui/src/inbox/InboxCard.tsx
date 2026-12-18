@@ -136,7 +136,9 @@ export function InboxCard({ row, index, untrusted, busy, pending, outcome, act }
           {reply.state === 'dropped' ? <p className="small muted">This draft was dropped.</p> : null}
           {waiting && !fromCardea ? (
             <p className="small" id={sendNote}>
-              {reply?.sent_from==='in_imap'?'Review and send this draft in your IMAP mail client.':GMAIL_SEND_LATER}
+              {reply?.sent_from === 'in_imap'
+                ? 'Review and send this draft in your IMAP mail client.'
+                : GMAIL_SEND_LATER}
             </p>
           ) : null}
         </div>
