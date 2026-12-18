@@ -75,7 +75,7 @@ export async function openContactsSink(
     const choice = (await readSettings(store)).document.adapters[CONTACTS_SINK_CAPABILITY] ?? null;
     let sink: ContactsSink;
     let inUse: SinkInUse;
-    if (choice === null) {
+    if (choice === null || choice.id === CONTACTS_SINK_NONE_ID) {
       sink = createNoneSink();
       inUse = {
         adapter: CONTACTS_SINK_NONE_ID,

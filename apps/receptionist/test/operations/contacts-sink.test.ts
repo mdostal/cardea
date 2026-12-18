@@ -94,10 +94,10 @@ async function sinkHome() {
     person,
     api: (operation: string, payload: Record<string, unknown>) =>
       app.inject({ method: 'POST', url: `/api/v1/operations/${operation}`, headers: bearer(TOKEN), payload }),
-    async choose() {
+    async choose(adapter = MEMORY_ID) {
       const result = await h.service.setAdapter(
         h.home,
-        { slug: slug('studio'), capability: CONTACTS_SINK_CAPABILITY, adapter: MEMORY_ID, settings: {} },
+        { slug: slug('studio'), capability: CONTACTS_SINK_CAPABILITY, adapter, settings: {} },
         CLI,
       );
       expect(result.ok).toBe(true);
@@ -134,6 +134,10 @@ describe('contacts_sink operations (D81, PANT-2880)', () => {
       next: 'cardea settings wizard studio contacts_sink',
     });
     expect(none.out).toContain('nothing about a person leaves Cardea');
+
+    await h.choose('contacts_sink.none');
+    const explicitNone = await h.run(['contacts', 'sink', 'show', 'studio', '--json']);
+    expect(JSON.parse(explicitNone.out)).toEqual(JSON.parse(none.out));
 
     await h.choose();
     const chosen = await h.run(['contacts', 'sink', 'show', 'studio', '--json']);
