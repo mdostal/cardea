@@ -1,5 +1,6 @@
 // PANT-2851: Google Meet opens in an ordinary Chrome that Cardea attaches to. Its command line carries
 // no automation or test switch, and its debugging port is on loopback only.
+
 import { chmodSync, existsSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:net';
 import { join } from 'node:path';
@@ -14,6 +15,7 @@ import {
 import { BINARY } from '../../src/adapters/channel/meet-browser/chrome.js';
 import { meetChromeText } from '../../src/adapters/channel/meet-browser/descriptor.js';
 import { MeetBrowserSettingsSchema } from '../../src/adapters/channel/meet-browser/settings.js';
+import { testHomeRoot } from '../support/test-home.js';
 
 const FORBIDDEN = [
   '--enable-automation',
@@ -68,7 +70,7 @@ it('refuses a debugging address that is not loopback, before anything starts', a
   }
 
   // A Chrome stand-in that leaves a trace when anything runs it.
-  const home = process.env.CARDEA_HOME as string;
+  const home = testHomeRoot();
   const trace = join(home, 'chrome-ran');
   const fake = join(home, 'fake-chrome');
   writeFileSync(fake, `#!/bin/sh\necho ran > '${trace}'\n`);

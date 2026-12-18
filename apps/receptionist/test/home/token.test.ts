@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HomePath } from '../../src/home/resolve.js';
 import { createOperatorToken, OPERATOR_TOKEN_KEY, readOperatorToken, secretsPath } from '../../src/home/token.js';
 import { createLogger } from '../../src/log/logger.js';
+import { testHomeRoot } from '../support/test-home.js';
 
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>();
@@ -22,7 +23,7 @@ const tokenIn = (home: HomePath) => readOperatorToken(home).reveal();
 describe('operator token', () => {
   let home: HomePath;
   beforeEach(() => {
-    home = process.env.CARDEA_HOME as HomePath;
+    home = testHomeRoot() as HomePath;
     vi.mocked(fs.openSync).mockClear();
     vi.mocked(fs.renameSync).mockClear();
     vi.mocked(crypto.randomBytes).mockClear();
