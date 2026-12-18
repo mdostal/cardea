@@ -998,6 +998,11 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       if (origin === undefined) return undefined;
       return loadMeetCameraConfig(origin.home, scope.id);
     },
+    async onChat(scope, id, lines) {
+      const origin = made.get(scope);
+      if (!origin?.live) return;
+      await createMeetingChatServices({ bus: origin.live.bus }).live(origin.home, scope.id as Slug, id, lines);
+    },
     subscribeCharacterState(scope, onState) {
       const bus = made.get(scope)?.live?.bus;
       if (bus === undefined) return () => {};
