@@ -40,6 +40,8 @@ import { createEventStream } from '../control/events-stream/index.js';
 import { allowedHostsFrom, registerGuards } from '../control/guards.js';
 import { createMcpHttpPlugin } from '../control/mcp/http.js';
 import { createOperatorUi } from '../control/ui/mount.js';
+import { withDispatch } from '../dispatch/open.js';
+import { startDispatchTicker } from '../dispatch/ticker.js';
 import { type ConversationEventBus, createEventBus } from '../events/bus.js';
 import { createLiveJournal, LIVE_JOURNAL_DEFAULTS, type LiveJournal } from '../events/journal.js';
 import { askService } from '../home/ask-service.js';
@@ -348,6 +350,13 @@ export function instanceServices(
         return answer === undefined ? undefined : answer.ok ? { ok: true } : answer;
       },
     }),
+    // A CLI process holds no mail connection: it asks the running service to draft what waits (PANT-2939).
+    dispatch: {
+      async nudge(home, slug) {
+        const answer = await askService(home, 'dispatch.work', { slug }, SEND_ANSWER_MS);
+        return answer?.ok === true;
+      },
+    },
     recordUiAudit,
     async doctor(home: HomePath, probeModel?: boolean): Promise<DoctorFinding[]> {
       const findings = await runDoctor({ home, env });
@@ -559,6 +568,19 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     ...(connected === undefined
       ? {}
       : {
+          // The running service holds the mail connections, so it prepares a dispatch's mail drafts (PANT-2939).
+          dispatch: {
+            mail: {
+              has: (slug, connection) => connected.get(slug)?.instance(connection)?.compose !== undefined,
+              async compose(slug, connection, message) {
+                const instance = connected.get(slug)?.instance(connection);
+                if (instance?.compose === undefined)
+                  throw new Error(`Channel ${connection} is not running for ${slug}.`);
+                const made = await instance.compose(message);
+                return { thread: made.thread, replyId: made.held };
+              },
+            },
+          },
           replies: createRepliesService({
             deliver: async (slug, reply, text) => {
               const instance = connected.get(slug)?.instance(reply.channelId);
@@ -796,6 +818,15 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     open: (slug) => openDataHandling(mechanism, home, slug),
     log: logger,
   });
+  // Holds the drafts and follow-ups of dispatches that wait, and delivers outcomes to a webhook (PANT-2939).
+  const dispatches = startDispatchTicker({
+    receptionists: () => receptionists.filter((r) => r.state === 'ready').map((r) => r.slug),
+    work: (slug) =>
+      withDispatch(home, slug as Slug, { ...(services.dispatch ?? {}) }, async (engine) => {
+        await engine.work();
+      }),
+    log: logger,
+  });
   // What the last run did not finish: calls that cannot be searched yet, and card updates.
   const comparisons = startComparisons(
     mechanism,
@@ -828,7 +859,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         removeRunFile(home, process.pid);
         streams.dispose();
         live.close();
-        await Promise.all([retention.stop(), cardRetries.stop(), comparisons.stop()]);
+        await Promise.all([retention.stop(), cardRetries.stop(), comparisons.stop(), dispatches.stop()]);
         await stopHooks();
         await Promise.all([listeners.operator.close(), listeners.public?.close()]);
         // Open test conversations are hung up and written like any other call.

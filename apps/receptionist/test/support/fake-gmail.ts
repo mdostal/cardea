@@ -83,7 +83,10 @@ export function fakeGmail() {
         if (fake.failWrite) return new Response('outside error', { status: 503 });
         const { message } = JSON.parse(String(init.body));
         fake.drafts.push({ ...message, raw: Buffer.from(message.raw, 'base64url').toString() });
-        return Response.json({ id: 'd' + fake.drafts.length });
+        return Response.json({
+          id: 'd' + fake.drafts.length,
+          message: { id: 'dm' + fake.drafts.length, threadId: message.threadId ?? 'tnew' + fake.drafts.length },
+        });
       }
       const messages = fake.messages.map(({ id, threadId }) => ({ id, threadId }));
       switch (path) {
