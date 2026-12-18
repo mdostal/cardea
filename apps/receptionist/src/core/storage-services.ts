@@ -16,7 +16,7 @@ import {
 import type { HomePath } from '../home/resolve.js';
 import { copyInstallToStorage, type StorageCopyResult } from '../lifecycle/storage-copy.js';
 import type { ChangeBy, StorageBackupsResult, StorageServices, TerminalSecretField } from '../operations/types.js';
-import { openInstalledRegistry } from '../settings/install.js';
+import { openInstalledRegistry, saveInstallStorage } from '../settings/install.js';
 import { osUserName } from '../settings/service.js';
 import { installStorageDir, installStorageSecrets, openInstallStorage } from './install-storage.js';
 
@@ -117,7 +117,9 @@ export function createStorageServices(deps: {
         };
       }
       const registry = await openInstalledRegistry(home);
-      try {
+      const instanceId = registry.instanceId;
+      await registry.close();
+      {
         const password = typed(RESTIC_SECRETS.password);
         const accessKeyId = typed(RESTIC_SECRETS.accessKeyId);
         const secretAccessKey = typed(RESTIC_SECRETS.secretAccessKey);
@@ -126,7 +128,7 @@ export function createStorageServices(deps: {
         // created on the first backup; an existing one must open with this password.
         const probe = createResticStorage({
           dir: installStorageDir(home, STORAGE_RESTIC_ID),
-          instanceId: registry.instanceId,
+          instanceId,
           repository: trimmed,
           credentials: {
             password: password.reveal(),
@@ -148,9 +150,11 @@ export function createStorageServices(deps: {
           if (value !== undefined) await stored.set(name, value);
           else await stored.delete(name);
         }
-        const audit = { surface: by.via, osUser: osUserName() };
-        await registry.setInstallSetting('storage_restic_repository', trimmed, audit);
-        await registry.setInstallSetting('storage_adapter', STORAGE_RESTIC_ID, audit);
+        await saveInstallStorage(
+          home,
+          { adapter: STORAGE_RESTIC_ID, repository: trimmed },
+          { surface: by.via, osUser: osUserName() },
+        );
         return {
           ok: true,
           adapter: STORAGE_RESTIC_ID,
@@ -162,8 +166,6 @@ export function createStorageServices(deps: {
             'A backup runs every night at 03:00 while cardea start runs; run cardea storage backup to take one now.',
           ],
         };
-      } finally {
-        await registry.close();
       }
     },
   };

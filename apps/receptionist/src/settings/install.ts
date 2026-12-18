@@ -187,6 +187,10 @@ export async function saveInstallStorage(
   const sys = await openSystemStore(home);
   try {
     if (choice.adapter === 'storage.folder' && choice.folder) claimFolder(choice.folder, sys.instanceId);
+    // The repository is stored before the adapter, so storage.restic is never chosen without one.
+    if (choice.repository !== undefined) {
+      await sys.setInstallSetting('storage_restic_repository', choice.repository, by);
+    }
     await sys.setInstallSetting('storage_adapter', choice.adapter, by);
     if (choice.folder !== undefined) {
       await sys.setInstallSetting('storage_folder', choice.folder, by);
