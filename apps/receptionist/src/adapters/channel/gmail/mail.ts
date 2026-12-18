@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import type { InboundMail, MailAuthResult } from '../../../contracts/index.js';
+import {
+  DMARC_RESULTS,
+  type DmarcResult,
+  type InboundMail,
+  type MailAuthResult,
+  type RecipientIdentity,
+} from '../../../contracts/index.js';
 import type { MailSettings } from './settings.js';
 
 const headers = z.array(z.object({ name: z.string(), value: z.string() }));
@@ -20,7 +26,17 @@ const part: z.ZodType<Part> = z.lazy(() =>
   }),
 );
 export const id = z.string().regex(/^[a-zA-Z0-9_-]{1,200}$/);
-export const message = z.object({ id, threadId: id, labelIds: z.array(z.string()).default([]), payload: part });
+export const message = z.object({
+  id,
+  threadId: id,
+  labelIds: z.array(z.string()).default([]),
+  /** When Gmail received it, in milliseconds since the epoch. */
+  internalDate: z
+    .string()
+    .regex(/^\d{1,16}$/)
+    .optional(),
+  payload: part,
+});
 export type Message = z.infer<typeof message>;
 
 export function header(p: Part, name: string) {
@@ -159,7 +175,18 @@ export function inspect(messages: Message[], address: string, s: MailSettings, o
     : messages.some((m) => m.labelIds.includes('DRAFT'))
       ? 'drafting'
       : undefined;
-  const mail = { sender, parent, subject, text, thread: last.threadId, ref: last.id, meta: metadata(p, s) };
+  const at = Number(last.internalDate);
+  const receivedAt = Number.isFinite(at) && at > 0 ? new Date(at).toISOString() : undefined;
+  const mail = {
+    sender,
+    parent,
+    subject,
+    text,
+    thread: last.threadId,
+    ref: last.id,
+    meta: metadata(p, s),
+    ...(receivedAt === undefined ? {} : { receivedAt }),
+  };
   return { mail, observe, operatorSent, cardeaSent: sent.length > 0 && !operatorSent };
 }
 
@@ -203,4 +230,22 @@ export function outgoing(p: Part): { text: string; recipients: string[] } {
     (header(p, name).match(ADDRESS) ?? []).map((a) => a.toLowerCase()),
   );
   return { text: everyText(p).join('\n'), recipients: [...new Set(recipients)] };
+}
+
+/**
+ * Who a reply to this message goes to, for the calendar policy's booking tier (PANT-2938, PANT-2985):
+ * the From address with the receiving server's DMARC result and the domain it was evaluated for. A
+ * message without a result of the receiving server's is never verified.
+ */
+export function mailIdentity(sender: string, meta: InboundMail): RecipientIdentity {
+  const auth = meta.auth;
+  if (auth === undefined) return { kind: 'mail', address: sender };
+  const dmarc: DmarcResult = (DMARC_RESULTS as readonly string[]).includes(auth.dmarc)
+    ? (auth.dmarc as DmarcResult)
+    : 'unknown';
+  return {
+    kind: 'mail',
+    address: sender,
+    authentication: { dmarc, ...(auth.domain === undefined ? {} : { dmarcDomain: auth.domain }) },
+  };
 }

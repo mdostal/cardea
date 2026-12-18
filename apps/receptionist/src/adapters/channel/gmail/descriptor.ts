@@ -48,6 +48,7 @@ export async function createGmail(
   const s = GmailSettings.parse(settings);
   let runner: TextChannel;
   const events = ctx.events;
+  const triage = ctx.triage;
   const mail = gmailChannel(gmailApi(scope, s, stop.signal, limits), scope.storage, s, {
     ...ctx,
     wait,
@@ -76,6 +77,28 @@ export async function createGmail(
       });
     },
     gap: () => ctx.onError(new Error('Gmail history expired; reading resumed from the newest mail and a gap is noted')),
+    ...(triage === undefined
+      ? {}
+      : {
+          inbound: {
+            vet: (message) => triage.vet(message),
+            async record(vetted, sessionId, routed) {
+              await triage.record(vetted, {
+                routed,
+                ...(events === undefined || sessionId === undefined
+                  ? {}
+                  : {
+                      session: {
+                        scopeId: events.scopeId,
+                        sessionId,
+                        channel: { id: events.channelId, kind: 'message' },
+                      },
+                      publish: (event) => emitSafely(events.bus, event),
+                    }),
+              });
+            },
+          },
+        }),
   });
   // Runner notices, takeover lines and generic approvals cannot create mail; an approved draft is
   // sent only through `sendHeld`.
@@ -91,6 +114,7 @@ export async function createGmail(
       repliesHold: () => true,
       onHoldReply: mail.hold,
       observe: (event) => mail.observing(event.messageRef),
+      beginWith: (event) => mail.beginning(event.messageRef),
       taken: mail.taken,
     },
   );

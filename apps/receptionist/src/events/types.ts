@@ -23,7 +23,7 @@ import {
 } from '../contracts/meeting.js';
 import { OUTBOUND_SURFACES } from '../policy/leak-guard.js';
 import { BOOKING_TIERS } from '../policy/schema.js';
-import { SCAM_SIGNALS, TRIAGE_ROUTES, TRIAGE_SIGNALS } from '../triage/types.js';
+import { HELD_WHY, SCAM_SIGNALS, TRIAGE_ROUTES, TRIAGE_SIGNALS } from '../triage/types.js';
 
 /** The longest untrusted text an event carries, in characters (code points). */
 export const UNTRUSTED_TEXT_MAX = 2000;
@@ -118,9 +118,18 @@ export type TextChannelNote = (typeof TEXT_CHANNEL_NOTES)[number];
 
 /**
  * Why a message was only observed (`channel.note` `observed`, PANT-2937): read into its session and
- * never answered or drafted for. `observe_only` is the connection's mode; the others are the thread's.
+ * never answered or drafted for. `observe_only` is the connection's mode; `quarantined` and `held` are
+ * inbound triage's (PANT-2985: a scam, or a sender that could not be checked); the others are the thread's.
  */
-export const OBSERVE_REASONS = ['observe_only', 'operator', 'other_tool', 'spam', 'drafting'] as const;
+export const OBSERVE_REASONS = [
+  'observe_only',
+  'operator',
+  'other_tool',
+  'spam',
+  'drafting',
+  'quarantined',
+  'held',
+] as const;
 export type ObserveReasonNote = (typeof OBSERVE_REASONS)[number];
 
 /**
@@ -330,6 +339,8 @@ export const EVENT_SCHEMAS = {
       seller: z.boolean(),
       signals: z.array(z.enum(TRIAGE_SIGNALS)),
       classifier: z.enum(['not_needed', 'used', 'failed', 'unavailable']),
+      /** For a held message, the id of its note (PANT-2985): the sender could not be checked, or triage could not run. */
+      heldWhy: z.enum(HELD_WHY).optional(),
     }),
     untrusted: untrusted({}),
   },

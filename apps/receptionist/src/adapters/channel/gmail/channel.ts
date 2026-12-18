@@ -10,13 +10,14 @@ import { setTimeout as delay } from 'node:timers/promises';
 import type { ScopeStorage } from '@cardea/conversation';
 import { type Autonomy, draftsIn, sendsOnApproval } from '../../../channels/autonomy.js';
 import type { ChannelContext, OutboundDraft } from '../../../channels/kind.js';
-import type { HeldReplyDraft } from '../../../channels/text/runner.js';
+import type { HeldReplyDraft, SessionBeginning } from '../../../channels/text/runner.js';
 import type { InboundEvent, InboundSink, MessageChannelParts } from '../../../contracts/index.js';
 import type { ObserveReasonNote } from '../../../events/types.js';
-import { DMARC_RESULTS, type DmarcResult, type RecipientIdentity } from '../../../policy/identity.js';
+import type { RecipientIdentity } from '../../../policy/identity.js';
 import { memoryThreadOwners, type OwnerChange, type ThreadOwners } from '../../../threads/owners.js';
+import type { MailMessage, VettedMail } from '../../../triage/mail.js';
 import type { GmailApi } from './api.js';
-import { authResults, header, inspect, outgoing, senderOf } from './mail.js';
+import { header, inspect, type Mail, mailIdentity, metadata, outgoing, senderOf } from './mail.js';
 import { type MailSettings, signed } from './settings.js';
 
 interface Waiting {
@@ -60,6 +61,15 @@ export interface MailboxContext {
   announce?(sessionId: string, change: OwnerChange): void;
   /** Told when a gap was noted. */
   gap?(note: GapNote): void;
+  /**
+   * Inbound triage (PANT-2985): routes each message before it is handed over, observe-only included, and
+   * records the route in the session it was taken into (`sessionId` undefined: none was opened). Absent,
+   * nothing is routed.
+   */
+  inbound?: {
+    vet(message: MailMessage): Promise<VettedMail>;
+    record(vetted: VettedMail, sessionId: string | undefined, routed: boolean): Promise<void>;
+  };
   /** For the jitter of the poll interval; Math.random by default. */
   random?(): number;
 }
@@ -76,6 +86,10 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
   let waiting: Waiting[] = [];
   /** The messages being handed to the runner as observed, by reference, and why. */
   const observing = new Map<string, ObserveReasonNote>();
+  /** What `host.begin` is told about the sender of each message being handed over, by reference. */
+  const beginnings = new Map<string, SessionBeginning>();
+  /** The triage decision of each message being handed over, until it is recorded. */
+  const vetting = new Map<string, { vetted: VettedMail; routed: boolean; recorded: boolean }>();
   const announcing = new Set<Promise<void>>();
   const save = () => storage.set(prefix + 'waiting', JSON.stringify(waiting));
   const draftedKey = (parent: string) => prefix + 'drafted/' + digest(parent);
@@ -163,6 +177,29 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
     await storage.delete(key);
   }
 
+  /** Routes one message with inbound triage, when the connection has it. */
+  async function vet(mail: Mail): Promise<VettedMail | undefined> {
+    if (ctx.inbound === undefined) return undefined;
+    return ctx.inbound.vet({
+      thread: mail.thread,
+      messageRef: mail.ref,
+      sender: mail.sender,
+      text: mail.text,
+      mail: mail.meta,
+      receivedAt: mail.receivedAt ?? new Date().toISOString(),
+    });
+  }
+
+  /** Records a message's route once: in the session it was taken into, or with no session at all. */
+  function record(ref: string, sessionId: string | undefined): Promise<void> {
+    const entry = vetting.get(ref);
+    if (entry === undefined || entry.recorded || ctx.inbound === undefined) return Promise.resolve();
+    entry.recorded = true;
+    return ctx.inbound
+      .record(entry.vetted, sessionId, entry.routed)
+      .catch(() => ctx.onError(new Error('Inbound triage could not be recorded')));
+  }
+
   /** Gmail no longer knows the cursor: resume from the newest message and note what was skipped. */
   async function noteGap(from: string, to: string) {
     const note: GapNote = { at: new Date().toISOString(), from, to };
@@ -197,16 +234,11 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
     // Only the sender of the message answered can be verified, by that message's own results.
     const answered = (await api.thread(item.thread)).find((m) => header(m.payload, 'message-id') === item.parent);
     const sender = answered === undefined ? undefined : senderOf(answered.payload);
-    const auth = answered === undefined ? undefined : authResults(answered.payload, s.auth_server);
-    const identities = recipients.map((to): RecipientIdentity => {
-      if (to !== sender || auth === undefined) return { kind: 'mail', address: to };
-      const dmarc = (DMARC_RESULTS as readonly string[]).includes(auth.dmarc) ? (auth.dmarc as DmarcResult) : 'unknown';
-      return {
-        kind: 'mail',
-        address: to,
-        authentication: { dmarc, ...(auth.domain === undefined ? {} : { dmarcDomain: auth.domain }) },
-      };
-    });
+    const meta = answered === undefined ? undefined : metadata(answered.payload, s);
+    const identities = recipients.map(
+      (to): RecipientIdentity =>
+        to === sender && meta !== undefined ? mailIdentity(to, meta) : { kind: 'mail', address: to },
+    );
     const allowed = (await ctx.outbound?.({ sessionId: item.session, text, recipients: identities })) ?? false;
     if (!allowed) throw new Error('The leak guard refused this draft; edit it in Gmail');
     // The mode may have changed while the draft was read: check it once more, just before the send.
@@ -243,9 +275,22 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
       const { mail } = seen;
       const seenKey = prefix + 'seen/' + mail.ref;
       if (await storage.get(seenKey)) continue;
-      const why = await observeWhy(thread, seen);
+      let why = await observeWhy(thread, seen);
       if (why === undefined && (await ctx.stayOut(mail.sender, thread))) continue;
+      // Before anything could be drafted, in every mode (G23): a thread the operator or another tool
+      // answers is read for its owner only, and Spam for scam records only (G14).
+      const vetted = why === 'operator' || why === 'other_tool' ? undefined : await vet(mail);
+      if (vetted !== undefined) {
+        const { decision } = vetted;
+        if (why === undefined && (!decision.mayDraft || vetted.quarantinedThread))
+          why = decision.held ? 'held' : 'quarantined';
+        vetting.set(mail.ref, { vetted, routed: why !== 'spam', recorded: false });
+      }
       if (why !== undefined) observing.set(mail.ref, why);
+      beginnings.set(mail.ref, {
+        identity: mailIdentity(mail.sender, mail.meta),
+        ...(vetted === undefined ? {} : { inbound: { route: vetted.decision.route, seller: vetted.decision.seller } }),
+      });
       try {
         await sink({
           type: 'message',
@@ -259,8 +304,12 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
         });
         await ctx.settled();
         await Promise.all(announcing);
+        // Taken into no session (none could be opened): a quarantine is still stored.
+        await record(mail.ref, undefined);
       } finally {
         observing.delete(mail.ref);
+        beginnings.delete(mail.ref);
+        vetting.delete(mail.ref);
       }
       if (why === undefined) await flush();
       await storage.set(seenKey, '1');
@@ -270,12 +319,15 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
 
   /** The runner took a message into a session: publish a pending change of its thread's owner there. */
   function taken(event: Extract<InboundEvent, { type: 'message' }>, sessionId: string) {
+    const routed = record(event.messageRef, sessionId);
     const work = threads.announce(event.thread.id).then(
       (change) => {
         if (change !== undefined) ctx.announce?.(sessionId, change);
       },
       () => ctx.onError(new Error('Gmail thread owner unavailable')),
     );
+    const recorded = routed.finally(() => announcing.delete(recorded));
+    announcing.add(recorded);
     const tracked = work.finally(() => announcing.delete(tracked));
     announcing.add(tracked);
   }
@@ -317,5 +369,7 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
     interval,
     /** Why the runner should only observe this message, while it is being handed over. */
     observing: (messageRef: string) => observing.get(messageRef),
+    /** What `host.begin` is told about the sender of a message, while it is being handed over. */
+    beginning: (messageRef: string) => beginnings.get(messageRef),
   };
 }
