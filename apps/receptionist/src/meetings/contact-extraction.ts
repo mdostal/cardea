@@ -69,7 +69,7 @@ async function enrich(model: LlmAdapter, messages: Message[], rows: Evidence[][]
       const value = item[field].trim();
       if (!value || value.length > 500 || !m.text.includes(value)) continue;
       // Never replace the author with a different person named in the message.
-      if (field === 'name' && !m.author.toLowerCase().includes(value.toLowerCase())) continue;
+      if (field === 'name' && m.author.trim().toLowerCase() !== value.toLowerCase()) continue;
       rows[item.index]?.push({ field, value, source: m.source, message: m.id });
     }
   }
@@ -92,12 +92,13 @@ export function identifiers(m: Message, country?: CountryCode): Evidence[] {
       if (
         before &&
         before !== m.author &&
-        !/(?:^|[|·;,]\s*|\s)(?:(?:my )?e-?mail(?: me)?(?: is| at)?|(?:reach|contact) me(?: at)?|me at)\s*[:=-]?$/i.test(
+        !/(?:^e-?mail(?: is)?|(?:^|\s)(?:my e-?mail(?: is)?|(?:e-?mail|reach|contact) me(?: at)?|me at))\s*[:=-]?$/i.test(
           before,
         ) &&
-        !/[|·;,]$/.test(before)
+        !/[|·]$/.test(before)
       )
         continue;
+      if (/\b(?:is for|is not|belongs to|is \w+['’]s)\b/i.test(line.slice(match.index + match[0].length))) continue;
       add('email', match[0].toLowerCase());
     }
     for (const match of line.matchAll(website)) {

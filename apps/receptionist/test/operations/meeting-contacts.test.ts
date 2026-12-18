@@ -89,6 +89,10 @@ it('holds the networking chat and labelled transcript, matches contacts and prot
     expect(edited.state).toBe('draft');
     expect(edited.id).not.toBe(first);
     expect((await run('reject', edited.id)).state).toBe('rejected');
+    expect((await run('extract')).added).toBe(0);
+    const review = (await h.api('meetings.contacts.list', input)).body;
+    expect(review.data.contacts[0]).toMatchObject({ id: edited.id, state: 'rejected' });
+    expect(JSON.stringify(review.untrusted)).toContain('Designer');
     await h.withStore(async (_, db) => {
       await db.run("delete from call_turns where call_id='test-call'");
       expect(await db.get('select count(*) as n from meeting_contacts')).toEqual({ n: 14 });

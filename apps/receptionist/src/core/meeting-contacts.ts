@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { LlmAdapter } from '@cardea/conversation';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import { createMeetingChatStore } from '../meetings/chat/store.js';
+import { CHAT_IMPORT_MAX_MESSAGES } from '../meetings/chat/types.js';
 import { type Evidence, extractContacts, type Field, type Message } from '../meetings/contact-extraction.js';
 import { createMeetingStore } from '../meetings/store.js';
 import { RefusedOperationError } from '../operations/registry.js';
@@ -22,13 +23,13 @@ type Decision = { action: 'approve' | 'reject' } | { action: 'edit'; field: Fiel
 
 async function sources(db: Store, id: string): Promise<Message[]> {
   if (!(await createMeetingStore(db).get(id))) throw new RefusedOperationError('No such meeting.');
-  const chat = await createMeetingChatStore(db).list(id, { limit: 5001 });
+  const chat = await createMeetingChatStore(db).list(id, { limit: CHAT_IMPORT_MAX_MESSAGES + 1 });
   const turns = await db.all<Message>(
-    "select 'transcript' as source, call_id || ':' || idx as id,speaker as author,text from call_turns join calls on calls.id=call_id where meeting_id=? and role='party' and speaker is not null order by started_at,call_id,idx limit 5001",
-    [id],
+    "select 'transcript' as source, call_id || ':' || idx as id,speaker as author,text from call_turns join calls on calls.id=call_id where meeting_id=? and role='party' and speaker is not null order by started_at,call_id,idx limit ?",
+    [id, CHAT_IMPORT_MAX_MESSAGES + 1],
   );
-  if (chat.length + turns.length > 5000)
-    throw new RefusedOperationError('Contact extraction takes at most 5000 messages and turns.');
+  if (chat.length + turns.length > CHAT_IMPORT_MAX_MESSAGES)
+    throw new RefusedOperationError('Contact extraction takes at most 10000 messages and turns.');
   return [...chat.map(({ author, id, text }) => ({ source: 'chat' as const, author, id, text })), ...turns];
 }
 
@@ -58,10 +59,27 @@ export function meetingContacts(mechanism: AdapterMechanism) {
             if (JSON.stringify(messages) !== JSON.stringify(await sources(tx, id)))
               throw new RefusedOperationError('Meeting data changed. Extract again.');
             const previous = await tx.all<Row>('select * from meeting_contacts where meeting_id=?', [id]);
-            const held = new Set(previous.flatMap((row) => keys(decode(row))));
+            const held = new Map<string, Row>();
+            for (const row of previous) for (const key of keys(decode(row))) held.set(key, row);
             let added = 0;
             for (const values of result.contacts) {
-              if (keys(values).some((key) => held.has(key))) continue;
+              // A second import or a recovered model can fill gaps. Never revise a decision or operator edit.
+              const existing = keys(values)
+                .map((key) => held.get(key))
+                .find((row) => row !== undefined);
+              if (existing) {
+                if (existing.state === 'draft' && !existing.edited) {
+                  const prior = decode(existing);
+                  const extra = values.filter((v) => !prior.some((p) => p.field === v.field));
+                  if (extra.length)
+                    await tx.run('update meeting_contacts set id=?,evidence=? where id=?', [
+                      randomUUID(),
+                      JSON.stringify([...prior, ...extra]),
+                      existing.id,
+                    ]);
+                }
+                continue;
+              }
               await tx.run("insert into meeting_contacts(id,meeting_id,state,evidence) values(?,?,'draft',?)", [
                 randomUUID(),
                 id,
@@ -92,7 +110,8 @@ export function meetingContacts(mechanism: AdapterMechanism) {
         store.transaction(async (tx) => {
           const row = await tx.get<Row>('select * from meeting_contacts where meeting_id=? and id=?', [id, contact]);
           if (!row) throw new RefusedOperationError('No such meeting contact. List the contacts again.');
-          const state: Row['state'] = decision.action === 'edit' ? 'draft' : decision.action === 'approve' ? 'approved' : 'rejected';
+          const state: Row['state'] =
+            decision.action === 'edit' ? 'draft' : decision.action === 'approve' ? 'approved' : 'rejected';
           // Rotate the id on edit so that an old confirmation cannot approve changed data.
           let current = contact;
           if (decision.action === 'edit') {
