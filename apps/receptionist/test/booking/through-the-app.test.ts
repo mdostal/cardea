@@ -16,6 +16,7 @@ import { channelsHome } from '../channels/harness.js';
 import { baseInput } from '../screening/fixtures.js';
 import { onCleanup, slug } from '../store/fixtures.js';
 import { calcomBookingAdapter, fakeCalcomBooking } from '../support/fake-calcom-booking.js';
+import { fakeGoogle } from '../support/fake-google-booking.js';
 import { runTurn } from '../support/record-events.js';
 
 const NOW = Date.parse('2026-12-14T10:00:00.000Z');
@@ -32,7 +33,11 @@ interface Step {
   say?: string;
 }
 
-async function receptionist(mode: 'hold' | 'book', given: BookingAdapter, sender?: LinkSender) {
+async function receptionist(
+  mode: 'hold' | 'book',
+  given: BookingAdapter,
+  options: { sender?: LinkSender; eventType?: string } = {},
+) {
   // The call waits until the times have been fetched, not a fixed time, so a loaded machine does not
   // start the caller's turns before the offer exists.
   let fetched = 0;
@@ -50,7 +55,11 @@ async function receptionist(mode: 'hold' | 'book', given: BookingAdapter, sender
   onCleanup(() => h.close());
   const { operatorSegments: _segments, ...screening } = baseInput();
   await h.storeRuleBlock('studio', 'screening', { version: 1, ...screening });
-  const settings = { 'recording.audio_default': 'false', 'booking.mode': mode, 'booking.event_type': '101' };
+  const settings = {
+    'recording.audio_default': 'false',
+    'booking.mode': mode,
+    'booking.event_type': options.eventType ?? '101',
+  };
   for (const [key, value] of Object.entries(settings)) {
     const set = await h.run(['settings', 'set', 'studio', key, value], h.person);
     if (set.err !== '') throw new Error(set.err);
@@ -64,8 +73,8 @@ async function receptionist(mode: 'hold' | 'book', given: BookingAdapter, sender
       get: async (name: string, capability: string) =>
         capability === 'booking'
           ? { ok: true, instance: adapter }
-          : capability === 'email' && sender
-            ? { ok: true, instance: sender }
+          : capability === 'email' && options.sender
+            ? { ok: true, instance: options.sender }
             : opened.resolver.get(name as never, capability as never),
     },
   } as unknown as HomeRuntime;
@@ -153,8 +162,10 @@ describe('booking through the app', () => {
     const { server, adapter } = await provider();
     const sent: BookingLinkMessage[] = [];
     const r = await receptionist('book', adapter, {
-      async send(message) {
-        sent.push(message);
+      sender: {
+        async send(message) {
+          sent.push(message);
+        },
       },
     });
     const said = await r.call([
@@ -173,6 +184,30 @@ describe('booking through the app', () => {
     expect(sent).toMatchObject([{ to: 'alex@example.com', url }]);
     expect(JSON.stringify([said, r.asked])).not.toContain(url);
     expect(await r.list()).toMatchObject([{ state: 'link_sent', attendeeEmail: 'alex@example.com' }]);
+  });
+
+  it('invites the confirmed caller to one Google Meet only after approval', async () => {
+    const { adapter, calls } = fakeGoogle();
+    const r = await receptionist('hold', adapter, { eventType: 'google-secondary-30m' });
+    const inserts = () => calls.filter((c) => c.method === 'POST' && c.url.pathname.endsWith('/events'));
+    await r.call([WHO, PICK, ADDRESS, { caller: 'Yes.', pick: true }]);
+    const [request] = await r.list();
+    expect(request).toMatchObject({ state: 'requested', attendeeEmail: 'alex@example.com' });
+    expect(inserts()).toHaveLength(0);
+    const id = request?.id ?? '';
+    expect(await r.approve(id)).toMatchObject({
+      ok: true,
+      booking: { state: 'booked', meetingUrl: 'https://meet.google.com/abc-defg-hij' },
+    });
+    expect(await r.approve(id)).toMatchObject({ ok: false });
+    expect(inserts()).toHaveLength(1);
+    const [invite] = inserts();
+    expect(invite?.url.searchParams.get('sendUpdates')).toBe('all');
+    expect(invite?.url.searchParams.get('conferenceDataVersion')).toBe('1');
+    expect(invite?.body).toMatchObject({
+      attendees: [{ email: 'alex@example.com' }],
+      conferenceData: { createRequest: { conferenceSolutionKey: { type: 'hangoutsMeet' } } },
+    });
   });
 
   it('D4.14: a caller picks a time, says an address, confirms it, and is booked', async () => {
