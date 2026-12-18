@@ -1,5 +1,6 @@
 // The two databases cannot be attached. Commit the install copy (including a retry
 // marker) before removing either source table, with the receptionist file locked.
+import { deriveContactId } from '../contracts/contact.js';
 import { handoverContactId } from '../handover/identity.js';
 import type { Store } from './sqlite.js';
 
@@ -9,7 +10,11 @@ function legacyId(salt: string, key: string): string {
   if (kind !== 'email' && kind !== 'phone' && kind !== 'profile') {
     throw new Error('Unknown legacy contact key kind.');
   }
-  return handoverContactId(salt, { [kind]: key.slice(split + 1) });
+  const value = key.slice(split + 1);
+  // The old phone validator accepted punctuation alone. Preserve such records
+  // without attributing them to a real caller or blocking the whole upgrade.
+  if (kind === 'phone' && !/[0-9]/.test(value)) return deriveContactId(salt, 'local', `legacy:${key}`);
+  return handoverContactId(salt, { [kind]: value });
 }
 
 interface LegacyLevel {

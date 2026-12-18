@@ -90,6 +90,16 @@ describe('PANT-2883 install contact level migration', () => {
     expect(await install.all('SELECT * FROM handovers')).toEqual([]);
   });
 
+  it('preserves punctuation-only legacy phone entries without blocking the upgrade', async () => {
+    const { add, stores, install } = await oldHome();
+    const a = await add('studio');
+    await a.db.run(insert, ['phone:---', 'public', 'Incomplete', before]);
+    await stores.get(a.slug);
+    expect(await install.all('SELECT contact_id, reason FROM contact_levels')).toEqual([
+      { contact_id: expect.stringMatching(/^ct_[a-f0-9]{24}$/), reason: 'Incomplete' },
+    ]);
+  });
+
   it('resumes after a failure between the install commit and source cleanup without replaying the transfer', async () => {
     const { add, stores, install } = await oldHome();
     const a = await add('studio');
