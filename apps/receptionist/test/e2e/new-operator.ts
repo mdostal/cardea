@@ -5,13 +5,21 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify, stripVTControlCharacters } from 'node:util';
 import { afterEach, expect, it } from 'vitest';
+import { loadConvoScript } from '../../src/channels/scripted.js';
+import { resolveHome } from '../../src/home/resolve.js';
+import { readOperatorToken } from '../../src/home/token.js';
 import { TEST_HOME_MARKER } from '../../src/testing/pack.js';
+import { FakeCarrier, TEST_AUTH_TOKEN, TEST_PUBLIC_URL } from '../support/fake-carrier.js';
+import { loopbackTransport, waitFor } from '../support/fake-carrier-net.js';
 import { SENTINEL_SID } from '../support/fake-twilio-http.js';
 import { freePort } from '../support/free-port.js';
+import { operatorClient, sayAll, until } from '../support/live-phone.js';
 import { fakeCarrierServer, stubModelServer } from '../support/pack-servers.js';
+import { conversationFixture } from '../support/scripted-conversation.js';
 
 const cli = 'apps/receptionist/dist/cli/main.js';
 const forward = '+442079460123';
+const down = '\x1b[B';
 const slug = 'studio';
 const cleanup: Array<() => void | Promise<void>> = [];
 afterEach(async () => {
@@ -25,6 +33,8 @@ async function step<T>(name: string, run: () => Promise<T>) {
   return result;
 }
 
+// script supplies a real PTY. Wait for each complete Clack prompt, then take the
+// displayed default unless the scenario specifies a keystroke. Never log secrets.
 async function terminal(env: NodeJS.ProcessEnv, command: string, answers: Record<string, string>) {
   const child = spawn('script', ['-qec', `stty cols 180 rows 48 && exec node ${cli} ${command}`, '/dev/null'], {
     env: { ...env, TERM: 'xterm-256color' },
@@ -42,7 +52,7 @@ async function terminal(env: NodeJS.ProcessEnv, command: string, answers: Record
     screen = '';
     const answer = answers[last] ?? '';
     delete answers[last];
-    child.stdin.write(++count > 65 ? '\x03' : answer + '\r');
+    child.stdin.write(++count > 65 ? '\x03' : `${answer}\r`);
   });
   const [code] = await once(child, 'close');
   expect(Object.keys(answers), last).toEqual([]);
@@ -76,14 +86,14 @@ it('runs a new phone desk through the built CLI', async () => {
     await terminal(env, 'setup', {
       'Name callers hear': 'Studio',
       'What it is for, in one line': 'Design consulting',
-      Type: '\x1b[B',
+      Type: down,
       'Answer a phone number?': 'y',
-      Carrier: '\x1b[B',
+      Carrier: down,
       'Account SID (Enter: give it later)': SENTINEL_SID,
       'Auth Token (Enter: give it later)': TEST_AUTH_TOKEN,
       'Area code (optional)': '415',
-      'Where the model runs': '\x1b[B',
-      'Endpoint address': '\x15' + model.url + '/v1',
+      'Where the model runs': down,
+      'Endpoint address': `\x15${model.url}/v1`,
       'Who should be put through (separate with ";")': 'Has a project starting within three months',
       'Number to forward to (empty: messages only)': forward,
       'Record call audio?': 'n',
@@ -95,5 +105,130 @@ it('runs a new phone desk through the built CLI', async () => {
     const before = model.warmed;
     expect(await run('doctor', '--probe-model')).toContain('Local model answered');
     expect(model.warmed - before).toBe(1);
+  });
+  const carrier = await step('start', async () => {
+    const server = spawn(process.execPath, [cli, 'start'], { env, stdio: 'ignore' });
+    cleanup.push(async () => {
+      if (server.exitCode !== null || server.signalCode !== null) return;
+      const closed = once(server, 'close');
+      server.kill();
+      const timer = setTimeout(() => server.kill('SIGKILL'), 10000);
+      try {
+        await closed;
+      } finally {
+        clearTimeout(timer);
+      }
+    });
+    await waitFor(() => rest.twilio.calls('incoming.update').length > 0 || server.exitCode !== null, 60000);
+    expect(server.exitCode).toBeNull();
+    const voice = String(rest.twilio.calls('incoming.update').at(-1)?.data.VoiceUrl);
+    const routeId = voice.slice(`${TEST_PUBLIC_URL}/hooks/`.length, -'/voice'.length);
+    const transport = loopbackTransport(`http://127.0.0.1:${publicPort}`);
+    cleanup.push(() => transport.close());
+    const phone = new FakeCarrier({ transport, routeId });
+    expect(phone.hookUrl('voice')).toBe(voice);
+    return phone;
+  });
+
+  async function screen(name: string, from: string) {
+    const script = await loadConvoScript(conversationFixture(name));
+    model.script(
+      script.model.map((d) =>
+        d.action?.type === 'forward' ? { ...d, action: { ...d.action, targetId: 'operator' } } : d,
+      ),
+    );
+    const call = await carrier.call({ from });
+    expect(call.answer.status).toBe(200);
+    const relay = await call.connect();
+    const before = model.asked.length;
+    await sayAll(relay, script.caller);
+    await waitFor(() => !relay.isOpen());
+    expect(model.asked.length - before).toBe(script.caller.length);
+    await call.sessionEnded();
+    return call;
+  }
+
+  await step('whisper accept', async () => {
+    const call = await screen('fit-forward.convo.yaml', '+14155550121');
+    expect(call.dial?.number.text).toBe(forward);
+    const result = await call.operator({ kind: 'accept' });
+    expect(result.whisper?.status).toBe(200);
+    expect(result.pressed?.status).toBe(200);
+    expect(result.bridged).toBe(true);
+    await call.bridgedCallEnds();
+  });
+  await step('message', async () => {
+    const call = await screen('no-fit-message.convo.yaml', '+14155550122');
+    expect(call.dial).toBeUndefined();
+    const messages = await run('messages', 'list', slug);
+    expect(messages).toContain('Jordan Example');
+    expect(messages).toContain('supplier discount offer');
+  });
+  await step('no answer', async () => {
+    const call = await screen('fit-forward.convo.yaml', '+14155550123');
+    expect((await call.operator({ kind: 'unreached', status: 'no-answer' })).bridged).toBe(false);
+    expect(call.relayParameters).toEqual({ mode: 'message_only' });
+    model.script([
+      {
+        say: 'I will pass that on.',
+        facts: { name: 'Riley Sample' },
+        action: { type: 'take_message', message: { callerName: 'Riley Sample', reason: 'book project callback' } },
+      },
+    ]);
+    const relay = await call.connect();
+    await sayAll(relay, ['Please call back about the book project.']);
+    await waitFor(() => !relay.isOpen());
+    expect(relay.handoff()?.kind).toBe('message');
+    await call.sessionEnded();
+    expect(await run('messages', 'list', slug)).toContain('book project callback');
+  });
+
+  const token = readOperatorToken(resolveHome({ env })).reveal();
+  const client = operatorClient(`http://127.0.0.1:${port}`, token);
+  async function api(name: string, input: Record<string, unknown>, status = 200) {
+    const answer = await client.confirmed(name, { slug, ...input });
+    expect(answer.status, name).toBe(status);
+    return answer.body.data;
+  }
+  await step('operator takeover', async () => {
+    const call = await carrier.call({ from: '+14155550124' });
+    const relay = await call.connect();
+    await waitFor(() => relay.isOpen());
+    let session_id = '';
+    await until(async () => {
+      session_id = (await api('calls.live.list', {})).sessions[0]?.session_id;
+      return Boolean(session_id);
+    });
+    expect((await api('calls.live.take', { session_id })).mode).toBe('operator');
+    const line = 'Robin here, good morning.';
+    await api('calls.live.say', { session_id, line });
+    await waitFor(() => relay.texts().some((t) => t.token === line));
+    expect((await api('calls.live.end', { session_id })).ended).toBe(true);
+    await waitFor(() => !relay.isOpen());
+    await call.sessionEnded();
+  });
+  await step('terminal approval', async () => {
+    const key = 'response_rules.may_respond';
+    const current = async () =>
+      (await api('settings.show', {})).settings.find((s: { setting: string }) => s.setting === key)?.value;
+    expect(await current()).toBe(false);
+    const { pending_approval } = await api('settings.set', { key, value: 'true' }, 202);
+    expect(await current()).toBe(false);
+    const id = pending_approval.id;
+    expect(id).toMatch(/^[a-zA-Z0-9_-]+$/);
+    await expect(run('approve', id)).rejects.toMatchObject({
+      code: 1,
+      stderr: expect.stringContaining('interactive terminal'),
+    });
+    expect(await current()).toBe(false);
+    await terminal(env, `approve ${id}`, { 'Type "approve" to apply this change:': 'approve' });
+    expect(await current()).toBe(true);
+  });
+  await step('doctor with model offline', async () => {
+    await model.close();
+    await expect(run('doctor', '--probe-model')).rejects.toMatchObject({
+      code: 1,
+      stdout: expect.stringContaining('Local model did not answer'),
+    });
   });
 });

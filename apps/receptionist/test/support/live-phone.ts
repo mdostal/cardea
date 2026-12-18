@@ -80,14 +80,7 @@ export async function livePhone(
     const carrier = new FakeCarrier({ transport, routeId });
     const bearer = readOperatorToken(h.home).reveal();
 
-    const api = async (name: string, input: Record<string, unknown>, token = bearer): Promise<ApiAnswer> => {
-      const response = await fetch(`${service.operatorUrl}/api/v1/operations/${name}`, {
-        method: 'POST',
-        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-        body: JSON.stringify(input),
-      });
-      return { status: response.status, body: await response.json() };
-    };
+    const { api, confirmed } = operatorClient(service.operatorUrl, bearer);
     return {
       h,
       carrier,
@@ -95,12 +88,7 @@ export async function livePhone(
       publicUrl: service.publicUrl,
       bearer,
       api,
-      async confirmed(name, input) {
-        const asked = await api(name, input);
-        const text = String(asked.body.error?.message ?? '').replace(/^Confirmation required: /, '');
-        if (asked.body.error?.code !== 'confirm_required') return asked;
-        return api(name, { ...input, confirm: text });
-      },
+      confirmed,
       async live(slug = SLUG) {
         return (await api('calls.live.list', { slug })).body.data.sessions as LiveCallRow[];
       },
@@ -146,4 +134,25 @@ export async function until(check: () => Promise<boolean>, timeoutMs = 15_000): 
     if (Date.now() > deadline) throw new Error('the condition did not become true in time');
     await new Promise((resolve) => setTimeout(resolve, looks < 20 ? 10 : 200));
   }
+}
+
+export function operatorClient(operatorUrl: string, bearer: string): Pick<LivePhone, 'api' | 'confirmed'> {
+  const api = async (name: string, input: Record<string, unknown>, token = bearer): Promise<ApiAnswer> => {
+    const response = await fetch(`${operatorUrl}/api/v1/operations/${name}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify(input),
+      signal: AbortSignal.timeout(15_000),
+    });
+    return { status: response.status, body: await response.json() };
+  };
+  return {
+    api,
+    async confirmed(name, input) {
+      const asked = await api(name, input);
+      const text = String(asked.body.error?.message ?? '').replace(/^Confirmation required: /, '');
+      if (asked.body.error?.code !== 'confirm_required') return asked;
+      return api(name, { ...input, confirm: text });
+    },
+  };
 }
