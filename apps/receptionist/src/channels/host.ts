@@ -514,6 +514,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const handler = elevation === undefined ? pairedHandler : elevation.handler(pairedHandler);
       return Object.freeze({
         sessionId: live.sessionId,
+        ...(live.settledThoughts ? { settledThoughts: live.settledThoughts } : {}),
         handler: recording ? recording.handler(handler) : handler,
         signal: live.signal,
         tick: () => live.tick(),

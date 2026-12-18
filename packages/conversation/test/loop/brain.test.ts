@@ -152,7 +152,8 @@ describe('PANT-2904 two-speed conversation: the scripted fixture', () => {
     }
 
     // The brain saw the card, its own memory search (with the question) and, the second time, the detail.
-    expect(asked).toEqual([fixture.turns[0]?.front.thought.ask, fixture.turns[0]?.front.thought.ask]);
+    const question = fixture.turns[0]?.front.thought.ask;
+    expect(asked).toEqual([question, `${question}\n${fixture.turns[1]?.caller}`]);
     const second = brain.requests[1] as LlmRequest<BrainAnswer>;
     expect(second.input.rules).toBe(RULES);
     expect(textParts(second, 'memory')).toEqual([`card: ${fixture.memory}`, fixture.brain.notes]);
@@ -294,6 +295,29 @@ describe('PANT-2904 two-speed conversation', () => {
     expect(conversation.thoughts()[0]).toMatchObject({ status: 'failed', failure: 'timeout', closed: 'told' });
     expect(conversation.thoughts().filter(isFollowUp)).toHaveLength(1);
     expect(events.map((event) => event.type)).toEqual(['asked', 'failed', 'told']);
+  });
+
+  it('keeps the original deadline and searches with the added detail', async () => {
+    const brain = slowBrain(['never'], 0);
+    const searches: string[] = [];
+    const { conversation } = await start(
+      [front('Let me check.', { ask: 'Which paper?' }), front('Thanks for clarifying.', { add: ['t1'] })],
+      {
+        llm: brain,
+        timeoutMs: 4000,
+        context: async (q) => {
+          searches.push(q);
+          return [];
+        },
+      },
+    );
+    await say(conversation, 'Which paper did we use?');
+    await vi.advanceTimersByTimeAsync(3000);
+    await say(conversation, 'For the brochure.');
+    expect(searches.at(-1)).toContain('For the brochure.');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(conversation.thoughts()[0]).toMatchObject({ status: 'failed', failure: 'timeout' });
+    expect(brain.requests[1]?.signal.aborted).toBe(true);
   });
 
   it('a detail added to a ready thought makes the brain think again; the stale answer is never offered', async () => {

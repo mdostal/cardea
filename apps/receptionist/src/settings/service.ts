@@ -257,6 +257,7 @@ function withInvitations(
 
 /** What setup chose on top of the type preset. It is stored with the seed, in the same transaction. */
 export interface SeedChoices {
+  brainModel?: string;
   /** The answer to the recording question. */
   recording?: { audio_default: boolean; announce: boolean };
   /** One entry per capability setup asked about: the adapter with its settings, or null for none. */
@@ -298,6 +299,10 @@ function withChoices(
   } as const;
   const rows: AuditRow[] = [];
   let document = preset;
+  if (choices.brainModel) {
+    document = { ...document, brain: { model: choices.brainModel } };
+    rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'brain.model' });
+  }
   if (choices.recording !== undefined) {
     document = { ...document, recording: { ...document.recording, ...choices.recording } };
     for (const field of ['audio_default', 'announce'] as const) {

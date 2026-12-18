@@ -122,7 +122,7 @@ export const BRAIN_TASK_NOTICE =
 
 /** Always, while a thought may be started. */
 export const THINK_NOTICE =
-  'You can think in the background. When a question needs your notes or careful thought and you cannot answer it well right now, put it in thought.ask as a short question, say a short holding line in your own words (vary it, and promise nothing), and keep the conversation going meanwhile, for example by asking them something.';
+  'You can think in the background. When a question needs your notes or careful thought and you cannot answer it well right now, put it in thought.ask as a short question, say a short holding line in your own words (vary it, and promise nothing), and keep screening, for example "Let me check my notes. While I look, what is the project about?" If another question comes up, say you will answer in order. Before wrapping up with a question pending, say you will need to get back to them on it without promising an outcome.';
 
 /** When no thought may be started. */
 export const NO_THINK_NOTICE =
@@ -283,19 +283,24 @@ export function createThoughtDesk(
     thought.answer = undefined;
     thought.failure = undefined;
     thought.answeredAtMs = undefined;
+    if (thought.details.length) emit('added', thought);
     if (thought.deadline === undefined) {
-      thought.deadlineAt = deps.clock.now() + timeoutMs;
+      const remaining = thought.deadlineAt - deps.clock.now();
+      if (remaining <= 0) {
+        fail(thought, 'timeout');
+        return;
+      }
       thought.deadline = setTimeout(() => {
         thought.deadline = undefined;
         if (thought.status === 'thinking') fail(thought, 'timeout');
-      }, timeoutMs);
+      }, remaining);
     }
     const live = (): boolean => thought.call === call && !call.signal.aborted;
     void (async () => {
       let extra: ContentPart[] = [];
       if (cfg.context) {
         try {
-          extra = brainHookParts(await cfg.context(thought.question, thought.turn));
+          extra = brainHookParts(await cfg.context([thought.question, ...thought.details].join('\n'), thought.turn));
         } catch {
           // Nothing is added: the brain thinks with what the front saw.
         }
@@ -395,14 +400,19 @@ export function createThoughtDesk(
     const said = ctx.party.trim();
     for (const id of ids(decision?.add)) {
       const thought = byId(id);
-      if (!thought || said === '' || thought.details.length >= THOUGHT_DETAILS_MAX || spent) continue;
+      if (!thought || said === '') continue;
+      if (thought.details.length >= THOUGHT_DETAILS_MAX || spent) {
+        // A superseded answer must never be offered even when another call is out of budget.
+        thought.answer = undefined;
+        thought.found = undefined;
+        fail(thought, 'model');
+        continue;
+      }
       // The thought gets the new detail and the conversation as it now stands; an answer it had is stale.
       thought.details.push(said);
       thought.history = ctx.history;
       thought.offered = 0;
-      emit('added', thought);
-      if (thought.deadline !== undefined) clearTimeout(thought.deadline);
-      thought.deadline = undefined;
+
       run(thought);
     }
     const offered = ctx.offered === undefined ? undefined : byId(ctx.offered);
@@ -425,7 +435,7 @@ export function createThoughtDesk(
         turn: ctx.turn,
         seen: Object.freeze([...ctx.seen]),
         history: ctx.history,
-        deadlineAt: 0,
+        deadlineAt: deps.clock.now() + timeoutMs,
       };
       thoughts.push(thought);
       emit('asked', thought);

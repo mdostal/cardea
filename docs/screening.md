@@ -177,7 +177,7 @@ What the caller hears:
 - **New details count.** What the caller adds meanwhile goes to the brain, which thinks again with it. A question the caller makes moot (they answer it themselves, or drop the subject) is let go, never answered stale.
 - **When it takes too long, or the call ends first**, "I'll get back to you on that one". The question, with what the brain found once it lands, goes into the call's notes for you (see [The post-call summary](#the-post-call-summary)).
 
-Turn it on with a model name of the receptionist's own llm provider (the brain uses the key and endpoint the wizard set up), and off with `off`:
+With a provider selected, the terminal wizard offers an optional background model under Screening. Leave it blank to keep it off. After setup, turn it on with a model name of the receptionist's own llm provider (the brain uses the key and endpoint the wizard set up), and off with `off`:
 
 ```
 cardea settings set <slug> brain.model <model>

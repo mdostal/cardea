@@ -4,7 +4,7 @@
 // the memory adapter can make that worse without a unit test noticing. It is run by hand.
 //
 //   npm run build
-//   node scripts/research/memory-bench.mjs --answers <file.yaml> --out <dir> [--sets 2] [--price <in>,<out>]
+//   node scripts/research/memory-bench.mjs --answers <file.yaml> --out <dir> [--brain <model>] [--sets 2] [--price <in>,<out>]
 //
 // The answers file is the one `cardea init --answers` takes, with the adapters to test, for example
 //
@@ -207,20 +207,22 @@ const JUDGE_RULES = [
  * `modules` are the application's modules under the names of MODULES, `engine` the conversation package
  * and `zod` its `z`. `answers` are the lines of the answers file, `scratch` an empty directory.
  */
-export async function runSet({ modules, engine, z, data, answers, scratch, adapters, today, log = () => {} }) {
+export async function runSet({ modules, engine, z, data, answers, scratch, adapters, brain, today, log = () => {} }) {
   const { contactId, contactSalt, main, memoryWriter, operations, program, services, sqliteStore, storage } = modules;
   const home = join(scratch, 'home');
   const env = { ...process.env, CARDEA_HOME: home };
   const calling = new AsyncLocalStorage();
   const count = () => ({ calls: 0, input: 0, output: 0 });
-  const used = { cards: count(), questions: count(), judge: count() };
+  const used = { ...(brain ? { brain: count() } : {}), cards: count(), questions: count(), judge: count() };
 
   // Every model of the run is the adapter that was chosen, with its tokens counted by what it was asked for.
-  const counted = (llm) => ({
+  const counted = (llm, background = false) => ({
     ...llm,
     id: llm.id,
+    ...(llm.withModel ? { withModel: (name) => counted(llm.withModel(name), true) } : {}),
     async generate(request) {
-      const { phase = 'cards', given, wrote } = calling.getStore() ?? {};
+      const { phase: current = 'cards', given, wrote } = calling.getStore() ?? {};
+      const phase = background ? 'brain' : current;
       given?.push(...request.input.context.filter((part) => part.origin === 'memory').map(text));
       const answer = await llm.generate(request);
       if (typeof answer.value?.say === 'string') wrote?.push(answer.value.say);
@@ -275,6 +277,8 @@ export async function runSet({ modules, engine, z, data, answers, scratch, adapt
   await cardea('settings', 'set', SLUG, 'level', 'responding');
   await cardea('settings', 'set', SLUG, 'response_rules.may_respond', 'true');
 
+  if (brain) await cardea('settings', 'set', SLUG, 'brain.model', brain);
+
   // What earlier calls left behind, as the end of a call writes it.
   const histories = data.callers.map((_, index) => historyOf(data, index, today));
   const mechanism = main.createAdapterMechanism({ env, adapters: list, stored: services.storedSettings });
@@ -289,6 +293,7 @@ export async function runSet({ modules, engine, z, data, answers, scratch, adapt
     if (!memory.ok) throw new Error(`the memory is not usable: ${memory.reason}`);
     if (!llm.ok) throw new Error(`the model is not usable: ${llm.reason}`);
     judge = llm.instance;
+    if (brain && !judge.withModel) throw new Error('this adapter cannot select a brain model');
     names = { llm: llm.instance.id, memory: memory.instance.id ?? 'memory' };
     const ended = histories.flatMap(({ phone, calls }, c) => calls.map((call, n) => ({ ...call, phone, id: [c, n] })));
     ended.sort((a, b) => a.at.localeCompare(b.at));
@@ -349,6 +354,7 @@ export async function runSet({ modules, engine, z, data, answers, scratch, adapt
       });
       const began = performance.now();
       let ms;
+      let brainMs;
       await calling.run({ phase: 'questions', given, wrote }, async () => {
         const live = await talk.host.begin({ channelSessionRef: `bench:${row.caller}`, contact });
         const turn = {
@@ -357,10 +363,22 @@ export async function runSet({ modules, engine, z, data, answers, scratch, adapt
           modality: 'text',
           parts: [{ type: 'text', text: row.question, origin: 'party' }],
         };
-        for await (const event of live.handler(turn, live.signal)) {
-          if (event.type !== 'reply') continue;
-          ms ??= performance.now() - began;
-          heard.push(event.reply.parts.map(text).join(''));
+        const ask = async (input) => {
+          for await (const event of live.handler(input, live.signal)) {
+            if (event.type !== 'reply') continue;
+            ms ??= performance.now() - began;
+            heard.push(event.reply.parts.map(text).join(''));
+          }
+        };
+        await ask(turn);
+        if (brain) {
+          // Advance the scripted caller only once the first thought can be offered.
+          const [first] = await live.settledThoughts();
+          if (first && !first.closed) {
+            brainMs = first.answeredAtMs - first.askedAtMs;
+            if (!live.outcome())
+              await ask({ ...turn, parts: [{ type: 'text', origin: 'party', text: 'What did you find?' }] });
+          }
         }
       });
       const said = heard.join(' ');
@@ -384,6 +402,7 @@ export async function runSet({ modules, engine, z, data, answers, scratch, adapt
       );
       return {
         ...row,
+        ...(brainMs === undefined ? {} : { brain_ms: brainMs }),
         said,
         right: value.right,
         // Whether the answer was in what the model was given: a wrong one was not found, or not used.
@@ -417,6 +436,15 @@ export function summarise(set, price) {
   const dollars = ({ input, output }) => (input * price[0] + output * price[1]) / 1e6;
   const calls = Object.values(set.updates).reduce((sum, n) => sum + n, 0);
   return {
+    ...(set.used.brain
+      ? {
+          combined: right(set.rows),
+          delegated: set.rows.filter((row) => row.brain_ms !== undefined).length,
+          brain_ms:
+            percentile(set.rows.map((row) => row.brain_ms).filter(Number.isFinite), 0.5) ||
+            (set.used.brain.calls ? 0 : null),
+        }
+      : {}),
     own_words: words('own'),
     other_words: words('other'),
     claims: right(set.rows.filter((row) => row.kind === 'claim')),
@@ -432,7 +460,7 @@ export function summarise(set, price) {
     card_ms_per_call: set.build_ms_per_call,
     card_updates: set.updates,
     tokens: set.used,
-    ...(price === undefined
+    ...(price === undefined || set.used.brain
       ? {}
       : {
           usd_per_call_for_the_card: Number((dollars(set.used.cards) / calls).toFixed(6)),
@@ -453,6 +481,14 @@ export function table(sets) {
     row('The answer was in what the model was given, in other words', (n) => String(n.other_words.given)),
     row('A claim not confirmed, a price not invented', (n) => n.claims),
     row('Until the reply, median and slowest tenth', (n) => `${n.reply_ms} ms, ${n.reply_p90_ms} ms`),
+    ...(has('combined')
+      ? [
+          row('Front + brain, combined score (including claims)', (n) => n.combined),
+          row('Brain, median time to settle', (n) =>
+            n.delegated ? `${n.brain_ms} ms (${n.delegated} delegated)` : 'none delegated',
+          ),
+        ]
+      : []),
     row('Characters of memory per reply', (n) => String(n.given_chars)),
     row('Writing the card, per call', (n) => `${n.card_ms_per_call} ms`),
     ...(has('usd_per_question')
@@ -481,7 +517,12 @@ export async function runBench({ out, sets = 2, price, ...opts }) {
   );
   const [{ llm, memory }] = results;
   mkdirSync(out, { recursive: true });
-  const about = { llm, memory, model: opts.answers.find((line) => /^llm\..*\.model:/.test(line)) ?? null };
+  const about = {
+    ...(opts.brain ? { brain: opts.brain } : {}),
+    llm,
+    memory,
+    model: opts.answers.find((line) => /^llm\..*\.model:/.test(line)) ?? null,
+  };
   const written = {
     ...about,
     asked_on: (opts.today ?? new Date()).toISOString().slice(0, 10),
@@ -513,6 +554,7 @@ async function main() {
     z: (await import('zod')).z,
     data: JSON.parse(readFileSync(CALLERS_FILE, 'utf8')),
     answers: readFileSync(file, 'utf8').split('\n').filter(Boolean),
+    brain: argument('brain'),
     out: resolve(out),
     sets: Number(argument('sets') ?? 2),
     price: argument('price')?.split(',').map(Number),
