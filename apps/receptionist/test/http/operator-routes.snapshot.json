@@ -76,6 +76,7 @@
   { "method": "POST", "url": "/api/v1/operations/meetings.approve" },
   { "method": "POST", "url": "/api/v1/operations/meetings.chat.import" },
   { "method": "POST", "url": "/api/v1/operations/meetings.chat.list" },
+  { "method": "POST", "url": "/api/v1/operations/meetings.chat.live" },
   { "method": "POST", "url": "/api/v1/operations/meetings.contacts.approve" },
   { "method": "POST", "url": "/api/v1/operations/meetings.contacts.edit" },
   { "method": "POST", "url": "/api/v1/operations/meetings.contacts.extract" },

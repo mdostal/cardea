@@ -19,6 +19,7 @@ import {
   CHAT_FILE_MAX_BYTES,
   meetingsChatImportOperation,
   meetingsChatListOperation,
+  meetingsChatLiveOperation,
 } from '../../operations/ops/meetings-chat.js';
 import { meetingsSyncOperation } from '../../operations/ops/meetings-sync.js';
 
@@ -110,6 +111,18 @@ export function registerCommands(program: Command): void {
         flags: '--dry-run',
         field: 'dry_run',
         description: 'read the chat and say what would be stored; store nothing',
+      },
+    ],
+  });
+  registerOperationCommand(chat, meetingsChatLiveOperation, {
+    name: 'live',
+    arguments: [slug, id],
+    options: [
+      {
+        flags: '--panel <file>',
+        field: 'panel',
+        description: 'JSON file containing the room code and observed messages',
+        read: 'json-file',
       },
     ],
   });

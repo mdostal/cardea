@@ -141,6 +141,7 @@ export const MEETING_ACTIONS = [
   'join',
   'leave',
   'chat_import',
+  'chat_live',
   'contacts_extract',
   'contacts_approve',
   'contacts_reject',
