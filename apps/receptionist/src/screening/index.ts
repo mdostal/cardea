@@ -58,4 +58,5 @@ export {
   SELLERS_RULES_SUFFIX,
 } from './rules-text.js';
 export { type ConfigSource, fileConfigSource } from './source.js';
+export { speechHold } from './speech-hold.js';
 export { isStated } from './stated.js';

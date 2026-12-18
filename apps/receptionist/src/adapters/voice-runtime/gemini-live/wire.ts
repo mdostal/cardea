@@ -4,9 +4,10 @@
 // `Experimental_`, so the versions are pinned exactly and the conformance suite runs against the fake
 // Live server: a drift fails there.
 //
-// Two frames the SDK does not serialize are built here and nowhere else: a model-role `clientContent`
-// turn (a line Cardea spoke in the Live voice's stead, L5) and the history a reopened session starts
-// with (L12). The SDK's `context-append` is a no-op for Google, and its text item is the caller's side.
+// Three frames the SDK does not serialize are built here and nowhere else: a model-role `clientContent`
+// turn (a line Cardea spoke in the Live voice's stead, L5), the history a reopened session starts with
+// (L12), and the screening notice at a turn boundary (PANT-3009). The SDK's `context-append` is a no-op
+// for Google, and its text item is the caller's side.
 //
 // Nothing here logs. The headers carry the key: they go to the socket and nowhere else.
 import { Experimental_GoogleRealtimeModel } from '@ai-sdk/google';
@@ -30,6 +31,9 @@ export interface LiveHistoryLine {
   role: 'user' | 'model';
   text: string;
 }
+
+/** A notice as the text model's input renders a `system_notice` part: JSON text in a labelled block. */
+export const noticeBlock = (text: string): string => `[notice]\n${JSON.stringify(text.slice(0, 2000))}\n[end notice]`;
 
 /** Live's server events, as Cardea uses them. `responseId` is the SDK's synthetic id per model turn. */
 export type LiveEvent =
@@ -63,6 +67,11 @@ export interface LiveWire {
   said(line: string): string;
   /** The history a reopened session starts from, with no turn complete: Live waits for the caller. */
   history(lines: readonly LiveHistoryLine[]): string | undefined;
+  /**
+   * The application's notice (the screening progress, by question id), with no turn complete. It is a
+   * labelled data block, as the text model gets a `system_notice` part; it never holds caller text.
+   */
+  notice(text: string): string;
   functionResult(callId: string, name: string, result: unknown): Promise<string>;
   /** A parser for one session's server frames; it keeps the SDK's turn state. */
   parser(): (frame: string) => LiveEvent[];
@@ -199,6 +208,10 @@ export async function createLiveWire(opts: LiveWireOptions): Promise<LiveWire> {
         .map((line) => ({ role: line.role, parts: [{ text: toText(line.text) }] }));
       return turns.length === 0 ? undefined : JSON.stringify({ clientContent: { turns, turnComplete: false } });
     },
+    notice: (text: string) =>
+      JSON.stringify({
+        clientContent: { turns: [{ role: 'user', parts: [{ text: noticeBlock(text) }] }], turnComplete: false },
+      }),
     async functionResult(callId: string, name: string, result: unknown): Promise<string> {
       const serialized = await model.serializeClientEvent({
         type: 'conversation-item-create',
