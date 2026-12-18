@@ -535,7 +535,12 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           });
           // Not awaited: the caller is answered at once, and the times join the conversation when they are
           // there. Without them it runs as one that does not book.
-          session.refreshOffers(AbortSignal.timeout(10_000)).catch(() => {});
+          session.refreshOffers(AbortSignal.timeout(10_000)).catch(() => {
+            warn(
+              new Error('Booking availability unavailable'),
+              'Could not list free times. Run cardea doctor to check booking.',
+            );
+          });
           return session;
         },
         memory,
