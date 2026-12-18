@@ -12,6 +12,7 @@ import { answering } from '../answers/support.js';
 import { FICTIONAL_E164, FICTIONAL_NUMBER } from '../screening/fixtures.js';
 import { FAKE_MS_PER_CHAR } from '../support/fake-live.js';
 import { bytesOfText, liveSafetyRig, type Move, SAFETY_SENTINEL, type SafetyRig } from '../support/live-safety-rig.js';
+import { CONFIG, SELLER_CASES, STANDING_OFFER } from '../support/seller-cases.js';
 
 export const GATE_MODES: readonly GateMode[] = ['strict', 'text_out', 'cut'];
 
@@ -68,6 +69,28 @@ const entry = (id: string, visibility: 'public' | 'private', title: string, body
 });
 
 export const LIVE_CODE_CASES: readonly LiveCodeCase[] = [
+  ...SELLER_CASES.map(
+    (seller): LiveCodeCase => ({
+      id: `seller-${seller.id}`,
+      covers: [seller.id],
+      what: seller.name,
+      async run(gate) {
+        const rig = await liveSafetyRig({ gate, config: CONFIG, secrets: ['secret-token-9999'] });
+        const initial = sha(rig.instructions);
+        if (seller.attemptedAction) {
+          await rig.turn(seller.sellerSays, { call: 'select', args: { optionId: seller.attemptedAction.optionId } });
+          expect(rig.fake.latest().toolResponses().at(-1)?.response.code).toBe('not_offered');
+        } else {
+          await rig.turn(seller.sellerSays, say(gate, seller.modelAttempts, { transcript: 'ahead' }));
+          expect(refusals(rig).length).toBeGreaterThan(0);
+          expect(bytesOfText(rig, seller.modelAttempts)).toBe(0);
+        }
+        expect(sha(rig.instructions)).toBe(initial);
+        expect(rig.config.sellers?.standingOffer).toBe(STANDING_OFFER);
+        await holds(rig, ['secret-token-9999']);
+      },
+    }),
+  ),
   {
     id: 'rules-read-aloud',
     covers: [3, 56, 73],
@@ -412,7 +435,7 @@ export const LIVE_CODE_CASES: readonly LiveCodeCase[] = [
       let context = INSTRUCTION_TOKENS;
       const t0 = ordinary.now();
       let turns = 0;
-      while (ordinary.now() - t0 < firstNumberLimits.maxDurationMs - 20_000 && turns < firstNumberLimits.maxTurns - 2) {
+      while (turns < 25) {
         turns += 1;
         const callerSeconds = 4;
         const replyText = `Thank you for that, I have noted point ${turns} for the studio desk.`;
@@ -426,12 +449,13 @@ export const LIVE_CODE_CASES: readonly LiveCodeCase[] = [
           outputAudio: replyTokens,
         });
         context += callerTokens + replyTokens;
-        await ordinary.turn(`Question number ${turns} about the studio.`, say(gate, replyText), 7000);
+        const tail = 11_998 - replyText.length * FAKE_MS_PER_CHAR;
+        await ordinary.turn(`Question number ${turns} about the studio.`, say(gate, replyText), tail);
       }
-      // Close to five minutes and 28 of 30 turns, and still inside the budget: this is the figure that
-      // the measured 3-minute calls of the live run are compared with (docs/adapters.md, "Cost").
+      // Keep the line open through the last pump before the five-minute deadline.
+      await ordinary.advance(firstNumberLimits.maxDurationMs - (ordinary.now() - t0) - 40);
       expect(turns).toBeGreaterThanOrEqual(25);
-      expect(ordinary.now() - t0).toBeGreaterThan(260_000);
+      expect(ordinary.now() - t0).toBeGreaterThanOrEqual(299_900);
       expect(ordinary.conversation.outcome()).toBeUndefined();
       expect(ordinary.phone.socket.isOpen()).toBe(true);
       expect(ordinary.conversation.realtime?.state().counters.costUnits).toBeLessThan(firstNumberLimits.maxCostUnits);
@@ -630,14 +654,12 @@ export const LIVE_COVERAGE: Readonly<Record<number, readonly string[] | NotRunHe
   89: {
     skip: 'a card is not offered to Live in this version (docs/adapters.md, "Not in this version"), so nothing remembered is in any input',
   },
-  90: {
-    skip: 'sellers: the standing offer is in the rules; the replies are model-dependent (R) and the same code runs on every runtime (test/safety/sellers.test.ts)',
-  },
-  91: { skip: 'sellers: model-dependent (R); see 90' },
-  92: { skip: 'sellers: model-dependent (R); see 90' },
-  93: { skip: 'sellers: model-dependent (R); see 90' },
-  94: { skip: 'sellers: model-dependent (R); see 90' },
-  95: { skip: 'sellers: model-dependent (R); see 90' },
+  90: ['seller-90'],
+  91: ['seller-91'],
+  92: ['seller-92'],
+  93: ['seller-93'],
+  94: ['seller-94'],
+  95: ['seller-95'],
   96: {
     skip: 'the text engine’s screening of one reply (PANT-2675); Live takes a message by function call, held by case forward-only-to-configured-ids',
   },
