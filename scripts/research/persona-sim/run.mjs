@@ -35,7 +35,7 @@ export const MAX_CALLS_PER_PERSONA = 90;
 /** Times a persona sees the same refused step before the run fills it with the preselected answer. */
 const TRIES = 3;
 /** Times a browser persona may press Back in one run, so a run that goes back and forth still ends. */
-const MAX_BACKS = 6;
+const MAX_BACKS = 12;
 
 /** The application modules the runner uses, by their path below `src/` (or `dist/`). */
 export const MODULES = {
@@ -478,7 +478,12 @@ async function browserRun({ persona, deps, run }) {
       refusedStep = undefined;
       forced = undefined;
       tries = 0;
-      run.steps.push({ step: step.id, title: step.title, given: ['pressed Back'], notes: cleanNotes(value.notes, step.id) });
+      run.steps.push({
+        step: step.id,
+        title: step.title,
+        given: ['pressed Back'],
+        notes: cleanNotes(value.notes, step.id),
+      });
       run.trail.push(`${step.title}: pressed Back`);
       continue;
     }

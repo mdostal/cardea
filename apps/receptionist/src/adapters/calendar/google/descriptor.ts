@@ -33,7 +33,7 @@ const CLIENT_STEP: WizardStep = {
   title: 'Google Calendar',
   help: [
     'This way needs a client of your own in Google Cloud, which you create once. It takes about five minutes.',
-    'No Google Cloud? Choose Private calendar link instead (Back, in the browser): it reads the same Google calendar through its secret address in iCal format (in Google Calendar: Settings, the calendar, "Secret address in iCal format"), and needs none of this.',
+    'No Google Cloud? Go back to the calendar question and choose Private calendar link instead: it reads the same Google calendar through its secret address in iCal format (in Google Calendar: Settings, the calendar, "Secret address in iCal format"), and needs none of this.',
     '',
     '1. Open https://console.developers.google.com/apis/library, create a project, find "Google Calendar API" and enable it.',
     '2. Open https://console.developers.google.com/auth/audience and choose who may use the app. Prefer Personal or Internal if offered.',
@@ -61,7 +61,7 @@ const CLIENT_STEP: WizardStep = {
   ],
   check(answers: Answers) {
     if (!isClientId(String(answers[GOOGLE_CLIENT_FIELD] ?? ''))) {
-      return `${GOOGLE_CLIENT_FIELD} must be a client id that ends with .apps.googleusercontent.com, from the clients page of Google Cloud (step 3). No client? Choose Private calendar link instead (Back, in the browser).`;
+      return `${GOOGLE_CLIENT_FIELD} must be a client id that ends with .apps.googleusercontent.com, from the clients page of Google Cloud (step 3). No client? Go back to the calendar question and choose Private calendar link.`;
     }
     if (!isCalendarId(String(answers[GOOGLE_CALENDAR_FIELD] ?? ''))) {
       return `${GOOGLE_CALENDAR_FIELD} must be primary, or a calendar id, which looks like an email address.`;

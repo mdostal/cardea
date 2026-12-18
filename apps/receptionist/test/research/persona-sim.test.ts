@@ -226,6 +226,56 @@ describe('the runner with a fake model (S11.19)', () => {
     expect(run.stuck.map((item) => item.step)).toEqual(['stuck', 'stuck']);
   });
 
+  it('goes Back from the Google Calendar client to the private calendar link and finishes (PANT-2744)', async () => {
+    const card = cards.find((one) => one.front_end === 'browser' && one.calendar === 'Google Calendar');
+    expect(card).toBeDefined();
+    let picks = 0;
+    let switching = false;
+    /** The question of this screen whose options hold this one. */
+    const questionWith = (screen: string, option: string) =>
+      screen
+        .split(/\n(?=Question \d+: )/)
+        .find((part) => part.includes(`"${option}"`))
+        ?.match(/^Question (\d+): /)?.[1];
+    // A person who picks Google, has no Google Cloud client, goes back and takes the private link.
+    const noClient = {
+      id: 'llm.fake',
+      async generate(req: LlmRequest<unknown>) {
+        const screen = textOf(req, 'system_notice');
+        const google = questionWith(screen, 'Google Calendar, advanced');
+        if (screen.includes('No Google Cloud?')) switching = true;
+        // Back one step at a time, as in the operator UI, until the calendar question.
+        if (switching && google === undefined) {
+          const value = { answers: [], button: 'Back', notes: [] };
+          return { value, usage: { inputTokens: 100, outputTokens: 10 }, finishReason: 'stop', model: 'fake' };
+        }
+        if (google !== undefined) {
+          picks += 1;
+          switching = false;
+          const option = picks === 1 ? 'Google Calendar, advanced' : 'Private calendar link';
+          const value = { answers: [{ question: Number(google), value: option }], button: 'Next', notes: [] };
+          return { value, usage: { inputTokens: 100, outputTokens: 10 }, finishReason: 'stop', model: 'fake' };
+        }
+        return fake.generate(req);
+      },
+    };
+    const run = await runPersona({
+      card: card as (typeof cards)[number],
+      ask: makeAsk({ llm: noClient, engine, z }),
+      deps: deps(card as (typeof cards)[number]),
+    });
+    expect(run.ended).toBeUndefined();
+    expect(run.stuck).toEqual([]);
+    const steps = run.steps.map((step) => step.step);
+    const client = steps.indexOf('calendar.google.client');
+    expect(client).toBeGreaterThan(-1);
+    expect(run.steps[client]?.given).toEqual(['pressed Back']);
+    // The Google client is left behind for good: the private link is set up after it.
+    expect(steps.lastIndexOf('calendar.google.client')).toBeLessThan(steps.indexOf('calendar.ics-feed.feed'));
+    expect(steps.at(-1)).toBe('review');
+    expect(picks).toBe(2);
+  });
+
   it('reruns only the personas of the fixed findings and counts who still reports them (S11.20)', async () => {
     const before = JSON.parse(readFileSync(join(out, 'findings.json'), 'utf8')) as StudyResult;
     const again = join(work, 'again');
