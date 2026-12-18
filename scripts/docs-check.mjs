@@ -9,7 +9,9 @@
 // "docs-check: stale string: <file>: \"<phrase>\"" for every stale string found.
 // "docs-check: unknown command: <file>: \"cardea <words>\"" for every command in the README or docs/
 // that the built program does not have (M5.89); that part is skipped with a notice before a build.
-// Exit 0 when every case passes, no stale string remains and every command exists, 1 otherwise.
+// "docs-check: story-status: <problem>" for every place where the .pHive epics and stories disagree
+// with what merged, or a done story names no proving test that exists (scripts/story-status.mjs, PANT-2783).
+// Exit 0 when every case passes, no stale string remains, every command exists and the story record holds, 1 otherwise.
 //
 //   node scripts/docs-check.mjs [repository-root]   # another root: its commands are not checked
 //
@@ -20,6 +22,7 @@ import { existsSync, globSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkReleaseNotes, loadLedger, validateLedger } from './live-checks.mjs';
+import { checkStories } from './story-status.mjs';
 
 const defaultRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
@@ -645,9 +648,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     ...commands,
     ...checkInstallRehearsalSync(root),
     ...checkLiveChecks(root),
+    ...checkStories(root).map((problem) => `story-status: ${problem}`),
   ];
   for (const problem of problems) process.stderr.write(`docs-check: ${problem}\n`);
   if (problems.length > 0) process.exit(1);
   const known = program === undefined ? '' : ', every command exists';
-  process.stdout.write(`docs-check: ${CASES.length} case(s) ok, no stale strings, release notes honest${known}\n`);
+  process.stdout.write(`docs-check: ${CASES.length} case(s) ok, no stale strings, release notes honest${known}, stories match what merged\n`);
 }

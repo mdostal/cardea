@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // story-status (PANT-2783): the `.pHive` record says what is done and how it was proven.
-// Run by scripts/docs-check.mjs; also runs on its own:
+// Run by scripts/docs-check.mjs (npm run docs-check, in scripts/verify); also runs on its own:
 //
 //   node scripts/story-status.mjs [repository-root]
 //
@@ -18,7 +18,7 @@
 // owner/pant-<n>-...") or that a commit on HEAD names in its scope ("feat(PANT-<n>): ...").
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, globSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, globSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
@@ -52,8 +52,10 @@ export function resolvesTest(name, files) {
   return files.some((file) => file === name || file.endsWith(`/${name}`));
 }
 
-/** Ticket ids merged into HEAD of the git repository at `root`; undefined when it is not one. */
+/** Ticket ids merged into HEAD of the git repository at `root`; undefined when `root` is not the top of one. */
 export function mergedTickets(root) {
+  const top = spawnSync('git', ['-C', root, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' });
+  if (top.status !== 0 || realpathSync(top.stdout.trim()) !== realpathSync(root)) return undefined;
   const log = spawnSync('git', ['-C', root, 'log', 'HEAD', '--format=%s'], { encoding: 'utf8' });
   if (log.status !== 0) return undefined;
   const merged = new Set();
@@ -214,7 +216,7 @@ export function checkStories(root, merged = mergedTickets(root)) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = resolve(process.argv[2] ?? fileURLToPath(new URL('..', import.meta.url)));
   const merged = mergedTickets(root);
-  if (merged === undefined) process.stdout.write('story-status: not a git repository; merged tickets not checked\n');
+  if (merged === undefined) process.stdout.write('story-status: not the top of a git repository; merged tickets not checked\n');
   const problems = checkStories(root, merged);
   for (const problem of problems) process.stderr.write(`story-status: ${problem}\n`);
   if (problems.length > 0) process.exit(1);
