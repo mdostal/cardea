@@ -172,6 +172,7 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.joiners': 'none',
       'meetings.order': 'dial_in, browser, hosted',
       'meetings.record_audio': false,
+      'meetings.say_title': true,
       'meetings.listen': 'conversation',
       'meetings.dial_in.allowed_countries': 'own',
       'meetings.dial_in.settle_seconds': 8,

@@ -102,7 +102,7 @@ const PROTECTED: Readonly<Record<ProtectedBlock, string>> = {
   remembered:
     'Change whether the receptionist may bring up the last conversation before the caller does. Whoever calls from a shared number would hear it.',
   meetings:
-    'Change which meetings this receptionist joins, the ways it joins them, what they may cost, or whether their audio is recorded.',
+    'Change which meetings this receptionist joins, the ways it joins them, what they may cost, whether their audio is recorded, or whether its opening names the meeting.',
   booking_settings:
     'Change whether this receptionist offers times and books appointments on its own, which event type it books, or its booking limits.',
   sellers:
@@ -110,6 +110,8 @@ const PROTECTED: Readonly<Record<ProtectedBlock, string>> = {
   speech: 'Change how this receptionist pronounces names in speech output.',
   manner:
     'Change how much this receptionist chats with callers (brief, normal or chatty). It changes the fixed conversation rules, never what the receptionist may do; the rules hash changes.',
+  persona:
+    'Change how this receptionist answers when asked what it can do: what it offers, whether it says "uhh" now and then, the example tasks it names, or the department and purpose it gives. Callers hear this text; it never changes the fixed rules or what the receptionist may do.',
 };
 
 /** Setting a retention period may shorten it, and a shorter one deletes data sooner. */
@@ -166,7 +168,7 @@ async function autonomyRaised(slug: Slug, key: string, value: string, check?: Ap
 export const settingsSetOperation: Operation<typeof setInput, typeof changeOutput> = {
   name: 'settings.set',
   description:
-    'Set one setting of a receptionist: type, level, knowledge.levels (comma-separated ids or none, terminal approval), response_rules.may_respond, a recording key, a retention period (retention.transcripts_days, retention.contacts_days, retention.recordings_days; days, or keep), retention.card_follows_transcripts, the safety block (safety.rules_version, safety.operator_segments.add, safety.operator_segments.remove), notices.include_summary, identity.self_pairing, memory.mention_first, a number of the search through earlier conversations (memory.recall_max_chars, memory.last_call_max_chars, memory.recall_wait_ms), or a text limit (text.idle_minutes, text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day), or a meeting setting (meetings.auto_join, meetings.trusted_organisers.add, meetings.invite_address and the others settings show lists), or chattiness (brief, normal or chatty), or what a connected message channel may do on its own (autonomy.<connection>, for example autonomy.channel.gmail or autonomy.channel.gmail:work: observe_only, draft_only, approve_before_send or auto_screen). Raising the level or letting it respond needs a confirmation; any recording, safety, notices or identity change, memory.mention_first, chattiness, any change of which meetings are joined, how, at what cost or with audio recorded, and a move of a connection to a more autonomous mode, needs a person to confirm it in an interactive terminal.',
+    'Set one setting of a receptionist: type, level, knowledge.levels (comma-separated ids or none, terminal approval), response_rules.may_respond, a recording key, a retention period (retention.transcripts_days, retention.contacts_days, retention.recordings_days; days, or keep), retention.card_follows_transcripts, the safety block (safety.rules_version, safety.operator_segments.add, safety.operator_segments.remove), notices.include_summary, identity.self_pairing, memory.mention_first, a number of the search through earlier conversations (memory.recall_max_chars, memory.last_call_max_chars, memory.recall_wait_ms), or a text limit (text.idle_minutes, text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day), or a meeting setting (meetings.auto_join, meetings.trusted_organisers.add, meetings.invite_address and the others settings show lists), or chattiness (brief, normal or chatty), or how it answers what it can do (persona.offers.add, persona.offers.remove, persona.fillers, persona.examples.add, persona.examples.remove, persona.department, persona.purpose), or what a connected message channel may do on its own (autonomy.<connection>, for example autonomy.channel.gmail or autonomy.channel.gmail:work: observe_only, draft_only, approve_before_send or auto_screen). Raising the level or letting it respond needs a confirmation; any recording, safety, notices or identity change, memory.mention_first, chattiness, any persona change, any change of which meetings are joined, how, at what cost or with audio recorded, and a move of a connection to a more autonomous mode, needs a person to confirm it in an interactive terminal.',
   input: setInput,
   output: changeOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -181,7 +183,7 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
     isRepliesHoldOff(key, value) ||
     (autonomyConnectionOf(key) === undefined ? false : autonomyRaised(slug, key, value, check)),
   approvalRequiredWhenLabel:
-    'response_rules.may_respond=true | level=responding | recording.* | safety.* | notices.* | replies.hold=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day} | sellers.* | speech.* | chattiness | autonomy.<connection>=<a more autonomous mode>',
+    'response_rules.may_respond=true | level=responding | recording.* | safety.* | notices.* | replies.hold=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day,say_title} | sellers.* | speech.* | chattiness | persona.* | autonomy.<connection>=<a more autonomous mode>',
   confirm: {
     required: ({ key, value }) =>
       RAISES[key]?.value === value ||

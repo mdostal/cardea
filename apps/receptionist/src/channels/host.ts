@@ -45,8 +45,10 @@ import {
   type AnsweringRules,
   answerKind,
   answersQuestion,
+  asksWhatYouDo,
   createAskedTracker,
   createScreeningPolicy,
+  deskNotice,
   isStated,
   knownFromCard,
   type ScreeningPolicyHandle,
@@ -209,6 +211,10 @@ export interface HostedConversationHost extends ConversationHost {
   }): Promise<HostedConversation>;
 }
 
+/** What the other party said this turn, read for what code decides; it is never copied into a notice. */
+const partyText = (turn: Turn): string =>
+  turn.parts.map((part) => (part.type === 'text' && part.origin === 'party' ? part.text : '')).join(' ');
+
 /** What a booking needs to know about the caller, also when no screening question asks for it. */
 const BOOKING_FACTS = ['name', 'email'] as const;
 
@@ -355,23 +361,25 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       // Outermost: whatever the other guards let through or wrote themselves is checked for higher-tier pages.
       const guard = sessionPolicy ? sessionPolicy.wrapGuard(bookingGuard) : bookingGuard;
       const policyParts = sessionPolicy?.contextParts() ?? [];
-      const combinedContextHook: ((turn: Turn) => Promise<readonly ContentPart[]>) | undefined =
-        contextHook === undefined && bookingSession === undefined && policyParts.length === 0
-          ? undefined
-          : async (turn: Turn): Promise<readonly ContentPart[]> => {
-              const parts: ContentPart[] = [];
-              if (contextHook) parts.push(...(await contextHook(turn)));
-              if (bookingSession) {
-                bookingSession.heard(
-                  turn.parts
-                    .map((part) => (part.type === 'text' && part.origin === 'party' ? part.text : ''))
-                    .join(' '),
-                );
-                parts.push(...bookingSession.contextParts());
-              }
-              parts.push(...policyParts);
-              return parts;
-            };
+      // The facts as the engine last reported them, read by the desk notice of the same turn: the engine asks
+      // for the progress notice before it asks for the context.
+      let progressFacts: Readonly<Record<string, unknown>> = {};
+      const combinedContextHook = async (turn: Turn): Promise<readonly ContentPart[]> => {
+        const parts: ContentPart[] = [];
+        // The caller asks what it can do: the answer's shape and its one bridge question, by id only.
+        if (asksWhatYouDo(partyText(turn))) {
+          // Only what this reply may ask: not answered (here or on their card), not let go, not held (PANT-3001).
+          const left = asked.askable(progressFacts, partyText(turn));
+          parts.push({ type: 'text', text: deskNotice(left), origin: 'system_notice' });
+        }
+        if (contextHook) parts.push(...(await contextHook(turn)));
+        if (bookingSession) {
+          bookingSession.heard(partyText(turn));
+          parts.push(...bookingSession.contextParts());
+        }
+        parts.push(...policyParts);
+        return parts;
+      };
 
       // A conversation is never refused for want of its memory.
       const recall =
@@ -409,12 +417,13 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           // Counted when it is said: the engine passes the line through `shapeReply`.
           askBeforeForward: (state) => asked.nextRequiredQuestion(state.facts),
           progressNotice: (state, party) => {
+            progressFacts = state.facts;
             const turn = asked.turnNotice(state.facts, party);
             const progress = policy.progressNotice(state.facts, known);
             return turn === undefined ? progress : `${progress} ${turn}`;
           },
           shapeReply: (text, state, party) => asked.shape(text, state.facts, party),
-          ...(combinedContextHook === undefined ? {} : { context: combinedContextHook }),
+          context: combinedContextHook,
           ...(recall === undefined ? {} : { rememberedContext: recall }),
           monitor,
           scriptedLines: hostScriptedLines(config),
