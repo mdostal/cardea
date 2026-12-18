@@ -209,3 +209,7 @@ In Cardea, epic `cardea-s5-caller-memory`: room for memory in the contract and i
 ## Sources
 
 Read 2026-12-14: docs.mem0.ai, github.com/mem0ai/mem0, github.com/getzep/graphiti, github.com/topoteretes/cognee, docs.letta.com, hindsight.ai/oss and github.com/hindsightai/hindsight, supermemory.ai/docs, aistudio.google.com/docs/pricing. The code of Mnemosyne at commit 8ae2f0d. All numbers of the trial: [memory-study/results.json](memory-study/results.json).
+
+## Front and brain (PANT-2904)
+
+Add `--brain <model>` to the memory bench command to use another model at the same provider. The front decides whether to delegate. For a delegated question the scripted caller asks what the receptionist found once the thought settles. The judge sees both spoken replies together. The table reports first reply time, median time from delegation to settlement, delegation count and combined score including claims. The JSON separates brain token usage. Single-model prices are omitted in this mode.

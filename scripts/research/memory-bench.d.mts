@@ -42,6 +42,7 @@ export declare function runBench(opts: {
   data: BenchData;
   answers: string[];
   out: string;
+  brain?: string;
   sets?: number;
   today?: Date;
   price?: number[];

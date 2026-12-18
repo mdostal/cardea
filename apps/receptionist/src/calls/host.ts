@@ -221,6 +221,7 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
       return Object.freeze({
         sessionId: conversation.sessionId,
         handler: conversation.handler,
+        settledThoughts: conversation.settled,
         signal: conversation.signal,
         tick: () => conversation.tick(),
         outcome: () => conversation.outcome(),
