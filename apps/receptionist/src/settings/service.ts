@@ -431,7 +431,7 @@ const autonomySetting = (connection: string, slug: string): Settable<Autonomy> =
     const entry = (document.channels ?? []).find((c) => connectionKey(c) === connection);
     if (entry === undefined) throw new SettingsError(`${connection} is not connected to ${slug}`);
     // Only a mail connection reads its mode in this version; any other would keep a setting that does nothing.
-    if (entry.id !== 'channel.gmail')
+    if (entry.id !== 'channel.gmail' && entry.id !== 'channel.imap')
       throw new SettingsError(`${connection} has no autonomy modes; Gmail connections do`);
     return entry;
   };

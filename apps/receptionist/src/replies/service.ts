@@ -141,6 +141,8 @@ async function runExpiry(
 }
 
 /** Every Gmail connection, the default account's and another's (`channel.gmail:<account>`). */
+const isImap = (channelId:string)=>/^channel\.imap(:|$)/.test(channelId);
+const IMAP_DRAFT_REASON='Manage this draft in your IMAP mail client. Cardea cannot send it.';
 const isGmail = (channelId: string) => /^channel\.gmail(:|$)/.test(channelId);
 
 /** Why approving or editing a Gmail draft in Cardea is refused. */
@@ -153,7 +155,8 @@ export const GMAIL_DRAFT_REASON = 'Manage this draft in Gmail.';
  * the same answer, so it offers Approve exactly where `replies.approve` would send. This is the answer
  * from the channel alone; `replySentFrom` also reads the connection's autonomy mode (PANT-2940).
  */
-export function heldReplySentFrom(channelId: string): 'cardea' | 'in_gmail' {
+export function heldReplySentFrom(channelId: string): 'cardea' | 'in_gmail' | 'in_imap' {
+  if(isImap(channelId)) return 'in_imap';
   return isGmail(channelId) ? 'in_gmail' : 'cardea';
 }
 
@@ -169,6 +172,7 @@ async function mailSendCheck(
   read: RepliesServiceDeps['mailConnections'],
 ): Promise<Answer | undefined> {
   const reply = await getHeldReply(store, id);
+  if (reply && isImap(reply.channelId)) return {ok:false,reason:IMAP_DRAFT_REASON};
   if (reply === undefined || !isGmail(reply.channelId)) return undefined;
   if (read === undefined) return { ok: false, reason: GMAIL_DRAFT_REASON };
   const { channels, responding } = await read(store);
@@ -204,13 +208,13 @@ export async function replySentFrom(
   slug: Slug,
   replyId: string,
   read: RepliesServiceDeps['mailConnections'],
-): Promise<'cardea' | 'in_gmail'> {
+): Promise<'cardea' | 'in_gmail' | 'in_imap'> {
   const check = await mailSendCheck(store, slug, replyId, read);
   if (check === undefined) {
     const reply = await getHeldReply(store, replyId);
     return reply === undefined ? 'cardea' : heldReplySentFrom(reply.channelId);
   }
-  return check.ok ? 'cardea' : 'in_gmail';
+  return check.ok ? 'cardea' : check.reason===IMAP_DRAFT_REASON ? 'in_imap' : 'in_gmail';
 }
 
 export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
@@ -228,7 +232,9 @@ export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
   const changeLocal = <T>(home: HomePath, slug: Slug, id: string, change: (store: Store) => Promise<T>) =>
     withStore(home, slug, async (store) => {
       // Gmail holds the draft: it is edited or dropped there, and sent only by an approval (PANT-2940).
-      if (isGmail((await getHeldReply(store, id))?.channelId ?? ''))
+      const channel=(await getHeldReply(store,id))?.channelId??'';
+      if (isImap(channel)) return {ok:false as const, reason:IMAP_DRAFT_REASON};
+      if (isGmail(channel))
         return { ok: false as const, reason: GMAIL_DRAFT_REASON };
       return change(store);
     });

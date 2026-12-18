@@ -154,6 +154,7 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     about: 'Joins Zoom, Google Meet, Teams or Webex meetings by their link, through a paid service.',
   },
   'channel.slack': { label: 'Slack', about: 'Answers Slack direct messages.' },
+  'channel.imap': {label:'IMAP', about:'Reads mail and leaves replies in Drafts for you to send.'},
   'channel.gmail': { label: 'Gmail', about: 'Reads mail and prepares replies for you to check.' },
   'channel.telegram': { label: 'Telegram', about: 'Answers Telegram direct messages.' },
   'channel.discord': { label: 'Discord', about: 'Answers Discord direct messages.' },

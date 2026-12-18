@@ -12,6 +12,7 @@ import { calendarGoogleDescriptor } from './calendar/google/descriptor.js';
 import { calendarIcsFeedDescriptor } from './calendar/ics-feed/descriptor.js';
 import { a2aChannelDescriptor } from './channel/a2a/descriptor.js';
 import { discordChannelDescriptor } from './channel/discord/descriptor.js';
+import { imapDescriptor } from './channel/imap/descriptor.js';
 import { gmailDescriptor } from './channel/gmail/descriptor.js';
 import { meetBrowserDescriptor } from './channel/meet-browser/descriptor.js';
 import { MEET_BROWSER_ID } from './channel/meet-browser/settings.js';
@@ -118,6 +119,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   meetHostedUnwired,
   slackChannelDescriptor(),
   gmailDescriptor,
+  imapDescriptor,
   telegramChannelDescriptor(),
   discordChannelDescriptor(),
   a2aChannelDescriptor(),

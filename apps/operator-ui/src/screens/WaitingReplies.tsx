@@ -181,7 +181,7 @@ export function WaitingReplies() {
           <ul className="record-list">
             {loaded.skipped.map((row) => (
               <li key={row.channel + row.thread}>
-                <strong>{row.channel === 'channel.gmail' ? 'Gmail' : 'LinkedIn'}</strong> · {when(row.checked_at)}
+                <strong>{row.channel === 'channel.imap' ? 'IMAP' : row.channel === 'channel.gmail' ? 'Gmail' : 'LinkedIn'}</strong> · {when(row.checked_at)}
                 <p>
                   {
                     {
@@ -244,7 +244,7 @@ export function WaitingReplies() {
               )}
 
               <h3>Draft reply</h3>
-              {detail.reply.channel_id === 'channel.gmail' ? (
+              {/^channel\.imap(:|$)/.test(detail.reply.channel_id) ? <p>Review, edit, send or delete this draft in your IMAP mail client.</p> : detail.reply.channel_id === 'channel.gmail' ? (
                 <>
                   <p>Review, edit, send or delete this draft in Gmail. Cardea shows the original draft here.</p>
                   <p style={{ whiteSpace: 'pre-wrap' }}>{replyText(detail.untrusted)?.text}</p>
