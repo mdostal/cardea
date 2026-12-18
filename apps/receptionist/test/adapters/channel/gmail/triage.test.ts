@@ -94,6 +94,13 @@ const stranger = () =>
     authResults: auth('tallowmere.example'),
   });
 
+/** Puts exactly these messages in the fake mailbox. */
+const only =
+  (...messages: Message[]) =>
+  (f: { messages: Message[] }) => {
+    f.messages = messages;
+  };
+
 const quiet = fakeClassifier({ subject_role: 'none', body_role: 'none', sender_kind: 'other' });
 
 function triageWith(opts: { domains?: ReturnType<typeof fakeDomains>; hours?: TriageWorkingHours } = {}) {
@@ -124,7 +131,7 @@ describe('PANT-2985 inbound triage on a Gmail connection', () => {
     onTestFinished,
   }) => {
     const t = triageWith();
-    const r = await mailRig((f) => void (f.messages = [partner()]), {}, undefined, { triage: t.make });
+    const r = await mailRig(only(partner()), {}, undefined, { triage: t.make });
     onTestFinished(() => r.close());
     expect(r.errors).toEqual([]);
 
@@ -177,7 +184,7 @@ describe('PANT-2985 inbound triage on a Gmail connection', () => {
     onTestFinished,
   }) => {
     const t = triageWith({ domains: unreachableDomains() });
-    const r = await mailRig((f) => void (f.messages = [stranger()]), {}, undefined, { triage: t.make });
+    const r = await mailRig(only(stranger()), {}, undefined, { triage: t.make });
     onTestFinished(() => r.close());
     expect(r.errors).toEqual([]);
     expect(t.domains.asked).toEqual(['tallowmere.example']);
@@ -207,7 +214,7 @@ describe('PANT-2985 inbound triage on a Gmail connection', () => {
     onTestFinished,
   }) => {
     const t = triageWith();
-    const r = await mailRig((f) => void (f.messages = [client()]), {}, undefined, {
+    const r = await mailRig(only(client()), {}, undefined, {
       triage: t.make,
       before: (rig) => storeLevel(rig.store, CLIENT, 'client'),
     });
@@ -247,7 +254,7 @@ describe('PANT-2985 inbound triage on a Gmail connection', () => {
     onTestFinished,
   }) => {
     const t = triageWith({ domains: fakeDomains({ 'tallowmere.example': 3000 }) });
-    const r = await mailRig((f) => void (f.messages = [stranger()]), {}, undefined, { triage: t.make });
+    const r = await mailRig(only(stranger()), {}, undefined, { triage: t.make });
     onTestFinished(() => r.close());
     expect(r.ofType('triage.routed').map((e) => e.data)).toMatchObject([
       { route: 'request_context_first', held: false, verified: false },
@@ -270,7 +277,7 @@ describe('PANT-2985 inbound triage on a Gmail connection', () => {
     forged.payload.headers = forged.payload.headers?.map((h) =>
       h.name === 'Authentication-Results' ? { ...h, value: auth('lindenworks.example', 'fail', 'fail') } : h,
     );
-    const r = await mailRig((f) => void (f.messages = [forged]), {}, undefined, {
+    const r = await mailRig(only(forged), {}, undefined, {
       triage: t.make,
       before: (rig) => storeLevel(rig.store, CLIENT, 'client'),
     });
@@ -290,7 +297,7 @@ describe('PANT-2985 inbound triage on a Gmail connection', () => {
     onTestFinished,
   }) => {
     const t = triageWith();
-    const r = await mailRig((f) => void (f.messages = [partner()]), {}, undefined, {
+    const r = await mailRig(only(partner()), {}, undefined, {
       triage: t.make,
       audience: 'operator_only',
     });
@@ -306,16 +313,15 @@ describe('PANT-2985 inbound triage on a Gmail connection', () => {
   }) => {
     const t = triageWith();
     const r = await mailRig(
-      (f) =>
-        void (f.messages = [
-          mail({
-            from: 'Jordan <jordan@hireventure.example>',
-            subject: 'Hi',
-            body: 'Hello there',
-            authResults: auth('hireventure.example'),
-            labels: ['SPAM'],
-          }),
-        ]),
+      only(
+        mail({
+          from: 'Jordan <jordan@hireventure.example>',
+          subject: 'Hi',
+          body: 'Hello there',
+          authResults: auth('hireventure.example'),
+          labels: ['SPAM'],
+        }),
+      ),
       {},
       undefined,
       { triage: t.make },
@@ -325,7 +331,7 @@ describe('PANT-2985 inbound triage on a Gmail connection', () => {
     expect(r.ofType('triage.routed')).toEqual([]);
     expect(r.fake.writes).toEqual([]);
 
-    const s = await mailRig((f) => void (f.messages = [partner('m1', ['SPAM'])]), {}, undefined, { triage: t.make });
+    const s = await mailRig(only(partner('m1', ['SPAM'])), {}, undefined, { triage: t.make });
     onTestFinished(() => s.close());
     expect(s.ofType('triage.routed').map((e) => e.data.route)).toEqual(['quarantine_scam']);
     expect(s.ofType('triage.quarantined')).toHaveLength(1);
@@ -335,15 +341,16 @@ describe('PANT-2985 inbound triage on a Gmail connection', () => {
 
   it('a thread the operator answers is read for its owner only and not triaged', async ({ onTestFinished }) => {
     const t = triageWith();
-    const r = await mailRig((f) => void (f.messages = [partner()]), {}, undefined, {
+    const r = await mailRig(only(partner()), {}, undefined, {
       triage: t.make,
-      before: (rig) =>
-        setThreadOwner(rig.store, {
+      before: async (rig) => {
+        await setThreadOwner(rig.store, {
           connection: 'channel.gmail',
           thread: 'thread1',
           owner: 'operator',
           by: 'operator',
-        }),
+        });
+      },
     });
     onTestFinished(() => r.close());
     expect(r.ofType('channel.note').map((e) => e.data)).toEqual([{ note: 'observed', why: 'operator' }]);
@@ -358,7 +365,7 @@ describe('PANT-2985 inbound triage on a Gmail connection', () => {
     onTestFinished,
   }) => {
     const t = triageWith();
-    const r = await mailRig((f) => void (f.messages = [partner()]), {}, undefined, { triage: t.make });
+    const r = await mailRig(only(partner()), {}, undefined, { triage: t.make });
     onTestFinished(() => r.close());
     const [entry] = await listQuarantine(r.store);
     // The same sender follows up with nothing suspicious in it.
@@ -409,7 +416,7 @@ describe('PANT-2985 inbound triage on a Gmail connection', () => {
     far.payload.headers = far.payload.headers?.map((h) =>
       h.name === 'Date' ? { ...h, value: 'Mon, 14 Dec 2026 22:00:00 +0900 (JST)' } : h,
     );
-    const r = await mailRig((f) => void (f.messages = [far]), {}, undefined, { triage: t.make });
+    const r = await mailRig(only(far), {}, undefined, { triage: t.make });
     onTestFinished(() => r.close());
     expect(r.ofType('triage.routed')[0]?.data.signals).toContain('time_zone_conflict');
   });
