@@ -41,6 +41,16 @@ export function isChannel(descriptor: AdapterDescriptor<string>): boolean {
  * `src/core/connected-channels.ts` passes it as the third argument of `create`, which the engine's
  * descriptor type leaves out, so a descriptor that ignores it still fits.
  */
+/** A text about to leave on a mail channel, with whom it goes to (PANT-2940). */
+export interface OutboundDraft {
+  /** The session the reply belongs to; refusals are published on it. */
+  sessionId: string;
+  /** All of its text, as it will be sent. */
+  text: string;
+  /** Every recipient; only the sender of the message answered can carry its authentication. */
+  recipients: readonly import('../policy/identity.js').RecipientIdentity[];
+}
+
 export interface ChannelContext
   extends Pick<TextRunnerDeps, 'salt' | 'clock' | 'events' | 'pairing' | 'repliesHold' | 'onHoldReply'> {
   /** Who the channel serves, read live from settings: a change applies to the next message. */
@@ -55,6 +65,16 @@ export interface ChannelContext
   triage?: import('../triage/mail.js').MailTriage;
   /** The connection's account label (PANT-2937); absent for the adapter's default account. */
   account?: string;
+  /**
+   * What the connection may do now (PANT-2940, D88): its stored mode, held at observe-only while it
+   * serves the operator only or the receptionist may not respond. Read live, like the audience.
+   */
+  autonomy?(): import('./autonomy.js').Autonomy;
+  /**
+   * The check every outgoing mail passes before Cardea sends it (PANT-2940): the calendar policy's
+   * leak guard (PANT-2938) for the recipients' tier. False: refused, and nothing may be sent.
+   */
+  outbound?(draft: OutboundDraft): Promise<boolean>;
   audience(): TextAudience;
   /** The `text` limits as stored now, each value or its default. */
   limits(): TextChannelLimits;

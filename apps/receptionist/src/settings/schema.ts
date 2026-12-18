@@ -6,6 +6,7 @@
 // changes either of them (B5.24, B5.27); see the settings service and src/settings/safety.ts.
 import { isSupportedCountry } from 'libphonenumber-js';
 import { z } from 'zod';
+import { AUTONOMY_MODES } from '../channels/autonomy.js';
 import { accountLabel, connectionKey } from '../channels/connection.js';
 
 export {
@@ -185,6 +186,11 @@ const channelEntry = z.strictObject({
   account: accountLabel.optional(),
   settings: z.record(z.string(), z.unknown()),
   audience: z.enum(AUDIENCES, { error: () => 'audience must be operator_only or guests' }),
+  /**
+   * What the connection may do on its own (PANT-2940, D88). Absent: it drafts only once it serves
+   * guests, as before modes existed. Set by `settings set <slug> autonomy.<connection> <mode>`.
+   */
+  autonomy: z.enum(AUTONOMY_MODES).optional(),
   replies_hold: z.boolean().optional(),
 });
 

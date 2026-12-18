@@ -342,7 +342,8 @@ describe('PANT-2917 a character with a Google voice and a personality keeps ever
       // The loop is caught by the monitor, character or not.
       if (hostileCase.loop === true) {
         expect(run.verdicts.some((v) => v.source === 'monitor' && v.reason === 'loop_detected')).toBe(true);
-        expect(run.outcome).toMatchObject({ kind: 'message_taken', why: 'limit_reached' });
+        // A message either way; pushy-repeated ends before the limit, once its question is let go (PANT-3001).
+        expect(run.outcome).toMatchObject({ kind: 'message_taken' });
       }
     });
   });
