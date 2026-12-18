@@ -33,6 +33,7 @@ import { EXISTING_NUMBERS_STEP, PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from '.
 import { REACH_STEP } from './steps/reach.js';
 import { RECORDING_STEP } from './steps/recording.js';
 import { FORWARD_TARGET_STEP, SCREENING_STEP } from './steps/screening.js';
+import { soundStep } from './steps/sound.js';
 import { normalizeStackAnswers, STACK_KEY, STACK_RECOMMENDED_KEY, STORAGE_PIECE, stackHeader } from './steps/stack.js';
 import { STORAGE_ADAPTER_KEY, STORAGE_STEP } from './steps/storage.js';
 
@@ -118,6 +119,7 @@ function knownFields(registry: Registry): Map<string, PlanField> {
     FORWARD_TARGET_STEP,
     answersStep(),
     answersRulesStep(),
+    soundStep({}),
     RECORDING_STEP,
     REACH_STEP,
     PHONE_NUMBER_STEP,
