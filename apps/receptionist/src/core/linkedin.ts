@@ -1,13 +1,13 @@
 import { ActionSchema, type LlmAdapter, type LlmRequest, memoryPart, type Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import {
-  acceptSigned,
   bridge,
   type DirectMessage,
   DM,
   party,
   SIGNING_KEY,
   type SignedMessage,
+  signedReceipt,
   validKey,
 } from '../adapters/channel/dm-bridge.js';
 import { draftMessage, LINKEDIN, type Paste } from '../adapters/channel/linkedin-paste.js';
@@ -84,6 +84,16 @@ function sellerTurn(model: LlmAdapter, config: SellersConfig, state: { pitch: bo
   };
 }
 
+// Reserve before invoking a model. Retain only an opaque id past restarts.
+async function reserveMessage(store: Store, ref: string) {
+  const now = Math.floor(Date.now() / 1000);
+  await store.run('DELETE FROM dm_receipts WHERE expires_at < ?', [now]);
+  return (
+    (await store.run('INSERT OR IGNORE INTO dm_receipts (ref,expires_at) VALUES (?,?)', [ref, now + 86400])).changes ===
+    1
+  );
+}
+
 export function linkedinService(
   mechanism: AdapterMechanism,
   readPolicy: (store: Store) => Promise<{ sellers: SellersConfig; expireDays: number }>,
@@ -104,7 +114,8 @@ export function linkedinService(
       try {
         if ('signature' in input) {
           const key = await runtime.access.secretsFor(slug, bridge).get(SIGNING_KEY);
-          if (!key || !(await acceptSigned(file.store, slug, input, key.reveal())))
+          const receipt = key && signedReceipt(slug, input, key.reveal());
+          if (!receipt || !(await reserveMessage(file.store, receipt)))
             throw new RefusedOperationError('Invalid, expired or repeated DM.');
         }
         const { sellers, expireDays } = await readPolicy(file.store);

@@ -2,7 +2,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { WizardStep } from '@cardea/conversation';
 import { normaliseProfile } from '../../channels/text/linkedin-profile.js';
-import type { Store } from '../../store/sqlite.js';
 
 export const DM = 'channel.dm-bridge';
 export const SIGNING_KEY = 'SIGNING_KEY';
@@ -38,21 +37,15 @@ export function party(message: DirectMessage) {
 
 export const validKey = (value: string) => /^[a-f0-9]{64}$/.test(value);
 
-export async function acceptSigned(store: Store, slug: string, message: SignedMessage, key: string) {
+export function signedReceipt(slug: string, message: SignedMessage, key: string) {
   const { source, sender, name, text, id, timestamp, signature } = message;
   const now = Math.floor(Date.now() / 1000);
-  if (!validKey(key) || Math.abs(now - timestamp) > 300) return false;
+  if (!validKey(key) || Math.abs(now - timestamp) > 300) return undefined;
   const data = JSON.stringify([DM, slug, source, sender, name, text, id, timestamp]);
   const expected = createHmac('sha256', Buffer.from(key, 'hex')).update(data).digest();
   const actual = Buffer.from(signature, 'hex');
-  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return false;
-  // Reserve before invoking a model. Retain only an opaque id past restarts.
-  const ref = createHmac('sha256', Buffer.from(key, 'hex'))
+  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return undefined;
+  return createHmac('sha256', Buffer.from(key, 'hex'))
     .update(JSON.stringify([source, id]))
     .digest('hex');
-  await store.run('DELETE FROM dm_receipts WHERE expires_at < ?', [now]);
-  return (
-    (await store.run('INSERT OR IGNORE INTO dm_receipts (ref,expires_at) VALUES (?,?)', [ref, now + 86400])).changes ===
-    1
-  );
 }
