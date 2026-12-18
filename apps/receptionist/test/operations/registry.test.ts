@@ -27,11 +27,6 @@ const NOT_SECRET: Record<string, readonly string[]> = {
   'receptionist.backup': ['requiredSecrets'],
   'receptionist.restore': ['requiredSecrets'],
   'receptionist.remove': ['secretsPurged', 'secretsKept'],
-  'handover.in': ['contact_key'],
-  'handover.out': ['contact_key'],
-  'handover.show': ['contact_key'],
-  'contacts.levels.list': ['contact_key'],
-  'contacts.levels.set': ['contact_key'],
   // The names of the secrets to type in on the server (`<adapter>:<name>`), never a value.
   'where.move': ['secrets_to_enter'],
   'where.receive': ['required_secrets'],
