@@ -55,7 +55,7 @@ export const STACK_GROUPS: readonly StackGroup[] = Object.freeze([
         capability: 'tts',
         label: 'Text to speech',
         recommended: null,
-        why: 'The voice runtime speaks the replies itself.',
+        why: 'The voice runtime speaks the replies itself; on a Plivo line a voice set here speaks them instead.',
       },
     ],
   },

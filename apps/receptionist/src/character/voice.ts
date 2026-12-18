@@ -1,6 +1,7 @@
 // Character voice resolution, style-prompt delimiting and meeting-bot env file management (s9-character-voice, D67).
 // When a character defines a voice, it overrides the TTS model, voice and speaking style instructions
 // (capped and delimited like the persona). With no character voice, nothing changes from today.
+import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { ResolverChoice, Secret } from '@cardea/conversation';
@@ -74,10 +75,16 @@ export function applyCharacterVoiceToTtsChoice(
   const instructions = formatVoiceInstructions(voice.instructions);
   if (instructions !== undefined) baseSettings.instructions = instructions;
 
+  // The character is not part of the stored revision: its voice is, so a changed character gets a new
+  // adapter instead of the one made with the voice before it (PANT-2785).
+  const digest = createHash('sha256')
+    .update(JSON.stringify([targetAdapterId, baseSettings]))
+    .digest('hex')
+    .slice(0, 12);
   return {
     adapterId: targetAdapterId,
     settings: baseSettings,
-    revision: choice?.revision ?? 1,
+    revision: `${choice?.revision ?? 1}+voice-${digest}`,
   };
 }
 
