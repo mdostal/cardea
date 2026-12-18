@@ -148,6 +148,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       'kg_public_fts_docsize',
       'kg_public_fts_idx',
       'meeting_chat',
+      'meeting_contacts',
       'meeting_states',
       'meeting_targets',
       'meetings',
