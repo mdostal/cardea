@@ -29,7 +29,7 @@ import { HELD_WHY, SCAM_SIGNALS, TRIAGE_ROUTES, TRIAGE_SIGNALS } from '../triage
 export const UNTRUSTED_TEXT_MAX = 2000;
 
 /** Where a piece of untrusted text came from. */
-export const UNTRUSTED_SOURCES = ['party', 'assistant', 'operator', 'summary', 'translation'] as const;
+export const UNTRUSTED_SOURCES = ['party', 'assistant', 'operator', 'summary', 'translation', 'brain'] as const;
 export type UntrustedSource = (typeof UNTRUSTED_SOURCES)[number];
 
 /** Free text from outside, marked as data. */
@@ -301,6 +301,20 @@ export const EVENT_SCHEMAS = {
       approval: z.enum(SEND_APPROVALS),
     }),
     untrusted: untrusted({}),
+  },
+  'thought.changed': {
+    // The background brain (PANT-2904): a thought was asked, got a detail, was answered or failed, or
+    // left the backlog (told, dropped, given up). Its question is the front model's words and its
+    // answer the brain's: untrusted, under `untrusted`.
+    data: z.strictObject({
+      thoughtId: eventId(),
+      change: z.enum(['asked', 'added', 'answered', 'failed', 'told', 'dropped', 'given_up']),
+      status: z.enum(['thinking', 'answered', 'failed']),
+      found: z.boolean().optional(),
+      failure: z.enum(['timeout', 'model']).optional(),
+      ms: count().optional(),
+    }),
+    untrusted: untrusted({ question: untrustedSchema('assistant'), answer: untrustedSchema('brain') }),
   },
   'memory.skipped': {
     // A turn was answered without a search of the caller's earlier conversations (m6-recall).

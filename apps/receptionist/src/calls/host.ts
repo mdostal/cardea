@@ -20,6 +20,7 @@ import {
   type RealtimeGovernorConfig,
   type RealtimeVerdict,
   type ReplyEvent,
+  type ThoughtRecord,
   type Turn,
 } from '@cardea/conversation';
 import type { CallOutcome, ConversationHost, EndHow, LiveConversation } from '../contracts/index.js';
@@ -122,7 +123,9 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
   const finishWith = (
     how: EndHow,
     session: { sessionId: string; contact: ContactRef },
-    view: Pick<RealtimeGovernor, 'outcome' | 'state' | 'end'>,
+    view: Pick<RealtimeGovernor, 'outcome' | 'state' | 'end'> & {
+      settled?(): Promise<readonly ThoughtRecord[]>;
+    },
   ): Promise<CallOutcome> => {
     if (!view.outcome() && how.by === 'caller_hung_up') view.end('caller_ended');
     return finishCall(
@@ -139,6 +142,8 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
         state: () => view.state(),
         // A live channel that took a message after its forward failed hands it over here.
         messageAfterForward: () => (how.by === 'forward_result' ? how.messageAfter : undefined),
+        // The brain's thoughts the caller did not get an answer to (PANT-2904), once each has settled.
+        ...(view.settled === undefined ? {} : { thoughts: view.settled }),
       },
       how,
     );

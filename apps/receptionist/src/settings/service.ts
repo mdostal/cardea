@@ -101,7 +101,12 @@ import {
   BOOKING_NOTICE_HOURS_MAX,
   type BookingCreateMode,
   type BookingMode,
+  BRAIN_LIMITS,
+  BRAIN_MODEL_MAX,
+  BRAIN_MODEL_PATTERN,
+  type BrainKey,
   bookingOf,
+  brainOf,
   CHANNELS_MAX,
   CHATTINESS,
   type ChannelEntry,
@@ -489,6 +494,17 @@ const recallNumber = (key: RecallKey): Settable<number> => ({
   write: (document, value) => ({ ...document, memory: { ...document.memory, [key]: value } }),
 });
 
+/** A number of the background brain's budget (PANT-2904). */
+const brainNumber = (key: BrainKey): Settable<number> => ({
+  allowed: `a whole number from ${BRAIN_LIMITS[key].min} to ${BRAIN_LIMITS[key].max}`,
+  parse: (value) => {
+    const n = /^[1-9][0-9]{0,5}$/.test(value) ? Number(value) : -1;
+    return n >= BRAIN_LIMITS[key].min && n <= BRAIN_LIMITS[key].max ? n : INVALID;
+  },
+  read: (document) => brainOf(document)[key],
+  write: (document, value) => ({ ...document, brain: { ...document.brain, [key]: value } }),
+});
+
 /** The document with some meeting keys changed; only what was set is stored. */
 const withMeetings = (
   document: SettingsDocument,
@@ -768,6 +784,22 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'memory.recall_max_chars': recallNumber('recall_max_chars'),
   'memory.last_call_max_chars': recallNumber('last_call_max_chars'),
   'memory.recall_wait_ms': recallNumber('recall_wait_ms'),
+  // Protected: the conversation then also goes to a second model, at its own cost (PANT-2904, D41).
+  'brain.model': {
+    allowed: `off, or a model name of the receptionist's llm provider (at most ${BRAIN_MODEL_MAX} characters)`,
+    parse: (value) => {
+      if (value === 'off') return undefined;
+      return value.length <= BRAIN_MODEL_MAX && BRAIN_MODEL_PATTERN.test(value) ? value : INVALID;
+    },
+    read: (document) => brainOf(document).model,
+    write: (document, value) => {
+      const { model: _model, ...rest } = document.brain ?? {};
+      return { ...document, brain: value === undefined ? rest : { ...rest, model: value } };
+    },
+    raises: (from, to) => to !== undefined && to !== from,
+  } satisfies Settable<string | undefined>,
+  'brain.timeout_ms': brainNumber('timeout_ms'),
+  'brain.max_thoughts': brainNumber('max_thoughts'),
   'text.idle_minutes': textLimit('idle_minutes'),
   'text.messages_per_minute': textLimit('messages_per_minute'),
   'text.sessions_per_contact_day': textLimit('sessions_per_contact_day'),
@@ -1218,6 +1250,9 @@ function view(
     { setting: 'knowledge.elevation.internal_call', value: elevationOf(document).internal_call },
     { setting: 'memory.mention_first', value: mentionFirstOf(document) },
     ...Object.entries(recallOf(document)).map(([key, value]) => ({ setting: `memory.${key}`, value })),
+    { setting: 'brain.model', value: brainOf(document).model ?? 'off' },
+    { setting: 'brain.timeout_ms', value: brainOf(document).timeout_ms },
+    { setting: 'brain.max_thoughts', value: brainOf(document).max_thoughts },
     ...Object.entries(textLimitsOf(document)).map(([key, value]) => ({ setting: `text.${key}`, value })),
     // Each connected text channel: its adapter id and audience; its settings are shown by `channels list`.
     ...(document.channels ?? []).map((entry) => ({

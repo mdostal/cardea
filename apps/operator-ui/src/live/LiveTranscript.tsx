@@ -28,9 +28,18 @@ interface LineItemProps {
 
 function LineItemView({ line, showTranslation }: LineItemProps) {
   if (line.kind === 'event') {
+    const shown = line.question ?? line.answer;
     return (
       <li className="event-line" data-seq={line.seq} data-event={line.event}>
         {eventLineText(line)}
+        {shown ? (
+          <UntrustedText
+            text={shown.text}
+            source={line.answer ? 'brain' : 'assistant'}
+            truncated={shown.truncated}
+            inline
+          />
+        ) : null}
       </li>
     );
   }
