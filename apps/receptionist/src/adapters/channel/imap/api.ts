@@ -1,0 +1,134 @@
+import { createHash } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
+import type { ImapFlow, SearchObject } from 'imapflow';
+import PostalMime from 'postal-mime';
+import type { MailApi } from '../gmail/channel.js';
+import { draft, header, type Message } from '../gmail/mail.js';
+import type { ImapConfig } from './descriptor.js';
+
+const hash=(id:string)=>createHash('sha256').update(id).digest('hex');
+const maxBytes=2*1024*1024;
+const messageId=/<[^<>\s]+@[^<>\s]+>/;
+const uid={uid:true} as const;
+
+// The runner serializes mailbox operations. Never select another folder during a FETCH.
+export function imapApi(s:ImapConfig, connect:()=>ImapFlow):MailApi {
+  let client:ImapFlow;
+  let validity:string;
+  let next:number;
+  const latest=new Map<string,number>();
+  const namespace=JSON.stringify(['imap',s.host,s.port,s.label]);
+  const close=()=>client?.close();
+  async function select(folder:string){
+    return client.mailboxOpen(folder,{readOnly:true});
+  }
+  async function search(query:SearchObject){
+    const found=await client.search(query,uid);
+    if(!found) throw new Error('Mailbox search failed');
+    return found;
+  }
+  async function read(n:number):Promise<Message|undefined>{
+    const row=await client.fetchOne(n,{source:{start:0,maxLength:maxBytes+1},internalDate:true,flags:true},uid);
+    if(!row || !row.source || row.source.length>maxBytes || row.flags?.has('\\Deleted')) return;
+    const parsed=await PostalMime.parse(row.source,{forceRfc822Attachments:true});
+    const headers=parsed.headers.map(({key,value})=>({name:key,value:key==='subject'?parsed.subject??value:value}));
+    const payload={headers,mimeType:'text/plain',body:{data:Buffer.from(parsed.text??'').toString('base64url')}};
+    const root=[header(payload,'references'),header(payload,'in-reply-to'),header(payload,'message-id')].join(' ').match(messageId)?.[0];
+    if(!root) return;
+    const labels=[s.label];
+    if(row.flags?.has('\\Draft')) labels.push('DRAFT');
+    if(row.flags?.has('$Junk')) labels.push('SPAM');
+    return {id:validity+'_'+n,threadId:hash(root),labelIds:labels,payload,
+      internalDate: row.internalDate ? String(new Date(row.internalDate).getTime()) : undefined};
+  }
+  async function related(folder:string,root:string,parent:string){
+    await select(folder);
+    const ids=await search({deleted:false,or:[{header:{references:root}},{header:{'in-reply-to':parent}},{header:{'message-id':root}}]});
+    if(!ids.length) return [];
+    const rows=await client.fetchAll(ids,{headers:['In-Reply-To','Message-ID','References']},uid);
+    return Promise.all(rows.map(async row=>{
+      const mail=await PostalMime.parse(row.headers??Buffer.alloc(0));
+      return {id:String(row.uid),threadId:hash(root),labelIds:[folder===s.sent?'SENT':'DRAFT'],
+        payload:{mimeType:'text/plain',headers:mail.headers.map(({key,value})=>({name:key,value}))}};
+    }));
+  }
+  return {
+    namespace,close,
+    async profile(){
+      if(!client?.usable){
+        close();
+        const opened=connect();
+        client=opened;
+        opened.on('error',()=>opened.close());
+        await opened.connect();
+      }
+      const box=await select(s.label);
+      validity=String(box.uidValidity);
+      next=box.uidNext;
+      return {emailAddress:s.address,historyId:validity+':'+next};
+    },
+    async changes(cursor){
+      latest.clear();
+      const [epoch,start]=cursor?.split(':')??[];
+      if(cursor && epoch!==validity) return;
+      const refs=new Map<string,string>();
+      // UIDNEXT is the exclusive bound. Avoid reversed ranges (n:* can include an old UID).
+      if(next>Number(start??1)){
+        const found=await search({uid:(start??1)+':'+(next-1),deleted:false,...(cursor?{}:{since:new Date(Date.now()-s.rescan_days*86400000)})});
+        for(const n of found.sort((a,b)=>a-b)){
+          const m=await read(n);
+          if(!m) continue;
+          latest.set(m.threadId,n);
+          refs.set(m.id,m.threadId);
+        }
+      }
+      return {refs,checkpoint:validity+':'+next};
+    },
+    async thread(thread,parent){
+      if(parent) return related(s.sent,parent,parent);
+      const n=latest.get(thread);
+      if(!n) return [];
+      const box=await select(s.label);
+      if(String(box.uidValidity)!==validity) throw new Error('Mailbox changed');
+      const m=await read(n);
+      if(!m || m.threadId!==thread) return [];
+      const id=header(m.payload,'message-id');
+      const root=header(m.payload,'references').match(messageId)?.[0]??header(m.payload,'in-reply-to').match(messageId)?.[0]??id;
+      if(!messageId.test(id)) return [];
+      const sent=await related(s.sent,root,id);
+      const drafts=await related(s.drafts,root,id);
+      if(sent.some(row=>header(row.payload,'in-reply-to')===id)) return [...sent,...drafts];
+      return [...sent,...drafts,m];
+    },
+    async exists(parent){
+      await select(s.drafts);
+      return (await search({deleted:false,header:{'in-reply-to':parent}})).length>0;
+    },
+    async create(mail,address,text){
+      const raw=Buffer.from(draft(mail,address,text).message.raw,'base64url');
+      if(!await client.append(s.drafts,raw,['\\Draft'])) throw new Error('Draft append failed');
+      return mail.parent;
+    },
+    async wait(signal){
+      const box=await select(s.label);
+      if(box.uidNext!==next || String(box.uidValidity)!==validity || signal.aborted) return;
+      const ms=s.poll_seconds*1000;
+      if(!client.capabilities.has('IDLE')){
+        await delay(ms,undefined,{signal});
+        return;
+      }
+      // End IDLE on EXISTS or the periodic reconciliation tick. NOOP issues DONE first.
+      const wake=()=>{void client.noop().catch(close)};
+      client.once('exists',wake);
+      signal.addEventListener('abort',close,{once:true});
+      const timer=setTimeout(wake,ms);
+      try{
+        if(await client.idle()===false) throw new Error('IDLE failed');
+      }finally{
+        clearTimeout(timer);
+        client.off('exists',wake);
+        signal.removeEventListener('abort',close);
+      }
+    },
+  };
+}

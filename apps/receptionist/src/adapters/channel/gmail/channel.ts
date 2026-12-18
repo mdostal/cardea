@@ -78,7 +78,8 @@ const digest = (value: string) => createHash('sha256').update(value).digest('hex
 
 // Both mailbox transports feed the same thread, triage and held-reply state machine.
 // Only Gmail supplies approval and send operations.
-export type MailApi = Omit<GmailApi, 'send' | 'draft'> & Partial<Pick<GmailApi, 'send' | 'draft'>> & {
+export type MailApi = Omit<GmailApi, 'send' | 'draft' | 'thread'> & Partial<Pick<GmailApi, 'send' | 'draft'>> & {
+  thread(thread:string, parent?:string): ReturnType<GmailApi['thread']>;
   namespace?: string;
   wait?(signal: AbortSignal): Promise<void>;
   close?(): void;
@@ -105,7 +106,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
   async function reconcile() {
     for (const item of [...waiting]) {
       if (await api.exists(item.draft)) continue;
-      const messages = await api.thread(item.thread);
+      const messages = await api.thread(item.thread,item.parent);
       const sent = messages.some(
         (m) => m.labelIds.includes('SENT') && header(m.payload, 'in-reply-to') === item.parent,
       );
