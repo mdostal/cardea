@@ -1,6 +1,6 @@
 # S13 plan: the inbound desk and the pipeline requests
 
-Epic ticket PANT-2935, plan ticket PANT-2936. Decisions D86, D87 and D88 (recorded with this plan). Status: planned; grill round 1 (`grill-record.md`, 47 findings, 11 blockers) answered below.
+Epic ticket PANT-2935, plan ticket PANT-2936. Decisions D86, D87 and D88 (recorded with this plan). Status: in progress, its seven P0 stories merged (reconciled 2026-12-18, PANT-2783); grill round 1 (`grill-record.md`, 47 findings, 11 blockers) answered below.
 
 ## Why
 
