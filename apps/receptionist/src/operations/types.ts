@@ -345,6 +345,7 @@ export interface SettingsServices {
       adapter: string | null;
       settings?: Record<string, unknown>;
       /** Which events are invitations, stored in the same change. Another answer than now needs a person. */
+      booking?: { mode: 'hold'; event_type: string; time_zone: string } | undefined;
       invitations?: { select: 'attendee' | 'every_event'; invite_address?: string };
     },
     by: ChangeBy,
@@ -505,7 +506,7 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    */
   speech?(home: HomePath, slug: Slug, adapterId: string, settings: Record<string, unknown>): Promise<TtsAdapter>;
   /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */
-  doctor(home: HomePath): Promise<DoctorFinding[]>;
+  doctor(home: HomePath, probeModel?: boolean): Promise<DoctorFinding[]>;
   /**
    * Writes an install-level `system_audit` row about browser sessions (ui-auth-session). Absent in a
    * stub: the session change is then made without the row.
