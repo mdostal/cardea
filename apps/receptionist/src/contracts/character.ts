@@ -21,6 +21,7 @@ export interface CharacterAdapter {
     folder: string;
     source: string;
     validation: CharacterValidationResult;
+    warning?: string;
     cleanup?: () => Promise<void> | void;
   }>;
 }

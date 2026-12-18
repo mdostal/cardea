@@ -189,7 +189,7 @@ async function runSetup(
     applied,
     notes: {
       unavailable,
-      problems,
+      problems: applied.characterWarning ? [...problems, `warn: ${applied.characterWarning}`] : problems,
       ...(phone === undefined ? {} : { phone }),
       ...(where.length === 0 ? {} : { where }),
     },
