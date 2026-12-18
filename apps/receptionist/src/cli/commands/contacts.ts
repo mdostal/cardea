@@ -19,6 +19,7 @@ import {
   contactsIdentitiesListOperation,
   contactsIdentitiesUnlinkOperation,
 } from '../../operations/ops/contacts-links.js';
+import { contactsSinkProposeOperation, contactsSinkShowOperation } from '../../operations/ops/contacts-sink.js';
 
 const slugArg = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
 const email = { flags: '--email <email>', field: 'email', description: 'the email address' } as const;
@@ -142,6 +143,24 @@ export function registerCommands(program: Command): void {
         description: 'CSV column mapping: name=...,email=...,phone=...,org=...',
       },
       { flags: '--dry-run', field: 'dry_run', description: 'show what would change; write nothing' },
+    ],
+  });
+  const sink = contacts
+    .command('sink')
+    .description('Where a receptionist offers the people it meets: its contact book, or none.');
+  registerOperationCommand(sink, contactsSinkShowOperation, { name: 'show', arguments: [slugArg] });
+  registerOperationCommand(sink, contactsSinkProposeOperation, {
+    name: 'propose',
+    arguments: [slugArg],
+    options: [
+      { flags: '--name <name>', field: 'name', description: 'the name' },
+      email,
+      phone,
+      { flags: '--linkedin <url>', field: 'linkedin', description: 'their LinkedIn profile address' },
+      { flags: '--org <org>', field: 'org', description: 'their organization' },
+      { flags: '--title <title>', field: 'title', description: 'their job title' },
+      { flags: '--where <where>', field: 'where', description: 'where you met' },
+      { flags: '--summary <text>', field: 'summary', description: 'one or two lines about them' },
     ],
   });
 }

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';
 import { extendUiSession } from '../../home/token.js';
+import { soundIsDefault } from '../../wizard/steps/sound.js';
 import { ForbiddenOperationError, OperationError } from '../registry.js';
 import { mayReach, type Operation } from '../types.js';
 import { blurbField, brandField, receptionistStateField, slugField } from './fields.js';
@@ -24,6 +25,10 @@ export const receptionistAddOperation: Operation<typeof addInput, typeof addOutp
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['write'],
   mutates: true,
+  // How it sounds is a persona change (PANT-3007, D41): over the API and MCP, an answer other than the default
+  // waits for a person's approval at the terminal; the defaults store nothing and go straight through.
+  approvalRequiredWhen: (answers) => !soundIsDefault(plainSetup.answers(answers)),
+  approvalRequiredWhenLabel: 'persona.sound other than casual, or persona.offers given',
   setup: { ...plainSetup, wizard: 'add' },
   async handler(ctx, answers) {
     if (ctx.receptionists !== undefined) {

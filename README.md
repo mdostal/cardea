@@ -297,6 +297,10 @@ The operator UI's Talk page (`/talk`) holds the same kind of typed test conversa
 
 The page calls four operations, also on the CLI as `cardea talk-session start <slug> [--caller <label>]`, `say <session> <text>`, `end <session>` and `voice <slug>`: `talk.start`, `talk.say` and `talk.end` need `write`, and `talk.voice` (`read`) says only whether local voice is set up, never a link or token. The sessions live in the running operator service, so a one-shot `cardea talk-session start` with no service running fails and says to run `cardea start`. When local voice is set up, the page says that the voice page is opened from the link `cardea start` prints on this computer. A typed `cardea talk` session is unchanged.
 
+### Try how it sounds
+
+`cardea try <slug>` is a typed try with no memory (PANT-3007): the stored rules, model, offers and knowledge, no caller's memory read or written, and nothing recorded or stored. A line such as "fewer fillers" or "shorter answers" changes the try, and at the end you choose whether to keep it in the settings. `--voice` speaks it in the browser. The setup wizard offers it right after review. It is also three operations, `try.start`, `try.say` and `try.end` (`write`), on the CLI as `cardea try-session start <slug>`, `say <session> <text>` and `end <session>`. Their sessions live in the running operator service, and the replies come back only as marked untrusted data. See [docs/first-receptionist.md](docs/first-receptionist.md#try-it-now).
+
 ### Talk to it by voice
 
 Choose browser voice in `cardea setup`. Run `cardea start` and open the one-time link it prints for your receptionist on this machine. The operator live view shows the session, caller turns and replies. Keep the link private. With the service stopped, `cardea talk <slug> --voice` starts a standalone session using the same stored receptionist. Ctrl-C stops the page and its LiveKit server and worker.
@@ -479,7 +483,7 @@ The migrations behind this are `src/store/migrations/receptionist/0003_settings.
 
 ### Adapters
 
-Every outside capability sits behind an adapter. There are eleven capability ids: the engine declares `secrets`, `memory`, `llm`, `stt` and `tts`, and the application reserves `channel`, `numbers`, `voice_runtime`, `calendar`, `email` and `translation` (`apps/receptionist/src/capabilities.ts`). The adapters of a build are one static list, `ADAPTERS` in `apps/receptionist/src/adapters/index.ts`; `apps/receptionist/src/core/main.ts` builds the registry and the resolver from it and is the only module that does.
+Every outside capability sits behind an adapter. The engine declares `secrets`, `memory`, `llm`, `stt` and `tts`. The application declares the remaining capabilities in `apps/receptionist/src/capabilities.ts`, including [contacts_sink](docs/adapters.md#contacts-sink-contacts_sink). Skip Contact book in the wizard to keep contacts in Cardea only. The adapters of a build are one static list, `ADAPTERS` in `apps/receptionist/src/adapters/index.ts`; `apps/receptionist/src/core/main.ts` builds the registry and the resolver from it and is the only module that does.
 
 [`docs/adapters.md`](docs/adapters.md) is the contract for adapter authors: the capabilities, the descriptor, the scope and its secrets, the key grammar, the lifetime rule, the conformance harness and the limits. Adapters are trusted in-process code, and there are no adapters outside this repository.
 
