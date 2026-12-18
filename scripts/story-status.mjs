@@ -36,7 +36,9 @@ const TICKET = /^PANT-\d+$/;
 
 /** Test file names in `text`: paths or bare names ending in `.test.ts` and the like. */
 export function testNames(text) {
-  return [...new Set(text.match(/(?<![\w@./*-])(?:[\w@.-]+\/)*[\w@-][\w@.-]*\.(?:test|spec)\.(?:tsx?|mts|mjs)\b/g) ?? [])];
+  return [
+    ...new Set(text.match(/(?<![\w@./*-])(?:[\w@.-]+\/)*[\w@-][\w@.-]*\.(?:test|spec)\.(?:tsx?|mts|mjs)\b/g) ?? []),
+  ];
 }
 
 /** Every test file under `root`, relative and with forward slashes. */
@@ -216,7 +218,8 @@ export function checkStories(root, merged = mergedTickets(root)) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = resolve(process.argv[2] ?? fileURLToPath(new URL('..', import.meta.url)));
   const merged = mergedTickets(root);
-  if (merged === undefined) process.stdout.write('story-status: not the top of a git repository; merged tickets not checked\n');
+  if (merged === undefined)
+    process.stdout.write('story-status: not the top of a git repository; merged tickets not checked\n');
   const problems = checkStories(root, merged);
   for (const problem of problems) process.stderr.write(`story-status: ${problem}\n`);
   if (problems.length > 0) process.exit(1);

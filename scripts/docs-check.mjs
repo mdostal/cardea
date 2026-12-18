@@ -653,5 +653,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   for (const problem of problems) process.stderr.write(`docs-check: ${problem}\n`);
   if (problems.length > 0) process.exit(1);
   const known = program === undefined ? '' : ', every command exists';
-  process.stdout.write(`docs-check: ${CASES.length} case(s) ok, no stale strings, release notes honest${known}, stories match what merged\n`);
+  process.stdout.write(
+    `docs-check: ${CASES.length} case(s) ok, no stale strings, release notes honest${known}, stories match what merged\n`,
+  );
 }

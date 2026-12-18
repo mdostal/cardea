@@ -113,11 +113,19 @@ describe('story-status', () => {
     expect(result.stderr).toContain('PANT-3 has merged but has no story file');
     expect(result.stderr).toContain('PANT-4 has merged but has no story file');
 
-    write(repo, '.pHive/tickets.yaml', 'tickets:\n  PANT-3:\n    kind: test\n    why: timeout only\n  PANT-4:\n    kind: fix\n    why: a fix\n');
+    write(
+      repo,
+      '.pHive/tickets.yaml',
+      'tickets:\n  PANT-3:\n    kind: test\n    why: timeout only\n  PANT-4:\n    kind: fix\n    why: a fix\n',
+    );
     expect(run(repo)).toMatchObject({ status: 0, stderr: '' });
 
     // A feature cannot hide in the ledger, and a ledger entry needs a reason.
-    write(repo, '.pHive/tickets.yaml', 'tickets:\n  PANT-3:\n    kind: feature\n    why: x\n  PANT-4:\n    kind: fix\n');
+    write(
+      repo,
+      '.pHive/tickets.yaml',
+      'tickets:\n  PANT-3:\n    kind: feature\n    why: x\n  PANT-4:\n    kind: fix\n',
+    );
     const ledger = run(repo);
     expect(ledger.status).toBe(1);
     expect(ledger.stderr).toContain('PANT-3: kind must be one of');
