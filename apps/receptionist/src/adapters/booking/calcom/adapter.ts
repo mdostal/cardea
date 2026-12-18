@@ -59,6 +59,7 @@ const EventTypesResponseSchema = z.object({
       id: z.union([z.number(), z.string()]),
       slug: z.string().min(1),
       title: z.string(),
+      price: z.number().optional(),
       lengthInMinutes: z.number().int().positive().optional(),
       length: z.number().int().positive().optional(),
     }),
@@ -218,13 +219,15 @@ export function createCalcomBookingAdapter(options: CalcomBookingOptions): Booki
       if (status < 200 || status >= 300) mapStatusError(status);
       const parsed = EventTypesResponseSchema.safeParse(json);
       if (!parsed.success) throw new BookingError('provider_error');
-      return parsed.data.data.map((item) => ({
-        id: String(item.id),
-        slug: item.slug,
-        title: item.title,
-        lengthMinutes: item.lengthInMinutes ?? item.length ?? 30,
-        requiresEmail: true,
-      }));
+      return parsed.data.data
+        .filter((item) => !item.price)
+        .map((item) => ({
+          id: String(item.id),
+          slug: item.slug,
+          title: item.title,
+          lengthMinutes: item.lengthInMinutes ?? item.length ?? 30,
+          requiresEmail: true,
+        }));
     },
 
     async slots(window: BookingWindow, signal: AbortSignal): Promise<BookingSlot[]> {

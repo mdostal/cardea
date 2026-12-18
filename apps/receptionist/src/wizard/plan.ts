@@ -16,6 +16,7 @@ import { joinsByLinkOnly } from '../meetings/joiners.js';
 import { keyMayWait } from '../phone/carrier-keys.js';
 import { AUDIO_CAPABLE_CHANNELS } from '../recording/paths.js';
 import { ADAPTER_FIELD_DEFAULTS, ADAPTER_SILENT_FIELDS } from './adapter-defaults.js';
+import { bookingStep } from './booking-event.js';
 import { choiceWords } from './choice-words.js';
 import { type ChoiceOption, choiceOptions, labelChoices, optionLabel } from './options.js';
 import { ACCOUNTS_SECTION, type AccountsAsk, accountsStep } from './steps/accounts.js';
@@ -519,6 +520,8 @@ function resolve(
     if (chosen === undefined) continue;
     if (group === reach) reachSteps.set(ask.capability, steps);
     else group.adapterSteps.push(...steps);
+    if (chosen.id === 'booking.calcom' || chosen.id === 'booking.calendly')
+      group.adapterSteps.push(coreStep(bookingStep));
     // Whatever the calendar, the receptionist has to know which of its events are invitations.
     if (ask.capability === CALENDAR_CAPABILITY) {
       hasCalendar = true;
