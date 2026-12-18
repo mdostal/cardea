@@ -17,14 +17,7 @@ export interface LiveMeeting {
   over: boolean;
 }
 
-const UNDER_WAY: readonly string[] = [
-  'joining',
-  'waiting',
-  'in_meeting',
-  'operator_asked',
-  'changing_room',
-  'in_room',
-];
+const UNDER_WAY: readonly string[] = ['joining', 'waiting', 'in_meeting', 'operator_asked', 'changing_room', 'in_room'];
 const OVER: readonly string[] = ['left', 'failed'];
 
 /** What the events say: the meeting that was under way last, or null when they tell of none. */

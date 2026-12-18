@@ -486,30 +486,30 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         /** One room's conversation over the text way in. */
         const openText = (text: TextMeetingMedia, conversation: LiveConversation): TextSession =>
           startTextSession({
-              media: text,
-              conversation,
-              contact,
-              timers: deps.clock,
-              finish: () => (changing ? finishRoom(conversation) : finish(conversation)),
-              onSpeech: deps.onSpeech,
-              onSaid: said,
-              forward: {
-                // This way in cannot ring anybody: the operator is told, and joins by themselves or not.
-                async ask(targetId) {
-                  startAsking(targetId);
-                  fetching = 'waiting';
-                  publish('operator_asked', { joinerId: entry.id });
-                  const line = meetingOperatorAskedLine(answersFor);
-                  await session?.say(line, { whole: true });
-                  said(line);
-                  const wait = new AbortController();
-                  const timer = deps.clock.setTimeout(() => wait.abort(), operatorWaitMs);
-                  stopWaiting = () => deps.clock.clearTimeout(timer);
-                  return wait.signal;
-                },
-                message: takeMessage,
+            media: text,
+            conversation,
+            contact,
+            timers: deps.clock,
+            finish: () => (changing ? finishRoom(conversation) : finish(conversation)),
+            onSpeech: deps.onSpeech,
+            onSaid: said,
+            forward: {
+              // This way in cannot ring anybody: the operator is told, and joins by themselves or not.
+              async ask(targetId) {
+                startAsking(targetId);
+                fetching = 'waiting';
+                publish('operator_asked', { joinerId: entry.id });
+                const line = meetingOperatorAskedLine(answersFor);
+                await session?.say(line, { whole: true });
+                said(line);
+                const wait = new AbortController();
+                const timer = deps.clock.setTimeout(() => wait.abort(), operatorWaitMs);
+                stopWaiting = () => deps.clock.clearTimeout(timer);
+                return wait.signal;
               },
-            });
+              message: takeMessage,
+            },
+          });
         try {
           if (stopper.signal.aborted) throw new Error('stopped before the conversation began');
           const first = await begin('screen');

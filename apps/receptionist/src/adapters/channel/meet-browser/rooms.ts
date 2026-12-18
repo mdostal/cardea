@@ -39,7 +39,9 @@ export function readRooms(act: string): RoomView {
   const named = (el: Element) => `${el.getAttribute('aria-label') ?? ''} ${text(el)}`.trim();
   const buttons = (root: Element) => Array.from(root.querySelectorAll('button, [role="button"]'));
   const back = /^return to (?:the )?main (?:call|room)/i;
-  const returns = buttons(document).filter((b) => back.test(named(b)) && !b.closest('[role="dialog"], [role="alertdialog"]'));
+  const returns = buttons(document).filter(
+    (b) => back.test(named(b)) && !b.closest('[role="dialog"], [role="alertdialog"]'),
+  );
   const view: RoomView = { inRoom: returns.length > 0 };
   for (const dialog of Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"]'))) {
     const said = `${dialog.getAttribute('aria-label') ?? ''} ${text(dialog)}`;
@@ -59,7 +61,10 @@ export function readRooms(act: string): RoomView {
         dialog.querySelectorAll('[data-room-name]')[0]?.getAttribute('data-room-name') ??
         said.match(/(?:invited|asked|moved) to (?:join )?(?:the )?(?:breakout room )?["“]?([^"”.?!]+)/i)?.[1];
       // A countdown in the prompt must not make the same room look like another.
-      view.room = (name ?? '').replace(/\d+\s*s(?:ec(?:onds?)?)?\b/gi, '').trim().slice(0, 120);
+      view.room = (name ?? '')
+        .replace(/\d+\s*s(?:ec(?:onds?)?)?\b/gi, '')
+        .trim()
+        .slice(0, 120);
       if (act === 'join') enter.click();
       break;
     }
