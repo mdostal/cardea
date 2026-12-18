@@ -126,9 +126,9 @@ export async function recordInbound(
   sessionId: string,
   now: Date = new Date(),
 ): Promise<void> {
-  await store.transaction(async tx=>{
-  const result=await tx.run(
-    `INSERT INTO inbound_threads (channel_id, thread_id, session_id, message_id, sender_address, sender_name, subject,
+  await store.transaction(async (tx) => {
+    const result = await tx.run(
+      `INSERT INTO inbound_threads (channel_id, thread_id, session_id, message_id, sender_address, sender_name, subject,
        preview, route, held, verified, seller, known_contact, signals_json, notes_json, received_at, triaged_at, messages)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
      ON CONFLICT(channel_id, thread_id) DO UPDATE SET
@@ -138,28 +138,32 @@ export async function recordInbound(
        signals_json=excluded.signals_json, notes_json=excluded.notes_json, received_at=excluded.received_at,
        triaged_at=excluded.triaged_at,
        messages=inbound_threads.messages + (inbound_threads.message_id <> excluded.message_id OR excluded.message_id = '') WHERE inbound_threads.message_id <> excluded.message_id OR excluded.message_id = ''`,
-    [
-      input.channel.id,
-      input.thread,
-      sessionId,
-      input.messageId ?? '',
-      clip(input.from.address, FIELD_MAX),
-      input.from.displayName === undefined ? null : clip(input.from.displayName, FIELD_MAX),
-      input.subject === undefined ? null : clip(input.subject, FIELD_MAX),
-      clip(input.body, INBOUND_PREVIEW_MAX),
-      decision.route,
-      decision.held ? 1 : 0,
-      decision.verified ? 1 : 0,
-      decision.seller ? 1 : 0,
-      input.contact === undefined ? 0 : 1,
-      JSON.stringify(decision.signals.map(({ signal, by, note }) => ({ signal, by, note }))),
-      JSON.stringify(decision.notes),
-      input.receivedAt,
-      now.toISOString(),
-    ],
-  );
-  if(result.changes) await tx.run(`INSERT INTO daily_routes VALUES(?,?,1)
-    ON CONFLICT(day,route) DO UPDATE SET total=total+1`,[now.toISOString().slice(0,10),decision.route]);
+      [
+        input.channel.id,
+        input.thread,
+        sessionId,
+        input.messageId ?? '',
+        clip(input.from.address, FIELD_MAX),
+        input.from.displayName === undefined ? null : clip(input.from.displayName, FIELD_MAX),
+        input.subject === undefined ? null : clip(input.subject, FIELD_MAX),
+        clip(input.body, INBOUND_PREVIEW_MAX),
+        decision.route,
+        decision.held ? 1 : 0,
+        decision.verified ? 1 : 0,
+        decision.seller ? 1 : 0,
+        input.contact === undefined ? 0 : 1,
+        JSON.stringify(decision.signals.map(({ signal, by, note }) => ({ signal, by, note }))),
+        JSON.stringify(decision.notes),
+        input.receivedAt,
+        now.toISOString(),
+      ],
+    );
+    if (result.changes)
+      await tx.run(
+        `INSERT INTO daily_routes VALUES(?,?,1)
+    ON CONFLICT(day,route) DO UPDATE SET total=total+1`,
+        [now.toISOString().slice(0, 10), decision.route],
+      );
   });
 }
 

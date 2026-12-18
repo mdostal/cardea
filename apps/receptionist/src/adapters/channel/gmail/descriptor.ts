@@ -66,14 +66,14 @@ export async function createGmail(
         data: change,
       });
     },
-    sent(sessionId, held) {
+    sent(sessionId, held, automatic) {
       if (events === undefined) return;
       emitSafely(events.bus, {
         type: 'reply.sent',
         scopeId: events.scopeId,
         sessionId,
         channel: { id: events.channelId, kind: 'message' },
-        data: { replyId: held, approval: 'operator' },
+        data: { replyId: held, approval: automatic ? 'earned' : 'operator' },
       });
     },
     gap: () => ctx.onError(new Error('Gmail history expired; reading resumed from the newest mail and a gap is noted')),

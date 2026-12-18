@@ -3,10 +3,10 @@
 // both the original draft and any edited text, guarantees single-send on concurrent approvals via
 // an atomic `held -> sending` claim, and drops expired drafts after `replies.expire_days`.
 import { randomUUID } from 'node:crypto';
-import { replyKind } from './trust.js';
 import { LINKEDIN } from '../adapters/channel/linkedin-paste.js';
 import type { Store } from '../store/sqlite.js';
 import { threadQuarantined } from '../triage/quarantine.js';
+import { replyKind } from './trust.js';
 
 /** Why a reply is refused for a quarantined thread. */
 export const QUARANTINED_REPLY_REASON = 'This conversation is quarantined; nothing is drafted or sent for it.';
@@ -123,7 +123,12 @@ export async function holdReply(
         input.draftText,
         nowIso,
         nowIso,
-        expiresAt, input.channelId,input.threadId,input.sessionId,input.inReplyTo??null,replyKind(input.draftText),
+        expiresAt,
+        input.channelId,
+        input.threadId,
+        input.sessionId,
+        input.inReplyTo ?? null,
+        replyKind(input.draftText),
       ],
     );
   } catch (error) {
@@ -251,12 +256,13 @@ export async function markHeldReplySent(
   store: Store,
   id: string,
   sentText: string,
-  now: Date = new Date(), automatic=false,
+  now: Date = new Date(),
+  automatic = false,
 ): Promise<StoredHeldReply> {
   const nowIso = now.toISOString();
   await store.run(
     "UPDATE held_replies SET state = 'sent', automatic=?, sent_text = ?, sent_at = ?, updated_at = ? WHERE id = ? AND state = 'sending'",
-    [Number(automatic),sentText, nowIso, nowIso, id],
+    [Number(automatic), sentText, nowIso, nowIso, id],
   );
   const row = await getHeldReply(store, id);
   if (row === undefined) throw new Error(`held reply ${id} missing after mark sent`);
