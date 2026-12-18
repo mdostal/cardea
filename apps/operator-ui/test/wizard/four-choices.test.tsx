@@ -24,7 +24,7 @@ it('S11.06 counts choices, skips their fields and drops a discarded branch after
     fields: [{ name: 'provider', label: 'Provider', kind: 'text' as const, required: false }],
   };
   const steps = [...choices.slice(0, 1), detail, ...choices.slice(1)];
-  const command = 'Skipped Phone provider — cardea settings wizard studio numbers';
+  const command = 'Skipped for now. To set it up later, in the terminal: cardea settings wizard studio numbers';
   const { client, calls } = createFakeClient({
     'wizard.next': ({ answers }) => {
       const next =

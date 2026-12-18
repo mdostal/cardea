@@ -7,8 +7,10 @@ import { CHARACTER_CAPABILITY } from '../../contracts/character.js';
 import { blurbField, brandField, slugField } from '../../operations/ops/fields.js';
 import { DEFAULT_TYPE as SETTINGS_DEFAULT_TYPE, TYPE_PRESETS as SETTINGS_PRESETS } from '../../settings/presets.js';
 import { TYPE_IDS } from '../../settings/schema.js';
-import type { CapabilityAsk, CoreWizardStep, PlanStep, StackRow, TypePreset } from '../plan.js';
+import { optionWords } from '../options.js';
+import type { AnswerValue, CapabilityAsk, CoreWizardStep, PlanField, PlanStep, StackRow, TypePreset } from '../plan.js';
 import { suggestShortName } from '../short-name.js';
+import { STORAGE_ADAPTER_KEY } from './storage.js';
 
 export const IDENTITY_STEP_ID = 'identity';
 export const TYPE_STEP_ID = 'type';
@@ -289,7 +291,46 @@ export function stackRowLine(row: StackRow): string {
   return `${row.group} · ${row.label}: ${value}${why}`;
 }
 
-/** The review's stack: how it was set, one line per piece, and how to change one piece later. */
+/**
+ * What a key the review lists as not set is for, and what the receptionist does without it, by the
+ * capability of the adapter that asks for it (PANT-2742, f29: seven of thirty simulated personas would not
+ * create a receptionist that listed keys as "not set" with nothing on what to do).
+ */
+const KEY_PURPOSE: Readonly<Record<string, { for: string; without: string }>> = Object.freeze({
+  [NUMBERS_CAPABILITY]: {
+    for: 'lets Cardea use your phone carrier account for the number',
+    without: 'answers no phone calls',
+  },
+  [CHANNEL_CAPABILITY]: {
+    for: 'lets Cardea take calls through your phone carrier',
+    without: 'answers no phone calls',
+  },
+  [VOICE_RUNTIME_CAPABILITY]: { for: 'lets it hear and speak on calls', without: 'answers no phone calls' },
+  llm: {
+    for: 'lets the receptionist think and talk with the model you chose',
+    without: 'cannot hold a conversation',
+  },
+  stt: { for: 'turns what callers say into text', without: 'cannot understand callers' },
+  tts: { for: 'gives the receptionist its voice', without: 'speaks with no voice of its own' },
+  [CALENDAR_CAPABILITY]: {
+    for: 'lets it read your free times and book in your calendar',
+    without: 'books nothing in your calendar',
+  },
+  [MEMORY_CAPABILITY]: { for: 'connects the memory you chose', without: 'remembers nothing between conversations' },
+  embeddings: { for: 'lets it search what it remembers', without: 'cannot search what it remembers' },
+});
+
+/** The capability of an adapter field: an adapter id starts with its capability (`llm.google`). */
+function capabilityOf(fieldName: string): string {
+  return fieldName.split('.')[0] ?? fieldName;
+}
+
+/** A plain label: the field's own, without the question mark or colon a prompt ends on. */
+function plainLabel(label: string): string {
+  return label.replace(/[?:]\s*$/, '');
+}
+
+/** The review's stack: how it was set, one line per piece by name, and how to change one piece later. */
 function stackReview(steps: readonly PlanStep[], answers: Answers): string[] {
   const rows = steps.find((step) => step.stack !== undefined)?.stack;
   if (rows === undefined) return [];
@@ -297,53 +338,114 @@ function stackReview(steps: readonly PlanStep[], answers: Answers): string[] {
   return [
     `How it is built: ${how}`,
     ...rows.map(stackRowLine),
-    `Change one piece later: cardea settings wizard ${answers.slug} <piece>, or for storage cardea settings install set storage_adapter <adapter>`,
+    `To change one piece later, in the terminal: cardea settings wizard ${String(answers[SLUG_KEY])} <piece>`,
+    'To change where data is kept, in the terminal: cardea settings install set storage_adapter <adapter>',
   ];
 }
 
 /**
- * The review page: one line per answered field of the plan, in plan order. A protected value is
- * shown as set or not set; its value is not in the answers and cannot be printed from here. One that is
- * never asked is left out: it is settled after the review.
+ * The keys a receptionist still needs once the review is confirmed: each one's name, what it is for,
+ * that setup finishes without it, what the receptionist does until it is given, and the command that
+ * gives it at a terminal (D41: a key is only ever typed there). A carrier key left for later
+ * (PANT-2743) also says how the phone is finished.
  */
-/**
- * What the review says when carrier keys are left for later (PANT-2743): that the receptionist answers
- * no phone calls until they are given, each command that gives them, and how the phone is finished.
- */
-function laterLines(steps: readonly PlanStep[], answers: Answers): string[] {
-  const waiting = steps
+function keyLines(steps: readonly PlanStep[], answers: Answers, named: (value: string) => string): string[] {
+  const missing = steps
+    .filter((step) => !step.skipField)
     .flatMap((step) => step.fields)
-    .filter((field) => field.later !== undefined && answers[field.name] === SECRET_LATER);
-  if (waiting.length === 0) return [];
+    .filter((field) => {
+      if (field.kind !== 'secret') return false;
+      const value = answers[field.name];
+      if (value === SECRET_LATER) return field.later !== undefined;
+      return field.silent !== true && (value === undefined || value === '');
+    });
+  if (missing.length === 0) return [];
   const slug = answers[SLUG_KEY];
-  const commands = [...new Set(waiting.map((field) => laterCommand(slug, field.later ?? '')))];
+  const lines = missing.map((field) => {
+    const capability = field.later ?? capabilityOf(field.name);
+    const adapter = field.name.split('.').slice(0, 2).join('.');
+    const purpose = KEY_PURPOSE[capability] ?? {
+      for: `connects ${named(adapter)}`,
+      without: `does not use ${named(adapter)}`,
+    };
+    const source =
+      adapter === 'numbers.twilio' || adapter === 'numbers.plivo'
+        ? ' Find the account ID and secret token on your phone provider’s dashboard.'
+        : '';
+    return `${plainLabel(field.label)} (${named(adapter)}): ${purpose.for}.${source} Setup finishes without it; until it is given, ${String(slug)} ${purpose.without}. Type it in the terminal: ${laterCommand(slug, capability)}`;
+  });
+  const later = missing.some((field) => answers[field.name] === SECRET_LATER);
   return [
-    `Keys given later: ${waiting.map((field) => field.label).join(', ')}. Until they are given, ${String(slug)} answers no phone calls; cardea doctor names each one.`,
-    `Give them at this terminal: ${commands.join(' and ')}; then finish the phone with cardea settings wizard ${String(slug)} phone.`,
+    `You can finish setup now and add keys later. Keys still needed: ${missing.length}.`,
+    'After setup, open Terminal on the computer running Cardea. This is the window where you type commands. If someone installed Cardea for you, ask them to help.',
+    'Copy each different command below once, press Enter and follow the questions. Enter keys only when asked, never in the browser or as part of a command.',
+    ...lines,
+    ...(later ? [`Then finish the phone: cardea settings wizard ${String(slug)} phone`] : []),
   ];
 }
 
-export function reviewLines(steps: readonly PlanStep[], answers: Answers): string[] {
-  const skipped = SETUP_CHOICES.filter((choice) => answers[`${choice.id}.skip`] === true);
-  const lines = skipped.map(
-    (choice) => `Skipped ${choice.title} — cardea settings wizard ${answers.slug} ${choice.capability}`,
-  );
-  return [
-    ...lines,
-    ...laterLines(steps, answers),
-    ...stackReview(steps, answers),
-    ...steps
-      .filter((step) => !step.skipField)
-      .flatMap((step) =>
-        step.fields.flatMap((field) => {
-          const value = answers[field.name];
-          const empty = value === undefined || value === '';
-          if (field.kind !== 'secret') return [`${field.name}: ${empty ? '-' : String(value)}`];
-          if (value === SECRET_LATER && field.later !== undefined) {
-            return [`${field.name}: given later — ${laterCommand(answers[SLUG_KEY], field.later)}`];
-          }
-          return field.silent === true && empty ? [] : [`${field.name}: ${empty ? 'not set' : 'set'}`];
-        }),
-      ),
-  ];
+/**
+ * The review page, in plain words (PANT-2742): the keys still to be typed first, then every answered
+ * field of the plan under the choice that asked it, by its label, with an adapter or type shown by its
+ * name. A protected value is shown as set or listed with the keys; its value is not in the answers and
+ * cannot be printed from here. One that is never asked is left out: it is settled after the review.
+ * `titles` names adapters by id; an id it does not know is shown as it is.
+ */
+export function reviewLines(
+  steps: readonly PlanStep[],
+  answers: Answers,
+  titles: ReadonlyMap<string, string> = new Map(),
+): string[] {
+  const named = (value: string) =>
+    value === 'none'
+      ? 'none'
+      : (titles.get(value) ?? TYPE_PRESETS.find((preset) => preset.id === value)?.title ?? value);
+  const shown = (field: PlanField, value: AnswerValue | undefined): string => {
+    if (value === undefined || value === '') return 'none given';
+    if (typeof value === 'boolean') return (value ? field.labels?.yes : field.labels?.no) ?? (value ? 'yes' : 'no');
+    if (field.kind !== 'choice') return String(value);
+    return optionWords(field.name, String(value))?.label ?? named(String(value));
+  };
+  const stackIndex = SETUP_CHOICES.length;
+  const lines: string[] = [];
+  let heading: string | undefined;
+  const under = (title: string) => {
+    if (title !== heading) lines.push(title);
+    heading = title;
+  };
+  for (const step of steps) {
+    if (step.stack !== undefined) {
+      lines.push(...stackReview(steps, answers));
+      heading = 'How it is built';
+      continue;
+    }
+    const choice = step.choiceIndex === undefined ? undefined : SETUP_CHOICES[step.choiceIndex];
+    if (step.skipField) {
+      if (choice !== undefined && answers[step.skipField] === true) {
+        under(choice.title);
+        lines.push(
+          `Skipped for now. To set it up later, in the terminal: cardea settings wizard ${String(answers[SLUG_KEY])} ${choice.capability}`,
+        );
+      }
+      continue;
+    }
+    const fields = step.fields.filter((field) => {
+      // The stack lines already name each piece's adapter.
+      if (
+        step.choiceIndex === stackIndex &&
+        (field.name.startsWith('adapters.') || field.name === STORAGE_ADAPTER_KEY)
+      ) {
+        return false;
+      }
+      if (field.kind !== 'secret') return true;
+      const value = answers[field.name];
+      return value !== undefined && value !== '' && value !== SECRET_LATER;
+    });
+    if (fields.length === 0) continue;
+    under(step.choiceIndex === stackIndex ? 'How it is built' : (choice?.title ?? step.title));
+    for (const field of fields) {
+      lines.push(`${plainLabel(field.label)}: ${field.kind === 'secret' ? 'set' : shown(field, answers[field.name])}`);
+    }
+  }
+  return [...keyLines(steps, answers, named), ...lines];
 }
