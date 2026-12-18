@@ -142,6 +142,22 @@ A **booking tier** (`outsiders`, `clients`, `insiders`) is a list of knowledge-l
 
 Cardea's own offers stay one-use links and discrete times (D6). A tier's static page (D7) goes only to a verified recipient of that tier or above; the outsiders page is the public default. On a typed channel the model is told the one page the recipient may be given, and nothing else of the policy. On a call no page is put in front of it: a link is never read aloud.
 
+### Times offered under a policy
+
+With a policy, the provider's free times are offered only when they sit inside `working_hours`, outside every hard block and approval-only window, after the notice, and clear of every busy interval of the receptionist's calendar and the policy's `busy_calendars` (S13.6). Busy times are read as intervals only, never titles ([calendar.md](calendar.md#busy-times)). When a listed calendar cannot be read, no time is offered and the conversation goes on without them.
+
+`proposeSlots` (`apps/receptionist/src/policy/slots.ts`) gives the times for a draft: two or three discrete segments of `segment_minutes`, never a range, spread over days, each labelled in your zone and, when the other side's zone is known, theirs (`Tue Dec 15, 2:00–3:00 PM CT (3:00–4:00 PM ET)`). The other side's `counterparty_hours` (default 08:00-20:00 in their zone) are kept. A time someone asks for inside a hard block is refused, whoever asks. When fewer than two times fit, the `fallbacks` follow in your order: your `evening_window` as their morning, an async video, a screener call no sooner than `screener_call_min_lead_days`.
+
+| Key | What it is |
+| --- | --- |
+| `working_hours` | `{ days, start, end }`: when ordinary times are offered (default Monday to Friday 09:00-17:00) |
+| `busy_calendars` | Further calendars of the same account whose busy times count (Google calendar ids); never written to |
+| `counterparty_hours` | `{ start, end }` in the other side's zone (default 08:00-20:00) |
+
+### Booking in a typed conversation
+
+A conversation on a text channel books as a call does (S13.6): the same free times, the same read-back of the address and the same hold or book. A call that only takes a message still books nothing.
+
 ### The leak guard
 
 Every outbound text passes the leak guard with the recipient's tier: each reply and draft (the session's output guard, outermost), and each booking link the booking flow sends. A page of a higher tier than the recipient's is replaced with the recipient's own tier page, or with `(link removed)` when their tier has none, and a `policy.refused` event is recorded on the conversation with severity 1, the surface, both tiers and a count; never the link or the text. Pages are found with or without `https://`, with `www.`, in any case, under a trailing slash, query or deeper path, and with zero-width characters taken out; `other_links` (for example the provider's own address of the same page) are found the same way. A page spelled out in words is not. The dispatch outcomes of S13.10 and any new outbound surface call the same `guardOutbound` (`apps/receptionist/src/policy/leak-guard.ts`).

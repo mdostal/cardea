@@ -16,7 +16,8 @@ export const gmailDescriptor: MessageChannelDescriptor<'channel'> = {
   channelKind: 'message',
   title: 'Gmail',
   identity: { kind: 'email', normalise: (value) => z.email().parse(value.trim().toLowerCase()) },
-  summary: 'Read mail from one or more accounts and prepare held replies for review in Gmail.',
+  summary:
+    'Read mail from one or more accounts, prepare held replies as Gmail drafts, and send one you approve when the connection allows it.',
   firstParty: true,
   needsStorage: true,
   settingsVersion: 1,
@@ -65,6 +66,16 @@ export async function createGmail(
         data: change,
       });
     },
+    sent(sessionId, held) {
+      if (events === undefined) return;
+      emitSafely(events.bus, {
+        type: 'reply.sent',
+        scopeId: events.scopeId,
+        sessionId,
+        channel: { id: events.channelId, kind: 'message' },
+        data: { replyId: held, approval: 'operator' },
+      });
+    },
     gap: () => ctx.onError(new Error('Gmail history expired; reading resumed from the newest mail and a gap is noted')),
     ...(triage === undefined
       ? {}
@@ -89,7 +100,8 @@ export async function createGmail(
           },
         }),
   });
-  // Runner notices, takeover lines and generic approvals cannot create mail.
+  // Runner notices, takeover lines and generic approvals cannot create mail; an approved draft is
+  // sent only through `sendHeld`.
   runner = runTextChannel(
     {
       ...mail.parts,
@@ -108,6 +120,8 @@ export async function createGmail(
   );
   return {
     ...runner,
+    /** Sends one held draft the operator approved, when the connection's mode sends on approval (PANT-2940). */
+    sendHeld: mail.sendHeld,
     async run(host: Parameters<TextChannel['run']>[0], signal: AbortSignal) {
       signal.addEventListener('abort', () => stop.abort(), { once: true });
       await runner.run(host, signal);

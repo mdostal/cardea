@@ -29,14 +29,15 @@ export function gmailApi(scope: Scope, s: MailSettings, signal: AbortSignal, lim
     refreshToken: () => scope.secrets.get(GMAIL_GRANT),
     limits,
   });
-  // Only drafts.create can write. Never follow a redirect with mailbox credentials.
+  // Only drafts.create and drafts.send write; drafts.send only for one draft the operator approved
+  // (PANT-2940). Never follow a redirect with mailbox credentials.
   async function request<T>(
     path: string,
     schema: z.ZodType<T>,
     params: Record<string, string> = {},
-    body?: ReturnType<typeof draft>,
+    body?: ReturnType<typeof draft> | { id: string },
   ): Promise<T | undefined> {
-    const url = new URL(body ? 'drafts' : path, base);
+    const url = new URL(path, base);
     url.search = new URLSearchParams(params).toString();
     const token = await tokens.get(signal);
     let missing = false;
@@ -107,6 +108,16 @@ export function gmailApi(scope: Scope, s: MailSettings, signal: AbortSignal, lim
     },
     async exists(draftId: string) {
       return !!(await request('drafts/' + id.parse(draftId), z.object({ id }), { format: 'minimal' }));
+    },
+    /** One draft as Gmail holds it now, the operator's edits included; undefined when it is gone. */
+    async draft(draftId: string) {
+      return (await request('drafts/' + id.parse(draftId), z.object({ id, message }), { format: 'full' }))?.message;
+    },
+    /** Sends one draft as Gmail holds it (`drafts.send`): the operator approved this one item. */
+    async send(draftId: string) {
+      const sent = await request('drafts/send', z.object({ id, threadId: id }), {}, { id: id.parse(draftId) });
+      if (!sent) throw new Error('Gmail send unavailable');
+      return sent;
     },
     async create(mail: Mail, address: string, text: string) {
       const created = await request('drafts', z.object({ id }), {}, draft(mail, address, text));

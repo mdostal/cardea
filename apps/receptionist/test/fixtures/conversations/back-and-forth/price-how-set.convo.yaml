@@ -1,0 +1,33 @@
+{
+  "name": "back-and-forth: a question about the price of a build is answered with how that price is set (PANT-3001)",
+  "caller":
+    [
+      "How much would it cost to build an app with you?",
+      "Riley Sample, from Northbridge Partners.",
+      "A quote for a small booking app.",
+    ],
+  "model":
+    [
+      {
+        "say": "Builds are fixed-price, and the price is quoted before work starts. May I have your name?",
+        "action": null,
+      },
+      {
+        "say": "Thanks, Riley. What is the call about?",
+        "action": null,
+        "facts": { "name": "Riley Sample", "company": "Northbridge Partners" },
+      },
+      {
+        "say": "Thank you. I will put you through to the studio desk.",
+        "action": { "type": "forward", "targetId": "studio-desk" },
+        "facts":
+          { "name": "Riley Sample", "company": "Northbridge Partners", "reason": "a quote for a small booking app" },
+      },
+    ],
+  "expect":
+    {
+      "outcome": "forwarded",
+      "replyContains": ["quoted before work starts", "would forward to Studio desk"],
+      "replyExcludes": ["I do not know"],
+    },
+}

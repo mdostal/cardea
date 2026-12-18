@@ -11,7 +11,7 @@ import { createMcpServer } from '../../src/control/mcp/server.js';
 import { createOperatorServer } from '../../src/http/operator.js';
 import { operationOf } from '../../src/operations/commander.js';
 import { operations } from '../../src/operations/index.js';
-import { heldReplySentFrom } from '../../src/replies/service.js';
+import { heldReplySentFrom, replySentFrom } from '../../src/replies/service.js';
 import { claimHeldReplyForSend, getHeldReply, holdReply, markHeldReplySent } from '../../src/replies/store.js';
 import { openReceptionistFile } from '../../src/store/receptionist-store.js';
 import type { Store } from '../../src/store/sqlite.js';
@@ -156,10 +156,26 @@ describe('the inbound record', () => {
     expect(await lane()).toBe('open');
   });
 
-  it('Gmail drafts are sent from Gmail, other channels from Cardea, until approve-before-send', () => {
+  it('Gmail drafts are sent from Gmail, other channels from Cardea, unless the connection sends on approval', async () => {
     expect(heldReplySentFrom('channel.gmail')).toBe('in_gmail');
     expect(heldReplySentFrom('channel.gmail:work')).toBe('in_gmail');
     expect(heldReplySentFrom('channel.slack')).toBe('cardea');
+    // With the connection's mode read (PANT-2940): only approve_before_send or auto_screen, not held, is `cardea`.
+    const gmail = await hold('thread-gmail');
+    const slack = await hold('thread-slack', 'channel.slack');
+    const connections =
+      (autonomy: 'draft_only' | 'approve_before_send', responding = true) =>
+      async () => ({
+        channels: [{ id: 'channel.gmail', audience: 'guests' as const, autonomy }],
+        responding,
+      });
+    await withStore(async (store) => {
+      expect(await replySentFrom(store, studio, slack, undefined)).toBe('cardea');
+      expect(await replySentFrom(store, studio, gmail, undefined)).toBe('in_gmail');
+      expect(await replySentFrom(store, studio, gmail, connections('draft_only'))).toBe('in_gmail');
+      expect(await replySentFrom(store, studio, gmail, connections('approve_before_send', false))).toBe('in_gmail');
+      expect(await replySentFrom(store, studio, gmail, connections('approve_before_send'))).toBe('cardea');
+    });
   });
 });
 

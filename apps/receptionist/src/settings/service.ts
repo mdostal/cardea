@@ -21,6 +21,16 @@ import {
 } from '../answers/account-rules.js';
 import { isAnswering } from '../answers/provider.js';
 import { ANSWERS_BLOCK, answerRulesOf, changedAnswerRules, widenedAnswers } from '../answers/rules.js';
+import {
+  AUTONOMY_MODES,
+  type Autonomy,
+  autonomyConnectionOf,
+  autonomyRank,
+  effectiveAutonomy,
+  parseAutonomy,
+  respondingOf,
+  storedAutonomy,
+} from '../channels/autonomy.js';
 import { isChannel } from '../channels/kind.js';
 import { type InstalledCharacter, readInstalledCharacter } from '../character/store.js';
 import { OFFER_KINDS, type OfferKind } from '../contracts/screening.js';
@@ -179,6 +189,15 @@ export async function readSettings(store: Store): Promise<StoredSettings> {
     throw new SettingsError('the stored settings are not valid JSON; restore the receptionist from a backup');
   }
   return { document: parseSettingsDocument(raw), revision, stored: true };
+}
+
+/**
+ * The connections a receptionist has stored and whether it may respond at all (PANT-2940): what
+ * decides whether approving a held Gmail draft sends it.
+ */
+export async function storedMailConnections(store: Store) {
+  const { document } = await readSettings(store);
+  return { channels: document.channels ?? [], responding: respondingOf(document) };
 }
 
 /** Validates and stores `document` and bumps the revision. Call it inside a transaction. */
@@ -376,6 +395,37 @@ const oneOf =
 
 const bool = (value: string): boolean | typeof INVALID =>
   value === 'true' ? true : value === 'false' ? false : INVALID;
+
+/**
+ * `autonomy.<connection>` (PANT-2940, D88): what one connected message channel may do on its own.
+ * A move to a more autonomous mode is protected (D41): only a person confirming at the terminal makes it.
+ */
+const autonomySetting = (connection: string, slug: string): Settable<Autonomy> => {
+  const entryOf = (document: SettingsDocument) => {
+    const entry = (document.channels ?? []).find((c) => connectionKey(c) === connection);
+    if (entry === undefined) throw new SettingsError(`${connection} is not connected to ${slug}`);
+    // Only a mail connection reads its mode in this version; any other would keep a setting that does nothing.
+    if (entry.id !== 'channel.gmail')
+      throw new SettingsError(`${connection} has no autonomy modes; Gmail connections do`);
+    return entry;
+  };
+  return {
+    allowed: AUTONOMY_MODES.join(', '),
+    parse: (value) => parseAutonomy(value) ?? INVALID,
+    read: (document) => storedAutonomy(entryOf(document)),
+    write: (document, value) => {
+      entryOf(document);
+      return {
+        ...document,
+        channels: (document.channels ?? []).map((c) =>
+          connectionKey(c) === connection ? { ...c, autonomy: value } : c,
+        ),
+      };
+    },
+    raises: (from, to) => autonomyRank(to) > autonomyRank(from),
+    audited: { key: 'channels.autonomy', value: (document) => storedAutonomy(entryOf(document)) },
+  };
+};
 
 const recordingFlag = (field: 'per_call_override' | 'announce'): Settable<boolean> => ({
   allowed: 'true or false',
@@ -1168,6 +1218,22 @@ function view(
       setting: `channels.${connectionKey(entry)}`,
       value: entry.audience,
     })),
+    // What each connection may do on its own (PANT-2940), and what holds it at observe-only now.
+    ...(document.channels ?? []).map((entry) => {
+      const stored = storedAutonomy(entry);
+      const now = effectiveAutonomy(entry, respondingOf(document));
+      return {
+        setting: `autonomy.${connectionKey(entry)}`,
+        value:
+          now.heldBy === undefined
+            ? stored
+            : `${stored} (observe_only until ${
+                now.heldBy === 'operator_only'
+                  ? 'the channel serves guests'
+                  : 'level is responding and response_rules.may_respond is true'
+              })`,
+      };
+    }),
     ...meetingRows(document),
     ...bookingRows(document),
     ...sellersRows(document),
@@ -1347,32 +1413,35 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
       apply(home, slug, (current) => {
         const channelHoldId =
           isRepliesHoldKey(key) && key !== 'replies.hold' ? key.slice('replies.hold.'.length) : undefined;
+        const autonomyOf = autonomyConnectionOf(key);
         const settable: Settable<any> | undefined =
-          channelHoldId !== undefined
-            ? {
-                allowed: 'on or off (or true or false)',
-                parse: (raw: string) => {
-                  const v = raw.trim().toLowerCase();
-                  if (v === 'on' || v === 'true') return true;
-                  if (v === 'off' || v === 'false') return false;
-                  return INVALID;
-                },
-                read: (document: SettingsDocument) => {
-                  const entry = (document.channels ?? []).find((c) => c.id === channelHoldId);
-                  if (entry === undefined) throw new SettingsError(`${channelHoldId} is not connected to ${slug}`);
-                  return effectiveRepliesHold(entry, document);
-                },
-                write: (document: SettingsDocument, nextVal: boolean) => ({
-                  ...document,
-                  channels: (document.channels ?? []).map((c) =>
-                    c.id === channelHoldId ? { ...c, replies_hold: nextVal } : c,
-                  ),
-                }),
-                raises: (from: boolean, to: boolean) => from && !to,
-              }
-            : Object.hasOwn(SETTABLE, key)
-              ? SETTABLE[key]
-              : undefined;
+          autonomyOf !== undefined
+            ? autonomySetting(autonomyOf, slug)
+            : channelHoldId !== undefined
+              ? {
+                  allowed: 'on or off (or true or false)',
+                  parse: (raw: string) => {
+                    const v = raw.trim().toLowerCase();
+                    if (v === 'on' || v === 'true') return true;
+                    if (v === 'off' || v === 'false') return false;
+                    return INVALID;
+                  },
+                  read: (document: SettingsDocument) => {
+                    const entry = (document.channels ?? []).find((c) => c.id === channelHoldId);
+                    if (entry === undefined) throw new SettingsError(`${channelHoldId} is not connected to ${slug}`);
+                    return effectiveRepliesHold(entry, document);
+                  },
+                  write: (document: SettingsDocument, nextVal: boolean) => ({
+                    ...document,
+                    channels: (document.channels ?? []).map((c) =>
+                      c.id === channelHoldId ? { ...c, replies_hold: nextVal } : c,
+                    ),
+                  }),
+                  raises: (from: boolean, to: boolean) => from && !to,
+                }
+              : Object.hasOwn(SETTABLE, key)
+                ? SETTABLE[key]
+                : undefined;
         if (key === 'meetings.joiners') {
           throw new SettingsError(
             'meetings.joiners is not a setting to type: a joiner is added with its own questions and secrets, by the operation meetings.joiners.add',
@@ -1396,7 +1465,12 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         const from: unknown = settable.read(current);
         if (JSON.stringify(from) === JSON.stringify(to)) return { setting: key, next: null };
         const raised = settable.raises?.(from, to) === true;
-        if (raised && key === 'response_rules.may_respond' && !(by.via === 'cli' && by.confirmedVia === 'prompt')) {
+        // Letting it respond, and a connection doing more on its own (PANT-2940), need a person at the terminal.
+        if (
+          raised &&
+          (key === 'response_rules.may_respond' || autonomyOf !== undefined) &&
+          !(by.via === 'cli' && by.confirmedVia === 'prompt')
+        ) {
           throw needsAPerson(key);
         }
         if (raised && by.confirmedVia === undefined)

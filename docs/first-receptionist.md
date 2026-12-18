@@ -151,6 +151,8 @@ The automated tests run this whole path against fakes (`npm test -- wizard-e2e`)
 
 **Status: not done.** It has not been run against real providers. Record the time taken and every stumble when you run it.
 
+This run is `first-receptionist-acceptance` in `docs/live-checks.yaml`, the ledger of every live check the first release depends on. When you run it, set its status to `passed` or `failed` with the date and where the evidence is. Until it has passed, release notes that promise phone calls carry "not proven live" (`npm run docs-check` refuses them otherwise).
+
 1. On a clean home (`export CARDEA_HOME="$(mktemp -d)"`), run `cardea init` at a terminal and go through the wizard to the end: a model with its key, fit criteria, your own number as the forward target, recording on, a phone number (search and buy), the quick tunnel. Note each question that was unclear and the total time.
 2. `cardea doctor` reports no failure. `cardea settings show <slug>` shows the model, the number and no key.
 3. `cardea talk <slug>`: as a caller who fits, the conversation ends with `would forward to <label>`. Run it again as a caller who does not fit: it ends with `message taken (no fit)`.
