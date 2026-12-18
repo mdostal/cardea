@@ -82,6 +82,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "dm.configure",
+          "when": "always",
+        },
+        {
           "operation": "knowledge.add",
           "when": "public=true or level assigned",
         },

@@ -205,6 +205,8 @@ describe('a browser signed in with a pairing code', () => {
       'contacts.show',
       'contacts.sink.propose',
       'contacts.sink.show',
+      'dm.configure',
+      'dm.intake',
       'doctor.fix',
       'doctor.run',
       'handover.in',

@@ -24,6 +24,7 @@ const TOKEN = 'parity-test-token-placeholder';
  * are updated in the same reviewed PR (B6b.15).
  */
 const EXPECTED_EXCLUSIONS = [
+  'dm.intake',
   'init',
   'start',
   'mcp',

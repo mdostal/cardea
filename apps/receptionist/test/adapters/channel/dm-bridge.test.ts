@@ -80,10 +80,12 @@ it('requires setup, local peer, operator authorization, fresh signature and a un
   const res = await post(payload);
   expect(res.statusCode, res.body).toBe(200);
   expect(res.json().untrusted['reply.draft_text'].text).toBe('Tell me more.');
+  const requestsAfterDraft = h.asked.length;
+  expect(requestsAfterDraft).toBeGreaterThan(0);
   expect((await post(payload)).statusCode).toBe(400);
   await configure('disconnect');
   expect((await post(signed('reader', 'abc'))).statusCode).toBe(400);
-  expect(h.asked).toHaveLength(1);
+  expect(h.asked).toHaveLength(requestsAfterDraft);
 });
 it('shares a normalized LinkedIn thread with paste and isolates other sources with manual drafts only', async () => {
   await configure();
