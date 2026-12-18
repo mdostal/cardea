@@ -1,14 +1,21 @@
 // PANT-2789. Observe the carrier boundary: sending text to the relay is too early to count as audio.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { LlmAdapter, TtsAdapter } from '@cardea/conversation';
+import { Secret } from '@cardea/conversation';
 import { expect, it } from 'vitest';
 import { mediaBridge } from '../../src/adapters/channel/phone-plivo/media.js';
 import { adapterSpeech } from '../../src/adapters/channel/phone-plivo/voice.js';
+import { createAiSdkLlm } from '../../src/adapters/llm/ai-sdk.js';
+import { MODEL_SUGGESTIONS } from '../../src/adapters/llm/models.js';
+import { createOpenAiSpeech } from '../../src/adapters/tts/ai-sdk-speech.js';
+import { OpenAiSpeechSettingsSchema, SPEECH_MAX_CHARS, TTS_OPENAI_ID } from '../../src/adapters/tts/openai.js';
 import { createRelaySession } from '../../src/adapters/voice-runtime/carrier-speech/session.js';
 import type { PublicSocket } from '../../src/contracts/public-routes.js';
 import { createEventBus, runtimeEventSink } from '../../src/events/index.js';
 import { waitFor } from '../support/fake-carrier-net.js';
-import { fakeVoice, OPENAI_SHAPE } from '../support/fake-tts.js';
+import { fakeVoice, OPENAI_SHAPE, toneWav } from '../support/fake-tts.js';
 import { decisionRequest, MOCK_DECISION, mockLlm, textResult } from '../support/mock-model.js';
 import { createScriptedConversation } from '../support/scripted-conversation.js';
 
@@ -143,4 +150,71 @@ it('keeps every scripted carrier turn inside the latency budgets (PANT-2789)', a
     expect(turn.firstAudioMs).toBeLessThanOrEqual(firstAudioMs);
     expect(turn.bargeStopMs).toBeLessThanOrEqual(bargeStopMs);
   }
+});
+
+async function report(out: string, model: string, voice: string, apiKey: Secret, fetchImpl: typeof fetch) {
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,100}$/.test(model)) throw new Error('Invalid model name');
+  const settings = OpenAiSpeechSettingsSchema.parse({ voice });
+  const llm = createAiSdkLlm({ providerId: 'openai', model, apiKey, fetchImpl });
+  const tts = createOpenAiSpeech({
+    id: TTS_OPENAI_ID,
+    ...settings,
+    formats: ['wav'],
+    maxChars: SPEECH_MAX_CHARS,
+    apiKey,
+    fetchImpl,
+  });
+  const turns = await call(llm, tts);
+  mkdirSync(out, { recursive: true });
+  const path = join(out, `${model}--${settings.model}--${settings.voice}.json`);
+  const data = { measuredAt: new Date().toISOString(), model, speechModel: settings.model, voice, turns };
+  writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`, { mode: 0o600 });
+  return path;
+}
+
+it('writes distinct timing-only reports through both OpenAI adapters on offline responses', async () => {
+  const out = process.env.CARDEA_HOME;
+  if (!out) throw new Error('Missing test home');
+  const fake = (async (url: string) => {
+    if (url.endsWith('/audio/speech')) return new Response(Buffer.from(toneWav(OPENAI_SHAPE, 0.5)));
+    if (!url.endsWith('/responses')) throw new Error('Unexpected endpoint');
+    return Response.json({
+      id: 'resp_test',
+      created_at: 1,
+      model: 'test',
+      status: 'completed',
+      output: [
+        {
+          type: 'message',
+          id: 'msg_test',
+          role: 'assistant',
+          status: 'completed',
+          content: [{ type: 'output_text', text: JSON.stringify(MOCK_DECISION), annotations: [] }],
+        },
+      ],
+      usage: { input_tokens: 20, output_tokens: 10, total_tokens: 30 },
+    });
+  }) as typeof fetch;
+  const paths = [];
+  for (const voice of ['alloy', 'nova']) paths.push(await report(out, 'test', voice, Secret.of('fake-key'), fake));
+  expect(new Set(paths).size).toBe(2);
+  for (const path of paths) {
+    const data = JSON.parse(readFileSync(path, 'utf8'));
+    expect(data).toEqual({
+      measuredAt: expect.any(String),
+      model: 'test',
+      speechModel: expect.any(String),
+      voice: path.includes('--nova.json') ? 'nova' : 'alloy',
+      turns: [1, 2].map((turn) => ({ turn, firstAudioMs: expect.any(Number), bargeStopMs: expect.any(Number) })),
+    });
+  }
+});
+
+it.runIf(process.env.CARDEA_LIVE_LATENCY === '1')('records a real OpenAI model and voice pair', async () => {
+  const { CARDEA_LIVE_OPENAI_KEY_FILE: key, CARDEA_LIVE_OUT: out } = process.env;
+  if (!key || !out) throw new Error('Set CARDEA_LIVE_OPENAI_KEY_FILE and CARDEA_LIVE_OUT');
+  const model = process.env.CARDEA_LIVE_MODEL ?? MODEL_SUGGESTIONS.openai.default;
+  const voice = process.env.CARDEA_LIVE_VOICE ?? 'alloy';
+  const path = await report(out, model, voice, Secret.of(readFileSync(key, 'utf8').trim()), fetch);
+  process.stdout.write(`Latency report written to ${path}\n`);
 });
