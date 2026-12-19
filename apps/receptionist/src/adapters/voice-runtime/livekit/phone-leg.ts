@@ -89,7 +89,7 @@ export async function phoneLeg(socket: MediaSocket, join: JoinCaller, signal: Ab
       socket.close(1008);
     }
   });
-  publish = await join(
+  const capture = await join(
     (pcm) => {
       if (signal.aborted || !socket.isOpen()) return;
       const payload = Buffer.from(pcm.map(linearToMulaw)).toString('base64');
@@ -100,5 +100,9 @@ export async function phoneLeg(socket: MediaSocket, join: JoinCaller, signal: Ab
     signal,
     fail,
   );
-  void pump();
+  // Publication may finish before the worker joins. Do not flush into an empty room.
+  return () => {
+    publish = capture;
+    void pump();
+  };
 }

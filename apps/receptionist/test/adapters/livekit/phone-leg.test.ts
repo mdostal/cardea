@@ -56,13 +56,13 @@ it('keeps early caller frames in order at 16 kHz and plays only agent audio back
     );
   send(10);
   send(20);
+  c.publish();
   await settle();
   expect(c.frames).toEqual([]);
   const stranger = new FakeVoiceWorker();
   c.hub.accept('phone-other-call-1', stranger.link);
   expect(stranger.isOpen()).toBe(false);
   c.hub.accept('phone-desk-call-1', c.worker.link);
-  c.publish();
   await c.attaching;
   send(30);
   await settle(5);
