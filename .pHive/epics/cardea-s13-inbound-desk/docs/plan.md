@@ -120,3 +120,13 @@ Sending through SMTP; LinkedIn automation (the bridge only carries what another 
 ### S13.4 delivery boundary (PANT-2945)
 
 Use the one-turn paste adapter for signed posts and manual pastes. A dedicated terminal wizard sets or revokes a per-receptionist signing secret. Require a loopback peer, operator API authorization, a fresh signature covering the destination and all message fields, and an atomic replay check before drafting. A signed message still carries a claimed identity. Share normalized LinkedIn threads with paste, isolate other sources, respect quarantine and ownership, and prove Inbox visibility and manual-only delivery with fake providers. No public route or LinkedIn client.
+
+### S13.14 implementation checks (PANT-2949)
+
+Keep D58's single install space. Within it, bind each receptionist and layer
+separately. Verify with Mnemosyne #79's SDK that the owner plus slug forms
+the qualified name, calendar reads stay private, and persona cannot export
+conversation history. Permit only an optional, host-granted scam lookup for
+screening. Never route caller text to a foreign index automatically. Keep D9
+SQLite and the existing wizard defaults. Supply synthetic recall, isolation,
+freshness and source checks for #80. Reuse S13.2a's account connection flow.

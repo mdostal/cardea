@@ -74,6 +74,7 @@ import {
   isStackPiece,
   pieceHome,
   recommendedFor,
+  runtimeRunConflict,
   STACK_RECOMMENDED_KEY,
   STORAGE_PIECE,
   safetyRunConflict,
@@ -291,7 +292,9 @@ function adapterStep(
   // A model whose latest safety run with the chosen voice runtime went over budget is refused (PANT-2786).
   const namesModel =
     adapter.capability === LLM_CAPABILITY && names.some((name) => name === 'model' || name === 'model_other');
-  if (step.check === undefined && !copies && !namesModel) return { view };
+  // A voice runtime that is offered only after a pass of the safety run names its own model (PANT-2922, D82).
+  const namesRuntimeModel = adapter.capability === VOICE_RUNTIME_CAPABILITY && names.some((name) => name === 'model');
+  if (step.check === undefined && !copies && !namesModel && !namesRuntimeModel) return { view };
   return {
     view,
     check: (answers) => {
@@ -301,6 +304,10 @@ function adapterStep(
       if (namesModel) {
         const unsafe = safetyRunConflict(adapter.id, withCurrent(answers, current));
         if (unsafe !== undefined) return unsafe;
+      }
+      if (namesRuntimeModel) {
+        const unproven = runtimeRunConflict(adapter.id, withCurrent(answers, current));
+        if (unproven !== undefined) return unproven;
       }
       return copies ? copyConflict(adapter.id, own, answers, names) : undefined;
     },
@@ -369,12 +376,25 @@ function choiceStep(
   field.options = choiceOptions(field, marked);
   const why = stackPiece(ask.capability)?.recommended === recommended ? stackPiece(ask.capability)?.why : undefined;
   const none = optionLabel(field.name, NO_ADAPTER);
+  // A runtime whose safety run has not passed is listed as unsafe, with why, and refused when chosen (PANT-2922).
+  const unsafe =
+    ask.capability === VOICE_RUNTIME_CAPABILITY
+      ? ids.flatMap((id) => {
+          // The full reason names the runtime and the command to run; the lead stays in plain words.
+          return runtimeRunConflict(id, withCurrent(context.answers, context.current)) === undefined
+            ? []
+            : [
+                `${optionLabel(field.name, id)} is marked unsafe and cannot be chosen until it has passed the conversation safety run.`,
+              ];
+        })
+      : [];
   const lead = [
     ...(words.purpose === '' ? [] : [words.purpose]),
     ...(marked !== null
       ? [`Not sure? ${optionLabel(field.name, marked)} is recommended${why === undefined ? '.' : `: ${why}`}`]
       : []),
     ...(ask.required || !words.known ? [] : [`Optional: leave it on ${none} if you do not need it.`]),
+    ...unsafe,
     ...(extraHelp ? [extraHelp] : []),
   ];
   return {

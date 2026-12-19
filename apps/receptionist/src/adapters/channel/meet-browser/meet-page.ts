@@ -2,6 +2,7 @@ import type { Page } from 'playwright-core';
 import { CHARACTER_DEFAULT_BACKGROUND, type CharacterState } from '../../../character/format.js';
 import type { JoinRefusal, MeetingUtterance } from '../../../contracts/meeting.js';
 import type { MeetCameraConfig } from './camera.js';
+import { readRooms } from './rooms.js';
 
 // These globals exist only inside the serialized page callbacks. Keep the server's Node types intact.
 interface AudioSource {
@@ -405,6 +406,14 @@ export function meetPage(page: Page) {
   const captions = button(/^turn on captions/i);
 
   let admitted = false;
+  /** Captions are per call: on after joining, and again in every room. */
+  const ensureCaptions = async () => {
+    await captions
+      .or(button(/^turn off captions/i))
+      .first()
+      .waitFor({ timeout: 10000 });
+    if (await captions.isVisible()) await captions.click({ timeout: 3000 });
+  };
   return {
     async enter(
       url: string,
@@ -435,12 +444,11 @@ export function meetPage(page: Page) {
       if (await signIn.isVisible()) return 'sign_in_required';
       admitted = true;
       if (await muted.isVisible()) await muted.click({ timeout: 3000 });
-      await captions
-        .or(button(/^turn off captions/i))
-        .first()
-        .waitFor({ timeout: 10000 });
-      if (await captions.isVisible()) await captions.click({ timeout: 3000 });
+      await ensureCaptions();
     },
+    ensureCaptions,
+    /** What the tab shows about breakout rooms; with `act`, presses that prompt's button. */
+    rooms: (act?: 'join' | 'return') => page.evaluate(readRooms, act ?? ''),
     async read() {
       if (!(await hangup.isVisible())) return undefined;
       return page.evaluate(snapshot);
