@@ -59,6 +59,7 @@ import {
 import { EXISTING_NUMBERS_STEP, NUMBER_CHOICE_FIELD, PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
 import {
   LOCAL_VOICE_ADAPTER,
+  legacyTwilio,
   PHONE_PATH_ADAPTERS,
   REACH_STEP,
   reachesByBrowserVoice,
@@ -506,12 +507,8 @@ function resolve(
   const notes: string[] = [];
   const byPhone = !skipped('phone') && reachesByPhone(answers);
   // D71. Existing answer files predate reach.carrier and name only Twilio's fields.
-  const legacyTwilio =
-    answers['adapters.channel'] === 'channel.phone-twilio' ||
-    answers['adapters.numbers'] === 'numbers.twilio' ||
-    Object.keys(answers).some((key) => key.startsWith('numbers.twilio.') || key.startsWith('channel.phone-twilio.'));
   const hasPlivo = registry.get('numbers.plivo') !== undefined && registry.get('channel.phone-plivo') !== undefined;
-  const carrierDefault = hasPlivo && !legacyTwilio ? 'plivo' : 'twilio';
+  const carrierDefault = hasPlivo && !legacyTwilio(answers) ? 'plivo' : 'twilio';
   const phonePath: Readonly<Record<string, string>> =
     (answers['reach.carrier'] ?? carrierDefault) === 'plivo'
       ? { ...PHONE_PATH_ADAPTERS, channel: 'channel.phone-plivo', numbers: 'numbers.plivo' }

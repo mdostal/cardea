@@ -34,7 +34,7 @@ import {
   shownAdapter as shown,
   VOICE_RUNTIME_CAPABILITY,
 } from './core.js';
-import { LOCAL_VOICE_ADAPTER, reachesByBrowserVoice, reachesByPhone } from './reach.js';
+import { LOCAL_VOICE_ADAPTER, onPlivo, reachesByBrowserVoice, reachesByPhone } from './reach.js';
 import { STORAGE_ADAPTER_KEY } from './storage.js';
 
 export const STACK_STEP_ID = 'choice.stack';
@@ -73,9 +73,9 @@ export function pieceHome(capability: string, answers: Answers): PieceHome {
   return section === undefined ? 'stack' : 'deferred';
 }
 
-/** The recommended adapter of a piece for these answers (the phone decides the voice runtime). */
+/** The recommended adapter of a piece for these answers (the phone decides the voice runtime and, on Plivo, the listener). */
 export function recommendedFor(capability: string, answers: Answers): string | null {
-  return recommendedAdapter(capability, answersPhone(answers));
+  return recommendedAdapter(capability, answersPhone(answers), onPlivo(answers));
 }
 
 /** The header of the fifth choice. Enter, or "skip" in the browser, takes the recommended set. */

@@ -20,6 +20,8 @@ export interface StackPiece {
   readonly recommended: string | null;
   /** Recommended only for a receptionist that answers a phone number; without one the piece is left empty. */
   readonly phoneOnly?: boolean;
+  /** The adapter recommended instead when the receptionist answers a Plivo line (PANT-2932). */
+  readonly onPlivo?: string;
   /** Why this is the recommendation, in one line. */
   readonly why: string;
 }
@@ -49,7 +51,8 @@ export const STACK_GROUPS: readonly StackGroup[] = Object.freeze([
         capability: 'stt',
         label: 'Speech to text',
         recommended: null,
-        why: 'The voice runtime turns the caller’s speech into text itself.',
+        onPlivo: 'stt.deepgram',
+        why: 'The voice runtime turns the caller’s speech into text itself; on a Plivo line Deepgram hears the callers.',
       },
       {
         capability: 'tts',
@@ -129,12 +132,13 @@ export function stackGroupOf(capability: string): StackGroup | undefined {
 }
 
 /**
- * The adapter recommended for `capability`, given whether the receptionist answers a phone number.
- * Null means "none": the piece is best left without an adapter.
+ * The adapter recommended for `capability`, given whether the receptionist answers a phone number and
+ * whether that is a Plivo line. Null means "none": the piece is best left without an adapter.
  */
-export function recommendedAdapter(capability: string, answersPhone: boolean): string | null {
+export function recommendedAdapter(capability: string, answersPhone: boolean, plivo = false): string | null {
   const piece = stackPiece(capability);
   if (piece === undefined) return null;
+  if (answersPhone && plivo && piece.onPlivo !== undefined) return piece.onPlivo;
   return piece.phoneOnly === true && !answersPhone ? null : piece.recommended;
 }
 

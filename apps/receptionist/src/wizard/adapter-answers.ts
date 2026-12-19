@@ -37,8 +37,11 @@ export type TranslatedSettings =
   | {
       ok: true;
       settings: Record<string, unknown>;
-      /** Protected values this adapter takes from another adapter's answers: its own name, and the answers key of the value. */
-      copies?: readonly { name: string; from: string }[];
+      /**
+       * Protected values this adapter takes from another adapter's answers: its own name, and the answers
+       * key of the value. An optional one is left out when that value was not given.
+       */
+      copies?: readonly { name: string; from: string; optional?: boolean }[];
     }
   | { ok: false; reason: string };
 
@@ -167,7 +170,15 @@ export const ADAPTER_ANSWERS: Readonly<Record<string, AdapterAnswers>> = Object.
     const parsed = routing(own);
     if (!parsed.success || own[SAME_ACCOUNT_FIELD] !== true)
       return { ok: false, reason: 'Check Plivo routing and confirm use of the number account token.' };
-    return { ok: true, settings: parsed.data, copies: [{ name: 'AUTH_TOKEN', from: 'numbers.plivo.AUTH_TOKEN' }] };
+    return {
+      ok: true,
+      settings: parsed.data,
+      copies: [
+        { name: 'AUTH_TOKEN', from: 'numbers.plivo.AUTH_TOKEN' },
+        // The Deepgram key asked by stt.deepgram also gives the line its default voice (PANT-2932).
+        { name: 'DEEPGRAM_API_KEY', from: 'stt.deepgram.DEEPGRAM_API_KEY', optional: true },
+      ],
+    };
   },
   'channel.phone-twilio': phoneTwilio,
   [NUMBERS_TWILIO_ID]: numbersTwilio,
