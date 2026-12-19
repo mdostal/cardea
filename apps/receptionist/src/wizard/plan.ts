@@ -672,7 +672,10 @@ function resolve(
             coreStep({
               id: 'carrier',
               title: 'Phone carrier',
-              help: 'The phone company that holds the receptionist’s number. Not sure? Twilio needs one account only.',
+              help: [
+                'The phone company that holds the receptionist’s number. It charges your own account for the',
+                'number each month and for each minute of calls. Not sure? Twilio needs one account only.',
+              ].join('\n'),
               fields: [
                 {
                   name: 'reach.carrier',

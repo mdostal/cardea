@@ -186,4 +186,9 @@ describe('persona simulation fixes: screens and copy (PANT-2746)', () => {
   it('f46: the public address screen says what to move to when calls must never be missed', () => {
     expect(flat(PUBLIC_ADDRESS_STEP.help)).toContain('move later to your own web address');
   });
+
+  it('f14, f19: the carrier screen says what costs money before the number screens', () => {
+    const answers = { 'phone.skip': false, 'reach.phone': true };
+    expect(flat(stepOf(answers, 'carrier')?.help)).toContain('for each minute of calls');
+  });
 });
