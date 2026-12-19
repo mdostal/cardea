@@ -19,6 +19,7 @@ import {
   registrableDomain,
   rolesDiffer,
   soundsLikeAgency,
+  soundsLikeNetworking,
   soundsLikeSeller,
   subjectAndBodyRoles,
   timeZoneConflict,
@@ -103,6 +104,8 @@ export function createTriage(deps: TriageDeps): Triage {
       // Context and deflect signals.
       if (soundsLikeSeller(input)) add(byRules('seller', 'Reads like a sales pitch.'));
       if (soundsLikeAgency(input)) add(byRules('agency', 'Recruits for a client.'));
+      // Rules only: the model may add caution, never the softer networking path (PANT-2996).
+      if (soundsLikeNetworking(input)) add(byRules('networking', 'Asks to network or swap referrals, not to sell.'));
       const roles = subjectAndBodyRoles(input);
       if (rolesDiffer(roles.subject, roles.body)) {
         add(byRules('role_mismatch', 'The subject and the body name roles of different seniority.'));
@@ -147,13 +150,15 @@ export function createTriage(deps: TriageDeps): Triage {
       if (released) notes.push(RELEASED_NOTE);
       const route = decideRoute({ signals, verified, held, released });
       const quarantined = route === 'quarantine_scam';
+      const networking = route === 'rolodex_or_deflect' && signals.some((s) => s.signal === 'networking');
       return {
         route,
         held: held && !quarantined,
         signals,
         notes,
         verified,
-        seller: route === 'rolodex_or_deflect' && signals.some((s) => s.signal === 'seller'),
+        seller: route === 'rolodex_or_deflect' && !networking && signals.some((s) => s.signal === 'seller'),
+        networking,
         classifier,
         mayDraft: !quarantined && !(held && !quarantined),
       };
