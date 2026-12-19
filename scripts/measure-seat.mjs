@@ -4,11 +4,12 @@
 //
 //   node scripts/measure-seat.mjs pid <pid> [--seconds 60]
 //       Samples a running process tree: `cardea start` while idle, or while a phone call is up.
-//   node scripts/measure-seat.mjs meet [--seconds 60] [--chrome <path>]
+//   node scripts/measure-seat.mjs meet [--seconds 60] [--chrome <path>] [--headless]
 //       Starts a headful Chrome with the Meet camera code of this build (the character drawn on a
 //       1280x720 canvas at 15 frames a second), sends that camera and the voice over a WebRTC
 //       loopback so the stream is encoded and decoded once, and samples Chrome's process tree.
 //       It reaches no network: the Meet address is answered by a local stand-in page.
+//       --headless is a proxy for a machine with no display; a real seat is headful (under Xvfb on a server).
 //
 // Memory is the sum over the tree: PSS on Linux (shared pages counted once), RSS elsewhere (shared
 // pages counted in every process, so it reads high). CPU is the CPU time used in the window over
@@ -23,7 +24,7 @@ const MB = 1024 * 1024;
 
 function usage(message) {
   if (message) console.error(message);
-  console.error('Usage: node scripts/measure-seat.mjs pid <pid> [--seconds N] | meet [--seconds N] [--chrome <path>]');
+  console.error('Usage: node scripts/measure-seat.mjs pid <pid> [--seconds N] | meet [--seconds N] [--chrome <path>] [--headless]');
   process.exit(2);
 }
 
@@ -140,14 +141,16 @@ const STAND_IN = `<!doctype html><title>seat</title><video id="v" autoplay muted
 })();
 </script>`;
 
-async function meet(seconds, chrome) {
+async function meet(seconds, chrome, headless) {
   const { chromium } = await import('playwright-core');
   const { installVoice } = await import('../apps/receptionist/dist/adapters/channel/meet-browser/meet-page.js');
   const { launchOptions } = await import('../apps/receptionist/dist/adapters/channel/meet-browser/chrome.js');
   const { defaultCharacterDir } = await import('../apps/receptionist/dist/character/default.js');
   const idle = readFileSync(join(defaultCharacterDir(), 'idle.png')).toString('base64');
   const dir = await mkdtemp(join(tmpdir(), 'cardea-seat-'));
-  const context = await chromium.launchPersistentContext(join(dir, 'chrome'), launchOptions(dir, chrome));
+  const options = launchOptions(dir, chrome);
+  if (headless) options.args.push('--headless=new');
+  const context = await chromium.launchPersistentContext(join(dir, 'chrome'), options);
   try {
     const page = context.pages()[0] ?? (await context.newPage());
     await page.route('https://meet.google.com/**', (route) =>
@@ -181,7 +184,9 @@ if (mode === 'pid') {
   if (!Number.isInteger(pid) || pid < 1) usage('pid needs a process id');
   console.log(JSON.stringify({ mode, machine, ...(await sample(pid, seconds)) }));
 } else if (mode === 'meet') {
-  console.log(JSON.stringify({ mode, machine, ...(await meet(seconds, option(args, '--chrome', defaultChrome()))) }));
+  const headless = args.includes('--headless');
+  const measured = await meet(seconds, option(args, '--chrome', defaultChrome()), headless);
+  console.log(JSON.stringify({ mode, headless, machine, ...measured }));
 } else {
   usage();
 }
