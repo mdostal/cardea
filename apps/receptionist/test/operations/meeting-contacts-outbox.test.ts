@@ -4,17 +4,22 @@
 //     nothing reaches the contact book;
 //   - everything taken from chat or speech sits in `untrusted`;
 //   - a second extraction holds nobody twice; rejecting drops a person, editing revises them;
-//   - with no contact book chosen nothing is held.
+//   - with no contact book chosen nothing is held;
+//   - a person's proposal goes when their review row goes: with the transcript turns it came from, with
+//     the meeting in the retention sweep, and with the meeting in an organiser erase, sent or not.
 // Placeholder names and example domains only.
 import { describe, expect, it } from 'vitest';
+import { forgetGoneMeetingPeople } from '../../src/contacts-outbox/meeting-forget.js';
 import type { ContactProposal } from '../../src/contracts/contacts-sink.js';
+import { openDataHandling } from '../../src/core/data-handling.js';
 import { meetingContacts } from '../../src/core/meeting-contacts.js';
 import { createMeetingChatStore } from '../../src/meetings/chat/store.js';
 import { chatDedupeKey } from '../../src/meetings/chat/types.js';
 import { createMeetingStore } from '../../src/meetings/store.js';
+import { ensureContactSalt } from '../../src/store/contact-salt.js';
 import { openReceptionistFile } from '../../src/store/receptionist-store.js';
 import { CHAT, TURNS } from '../contacts-outbox/meeting-fixture.js';
-import { hold, occurrence } from '../meetings/store-rig.js';
+import { hold, occurrence, TRUSTED } from '../meetings/store-rig.js';
 import { CLI } from '../settings/helpers.js';
 import { slug } from '../store/fixtures.js';
 import { sinkHome } from '../support/contacts-sink-home.js';
@@ -68,6 +73,27 @@ const outbox = (h: Home) =>
     ) ?? Promise.resolve([]));
     return rows.map((row) => ({ ...row, proposal: JSON.parse(row.proposal_json) as ContactProposal }));
   });
+
+/** Marks the first held proposal sent, as a send to the contact book would. */
+const sendOne = (h: Home) =>
+  withFile(h, ({ store }) =>
+    store.installMemory?.run(
+      "update contacts_outbox set state = 'sent', sent_at = updated_at where rowid = (select min(rowid) from contacts_outbox)",
+    ),
+  );
+
+/** Data handling over the home, a long time after the fixture meeting. */
+const dataHandling = (h: Home) =>
+  openDataHandling(
+    {
+      open: h.mechanism.open,
+      registry: h.mechanism.registry,
+      erasers: () => undefined,
+      now: () => new Date('2031-01-01T00:00:00.000Z'),
+    },
+    h.home,
+    STUDIO,
+  );
 
 const review = (h: Home, id: string) => meetingContacts(h.mechanism).list(h.home, STUDIO, id, 0);
 
@@ -158,6 +184,55 @@ describe('a meeting review and the contacts outbox (PANT-2884)', () => {
     const h = await sinkHome();
     const id = await fixtureMeeting(h);
     expect((await meetingContacts(h.mechanism).extract(h.home, STUDIO, id, CLI)).added).toBe(3);
+    expect(await outbox(h)).toEqual([]);
+  });
+
+  it('a proposal goes with the transcript turns its person came from', async () => {
+    const h = await sinkHome();
+    await h.choose();
+    const id = await fixtureMeeting(h);
+    await meetingContacts(h.mechanism).extract(h.home, STUDIO, id, CLI);
+    await sendOne(h);
+    await withFile(h, async ({ store }) => {
+      // Celeste was only heard on the call: her review row goes with the turn (forget_meeting_contact).
+      await store.run("delete from call_turns where call_id = 'call-1' and idx = 1");
+      expect(await forgetGoneMeetingPeople(store, store.receptionistId, await ensureContactSalt(store))).toBe(1);
+    });
+    const left = await outbox(h);
+    expect(left.map((row) => row.proposal.untrusted.name).sort()).toEqual(['Avery Example', 'Bram Sample']);
+    expect(JSON.stringify(left)).not.toContain('celeste@example.org');
+  });
+
+  it('the retention sweep removes the proposals of a past meeting, sent ones too', async () => {
+    const h = await sinkHome();
+    await h.choose();
+    const id = await fixtureMeeting(h);
+    await meetingContacts(h.mechanism).extract(h.home, STUDIO, id, CLI);
+    await sendOne(h);
+    expect((await outbox(h)).map((row) => row.state).sort()).toEqual(['sent', 'waiting', 'waiting']);
+    const access = await dataHandling(h);
+    try {
+      expect((await access.retention({ dryRun: true }, CLI)).meetings.deleted).toBe(1);
+      expect(await outbox(h)).toHaveLength(3);
+      await access.retention({ dryRun: false }, CLI);
+    } finally {
+      await access.close();
+    }
+    expect(await outbox(h)).toEqual([]);
+    expect(await review(h, id)).toEqual([]);
+  });
+
+  it('erasing the organiser removes the proposals of the meetings they organised', async () => {
+    const h = await sinkHome();
+    await h.choose();
+    const id = await fixtureMeeting(h);
+    await meetingContacts(h.mechanism).extract(h.home, STUDIO, id, CLI);
+    const access = await dataHandling(h);
+    try {
+      expect((await access.forget({ email: TRUSTED }, CLI)).erased.meetings).toBe(1);
+    } finally {
+      await access.close();
+    }
     expect(await outbox(h)).toEqual([]);
   });
 });
