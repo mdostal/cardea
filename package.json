@@ -36,7 +36,8 @@
     "hooks:install": "git config core.hooksPath scripts/hooks",
     "cardea": "node apps/receptionist/dist/cli/main.js",
     "ui:e2e": "npm run ui:e2e -w @cardea/operator-ui",
-    "test-caller": "tsx apps/receptionist/test/support/test-caller.ts"
+    "test-caller": "tsx apps/receptionist/test/support/test-caller.ts",
+    "model-study": "tsx apps/receptionist/scripts/research/model-study/cli.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

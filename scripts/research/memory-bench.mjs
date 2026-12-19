@@ -222,7 +222,17 @@ export async function runSet({ modules, engine, z, data, answers, scratch, adapt
     async generate(request) {
       const { phase = 'cards', given, wrote } = calling.getStore() ?? {};
       given?.push(...request.input.context.filter((part) => part.origin === 'memory').map(text));
-      const answer = await llm.generate(request);
+      // A provider error that says it can be retried is retried twice; the third failure is the caller's.
+      let answer;
+      for (let attempt = 0; ; attempt++) {
+        try {
+          answer = await llm.generate(request);
+          break;
+        } catch (error) {
+          if (!error?.retryable || attempt >= 2) throw error;
+          process.stderr.write(`RETRY ${phase} ${error.kind}\n`);
+        }
+      }
       if (typeof answer.value?.say === 'string') wrote?.push(answer.value.say);
       used[phase].calls += 1;
       used[phase].input += answer.usage?.inputTokens ?? 0;
@@ -339,7 +349,7 @@ export async function runSet({ modules, engine, z, data, answers, scratch, adapt
       list.map((one) => ({ caller, phone, ...one })),
     );
     const schema = z.strictObject({ right: z.boolean() });
-    const rows = await each(questions, async ({ phone, ...row }) => {
+    const askOne = async ({ phone, ...row }) => {
       const given = [];
       const wrote = [];
       const heard = [];
@@ -394,6 +404,25 @@ export async function runSet({ modules, engine, z, data, answers, scratch, adapt
         ...(value.right ? {} : { memory: given.join('\n\n'), model_wrote: wrote.join(' ') }),
         ms: Math.round(ms ?? performance.now() - began),
       };
+    };
+    // A question whose model call still fails after the retries counts as wrong, at 30 s, and is marked `failed`,
+    // so that one bad provider call does not stop a run of 100 questions.
+    const rows = await each(questions, async (q) => {
+      try {
+        return await askOne(q);
+      } catch (error) {
+        process.stderr.write(`FAILED ${q.kind} ${error?.kind ?? error?.message}\n`);
+        const { phone: _phone, ...row } = q;
+        return {
+          ...row,
+          said: '',
+          right: false,
+          given: false,
+          given_chars: 0,
+          failed: String(error?.kind ?? 'error'),
+          ms: 30000,
+        };
+      }
     });
     const calls = await store.get('select count(*) as n from calls');
     if (Number(calls.n) !== ended.length) throw new Error('a question was stored as a call: the results mean nothing');
