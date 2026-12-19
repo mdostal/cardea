@@ -26,7 +26,7 @@ export const hearsPhone = (stt: SttAdapter): boolean =>
 
 /** The listener of a call whose stt adapter is set but cannot be made or cannot hear a phone line. */
 export const unheard: SttAdapter = Object.freeze({
-  id: 'stt.unavailable',
+  id: 'stt.unheard',
   encodings: Object.freeze(['mulaw' as const]),
   maxBufferedBytes: 1,
   listen(): never {
