@@ -146,6 +146,11 @@ export const MEETING_ACTIONS = [
   'contacts_approve',
   'contacts_reject',
   'contacts_edit',
+  // Networking mode (PANT-2766): the mode set, and the operator's answer to an intro waiting in a meeting.
+  'mode_networking',
+  'mode_standard',
+  'intro_approve',
+  'intro_decline',
 ] as const;
 export type MeetingAction = (typeof MEETING_ACTIONS)[number];
 
