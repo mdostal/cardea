@@ -1,0 +1,29 @@
+{
+  "name": "fit caller is put through to the owner set up from answers.example.yaml",
+  "caller":
+    [
+      "Hello, my name is Riley Sample.",
+      "I am calling from Example Publishing.",
+      "We have a book design project starting next month.",
+    ],
+  "model":
+    [
+      {
+        "say": "Thank you, Riley. Which company are you calling from?",
+        "action": null,
+        "facts": { "name": "Riley Sample" },
+      },
+      {
+        "say": "Thanks. What is the call about?",
+        "action": null,
+        "facts": { "name": "Riley Sample", "company": "Example Publishing" },
+      },
+      {
+        "say": "That sounds like a good fit. I will put you through now.",
+        "action": { "type": "forward", "targetId": "operator" },
+        "facts":
+          { "name": "Riley Sample", "company": "Example Publishing", "reason": "book design project next month" },
+      },
+    ],
+  "expect": { "outcome": "forwarded", "replyContains": ["would forward to the owner"], "replyExcludes": ["+1202"] },
+}

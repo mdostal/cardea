@@ -14,7 +14,7 @@ cardea() { npm run -s cardea -- "$@"; }
 cardea --version
 cardea setup --answers answers.example.yaml
 cardea doctor
-cardea talk example-studio --script apps/receptionist/test/fixtures/conversations/fit-forward.convo.yaml
+cardea talk example-studio --script apps/receptionist/test/fixtures/conversations/example-studio-forward.convo.yaml
 ```
 
 To set up your own receptionist, run `cardea setup` (or `cardea init`) without `--answers`. It asks one question at a time and, where it needs a key or a phone number, says where to get it. [`docs/first-receptionist.md`](docs/first-receptionist.md) walks through it.
