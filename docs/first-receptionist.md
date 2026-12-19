@@ -153,18 +153,20 @@ Until the last command the channel is for you only: it sends you a notice when a
 
 ## The acceptance run
 
-The automated tests run this whole path against fakes (`npm test -- wizard-e2e`). The run below is the same path against real providers. It needs a person, a model key and a carrier account, so it is not part of any automated check.
+The automated tests run this whole path against fakes (`npm test -- wizard-e2e`). The run below is the same path against real providers.
+
+`scripts/live-acceptance` runs it as a script ([live acceptance](testing/live-acceptance.md)). With no option it runs the whole sequence against fakes, and `scripts/verify` runs it that way on every check. `scripts/live-acceptance --spend` runs it against the real providers, using only what your setup wizard holds: the Plivo account, the Deepgram key, the model and its phone number. When the wizard does not hold one of them, the run spends nothing and names each missing item with the command that gives it. The live run buys numbers for the run and releases them afterwards. It places the calls from one number and answers as your phone on another. It waits for you to approve the move to your own server at a terminal, and writes the results into the ledger.
 
 **Status: not done.** It has not been run against real providers. Record the time taken and every stumble when you run it.
 
-This run is `first-receptionist-acceptance` in `docs/live-checks.yaml`, the ledger of every live check the first release depends on. When you run it, set its status to `passed` or `failed` with the date and where the evidence is. Until it has passed, release notes that promise phone calls carry "not proven live" (`npm run docs-check` refuses them otherwise).
+This run is `first-receptionist-acceptance` in `docs/live-checks.yaml`, the ledger of every live check the first release depends on. The script also records `s11-16-one-phone`, `s11-09-own-server` and `plivo-callbacks`. A step it does not cover is still run by hand. Until the check has passed, release notes that promise phone calls carry "not proven live" (`npm run docs-check` refuses them otherwise).
 
-1. On a clean home (`export CARDEA_HOME="$(mktemp -d)"`), run `cardea init` at a terminal and go through the wizard to the end: a model with its key, fit criteria, your own number as the forward target, recording on, a phone number (search and buy), the quick tunnel. Note each question that was unclear and the total time.
-2. `cardea doctor` reports no failure. `cardea settings show <slug>` shows the model, the number and no key.
+1. A clean home goes through the wizard with a model and its key, fit criteria, a forward target, a phone number (search and buy) and a public address. *Scripted* (`cardea init` with setup answers). Go through `cardea init` at a terminal once as well, and note each question that was unclear and the total time.
+2. `cardea doctor` reports no failure. `cardea settings show <slug>` shows the model, the number and no key. *Scripted.*
 3. `cardea talk <slug>`: as a caller who fits, the conversation ends with `would forward to <label>`. Run it again as a caller who does not fit: it ends with `message taken (no fit)`.
 4. `cardea talk <slug> --voice` with a screening file (README, "Talk to it by voice"): hold both conversations by voice in the browser.
-5. `cardea start`, then call the number from another phone as a caller who fits: your phone rings, you press 1, and you are connected. Call again as a caller who does not fit: a message is taken. Call a third time as a fit caller and do not answer your phone: the caller is asked for a message.
-6. `cardea messages list <slug>` shows the messages with their summaries.
+5. `cardea start`, then call the number as a caller who fits: the operator's phone rings with the caller's number and the whisper, 1 is pressed, and the call is connected. Call again as a caller who does not fit: a message is taken. Call a third time as a fit caller and do not answer: the caller is asked for a message. *Scripted.* On Plivo the third call currently ends without a message (PANT-3090).
+6. `cardea messages list <slug>` shows the messages with their summaries. *Scripted.*
 7. On a call with audio recording on, say "please stop recording" and confirm in `cardea calls list <slug>` that the call's recording state is `stopped`.
 8. Stop `cardea start`, start it again, and confirm with one more call that the number follows the new public address.
 9. `scripts/verify` ends with `VERIFY OK`.
