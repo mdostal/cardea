@@ -5,7 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Command } from 'commander';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { createProgram } from '../../src/cli/program.js';
+import { cliWiring } from '../../src/cli/services.js';
 import { createApiPlugin } from '../../src/control/api/plugin.js';
 import { EXCLUSIONS, type SurfaceExclusion } from '../../src/control/exclusions.js';
 import { createMcpServer } from '../../src/control/mcp/server.js';
@@ -14,7 +16,10 @@ import { createOperatorServer } from '../../src/http/operator.js';
 import { operationOf, operationsOf } from '../../src/operations/commander.js';
 import { COMMAND_EXCLUSIONS } from '../../src/operations/exclusions.js';
 import { operations } from '../../src/operations/index.js';
+import { ServiceOnlyError } from '../../src/operations/registry.js';
+import type { Operation } from '../../src/operations/types.js';
 import { captureLogger } from '../http/support.js';
+import { neverRunsHere, scratchHome, stubbedServices } from './every-surface-runs.js';
 
 const TOKEN = 'parity-test-token-placeholder';
 
@@ -176,4 +181,41 @@ describe('R0.18 control surface parity (B6b.15, B6b.29)', () => {
       }
     }
   });
+
+  // PANT-2787: registered is not enough. Each operation is invoked with the services of the process that
+  // serves it; the CLI and the stdio MCP are one process, which holds no live calls of its own.
+  it('every operation on the CLI and stdio MCP runs there, and none always says this process runs none', async () => {
+    const home = scratchHome();
+    const real = cliWiring({ CARDEA_HOME: home, CARDEA_TEST: '1' }).services;
+    const services = stubbedServices(real);
+    const on = (surface: 'cli' | 'mcp') =>
+      operations.operations.filter((op) => op.surfaces[surface] && !isExcludedFrom(EXCLUSIONS, op.name, surface));
+    expect(on('cli').length).toBeGreaterThan(50);
+    expect(await neverRunsHere(on('cli'), services, home, 'cli')).toEqual([]);
+    expect(await neverRunsHere(on('mcp'), services, home, 'mcp')).toEqual([]);
+
+    // Without a way to ask the running service, the live-call and recording controls fail this check.
+    const { inService: _ask, ...alone } = real;
+    const without = (await neverRunsHere(on('cli'), stubbedServices(alone), home, 'cli')).map((f) => f.operation);
+    expect(without).toEqual(
+      expect.arrayContaining(['calls.live.end', 'calls.live.say', 'calls.recording.start', 'calls.recording.stop']),
+    );
+
+    // An operation registered on a surface that always throws there fails it too.
+    const rogue: Operation<z.ZodTypeAny, z.ZodTypeAny> = {
+      name: 'rogue.always-throws',
+      description: 'Always throws.',
+      input: z.object({ slug: z.string() }),
+      output: z.object({}),
+      surfaces: { cli: true, api: true, mcp: true },
+      scopes: ['read'],
+      mutates: false,
+      async handler() {
+        throw new ServiceOnlyError('Only another process can do this; this process runs none.');
+      },
+    };
+    expect(await neverRunsHere([rogue], services, home, 'cli')).toEqual([
+      { operation: 'rogue.always-throws', message: 'Only another process can do this; this process runs none.' },
+    ]);
+  }, 120_000);
 });
