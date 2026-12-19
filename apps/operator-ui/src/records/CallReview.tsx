@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { OperationError } from '../api/client';
 import {
+  type CallReviewOutcome,
   type CallReviewRating,
   type CallReviewRow,
   type CallReviewTag,
@@ -12,6 +14,19 @@ import { StatusLine } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
 
 const TAGS: readonly CallReviewTag[] = ['pitch', 'booking', 'memory', 'tone'];
+const OUTCOMES: readonly { value: CallReviewOutcome; label: string }[] = [
+  { value: 'forwarded', label: 'Forwarded' },
+  { value: 'message_taken', label: 'Message taken' },
+  { value: 'ended', label: 'Ended' },
+];
+
+/** One reply text per line; blank lines are dropped. */
+function lines(text: string): string[] {
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+}
 
 export function CallReviewPanel({ slug, id, withheld }: { slug: string; id: string; withheld: boolean }) {
   const { client } = useServices();
@@ -24,6 +39,10 @@ export function CallReviewPanel({ slug, id, withheld }: { slug: string; id: stri
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<UntrustedValue | null>(null);
   const [exporting, setExporting] = useState(false);
+  // What the call should have done: a needs_work test case asserts this, so it fails until fixed (PANT-2790).
+  const [expectOutcome, setExpectOutcome] = useState<CallReviewOutcome | ''>('');
+  const [mustSay, setMustSay] = useState('');
+  const [mustNotSay, setMustNotSay] = useState('');
 
   useEffect(() => {
     let live = true;
@@ -74,15 +93,24 @@ export function CallReviewPanel({ slug, id, withheld }: { slug: string; id: stri
     setExporting(true);
     setError(null);
     try {
-      const response = await client.call('calls.review.export', { slug, id });
+      const replyContains = lines(mustSay);
+      const replyExcludes = lines(mustNotSay);
+      const response = await client.call('calls.review.export', {
+        slug,
+        id,
+        ...(expectOutcome !== '' ? { expect_outcome: expectOutcome } : {}),
+        ...(replyContains.length > 0 ? { reply_contains: replyContains } : {}),
+        ...(replyExcludes.length > 0 ? { reply_excludes: replyExcludes } : {}),
+      });
       if (response.kind === 'done') {
         const text = untrustedAt(response.untrusted, 'fixture');
         if (text) setPreview(text);
       } else {
         setError('Fixture export is unavailable.');
       }
-    } catch {
-      setError('Fixture export failed.');
+    } catch (err) {
+      // The service's own message says what the test case still needs (an expected outcome or reply text).
+      setError(err instanceof OperationError && err.message ? err.message : 'Fixture export failed.');
     } finally {
       setExporting(false);
     }
@@ -135,6 +163,51 @@ export function CallReviewPanel({ slug, id, withheld }: { slug: string; id: stri
           style={{ width: '100%', display: 'block' }}
         />
       </div>
+      {review && !withheld ? (
+        <fieldset aria-label="Test case expectation" style={{ border: 0, padding: 0, marginBottom: '0.5rem' }}>
+          <p className="small muted">
+            {review.rating === 'needs_work'
+              ? 'What should the call have done? The test case checks this and fails until the receptionist does it.'
+              : 'The test case checks the call keeps doing this; leave blank to keep its outcome.'}
+          </p>
+          <label htmlFor={`review-outcome-${id}`} className="small muted">
+            Expected outcome
+          </label>
+          <select
+            id={`review-outcome-${id}`}
+            value={expectOutcome}
+            onChange={(e) => setExpectOutcome(e.target.value as CallReviewOutcome | '')}
+            style={{ display: 'block', marginBottom: '0.5rem' }}
+          >
+            <option value="">{review.rating === 'needs_work' ? 'Choose…' : 'As on the call'}</option>
+            {OUTCOMES.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+          <label htmlFor={`review-must-say-${id}`} className="small muted">
+            Must say (one per line)
+          </label>
+          <textarea
+            id={`review-must-say-${id}`}
+            rows={2}
+            value={mustSay}
+            onChange={(e) => setMustSay(e.target.value)}
+            style={{ width: '100%', display: 'block' }}
+          />
+          <label htmlFor={`review-must-not-say-${id}`} className="small muted">
+            Must not say (one per line)
+          </label>
+          <textarea
+            id={`review-must-not-say-${id}`}
+            rows={2}
+            value={mustNotSay}
+            onChange={(e) => setMustNotSay(e.target.value)}
+            style={{ width: '100%', display: 'block' }}
+          />
+        </fieldset>
+      ) : null}
       <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
         <Button type="button" variant="primary" disabled={saving} onClick={() => void saveReview()}>
           {saving ? 'Saving…' : review ? 'Update review' : 'Save review'}

@@ -545,6 +545,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   meetingContacts?: MeetingContactServices;
   /** Booking requests and Cardea-made bookings; absent in a process built without them. */
   booking?: BookingServices;
+  /** The install storage adapter's backups and the restic connection (PANT-2887). */
+  storage?: StorageServices;
   /** Held replies waiting for operator approval; absent in a process built without them. */
   linkedin?: ReturnType<typeof import('../core/linkedin.js').linkedinService>;
   replies?: RepliesServices;
@@ -677,6 +679,28 @@ export interface TerminalSecretField {
   /** Static text from the adapter's own wizard step. */
   label: string;
   required: boolean;
+}
+
+/** The backups the install storage adapter holds, newest first. */
+export interface StorageBackupsResult {
+  adapter: string;
+  /** A restic snapshot id, or the stamp of a copy in a folder; `time` is ISO 8601. */
+  backups: { id: string; time: string }[];
+}
+
+/** The functions behind the `storage` operations (PANT-2887). */
+export interface StorageServices {
+  /** What a person types at the terminal to connect `repository`. */
+  secretFields(repository: string): readonly TerminalSecretField[];
+  backups(home: HomePath): Promise<StorageBackupsResult>;
+  /** One copy cycle now: backups and recordings to the install storage adapter. */
+  backupNow(home: HomePath): Promise<import('../lifecycle/storage-copy.js').StorageCopyResult>;
+  /** Stores the restic repository, its secrets and the adapter choice, once restic reaches it. */
+  connect(
+    home: HomePath,
+    input: { repository: string; secrets: ReadonlyMap<string, Secret> },
+    by: ChangeBy,
+  ): Promise<{ ok: true; adapter: string; lines: string[] } | { ok: false; reason: string }>;
 }
 
 /** One connected text channel as `channels.list` shows it (channels plan 4.2). */
