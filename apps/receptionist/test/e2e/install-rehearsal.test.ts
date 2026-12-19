@@ -14,7 +14,10 @@ import { freePort } from '../support/free-port.js';
 const repoRoot = resolve(fileURLToPath(new URL('../../../..', import.meta.url)));
 const cliEntry = join(repoRoot, 'apps/receptionist/dist/cli/main.js');
 const answersExample = join(repoRoot, 'answers.example.yaml');
-const conversationFixture = join(repoRoot, 'apps/receptionist/test/fixtures/conversations/example-studio-forward.convo.yaml');
+const conversationFixture = join(
+  repoRoot,
+  'apps/receptionist/test/fixtures/conversations/example-studio-forward.convo.yaml',
+);
 
 const tempDirs: string[] = [];
 
