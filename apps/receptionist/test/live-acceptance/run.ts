@@ -62,6 +62,8 @@ interface Network {
   numbers: { install?: string; caller: string; operator: string };
   /** The model's scripted decisions for a call (fake run only). */
   script?: (decisions: unknown[]) => void;
+  /** What the fake network and speech saw, for a failing run's report. */
+  report?: () => string;
 }
 
 const digits = (e164: string) => e164.replace(/^\+/, '');
@@ -188,6 +190,14 @@ async function fakeNetwork(root: string, proxyUrl: () => string): Promise<Networ
     env: { CARDEA_HOME: home, [TEST_PACK_ENV]: pack },
     numbers: { caller: `+${FAKE.caller}`, operator: `+${FAKE.operator}` },
     script: (answers) => model.script(answers),
+    report: () =>
+      [
+        'fake Plivo transcript:',
+        ...plivoNet.transcript.map((t) => `  ${t.leg} ${t.event} ${t.text}`),
+        `fake Plivo errors: ${plivoNet.errors.join(' | ') || 'none'}`,
+        `fake Deepgram spoke: ${deepgram.spoken.join(' | ')}`,
+        `fake Deepgram heard: ${deepgram.heard.join(' | ')}`,
+      ].join('\n'),
   };
 }
 
@@ -356,13 +366,15 @@ it(`scripts/live-acceptance: a fit caller is whispered and put through, a non-fi
       to: installNumber as string,
       answer_url: phones.callerAnswerUrl,
       answer_method: 'POST',
+      hangup_url: phones.callerHangupUrl,
+      hangup_method: 'POST',
     });
     let seen: string[] = [];
     await waitFor(async () => {
       if (!record.callerDone) return false;
       seen = await outcomes(env);
       return seen.length >= count;
-    }, 300_000);
+    }, LIVE ? 300_000 : 60_000);
     return { record, from };
   }
 
@@ -395,6 +407,10 @@ it(`scripts/live-acceptance: a fit caller is whispered and put through, a non-fi
     expect((await outcomes(env)).sort()).toEqual(['forwarded', 'message_taken']);
     results.noFit = true;
     expect(phones.refused, 'every webhook the phones got was signed').toEqual([]);
+  } catch (error) {
+    console.error(net.report?.() ?? '');
+    console.error(`cardea start output:\n${started.output()}`);
+    throw error;
   } finally {
     const out = LIVE ? join(repoRoot, 'apps/receptionist/test/fixtures/plivo-live') : join(root, 'fixtures');
     mkdirSync(out, { recursive: true });

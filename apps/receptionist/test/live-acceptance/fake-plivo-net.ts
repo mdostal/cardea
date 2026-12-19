@@ -366,7 +366,7 @@ export async function fakePlivoNet(opts: FakePlivoOptions): Promise<FakePlivo> {
   }
 
   /** The script's outbound call: L1 runs `answer_url`, L2 rings the called number's application. */
-  function fire(from: string, to: string, answerUrl: string): string {
+  function fire(from: string, to: string, answerUrl: string, hangupUrl?: string): string {
     const requestUuid = randomUUID();
     const target = appOf(to);
     if (!owned.has(from)) throw new Error(`the fake account does not own ${from}`);
@@ -375,6 +375,7 @@ export async function fakePlivoNet(opts: FakePlivoOptions): Promise<FakePlivo> {
     const l2 = newLeg('L2', { requestUuid: randomUUID(), from, to, direction: 'inbound' });
     l1.peer = l2;
     l2.peer = l1;
+    if (hangupUrl) l1.hangupUrl = hangupUrl;
     if (target.hangup_url) l2.hangupUrl = target.hangup_url;
     for (const [leg, url] of [
       [l2, target.answer_url],
@@ -462,9 +463,9 @@ export async function fakePlivoNet(opts: FakePlivoOptions): Promise<FakePlivo> {
         return json(200, app);
       }
       if (path === 'Call/' && post) {
-        const { from, to, answer_url } = body;
+        const { from, to, answer_url, hangup_url } = body;
         if (!from || !to || !answer_url) return json(400, { error: 'from, to and answer_url are required' });
-        const request_uuid = fire(from.replace(/^\+/, ''), to.replace(/^\+/, ''), answer_url);
+        const request_uuid = fire(from.replace(/^\+/, ''), to.replace(/^\+/, ''), answer_url, hangup_url);
         return json(201, { message: 'call fired', request_uuid });
       }
       return json(404, { error: 'not found' });

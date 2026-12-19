@@ -42,6 +42,8 @@ export interface Phones extends LoopbackServer {
   refused: string[];
   /** The answer address of the caller script, for the outbound call. */
   callerAnswerUrl: string;
+  /** Where the carrier reports the caller's call ended. */
+  callerHangupUrl: string;
   /** The answer address of the operator phone, for the operator number's application. */
   operatorAnswerUrl: string;
 }
@@ -72,6 +74,11 @@ export async function phonesServer(publicUrl: string, authToken: () => string, p
   const say = (text: string) => `<Speak>${escapeXml(text)}</Speak>`;
 
   function caller(step: string, params: URLSearchParams): string {
+    if (step === 'hangup') {
+      // The far end hung up (the install, after taking a message): the call is over for the caller too.
+      record.callerDone = true;
+      return '';
+    }
     if (step === 'answer') return listen('caller', 20);
     if (step === 'quiet') {
       quiet += 1;
@@ -98,6 +105,7 @@ export async function phonesServer(publicUrl: string, authToken: () => string, p
   }
 
   function operator(step: string, params: URLSearchParams): string {
+    if (step === 'hangup') return '';
     if (step === 'answer') {
       record.operatorFrom = (params.get('From') ?? '').replace(/^\+/, '');
       return listen('operator', 20);
@@ -113,7 +121,7 @@ export async function phonesServer(publicUrl: string, authToken: () => string, p
   const server = createServer((req, res) => {
     void (async () => {
       const path = new URL(req.url ?? '/', 'http://phones').pathname;
-      const match = /^\/la\/(caller|operator)\/(answer|heard|quiet)$/.exec(path);
+      const match = /^\/la\/(caller|operator)\/(answer|heard|quiet|hangup)$/.exec(path);
       const body = await readBody(req);
       const params = new URLSearchParams(body);
       const nonce = String(req.headers['x-plivo-signature-v3-nonce'] ?? '');
@@ -139,6 +147,7 @@ export async function phonesServer(publicUrl: string, authToken: () => string, p
     port: bound,
     refused,
     callerAnswerUrl: `${base}/la/caller/answer`,
+    callerHangupUrl: `${base}/la/caller/hangup`,
     operatorAnswerUrl: `${base}/la/operator/answer`,
     next(callerLines) {
       lines = [...callerLines];
