@@ -447,7 +447,9 @@ const meetings = z.strictObject({
         .regex(SINGLE_LINE, `meetings.networking.intro_text must be 1 to ${INTRO_TEXT_MAX} characters on one line`)
         .optional(),
       intro_links: z
-        .array(z.string().max(INTRO_LINK_MAX).refine(isIntroLink, 'meetings.networking.intro_links must be https links'))
+        .array(
+          z.string().max(INTRO_LINK_MAX).refine(isIntroLink, 'meetings.networking.intro_links must be https links'),
+        )
         .max(INTRO_LINKS_MAX, `meetings.networking.intro_links must be at most ${INTRO_LINKS_MAX} links`)
         .refine(noRepeats, 'meetings.networking.intro_links must hold each link once')
         .optional(),

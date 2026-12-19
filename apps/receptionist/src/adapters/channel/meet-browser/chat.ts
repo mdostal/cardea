@@ -82,10 +82,9 @@ export function panelReader(
 // Serialized into the tab. Posts the operator's own text (networking mode's intro, PANT-2766) through the
 // chat composer of the joiner's admitted tab; false when the panel or its composer is not there.
 export function writePanel({ room, text }: { room: string; text: string }): boolean {
-  if (location.origin !== 'https://meet.google.com' || location.pathname.replace(/\/$/, '') !== `/${room}`) return false;
-  document
-    .querySelector('button[data-panel-id="2"][aria-pressed="false"][aria-label^="Chat with everyone"]')
-    ?.click();
+  if (location.origin !== 'https://meet.google.com' || location.pathname.replace(/\/$/, '') !== `/${room}`)
+    return false;
+  document.querySelector('button[data-panel-id="2"][aria-pressed="false"][aria-label^="Chat with everyone"]')?.click();
   const box = document.querySelector('textarea[aria-label^="Send a message"]') as Composer | null;
   if (!box) return false;
   box.focus();

@@ -44,12 +44,7 @@ const REFUSED =
 const LINKISH = /(https?:|www\.|\b[a-z0-9-]+\.(com|net|org|io|ai|me|co|dev|app|link|ly)\b|@)/;
 
 const flat = (text: string): string =>
-  text
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/[’`]/g, "'")
-    .replace(/\s+/g, ' ')
-    .trim();
+  text.normalize('NFKC').toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim();
 
 /**
  * True when `text` invites the whole room to introduce themselves or share their links. `names` are
