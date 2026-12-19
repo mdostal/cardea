@@ -22,10 +22,10 @@ import type { Message } from '../../src/adapters/channel/gmail/mail.js';
 import { formatSlotTime } from '../../src/booking/format.js';
 import { TEXT_LIMIT_DEFAULTS } from '../../src/channels/text/limits.js';
 import { storedSettings } from '../../src/cli/services.js';
+import type { BookingAdapter } from '../../src/contracts/booking.js';
 import { CONTACTS_SINK_CAPABILITY, CONTACTS_SINK_NONE_ID } from '../../src/contracts/contacts-sink.js';
 import { createApiPlugin } from '../../src/control/api/plugin.js';
 import { createTerminalApprovals } from '../../src/control/approvals/terminal.js';
-import type { BookingAdapter } from '../../src/contracts/booking.js';
 import type { HomeRuntime } from '../../src/core/adapters.js';
 import { createLiveSide } from '../../src/core/live-side.js';
 import { openReceptionistRuntime } from '../../src/core/receptionist-runtime.js';
@@ -49,7 +49,14 @@ import { createTriage, listInbox, listQuarantine, mailTriage, workingHoursOf } f
 import { channelsHome } from '../channels/harness.js';
 import { storeConnections } from '../dispatch/support.js';
 import { bearer, captureLogger, TOKEN } from '../http/support.js';
-import { CLIENT_ADDRESS, CLIENTS_LINK, exampleYaml, INSIDERS_LINK, OUTSIDERS_LINK, TIER_LEVELS } from '../policy/support.js';
+import {
+  CLIENT_ADDRESS,
+  CLIENTS_LINK,
+  exampleYaml,
+  INSIDERS_LINK,
+  OUTSIDERS_LINK,
+  TIER_LEVELS,
+} from '../policy/support.js';
 import { baseInput } from '../screening/fixtures.js';
 import { onCleanup, slug } from '../store/fixtures.js';
 import { calcomBookingAdapter, fakeCalcomBooking } from '../support/fake-calcom-booking.js';
@@ -79,7 +86,15 @@ const auth = (domain: string, dmarc = 'pass') =>
   `mx.google.com; dkim=${dmarc} header.i=@${domain} header.s=s1; spf=${dmarc} smtp.mailfrom=${domain}; dmarc=${dmarc} (p=REJECT) header.from=${domain}`;
 
 /** One inbound message, alone in a thread of its own, with the headers Gmail would show. */
-function mail(o: { thread: string; id?: string; from: string; subject: string; body: string; auth: string; date?: string }): Message {
+function mail(o: {
+  thread: string;
+  id?: string;
+  from: string;
+  subject: string;
+  body: string;
+  auth: string;
+  date?: string;
+}): Message {
   const id = o.id ?? `${o.thread}-m1`;
   const m = incoming(o.body, id);
   m.threadId = o.thread;
@@ -245,7 +260,8 @@ async function desk(variant: Variant, messages: Message[]) {
       ...opened.resolver,
       get: async (name: string, capability: string) => {
         if (capability === 'booking') return { ok: true, instance: booking };
-        if (capability === 'calendar') return { ok: true, instance: { busy: async () => ({ intervals: [], complete: true }) } };
+        if (capability === 'calendar')
+          return { ok: true, instance: { busy: async () => ({ intervals: [], complete: true }) } };
         return opened.resolver.get(name as never, capability as never);
       },
     },
@@ -292,7 +308,11 @@ async function desk(variant: Variant, messages: Message[]) {
   const time = intervals();
   const errors: unknown[] = [];
   // The receptionist's own model would classify; here a fake that finds a role mismatch where there is one.
-  const classifier = fakeClassifier({ subject_role: 'fractional_cto', body_role: 'senior_developer', sender_kind: 'other' });
+  const classifier = fakeClassifier({
+    subject_role: 'fractional_cto',
+    body_role: 'senior_developer',
+    sender_kind: 'other',
+  });
   const triage = createTriage({ domains: fakeDomains(DOMAINS), llm: classifier, freeMailDomains: [FREE_MAIL] });
   // The imported policy's working hours, read as each message is vetted, as `inboundTriage` reads them.
   const workingHours = () => {
@@ -376,9 +396,9 @@ async function desk(variant: Variant, messages: Message[]) {
     expect((await approvals.approve(pending.id, 'operator')).ok).toBe(true);
   };
   if (variant.pipeline) {
-    expect((await api('dispatch.webhook.set', { slug: STUDIO, url: 'https://hooks.pipeline.example/cardea' })).status).toBe(
-      202,
-    );
+    expect(
+      (await api('dispatch.webhook.set', { slug: STUDIO, url: 'https://hooks.pipeline.example/cardea' })).status,
+    ).toBe(202);
     await approve();
   }
 
@@ -416,7 +436,7 @@ async function desk(variant: Variant, messages: Message[]) {
 const offered = (prompts: readonly string[], iso: string) =>
   prompts.some((p) => p.includes(`: ${formatSlotTime(iso, ZONE)}`));
 
-describe.each(VARIANTS)('S13.13 the inbound desk accepts the five fixtures $name', (variant) => {
+describe.each(VARIANTS)('acceptance:inbound S13.13 the inbound desk accepts the five fixtures $name', (variant) => {
   it('stands alone: the pipeline webhook is set only with a pipeline product, and no Rolodex is plugged in', async () => {
     const r = await desk(variant, []);
     const hook = await r.api('dispatch.webhook.show', { slug: STUDIO });
@@ -454,7 +474,10 @@ describe.each(VARIANTS)('S13.13 the inbound desk accepts the five fixtures $name
       expect(draft.text).not.toContain(CLIENTS_LINK);
       expect(draft.text).not.toContain(INSIDERS_LINK);
     }
-    expect((await listInbox(r.store)).map((i) => i.route).sort()).toEqual(['request_context_first', 'rolodex_or_deflect']);
+    expect((await listInbox(r.store)).map((i) => i.route).sort()).toEqual([
+      'request_context_first',
+      'rolodex_or_deflect',
+    ]);
   });
 
   it('3. a founder in UTC+4 asking for 7 AM CT: the morning block holds, the times are in both zones, and the fallbacks are offered', async () => {
@@ -547,7 +570,9 @@ describe.each(VARIANTS)('S13.13 the inbound desk accepts the five fixtures $name
     expect(r.fake.sent).toEqual([]);
 
     const outcomes = await r.api('outcomes.list', { slug: STUDIO });
-    expect(outcomes.body.data.outcomes.map((o: { kind: string; person_ref: string }) => [o.kind, o.person_ref])).toEqual([
+    expect(
+      outcomes.body.data.outcomes.map((o: { kind: string; person_ref: string }) => [o.kind, o.person_ref]),
+    ).toEqual([
       ['dispatched', 'p1'],
       ['replied', 'p1'],
     ]);
@@ -559,7 +584,11 @@ describe.each(VARIANTS)('S13.13 the inbound desk accepts the five fixtures $name
       expect(worked.body.data).toMatchObject({ webhook_delivered: 1, webhook_failed: 0 });
       expect(new Set(r.hook.map((c) => c.url))).toEqual(new Set(['https://hooks.pipeline.example/cardea']));
       expect(r.hook.map((c) => JSON.parse(c.body).kind)).toEqual(['dispatched', 'replied']);
-      expect(JSON.parse(r.hook[1]?.body ?? '{}')).toMatchObject({ kind: 'replied', person_ref: 'p1', thread: { id: thread } });
+      expect(JSON.parse(r.hook[1]?.body ?? '{}')).toMatchObject({
+        kind: 'replied',
+        person_ref: 'p1',
+        thread: { id: thread },
+      });
     } else {
       // No pipeline: the outcome stays in Cardea for the operator to read, and nothing is posted anywhere.
       expect(worked.body.data).toMatchObject({ webhook_delivered: 0 });
