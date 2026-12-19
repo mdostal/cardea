@@ -178,6 +178,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'agent-peers.ts'),
       // Booking reads the `booking` block (event type, time zone, meet_link, create_mode; PANT-2718).
       join('core', 'booking.ts'),
+      // Reads `adapters.contacts_sink` and `contacts_sink.auto_send`, to offer a finished call's person (PANT-2881).
+      join('core', 'call-contacts.ts'),
       join('core', 'caller-cards.ts'),
       join('core', 'channels-services.ts'),
       join('core', 'connected-channels.ts'),
