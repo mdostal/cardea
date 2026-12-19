@@ -342,7 +342,8 @@ void main() {
   const [cx, cy, cz] = payload.frame.center;
   const radius = payload.frame.radius;
   const fov = (24 * Math.PI) / 180;
-  const distance = radius / Math.tan(fov / 2);
+  // The radius fills a little over three quarters of the tile's height, leaving room for the name bar.
+  const distance = (radius * 1.3) / Math.tan(fov / 2);
   const f = 1 / Math.tan(fov / 2);
   const near = Math.max(distance - radius * 6, distance * 0.05);
   const far = distance + radius * 6;
@@ -365,8 +366,8 @@ void main() {
     (2 * far * near) / (near - far),
     0,
   ]);
-  // Looking down -Z from in front of the face; the frame centre sits slightly above the middle of the tile.
-  const viewProjection = mul(projection, translate(-cx, -cy + radius * 0.08, -cz - distance));
+  // Looking down -Z from in front of the face; the frame centre sits above the middle of the tile.
+  const viewProjection = mul(projection, translate(-cx, -cy + radius * 0.22, -cz - distance));
   // The head turns around a point near the neck, below and behind the frame centre.
   const pivot: [number, number, number] = [cx, cy - radius * 0.55, cz - radius * 0.15];
   const opaque = parts.filter((part) => part.p.alpha !== 'blend');

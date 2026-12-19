@@ -32,6 +32,7 @@ import { takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { respondingOf } from '../channels/autonomy.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
+import { LIVE_FACE_ID, loadLiveFace } from '../character/live-face/index.js';
 import { followCharacterState } from '../character/states.js';
 import { readInstalledCharacter } from '../character/store.js';
 import { meetingBotVoiceOf, withCharacterVoice, writeMeetingBotEnvFile } from '../character/voice.js';
@@ -1122,10 +1123,21 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       const envFile = writeMeetingBotEnvFile(home, scope.id, apiKey);
       return { ...spec, envFile };
     },
-    camera(scope) {
+    camera(scope, mode) {
       const origin = made.get(scope);
       if (origin === undefined) return undefined;
-      return loadMeetCameraConfig(origin.home, scope.id);
+      const stills = loadMeetCameraConfig(origin.home, scope.id);
+      if (stills === undefined || mode !== 'character.live-face') return stills;
+      // The live face needs the stills to fall back on; without a model it stays on them.
+      const face = loadLiveFace(origin.home, scope.id);
+      if (!face.ok) {
+        opts.logger?.warn(
+          { receptionist: scope.id, reason: face.reason },
+          `${LIVE_FACE_ID}: the camera stays on stills`,
+        );
+        return stills;
+      }
+      return { ...stills, liveFace: face.payload };
     },
     async onChat(scope, id, lines) {
       const origin = made.get(scope);

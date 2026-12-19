@@ -12,6 +12,7 @@ import {
   MOUTH_SHAPES,
   type MouthShape,
 } from '../../../character/format.js';
+import type { LiveFacePayload } from '../../../character/live-face/index.js';
 import { type InstalledCharacter, readInstalledCharacter } from '../../../character/store.js';
 
 export const MEET_CAMERA_WIDTH = 1280;
@@ -34,6 +35,8 @@ export interface MeetCameraConfig {
   layers?: MeetCameraLayers;
   /** The badge and ring drawn for each state but `idle`, so every state shows even with one picture. */
   cues?: Partial<Record<CharacterState, CharacterStateCue>>;
+  /** The character's rigged model for `character.live-face` (PANT-3170); the images above stay the fallback. */
+  liveFace?: LiveFacePayload;
 }
 
 function toDataUri(format: 'png' | 'jpeg' | 'webp', bytes: Buffer): string {
