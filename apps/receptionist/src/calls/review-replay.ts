@@ -3,6 +3,10 @@
 // same receptionist: a placeholder studio with one forward target, `studio-desk`, on a fictional number.
 // A `needs_work` fixture stays `open` while the replay still fails its corrected expectation; once the
 // behaviour changes and it passes, it is marked `fixed` and must keep passing.
+// By default the replay answers with the decisions recorded in the fixture, so it proves what the host,
+// gate, guard and monitor do with them. With `llm`, a model answers the fixture's caller lines in their
+// place (the reviewed-call suite's opt-in live replay), so a fix to the model or the prompt flips it too.
+import type { LlmAdapter } from '@cardea/conversation';
 import { type ConvoScript, checkConvoExpectations, runScriptedConversation } from '../channels/scripted.js';
 import { parseScreeningConfig, type ScreeningSetup } from '../screening/index.js';
 
@@ -36,10 +40,13 @@ export function isOpenReview(script: ConvoScript): boolean {
 }
 
 /** Replays the fixture through the scripted runner and checks it against its own `expect`. */
-export async function replayReviewFixture(script: ConvoScript): Promise<ReviewReplay> {
+export async function replayReviewFixture(script: ConvoScript, opts: { llm?: LlmAdapter } = {}): Promise<ReviewReplay> {
   let failures: string[];
   try {
-    const run = await runScriptedConversation(script, { config: reviewReplayConfig() });
+    const run = await runScriptedConversation(script, {
+      config: reviewReplayConfig(),
+      ...(opts.llm !== undefined ? { llm: opts.llm } : {}),
+    });
     failures = checkConvoExpectations(run);
   } catch {
     failures = ['the replay ended without an outcome'];
