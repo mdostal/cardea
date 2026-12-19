@@ -279,7 +279,7 @@ it('a channel that cannot speak a typed line explains the controls that are off'
 // Stop at review: applying a number purchase or handling carrier credentials is out of scope.
 for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE })) {
   for (const path of ['all-skip', 'phone']) {
-    it(`walks ${path} setup on ${size} in at most ten presses`, async () => {
+    it(`walks ${path} setup on ${size} in at most ten presses plus recording consent`, async () => {
       const page = await signIn({ viewport });
       page.setDefaultTimeout(15000);
       const presses: string[] = [];
@@ -302,6 +302,10 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
         await press('radio', 'Buy a new number');
       }
       await press('button', 'Skip to review');
+      // Skip to review stops at the call recording choice, which has no default (PANT-2808).
+      await page.getByRole('heading', { name: 'Call recording' }).waitFor();
+      expect(await page.locator('.step-help').innerText()).toMatch(/Consent:[\s\S]*Retention:/);
+      await page.getByRole('button', { name: 'Next', exact: true }).click();
       const create = page.getByRole('button', { name: 'Create the receptionist' });
       await create.waitFor();
       expect(await create.isEnabled()).toBe(true);
@@ -324,7 +328,7 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
           );
         }
       }
-      step(`${path} on ${size}: ${presses.length} presses to Create`);
+      step(`${path} on ${size}: ${presses.length} presses plus recording consent to Create`);
       await page.context().close();
     });
   }
