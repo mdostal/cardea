@@ -112,7 +112,8 @@ function client(options: RolodexSinkOptions) {
   const base = settings.url.replace(/\/+$/, '');
   let scopes: string | undefined;
   if (settings.mode === 'serve') {
-    if (!settings.scope) throw new RolodexRefused('contacts_sink.rolodex: serve mode needs a scope (client:<install>).');
+    if (!settings.scope)
+      throw new RolodexRefused('contacts_sink.rolodex: serve mode needs a scope (client:<install>).');
     const scope = { kind: 'client', id: settings.scope.slice('client:'.length) };
     scopes = JSON.stringify({ read: [scope], write: scope });
   }
