@@ -273,6 +273,16 @@ The text channels of a receptionist ([channels.md](channels.md)). All four are o
 
 A change made with an exact `confirm` over the API or MCP is recorded as typed (`ChangeBy.typedConfirmation`): it lets a narrowing or a disconnect through and is never accepted for a widening, which needs a person at a terminal.
 
+## Storage and off-site backups
+
+The install's backups ([restore-drill.md](restore-drill.md)). All three are on the CLI, the operator API and MCP; none is excluded.
+
+| Operation | CLI | Class and scopes | Over the API and MCP |
+| --- | --- | --- | --- |
+| `storage.backups` | `cardea storage backups` | read; `read` | The install storage adapter and its backups, newest first: restic snapshot ids, or copy stamps for a folder |
+| `storage.backup` | `cardea storage backup` | approval-required; `admin` | Only a pending approval (`202`). Once approved, every receptionist is backed up to the install storage adapter, never `secrets.env` |
+| `storage.connect` | `cardea storage connect <repository>` | approval-required; `admin` | Only a pending approval (`202`). The repository password and bucket keys are typed at the terminal when a person runs `cardea approve <id>`; no payload carries them. A repository with a password in it is refused |
+
 ## Other agents
 
 The agents that may talk to a receptionist over A2A ([a2a.md](a2a.md)). All four are on the CLI, the operator API and MCP; none is excluded. On MCP, `a2a.peers.list` is on every scope and the other three need `full`.

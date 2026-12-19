@@ -1,10 +1,12 @@
 // The contact book as operations (`contacts_sink`, D81): which sink a receptionist offers the people it
-// meets to, and offering one person by hand. Offering sends a person's details outside Cardea, so it
-// needs a person at the terminal; over the API and MCP it only creates a pending approval (D41). The
-// text of the contact is what a person typed, often pasted from a mail or a call, so it comes back as
-// marked data in the separate `untrusted` field (D38) and the approval text never holds it.
-// Holding every proposal for the operator's OK, and sending them in batches, is the contacts outbox.
+// meets to, and offering one person by hand. An offer goes into the contacts outbox (PANT-2881) and
+// waits there: nothing reaches the contact book until it is sent (`contacts.outbox.send`, which is the
+// approval-required step). Adding to the outbox keeps its own approval, so an API or MCP client can only
+// ask: the details a person typed are often pasted from a mail or a call, and a client must not fill the
+// operator's outbox unasked. The text of the contact comes back as marked data in the separate
+// `untrusted` field (D38) and the approval text never holds it.
 import { z } from 'zod';
+import { OUTBOX_OPEN_LIMIT } from '../../contacts-outbox/store.js';
 import { untrusted } from '../../control/untrusted.js';
 import { type ContactsSinkAccess, ContactsSinkError } from '../../core/contacts-sink.js';
 import type { Slug } from '../../store/slug.js';
@@ -13,7 +15,7 @@ import type { Operation, OperationContext } from '../types.js';
 import { emailField, phoneField } from './contacts.js';
 import { slugField } from './fields.js';
 
-async function withSink<T>(
+export async function withSink<T>(
   ctx: OperationContext,
   slug: Slug,
   run: (sink: ContactsSinkAccess) => Promise<T>,
@@ -49,6 +51,8 @@ const showOutput = z.strictObject({
   chosen: z.boolean(),
   /** What happens to a person this receptionist meets, in Cardea's own words. */
   keeps: z.string(),
+  /** `contacts_sink.auto_send`: true when a finished call or meeting sends its contact with no hold. */
+  auto_send: z.boolean(),
   next: z.string(),
 });
 
@@ -71,11 +75,10 @@ export const contactsSinkShowOperation: Operation<typeof showInput, typeof showO
         title: use.title,
         chosen: use.chosen,
         keeps: use.chosen
-          ? 'People are offered to this contact book only after you approve them.'
+          ? 'People wait in the contacts outbox and are offered to this contact book only after you send them.'
           : 'No contact book is connected: nothing about a person leaves Cardea. Cardea keeps each contact’s level, the basic lists and handovers.',
-        next: use.chosen
-          ? `cardea adapters check ${slug} contacts_sink`
-          : `cardea settings wizard ${slug} contacts_sink`,
+        auto_send: sink.autoSend(),
+        next: use.chosen ? `cardea contacts outbox list ${slug}` : `cardea settings wizard ${slug} contacts_sink`,
       };
     });
   },
@@ -105,10 +108,13 @@ const party = () => untrusted(z.string(), { source: 'operator' });
 const proposeOutput = z.strictObject({
   receptionist: z.string(),
   adapter: z.string(),
-  /** `not_kept` when the receptionist uses the built-in sink that keeps nothing. */
-  status: z.enum(['created', 'updated', 'unchanged', 'not_kept']),
-  /** The sink's own id for the record; no text from the contact. */
-  record: z.string().nullable(),
+  /**
+   * `queued`: waiting in the outbox. `updated`: the same person was held or sent before and now waits with
+   * the new details. `unchanged`: nothing differed. `not_kept`: no contact book is chosen, so nothing is held.
+   */
+  status: z.enum(['queued', 'updated', 'unchanged', 'not_kept']),
+  /** The outbox row, `co_…`; no text from the contact. Null when nothing is held. */
+  outbox_id: z.string().nullable(),
   contact: z.string(),
   dedupe_ref: z.string(),
   sent: z.strictObject({
@@ -123,10 +129,17 @@ const proposeOutput = z.strictObject({
   }),
 });
 
+/** The outbox is full: the operator is asked to send or drop before adding more. */
+function refuseFull(slug: string): never {
+  throw new RefusedOperationError(
+    `The contacts outbox of ${slug} holds ${OUTBOX_OPEN_LIMIT} proposals that wait or failed. Send or drop some (cardea contacts outbox list ${slug}) before adding more.`,
+  );
+}
+
 export const contactsSinkProposeOperation: Operation<typeof proposeInput, typeof proposeOutput> = {
   name: 'contacts.sink.propose',
   description:
-    'Offer one person you name to the receptionist’s contact book now. The same person offered again is the same record. With no contact book chosen nothing is sent. A person approves it at the terminal.',
+    'Add one person you name to the receptionist’s contacts outbox, where it waits for you to send it to the contact book. The same person added again is the same row. Nothing is sent, and with no contact book chosen nothing is held. A person approves it at the terminal.',
   input: proposeInput,
   output: proposeOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -138,13 +151,13 @@ export const contactsSinkProposeOperation: Operation<typeof proposeInput, typeof
     required: () => true,
     scriptable: false,
     describe: ({ slug, email, phone }) =>
-      `Offer the contact ${email ?? phone} to the contact book of ${slug}. Their details leave Cardea if a contact book is connected.`,
+      `Add the contact ${email ?? phone} to the contacts outbox of ${slug}. Nothing leaves Cardea until you send it.`,
     preview: (ctx, { slug }) =>
       withSink(ctx, slug, async (sink) => {
         const use = sink.inUse();
         return use.chosen
-          ? `The details go to ${use.title} (${use.adapter}).`
-          : `No contact book is connected (${use.adapter}): nothing will be sent.`;
+          ? `It waits in the outbox for ${use.title} (${use.adapter}); you send it from there.`
+          : `No contact book is connected (${use.adapter}): nothing will be held or sent.`;
       }),
   },
   async handler(ctx, input) {
@@ -164,8 +177,9 @@ export const contactsSinkProposeOperation: Operation<typeof proposeInput, typeof
       return {
         receptionist: input.slug,
         adapter: use.adapter,
-        status: result.status,
-        record: result.id ?? null,
+        status: result.status === 'full' ? refuseFull(input.slug) : result.status,
+        outbox_id:
+          result.status === 'queued' || result.status === 'updated' || result.status === 'unchanged' ? result.id : null,
         contact: proposal.cardeaContactId,
         dedupe_ref: key,
         sent: {

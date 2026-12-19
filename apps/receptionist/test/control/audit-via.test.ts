@@ -167,6 +167,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       file: null,
       written: false,
       fixture: '{"name":"reviewed call call-1","caller":[],"model":[],"expect":{"outcome":"ended"}}\n',
+      replay: { met: true, failures: [] },
     },
   },
   'calls.live.say': {
@@ -535,13 +536,40 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       dropped_values: { count: 0, rows: [] },
     },
   },
+  'contacts.outbox.list': {
+    input: { slug: 'studio' },
+    output: {
+      receptionist: 'studio',
+      adapter: 'contacts_sink.none',
+      chosen: false,
+      auto_send: false,
+      counts: { waiting: 0, sent: 0, dropped: 0, failed: 0 },
+      proposals: [],
+      next: 'cardea contacts sink show studio',
+    },
+  },
+  'contacts.outbox.send': {
+    input: { slug: 'studio', id: 'all' },
+    output: {
+      receptionist: 'studio',
+      adapter: 'contacts_sink.none',
+      sent: 0,
+      failed: 0,
+      results: [],
+      next: 'cardea contacts outbox list studio',
+    },
+  },
+  'contacts.outbox.drop': {
+    input: { slug: 'studio', id: 'all' },
+    output: { receptionist: 'studio', dropped: 0, results: [], next: 'cardea contacts outbox list studio' },
+  },
   'contacts.sink.propose': {
     input: { slug: 'studio', name: 'Sam Example', email: 'sam@example.com' },
     output: {
       receptionist: 'studio',
       adapter: 'contacts_sink.none',
       status: 'not_kept',
-      record: null,
+      outbox_id: null,
       contact: 'ct_0123456789abcdef01234567',
       dedupe_ref: 'cardea:in_example:manual:manual-0123456789abcdef:ct_0123456789abcdef01234567',
       sent: { name: 'Sam Example', emails: ['sam@example.com'], phones: [] },
@@ -608,6 +636,14 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       lines: [],
       next: 'cardea channels list studio',
     },
+  },
+  'storage.backup': {
+    input: {},
+    output: { stamp: '2026-12-18T03-00-00Z', backupsCopied: 1, recordingsCopied: 0, receptionists: ['studio'] },
+  },
+  'storage.connect': {
+    input: { repository: 's3:https://s3.example.com/bucket/cardea' },
+    output: { adapter: 'storage.restic', lines: [], next: 'cardea storage backup' },
   },
   'channels.audience': {
     input: { slug: 'studio', adapter: 'channel.test-chat', audience: 'operator_only' },

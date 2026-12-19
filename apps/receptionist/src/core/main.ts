@@ -49,6 +49,7 @@ import { removeRunFile, writeRunFile } from '../home/run-file.js';
 import { createTokenReader, createTokenResolver, secretsPath } from '../home/token.js';
 import { type Listeners, startListeners } from '../http/listeners.js';
 import { createPublicServer } from '../http/public.js';
+import { startNightlyStorageCopy } from '../lifecycle/storage-copy.js';
 import type { InstallAuditKind } from '../log/audit.js';
 import { createLogger, type Logger } from '../log/logger.js';
 import { storedHostedWiring } from '../meetings/hosted.js';
@@ -71,6 +72,7 @@ import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
 import { createRepliesService } from '../replies/service.js';
+import { DEFAULT_STORAGE_ADAPTER, installStorageChoice, openInstalledRegistry } from '../settings/install.js';
 import { meetingsOf, repliesExpireDaysOf, sellersOf, textLimitsOf } from '../settings/schema.js';
 import {
   createSettingsChooser,
@@ -117,6 +119,7 @@ import {
   notInitialised,
   publicKnowledgeFindings,
 } from './init.js';
+import { openInstallStorage } from './install-storage.js';
 import { openKnowledge } from './knowledge.js';
 import { linkedinService } from './linkedin.js';
 import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } from './listen-config.js';
@@ -132,6 +135,7 @@ import type { StoredSettingsAccess } from './receptionist-runtime.js';
 import { channelFindings } from './service-view.js';
 import { runStartHooks, type StartHook, type StartHookContext, startHooks } from './start-hooks.js';
 import { receptionistStatus } from './status.js';
+import { createStorageServices } from './storage-services.js';
 import { createStoredTalk } from './stored-talk.js';
 import { createStoredTry } from './stored-try.js';
 import { openStoredVoice, storedVoiceHook, type VoiceOptions } from './stored-voice.js';
@@ -329,6 +333,7 @@ export function instanceServices(
       open: (home) => mechanism.open(home),
     }),
     contactLinks: createContactLinksServices({ registry: mechanism.registry }),
+    storage: createStorageServices({ env }),
     agentPeers: createAgentPeerServices(),
     // Without the running side: joining and leaving are asked of the running service.
     meetings: createMeetingsServices({
@@ -834,6 +839,21 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     open: (slug) => openDataHandling(mechanism, home, slug),
     log: logger,
   });
+  // Every night at 03:00, a copy of every receptionist to the install storage adapter, when one other
+  // than this machine is chosen (PANT-2887: storage.restic sends it off-site, encrypted).
+  // The choice is read each night, so connecting backups while this runs needs no restart.
+  const nightly = startNightlyStorageCopy({
+    home,
+    open: async () => (await openInstallStorage(home, { env })).storage,
+    adapterRegistry: mechanism.registry,
+    due: async () => (await installStorageAdapterId(home)) !== DEFAULT_STORAGE_ADAPTER,
+    onDone: (result) =>
+      logger.info(
+        { stamp: result.stamp, snapshot: result.snapshot, receptionists: result.receptionists.length },
+        'nightly backup sent to the install storage adapter',
+      ),
+    onError: (error) => logger.warn({ err: error }, 'nightly backup to the install storage adapter failed'),
+  });
   // Holds the drafts and follow-ups of dispatches that wait, and delivers outcomes to a webhook (PANT-2939).
   const dispatches = startDispatchTicker({
     receptionists: () => receptionists.filter((r) => r.state === 'ready').map((r) => r.slug),
@@ -875,6 +895,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         removeRunFile(home, process.pid);
         streams.dispose();
         live.close();
+        nightly.stop();
         await Promise.all([retention.stop(), cardRetries.stop(), comparisons.stop(), dispatches.stop()]);
         await stopHooks();
         await Promise.all([listeners.operator.close(), listeners.public?.close()]);
@@ -941,6 +962,16 @@ async function usingRoutedAdapter(
 }
 
 /** The install settings as a start hook reads and writes them: keys and values, each write audited without its value. */
+/** The install storage adapter id the install settings name. */
+async function installStorageAdapterId(home: HomePath): Promise<string> {
+  const registry = await openInstalledRegistry(home);
+  try {
+    return installStorageChoice(await registry.installSettings()).adapter;
+  } finally {
+    await registry.close();
+  }
+}
+
 function installSettingsOf(store: SystemStore): NonNullable<StartHookContext['install']> {
   return {
     read: () => store.installSettings(),
