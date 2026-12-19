@@ -47,6 +47,8 @@ ssh -t <host> .local/share/cardea/bin/cardea doctor
 
 The copy on this machine is not changed or removed; remove it with `cardea receptionist remove <slug>` once the server copy is ready. A request to move over the API or MCP only creates the pending approval (D41).
 
+How much memory a server needs for the meetings it joins, and what happens when one more would not fit: [install-server.md](install-server.md).
+
 ## What runs the model
 
 At "Where the model runs", `hosted` (the default) uses a model provider's API with your key. `local` points the model at an OpenAI-compatible endpoint, by default `http://localhost:11434/v1`, and needs no key. Setup then makes one short check call and times it:
