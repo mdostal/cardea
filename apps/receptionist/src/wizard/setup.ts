@@ -21,7 +21,13 @@ import {
 } from '../core/init.js';
 import type { HomePath } from '../home/resolve.js';
 import { blurbField, brandField } from '../operations/ops/fields.js';
-import type { CreateResult, InitResult, OperationServices, SetupRequest } from '../operations/types.js';
+import type {
+  CalendarSetupNote,
+  CreateResult,
+  InitResult,
+  OperationServices,
+  SetupRequest,
+} from '../operations/types.js';
 import type { PhoneSetup } from '../phone/setup.js';
 import { phoneSetupCommand } from '../phone/start-hook.js';
 import { createSettingsChooser, receptionistSettings } from '../settings/service.js';
@@ -86,7 +92,7 @@ interface SetupNotes {
   /** What "Where it runs" did or left for the terminal, when it asked anything. */
   where?: string[];
   /** The calendar chosen away from the terminal, waiting for a person's approval (D41). */
-  calendar?: { approval: string; lines: string[] };
+  calendar?: CalendarSetupNote;
 }
 
 function text(error: unknown): string {
@@ -137,7 +143,7 @@ async function requestCalendar(
   slug: Slug,
   held: HeldCalendar,
   by: SetupRequest['by'],
-): Promise<NonNullable<SetupNotes['calendar']>> {
+): Promise<CalendarSetupNote> {
   const read = await receptionistSettings(home, slug);
   if (!read.ok) throw new Error(read.reason);
   const scoped = capabilityScope(core.registry, read.settings.document, CALENDAR_CAPABILITY);
@@ -179,7 +185,7 @@ async function runSetup(
   let problems: string[] = [];
   let phone: SetupNotes['phone'];
   let where: string[] = [];
-  let calendar: SetupNotes['calendar'];
+  let calendar: CalendarSetupNote | undefined;
   const mnemosyneSpaces = (await core.mnemosyneSpaces?.()) === true;
   const result = await runWizard({
     registry: core.registry,

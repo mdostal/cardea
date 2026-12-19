@@ -77,7 +77,13 @@ export interface SetupNotes {
    * A calendar chosen away from the terminal (D41): the pending approval it became and what to run. The
    * link it was given is never in here.
    */
-  calendar?: { approval: string; lines: readonly string[] };
+  calendar?: CalendarSetupNote;
+}
+
+/** A calendar chosen away from the terminal: its pending approval and what to run; never its link. */
+export interface CalendarSetupNote {
+  approval: string;
+  lines: readonly string[];
 }
 
 /** What phone setup did, in Cardea's own words; no number, address or credential. */
