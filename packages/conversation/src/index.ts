@@ -183,6 +183,16 @@ export type { Transport } from './transport.js';
 export type { NoToolsMarker } from './trust/no-tools.js';
 export { composeRules, FIXED_RULES, type FixedRules } from './trust/rules-default.js';
 export {
+  type HeardPhrase,
+  type ListenRequest,
+  STT_ENCODINGS,
+  type SttAdapter,
+  type SttEncoding,
+  SttError,
+  type SttErrorKind,
+  type SttStream,
+} from './stt.js';
+export {
   SPEECH_FORMATS,
   type SpeechAudio,
   type SpeechFormat,
