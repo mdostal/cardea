@@ -21,6 +21,7 @@ import {
   stackGroupOf,
   stackPiece,
 } from '../../adapters/stack.js';
+import { EMBEDDINGS_CAPABILITY } from '../../contracts/embeddings.js';
 import { unsafePairReason } from '../../safety/model-runs.js';
 import { ADAPTER_ANSWERS } from '../adapter-answers.js';
 import { optionLabel } from '../options.js';
@@ -118,7 +119,7 @@ export function stackRows(answers: Answers, available: (capability: string) => r
         label:
           piece.capability === VOICE_RUNTIME_CAPABILITY
             ? 'Listening and speaking'
-            : piece.capability === 'embeddings'
+            : piece.capability === EMBEDDINGS_CAPABILITY
               ? 'Finding related notes'
               : piece.label,
         recommended,
