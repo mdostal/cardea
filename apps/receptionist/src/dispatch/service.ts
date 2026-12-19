@@ -4,7 +4,7 @@
 // outcomes a pipeline reads back or receives on its webhook.
 //
 // What it never does:
-// - send or dial by itself. A driver only prepares: a held draft the operator approves, or sends from
+// - send text or dial without approval. A driver only prepares: a held draft the operator approves, or sends from
 //   Gmail or LinkedIn by hand. Sending an approved draft is `replies.approve` (PANT-2940). Under
 //   `auto_screen`, sending a kind of reply with no approval is earned per route and kind (S13.9); the
 //   routes `dispatch` and the kinds `first_message` and `follow_up` are what that story promotes.
@@ -90,12 +90,14 @@ export interface DispatchDriver {
 
 export type DispatchDrivers = Partial<Record<DispatchChannel, DispatchDriver>>;
 
+export type Dial = (slug: Slug, from: string, to: string) => Promise<string>;
 export interface DispatchDeps {
+  dial?: Dial | undefined;
   store: Store;
   slug: Slug;
   drivers: DispatchDrivers;
   /** The receptionist's stored connections and whether it may respond at all. */
-  connections(): Promise<MailConnections>;
+  connections(): Promise<MailConnections & {phone?:string|undefined}>;
   expireDays: number;
   fetch?: typeof fetch;
   now?: () => Date;
@@ -105,7 +107,7 @@ export interface DispatchDeps {
 export function connectionAllows(channel: DispatchChannel, connection: string): boolean {
   if (channel === 'email') return /^channel\.gmail(:[a-z0-9_-]+)?$/.test(connection);
   if (channel === 'linkedin') return connection === DEFAULT_CONNECTION.linkedin;
-  return false;
+  return channel==='call' && connection===DEFAULT_CONNECTION.call;
 }
 
 export type SubmitResult =
@@ -355,6 +357,33 @@ export function createDispatchEngine(deps: DispatchDeps) {
     return 'done';
   }
 
+  // Unlike a draft, a carrier request may have succeeded even if we lose its response.
+  // Consume approval durably before POST. A worker crash must never cause another dial.
+  async function dialOne(item:ItemRow):Promise<'waiting'|'sent'|'skipped'> {
+    const {phone,responding}=await deps.connections();
+    const why = await refusal(item) ?? (!responding?'not_responding':!phone?'no_connection':undefined);
+    if(why || !phone){
+      await skip(item,why??'no_connection');
+      return 'skipped';
+    }
+    if(!deps.dial) return 'waiting';
+    const at=now().toISOString();
+    const claim=await store.run(`UPDATE dispatch_items SET state='sent', attempts=1, updated_at=?
+      WHERE id=? AND state='queued' AND attempts=0 AND EXISTS
+      (SELECT 1 FROM dispatches WHERE id=? AND cancelled_at IS NULL)`,[at,item.id,item.dispatchId]);
+    if(!claim.changes) return 'waiting';
+    const thread=await deps.dial(slug,phone,item.address).catch(()=>undefined);
+    if(!thread){
+      await skip(item,'driver_refused');
+      return 'skipped';
+    }
+    await updateItem(store,item.id,{thread,sentAt:at},now());
+    const sent=await reload(item);
+    await outcome(sent,'dispatched');
+    await outcome(sent,'sent');
+    return 'sent';
+  }
+
   async function work(): Promise<WorkReport> {
     const report: WorkReport = {
       drafted: 0,
@@ -372,6 +401,10 @@ export function createDispatchEngine(deps: DispatchDeps) {
       const item = await getItem(store, id);
       const dispatch = item === undefined ? undefined : await getDispatch(store, item.dispatchId);
       if (item === undefined || dispatch === undefined || item.state !== 'queued') continue;
+      if(dispatch.channel==='call'){
+        report[await dialOne(item)]++;
+        continue;
+      }
       const done = await prepareOne(dispatch, item, 'first');
       if (done === 'done') report.drafted += 1;
       else if (done === 'skipped') report.skipped += 1;
@@ -432,7 +465,7 @@ export function createDispatchEngine(deps: DispatchDeps) {
           ok: false,
           reason:
             list.channel === 'call'
-              ? 'Calls cannot be dispatched yet; send email or LinkedIn.'
+              ? 'Calls require channel.phone-plivo.'
               : `Channel ${list.channel} does not use ${connection}; use ${DEFAULT_CONNECTION[list.channel]} or another account of it.`,
         };
       }
@@ -446,7 +479,8 @@ export function createDispatchEngine(deps: DispatchDeps) {
         }
       }
       const salt = await ensureContactSalt(store);
-      const kind = list.channel === 'email' ? 'email' : 'linkedin';
+      if(list.channel==='call' && !(await deps.connections()).phone) return {ok:false,reason:'Set up this receptionist’s Plivo number in the phone wizard first.'};
+      const kind = list.channel === 'call' ? 'phone' : list.channel;
       const people: NewPerson[] = [];
       for (const p of list.people) {
         const address = normaliseAddress(list.channel, p.address);

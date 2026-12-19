@@ -135,7 +135,7 @@ const submitOutput = z.strictObject({
 export const dispatchSubmitOperation: Operation<typeof submitInput, typeof submitOutput> = {
   name: 'dispatch.submit',
   description:
-    'Hand a receptionist in an outbound role an approved list of people to message: the pipeline product, the channel, the reason, the operator-approved wording and a context packet. A person has to approve it at a terminal; over the API and MCP this creates a pending approval. Approving stores the list and holds one draft per person on the receptionist’s own connection, as its autonomy mode allows; nothing is sent until that one draft is approved. Resubmitting the same list_ref changes nothing.',
+    'Hand a receptionist in an outbound role an approved list of people to message: the pipeline product, the channel, the reason, the operator-approved wording and a context packet. A person has to approve it at a terminal; over the API and MCP this creates a pending approval. For calls approval authorizes immediate dialing from this receptionist’s Plivo number. For text approval stores the list and holds one draft per person on the receptionist’s own connection, as its autonomy mode allows; nothing is sent until that one draft is approved. Resubmitting the same list_ref changes nothing.',
   input: submitInput,
   output: submitOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -146,7 +146,8 @@ export const dispatchSubmitOperation: Operation<typeof submitInput, typeof submi
   confirm: {
     required: () => true,
     scriptable: false,
-    describe: ({ slug, list }) =>
+    describe: ({ slug, list }) => list.channel === 'call' ?
+      `Authorize paid Plivo calls from ${slug} to ${list.people.map(p=>p.address).join(', ')} as soon as the service runs. Approved speech (data): ${JSON.stringify(list.wording)}. Names (data): ${JSON.stringify(list.people.map(p=>p.name))}.` :
       `Take a list of ${list.people.length} people from ${list.source} for ${slug}, to ${list.channel === 'email' ? 'email' : list.channel} on ${list.connection ?? 'its default connection'}. ` +
       `One draft per person is held for your approval and nothing is sent. Wording SHA-256 ${createHash('sha256').update(list.wording).digest('hex')}.`,
   },
@@ -312,7 +313,7 @@ const workInput = z.strictObject({ slug: slugField });
 export const dispatchWorkOperation: Operation<typeof workInput, typeof workReport> = {
   name: 'dispatch.work',
   description:
-    'Work a receptionist’s dispatches now: hold drafts for the people still waiting, hold the follow-ups that are due, note which drafts were sent or dropped, and deliver outcomes to the webhook. The running service does this every minute; a process with no mail connection asks it to.',
+    'Work a receptionist’s dispatches now: dial approved calls, hold drafts for the people still waiting, hold the follow-ups that are due, note which drafts were sent or dropped, and deliver outcomes to the webhook. The running service does this every minute; a process with no mail connection asks it to.',
   input: workInput,
   output: workReport,
   surfaces: { cli: true, api: true, mcp: true },

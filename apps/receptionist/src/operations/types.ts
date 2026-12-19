@@ -561,6 +561,7 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
  * service to work them.
  */
 export interface DispatchServices {
+  dial?: import('../dispatch/service.js').Dial;
   /** Prepares mail drafts on the connections this process holds; only the running service has it. */
   mail?: import('../dispatch/drivers.js').MailComposer;
   /** Asks the running service of this home to work the receptionist's dispatches now; false: none runs. */
