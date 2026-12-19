@@ -38,6 +38,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'safety.operator_segments            none',
         'notices.include_summary             false',
         'identity.self_pairing               false',
+        'contacts_sink.auto_send             false',
         'knowledge.levels                    owner default',
         'knowledge.elevation.passphrase      false',
         'knowledge.elevation.internal_call   false',
