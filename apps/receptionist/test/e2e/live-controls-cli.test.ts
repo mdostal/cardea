@@ -109,7 +109,9 @@ describe('live-call controls from a separate cardea process (PANT-2787)', () => 
     const liveRow = async (): Promise<Row> => {
       const rows = await live();
       const row = rows.find((r) => callId === '' || r.session_id === callId);
-      if (row === undefined) expect.fail(await explain(`the live call is gone: calls live listed ${JSON.stringify(rows)}`));
+      if (row === undefined) {
+        throw new Error(await explain(`the live call is gone: calls live listed ${JSON.stringify(rows)}`));
+      }
       return row;
     };
     const row = await liveRow();
@@ -135,7 +137,7 @@ describe('live-call controls from a separate cardea process (PANT-2787)', () => 
 
     // It ends the call. The caller is still talking when the end arrives: the `calls end` process can take
     // longer to start than the silence limit.
-    if (!relay.isOpen()) expect.fail(await explain('the call ended before `calls end`'));
+    if (!relay.isOpen()) throw new Error(await explain('the call ended before `calls end`'));
     expect(await cardea('calls', 'end', SLUG, id, '--yes')).toEqual({ session_id: id, ended: true, changed: true });
     clearInterval(talking);
     await waitFor(() => !relay.isOpen(), 10_000);
