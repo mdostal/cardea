@@ -38,11 +38,12 @@ The bus validates every event against its schema before it numbers it; an event 
 | `translation.ready` | `ofSeq` (the event translated), `language` | `text`: the translation |
 | `channel.note` | `note` (`reply_cut`, `inbound_cut`, `edit_replaced`, `edited_after_answer`, `deleted_after_answer`), optional `parts` | none: a text channel cut a reply or a message, or an edit or deletion arrived ([channels](channels.md)) |
 | `memory.skipped` | `reason` (`late`, `failed`) | none: a turn was answered without a search of the caller's [earlier conversations](memory.md#earlier-conversations) |
+| `usage.recorded` | `items`: `{ capability, adapterId, unit, amount }` for each adapter's work (`carrier` and `stt` in `ms`, `tts` in `chars`, `model` in `input_tokens` and `output_tokens`). Only when the conversation finishes, just before `session.ended`; facts only, no prices ([usage](usage.md)) | none |
 | `session.ended` | `outcome`, optional `why`, `targetId`, `reached`, `messageId`, then `endedBy`, `durationMs`, `turns`, optional `callId` | none |
 
 While an operator holds a conversation ([takeover.md](takeover.md)), `turn.heard` goes on and the operator's lines are `reply.spoken` with `by: operator`. A forward or an end the operator asked for has `by: operator` on `forward.attempted` and `operator_ended` as the `why` and `endedBy` of `session.ended`.
 
-A conversation that ends with a message gives, in order: `session.started`, then `turn.heard` and `reply.spoken` for each turn, then `action.decided`, `message.taken` and `session.ended`. `test/fixtures/events/` holds two recorded conversations, one forwarded and one with a message taken.
+A conversation that ends with a message gives, in order: `session.started`, then `turn.heard` and `reply.spoken` for each turn, then `action.decided`, `message.taken`, `usage.recorded` and `session.ended`. `test/fixtures/events/` holds two recorded conversations, one forwarded and one with a message taken.
 
 Events name a forward target by its id only. No phone number, rules text, prompt or key is ever put in an event; `test/events/no-leak.test.ts` checks the recorded fixtures for all of these.
 
@@ -101,7 +102,7 @@ const wired = composeEvents({
 
 | Decorator | Emits |
 | --- | --- |
-| `withEvents(host, bus, meta)` | `session.started`, `turn.heard`, `reply.spoken`, `guard.verdict`, `action.decided`, `session.ended` |
+| `withEvents(host, bus, meta)` | `session.started`, `turn.heard`, `reply.spoken`, `guard.verdict`, `action.decided`, `usage.recorded`, `session.ended` |
 | `withForwardEvents(channel, bus)` | `forward.attempted`, `forward.result` |
 | `runtimeEventSink(bus, session)` | `runtime.signal` |
 | `withRecordingEvents(control, bus)` | `recording.state` |

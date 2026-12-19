@@ -16,13 +16,7 @@
       "runtimeId": "fake-runtime",
       "modelId": "fake-model",
       "rulesHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "controls": [
-        "say",
-        "take",
-        "release",
-        "forward_now",
-        "end"
-      ]
+      "controls": ["say", "take", "release", "forward_now", "end"]
     },
     "untrusted": {
       "caller": {
