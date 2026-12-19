@@ -6,18 +6,40 @@ Every finished call and meeting keeps a usage record (PANT-2889): what each adap
 
 | Capability | Unit | Adapter id | What it is |
 | --- | --- | --- | --- |
-| `carrier` | `ms` | the channel (`channel.phone-twilio`, `channel.phone-plivo`, the meeting channel) | How long the conversation was connected on the carrier or meeting service |
-| `stt` | `ms` | the voice runtime | How long speech-to-text listened. Streaming STT listens for as long as the conversation is connected, so this is the connected time |
-| `tts` | `chars` | the voice runtime | Characters text-to-speech spoke: the opening line, the model's replies and the operator's lines during a takeover |
-| `model` | `input_tokens`, `output_tokens` | the model | Tokens the model took in and gave out, as the engine counted them |
+| `carrier` | `ms` | the channel (`channel.phone-twilio`, `channel.phone-plivo`, the meeting joiner) | How long the conversation was connected on the carrier or meeting service |
+| `stt` | `ms` | the adapter that heard the other party (see below) | How long speech-to-text listened. Streaming STT listens for as long as the conversation is connected, so this is the connected time |
+| `tts` | `chars` | the adapter that spoke (see below) | Characters text-to-speech spoke: the opening line, the model's replies, the engine's own lines (an apology, a refusal, the limit line, a handoff line), a speech-to-speech model's fixed lines and the operator's lines during a takeover |
+| `model` | `input_tokens`, `output_tokens` | the model | Tokens the conversation model took in and gave out, as the engine counted them |
 
-Speech is counted under the voice runtime, which runs the STT and TTS for the call. A speech-to-speech runtime (Gemini Live) has no separate STT or TTS: its audio is in the model's tokens, so its calls have `carrier` and `model` items only. A typed conversation (`cardea talk`, a text channel) has no carrier and no speech. A conversation that was discarded instead of finished has no call record, and so no usage.
+A typed conversation (`cardea talk`, a text channel) has no carrier and no speech. A conversation that was discarded instead of finished has no call record, and so no usage.
 
 Amounts are whole, non-negative numbers. An id Cardea cannot name is left out for the carrier and the speech, and is `unknown` for the model.
 
+### Who hears and who speaks
+
+Speech is counted under the adapter that did the work, which is not always the voice runtime:
+
+| Path | `stt` | `tts` |
+| --- | --- | --- |
+| Twilio number, carrier speech | `channel.phone-twilio` (Twilio hears and speaks) | `channel.phone-twilio` |
+| Plivo number, carrier speech | `channel.phone-plivo` (Deepgram, through the channel) | the receptionist's TTS adapter when it gives WAV, otherwise `channel.phone-plivo` (Deepgram) |
+| Plivo number, Gemini Live | none: the model hears the caller, and its own speech is in its tokens | the receptionist's TTS adapter when it gives WAV, otherwise `channel.phone-plivo`; only the fixed lines (the opening line, refusals, function lines, the operator's lines) |
+| Meeting, hosted bot (`channel.meet-hosted`) | `channel.meet-hosted` | the receptionist's TTS adapter, otherwise `channel.meet-hosted` |
+| Meeting, Google Meet in Chrome (`channel.meet-browser`) | `channel.meet-browser` (Meet's captions) | the receptionist's TTS adapter, otherwise `channel.meet-browser` |
+| Meeting, meeting bot on Zoom or Teams (`channel.meet-browser`) | `channel.meet-browser` | `channel.meet-browser` (the bot speaks itself) |
+| Meeting, dial-in (`channel.phone-twilio`) | `channel.phone-twilio` | `channel.phone-twilio` |
+| Talking to it by voice on this machine (`channel.local`, the LiveKit runtime) | the voice runtime | the voice runtime |
+
+The speaking adapter is chosen as the conversation starts. If a Plivo call falls back to Deepgram's voice midway because the TTS adapter failed, the rest of its characters are still counted under the TTS adapter.
+
+### What is not counted
+
+- **Model side calls.** Only the conversation model's own tokens are counted. The calls the receptionist makes around a conversation are not in its usage: the after-call summary, the contact card update, triage, translation and the contact extraction after a meeting. Their providers' own dashboards hold them.
+- **The bridged call after a forward.** `carrier` (and `stt`) on a forwarded call run from the start until the conversation hands the caller over. The part where the caller and the operator talk afterwards is a carrier call Cardea does not hear; the carrier's own call records hold its length.
+
 ## How it is recorded
 
-When a conversation finishes, the host decorator publishes a `usage.recorded` event just before `session.ended` ([events](events.md)). Its `data.items` are `{ capability, adapterId, unit, amount }`; it carries no text. The end-of-call transaction writes the items into `call_usage` together with the call, so a call and its usage are written together or not at all. Deleting a call (erasing a person, [data handling](data-handling.md)) deletes its usage; trimming old transcripts and events keeps it, since it holds no caller text.
+When a conversation finishes, the host decorator publishes a `usage.recorded` event ahead of `session.ended` ([events](events.md)). Its `data.items` are `{ capability, adapterId, unit, amount }`; it carries no text. The end-of-call transaction writes the items into `call_usage` together with the call, so a call and its usage are written together or not at all. Deleting a call (erasing a person, [data handling](data-handling.md)) deletes its usage; trimming old transcripts and events keeps it, since it holds no caller text.
 
 ## Reading it
 

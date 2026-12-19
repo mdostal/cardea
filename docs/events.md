@@ -38,7 +38,7 @@ The bus validates every event against its schema before it numbers it; an event 
 | `translation.ready` | `ofSeq` (the event translated), `language` | `text`: the translation |
 | `channel.note` | `note` (`reply_cut`, `inbound_cut`, `edit_replaced`, `edited_after_answer`, `deleted_after_answer`), optional `parts` | none: a text channel cut a reply or a message, or an edit or deletion arrived ([channels](channels.md)) |
 | `memory.skipped` | `reason` (`late`, `failed`) | none: a turn was answered without a search of the caller's [earlier conversations](memory.md#earlier-conversations) |
-| `usage.recorded` | `items`: `{ capability, adapterId, unit, amount }` for each adapter's work (`carrier` and `stt` in `ms`, `tts` in `chars`, `model` in `input_tokens` and `output_tokens`). Only when the conversation finishes, just before `session.ended`; facts only, no prices ([usage](usage.md)) | none |
+| `usage.recorded` | `items`: `{ capability, adapterId, unit, amount }` for each adapter's work (`carrier` and `stt` in `ms`, `tts` in `chars`, `model` in `input_tokens` and `output_tokens`). Only when the conversation finishes, ahead of `session.ended`; facts only, no prices ([usage](usage.md)) | none |
 | `session.ended` | `outcome`, optional `why`, `targetId`, `reached`, `messageId`, then `endedBy`, `durationMs`, `turns`, optional `callId` | none |
 
 While an operator holds a conversation ([takeover.md](takeover.md)), `turn.heard` goes on and the operator's lines are `reply.spoken` with `by: operator`. A forward or an end the operator asked for has `by: operator` on `forward.attempted` and `operator_ended` as the `why` and `endedBy` of `session.ended`.
