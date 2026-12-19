@@ -127,3 +127,13 @@ it('holds a signed draft by APPEND even at approval autonomy and reconciles oper
   await channel.poll(async () => {});
   expect(finish).toHaveBeenCalledWith('held', true, undefined);
 });
+
+it('refuses outbound dispatch before opening the mailbox', async () => {
+  const { channel, client, appended } = fakeImap();
+  client.close();
+  await expect(
+    channel.compose({ to: 'desk@example.org', subject: 'Hello', text: 'Hi', sessionId: 's', contactId: 'c' }),
+  ).rejects.toThrow('only drafts replies');
+  expect(client.usable).toBe(false);
+  expect(appended).toHaveLength(0);
+});

@@ -98,8 +98,8 @@ const digest = (value: string) => createHash('sha256').update(value).digest('hex
 
 // Both mailbox transports feed the same thread, triage and held-reply state machine.
 // Only Gmail supplies approval and send operations.
-export type MailApi = Omit<GmailApi, 'send' | 'draft' | 'thread' | 'exists'> &
-  Partial<Pick<GmailApi, 'send' | 'draft'>> & {
+export type MailApi = Omit<GmailApi, 'send' | 'draft' | 'compose' | 'thread' | 'exists'> &
+  Partial<Pick<GmailApi, 'send' | 'draft' | 'compose'>> & {
     exists(draft: string, parent: string): Promise<boolean>;
     thread(thread: string, parent?: string): ReturnType<GmailApi['thread']>;
     namespace?: string;
@@ -341,6 +341,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
    * connection does not draft.
    */
   async function compose(message: ComposeMessage): Promise<{ thread: string; held: string }> {
+    if (!api.compose) throw new Error('This connection only drafts replies');
     if (stop.signal.aborted) throw new Error('This connection is stopped');
     if (!drafts()) throw new Error('This connection does not draft mail');
     if (!prefix) await open();
