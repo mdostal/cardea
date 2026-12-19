@@ -620,7 +620,11 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
             adapter: FLAYR,
             source: prepared.source,
           });
-          if (!result.ok) throw new Error('Invalid Flayr character.');
+          if (!result.ok) {
+            throw new Error(
+              `Invalid Flayr character: ${result.errors.map((e) => `${e.file}: ${e.message}`).join('; ')}`,
+            );
+          }
         } finally {
           await prepared.cleanup?.();
         }
