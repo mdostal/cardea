@@ -4,7 +4,12 @@ import type { MeetingRoomSignal, MeetingUtterance, TextMeetingMedia } from '../.
 import { createEventBus } from '../../../src/events/bus.js';
 import { untrustedText } from '../../../src/events/types.js';
 import type { IntroOutcome } from '../../../src/meetings/networking/intro.js';
-import { attachIntroDrop, harvestLine, introAskLine, type NetworkingConfig } from '../../../src/meetings/networking/live.js';
+import {
+  attachIntroDrop,
+  harvestLine,
+  introAskLine,
+  type NetworkingConfig,
+} from '../../../src/meetings/networking/live.js';
 
 const SLUG = 'studio';
 const MEETING = 'meeting-0001';

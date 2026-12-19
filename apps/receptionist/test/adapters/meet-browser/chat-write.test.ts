@@ -2,7 +2,7 @@
 import { Window } from 'happy-dom';
 import type { Page } from 'playwright-core';
 import { afterEach, expect, it, vi } from 'vitest';
-import { panelWriter, writePanel } from '../../../src/adapters/channel/meet-browser/chat.js';
+import { panelWriter, type writePanel } from '../../../src/adapters/channel/meet-browser/chat.js';
 
 const room = 'abc-defg-hij';
 const link = `https://meet.google.com/${room}`;

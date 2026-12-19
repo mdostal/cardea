@@ -51,35 +51,35 @@ const answered = (result: MeetingIntroResult) => {
   return { id: result.id, posted: result.posted };
 };
 
-const answerOperation = (
-  answer: IntroAnswer,
-  description: string,
-): Operation<typeof introInput, typeof introOutput> => ({
-  name: `meetings.intro.${answer}`,
-  description,
-  input: introInput,
-  output: introOutput,
-  surfaces: { cli: true, api: true, mcp: false },
-  slugArg: 'slug',
-  scopes: ['write'],
-  mutates: true,
-  async handler(ctx: OperationContext, { slug, id }) {
-    const { typedConfirmation: _none, ...by } = changedBy(ctx);
-    return answered(await meetingsOf(ctx).intro(ctx.home, slug, { id, answer }, by));
-  },
-});
+const answering = (answer: IntroAnswer) =>
+  ({
+    input: introInput,
+    output: introOutput,
+    surfaces: { cli: true, api: true, mcp: false },
+    slugArg: 'slug',
+    scopes: ['write'],
+    mutates: true,
+    async handler(ctx: OperationContext, { slug, id }: z.infer<typeof introInput>) {
+      const { typedConfirmation: _none, ...by } = changedBy(ctx);
+      return answered(await meetingsOf(ctx).intro(ctx.home, slug, { id, answer }, by));
+    },
+  }) as const;
 
 /** Posts the intro waiting in a meeting the receptionist is in now. */
-export const meetingsIntroApproveOperation = answerOperation(
-  'approve',
-  'Post your approved intro in the meeting chat, where the receptionist was invited to and is waiting for your word. It needs the running service. The ask lapses after 10 minutes or when the receptionist changes room.',
-);
+export const meetingsIntroApproveOperation: Operation<typeof introInput, typeof introOutput> = {
+  ...answering('approve'),
+  name: 'meetings.intro.approve',
+  description:
+    'Post your approved intro in the meeting chat, where the receptionist was invited to and is waiting for your word. It needs the running service. The ask lapses after 10 minutes or when the receptionist changes room.',
+};
 
 /** Lets the intro waiting in a meeting go unposted. */
-export const meetingsIntroDeclineOperation = answerOperation(
-  'decline',
-  'Do not post your intro where the receptionist was invited to; it is not asked again in that room. It needs the running service.',
-);
+export const meetingsIntroDeclineOperation: Operation<typeof introInput, typeof introOutput> = {
+  ...answering('decline'),
+  name: 'meetings.intro.decline',
+  description:
+    'Do not post your intro where the receptionist was invited to; it is not asked again in that room. It needs the running service.',
+};
 
 export const MEETINGS_NETWORKING_OPERATIONS = [
   meetingsModeOperation,
