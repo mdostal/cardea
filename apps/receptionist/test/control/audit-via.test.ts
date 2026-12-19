@@ -167,6 +167,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       file: null,
       written: false,
       fixture: '{"name":"reviewed call call-1","caller":[],"model":[],"expect":{"outcome":"ended"}}\n',
+      replay: { met: true, failures: [] },
     },
   },
   'calls.live.say': {
@@ -315,6 +316,14 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   'threads.owner.set': {
     input: { slug: 'studio', thread: 'thread1', owner: 'operator' },
     output: { receptionist: 'studio', connection: 'channel.gmail', owner: 'operator', from: 'none', changed: true },
+  },
+  'trust.promote': {
+    input: { slug: 'studio', route: 'request_context_first', kind: 'text' },
+    output: { promoted: true },
+  },
+  'trust.demote': {
+    input: { slug: 'studio', route: 'request_context_first', kind: 'text' },
+    output: { promoted: false },
   },
   'quarantine.add': {
     input: { slug: 'studio', thread: 'thread1' },
@@ -597,6 +606,14 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       lines: [],
       next: 'cardea channels list studio',
     },
+  },
+  'storage.backup': {
+    input: {},
+    output: { stamp: '2026-12-18T03-00-00Z', backupsCopied: 1, recordingsCopied: 0, receptionists: ['studio'] },
+  },
+  'storage.connect': {
+    input: { repository: 's3:https://s3.example.com/bucket/cardea' },
+    output: { adapter: 'storage.restic', lines: [], next: 'cardea storage backup' },
   },
   'channels.audience': {
     input: { slug: 'studio', adapter: 'channel.test-chat', audience: 'operator_only' },
