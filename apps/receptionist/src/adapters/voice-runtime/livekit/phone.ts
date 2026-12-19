@@ -28,9 +28,15 @@ export class PhoneRooms {
 const homes = new WeakMap<object, Map<string, PhoneRooms>>();
 export function phoneRooms(home: object, slug: string) {
   let desks = homes.get(home);
-  if (!desks) homes.set(home, (desks = new Map()));
+  if (!desks) {
+    desks = new Map();
+    homes.set(home, desks);
+  }
   let rooms = desks.get(slug);
-  if (!rooms) desks.set(slug, (rooms = new PhoneRooms(slug)));
+  if (!rooms) {
+    rooms = new PhoneRooms(slug);
+    desks.set(slug, rooms);
+  }
   return rooms;
 }
 
@@ -105,15 +111,20 @@ export function liveKitPhone(hub: PhoneRooms, timers: VoiceTimers): LiveKitPhone
       socket.onClose(stop);
       const timeout = setTimeout(stop, 20000);
       try {
-        const ready = new Promise<CardeaLink>((resolve, reject) => {
+        const aborted = new Promise<never>((_, reject) => {
           signal.addEventListener('abort', () => reject(new Error('Phone connection ended')), { once: true });
+        });
+        const ready = new Promise<CardeaLink>((resolve) => {
           hub.waiting.set(room, (worker) => {
             link = worker;
             resolve(worker);
           });
         });
         if (!socket.isOpen()) stop();
-        const [worker] = await Promise.all([ready, phoneLeg(socket, server.caller(room), signal, stop)]);
+        const [worker] = await Promise.race([
+          aborted,
+          Promise.all([ready, phoneLeg(socket, server.caller(room), signal, stop)]),
+        ]);
         signal.throwIfAborted();
         if (!worker.isOpen()) throw new Error('Voice worker left');
         runtime.bindLink(id, worker, room);

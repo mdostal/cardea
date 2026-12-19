@@ -64,7 +64,7 @@ export function createLiveKitRuntime(deps: LiveKitRuntimeDeps): LiveKitRuntime {
   const sessions = new Map<string, { session: VoiceSession; room: string; link: CardeaLink }>();
   const terminations = new Map<string, Promise<void>>();
   const deletedRooms = new Set<string>();
-  const draining = false;
+  let draining = false;
 
   /** Resolves after `ms` on the injected timers (which have intervals only). */
   const after = (ms: number): Promise<void> =>
@@ -114,7 +114,7 @@ export function createLiveKitRuntime(deps: LiveKitRuntimeDeps): LiveKitRuntime {
       pending.delete(sessionId);
       const session = createVoiceSession(bound.link, conversation, {
         contact,
-        phone: deps.phone;
+        phone: deps.phone,
         timers: deps.timers,
         onEvent,
         labelOf: deps.labelOf,
