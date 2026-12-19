@@ -118,6 +118,7 @@ describe('S7.11 call review export to conversation fixture', () => {
         callsReviewExportOperation.input.parse({
           slug: 'front' as Slug,
           id: 'call-export-1',
+          expect_outcome: 'message_taken',
         }),
       );
       expect(preview.written).toBe(false);
@@ -131,6 +132,7 @@ describe('S7.11 call review export to conversation fixture', () => {
           slug: 'front' as Slug,
           id: 'call-export-1',
           to: outPath,
+          expect_outcome: 'message_taken',
         }),
       );
       expect(written.written).toBe(true);
@@ -156,7 +158,9 @@ describe('S7.11 call review export to conversation fixture', () => {
       const parsed = parseConvoScript(fileText, outPath);
       expect(parsed.caller).toHaveLength(2);
       expect(parsed.model).toHaveLength(2);
-      expect(parsed.expect.outcome).toBe('forwarded');
+      // The fixture asserts the outcome the operator expected, not the one the call had.
+      expect(parsed.expect.outcome).toBe('message_taken');
+      expect(parsed.review).toEqual({ rating: 'needs_work', state: 'open' });
     } finally {
       await store.close();
     }

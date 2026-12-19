@@ -1,8 +1,10 @@
+import { DISPATCH_OPERATIONS } from './ops/dispatch.js';
 import { INBOUND_OPERATIONS } from './ops/inbound.js';
 import { linkedinMarkSentOperation, linkedinPasteOperation } from './ops/linkedin.js';
 import { outreachMark, outreachUnmark } from './ops/outreach.js';
 import { QUARANTINE_OPERATIONS } from './ops/quarantine.js';
 import { THREADS_OPERATIONS } from './ops/threads.js';
+import { TRUST_OPERATIONS } from './ops/trust.js';
 // The one operations registry. Add an operation by defining it under ops/ and listing it here; the
 // CLI wraps it with registerOperationCommand and F6b exposes it on the operator API and MCP.
 
@@ -79,6 +81,7 @@ import {
   settingsWizardOperation,
 } from './ops/settings.js';
 import { statusGetOperation } from './ops/status.js';
+import { storageBackupOperation, storageBackupsOperation, storageConnectOperation } from './ops/storage.js';
 import { talkEndOperation, talkSayOperation, talkStartOperation, talkVoiceOperation } from './ops/talk.js';
 import { tokenRotateOperation } from './ops/token.js';
 import { tryEndOperation, trySayOperation, tryStartOperation } from './ops/try.js';
@@ -109,6 +112,9 @@ export const ALL_OPERATIONS = [
   channelsConnectOperation,
   channelsAudienceOperation,
   channelsDisconnectOperation,
+  storageBackupsOperation,
+  storageBackupOperation,
+  storageConnectOperation,
   statusGetOperation,
   doctorRunOperation,
   doctorFixOperation,
@@ -178,7 +184,9 @@ export const ALL_OPERATIONS = [
   outreachUnmark,
   ...THREADS_OPERATIONS,
   ...QUARANTINE_OPERATIONS,
+  ...TRUST_OPERATIONS,
   ...INBOUND_OPERATIONS,
+  ...DISPATCH_OPERATIONS,
   linkedinPasteOperation,
   linkedinMarkSentOperation,
   meetingsSyncOperation,

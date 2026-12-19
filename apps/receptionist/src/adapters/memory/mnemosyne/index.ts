@@ -31,3 +31,4 @@ export {
   MnemosyneMemorySettingsSchema,
   memoryMnemosyne,
 } from './descriptor.js';
+export { bindMemoryLayers, type CardeaLayer, cardeaManifest, type ScamReader } from './layers.js';

@@ -9,7 +9,7 @@ export interface SkippedThread {
 
 export interface UntrustedText {
   text: string;
-  source: 'party' | 'assistant' | 'operator' | 'summary' | 'translation';
+  source: 'party' | 'assistant' | 'operator' | 'summary' | 'translation' | 'brain';
   truncated: boolean;
 }
 
@@ -551,6 +551,8 @@ export interface InboxThreadRow {
 }
 
 export type CallReviewRating = 'good' | 'needs_work';
+/** What a reviewed call should have ended in, for its exported test case (PANT-2790). */
+export type CallReviewOutcome = 'forwarded' | 'message_taken' | 'ended';
 export type CallReviewTag = 'pitch' | 'booking' | 'memory' | 'tone';
 
 export interface CallReviewRow {
@@ -659,8 +661,22 @@ export interface Operations {
     output: { reviews: CallReviewRow[] };
   };
   'calls.review.export': {
-    input: { slug: string; id: string; to?: string; name?: string };
-    output: { call_id: string; file: string | null; written: boolean; fixture?: string };
+    input: {
+      slug: string;
+      id: string;
+      to?: string;
+      name?: string;
+      expect_outcome?: CallReviewOutcome;
+      reply_contains?: string[];
+      reply_excludes?: string[];
+    };
+    output: {
+      call_id: string;
+      file: string | null;
+      written: boolean;
+      fixture?: string;
+      replay: { met: boolean; failures: string[] };
+    };
   };
   'calls.live.list': { input: { slug: string }; output: { sessions: LiveCallSummary[] } };
   'calls.live.say': { input: LiveCallRef & { line: string }; output: { session_id: string; spoken: true } };
@@ -841,6 +857,34 @@ export interface Operations {
     output: ContactLevelsListOutput;
   };
   'inbound.list': { input: { slug: string; lane?: InboxLane; limit?: number }; output: { threads: InboxThreadRow[] } };
+  'inbound.report': {
+    input: { slug: string };
+    output: {
+      day: string;
+      routes: { route: TriageRoute; count: number }[];
+      automatic: number;
+      waiting: number;
+      quarantined: number;
+      links: string[];
+    };
+  };
+  'trust.list': {
+    input: { slug: string };
+    output: {
+      required: number;
+      records: {
+        route: TriageRoute;
+        kind: 'text' | 'link';
+        approved: number;
+        edited: number;
+        dropped: number;
+        clean: number;
+        promoted: boolean;
+        suggest: boolean;
+      }[];
+    };
+  };
+  'trust.demote': { input: { slug: string; route: TriageRoute; kind: 'text' | 'link' }; output: { promoted: boolean } };
   'quarantine.add': {
     input: { slug: string; thread: string; connection?: string };
     output: { id: string; state: 'quarantined'; created: boolean };

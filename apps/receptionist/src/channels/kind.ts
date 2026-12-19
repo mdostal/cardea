@@ -57,12 +57,18 @@ export interface ChannelContext
   stayOut?(person: string, thread: string): Promise<boolean>;
   mailbox?: {
     hold(draft: import('./text/runner.js').HeldReplyDraft): Promise<string>;
-    finish(id: string, sent: boolean): Promise<void>;
+    automatic?(
+      id: string,
+      send: (expected: string, stillAllowed: () => Promise<boolean>) => Promise<{ text: string }>,
+    ): Promise<boolean>;
+    finish(id: string, sent: boolean, text?: string): Promise<void>;
   };
   /** Who answers each thread of this connection (PANT-2937), for a mail channel. */
   threads?: import('../threads/owners.js').ThreadOwners;
   /** Inbound triage for a mail channel (PANT-2985): every message is routed before anything is drafted. */
   triage?: import('../triage/mail.js').MailTriage;
+  /** Lets a dispatch note a reply to a thread it started (PANT-2939), for a mail channel. */
+  dispatch?: { inbound(event: { thread: string; ref: string; scam: boolean }): Promise<void> };
   /** The connection's account label (PANT-2937); absent for the adapter's default account. */
   account?: string;
   /**

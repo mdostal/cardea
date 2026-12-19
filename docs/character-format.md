@@ -156,12 +156,37 @@ For binary image responses, POST the slug and image ID to `/api/v1/operations/ch
 
 A character package may include a full open-character profile alongside `states` and `persona`:
 
-- `sheet`: optional character sheet enforcing `age: "adult"` and `ai_labeled: true`, with optional `look` (500 chars), `tagline` (160 chars), and `pronouns` (40 chars).
+- `sheet`: optional character sheet enforcing `age: "adult"` and `ai_labeled: true`, with optional `look` (500 chars), `tagline` (160 chars), `pronouns` (40 chars), `licence` and `likeness` (see [Licence and likeness consent](#licence-and-likeness-consent)).
 - `wiki`: optional list of up to 16 UTF-8 markdown/text pages (`{ slug, title, path }`), each at most 64 KiB and contained inside the character folder.
 - `layers`: optional layered 2D art (`body`, `eyes` with `open`/`closed`/`wide`/`squint`, `brows` with `neutral`/`raised`/`furrowed`, and `mouth` shapes `A`–`F` plus `G`, `H`, `X`). Every layer image is checked by its bytes like state images and drives both the Meet camera canvas and the operator UI live character panel.
 - `models`: optional list of up to 4 3D models (`{ format: "gltf" | "glb" | "vrm", path }`), each at most 50 MiB, verified by glTF 2.0 JSON (`asset.version`) or GLB/VRM binary header (`glTF` magic, version 2).
 
 All persona names, wiki pages, 2D layers, and 3D models live in the install under `<home>/receptionists/<slug>/character/`, never in the repository.
+
+### Licence and likeness consent
+
+A character sheet may say who holds the rights to the character and whether it is a real person's likeness:
+
+```yaml
+sheet:
+  age: adult
+  ai_labeled: true
+  licence:                       # optional
+    holder: Example Studio       # 1 to 120 characters
+    live_agent_use: true         # may it be used as a live agent such as a receptionist
+  likeness:                      # optional
+    real_person: true            # the character looks or sounds like a real person
+    consent_ref: consent-0042    # 1 to 200 characters, the operator's reference to that person's consent
+```
+
+Both blocks are optional and both fields of `licence` are required when it is present. `likeness.real_person` is required when `likeness` is present; `consent_ref` is optional in the format.
+
+Placing a character on a receptionist (`cardea character import`, the setup wizard, the Flayr import and `cardea character refresh`) refuses it when:
+
+- `likeness.real_person` is `true` and there is no `consent_ref`, or
+- `licence.live_agent_use` is `false`.
+
+Nothing is copied and any character already on the receptionist stays. `cardea character validate` still reports such a folder as valid, because the format is valid; only placing it is refused. Cardea stores `consent_ref` as the operator's reference and does not check the consent itself. A character with neither block, such as the default Doorway character, is placed as before. `character.show` returns `licence` and `likeness` under `sheet`, with the holder and the consent reference as marked operator data.
 
 ## Flayr's live-agent pack
 

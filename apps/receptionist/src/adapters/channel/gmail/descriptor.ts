@@ -56,6 +56,16 @@ export async function createGmail(
     stayOut: ctx.stayOut,
     resume: (id) => runner.resumeHeldReply?.(id),
     settled: () => runner.settled(),
+    mismatch(sessionId) {
+      if (events)
+        emitSafely(events.bus, {
+          type: 'inbound.handoff_mismatch',
+          scopeId: events.scopeId,
+          sessionId,
+          channel: { id: events.channelId, kind: 'message' },
+          data: { field: 'owner' },
+        });
+    },
     announce(sessionId, change) {
       if (events === undefined) return;
       emitSafely(events.bus, {
@@ -66,14 +76,14 @@ export async function createGmail(
         data: change,
       });
     },
-    sent(sessionId, held) {
+    sent(sessionId, held, automatic) {
       if (events === undefined) return;
       emitSafely(events.bus, {
         type: 'reply.sent',
         scopeId: events.scopeId,
         sessionId,
         channel: { id: events.channelId, kind: 'message' },
-        data: { replyId: held, approval: 'operator' },
+        data: { replyId: held, approval: automatic ? 'earned' : 'operator' },
       });
     },
     gap: () => ctx.onError(new Error('Gmail history expired; reading resumed from the newest mail and a gap is noted')),
@@ -122,6 +132,8 @@ export async function createGmail(
     ...runner,
     /** Sends one held draft the operator approved, when the connection's mode sends on approval (PANT-2940). */
     sendHeld: mail.sendHeld,
+    /** Prepares a new mail as a held draft for a dispatch (PANT-2939); never sends it. */
+    compose: mail.compose,
     async run(host: Parameters<TextChannel['run']>[0], signal: AbortSignal) {
       signal.addEventListener('abort', () => stop.abort(), { once: true });
       await runner.run(host, signal);

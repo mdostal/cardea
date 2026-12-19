@@ -189,6 +189,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'data-handling.ts'),
       join('core', 'doctor.ts'),
       join('core', 'init.ts'),
+      // The install storage choice (PANT-2887): `storage_adapter` and the restic repository, install settings only.
+      join('core', 'install-storage.ts'),
       join('core', 'main.ts'),
       // Extraction reads only the channel number to interpret national phone numbers.
       join('core', 'meeting-contacts.ts'),
@@ -199,6 +201,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'meetings.ts'),
       join('core', 'outreach.ts'),
       join('core', 'receptionist-runtime.ts'),
+      // Connecting off-site backups writes the install storage settings (PANT-2887).
+      join('core', 'storage-services.ts'),
       // A try-it conversation reads how it sounds now: `persona.fillers` and `chattiness` (PANT-3007).
       join('core', 'stored-try.ts'),
       join('lifecycle', 'backup-restore.ts'),
@@ -208,6 +212,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('meetings', 'people.ts'),
       join('meetings', 'policy.ts'),
       join('meetings', 'rules.ts'),
+      // A dispatch reads the stored connections and how long a held reply waits (PANT-2939), handed to the engine.
+      join('operations', 'dispatch-settings.ts'),
       // The Inbox list reads the `channels` block and the response switches: where approving a draft sends it (PANT-2940).
       join('operations', 'ops', 'inbound.ts'),
       // Scenario validation uses the meeting fields only, before queuing the batch.

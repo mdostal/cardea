@@ -40,6 +40,8 @@ import { createEventStream } from '../control/events-stream/index.js';
 import { allowedHostsFrom, registerGuards } from '../control/guards.js';
 import { createMcpHttpPlugin } from '../control/mcp/http.js';
 import { createOperatorUi } from '../control/ui/mount.js';
+import { withDispatch } from '../dispatch/open.js';
+import { startDispatchTicker } from '../dispatch/ticker.js';
 import { type ConversationEventBus, createEventBus } from '../events/bus.js';
 import { createLiveJournal, LIVE_JOURNAL_DEFAULTS, type LiveJournal } from '../events/journal.js';
 import { askService } from '../home/ask-service.js';
@@ -47,11 +49,13 @@ import { removeRunFile, writeRunFile } from '../home/run-file.js';
 import { createTokenReader, createTokenResolver, secretsPath } from '../home/token.js';
 import { type Listeners, startListeners } from '../http/listeners.js';
 import { createPublicServer } from '../http/public.js';
+import { startNightlyStorageCopy } from '../lifecycle/storage-copy.js';
 import type { InstallAuditKind } from '../log/audit.js';
 import { createLogger, type Logger } from '../log/logger.js';
 import { storedHostedWiring } from '../meetings/hosted.js';
 import { buildJoinerKinds, type JoinerKinds } from '../meetings/joiners.js';
 import type { MeetingRunnerClock } from '../meetings/runner.js';
+import { dispatchSettings } from '../operations/dispatch-settings.js';
 import { operations } from '../operations/index.js';
 import type {
   AdapterServices,
@@ -68,6 +72,7 @@ import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
 import { createRepliesService } from '../replies/service.js';
+import { DEFAULT_STORAGE_ADAPTER, installStorageChoice, openInstalledRegistry } from '../settings/install.js';
 import { meetingsOf, repliesExpireDaysOf, sellersOf, textLimitsOf } from '../settings/schema.js';
 import {
   createSettingsChooser,
@@ -76,9 +81,10 @@ import {
   receptionistSettings,
   storedMailConnections,
 } from '../settings/service.js';
-import { readReceptionistFile } from '../store/receptionist-store.js';
+import { openReceptionistFile, readReceptionistFile } from '../store/receptionist-store.js';
 import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
+import { claimReport, reportText, yesterday } from '../triage/report.js';
 import { readTunnelStatus } from '../tunnel/status.js';
 import { createWhereServices } from '../where/services.js';
 import { createSetupServices } from '../wizard/setup.js';
@@ -114,6 +120,7 @@ import {
   notInitialised,
   publicKnowledgeFindings,
 } from './init.js';
+import { openInstallStorage } from './install-storage.js';
 import { openKnowledge } from './knowledge.js';
 import { linkedinService } from './linkedin.js';
 import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } from './listen-config.js';
@@ -129,6 +136,7 @@ import type { StoredSettingsAccess } from './receptionist-runtime.js';
 import { channelFindings } from './service-view.js';
 import { runStartHooks, type StartHook, type StartHookContext, startHooks } from './start-hooks.js';
 import { receptionistStatus } from './status.js';
+import { createStorageServices } from './storage-services.js';
 import { createStoredTalk } from './stored-talk.js';
 import { createStoredTry } from './stored-try.js';
 import { openStoredVoice, storedVoiceHook, type VoiceOptions } from './stored-voice.js';
@@ -326,6 +334,7 @@ export function instanceServices(
       open: (home) => mechanism.open(home),
     }),
     contactLinks: createContactLinksServices({ registry: mechanism.registry }),
+    storage: createStorageServices({ env }),
     agentPeers: createAgentPeerServices(),
     // Without the running side: joining and leaving are asked of the running service.
     meetings: createMeetingsServices({
@@ -351,6 +360,13 @@ export function instanceServices(
         return answer === undefined ? undefined : answer.ok ? { ok: true } : answer;
       },
     }),
+    // A CLI process holds no mail connection: it asks the running service to draft what waits (PANT-2939).
+    dispatch: {
+      async nudge(home, slug) {
+        const answer = await askService(home, 'dispatch.work', { slug }, SEND_ANSWER_MS);
+        return answer?.ok === true;
+      },
+    },
     recordUiAudit,
     async doctor(home: HomePath, probeModel?: boolean): Promise<DoctorFinding[]> {
       const findings = await runDoctor({ home, env });
@@ -573,6 +589,19 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     ...(connected === undefined
       ? {}
       : {
+          // The running service holds the mail connections, so it prepares a dispatch's mail drafts (PANT-2939).
+          dispatch: {
+            mail: {
+              has: (slug, connection) => connected.get(slug)?.instance(connection)?.compose !== undefined,
+              async compose(slug, connection, message) {
+                const instance = connected.get(slug)?.instance(connection);
+                if (instance?.compose === undefined)
+                  throw new Error(`Channel ${connection} is not running for ${slug}.`);
+                const made = await instance.compose(message);
+                return { thread: made.thread, replyId: made.held };
+              },
+            },
+          },
           replies: createRepliesService({
             deliver: async (slug, reply, text) => {
               const instance = connected.get(slug)?.instance(reply.channelId);
@@ -637,6 +666,18 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       : createNoticeDispatcher({
           bus,
           channelsOf: (slug) => connected.get(slug),
+          daily: {
+            slugs: () => connected.views().map((v) => v.slug),
+            async claim(slug) {
+              const file = await openReceptionistFile(home, slug as Slug);
+              try {
+                const report = await claimReport(file.store, yesterday());
+                return report && reportText(report, operatorUrl);
+              } finally {
+                await file.close();
+              }
+            },
+          },
           async includeSummary(slug) {
             const { document } = await readReceptionistFile(home, slug as Slug, readSettings);
             return document.notices?.include_summary === true;
@@ -811,6 +852,30 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     open: (slug) => openDataHandling(mechanism, home, slug),
     log: logger,
   });
+  // Every night at 03:00, a copy of every receptionist to the install storage adapter, when one other
+  // than this machine is chosen (PANT-2887: storage.restic sends it off-site, encrypted).
+  // The choice is read each night, so connecting backups while this runs needs no restart.
+  const nightly = startNightlyStorageCopy({
+    home,
+    open: async () => (await openInstallStorage(home, { env })).storage,
+    adapterRegistry: mechanism.registry,
+    due: async () => (await installStorageAdapterId(home)) !== DEFAULT_STORAGE_ADAPTER,
+    onDone: (result) =>
+      logger.info(
+        { stamp: result.stamp, snapshot: result.snapshot, receptionists: result.receptionists.length },
+        'nightly backup sent to the install storage adapter',
+      ),
+    onError: (error) => logger.warn({ err: error }, 'nightly backup to the install storage adapter failed'),
+  });
+  // Holds the drafts and follow-ups of dispatches that wait, and delivers outcomes to a webhook (PANT-2939).
+  const dispatches = startDispatchTicker({
+    receptionists: () => receptionists.filter((r) => r.state === 'ready').map((r) => r.slug),
+    work: (slug) =>
+      withDispatch(home, slug as Slug, { ...(services.dispatch ?? {}) }, dispatchSettings, async (engine) => {
+        await engine.work();
+      }),
+    log: logger,
+  });
   // What the last run did not finish: calls that cannot be searched yet, and card updates.
   const comparisons = startComparisons(
     mechanism,
@@ -843,7 +908,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         removeRunFile(home, process.pid);
         streams.dispose();
         live.close();
-        await Promise.all([retention.stop(), cardRetries.stop(), comparisons.stop()]);
+        nightly.stop();
+        await Promise.all([retention.stop(), cardRetries.stop(), comparisons.stop(), dispatches.stop()]);
         await stopHooks();
         await Promise.all([listeners.operator.close(), listeners.public?.close()]);
         // Open test conversations are hung up and written like any other call.
@@ -909,6 +975,16 @@ async function usingRoutedAdapter(
 }
 
 /** The install settings as a start hook reads and writes them: keys and values, each write audited without its value. */
+/** The install storage adapter id the install settings name. */
+async function installStorageAdapterId(home: HomePath): Promise<string> {
+  const registry = await openInstalledRegistry(home);
+  try {
+    return installStorageChoice(await registry.installSettings()).adapter;
+  } finally {
+    await registry.close();
+  }
+}
+
 function installSettingsOf(store: SystemStore): NonNullable<StartHookContext['install']> {
   return {
     read: () => store.installSettings(),

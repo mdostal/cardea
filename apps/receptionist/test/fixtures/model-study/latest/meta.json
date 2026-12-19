@@ -1,0 +1,28 @@
+{
+  "date": "2026-01-15",
+  "spendUsd": 3.21,
+  "capUsd": 10,
+  "runs": [
+    {
+      "kind": "llm",
+      "id": "fixture-flash",
+      "status": "done",
+      "usd": 0.4
+    },
+    {
+      "kind": "llm",
+      "id": "fixture-pro",
+      "status": "skipped-cap",
+      "usd": 0
+    }
+  ],
+  "setsPerModel": 1,
+  "judges": ["judge-one", "judge-two"],
+  "discovered": ["fixture/next-flash"],
+  "call": {
+    "minutes": 3,
+    "callerMinutes": 1.5,
+    "replyChars": 850,
+    "turns": 12
+  }
+}

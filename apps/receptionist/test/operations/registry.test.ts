@@ -30,6 +30,8 @@ const NOT_SECRET: Record<string, readonly string[]> = {
   // The names of the secrets to type in on the server (`<adapter>:<name>`), never a value.
   'where.move': ['secrets_to_enter'],
   'where.receive': ['required_secrets'],
+  // The label of a context item the pipeline sent with its list, never a credential.
+  'dispatch.show': ['key'],
 };
 const home = '/nonexistent/cardea-home' as HomePath;
 
