@@ -223,9 +223,6 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('phone', 'start-hook.ts'),
       join('phone', 'stored.ts'),
       READER,
-      // The context-first ask is made of the `context_asks` lines only (PANT-2946, D62).
-      join('triage', 'context-ask.ts'),
-      join('triage', 'mail.ts'),
       join('wizard', 'apply.ts'),
       join('wizard', 'calendar-read.ts'),
       join('wizard', 'setup.ts'),

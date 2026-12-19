@@ -5,27 +5,12 @@
 // get in (D62). The lines are protected like `sellers.standing_offer` (D41), since a person reads each one.
 // The operator's own words live in their install, never in the repo.
 import { z } from 'zod';
+import { CONTEXT_ASK_KEYS, type ContextAskKey, type ContextAsks } from '../triage/context-ask-keys.js';
 
 /** The longest one line of the block may be. */
 export const CONTEXT_ASK_LINE_MAX = 400;
 
-/**
- * Each line and when it is used: `opening` and `closing` around every ask; `compensation`, `scope` and `role`
- * when the message did not say what it pays, what the work is, or the role does not match; `general` for any
- * other reason (an unverified sender, a young domain, a held lookup); `async_video` and `screener_call` offer
- * those fallbacks when the calendar policy has them on (the screener line is followed by its earliest date).
- */
-export const CONTEXT_ASK_KEYS = [
-  'opening',
-  'compensation',
-  'scope',
-  'role',
-  'general',
-  'async_video',
-  'screener_call',
-  'closing',
-] as const;
-export type ContextAskKey = (typeof CONTEXT_ASK_KEYS)[number];
+export { CONTEXT_ASK_KEYS, type ContextAskKey, type ContextAsks };
 
 const SINGLE_LINE = /^[^\p{Cc}]+$/u;
 
@@ -43,9 +28,6 @@ export const contextAsksBlock = z.strictObject(
 );
 
 export type ContextAsksBlock = z.infer<typeof contextAsksBlock>;
-
-/** The operator's context-ask lines; a key the operator did not write is absent. */
-export type ContextAsks = Readonly<Partial<Record<ContextAskKey, string>>>;
 
 /** The context-ask lines of a document; a block that does not parse reads as none. */
 export function contextAsksOf(document: object): ContextAsks {

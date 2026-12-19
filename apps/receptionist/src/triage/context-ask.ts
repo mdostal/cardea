@@ -6,7 +6,7 @@
 // which code makes from the policy. A draft holding a figure that is in neither is refused (D62).
 import { numbersInText } from '@cardea/conversation';
 import type { FallbackOffer } from '../policy/slots.js';
-import type { ContextAskKey, ContextAsks } from '../settings/context-asks.js';
+import type { ContextAskKey, ContextAsks } from './context-ask-keys.js';
 import type { TriageDecision, TriageSignal } from './types.js';
 
 /** The reason lines, each with the signal that picks it. Any other reason picks `general`. */
