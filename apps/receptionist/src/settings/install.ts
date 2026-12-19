@@ -15,7 +15,6 @@ export const INSTALL_KEYS = [
   'public_base_url',
   'max_concurrent_meetings',
   'callers.shared_memory',
-  'callers.keep_receptionist',
   'knowledge_levels',
   'storage_adapter',
   'storage_folder',
@@ -38,10 +37,13 @@ export interface InstallDocument {
   public_base_url?: string;
   /** Maximum simultaneous meetings across all receptionists in this install. */
   max_concurrent_meetings?: number;
-  /** Caller memory sharing and receptionist affinity defaults (D58). */
+  /**
+   * Caller memory sharing (D58). `keep_receptionist` is not a setting yet: nothing chooses a
+   * receptionist for a known caller, so it would change nothing (PANT-2796). It comes back with the
+   * story that builds that choice; `caller_last_receptionist` is already recorded for it.
+   */
   callers?: {
     shared_memory: boolean;
-    keep_receptionist: boolean;
   };
   /** Install-level storage adapter id (defaults to `storage.local`). */
   storage_adapter?: string;
@@ -96,7 +98,7 @@ export function parseInstallSetting(key: string, value: string): { key: InstallK
     }
     return { key, value: String(n) };
   }
-  if (key === 'callers.shared_memory' || key === 'callers.keep_receptionist') {
+  if (key === 'callers.shared_memory') {
     const trimmed = value.trim().toLowerCase();
     if (trimmed === 'true' || trimmed === 'on' || trimmed === '1') return { key, value: 'true' };
     if (trimmed === 'false' || trimmed === 'off' || trimmed === '0') return { key, value: 'false' };
@@ -145,11 +147,6 @@ export function parseInstallSetting(key: string, value: string): { key: InstallK
 /** Reads `callers.shared_memory` from stored install settings (default true per D58). */
 export function installSharedMemory(stored: Readonly<Record<string, string>>): boolean {
   return stored['callers.shared_memory'] !== 'false';
-}
-
-/** Reads `callers.keep_receptionist` from stored install settings (default true per D58). */
-export function installKeepReceptionist(stored: Readonly<Record<string, string>>): boolean {
-  return stored['callers.keep_receptionist'] !== 'false';
 }
 
 /** Reads the install-level storage choice from stored install settings, defaulting to `storage.local`. */
@@ -204,7 +201,6 @@ export async function readInstallDocument(registry: SystemStore): Promise<Instal
   const doc: InstallDocument = {
     callers: {
       shared_memory: installSharedMemory(stored),
-      keep_receptionist: installKeepReceptionist(stored),
     },
   };
   if (stored.public_base_url !== undefined) doc.public_base_url = stored.public_base_url;
