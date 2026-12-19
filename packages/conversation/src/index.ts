@@ -48,9 +48,19 @@ export {
   ActionSchema,
   DECISION_CAPS,
   type DecisionAction,
+  THOUGHT_CAPS,
+  type ThoughtDecision,
   type TurnDecision,
   TurnDecisionSchema,
 } from './loop/actions.js';
+export {
+  BRAIN_DEFAULTS,
+  type BrainAnswer,
+  type BrainConfig,
+  isFollowUp,
+  type ThoughtEvent,
+  type ThoughtRecord,
+} from './loop/brain.js';
 export {
   CONTEXT_HOOK_MAX_CHARS,
   type Conversation,
@@ -106,7 +116,8 @@ export {
   type RecallPassage,
   type SearchHit,
 } from './memory/contract.js';
-export { type MemoryPart, memoryPart, type ToolPart, toolPart } from './parts.js';
+// `brainPart` is the engine's own: nothing outside it may make a thought.
+export { type BrainPart, type MemoryPart, memoryPart, type ToolPart, toolPart } from './parts.js';
 export {
   isRealtimeFunction,
   REALTIME_ARGUMENTS,
