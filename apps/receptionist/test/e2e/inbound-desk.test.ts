@@ -19,11 +19,13 @@ import { firstNumberLimits, type LlmAdapter, type LlmRequest, type TurnDecision 
 import { describe, expect, it } from 'vitest';
 import { createGmail } from '../../src/adapters/channel/gmail/descriptor.js';
 import type { Message } from '../../src/adapters/channel/gmail/mail.js';
+import { formatSlotTime } from '../../src/booking/format.js';
 import { TEXT_LIMIT_DEFAULTS } from '../../src/channels/text/limits.js';
 import { storedSettings } from '../../src/cli/services.js';
 import { CONTACTS_SINK_CAPABILITY, CONTACTS_SINK_NONE_ID } from '../../src/contracts/contacts-sink.js';
 import { createApiPlugin } from '../../src/control/api/plugin.js';
 import { createTerminalApprovals } from '../../src/control/approvals/terminal.js';
+import type { BookingAdapter } from '../../src/contracts/booking.js';
 import type { HomeRuntime } from '../../src/core/adapters.js';
 import { createLiveSide } from '../../src/core/live-side.js';
 import { openReceptionistRuntime } from '../../src/core/receptionist-runtime.js';
@@ -35,14 +37,15 @@ import type { ConversationEvent } from '../../src/events/types.js';
 import { createOperatorServer } from '../../src/http/operator.js';
 import { operations } from '../../src/operations/index.js';
 import type { OperationServices } from '../../src/operations/types.js';
-import { proposeSlots, readCalendarPolicy, storedContactLevels } from '../../src/policy/index.js';
+import { readCalendarPolicy, storedContactLevels } from '../../src/policy/index.js';
+import { proposeSlots } from '../../src/policy/slots.js';
 import { mailboxReplies } from '../../src/replies/mailbox.js';
 import { stayOut } from '../../src/replies/outreach.js';
 import { listHeldReplies } from '../../src/replies/store.js';
 import { openReceptionistFile } from '../../src/store/receptionist-store.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { threadOwners } from '../../src/threads/owners.js';
-import { createTriage, listInbox, listQuarantine, mailTriage } from '../../src/triage/index.js';
+import { createTriage, listInbox, listQuarantine, mailTriage, workingHoursOf } from '../../src/triage/index.js';
 import { channelsHome } from '../channels/harness.js';
 import { storeConnections } from '../dispatch/support.js';
 import { bearer, captureLogger, TOKEN } from '../http/support.js';
@@ -64,6 +67,8 @@ const AFTERNOON = '2026-12-15T20:00:00.000Z';
 const LATER = '2026-12-16T20:00:00.000Z';
 /** What the booking provider calls free: one time inside the block, two outside it. */
 const PROVIDER_FREE = [IN_BLOCK, AFTERNOON, LATER];
+/** The zone the booking times are written in. */
+const ZONE = 'America/Chicago';
 
 const CLIENT_DOMAIN = 'northbridge-partners.example';
 const FOUNDER = 'rami@dunehollow.example';
@@ -191,6 +196,7 @@ async function desk(variant: Variant, messages: Message[]) {
     'recording.audio_default': 'false',
     'booking.mode': 'hold',
     'booking.event_type': '101',
+    'booking.time_zone': ZONE,
   })) {
     expect((await h.run(['settings', 'set', STUDIO, key, value], h.person)).err).toBe('');
   }
@@ -223,7 +229,16 @@ async function desk(variant: Variant, messages: Message[]) {
   onCleanup(() => server.close());
   const opened = h.mechanism.open(h.home);
   onCleanup(() => opened.close());
-  const booking = calcomBookingAdapter(server);
+  // The provider's free times are answered in memory, so they are there when the conversation's first
+  // turn is written (the runtime fetches them without waiting); booking itself goes to the fake Cal.com.
+  const booking: BookingAdapter = {
+    ...calcomBookingAdapter(server),
+    slots: async (window) =>
+      PROVIDER_FREE.filter((start) => start >= window.from && start <= window.to).map((start) => ({
+        eventTypeId: window.eventTypeId,
+        start,
+      })),
+  };
   const runtime = {
     ...opened,
     resolver: {
@@ -279,6 +294,11 @@ async function desk(variant: Variant, messages: Message[]) {
   // The receptionist's own model would classify; here a fake that finds a role mismatch where there is one.
   const classifier = fakeClassifier({ subject_role: 'fractional_cto', body_role: 'senior_developer', sender_kind: 'other' });
   const triage = createTriage({ domains: fakeDomains(DOMAINS), llm: classifier, freeMailDomains: [FREE_MAIL] });
+  // The imported policy's working hours, read as each message is vetted, as `inboundTriage` reads them.
+  const workingHours = () => {
+    const stored = readCalendarPolicy(h.home, slug(STUDIO));
+    return stored === undefined ? undefined : workingHoursOf(stored.policy);
+  };
   const channel = await createGmail(
     scope,
     settings,
@@ -292,7 +312,7 @@ async function desk(variant: Variant, messages: Message[]) {
       stayOut: (person, thread) => stayOut(store, CHANNEL, thread, person, async () => undefined),
       mailbox: mailboxReplies(store, CHANNEL, 7),
       threads: threadOwners(store, CHANNEL),
-      triage: mailTriage({ triage, store, connection: CHANNEL, contacts: storedContactLevels(store) }),
+      triage: mailTriage({ triage, store, connection: CHANNEL, contacts: storedContactLevels(store), workingHours }),
       // A message in a thread a dispatch started is the person's reply, as the running service wires it.
       dispatch: { inbound: (event) => noteInbound(store, { connection: CHANNEL, ...event }, new Date(NOW)) },
       events: { bus, scopeId: STUDIO, channelId: CHANNEL },
@@ -372,6 +392,15 @@ async function desk(variant: Variant, messages: Message[]) {
     hook,
     api,
     approve,
+    /** The operator sends the held draft of a thread from Gmail, as draft-only leaves it to them. */
+    sendFromGmail(thread: string) {
+      fake.exists = false;
+      const sent = incoming(draftText(fake.drafts.find((d) => d.threadId === undefined)?.raw ?? ''), `${thread}-sent`, [
+        'SENT',
+      ]);
+      sent.threadId = thread;
+      fake.threads[thread] = [...(fake.threads[thread] ?? []), sent];
+    },
     /** Puts one more message in the mailbox and lets one poll run. */
     async arrive(m: Message) {
       fake.messages = [...fake.messages, m];
@@ -383,8 +412,9 @@ async function desk(variant: Variant, messages: Message[]) {
   };
 }
 
-/** The start of a time as the prompt carries it, to see which of the provider's times were offered. */
-const offered = (prompts: readonly string[], iso: string) => prompts.some((p) => p.includes(iso.slice(0, 16)));
+/** Whether one of the provider's times was offered to the model, as the booking session writes it. */
+const offered = (prompts: readonly string[], iso: string) =>
+  prompts.some((p) => p.includes(`: ${formatSlotTime(iso, ZONE)}`));
 
 describe.each(VARIANTS)('S13.13 the inbound desk accepts the five fixtures $name', (variant) => {
   it('stands alone: the pipeline webhook is set only with a pipeline product, and no Rolodex is plugged in', async () => {
@@ -403,7 +433,7 @@ describe.each(VARIANTS)('S13.13 the inbound desk accepts the five fixtures $name
     expect(r.errors).toEqual([]);
     expect(r.routed()).toMatchObject([{ route: 'quarantine_scam', verified: false }]);
     expect(of(r.events, 'triage.quarantined')).toHaveLength(1);
-    expect((await listQuarantine(r.store)).map((q) => q.thread)).toEqual(['t-partner']);
+    expect((await listQuarantine(r.store)).map((q) => q.threadId)).toEqual(['t-partner']);
     expect((await r.api('quarantine.list', { slug: STUDIO })).status).toBe(200);
     // No draft, no held reply, no booking time offered.
     expect(r.fake.drafts).toEqual([]);
@@ -501,7 +531,9 @@ describe.each(VARIANTS)('S13.13 the inbound desk accepts the five fixtures $name
     const thread = held?.threadId ?? '';
     expect(r.fake.sent).toEqual([]);
 
-    // Ari answers in that thread: a replied outcome, and the receptionist drafts an answer with times.
+    // The operator sends it from Gmail; Ari answers in that thread: a replied outcome, and the receptionist
+    // drafts an answer with times.
+    r.sendFromGmail(thread);
     await r.arrive(followUpReply(thread));
     expect(r.errors).toEqual([]);
     expect(r.routed()).toMatchObject([{ route: 'escalate_or_book', verified: true }]);
@@ -522,7 +554,10 @@ describe.each(VARIANTS)('S13.13 the inbound desk accepts the five fixtures $name
     const worked = await r.api('dispatch.work', { slug: STUDIO });
     if (variant.pipeline) {
       // The pipeline reads the outcome back through its webhook.
-      expect(worked.body.data).toMatchObject({ webhook_delivered: 2, webhook_failed: 0 });
+      // The pipeline reads both outcomes back through its webhook: the dispatch as it was approved, the reply
+      // when the worker next runs.
+      expect(worked.body.data).toMatchObject({ webhook_delivered: 1, webhook_failed: 0 });
+      expect(new Set(r.hook.map((c) => c.url))).toEqual(new Set(['https://hooks.pipeline.example/cardea']));
       expect(r.hook.map((c) => JSON.parse(c.body).kind)).toEqual(['dispatched', 'replied']);
       expect(JSON.parse(r.hook[1]?.body ?? '{}')).toMatchObject({ kind: 'replied', person_ref: 'p1', thread: { id: thread } });
     } else {
