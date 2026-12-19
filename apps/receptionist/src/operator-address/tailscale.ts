@@ -207,7 +207,7 @@ export function createTailscaleClient(command: TailscaleCommand) {
       return run(['serve', '--bg', `--https=${HTTPS_PORT}`, target]);
     },
     async unserve(): Promise<void> {
-      await run(['serve', `--https=${HTTPS_PORT}`, 'off']);
+      if ((await run(['serve', `--https=${HTTPS_PORT}`, 'off'])).code!==0) throw new Error('Could not disable serve');
     },
     /** Runs `tailscale login`, passing the sign-in address it prints to `onUrl`; true once it exits signed in. */
     async login(onUrl: (url: string) => void): Promise<boolean> {
@@ -256,7 +256,7 @@ export function tailscaleProvider(deps: TailscaleDeps): OperatorAddressProvider 
       const before = await client.serveConfig();
       refuseFunnel(before);
       const current = before.web[hostPort];
-      if (current !== undefined && !sameTarget(current, target)) {
+      if (Object.hasOwn(before.web,hostPort) && !sameTarget(current, target)) {
         throw new OperatorAddressError(
           'serve_taken',
           `tailscale serve already publishes something else at https://${name}; Cardea does not replace it. Remove it with tailscale serve --https=443 off, or choose another way.`,
@@ -277,7 +277,7 @@ export function tailscaleProvider(deps: TailscaleDeps): OperatorAddressProvider 
       };
       // Checked again: Funnel turned on for this name meanwhile would publish the listener.
       try {
-        refuseFunnel(await client.serveConfig());
+        const after=await client.serveConfig(); refuseFunnel(after); if(!sameTarget(after.web[hostPort],target)) throw new OperatorAddressError('serve_failed','Tailscale did not forward to the operator listener.');
       } catch (error) {
         await undo();
         throw error;

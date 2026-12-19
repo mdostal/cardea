@@ -279,7 +279,7 @@ export function instanceServices(
   // Where Cardea runs: this machine's user service, a move over SSH, the local model's check call.
   const where = createWhereServices({ open: mechanism.open, adapters: mechanism.registry, env, version });
   // The trusted https address a phone reaches the operator listener on (D92).
-  const operatorAddress = createOperatorAddressService({ env });
+  const operatorAddress = createOperatorAddressService({ env,onSignInUrl:url=>process.stderr.write(`Sign in to Tailscale at ${url}\n`) });
   return {
     ...coreServices,
     receptionistStatus,
@@ -289,6 +289,7 @@ export function instanceServices(
       open: mechanism.open,
       phone,
       where,
+      operatorAddress,
       mnemosyneSpaces: () => mnemosyneSpacesHere(env),
     }),
     where,

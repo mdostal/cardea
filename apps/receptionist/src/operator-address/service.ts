@@ -3,7 +3,10 @@
 // fetching a one-time nonce from this operator listener through it, and only then stores it; a refused
 // or failed address stores nothing, and a serve the adapter added for it is taken down again.
 
-import { DEFAULT_HOST, DEFAULT_PORT, resolveListenConfig } from '../core/listen-config.js';
+import {ensureBinary} from '../tunnel/binary.js';
+import {TAILSCALE_PINS} from './pins.js';
+import {privateProbe,withCheckListener} from './probe.js';
+import { resolveListenConfig } from '../core/listen-config.js';
 import type { HomePath } from '../home/resolve.js';
 import { runningService } from '../home/run-file.js';
 import type { AuditSurface } from '../log/audit.js';
@@ -26,7 +29,7 @@ import {
 import {
   createTailscaleClient,
   findTailscale,
-  notInstalled,
+
   type TailscaleCommand,
   tailscaleProvider,
 } from './tailscale.js';
@@ -113,11 +116,7 @@ export function operatorListenerOf(home: HomePath, env: Record<string, string | 
     const url = new URL(running.operatorUrl);
     return { host: url.hostname.replace(/^\[|\]$/g, ''), port: Number(url.port) };
   }
-  try {
-    return resolveListenConfig(env as NodeJS.ProcessEnv).operator;
-  } catch {
-    return { host: DEFAULT_HOST, port: DEFAULT_PORT };
-  }
+  return resolveListenConfig(env as NodeJS.ProcessEnv).operator;
 }
 
 function overrideHosts(env: Record<string, string | undefined>): string[] {
@@ -131,13 +130,12 @@ function overrideHosts(env: Record<string, string | undefined>): string[] {
 export function createOperatorAddressService(deps: OperatorAddressDeps) {
   const store = deps.store ?? systemStoreSettings;
   const listenerOf = deps.listener ?? ((home: HomePath) => operatorListenerOf(home, deps.env));
-  const tailscaleCommand = (): TailscaleCommand => {
+  const tailscaleCommand = async(home:HomePath): Promise<TailscaleCommand> => {
     if (deps.tailscale !== undefined) return deps.tailscale;
-    const binary = findTailscale(deps.env);
-    if (binary === undefined) throw notInstalled();
+    const binary = findTailscale(deps.env) ?? (await ensureBinary({home,platform:process.platform,arch:process.arch,pins:TAILSCALE_PINS})).path;
     return { binary, ...(deps.env.HOME === undefined ? {} : { home: deps.env.HOME }) };
   };
-  const providerFor = (input: SetOperatorAddress): OperatorAddressProvider | undefined => {
+  const providerFor = async(home:HomePath,input: SetOperatorAddress): Promise<OperatorAddressProvider | undefined> => {
     if (input.provider === 'none') return undefined;
     if (input.provider === 'own_url') {
       if (input.url === undefined || input.url.trim() === '') {
@@ -149,12 +147,12 @@ export function createOperatorAddressService(deps: OperatorAddressDeps) {
       return ownUrlProvider(input.url, deps.resolve);
     }
     return tailscaleProvider({
-      command: tailscaleCommand(),
+      command: await tailscaleCommand(home),
       ...(deps.onSignInUrl === undefined ? {} : { onSignInUrl: deps.onSignInUrl }),
     });
   };
   const check = (home: HomePath, url: string): Promise<AddressCheck> =>
-    checkAddress(home, url, deps.fetcher ?? fetch, {
+    checkAddress(home, url, deps.fetcher ?? privateProbe, {
       ...(deps.checkTimeoutMs === undefined ? {} : { timeoutMs: deps.checkTimeoutMs }),
     });
 
@@ -176,7 +174,7 @@ export function createOperatorAddressService(deps: OperatorAddressDeps) {
      */
     async set(home: HomePath, input: SetOperatorAddress, by: { via: AuditSurface }): Promise<SetOutcome> {
       const before = storedFrom(await store.read(home));
-      const provider = providerFor(input);
+      const provider = await providerFor(home,input);
       if (provider === undefined) {
         await store.write(
           home,
@@ -187,13 +185,15 @@ export function createOperatorAddressService(deps: OperatorAddressDeps) {
           by,
         );
         const lines = ['operator address: none; the operator listener answers on this machine only.'];
-        if (before.provider === 'tailscale') lines.push(...(await this.unserveTailscale()));
+        if (before.provider === 'tailscale') lines.push(...(await this.unserveTailscale(home)));
         return { provider: 'none', lines };
       }
       const prepared = await provider.prepare(listenerOf(home));
-      const result = await check(home, prepared.url);
+      try {
+      const run=()=>check(home,prepared.url);
+      const result = deps.fetcher || runningService(home) ? await run() : await withCheckListener(home,listenerOf(home),run);
       if (!result.ok) {
-        await prepared.undo?.();
+
         throw new OperatorAddressError(
           'check_failed',
           `The address ${prepared.url} did not answer this operator listener's check (${result.reason}). Nothing was stored.`,
@@ -207,19 +207,20 @@ export function createOperatorAddressService(deps: OperatorAddressDeps) {
         ],
         by,
       );
+      }catch(error){await prepared.undo?.();throw error;}
       const lines = [
         `operator address: ${prepared.url} (${provider.id}); the check passed through it and it is stored.`,
         'The operator listener now accepts that name; the running service picks it up within seconds.',
       ];
       if (before.provider === 'tailscale' && provider.id !== 'tailscale')
-        lines.push(...(await this.unserveTailscale()));
+        lines.push(...(await this.unserveTailscale(home)));
       return { provider: provider.id, url: prepared.url, lines };
     },
 
     /** Takes down the tailscale serve Cardea added, when the client is here; best effort. */
-    async unserveTailscale(): Promise<string[]> {
+    async unserveTailscale(home:HomePath): Promise<string[]> {
       try {
-        await createTailscaleClient(tailscaleCommand()).unserve();
+        await createTailscaleClient(await tailscaleCommand(home)).unserve();
         return ['tailscale serve: the operator listener is no longer published to your tailnet.'];
       } catch {
         return ['tailscale serve: could not be turned off here; run tailscale serve --https=443 off.'];

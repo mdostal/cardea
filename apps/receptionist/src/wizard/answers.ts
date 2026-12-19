@@ -1,3 +1,4 @@
+import {ADDRESS_STEP,ADDRESS_URL_STEP} from './steps/operator-address.js';
 // The answers file (R0.5, R0.16, B6.4, B6.13 to B6.15): the answers of a scripted run, behind
 // `--answers <file>`. The file is untrusted text and is read strictly: the `yaml` package parses it
 // as a document, a walk over the parser's tokens refuses tags, anchors and aliases, and a duplicate
@@ -126,6 +127,7 @@ function knownFields(registry: Registry): Map<string, PlanField> {
     PHONE_NUMBER_STEP,
     EXISTING_NUMBERS_STEP,
     PUBLIC_ADDRESS_STEP,
+    ADDRESS_STEP, ADDRESS_URL_STEP,
   ]) {
     for (const field of step.fields) fields.set(field.name, field);
   }
