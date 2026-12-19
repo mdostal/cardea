@@ -315,6 +315,22 @@ export function setupAdapters(registry: Registry, capability: string): readonly 
     .filter((adapter) => !joinsByLinkOnly(adapter.id) && channelKindOf(adapter) !== 'message');
 }
 
+const offeredIds = (adapters: readonly AdapterDescriptor<string>[]) => adapters.map((adapter) => adapter.id);
+
+/**
+ * The booking choice names the calendar just chosen, and the booking service of the same name when
+ * there is one (PANT-2746, f39: five simulated personas looked for their calendar on this screen).
+ */
+export function calendarForBooking(answers: Answers, bookingIds: readonly string[]): string | undefined {
+  const calendar = answers[`adapters.${CALENDAR_CAPABILITY}`];
+  if (typeof calendar !== 'string' || !calendar.startsWith(`${CALENDAR_CAPABILITY}.`)) return undefined;
+  const name = optionLabel(`adapters.${CALENDAR_CAPABILITY}`, calendar);
+  const same = `booking.${calendar.slice(CALENDAR_CAPABILITY.length + 1)}`;
+  return bookingIds.includes(same)
+    ? `Your calendar is ${name}. To book on it too, choose ${optionLabel('adapters.booking', same)} here.`
+    : `Your calendar is ${name}; it only shows when you are busy and cannot book. To book, choose one of these services, or None.`;
+}
+
 function choiceStep(
   ask: CapabilityAsk,
   adapters: readonly AdapterDescriptor<string>[],
@@ -514,6 +530,7 @@ function resolve(
     if (home === 'deferred' || (home === undefined && skipped(groupId))) continue;
     const inStack = home === 'stack';
     const isInternalMemory = preset.id === 'internal-call-centre' && ask.capability === MEMORY_CAPABILITY;
+    const bookingNote = ask.capability === 'booking' ? calendarForBooking(answers, offeredIds(rawAdapters)) : undefined;
     const preferMnemosyne = ask.capability === MEMORY_CAPABILITY && opts?.mnemosyneSpaces === true;
     const withholdMnemosyne =
       ask.capability === MEMORY_CAPABILITY &&
@@ -543,6 +560,7 @@ function resolve(
       only === undefined && !inStack && ASKED_LATER.includes(ask.capability),
       [
         ...(isInternalMemory ? ['Account records for an internal call centre live in the chosen memory adapter.'] : []),
+        ...(bookingNote === undefined ? [] : [bookingNote]),
         ...(withholdMnemosyne && offered.length < rawAdapters.length
           ? [
               `${optionLabel(adapterChoiceKey(ask.capability), MEMORY_MNEMOSYNE)} is unavailable. Cardea could not confirm that the server supports separate spaces.`,

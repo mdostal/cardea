@@ -1,19 +1,27 @@
 // PANT-2746: persona simulation findings 9-23 (docs/research/persona-sim.md), the screens and their
 // copy. Each test names the finding it keeps fixed. Numbers are fictional (555-01xx).
+
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { FIELD_OPTION_LABELS } from '../../src/adapters/labels.js';
+import { MODEL_SUGGESTIONS } from '../../src/adapters/llm/models.js';
 import { createAdapterMechanism } from '../../src/core/main.js';
 import { homeCountry, internationalNumber, localeCountry, numberFormatHint } from '../../src/wizard/number-format.js';
-import { buildWizardPlan } from '../../src/wizard/plan.js';
-import { presetOf, SETUP_CHOICES } from '../../src/wizard/steps/core.js';
+import { buildWizardPlan, calendarForBooking } from '../../src/wizard/plan.js';
+import { answersStep } from '../../src/wizard/steps/answers.js';
+import { invitationsStep, inviteAddressStep, openingLineStep } from '../../src/wizard/steps/calendar.js';
+import { IDENTITY_STEP, presetOf, SETUP_CHOICES } from '../../src/wizard/steps/core.js';
 import {
   EXISTING_NUMBERS_KEY,
   existingNumbersFrom,
   existingNumbersStep,
   PHONE_NUMBER_STEP,
+  PUBLIC_ADDRESS_STEP,
   phoneIntentFrom,
 } from '../../src/wizard/steps/phone.js';
+import { RECORDING_REMINDER } from '../../src/wizard/steps/recording.js';
 import { FORWARD_NUMBER_KEY, SCREENING_STEP, screeningBlock } from '../../src/wizard/steps/screening.js';
+import { stackHeader } from '../../src/wizard/steps/stack.js';
 import { BOOT_STEP, PLACE_STEP } from '../../src/wizard/steps/where.js';
 
 const registry = createAdapterMechanism({ env: {} }).registry;
@@ -124,5 +132,58 @@ describe('persona simulation fixes: screens and copy (PANT-2746)', () => {
       expect(field.label).not.toMatch(/slug|line owner|Auth Token/);
     }
     expect(FIELD_OPTION_LABELS['reach.carrier']?.plivo?.about).toContain('Deepgram, a speech service');
+  });
+
+  it('f13 (stack): the stack screen says you need not understand it and what "Not sure" keeps', () => {
+    const help = flat(stackHeader([]).help);
+    expect(help).toContain('you do not need to understand them');
+    expect(help).toContain('Not sure? Keep the recommended set');
+    expect(help).not.toContain('Press Enter');
+  });
+
+  it('f17: the answers screen gives an example, a default and the commands without "slug"', () => {
+    const help = flat(answersStep().help);
+    expect(help).toContain('such as opening hours');
+    expect(help).toContain('most people start with it off');
+    expect(help).toContain('<short name>');
+    expect(help).not.toContain('<slug>');
+  });
+
+  it('f18: the meeting screens say they are about meetings, whose address to use, and cite no regulation', () => {
+    expect(flat(invitationsStep().help)).toContain('phone calls are not affected');
+    expect(flat(inviteAddressStep().help)).toContain('not your own');
+    const opening = flat(openingLineStep().help);
+    expect(opening).toContain('Not sure? Keep the standard line');
+    expect(opening).not.toMatch(/Article|Regulation|AI Act/);
+  });
+
+  it('f19: the recording screen starts with what is recorded and keeps consent', () => {
+    expect(RECORDING_REMINDER.split('\n')[0]).toContain('Whether the sound of phone calls is recorded');
+    expect(RECORDING_REMINDER).toMatch(/Consent:/);
+  });
+
+  it('f20 (example): the example answers file lists every suggested model', () => {
+    const example = readFileSync(new URL('../../../../answers.example.yaml', import.meta.url), 'utf8');
+    for (const { suggested } of Object.values(MODEL_SUGGESTIONS)) {
+      for (const model of suggested) expect(example).toContain(model);
+    }
+    expect(example).toContain('adapters.memory: memory.builtin');
+  });
+
+  it('f21: the booking screen says what the chosen calendar can and cannot do', () => {
+    const answers = { 'adapters.calendar': 'calendar.calcom' };
+    expect(calendarForBooking(answers, ['booking.calcom', 'booking.none'])).toContain('To book on it too, choose');
+    expect(calendarForBooking({ 'adapters.calendar': 'calendar.ics-feed' }, ['booking.calcom'])).toContain(
+      'cannot book',
+    );
+    expect(calendarForBooking({}, ['booking.calcom'])).toBeUndefined();
+  });
+
+  it('f44: the name screen says what the one-line purpose is for', () => {
+    expect(flat(IDENTITY_STEP.help)).toContain('Callers do not hear it.');
+  });
+
+  it('f46: the public address screen says what to move to when calls must never be missed', () => {
+    expect(flat(PUBLIC_ADDRESS_STEP.help)).toContain('move later to your own web address');
   });
 });

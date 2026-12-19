@@ -202,7 +202,8 @@ export const IDENTITY_STEP: CoreWizardStep = {
   help: [
     'First the name callers hear, usually your business name.',
     'Then a short name for commands and folders, filled in from the name (for "Example Tax Desk", example-tax-desk); you can change it.',
-    'Last, if you like, one line on what the receptionist is for.',
+    'Last, if you like, one line on what the receptionist is for: a note kept with it so you can tell your',
+    'receptionists apart. Callers do not hear it.',
   ].join('\n'),
   fields: [
     { name: BRAND_KEY, label: 'Name callers hear', kind: 'text', required: true },

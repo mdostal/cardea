@@ -18,16 +18,18 @@ export const MEETING_RECORD_AUDIO_KEY = 'meetings.record_audio';
 export const MEETING_RECORDING_UNSUPPORTED_NOTE = `${MEETING_RECORD_AUDIO_KEY}: not asked (the meeting joiner cannot record audio; transcript only).`;
 
 /** The consent and retention reminder, shown with the question. */
+// The decision first, then patient and client data, then the details (PANT-2746, f30: seven of thirty
+// simulated personas skimmed past the legal text; f41: five hesitated over patient data).
 export const RECORDING_REMINDER = [
-  RECORDING_PATHS_TEXT,
+  'Whether the sound of phone calls is recorded. A written transcript is kept either way.',
   `When audio is recorded, callers hear: "${RECORDING_ANNOUNCEMENT}"`,
-  'Consent: many places require that everyone on a call is told it is recorded, and some require',
-  'that they agree. Cardea announces the recording to every caller while audio recording is on;',
-  'check the rules where you and your callers are.',
-  'Retention: audio recordings are kept by your phone carrier, under your own account, and',
-  'transcripts stay on this machine, until you delete them. Decide how long you keep them and',
-  'delete what you no longer need.',
-  'Changing this later is a protected change: it needs your confirmation and is audited.',
+  'Patient or client details: recordings and transcripts can hold them. Transcripts stay on this',
+  'machine and recordings in your own phone carrier account, until you delete them. If your work',
+  'has rules on such records, choose do not record unless they allow it.',
+  'Consent: some places require that callers agree to a recording, not only hear about it; check',
+  'the rules where you and your callers are.',
+  RECORDING_PATHS_TEXT,
+  'Changing this later needs your confirmation and is logged.',
 ].join('\n');
 
 /** Shown with the meeting audio recording question when the joiner can record. */

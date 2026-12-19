@@ -83,7 +83,9 @@ export function stackHeader(rows: readonly StackRow[]): CoreWizardStep {
     id: STACK_STEP_ID,
     title: STACK_TITLE,
     help: [
-      'The technical pieces under the receptionist. Press Enter to use the recommended set; choose each piece to swap one.',
+      // Says nobody needs to know the pieces, and no "Press Enter" in a browser (PANT-2746, f15).
+      'The technical parts under the receptionist, listed for those who want to know; you do not need to understand them.',
+      'Not sure? Keep the recommended set: it works as it is, and each line says what it costs. Choose each piece only to swap one you know.',
       ...rows.map((row) => `${rowLine(row)}${row.note === undefined ? '' : ` — ${row.note}`}`),
     ].join('\n'),
     fields: [

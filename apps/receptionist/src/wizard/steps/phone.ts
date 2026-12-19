@@ -139,6 +139,8 @@ export const PUBLIC_ADDRESS_STEP: CoreWizardStep = {
     'Your phone company has to reach Cardea over the internet, and this machine has no public internet',
     'address of its own. With the free link, Cardea points your number at the new link each time it',
     'starts; Cloudflare does not promise it is always up. Not sure? Keep the free link.',
+    'If calls must never be missed, move later to your own web address; whoever runs your network can',
+    'set one up.',
   ].join('\n'),
   fields: [
     {
