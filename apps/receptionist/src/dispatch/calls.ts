@@ -1,17 +1,10 @@
 // Only the Plivo adapter invokes this, after signature verification. Match the carrier's
 // request first, then bind keypad and asynchronous machine events to the answered leg.
 import type { Store } from '../store/sqlite.js';
+import type { CallEvent } from './call-event.js';
 import type { DispatchEngine } from './service.js';
 import { getDispatch, itemByThread, updateItem } from './store.js';
 import { DEFAULT_CONNECTION, fillWording } from './types.js';
-
-export interface CallEvent {
-  request: string;
-  leg: string;
-  to: string;
-  kind: 'answer' | 'machine' | 'digits' | 'end';
-  digit: string;
-}
 
 export async function onCall(engine: DispatchEngine, store: Store, event: CallEvent): Promise<string | undefined> {
   const connection = DEFAULT_CONNECTION.call;

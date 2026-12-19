@@ -38,7 +38,7 @@ type Settings = z.infer<typeof settingsSchema>;
 export interface PlivoWiring extends Omit<PhoneTwilioWiring, 'runtime'> {
   /** Carrier speech through the Deepgram bridge, or a runtime that takes the raw stream (Gemini Live, PANT-2921). */
   runtime: CarrierSpeechRuntime | GeminiLiveRuntime;
-  outbound?(event: import('../../../dispatch/calls.js').CallEvent): Promise<string | undefined>;
+  outbound?(event: import('../../../dispatch/call-event.js').CallEvent): Promise<string | undefined>;
   resolveLine(slug: string): Promise<object | undefined>;
   /**
    * The receptionist's text-to-speech adapter, with its character's voice when one is installed, read
