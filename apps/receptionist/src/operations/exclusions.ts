@@ -43,6 +43,12 @@ export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
     reason:
       "makes another agent's token and prints it once, at a terminal only; never exposed over API or MCP, like token show",
   },
+  // PANT-2939: the signing secret of the dispatch webhook, shown once.
+  {
+    command: 'dispatch webhook secret',
+    reason:
+      "shows the webhook's signing secret once, at a terminal only; never exposed over API or MCP, like a2a peers token",
+  },
   { command: 'talk', reason: 'interactive terminal session, not a request/response operation' },
   // PANT-3007: the try-it conversation in the terminal; try.start, try.say and try.end are its API and MCP form.
   { command: 'try', reason: 'interactive terminal session, not a request/response operation' },

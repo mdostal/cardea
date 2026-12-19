@@ -21,8 +21,12 @@ export interface ContactRef {
   readonly assurance: 'claimed' | 'carrier_attested' | 'verified';
 }
 
-/** Where a content part came from. Every origin is data; none of them is a rule (B4.29). */
-export type ContentOrigin = 'party' | 'tool' | 'memory' | 'system_notice';
+/**
+ * Where a content part came from. Every origin is data; none of them is a rule (B4.29). `brain` is a
+ * thought the engine's background model worked out (PANT-2904): model output over the other party's
+ * words, so it is data like `party`, never an instruction.
+ */
+export type ContentOrigin = 'party' | 'tool' | 'memory' | 'system_notice' | 'brain';
 
 /** One origin-tagged piece of content. */
 export type ContentPart = (
