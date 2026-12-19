@@ -121,6 +121,11 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     about:
       'Offers the people it meets to no contact book. Each contact’s level, the basic lists and handovers stay here.',
   },
+  'contacts_sink.rolodex': {
+    label: 'Rolodex',
+    about:
+      'Offers each person to your Rolodex for review, directly or through Pantheon. Nothing is added until you accept it there.',
+  },
   'calendar.ics-feed': {
     label: 'Private calendar link',
     about: 'A private link to your calendar that most calendar apps can give you. Read only; no sign-up.',
