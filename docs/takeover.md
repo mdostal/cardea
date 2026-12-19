@@ -40,7 +40,7 @@ A refused control answers with a fixed message that starts with one of these cod
 
 The live calls are in the process that answers them: `cardea start`. The controls reach a call through **that service's operator API** (`POST /api/v1/operations/calls.live.*`), and `release` and `end` also through its MCP endpoint (`/mcp`, when `CARDEA_MCP_HTTP=1`).
 
-Every `cardea` command is a process of its own and holds no calls, so `cardea calls say|take|release|forward|end` fail with "A live call can only be steered from the running Cardea service, which holds the live calls; this process runs none." `cardea calls recording-stop`, `recording-start` and `cardea mcp` over stdio have the same limit, and `cardea calls live` lists no call. A conversation in `cardea talk` runs inside that command and cannot be steered from a second terminal.
+Every `cardea` command is a process of its own and holds no calls, so `cardea calls say|take|release|forward|end`, `cardea calls recording-stop|recording-start`, `cardea calls live` and the same tools of `cardea mcp` over stdio send the request, with its confirmation, to the operator API of the service running on the same home, which runs and audits it (PANT-2787). Its answer or refusal is printed as it gave it. When no service runs on the home, a control fails with "Cardea is not running on this home, and only the running service holds live calls; run cardea start." and `cardea calls live` lists no call. The service audits the control as `via: api`, beside the `via: cli` (or `mcp`) row of the process that asked. A conversation in `cardea talk` runs inside that command and cannot be steered from a second terminal.
 
 ```sh
 header=<a new file outside any git repository>

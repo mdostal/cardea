@@ -7,7 +7,8 @@
 //      running there are none.
 //   4. Remove route bindings and stop adapters; then check that every call that was live has its
 //      record in the file, and report the ones that do not (`callsNotKept`)
-//   5. Delete `<home>/receptionists/<slug>/` (contained, no symlinks)
+//   5. Erase its rows in the install contacts outbox (`<home>/install/memory.db`, secure_delete on),
+//      then delete `<home>/receptionists/<slug>/` (contained, no symlinks)
 //   6. Optionally purge unshared secrets (`--purge-secrets`; shared secrets are always kept)
 //   7. Delete registry row and write tombstone (slug, time, counts) to `system_audit`
 // Resumable: a crash after step 2 leaves state `removing`; running again finishes removal.
@@ -16,9 +17,11 @@ import { chmodSync, existsSync, lstatSync, readFileSync, renameSync, writeFileSy
 import { join } from 'node:path';
 import { encodeSecretKey, type Registry } from '@cardea/conversation';
 import { localSecretsPath } from '../adapters/secrets-local.js';
+import { deleteForReceptionist } from '../contacts-outbox/store.js';
 import type { HomePath } from '../home/resolve.js';
 import type { OperationVia } from '../operations/types.js';
 import { readSettings } from '../settings/service.js';
+import { INSTALL_DIR, INSTALL_MEMORY_DB, openInstallMemoryStore } from '../store/install-memory-store.js';
 import { openReceptionistStore, RECEPTIONIST_APPLICATION_ID, RECEPTIONIST_DB } from '../store/receptionist-store.js';
 import { containedReceptionistDir, parseSlug, removeReceptionistDir, type Slug } from '../store/slug.js';
 import { openStore } from '../store/sqlite.js';
@@ -58,6 +61,8 @@ export type RemoveResult =
       counts: RemovalCounts;
       providerRecordings: number;
       routeBindingsRemoved: number;
+      /** Rows of this receptionist erased from the install contacts outbox. */
+      contactProposalsRemoved: number;
       secretsPurged: string[];
       secretsKept: string[];
       /** Calls that were live when the removal began and left no record in the file before it was deleted. */
@@ -122,6 +127,21 @@ async function sessionsWithoutRecord(dir: string, sessions: readonly string[]): 
     }
   } catch {
     return [...sessions];
+  }
+}
+
+/**
+ * Erases the receptionist's rows in the install contacts outbox. No install memory file means no rows;
+ * the file is never created here.
+ */
+async function eraseOutboxRows(home: HomePath, sys: SystemStore, receptionistId: string): Promise<number> {
+  const dbPath = join(home, INSTALL_DIR, INSTALL_MEMORY_DB);
+  if (!existsSync(dbPath)) return 0;
+  const memory = await openInstallMemoryStore(home, { instanceId: sys.instanceId });
+  try {
+    return await deleteForReceptionist(memory, receptionistId);
+  } finally {
+    await memory.close();
   }
 }
 
@@ -313,7 +333,9 @@ export async function removeReceptionist(
     const callsNotKept = await sessionsWithoutRecord(dirCheck.dir, sessions);
     ({ counts, providerRecordings } = await readCountsIfPresent(dirCheck.dir));
 
-    // 4. Delete `<home>/receptionists/<slug>/` (contained, no symlinks).
+    // 4. Erase its contact proposals in the install outbox (PANT-3070), after the calls have ended so
+    //    none is added behind the delete, then delete `<home>/receptionists/<slug>/` (contained, no symlinks).
+    const contactProposalsRemoved = await eraseOutboxRows(home, sys, row.id);
     await input.hooks?.onBeforeDeleteDir?.(dirCheck.dir);
     const removed = removeReceptionistDir(dirCheck.dir);
     if (!removed.ok) return { ok: false, reason: removed.reason };
@@ -341,6 +363,7 @@ export async function removeReceptionist(
     const statement = buildErasureStatement({
       slug,
       providerRecordingsCount: providerRecordings,
+      contactProposalsRemoved,
       secretsPurged,
       secretsKept,
     });
@@ -351,6 +374,7 @@ export async function removeReceptionist(
       counts,
       providerRecordings,
       routeBindingsRemoved,
+      contactProposalsRemoved,
       secretsPurged,
       secretsKept,
       callsNotKept,
