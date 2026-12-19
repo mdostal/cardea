@@ -13,17 +13,25 @@ if [[ -z "$engine" || "$engine" == none ]]; then
   exit 1
 fi
 
+# A loaded machine can need longer than the default for npm ci, the build and the tests in the container.
+limit=${CARDEA_NEW_OPERATOR_TIMEOUT:-15m}
+
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 commit=$(git rev-parse HEAD)
 git clone --quiet --no-local --depth 1 . "$work/repo"
 test "$(git -C "$work/repo" rev-parse HEAD)" = "$commit"
 echo "clone $commit ${SECONDS}s"
+status=0
 tar -C "$work/repo" --exclude=.git -cf - . |
-  timeout 15m "$engine" run --rm -i --user node node:24-slim bash -euc '
+  timeout "$limit" "$engine" run --rm -i --user node node:24-slim bash -euc '
     test "$(id -u)" != 0
     cd "$(mktemp -d)"
     tar -xf -
     bash scripts/new-operator-inside
-  '
+  ' || status=$?
+if (( status == 124 )); then
+  echo "new-operator: the container did not finish within $limit; set CARDEA_NEW_OPERATOR_TIMEOUT (for example 45m) on a loaded machine" >&2
+fi
+(( status == 0 )) || exit "$status"
 echo "NEW OPERATOR OK $commit"
