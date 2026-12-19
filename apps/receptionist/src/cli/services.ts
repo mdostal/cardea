@@ -15,6 +15,7 @@ import {
   type ReceptionistRuntime,
   type StoredSettingsAccess,
 } from '../core/receptionist-runtime.js';
+import type { MemoryProbe } from '../core/seat-memory.js';
 import { withRunningService } from '../core/service-view.js';
 import type { StartHook } from '../core/start-hooks.js';
 import { openTrialReceptionist } from '../core/stored-try.js';
@@ -61,6 +62,8 @@ export interface CliSeams {
   logger?: Logger;
   /** The clock of the meetings, in place of this machine's. */
   meetingsClock?: MeetingRunnerClock;
+  /** The memory of the machine, in place of this machine's. */
+  memory?: MemoryProbe;
   /** How often the running service looks for a change of its text channels. */
   channelsPollMs?: number;
 }
@@ -123,6 +126,7 @@ export function cliStartService(
       ...(seams.hooks ? { hooks: seams.hooks } : {}),
       ...(seams.listen ? { config: seams.listen } : {}),
       ...(seams.meetingsClock ? { meetingsClock: seams.meetingsClock } : {}),
+      ...(seams.memory ? { memory: seams.memory } : {}),
       ...(seams.channelsPollMs === undefined ? {} : { channelsPollMs: seams.channelsPollMs }),
     });
   };
