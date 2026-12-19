@@ -40,7 +40,7 @@ it('PANT-3083 imports an approved VRM into models/ after checking its size and S
     model(files, '/approved', vrm),
     model(files, '/approved-again', vrm),
     model(files, '/draft', glb('draft'), { approved: false }),
-    model(files, '/wrong-hash', other, { sha256: sha(vrm) }),
+    model(files, '/wrong-hash', other, { sha256: 'a'.repeat(64) }),
     model(files, '/wrong-size', other, { bytes: other.length + 1 }),
     model(files, '/no-hash', other, { sha256: null }),
     model(files, '/unknown-format', other, { format: 'fbx' }),
