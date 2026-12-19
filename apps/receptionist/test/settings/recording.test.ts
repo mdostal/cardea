@@ -196,6 +196,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'meetings-watch.ts'),
       join('core', 'meetings.ts'),
       join('core', 'outreach.ts'),
+      // Reads `callers.shared_memory` only, to resolve a contact's links across receptionists (PANT-2796).
+      join('core', 'pairing-side.ts'),
       join('core', 'receptionist-runtime.ts'),
       // A try-it conversation reads how it sounds now: `persona.fillers` and `chattiness` (PANT-3007).
       join('core', 'stored-try.ts'),
