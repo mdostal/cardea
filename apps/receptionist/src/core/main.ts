@@ -78,9 +78,10 @@ import {
   receptionistSettings,
   storedMailConnections,
 } from '../settings/service.js';
-import { readReceptionistFile } from '../store/receptionist-store.js';
+import { openReceptionistFile, readReceptionistFile } from '../store/receptionist-store.js';
 import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
+import { claimReport, reportText, yesterday } from '../triage/report.js';
 import { readTunnelStatus } from '../tunnel/status.js';
 import { createWhereServices } from '../where/services.js';
 import { createSetupServices } from '../wizard/setup.js';
@@ -642,6 +643,18 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       : createNoticeDispatcher({
           bus,
           channelsOf: (slug) => connected.get(slug),
+          daily: {
+            slugs: () => connected.views().map((v) => v.slug),
+            async claim(slug) {
+              const file = await openReceptionistFile(home, slug as Slug);
+              try {
+                const report = await claimReport(file.store, yesterday());
+                return report && reportText(report, operatorUrl);
+              } finally {
+                await file.close();
+              }
+            },
+          },
           async includeSummary(slug) {
             const { document } = await readReceptionistFile(home, slug as Slug, readSettings);
             return document.notices?.include_summary === true;
