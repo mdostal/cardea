@@ -16,6 +16,19 @@ export interface UntrustedText {
 /** Outside text, keyed by the JSON path of the output field it belongs to (the F6b envelope). */
 export type Untrusted = Record<string, UntrustedText>;
 
+/** How a receptionist sounds in a try-it conversation (PANT-3007). */
+export interface TrySound {
+  fillers: boolean;
+  chattiness: 'brief' | 'normal' | 'chatty';
+}
+
+/** One persona setting a try-it conversation changed, with the terminal command that keeps it. */
+export interface TryChange {
+  setting: 'persona.fillers' | 'chattiness';
+  value: string;
+  command: string;
+}
+
 export interface ReceptionistSummary {
   slug: string;
   level: string;
@@ -440,6 +453,40 @@ export interface ContactCardRemoveOutput {
 
 export type HeldReplyState = 'held' | 'sent' | 'dropped';
 
+export type OutboxState = 'waiting' | 'sent' | 'dropped' | 'failed';
+
+/**
+ * One person in the contacts outbox (PANT-2881). The ids, states and times are Cardea's; every text
+ * field (`name`, `emails`, `phones`, `handles`, `org`, `title`, `where`, `summary`) is what the other
+ * party said or showed and arrives in the envelope's `untrusted` map, never as markup or instruction.
+ */
+export interface OutboxProposalRow {
+  id: string;
+  state: OutboxState;
+  kind: string;
+  contact: string;
+  created_at: string;
+  updated_at: string;
+  sent_at: string | null;
+  attempts: number;
+  last_error: string | null;
+  name?: string | null;
+  emails?: string[];
+  phones?: string[];
+  handles?: string[];
+  org?: string | null;
+  title?: string | null;
+  where?: string | null;
+  summary?: string | null;
+}
+
+export interface OutboxResult {
+  id: string;
+  result: 'sent' | 'already_sent' | 'failed' | 'refused' | 'dropped' | 'already_dropped' | 'missing';
+  status?: 'created' | 'updated' | 'unchanged';
+  note?: string;
+}
+
 export interface HeldReplyRow {
   id: string;
   session_id: string;
@@ -693,6 +740,33 @@ export interface Operations {
     output: { reply: HeldReplyRow };
   };
   'linkedin.mark_sent': { input: { slug: string; id: string }; output: { reply: HeldReplyRow } };
+  'contacts.outbox.list': {
+    input: { slug: string; state?: OutboxState; limit?: number };
+    output: {
+      receptionist: string;
+      adapter: string;
+      chosen: boolean;
+      auto_send: boolean;
+      counts: Record<OutboxState, number>;
+      proposals: OutboxProposalRow[];
+      next: string;
+    };
+  };
+  'contacts.outbox.send': {
+    input: { slug: string; id: string };
+    output: {
+      receptionist: string;
+      adapter: string;
+      sent: number;
+      failed: number;
+      results: OutboxResult[];
+      next: string;
+    };
+  };
+  'contacts.outbox.drop': {
+    input: { slug: string; id: string };
+    output: { receptionist: string; dropped: number; results: OutboxResult[]; next: string };
+  };
   'replies.list': {
     input: { slug: string; state?: HeldReplyState; limit?: number };
     output: { replies: HeldReplyRow[]; skipped?: SkippedThread[] };
@@ -742,6 +816,23 @@ export interface Operations {
   };
   'talk.end': { input: { session_id: string }; output: { session_id: string; outcome: TalkOutcome } };
   'talk.voice': { input: { slug: string }; output: { configured: boolean } };
+  // Try it now (PANT-3007): a receptionist with no memory; replies and greetings are in `untrusted`.
+  'try.start': {
+    input: { slug: string };
+    output: { session_id: string; opening_line: string | null; suggested_line: string; sound: TrySound };
+  };
+  'try.say': {
+    input: { session_id: string; text: string };
+    output: {
+      session_id: string;
+      replies: string[];
+      tuned: { changes: TryChange[]; words: string[]; opening_line: string | null } | null;
+      refused: string | null;
+      ended: boolean;
+      sound: TrySound;
+    };
+  };
+  'try.end': { input: { session_id: string }; output: { session_id: string; to_keep: TryChange[] } };
   'contacts.card.show': { input: ContactCardRef; output: ContactCardShowOutput };
   'contacts.card.set': { input: ContactCardSetInput; output: ContactCardSetOutput };
   'contacts.card.remove': { input: ContactCardRemoveInput; output: ContactCardRemoveOutput };

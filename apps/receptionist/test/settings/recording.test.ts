@@ -178,10 +178,14 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'agent-peers.ts'),
       // Booking reads the `booking` block (event type, time zone, meet_link, create_mode; PANT-2718).
       join('core', 'booking.ts'),
+      // Reads `adapters.contacts_sink` and `contacts_sink.auto_send`, to offer a finished call's person (PANT-2881).
+      join('core', 'call-contacts.ts'),
       join('core', 'caller-cards.ts'),
       join('core', 'channels-services.ts'),
       join('core', 'connected-channels.ts'),
       join('core', 'connected-side.ts'),
+      // Reads the `adapters` block only, to tell a chosen contact book from none.
+      join('core', 'contacts-sink.ts'),
       join('core', 'data-handling.ts'),
       join('core', 'doctor.ts'),
       join('core', 'init.ts'),
@@ -195,6 +199,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'meetings.ts'),
       join('core', 'outreach.ts'),
       join('core', 'receptionist-runtime.ts'),
+      // A try-it conversation reads how it sounds now: `persona.fillers` and `chattiness` (PANT-3007).
+      join('core', 'stored-try.ts'),
       join('lifecycle', 'backup-restore.ts'),
       join('lifecycle', 'remove.ts'),
       join('meetings', 'hosted.ts'),
@@ -217,6 +223,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('wizard', 'steps', 'calendar.ts'),
       join('wizard', 'steps', 'core.ts'),
       join('wizard', 'steps', 'screening.ts'),
+      // How it sounds reads the persona caps and the offer format (PANT-3007).
+      join('wizard', 'steps', 'sound.ts'),
       join('wizard', 'steps', 'storage.ts'),
     ]);
     const opImports = collectModuleReferences(parseFile(resolve(appSrc, 'operations', 'ops', 'settings.ts')))

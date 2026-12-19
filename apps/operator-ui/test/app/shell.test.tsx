@@ -10,6 +10,7 @@ const LABELS = [
   'Inbox',
   'Calls',
   'Contacts',
+  'Contacts outbox',
   'Levels',
   'Messages',
   'Waiting replies',

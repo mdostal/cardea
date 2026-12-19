@@ -32,6 +32,8 @@ import { CONTACTS_OPERATIONS } from './ops/contacts.js';
 import { CONTACTS_CARD_OPERATIONS } from './ops/contacts-card.js';
 import { contactsImportOperation } from './ops/contacts-import.js';
 import { CONTACTS_LINKS_OPERATIONS } from './ops/contacts-links.js';
+import { CONTACTS_OUTBOX_OPERATIONS } from './ops/contacts-outbox.js';
+import { CONTACTS_SINK_OPERATIONS } from './ops/contacts-sink.js';
 import { contactsForgetOperation, memoryExportOperation, retentionRunOperation } from './ops/data-handling.js';
 import { doctorFixOperation, doctorRunOperation } from './ops/doctor.js';
 import {
@@ -79,6 +81,7 @@ import {
 import { statusGetOperation } from './ops/status.js';
 import { talkEndOperation, talkSayOperation, talkStartOperation, talkVoiceOperation } from './ops/talk.js';
 import { tokenRotateOperation } from './ops/token.js';
+import { tryEndOperation, trySayOperation, tryStartOperation } from './ops/try.js';
 import { uiSessionsListOperation, uiSessionsRevokeOperation } from './ops/ui.js';
 import { WHERE_OPERATIONS } from './ops/where.js';
 import { wizardNextOperation, wizardStackOperation } from './ops/wizard.js';
@@ -149,9 +152,14 @@ export const ALL_OPERATIONS = [
   talkSayOperation,
   talkEndOperation,
   talkVoiceOperation,
+  tryStartOperation,
+  trySayOperation,
+  tryEndOperation,
   ...KNOWLEDGE_OPERATIONS,
   ...CONTACTS_OPERATIONS,
   ...CONTACTS_CARD_OPERATIONS,
+  ...CONTACTS_SINK_OPERATIONS,
+  ...CONTACTS_OUTBOX_OPERATIONS,
   ...CONTACTS_LINKS_OPERATIONS,
   ...A2A_OPERATIONS,
   contactsImportOperation,

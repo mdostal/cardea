@@ -268,6 +268,12 @@ const text = z.strictObject({
 /** Notices to the operator's own channels (channels plan 4.3). `include_summary` is a protected key. */
 const notices = z.strictObject({ include_summary: flag('notices.include_summary') });
 
+/**
+ * What a receptionist's contact book does without asking (PANT-2881, D81). `auto_send` is off unless an
+ * operator turned it on at the terminal: every proposal then waits in the contacts outbox for a send.
+ */
+const contactsSink = z.strictObject({ auto_send: flag('contacts_sink.auto_send') });
+
 /** What people may do about their own identity (channels plan 4.4). `self_pairing` is a protected key. */
 const identity = z.strictObject({ self_pairing: flag('identity.self_pairing') });
 
@@ -465,6 +471,7 @@ const booking = z.strictObject({
     .max(BOOKING_NOTICE_HOURS_MAX)
     .optional(),
   time_zone: z.string().min(1).max(80).optional(),
+  hold_in_meetings: flag('booking.hold_in_meetings').optional(),
   meet_link: flag('booking.meet_link').optional(),
   create_mode: z.enum(BOOKING_CREATE_MODES, { error: () => 'booking.create_mode must be hold or book' }).optional(),
 });
@@ -549,6 +556,7 @@ export const settingsDocument = z.strictObject({
   channels: channels.optional(),
   text: text.optional(),
   notices: notices.optional(),
+  contacts_sink: contactsSink.optional(),
   identity: identity.optional(),
   knowledge: z
     .strictObject({
@@ -739,6 +747,7 @@ export interface BookingSettings {
   daily_limit: number;
   notice_hours: number;
   time_zone: string;
+  hold_in_meetings: boolean;
   /** Add a video meeting link (Google Meet) unless a request says otherwise. */
   meet_link: boolean;
   /** `booking.create`: hold the meeting for approval, or book it straight away. */
@@ -755,6 +764,7 @@ export function bookingOf(document: { booking?: z.infer<typeof booking> }): Book
     daily_limit: stored.daily_limit ?? BOOKING_DAILY_LIMIT_DEFAULT,
     notice_hours: stored.notice_hours ?? BOOKING_NOTICE_HOURS_DEFAULT,
     time_zone: stored.time_zone ?? 'UTC',
+    hold_in_meetings: stored.hold_in_meetings ?? false,
     meet_link: stored.meet_link ?? true,
     create_mode: stored.create_mode ?? 'hold',
   };

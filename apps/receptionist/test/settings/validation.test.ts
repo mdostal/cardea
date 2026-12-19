@@ -17,7 +17,7 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'recording.audio_default, recording.per_call_override, recording.announce, ' +
         'retention.transcripts_days, retention.contacts_days, retention.recordings_days, ' +
         'retention.card_follows_transcripts, safety.rules_version, ' +
-        'safety.operator_segments.add, safety.operator_segments.remove, notices.include_summary, replies.hold, replies.expire_days, identity.self_pairing, knowledge.levels, knowledge.elevation.passphrase, knowledge.elevation.internal_call, ' +
+        'safety.operator_segments.add, safety.operator_segments.remove, notices.include_summary, contacts_sink.auto_send, replies.hold, replies.expire_days, identity.self_pairing, knowledge.levels, knowledge.elevation.passphrase, knowledge.elevation.internal_call, ' +
         'memory.mention_first, memory.recall_max_chars, memory.last_call_max_chars, memory.recall_wait_ms, ' +
         'text.idle_minutes, ' +
         'text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day, meetings.auto_join, ' +
@@ -27,7 +27,7 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'meetings.dial_in.allowed_countries, meetings.dial_in.settle_seconds, meetings.sync_minutes, ' +
         'meetings.join_before_seconds, meetings.late_join_minutes, meetings.admit_wait_seconds, ' +
         'meetings.operator_wait_seconds, meetings.max_minutes, meetings.max_joins_per_day, meetings.max_concurrent_meetings, meetings.keep_days, ' +
-        'booking.mode, booking.event_type, booking.days_ahead, booking.daily_limit, booking.notice_hours, booking.time_zone, booking.meet_link, booking.create_mode, ' +
+        'booking.mode, booking.event_type, booking.days_ahead, booking.daily_limit, booking.notice_hours, booking.time_zone, booking.hold_in_meetings, booking.meet_link, booking.create_mode, ' +
         'sellers.signs.add, sellers.signs.remove, sellers.standing_offer, sellers.keep_limit, ' +
         'speech.pronunciations.set, speech.pronunciations.remove, chattiness, ' +
         'persona.offers.add, persona.offers.remove, persona.fillers, persona.examples.add, persona.examples.remove, ' +

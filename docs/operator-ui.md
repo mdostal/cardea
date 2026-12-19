@@ -389,6 +389,12 @@ every setting from `settings.show`, and applying runs the existing operations.
   resent with it. An approval-required change answers 202: the screen shows "Waiting for approval"
   with the approval id, the `cardea approve <id>` command and a link to the approvals screen. Nothing
   is approved in the browser.
+- **Try it now** (`TryIt.tsx`, PANT-3007): after a new receptionist is applied, a card offers a short
+  typed try through `try.start`, `try.say` and `try.end`, with no memory and nothing stored. The
+  receptionist's lines are drawn only from the envelope's `untrusted` part, as text. A line such as
+  "fewer fillers" changes the try and starts it again; the words saying so are Cardea's. "Finish" shows
+  what was tried, and "Keep it" sends `settings.set` for each change, which for these protected keys
+  answers 202: "Waiting for approval" with the `cardea approve <id>` command.
 - **Settings** (`Settings.tsx`, `src/settings/protected.ts`): the groups from `settings.show`, each
   setting edited in place and saved through `settings.set` with confirmation. Settings in the
   approval-required class (the level and whether it may respond, recording defaults, the fixed

@@ -116,6 +116,11 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Instantly and HeyReach',
     about: 'Checks both before a reply is drafted.',
   },
+  'contacts_sink.none': {
+    label: 'Keep contacts in Cardea only',
+    about:
+      'Offers the people it meets to no contact book. Each contact’s level, the basic lists and handovers stay here.',
+  },
   'calendar.ics-feed': {
     label: 'Private calendar link',
     about: 'A private link to your calendar that most calendar apps can give you. Read only; no sign-up.',
@@ -179,6 +184,15 @@ export const NO_ADAPTER_WORDS: OptionWords = Object.freeze({
  * words, by the field's key in the answers (`where.place`, `numbers.twilio.number_choice`).
  */
 export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string, OptionWords>>>> = Object.freeze({
+  // How the receptionist sounds (PANT-3007): the wizard's one question about it.
+  'persona.sound': {
+    casual: {
+      label: 'Casual and human',
+      about: 'Talks like a person at a front desk and says a small "uh" or "so" now and then on calls.',
+    },
+    polished: { label: 'Polished', about: 'Friendly and clear, with no fillers.' },
+    brief: { label: 'Brief', about: 'No fillers, short answers and very little small talk.' },
+  },
   type: {
     'incoming-calls': {
       label: 'Take messages',

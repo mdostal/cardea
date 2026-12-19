@@ -247,6 +247,30 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { session_id: 'sess-1' },
     output: { session_id: 'sess-1', outcome: { kind: 'ended', why: 'operator' } },
   },
+  'try.start': {
+    input: { slug: 'studio' },
+    output: {
+      session_id: 'try-1',
+      opening_line: 'Hello.',
+      suggested_line: 'what can you do?',
+      sound: { fillers: true, chattiness: 'normal' },
+    },
+  },
+  'try.say': {
+    input: { session_id: 'try-1', text: 'Hi' },
+    output: {
+      session_id: 'try-1',
+      replies: ['Hello.'],
+      tuned: null,
+      refused: null,
+      ended: false,
+      sound: { fillers: true, chattiness: 'normal' },
+    },
+  },
+  'try.end': {
+    input: { session_id: 'try-1' },
+    output: { session_id: 'try-1', to_keep: [] },
+  },
   'ui.sessions.revoke': {
     input: { id: 'ui_0123456789abcdef' },
     output: { revoked: true, id: 'ui_0123456789abcdef' },
@@ -471,6 +495,45 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       skipped: { count: 0, rows: [], reasons: {} },
       conflicts: { count: 0, rows: [] },
       dropped_values: { count: 0, rows: [] },
+    },
+  },
+  'contacts.outbox.list': {
+    input: { slug: 'studio' },
+    output: {
+      receptionist: 'studio',
+      adapter: 'contacts_sink.none',
+      chosen: false,
+      auto_send: false,
+      counts: { waiting: 0, sent: 0, dropped: 0, failed: 0 },
+      proposals: [],
+      next: 'cardea contacts sink show studio',
+    },
+  },
+  'contacts.outbox.send': {
+    input: { slug: 'studio', id: 'all' },
+    output: {
+      receptionist: 'studio',
+      adapter: 'contacts_sink.none',
+      sent: 0,
+      failed: 0,
+      results: [],
+      next: 'cardea contacts outbox list studio',
+    },
+  },
+  'contacts.outbox.drop': {
+    input: { slug: 'studio', id: 'all' },
+    output: { receptionist: 'studio', dropped: 0, results: [], next: 'cardea contacts outbox list studio' },
+  },
+  'contacts.sink.propose': {
+    input: { slug: 'studio', name: 'Sam Example', email: 'sam@example.com' },
+    output: {
+      receptionist: 'studio',
+      adapter: 'contacts_sink.none',
+      status: 'not_kept',
+      outbox_id: null,
+      contact: 'ct_0123456789abcdef01234567',
+      dedupe_ref: 'cardea:in_example:manual:manual-0123456789abcdef:ct_0123456789abcdef01234567',
+      sent: { name: 'Sam Example', emails: ['sam@example.com'], phones: [] },
     },
   },
   'contacts.forget': {

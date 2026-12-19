@@ -318,11 +318,20 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
       expect(presses.length, presses.join(' → ')).toBeLessThanOrEqual(10);
       const review = await page.getByRole('list', { name: 'Changes' }).innerText();
       if (path === 'phone') {
-        expect(review).toContain('reach.phone: true');
-        expect(review).toContain('number_choice: search_and_buy');
+        expect(review).toContain('Answer a phone number: yes, set up a phone number');
+        expect(review).toContain('Number: Buy a new number');
+        expect(review).not.toMatch(/reach\.phone|number_choice|search_and_buy/);
       } else {
-        for (const choice of ['Phone provider', 'Where it runs', 'Integrations', 'Character'])
-          expect(review).toContain(`Skipped ${choice}`);
+        for (const [choice, capability] of [
+          ['Phone provider', 'numbers'],
+          ['Where it runs', 'llm'],
+          ['Integrations', 'calendar'],
+          ['Character', 'character'],
+        ]) {
+          expect(review).toContain(
+            `${choice}\nSkipped for now. To set it up later, in the terminal: cardea settings wizard front-desk ${capability}`,
+          );
+        }
       }
       step(`${path} on ${size}: ${presses.length} presses to Create`);
       await page.context().close();
