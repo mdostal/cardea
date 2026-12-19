@@ -42,12 +42,12 @@ afterEach(async () => {
 });
 
 /** The browser's `receptionist.add`: the calendar answers in the body, the link held apart. */
-async function addFromBrowser() {
+async function addFromBrowser(link = LINK) {
   const body = {
     ...plainAnswers(SLUG),
     'adapters.calendar': CALENDAR_ICS_FEED_ID,
     'meetings.invite_address': DESK,
-    [FEED_FIELD]: LINK,
+    [FEED_FIELD]: link,
     'character.mode': 'none',
   };
   const split = heldCalendarLink(receptionistAddOperation, body, h.mechanism.registry);
@@ -108,6 +108,19 @@ it('a refused calendar leaves no trace of its link', async () => {
   expect(JSON.stringify(await registryRows('select * from approvals'))).not.toContain(LINK);
   expect(await approvals.list()).toEqual([]);
   expect(readFileSync(join(h.home, INSTANCE_DB)).includes(LINK)).toBe(false);
+});
+
+it('a calendar whose link was left empty does not stop the receptionist: it is set up at the terminal', async () => {
+  const output = await addFromBrowser('');
+  expect(output.slug).toBe(SLUG);
+  expect((await h.rows()).map((row) => row.slug)).toContain(SLUG);
+  expect(await calendarOf()).toBeNull();
+  // No approval: approving asks for nothing, so it could not set the calendar up.
+  expect(output.calendar_approval).toBeUndefined();
+  expect(output.calendar_notes).toEqual([expect.stringContaining(`cardea settings wizard ${SLUG} calendar`)]);
+  const approvals = createTerminalApprovals({ home: h.home, ops: operations, services: h.services });
+  expect(await approvals.list()).toEqual([]);
+  expect(await registryRows('select * from approval_secrets')).toEqual([]);
 });
 
 it('only a calendar link is held: any other protected value, or a file reference, is not', () => {

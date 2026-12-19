@@ -80,9 +80,12 @@ export interface SetupNotes {
   calendar?: CalendarSetupNote;
 }
 
-/** A calendar chosen away from the terminal: its pending approval and what to run; never its link. */
+/**
+ * A calendar chosen away from the terminal: its pending approval and what to run; never its protected
+ * values. No approval when they were left empty: the calendar is then set up at the terminal.
+ */
 export interface CalendarSetupNote {
-  approval: string;
+  approval?: string;
   lines: readonly string[];
 }
 

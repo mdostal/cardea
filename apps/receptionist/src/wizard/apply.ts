@@ -221,7 +221,7 @@ function privateCalendarProblem(answers: Answers, by: Pick<SetupBy, 'via' | 'con
 }
 
 /** Whether an answers key is a calendar question: the choice, the chosen adapter's own fields, or invitations. */
-function isCalendarKey(key: string, adapterId: string | undefined): boolean {
+export function isCalendarKey(key: string, adapterId: string | undefined): boolean {
   return (
     key === adapterChoiceKey(CALENDAR_CAPABILITY) ||
     key.startsWith('meetings.') ||

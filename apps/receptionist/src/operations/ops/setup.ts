@@ -50,7 +50,10 @@ export function notesOf(result: SetupNotes): {
     ...(result.phone ? { phone: result.phone.state, phone_notes: [...result.phone.lines] } : {}),
     ...(result.where ? { where_notes: [...result.where] } : {}),
     ...(result.calendar
-      ? { calendar_approval: result.calendar.approval, calendar_notes: [...result.calendar.lines] }
+      ? {
+          ...(result.calendar.approval === undefined ? {} : { calendar_approval: result.calendar.approval }),
+          calendar_notes: [...result.calendar.lines],
+        }
       : {}),
   };
 }

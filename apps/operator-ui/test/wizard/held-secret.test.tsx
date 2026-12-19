@@ -78,7 +78,17 @@ describe('a calendar link chosen in the browser', () => {
     const plan = heldPlan();
     const { client, seen } = clientOver({
       'wizard.next': (body) => ok(plan(body)),
-      'receptionist.add': () => ok({ slug: 'front-desk', recovered: false, next: 'cardea receptionist list' }),
+      // As the real operation answers (apps/receptionist/test/wizard/calendar-browser.test.ts): created,
+      // no approval, and the calendar set up at the terminal.
+      'receptionist.add': () =>
+        ok({
+          slug: 'front-desk',
+          recovered: false,
+          calendar_notes: [
+            'calendar: not set up. Set it up at the terminal: cardea settings wizard front-desk calendar',
+          ],
+          next: 'cardea receptionist list',
+        }),
     });
     renderScreen(<Wizard />, { services: fakeServices({ client }) });
 
@@ -89,6 +99,7 @@ describe('a calendar link chosen in the browser', () => {
     await user.click(screen.getByRole('button', { name: 'Next' }));
     await user.click(await screen.findByRole('button', { name: 'Create the receptionist' }));
     expect(await screen.findByText(/Applied\./)).toBeTruthy();
+    expect(await screen.findByText(/cardea settings wizard front-desk calendar/)).toBeTruthy();
     const added = seen.find((request) => request.name === 'receptionist.add');
     expect(Object.keys(added?.body ?? {})).not.toContain('access');
   });

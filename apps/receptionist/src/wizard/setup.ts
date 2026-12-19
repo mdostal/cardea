@@ -42,13 +42,14 @@ import {
   applyWizard,
   capabilityScope,
   type HeldCalendar,
+  isCalendarKey,
   reconfigurable,
   withoutSecretMarkers,
 } from './apply.js';
 import { settleBooking } from './booking-google.js';
 import { confirmPrivateCalendar, settleCalendar } from './calendar-read.js';
 import { choiceWords } from './choice-words.js';
-import { adapterChoiceKey, adapterFieldKey, buildWizardPlan } from './plan.js';
+import { adapterChoiceKey, adapterFieldKey, buildWizardPlan, NO_ADAPTER } from './plan.js';
 import { runWizard, type WizardApplyInput, WizardCancelled, type WizardPrompter } from './runner.js';
 import { sayableEntries } from './sayable.js';
 import { ANSWERS_SECTION } from './steps/answers.js';
@@ -159,7 +160,7 @@ async function requestCalendar(
       operation: 'settings.wizard',
       receptionistSlug: slug,
       input: { slug, capability: CALENDAR_CAPABILITY, ...answers },
-      summary: `Set up the calendar of ${slug} as chosen in the browser: ${adapter}${secrets.size > 0 ? ', with the link kept secret until approved' : ''}.`,
+      summary: `Set up the calendar of ${slug} as chosen in the browser: ${adapter}${secrets.size > 0 ? ', with its protected values kept secret until approved' : ''}.`,
       surface: by.via,
       held: secrets,
     }),
@@ -168,9 +169,38 @@ async function requestCalendar(
   return {
     approval: pending.id,
     lines: [
-      `calendar: ${adapter} waits for your approval at the terminal: cardea approve ${pending.id} (or cardea refuse ${pending.id}) within ${minutes} minutes. Until then nothing of it is used${secrets.size > 0 ? ' and its link is kept secret' : ''}.`,
+      `calendar: ${adapter} waits for your approval at the terminal: cardea approve ${pending.id} (or cardea refuse ${pending.id}) within ${minutes} minutes. Until then nothing of it is used${secrets.size > 0 ? ' and its protected values are kept secret' : ''}.`,
     ],
   };
+}
+
+/**
+ * A calendar chosen away from the terminal with a protected value left empty (PANT-3072): a pending
+ * approval could not set it up, since approving asks for nothing. The run goes on without the calendar,
+ * its answers dropped, and the calendar is set up at the terminal instead. `undefined` when no calendar
+ * is chosen, the run is at the terminal, or every protected value it asks for was given.
+ */
+function calendarLeftEmpty(
+  registry: Registry,
+  request: SetupRequest,
+  mnemosyneSpaces: boolean,
+): { adapter: string; answers: Answers } | undefined {
+  const choiceKey = adapterChoiceKey(CALENDAR_CAPABILITY);
+  const adapter = request.answers[choiceKey];
+  if (request.by.via === 'cli' || typeof adapter !== 'string' || adapter === NO_ADAPTER) return undefined;
+  const plan = buildWizardPlan(registry, presetOf(request.answers), request.answers, undefined, { mnemosyneSpaces });
+  const missing = plan.steps
+    .flatMap((step) => step.fields)
+    .some(
+      (field) =>
+        field.kind === 'secret' &&
+        field.required &&
+        field.name.startsWith(adapterFieldKey(adapter, '')) &&
+        request.secrets?.has(field.name) !== true,
+    );
+  if (!missing) return undefined;
+  const kept = Object.entries(request.answers).filter(([key]) => !isCalendarKey(key, adapter));
+  return { adapter, answers: { ...Object.fromEntries(kept), [choiceKey]: NO_ADAPTER } };
 }
 
 /** Runs the plan on the answers with no terminal, then apply, then the check. */
@@ -187,10 +217,18 @@ async function runSetup(
   let where: string[] = [];
   let calendar: CalendarSetupNote | undefined;
   const mnemosyneSpaces = (await core.mnemosyneSpaces?.()) === true;
+  const leftEmpty = calendarLeftEmpty(core.registry, request, mnemosyneSpaces);
+  if (leftEmpty !== undefined) {
+    calendar = {
+      lines: [
+        `calendar: ${leftEmpty.adapter} not set up: what it needs to sign in was left empty. Set it up at the terminal: cardea settings wizard ${slug} ${CALENDAR_CAPABILITY}`,
+      ],
+    };
+  }
   const result = await runWizard({
     registry: core.registry,
     scripted: true,
-    answers: request.answers,
+    answers: leftEmpty?.answers ?? request.answers,
     mnemosyneSpaces,
     ...(request.secrets ? { secrets: request.secrets } : {}),
     apply: async (input) => {
