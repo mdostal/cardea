@@ -34,7 +34,7 @@ import { createMeetingStore, type MeetingStore, type MeetingTarget, type StoredM
 import type { MeetingStorePort, StoredMeetingRunState } from '../meetings/store-port.js';
 import type { SyncOutcome } from '../meetings/sync.js';
 import { type HandWay, withinPolicy } from '../meetings/ways.js';
-import type { ChangeBy, HandJoin, MeetingActionResult } from '../operations/types.js';
+import type { ChangeBy, HandJoin, IntroAnswer, MeetingActionResult, MeetingIntroResult } from '../operations/types.js';
 import { RecordingNotChosenError, recordingPolicyOf } from '../recording/index.js';
 import {
   INSTALL_MAX_CONCURRENT_MEETINGS,
@@ -72,12 +72,6 @@ export interface LiveMeetingsDeps {
   harvest?(slug: Slug, meetingId: string): Promise<void>;
 }
 
-/** The operator's answer to an intro waiting in a meeting (PANT-2766). */
-export type IntroAnswer = 'approve' | 'decline';
-
-/** What came of an answer: whether the intro was posted, or why nothing was done, in fixed text. */
-export type IntroAnswerResult = { ok: true; id: string; posted: boolean } | { ok: false; reason: string };
-
 export interface LiveMeetings {
   readonly home: HomePath;
   /**
@@ -93,7 +87,7 @@ export interface LiveMeetings {
   join(slug: Slug, wanted: HandJoin, by: ChangeBy): Promise<MeetingActionResult>;
   leave(slug: Slug, meeting: { id: string; handedOver: boolean }, by: ChangeBy): Promise<MeetingActionResult>;
   /** Answers the intro waiting in a meeting `slug` is in now (PANT-2766). */
-  intro(slug: Slug, meeting: { id: string; answer: IntroAnswer }, by: ChangeBy): Promise<IntroAnswerResult>;
+  intro(slug: Slug, meeting: { id: string; answer: IntroAnswer }, by: ChangeBy): Promise<MeetingIntroResult>;
   /** The joiner of this id in a meeting of `slug`, for the public route it declares; undefined in no meeting. */
   joiner(slug: string, adapterId: string): unknown;
   /** Leaves every meeting and resolves when each is recorded; no join starts after it was called. */

@@ -816,6 +816,16 @@ export interface JoinerSettings {
 /** What a meeting operation did, or why not in fixed text: no link, number, title or address. */
 export type MeetingActionResult = { ok: true; id: string; state: MeetingStoreState; changed: boolean } | Refused;
 
+/** The mode a meeting is attended in after `meetings.mode` (PANT-2766), or why it was not set. */
+export type MeetingModeResult =
+  { ok: true; id: string; mode: import('../meetings/networking/store.js').MeetingMode; changed: boolean } | Refused;
+
+/** The operator's answer to an intro waiting in a meeting (PANT-2766). */
+export type IntroAnswer = 'approve' | 'decline';
+
+/** What came of an answer: whether the intro was posted, or why nothing was done, in fixed text. */
+export type MeetingIntroResult = { ok: true; id: string; posted: boolean } | Refused;
+
 /** One look at a calendar: counts only, nothing of an event; or why there was none, in fixed text. */
 export type MeetingSyncResult =
   | {
@@ -859,6 +869,20 @@ export interface MeetingsServices {
     meeting: { id: string; handedOver: boolean },
     by: ChangeBy,
   ): Promise<MeetingActionResult>;
+  /** Attends one meeting in networking mode or the standard mode (PANT-2766). */
+  mode(
+    home: HomePath,
+    slug: Slug,
+    meeting: { id: string; mode: import('../meetings/networking/store.js').MeetingMode },
+    by: ChangeBy,
+  ): Promise<MeetingModeResult>;
+  /** Answers the intro waiting in a meeting the receptionist is in now; it needs the running service. */
+  intro(
+    home: HomePath,
+    slug: Slug,
+    meeting: { id: string; answer: IntroAnswer },
+    by: ChangeBy,
+  ): Promise<MeetingIntroResult>;
   /** Reads the receptionist's calendar now, or answers from a read of the last few seconds. */
   sync(home: HomePath, slug: Slug): Promise<MeetingSyncResult>;
   /** The secret fields of a link joiner's wizard step; empty for anything else. */
