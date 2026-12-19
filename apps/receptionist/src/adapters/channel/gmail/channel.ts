@@ -56,10 +56,11 @@ export interface MailboxContext {
   /** The leak guard every mail passes before Cardea sends it; without it Cardea sends nothing. */
   outbound?(draft: OutboundDraft): Promise<boolean>;
   /** Publishes that a held reply was sent, on its session. */
-  sent?(sessionId: string, held: string): void;
+  sent?(sessionId: string, held: string, automatic: boolean): void;
   /** Publishes a change of who answers a thread on the session of the message that showed it. */
   announce?(sessionId: string, change: OwnerChange): void;
   /** Told when a gap was noted. */
+  mismatch?(sessionId: string): void;
   gap?(note: GapNote): void;
   /**
    * Inbound triage (PANT-2985): routes each message before it is handed over, observe-only included, and
@@ -101,6 +102,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
   const beginnings = new Map<string, SessionBeginning>();
   /** The triage decision of each message being handed over, until it is recorded. */
   const vetting = new Map<string, { vetted: VettedMail; routed: boolean; recorded: boolean }>();
+  const mismatches = new Set<string>();
   const announcing = new Set<Promise<void>>();
   const save = () => storage.set(prefix + 'waiting', JSON.stringify(waiting));
   const draftedKey = (parent: string) => prefix + 'drafted/' + digest(parent);
@@ -109,10 +111,10 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     for (const item of [...waiting]) {
       if (await api.exists(item.draft, item.parent)) continue;
       const messages = await api.thread(item.thread, item.parent);
-      const sent = messages.some(
+      const sent = messages.find(
         (m) => m.labelIds.includes('SENT') && header(m.payload, 'in-reply-to') === item.parent,
       );
-      await ctx.mailbox.finish(item.held, sent);
+      await ctx.mailbox.finish(item.held, !!sent, sent ? outgoing(sent.payload).text : undefined);
       waiting = waiting.filter((w) => w !== item);
       await save();
       ctx.resume(item.session);
@@ -127,12 +129,22 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
       const parent = m.labelIds.includes('SENT') ? header(m.payload, 'in-reply-to') : '';
       if (parent && (await storage.get(draftedKey(parent)))) ours.add(parent);
     }
-    return inspect(messages, address, s, (parent) => ours.has(parent));
+    const seen = inspect(messages, address, s, (parent) => ours.has(parent));
+    if (!seen) return;
+    const handed = seen.operatorSent ? await threads.dispatchedAt?.(thread) : undefined;
+    const mismatch =
+      handed !== undefined &&
+      messages.some(
+        (m) =>
+          m.labelIds.includes('SENT') && Number(m.internalDate) > handed && !ours.has(header(m.payload, 'in-reply-to')),
+      );
+    return { ...seen, mismatch };
   }
   type Look = NonNullable<Awaited<ReturnType<typeof look>>>;
 
   /** Why a thread may only be observed, or undefined when Cardea may draft in it. */
   async function observeWhy(thread: string, seen: Look): Promise<ObserveReasonNote | undefined> {
+    if (seen.mismatch) return 'other_tool';
     if (seen.observe) return seen.observe;
     let owner = await threads.get(thread);
     // The operator wrote in it and Cardea had not been handed it: theirs from now on.
@@ -179,13 +191,23 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
       input.created = { draft: result.draft, parent: result.mail.parent };
       await storage.set(key, JSON.stringify(input));
     }
+    let fresh: string | undefined;
     if (!waiting.some((w) => w.draft === input.created?.draft)) {
       const held = await ctx.mailbox.hold(input);
+      fresh = held;
       waiting.push({ held, session: input.sessionId, thread, ...input.created });
       await save();
     }
     await storage.set(prefix + 'seen/' + input.inReplyTo, '1');
     await storage.delete(key);
+    // Only the first flush of a new draft may attempt an automatic send.
+    if (fresh && autonomy() === 'auto_screen' && ctx.mailbox.automatic) {
+      const id = fresh;
+      const sent = await ctx.mailbox.automatic(id, (expected, stillAllowed) =>
+        sendHeld(id, { expected, stillAllowed }),
+      );
+      if (sent) ctx.resume(input.sessionId);
+    }
   }
 
   /** Routes one message with inbound triage, when the connection has it. */
@@ -234,7 +256,10 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
    * operator's edits, and only after the leak guard passed it for every recipient. Throws, with
    * nothing sent, when the connection does not send on approval, the draft is gone, or it is refused.
    */
-  async function sendHeld(held: string): Promise<{ text: string }> {
+  async function sendHeld(
+    held: string,
+    auto?: { expected: string; stillAllowed: () => Promise<boolean> },
+  ): Promise<{ text: string }> {
     if (!sendsOnApproval(autonomy())) throw new Error('This connection does not send mail; Cardea only drafts here');
     if (!api.send || !api.draft) throw new Error('Manage this draft in your mail client');
     if (!prefix) await open();
@@ -245,7 +270,8 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     const { text, recipients } = outgoing(message.payload);
     if (!text.trim() || recipients.length === 0) throw new Error('This draft has no text or no recipient in Gmail');
     // Only the sender of the message answered can be verified, by that message's own results.
-    const answered = (await api.thread(item.thread)).find((m) => header(m.payload, 'message-id') === item.parent);
+    const history = await api.thread(item.thread);
+    const answered = history.find((m) => header(m.payload, 'message-id') === item.parent);
     const sender = answered === undefined ? undefined : senderOf(answered.payload);
     const meta = answered === undefined ? undefined : metadata(answered.payload, s);
     const identities = recipients.map(
@@ -256,10 +282,28 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     if (!allowed) throw new Error('The leak guard refused this draft; edit it in Gmail');
     // The mode may have changed while the draft was read: check it once more, just before the send.
     if (!sendsOnApproval(autonomy())) throw new Error('This connection does not send mail; Cardea only drafts here');
+    if (auto) {
+      const latest = history.filter((m) => !m.labelIds.includes('DRAFT')).at(-1);
+      if (
+        !answered ||
+        latest !== answered ||
+        !sender ||
+        recipients.length !== 1 ||
+        recipients[0] !== sender ||
+        header(message.payload, 'in-reply-to') !== item.parent ||
+        message.payload.mimeType !== 'text/plain' ||
+        text !== auto.expected.replaceAll('\r', '') ||
+        (await ctx.stayOut(sender, item.thread)) ||
+        !(await auto.stillAllowed()) ||
+        autonomy() !== 'auto_screen' ||
+        stop.signal.aborted
+      )
+        throw new Error('This draft needs operator approval');
+    }
     await api.send(item.draft);
     waiting = waiting.filter((w) => w.held !== held);
     await save();
-    ctx.sent?.(item.session, held);
+    ctx.sent?.(item.session, held, !!auto);
     return { text };
   }
 
@@ -289,6 +333,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
       const seenKey = prefix + 'seen/' + mail.ref;
       if (await storage.get(seenKey)) continue;
       let why = await observeWhy(thread, seen);
+      if (seen.mismatch) mismatches.add(mail.ref);
       if (why === undefined && (await ctx.stayOut(mail.sender, thread))) continue;
       // Before anything could be drafted, in every mode (G23): a thread the operator or another tool
       // answers is read for its owner only, and Spam for scam records only (G14).
@@ -320,6 +365,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
         // Taken into no session (none could be opened): a quarantine is still stored.
         await record(mail.ref, undefined);
       } finally {
+        mismatches.delete(mail.ref);
         observing.delete(mail.ref);
         beginnings.delete(mail.ref);
         vetting.delete(mail.ref);
@@ -332,6 +378,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
 
   /** The runner took a message into a session: publish a pending change of its thread's owner there. */
   function taken(event: Extract<InboundEvent, { type: 'message' }>, sessionId: string) {
+    if (mismatches.delete(event.messageRef)) ctx.mismatch?.(sessionId);
     const routed = record(event.messageRef, sessionId);
     const work = threads.announce(event.thread.id).then(
       (change) => {

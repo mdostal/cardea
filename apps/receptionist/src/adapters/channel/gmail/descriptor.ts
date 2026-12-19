@@ -68,6 +68,16 @@ export function runMailbox(
     stayOut: ctx.stayOut,
     resume: (id) => runner.resumeHeldReply?.(id),
     settled: () => runner.settled(),
+    mismatch(sessionId) {
+      if (events)
+        emitSafely(events.bus, {
+          type: 'inbound.handoff_mismatch',
+          scopeId: events.scopeId,
+          sessionId,
+          channel: { id: events.channelId, kind: 'message' },
+          data: { field: 'owner' },
+        });
+    },
     announce(sessionId, change) {
       if (events === undefined) return;
       emitSafely(events.bus, {
@@ -78,14 +88,14 @@ export function runMailbox(
         data: change,
       });
     },
-    sent(sessionId, held) {
+    sent(sessionId, held, automatic) {
       if (events === undefined) return;
       emitSafely(events.bus, {
         type: 'reply.sent',
         scopeId: events.scopeId,
         sessionId,
         channel: { id: events.channelId, kind: 'message' },
-        data: { replyId: held, approval: 'operator' },
+        data: { replyId: held, approval: automatic ? 'earned' : 'operator' },
       });
     },
     gap: () =>

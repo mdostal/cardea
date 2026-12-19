@@ -317,6 +317,14 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', thread: 'thread1', owner: 'operator' },
     output: { receptionist: 'studio', connection: 'channel.gmail', owner: 'operator', from: 'none', changed: true },
   },
+  'trust.promote': {
+    input: { slug: 'studio', route: 'request_context_first', kind: 'text' },
+    output: { promoted: true },
+  },
+  'trust.demote': {
+    input: { slug: 'studio', route: 'request_context_first', kind: 'text' },
+    output: { promoted: false },
+  },
   'quarantine.add': {
     input: { slug: 'studio', thread: 'thread1' },
     output: { id: 'qrn_0000000000000001', state: 'quarantined', created: true },

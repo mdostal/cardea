@@ -47,7 +47,8 @@
                   },
                   "onUtterance": {},
                   "speak": {},
-                  "interrupt": {}
+                  "interrupt": {},
+                  "onRoom": {}
                 },
                 "required": [
                   "onState",
@@ -169,6 +170,7 @@
       "not_admitted",
       "cancelled",
       "drain",
+      "room_failed",
       "removed",
       "ended",
       "lost"
@@ -282,7 +284,8 @@
           },
           "onUtterance": {},
           "speak": {},
-          "interrupt": {}
+          "interrupt": {},
+          "onRoom": {}
         },
         "required": [
           "onState",
@@ -381,7 +384,8 @@
       },
       "onUtterance": {},
       "speak": {},
-      "interrupt": {}
+      "interrupt": {},
+      "onRoom": {}
     },
     "required": [
       "onState",
