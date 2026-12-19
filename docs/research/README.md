@@ -14,5 +14,6 @@ Committed research studies that back the decisions in `docs/deep-dive/02-decisio
 | [ariadne-judge.md](ariadne-judge.md) | The operator UI mapped and measured by Ariadne at desktop and phone sizes: the five main flows before and after, dead ends, contrast in light and dark, the fixes, Ariadne's gaps; the map in `ariadne/` | D46, D76 |
 | [persona-sim.md](persona-sim.md) | Thirty simulated operators run the install and the setup wizard: findings ranked by how many hit them, the order they expected, what was fixed and confirmed by a rerun, and what remains to be filed | D75, D76 |
 | [model-study/](model-study/README.md) | The receptionist model study: language models, transcribers, voices and realtime models on the same screening calls, rerun with `npm run model-study` under a spend cap; the wizard's model step reads `latest/` ranked by profile | D16, D29, D45 |
+| [live-face.md](live-face.md) | The live face on the Meet camera: the character's rigged model drawn by state and voice, the stand-in GNM test head, frame times idle and on a busy host, and when the camera falls back to the stills | D65, D66, D67 |
 
 Further studies will be added here: meeting bots.
