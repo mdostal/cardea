@@ -34,6 +34,9 @@ export interface BenchRow extends BenchQuestion {
   said: string;
   right: boolean;
   given: boolean;
+  /** Set when the model kept failing after retries: the question counts as wrong and costs 30 seconds. */
+  failed?: string;
+  ms: number;
 }
 export declare function runBench(opts: {
   modules: Record<string, unknown>;
