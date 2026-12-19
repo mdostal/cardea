@@ -1,3 +1,4 @@
+import { WritableStream } from 'node:stream/web';
 import type { MediaSocket } from '../gemini-live/session.js';
 import { linearToMulaw, mulaw8kToPcm16k } from '../phone-audio.js';
 
@@ -19,7 +20,7 @@ export function rtcCaller(url: string, token: () => Promise<string>): JoinCaller
     room.on(rtc.RoomEvent.TrackSubscribed, (track, _publication, participant) => {
       if (!(track instanceof rtc.RemoteAudioTrack) || participant.kind !== rtc.ParticipantKind.AGENT) return;
       const stream = new rtc.AudioStream(track, { sampleRate: 8000, numChannels: 1, frameSizeMs: 20 });
-      void stream.pipeTo(new WritableStream({write: frame => agent(frame.data)}), {signal}).catch(disconnected);
+      void stream.pipeTo(new WritableStream({ write: (frame) => agent(frame.data) }), { signal }).catch(disconnected);
     });
     await room.connect(url, jwt);
     if (signal.aborted) {
@@ -28,14 +29,21 @@ export function rtcCaller(url: string, token: () => Promise<string>): JoinCaller
     }
     const source = new rtc.AudioSource(16000, 1);
     const track = rtc.LocalAudioTrack.createAudioTrack('caller', source);
-    signal.addEventListener('abort', () => {
-      void room.disconnect().finally(() => track.close(true)).catch(() => {});
-    }, { once: true });
+    signal.addEventListener(
+      'abort',
+      () => {
+        void room
+          .disconnect()
+          .finally(() => track.close(true))
+          .catch(() => {});
+      },
+      { once: true },
+    );
     const options = new rtc.TrackPublishOptions();
     options.source = rtc.TrackSource.SOURCE_MICROPHONE;
     if (!room.localParticipant) throw new Error('No local caller');
     await room.localParticipant.publishTrack(track, options);
-    return pcm => source.captureFrame(new rtc.AudioFrame(pcm, 16000, 1, pcm.length));
+    return (pcm) => source.captureFrame(new rtc.AudioFrame(pcm, 16000, 1, pcm.length));
   };
 }
 
@@ -63,7 +71,7 @@ export async function phoneLeg(socket: MediaSocket, join: JoinCaller, signal: Ab
       writing = false;
     }
   }
-  socket.onMessage(text => {
+  socket.onMessage((text) => {
     if (signal.aborted) return;
     try {
       const frame = JSON.parse(text);
@@ -81,10 +89,16 @@ export async function phoneLeg(socket: MediaSocket, join: JoinCaller, signal: Ab
       socket.close(1008);
     }
   });
-  publish = await join(pcm => {
-    if (signal.aborted || !socket.isOpen()) return;
-    const payload = Buffer.from(pcm.map(linearToMulaw)).toString('base64');
-    socket.send(JSON.stringify({event:'playAudio', media:{contentType:'audio/x-mulaw',sampleRate:8000,payload}}));
-  },signal,fail);
+  publish = await join(
+    (pcm) => {
+      if (signal.aborted || !socket.isOpen()) return;
+      const payload = Buffer.from(pcm.map(linearToMulaw)).toString('base64');
+      socket.send(
+        JSON.stringify({ event: 'playAudio', media: { contentType: 'audio/x-mulaw', sampleRate: 8000, payload } }),
+      );
+    },
+    signal,
+    fail,
+  );
   void pump();
 }

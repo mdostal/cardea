@@ -15,6 +15,7 @@ import { whisperLine } from '../../../phone/connect-whisper.js';
 import { publicRoutePath } from '../../../public/route-grammar.js';
 import type { CarrierSpeechRuntime } from '../../voice-runtime/carrier-speech/runtime.js';
 import { type GeminiLiveRuntime, takesMedia } from '../../voice-runtime/gemini-live/runtime.js';
+import type { LiveKitPhone } from '../../voice-runtime/livekit/phone.js';
 import type { PhoneTwilioWiring } from '../phone-twilio/descriptor.js';
 import { FORWARD_TEST_LINE, phoneContact } from '../phone-twilio/handlers.js';
 import { heldMedia } from './live-media.js';
@@ -37,7 +38,7 @@ export const settingsSchema = z.strictObject({
 type Settings = z.infer<typeof settingsSchema>;
 export interface PlivoWiring extends Omit<PhoneTwilioWiring, 'runtime'> {
   /** Carrier speech through the Deepgram bridge, or a runtime that takes the raw stream (Gemini Live, PANT-2921). */
-  runtime: CarrierSpeechRuntime | GeminiLiveRuntime;
+  runtime: CarrierSpeechRuntime | GeminiLiveRuntime | LiveKitPhone;
   resolveLine(slug: string): Promise<object | undefined>;
   /**
    * The receptionist's text-to-speech adapter, with its character's voice when one is installed, read

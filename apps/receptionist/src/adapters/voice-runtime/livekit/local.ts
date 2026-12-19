@@ -12,6 +12,8 @@ import type { CallOutcome, ConversationHost } from '../../../contracts/index.js'
 import { deriveContactId } from '../../../contracts/index.js';
 import type { LiveKitSettings } from './descriptor.js';
 import { createLinkServer, type LinkServer } from './link.js';
+import type { PhoneRooms } from './phone.js';
+import { rtcCaller } from './phone-leg.js';
 import { createLiveKitRuntime, type LiveKitRuntime, roomServiceFor } from './runtime.js';
 import type { VoiceLog } from './session.js';
 import { type PairChild, type PairEnd, type PairHandle, startVoicePair } from './supervisor.js';
@@ -25,6 +27,7 @@ export const DEFAULT_SIGNAL_PORT = 7880;
 export const LOCAL_OPERATOR = 'local-operator';
 
 export interface LocalVoiceOptions {
+  phone?: PhoneRooms;
   slug: string;
   /** The receptionist's host: every turn goes through its engine, guard, monitor and limits. */
   host: ConversationHost;
@@ -83,8 +86,9 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
   // `talkRoomName` names this receptionist's rooms; a job in any other room is not ours.
   const roomPrefix = `talk-${opts.slug}-`;
 
+  const rooms = roomServiceFor(`http://127.0.0.1:${port}`, keys.apiKey, keys.apiSecret);
   const runtime: LiveKitRuntime = createLiveKitRuntime({
-    rooms: roomServiceFor(`http://127.0.0.1:${port}`, keys.apiKey, keys.apiSecret),
+    rooms,
     timers: {
       setInterval: (fn, ms) => setInterval(fn, ms),
       clearInterval: (handle) => clearInterval(handle as ReturnType<typeof setInterval>),
@@ -99,6 +103,7 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
   const jobs = new Set<Promise<void>>();
   const links: LinkServer = await createLinkServer({
     onLink(link, room) {
+      if (opts.phone && room.startsWith('phone-')) return opts.phone.accept(room, link);
       if (!room.startsWith(roomPrefix)) {
         link.close();
         return;
@@ -190,6 +195,18 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
     throw error;
   }
 
+  const phone = opts.phone;
+  if (phone) {
+    const server = {
+      rooms,
+      caller: (room: string) =>
+        rtcCaller(wsUrl, () => mintTalkToken({ slug: opts.slug, room, identity: 'caller', keys })),
+    };
+    phone.server = server;
+    void pair.ended.then(() => {
+      if (phone.server === server) delete phone.server;
+    });
+  }
   let stopping: Promise<void> | undefined;
   const stop = (): Promise<void> => {
     stopping ??= (async () => {

@@ -1,7 +1,7 @@
 // The LiveKit voice runtime (s1-livekit-runtime). LiveKit Agents does the
 // speech-to-text, voice activity detection and text-to-speech in its worker;
 // the engine is the only brain (the worker's LLM node calls back over the
-// link). Local only for now: no phone leg, so no warm transfer, and no audio
+// link). No warm transfer, and no audio
 // is recorded (transcript only).
 import type { TerminateOptions } from '@cardea/conversation';
 import { RoomServiceClient } from 'livekit-server-sdk';
@@ -30,6 +30,7 @@ export interface RoomControl {
 }
 
 export interface LiveKitRuntimeDeps {
+  phone?: boolean;
   rooms: RoomControl;
   timers: VoiceTimers;
   labelOf?(targetId: string): string | undefined;
@@ -63,7 +64,7 @@ export function createLiveKitRuntime(deps: LiveKitRuntimeDeps): LiveKitRuntime {
   const sessions = new Map<string, { session: VoiceSession; room: string; link: CardeaLink }>();
   const terminations = new Map<string, Promise<void>>();
   const deletedRooms = new Set<string>();
-  let draining = false;
+  const draining = false;
 
   /** Resolves after `ms` on the injected timers (which have intervals only). */
   const after = (ms: number): Promise<void> =>
@@ -113,6 +114,7 @@ export function createLiveKitRuntime(deps: LiveKitRuntimeDeps): LiveKitRuntime {
       pending.delete(sessionId);
       const session = createVoiceSession(bound.link, conversation, {
         contact,
+        phone: deps.phone;
         timers: deps.timers,
         onEvent,
         labelOf: deps.labelOf,

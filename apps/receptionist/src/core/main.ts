@@ -1039,7 +1039,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   const wiredPhone = phoneTwilioDescriptor(async (scope) => {
     const wiring = await wirePhone(scope);
     // Stored wiring refuses a raw-stream runtime off the Plivo path; this says so to the type checker too.
-    if (takesMedia(wiring.runtime)) throw new Error(`${phoneTwilioUnwired.id}: Gemini Live answers Plivo lines only`);
+    if (takesMedia(wiring.runtime)) throw new Error(`${phoneTwilioUnwired.id}: this runtime answers Plivo lines only`);
     return { ...wiring, runtime: wiring.runtime };
   });
   const wiredPlivo = plivoDescriptor(async (scope) => {

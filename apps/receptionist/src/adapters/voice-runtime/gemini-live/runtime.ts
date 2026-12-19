@@ -6,6 +6,7 @@ import type { Clock, RealtimeCostMapping, TerminateOptions } from '@cardea/conve
 import WebSocket from 'ws';
 import type { RuntimeCapabilities, VoiceRuntimeAdapter } from '../../../contracts/index.js';
 import type { RelayLog, RelayTimers } from '../carrier-speech/session.js';
+import type { LiveKitPhone } from '../livekit/phone.js';
 import type { GateMode } from './gate.js';
 import {
   type CallerListen,
@@ -87,7 +88,7 @@ export interface GeminiLiveRuntime extends VoiceRuntimeAdapter {
 }
 
 /** True for a runtime that takes the phone's raw media stream. */
-export function takesMedia(runtime: object): runtime is GeminiLiveRuntime {
+export function takesMedia(runtime: object): runtime is GeminiLiveRuntime | LiveKitPhone {
   return (runtime as Partial<GeminiLiveRuntime>).bindMedia !== undefined;
 }
 
