@@ -310,7 +310,7 @@ export function createFlayrAdapter(key: Secret): CharacterAdapter {
           const path = a.url && (await copyImage(folder, `expression-${expressions.length + 1}`, a.url));
           if (!path) continue;
           expressions.push(path);
-          // Newest valid face wins. Keep custom states in the expression gallery.
+          // The first valid face in response order wins. Keep custom states in the expression gallery.
           const state = CHARACTER_STATES.find((name) => name === a.state);
           if (state && !faces.has(state)) faces.set(state, path);
         }

@@ -49,6 +49,13 @@ screening.greeting: ""
 forward.number: "+12025550123"
 forward.label: "the owner"
 
+# --- How it sounds (PANT-3007): casual (fillers on), polished (no fillers) or brief (short answers, no fillers). ---
+# Anything but casual, or offers given, is a persona change: from a script at a terminal it applies; over the API or
+# MCP it waits for approval. Offers are separated by ";", each "kind: text" with kind message, transfer, booking,
+# knowledge or partner_fit.
+persona.sound: casual
+# persona.offers: "message: take your details and pass on a message; booking: find a time for a short call"
+
 # --- Recording: has no default, so it must be answered ---
 recording.audio_default: true
 

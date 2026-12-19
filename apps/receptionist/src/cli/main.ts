@@ -21,7 +21,9 @@ const seams = pack.seams;
 
 const { setPrivateUmask } = await import('../home/guards.js');
 const { startMcpStdio } = await import('../control/mcp/stdio.js');
-const { cliWiring, cliStartService, cliStartMemoryServer, cliOpenVoice, cliOpenTalk } = await import('./services.js');
+const { cliWiring, cliStartService, cliStartMemoryServer, cliOpenVoice, cliOpenTalk, cliOpenTry } = await import(
+  './services.js'
+);
 const { operations } = await import('../operations/index.js');
 const { createProgram } = await import('./program.js');
 const { askAtTerminal, createPrompter } = await import('./prompt.js');
@@ -76,6 +78,8 @@ const program = createProgram({
   startMemoryServer: cliStartMemoryServer,
   ...(voiceEnabled ? { openVoice: cliOpenVoice(process.env, seams) } : {}),
   openTalk: cliOpenTalk(process.env, seams),
+  openTry: cliOpenTry(process.env, seams),
+  ...(voiceEnabled ? { openTryVoice: cliOpenVoice(process.env, seams, true) } : {}),
   env: process.env,
   isTerminal: process.stdout.isTTY === true && process.stdin.isTTY === true,
   ask: askAtTerminal,

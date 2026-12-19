@@ -78,6 +78,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "contacts.sink.propose",
+          "when": "always",
+        },
+        {
           "operation": "knowledge.add",
           "when": "public=true or level assigned",
         },
@@ -124,6 +128,10 @@ describe('R0.18 approval-required surfaces', () => {
         {
           "operation": "quarantine.release",
           "when": "always",
+        },
+        {
+          "operation": "receptionist.add",
+          "when": "persona.sound other than casual, or persona.offers given",
         },
         {
           "operation": "receptionist.backup",
