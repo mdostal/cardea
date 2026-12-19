@@ -93,6 +93,9 @@ npm run acceptance:new-operator
 step acceptance-callers
 npm run acceptance:callers
 
+# The phone path end to end with fake Plivo, Deepgram and model (PANT-2788).
+check live-acceptance required npm run acceptance:live
+
 check ui:e2e required npm run ui:e2e -w @cardea/operator-ui
 if (( missing )); then
   report ui:e2e:service SKIP required
@@ -103,6 +106,7 @@ fi
 container=optional
 if [[ ${CARDEA_REQUIRE_CONTAINER:-0} == 1 ]]; then container=required; fi
 check container-check "$container" npm run container:check
+check own-server "$container" npm run own-server:check
 
 step audit-check
 npm run audit:check
