@@ -2,6 +2,7 @@
 // and translate only at this edge. No caller audio or provider errors go to logs.
 import WebSocket from 'ws';
 import type { PublicSocket } from '../../../contracts/public-routes.js';
+import { socketUrl } from '../../../testing/socket-url.js';
 import type { RelaySocket } from '../../voice-runtime/carrier-speech/session.js';
 
 export interface Speech {
@@ -21,7 +22,9 @@ export function deepgram(key: string): Speech {
   return {
     listen(receive, fail) {
       const ws = new WebSocket(
-        'wss://api.deepgram.com/v1/listen?model=nova-3&encoding=mulaw&sample_rate=8000&channels=1&interim_results=true&endpointing=400',
+        socketUrl(
+          'wss://api.deepgram.com/v1/listen?model=nova-3&encoding=mulaw&sample_rate=8000&channels=1&interim_results=true&endpointing=400',
+        ),
         { headers, handshakeTimeout: 8000, maxPayload: 262144 },
       );
       let pending: Buffer[] = [];
