@@ -40,6 +40,8 @@ export const LeaveReasonSchema = z.enum([
   'not_admitted',
   'cancelled',
   'drain',
+  /** It was sent to a breakout room, or back to the main room, and did not get there. */
+  'room_failed',
   ...MeetingEndSchema.options,
 ]);
 export type LeaveReason = z.infer<typeof LeaveReasonSchema>;
@@ -87,6 +89,16 @@ export interface MeetingUtterance {
   kind?: 'speech' | 'chat';
 }
 
+/**
+ * Where the receptionist is in a meeting with breakout rooms. `room` is 0 for the main room and the
+ * order in which a breakout room was first entered otherwise: the platform's name of a room is
+ * untrusted text and never leaves the joiner.
+ * - `moving`: it was asked into another room and is on its way; nothing heard now belongs to a room.
+ * - `moved`: it is in `room`, and what it hears from now on is said there.
+ * - `failed`: it did not get where it was sent, and is not where it was before.
+ */
+export type MeetingRoomSignal = { kind: 'moving' } | { kind: 'moved'; room: number } | { kind: 'failed' };
+
 const mediaBase = {
   onState: fn<(cb: (signal: MeetingStateSignal) => void) => void>(),
   close: fn<() => Promise<void>>(),
@@ -99,6 +111,8 @@ export const TextMeetingMediaSchema = z.object({
   onUtterance: fn<(cb: (utterance: MeetingUtterance) => void) => void>(),
   speak: fn<(text: string) => Promise<void>>(),
   interrupt: fn<() => void>(),
+  /** Absent where the way in has no breakout rooms. Each room is one conversation of the meeting. */
+  onRoom: fn<(cb: (signal: MeetingRoomSignal) => void) => void>().optional(),
 });
 
 /**

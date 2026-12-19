@@ -474,7 +474,11 @@ export function dataSchemaFindings(schema: z.ZodType, path = 'data'): string[] {
 // or missed meeting is never shown as a call that never ends. `data` holds the state, the joiner's
 // adapter id and a reason enum: never a title, an organiser, a link or dial-in digits.
 
-/** The states a meeting run reports. `waiting` and `operator_asked` are events only, never stored. */
+/**
+ * The states a meeting run reports. `waiting`, `operator_asked`, `changing_room` and `in_room` are events
+ * only, never stored. `in_room` carries `room`: 0 for the main room, else the breakout room's number in
+ * the order it was entered (never the platform's name of it).
+ */
 export const MEETING_STATES = [
   'held',
   'scheduled',
@@ -484,6 +488,8 @@ export const MEETING_STATES = [
   'waiting',
   'in_meeting',
   'operator_asked',
+  'changing_room',
+  'in_room',
   'left',
   'failed',
 ] as const;
@@ -507,6 +513,7 @@ export const MEETING_STATE_SCHEMAS = {
     state: z.enum(MEETING_STATES),
     joinerId: eventId().optional(),
     reason: z.enum(MEETING_STATE_REASONS).optional(),
+    room: z.number().int().min(0).max(999).optional(),
   }),
   untrusted: untrusted({}),
 };

@@ -319,6 +319,14 @@ A receptionist set up to read invitations from a calendar gets the bundled defau
 
 `apps/receptionist/test/adapters/meet-browser/character-camera.test.ts` proves this end to end: it joins a fake meeting page served on this machine in a real headless Chromium (never a Google page), and checks the participant name, the opening line, the character's voice on every spoken turn, and video frames that are not blank and differ between listening, thinking and speaking. It runs when a Chromium is found (`CARDEA_MEET_TEST_CHROMIUM`, `CARDEA_UI_E2E_CHROMIUM`, or Playwright's browser cache) and is skipped otherwise.
 
+#### Breakout rooms
+
+When the host opens breakout rooms, the receptionist goes where it is sent. It presses **Join** on the prompt that invites it into a room, and **Return** when the rooms close; a host who moves it without a prompt is followed too. In every room it turns captions on again, says its opening line, and holds a conversation of its own: the meeting keeps its one record, and each room adds one conversation to it. The chat panel and the captions are read in the room it is in.
+
+The live view shows `changing_room` while it moves and `in_room` with a number once it is there: 0 is the main room, and the others are numbered in the order it first entered them. A room's name is never shown, stored or logged. A move that does not arrive within 30 seconds ends the meeting with the reason `room_failed`: it leaves rather than stay unnoticed in the wrong room. A conversation that is finished inside a room (its outcome, a request to leave) still leaves the meeting.
+
+The breakout prompts are read from Meet's dialogs and the **Return to main call** button. Like the other selectors, they follow Meet's English page and can break when Meet changes it.
+
 ### Zoom and Teams with joinly
 
 **Dial-in is the dependable way in.** Meeting services change their pages and block automated browsers, so this one will break from time to time. Use it where there is no number. When both are set up, `meetings.order` says which is tried first, and Cardea tries the second one once when the first is broken.
@@ -607,7 +615,8 @@ A channel adapter that puts a receptionist into a meeting implements `MeetingJoi
 4. On `joined`, calls `ConversationHost.begin` (no model call) with a `meeting` contact (`assurance: 'claimed'`, derived per receptionist from the event UID or normalised link/number) and sets the fixed announcement as the opening line. If `begin` refuses, closes the media and leaves without speaking.
 5. When the conversation's outcome is a forward and the media has `forward`, brings the operator in. While they are in the meeting nothing but the operator ends it. On a text media the operator is asked instead (`operator_asked`), and the runner waits for a leave with `handed_over`. If they were not reached, begins a message-only conversation with a fixed line. The meeting has one record either way. A conversation in which nobody said a word is recorded as `ended`, without a message.
 6. Looks once a second whether a leave rule applies (`behaviour/leave-rules.ts`) or the announcement is due again. What is heard passes through `createMeetingBehaviour` (`behaviour/behaviour.ts`) before the conversation: the request to leave, then whether the receptionist is spoken to.
-7. Publishes `meeting.state` events under `meetingId` (never entering the live-call journal or live-call list), with `data` holding ids and enums only.
+7. Follows a text media that reports breakout rooms (`onRoom`): `moving` ends the room's conversation without leaving and publishes `changing_room`; `moved` begins the next room's conversation with the opening line and publishes `in_room` with the room's number; `failed` leaves with `room_failed`. The meeting keeps one record, with one conversation per room.
+8. Publishes `meeting.state` events under `meetingId` (never entering the live-call journal or live-call list), with `data` holding ids and enums only.
 
 ### Conformance suite and adding a joiner
 
