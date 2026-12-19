@@ -19,7 +19,7 @@ import { createMeetingBehaviour } from '../meetings/behaviour/behaviour.js';
 import { SILENT_MS } from '../meetings/behaviour/leave-rules.js';
 import { meetingLeavingLine, meetingTakeoverLines } from '../meetings/behaviour/lines.js';
 import type { MeetingSource } from '../meetings/contact.js';
-import { dialInCountries, type JoinerKinds, joinerChoices, openJoiners } from '../meetings/joiners.js';
+import { dialInCountries, type JoinerKinds, joinerChoices, meetingSpeech, openJoiners } from '../meetings/joiners.js';
 import {
   createMeetingRunner,
   type MeetingRun,
@@ -400,12 +400,11 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
           path: {
             channelId: joinerId,
             runtimeId: 'meeting',
-            // The joiner hears and speaks, except a hosted bot, which speaks with the receptionist's voice.
-            async speech() {
-              if (deps.kinds(joinerId) !== 'hosted') return { stt: joinerId, tts: joinerId };
-              const voice = await runtime.resolver.get(slug, 'tts');
-              return { stt: joinerId, tts: voice.ok ? voice.adapterId : joinerId };
-            },
+            speech: () =>
+              meetingSpeech(joinerId, deps.kinds(joinerId), target.platform, async () => {
+                const voice = await runtime.resolver.get(slug, 'tts');
+                return voice.ok ? voice.adapterId : undefined;
+              }),
             runtimeAudioRecording: recorder !== undefined,
             meeting: {
               facts: () => ({ id, leaveReason }),
