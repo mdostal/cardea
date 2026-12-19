@@ -38,6 +38,11 @@ terminal. A meeting's proposals are always held, even with `contacts_sink.auto_s
   erase remove that person's outbox row in whatever state it is. A row already `sent` is removed too:
   the contact book keeps the record the operator approved, and Cardea keeps no copy of it. Erase that
   record in the contact book itself.
+- Erasing a person by email reaches the meetings that stay too: their review row (found by its email),
+  every chat line and labelled turn in that meeting written by the author it came from, and any line
+  that holds the address are deleted, and their outbox row goes in whatever state it is. A later
+  `extract` of that meeting has nothing left to propose them from. The lines are counted as `messages`
+  and `turns` in the erase.
 
 ## Review boundaries and checks
 
