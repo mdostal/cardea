@@ -56,4 +56,4 @@ export {
   type UsageUnit,
   untrustedText,
 } from './types.js';
-export { type ConversationUsage, type UsageInput, type UsageItem, usageItems } from './usage.js';
+export { type ConversationUsage, type SpeechAdapters, type UsageInput, type UsageItem, usageItems } from './usage.js';

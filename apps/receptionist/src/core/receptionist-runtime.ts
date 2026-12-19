@@ -171,6 +171,11 @@ export interface ReceptionistRuntimeDeps {
      * engine's realtime governor, with this runtime's cost mapping.
      */
     realtime?: { costMapping: RealtimeCostMapping };
+    /**
+     * The adapters that listen and speak on this path, for each conversation's usage record (PANT-2889).
+     * Absent: the voice runtime does both, or neither when it is speech-to-speech.
+     */
+    speech?: HostEventMeta['speech'];
   };
   /** The carrier's call recording, on a path that has one. */
   recorder?: CallRecorder;
@@ -825,7 +830,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           channel: { id: deps.path.channelId, kind: deps.path.channelKind ?? 'live' },
           clock,
           runtimeId: deps.path.runtimeId,
-          speechToSpeech: deps.path.realtime !== undefined,
+          speech:
+            deps.path.speech ??
+            (() => (deps.path.realtime === undefined ? { stt: deps.path.runtimeId, tts: deps.path.runtimeId } : {})),
           opening: deps.path.opening ?? ((line) => line),
           covered: (sessionId, turn) =>
             elevationFilters.get(sessionId)?.mask(turn) ?? filters.get(sessionId)?.mask(turn),

@@ -400,6 +400,12 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
           path: {
             channelId: joinerId,
             runtimeId: 'meeting',
+            // The joiner hears and speaks, except a hosted bot, which speaks with the receptionist's voice.
+            async speech() {
+              if (deps.kinds(joinerId) !== 'hosted') return { stt: joinerId, tts: joinerId };
+              const voice = await runtime.resolver.get(slug, 'tts');
+              return { stt: joinerId, tts: voice.ok ? voice.adapterId : joinerId };
+            },
             runtimeAudioRecording: recorder !== undefined,
             meeting: {
               facts: () => ({ id, leaveReason }),

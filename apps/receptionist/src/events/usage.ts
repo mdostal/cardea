@@ -9,10 +9,17 @@ import { EVENT_ID_PATTERN, type EventData, type UsageCapability, type UsageUnit 
 export interface ConversationUsage {
   inputTokens: number;
   outputTokens: number;
-  /** Characters of the model's replies, as they were handed to the voice. */
-  replyChars: number;
   /** Characters of the lines an operator had spoken while holding the conversation. */
   operatorChars: number;
+}
+
+/**
+ * The adapters that listen and speak on a path, for its conversations' usage. An absent one does no
+ * separate work there: a speech-to-speech model hears the caller itself, so its path has no `stt`.
+ */
+export interface SpeechAdapters {
+  stt?: string;
+  tts?: string;
 }
 
 /** One usage amount, as the event carries it and the store keeps it. */
@@ -26,18 +33,19 @@ export interface UsageItem {
 /** What a finished conversation's usage is built from. */
 export interface UsageInput {
   channel: { id: string; kind: 'message' | 'live' };
-  /** The voice runtime the conversation was spoken through. */
-  runtimeId?: string;
+  /** Who listened and who spoke; nothing is counted for speech without it. */
+  speech?: SpeechAdapters;
   /** The model that answered. */
   modelId?: string;
-  /** True when the runtime's model hears and speaks itself (Gemini Live): no separate STT or TTS. */
-  speechToSpeech: boolean;
   /** How long the conversation was connected, in milliseconds. */
   connectedMs: number;
   /** The engine's counts; absent for a host without an engine behind it. */
   engine?: ConversationUsage;
-  /** Characters of the opening line, spoken before the caller's first turn. */
-  openingChars: number;
+  /**
+   * Characters of the lines given to the speech adapter besides the operator's: the opening line, the
+   * model's replies and the engine's own lines (apology, refusal, limit, handoff).
+   */
+  spokenChars: number;
 }
 
 const whole = (n: number): number => (Number.isFinite(n) && n > 0 ? Math.round(n) : 0);
@@ -45,10 +53,8 @@ const known = (id: string | undefined): id is string =>
   id !== undefined && id !== 'unknown' && EVENT_ID_PATTERN.test(id);
 
 /**
- * The usage items of one conversation. A typed conversation has no carrier or speech; a speech-to-speech
- * runtime has no separate speech, its audio is in the model's tokens. Speech on any other live channel is
- * counted under the voice runtime, which runs the STT and TTS: streaming STT listens for as long as the
- * conversation is connected.
+ * The usage items of one conversation. A typed conversation has no carrier or speech. Streaming STT
+ * listens for as long as the conversation is connected.
  */
 export function usageItems(input: UsageInput): EventData<'usage.recorded'>['items'] {
   const items: UsageItem[] = [];
@@ -56,11 +62,9 @@ export function usageItems(input: UsageInput): EventData<'usage.recorded'>['item
     items.push({ capability, adapterId, unit, amount: whole(amount) });
   const live = input.channel.kind === 'live';
   if (live && known(input.channel.id)) add('carrier', input.channel.id, 'ms', input.connectedMs);
-  if (live && !input.speechToSpeech && known(input.runtimeId)) {
-    add('stt', input.runtimeId, 'ms', input.connectedMs);
-    const engine = input.engine;
-    add('tts', input.runtimeId, 'chars', (engine?.replyChars ?? 0) + (engine?.operatorChars ?? 0) + input.openingChars);
-  }
+  const { stt, tts } = input.speech ?? {};
+  if (live && known(stt)) add('stt', stt, 'ms', input.connectedMs);
+  if (live && known(tts)) add('tts', tts, 'chars', input.spokenChars + (input.engine?.operatorChars ?? 0));
   if (input.engine !== undefined) {
     const model = known(input.modelId) ? input.modelId : 'unknown';
     add('model', model, 'input_tokens', input.engine.inputTokens);

@@ -28,7 +28,7 @@ import {
   type ReceptionistRuntime,
   type StoredSettingsAccess,
 } from '../core/receptionist-runtime.js';
-import { type ConversationEventBus, forwardReports, runtimeEventSink } from '../events/index.js';
+import { type ConversationEventBus, forwardReports, runtimeEventSink, type SpeechAdapters } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
 import type { Logger } from '../log/logger.js';
 import type { CallRecorder } from '../recording/host.js';
@@ -121,6 +121,29 @@ async function storedLineSpeaker(deps: Pick<StoredPhoneDeps, 'slug' | 'runtime'>
 }
 
 /**
+ * Who listens and who speaks on a phone call, for its usage record (PANT-2889). Twilio's carrier speech
+ * does both on the carrier. On a Plivo line Deepgram listens through the channel, and the receptionist's
+ * TTS voice speaks when it gives WAV, otherwise the channel's Deepgram voice; Gemini Live hears the
+ * caller itself and leaves only its fixed lines to that voice. Asked per call, as the channel chooses
+ * its voice per call.
+ */
+export async function phoneSpeechAdapters(
+  deps: Pick<StoredPhoneDeps, 'slug' | 'runtime'>,
+  channelId: string,
+  isLive: boolean,
+): Promise<SpeechAdapters> {
+  if (channelId === PHONE_TWILIO_ID) return { stt: channelId, tts: channelId };
+  let tts = channelId;
+  try {
+    const voice = await deps.runtime.resolver.get(deps.slug, 'tts');
+    if (voice.ok && (voice.instance as TtsAdapter).formats.includes('wav')) tts = voice.adapterId;
+  } catch {
+    // The channel's own speech speaks then.
+  }
+  return isLive ? { tts } : { stt: channelId, tts };
+}
+
+/**
  * Everything one receptionist's phone channel needs besides its own settings and its own secret,
  * with the conversation host it runs on. Fails, naming the fix, when the receptionist's settings
  * name no runtime that answers its line: carrier speech, or Gemini Live on a Plivo line.
@@ -195,6 +218,7 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
         return isLive || speech.greetingMode === 'welcome' ? line : undefined;
       },
       ...(isLive ? { realtime: { costMapping: (speechRuntime as GeminiLiveRuntime).costMapping } } : {}),
+      speech: () => phoneSpeechAdapters({ slug, runtime }, channelId, isLive),
     },
     ...(recorder === undefined ? {} : { recorder }),
     limits: deps.limits ?? firstNumberLimits,

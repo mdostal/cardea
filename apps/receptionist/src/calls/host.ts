@@ -72,8 +72,8 @@ const asGuardVerdict = (verdict: RealtimeVerdict): GuardVerdict | undefined =>
 
 /** The engine's counts that make up a conversation's usage (PANT-2889). */
 const usageOf = (view: Pick<RealtimeGovernor, 'state'>, operatorChars: number) => {
-  const { inputTokens, outputTokens, outputChars } = view.state().counters;
-  return { inputTokens, outputTokens, replyChars: outputChars, operatorChars };
+  const { inputTokens, outputTokens } = view.state().counters;
+  return { inputTokens, outputTokens, operatorChars };
 };
 
 /** The characters of an operator's line among the lines exchanged while a person answers. */
