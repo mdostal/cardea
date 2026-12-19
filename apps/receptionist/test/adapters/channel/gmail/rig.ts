@@ -26,6 +26,8 @@ export async function mailRig(
     before?: (rig: Awaited<ReturnType<typeof textRig>>) => Promise<void>;
     /** Inbound triage over the rig's store, under the connection's key (PANT-2985); none by default. */
     triage?: (store: Store, connection: string) => MailTriage;
+    /** Told of each message that arrives in a thread (PANT-2939). */
+    dispatch?: ChannelContext['dispatch'];
   } = {},
 ) {
   const channelId = 'channel.gmail';
@@ -51,6 +53,7 @@ export async function mailRig(
       onError: (e) => void rig.errors.push(e),
       ...(opts.autonomy === undefined ? {} : { autonomy: opts.autonomy }),
       ...(opts.outbound === undefined ? {} : { outbound: opts.outbound }),
+      ...(opts.dispatch === undefined ? {} : { dispatch: opts.dispatch }),
     },
     { fetchImpl: fake.fetchImpl },
     time.wait,

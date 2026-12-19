@@ -212,3 +212,16 @@ export async function findByKey(
     [receptionistId, key],
   );
 }
+
+/**
+ * Erases every row of one receptionist, whatever its state, when the receptionist is removed
+ * (PANT-3070): a proposal holds what the other party said and must not outlive the receptionist that
+ * made it. `secure_delete` overwrites the freed pages. Returns the number of rows erased.
+ */
+export async function deleteForReceptionist(db: Store, receptionistId: string): Promise<number> {
+  return db.transaction(async (tx) => {
+    await tx.run('pragma secure_delete = on');
+    const done = await tx.run('delete from contacts_outbox where receptionist_id = ?', [receptionistId]);
+    return done.changes;
+  });
+}
