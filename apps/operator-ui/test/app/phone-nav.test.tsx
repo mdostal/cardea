@@ -27,9 +27,9 @@ const MORE = [
   'Settings',
 ];
 
-/** A navigation item's name is its label, followed by a count when it has one. */
+/** A navigation item's name is its label, followed by a count when it has one (so Contacts is not Contacts outbox). */
 const named = (label: string) => (name: string) =>
-  name === label || name.startsWith(`${label},`) || name.startsWith(`${label} `);
+  name === label || (name.startsWith(label) && /^[ ,]*\d/.test(name.slice(label.length)));
 
 const mainNav = () => screen.getByRole('navigation', { name: 'Main' });
 
