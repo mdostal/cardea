@@ -36,6 +36,7 @@ import { registerCommands as registerToken } from './commands/token.js';
 import { registerCommands as registerTry } from './commands/try.js';
 import { registerCommands as registerUi } from './commands/ui.js';
 import { registerCommands as registerWhere } from './commands/where.js';
+import { registerCommands as registerOperatorAddress } from './commands/operator-address.js';
 import { registerCommands as registerWizard } from './commands/wizard.js';
 
 export function createProgram(runtime: CliRuntime): Command {
@@ -89,5 +90,6 @@ export function createProgram(runtime: CliRuntime): Command {
   registerPolicy(program);
   registerHandover(program);
   registerWhere(program);
+  registerOperatorAddress(program);
   return program;
 }

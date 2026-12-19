@@ -29,6 +29,7 @@ import type { Slug } from '../store/slug.js';
 import type { ReceptionistState } from '../store/system-store.js';
 import type { TakeoverAccess, TakeoverActor } from '../takeover/types.js';
 import type { WhereServices } from '../where/services.js';
+import type { OperatorAddressService } from '../operator-address/service.js';
 
 import type { OperationScope } from './scopes.js';
 
@@ -517,6 +518,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   memoryMove?(home: HomePath, slug: Slug): Promise<MemoryMoveAccess>;
   /** Where Cardea runs: this machine's user service, a move to the operator's own server, the model check. Absent in a stub. */
   where?: WhereServices;
+  /** The trusted https address a phone reaches the operator listener on (D92). Absent in a stub. */
+  operatorAddress?: OperatorAddressService;
   /** Repairs what can be recomputed, per receptionist, and reports it (`doctor --fix`). Absent in a stub. */
   doctorFix?(home: HomePath): Promise<DoctorFinding[]>;
   /**

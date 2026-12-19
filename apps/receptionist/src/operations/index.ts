@@ -83,6 +83,7 @@ import {
 import { statusGetOperation } from './ops/status.js';
 import { storageBackupOperation, storageBackupsOperation, storageConnectOperation } from './ops/storage.js';
 import { talkEndOperation, talkSayOperation, talkStartOperation, talkVoiceOperation } from './ops/talk.js';
+import { OPERATOR_ADDRESS_OPERATIONS } from './ops/operator-address.js';
 import { tokenRotateOperation } from './ops/token.js';
 import { tryEndOperation, trySayOperation, tryStartOperation } from './ops/try.js';
 import { uiSessionsListOperation, uiSessionsRevokeOperation } from './ops/ui.js';
@@ -192,6 +193,7 @@ export const ALL_OPERATIONS = [
   meetingsSyncOperation,
   ...HANDOVER_OPERATIONS,
   ...WHERE_OPERATIONS,
+  ...OPERATOR_ADDRESS_OPERATIONS,
 ] as const;
 
 export const operations = createOperationRegistry(ALL_OPERATIONS);
