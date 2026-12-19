@@ -305,6 +305,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       counts: { calls: 0, messages: 0, turns: 0, events: 0 },
       providerRecordings: 0,
       routeBindingsRemoved: 0,
+      contactProposalsRemoved: 0,
       secretsPurged: [],
       secretsKept: [],
       callsNotKept: [],

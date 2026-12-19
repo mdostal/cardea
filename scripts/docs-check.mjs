@@ -256,6 +256,7 @@ export const CASES = [
       'knowledge, contacts, calls, transcripts, messages, settings',
       'adapter files',
       'route bindings',
+      'contacts outbox',
       'backups already made',
       'recordings at the carrier',
       'stays rented until you release it',
