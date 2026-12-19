@@ -183,10 +183,29 @@ async function messageIds(db: Store, contactIds: string, callIds: string): Promi
   return rows.map((row) => row.id);
 }
 
+/** Characters that continue an address on either side: a longer address is a different person. */
+const LOCAL_PART = /[a-z0-9._%+-]/;
+const DOMAIN_PART = /[a-z0-9-]/;
+const LABEL_START = /[a-z0-9]/;
+
+/** True when `text` holds `address` (lower case) as a whole address, not inside a longer one. */
+export function holdsWholeAddress(text: string, address: string): boolean {
+  const lower = text.toLowerCase();
+  for (let at = lower.indexOf(address); at >= 0; at = lower.indexOf(address, at + 1)) {
+    const before = lower[at - 1] ?? '';
+    const after = lower[at + address.length] ?? '';
+    const next = lower[at + address.length + 1] ?? '';
+    if (LOCAL_PART.test(before) || DOMAIN_PART.test(after)) continue;
+    if (after === '.' && LABEL_START.test(next)) continue;
+    return true;
+  }
+  return false;
+}
+
 /**
  * The meeting lines of a person named by email (PANT-3069): the contact review rows whose email is one of
- * theirs, every chat line and transcript turn in those meetings written by the authors those rows came from,
- * and any line anywhere that holds one of the addresses. With the lines gone a later extraction cannot
+ * theirs, every chat line and transcript turn in those meetings written by the authors those rows came from
+ * (compared as extraction groups them), and any line anywhere that holds one of the addresses whole. With the lines gone a later extraction cannot
  * propose the person again; the outbox follows the review rows (`forgetGoneMeetingPeople`).
  */
 async function meetingLinesOf(
@@ -205,36 +224,40 @@ async function meetingLinesOf(
          where e.value ->> 'field' = 'email' and lower(e.value ->> 'value') in ${IN()})`,
     [gone, addresses],
   );
-  const cited = list(
+  const cited = new Set(
     rows.flatMap((row) =>
       (JSON.parse(row.evidence) as { source: string; message: string }[])
         .filter((e) => e.source === 'chat' || e.source === 'transcript')
         .map((e) => e.message),
     ),
   );
-  const authors = await db.all<{ meeting_id: string; author: string }>(
-    `select meeting_id, lower(trim(author)) as author from meeting_chat where id in ${IN()}
-     union select calls.meeting_id, lower(trim(speaker)) from call_turns join calls on calls.id = call_id
-       where speaker is not null and call_id || ':' || idx in ${IN()}`,
-    [cited, cited],
+  const lowered = emails.map((email) => email.toLowerCase());
+  const holdsAddress = (text: string) => lowered.some((address) => holdsWholeAddress(text, address));
+  // Candidates only: authors and addresses are compared below the way extraction compares them.
+  const meetings = list(rows.map((row) => row.meeting_id));
+  const chatRows = await db.all<{ id: string; meeting_id: string; author: string; text: string }>(
+    `select id, meeting_id, author, text from meeting_chat where meeting_id not in ${IN()} and (
+       meeting_id in ${IN()} or exists (select 1 from json_each(?) m where instr(lower(text), m.value) > 0))`,
+    [gone, meetings, addresses],
   );
-  const by = JSON.stringify(authors.map((row) => [row.meeting_id, row.author]));
-  // An author counts in the meeting their row came from only: a display name is not a person elsewhere.
-  const chat = await db.all<{ id: string }>(
-    `select id from meeting_chat where meeting_id not in ${IN()} and (
-       exists (select 1 from json_each(?) a
-         where a.value ->> 0 = meeting_chat.meeting_id and a.value ->> 1 = lower(trim(author)))
-       or exists (select 1 from json_each(?) m where instr(lower(text), m.value) > 0))`,
-    [gone, by, addresses],
-  );
-  const turns = await db.all<{ id: string }>(
-    `select call_id || ':' || idx as id from call_turns join calls on calls.id = call_id
+  const turnRows = await db.all<{ id: string; meeting_id: string; author: string | null; text: string }>(
+    `select call_id || ':' || idx as id, calls.meeting_id, speaker as author, text
+     from call_turns join calls on calls.id = call_id
      where calls.meeting_id is not null and calls.meeting_id not in ${IN()} and call_id not in ${IN()} and (
-       exists (select 1 from json_each(?) a
-         where a.value ->> 0 = calls.meeting_id and a.value ->> 1 = lower(trim(speaker)))
-       or exists (select 1 from json_each(?) m where instr(lower(text), m.value) > 0))`,
-    [gone, ownCallIds, by, addresses],
+       calls.meeting_id in ${IN()} or exists (select 1 from json_each(?) m where instr(lower(text), m.value) > 0))`,
+    [gone, ownCallIds, meetings, addresses],
   );
+  // An author counts in the meeting their row came from only: a display name is not a person elsewhere.
+  const authorKey = (meetingId: string, author: string) => JSON.stringify([meetingId, author.trim().toLowerCase()]);
+  const authors = new Set(
+    [...chatRows, ...turnRows]
+      .filter((row) => cited.has(row.id) && row.author !== null)
+      .map((row) => authorKey(row.meeting_id, row.author ?? '')),
+  );
+  const theirs = (row: { meeting_id: string; author: string | null; text: string }) =>
+    (row.author !== null && authors.has(authorKey(row.meeting_id, row.author))) || holdsAddress(row.text);
+  const chat = chatRows.filter(theirs);
+  const turns = turnRows.filter(theirs);
   return { contacts: rows.map((row) => row.id), chat: chat.map((row) => row.id), turns: turns.map((row) => row.id) };
 }
 

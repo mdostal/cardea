@@ -242,8 +242,23 @@ describe('a meeting review and the contacts outbox (PANT-2884)', () => {
     const h = await sinkHome();
     await h.choose();
     const id = await fixtureMeeting(h);
+    // Dana's address ends with Avery's: a different person, who stays.
+    await withFile(h, async ({ store }) => {
+      const at = '2027-03-02T12:32:00.000Z';
+      const text = 'Hello, my email is dana.avery@example.com';
+      await createMeetingChatStore(store).add(id, [
+        {
+          meetingId: id,
+          author: 'Dana Other',
+          at,
+          text,
+          source: 'import' as const,
+          dedupeKey: chatDedupeKey({ author: 'Dana Other', at, text }),
+        },
+      ]);
+    });
     const contacts = meetingContacts(h.mechanism);
-    await contacts.extract(h.home, STUDIO, id, CLI);
+    expect((await contacts.extract(h.home, STUDIO, id, CLI)).added).toBe(4);
     // Avery's proposal is the first held; it was sent before the erase.
     await sendOne(h);
     expect((await outbox(h)).find((row) => row.state === 'sent')?.proposal.untrusted.name).toBe('Avery Example');
@@ -265,6 +280,7 @@ describe('a meeting review and the contacts outbox (PANT-2884)', () => {
     await withFile(h, async ({ store }) => {
       const chat = await store.all<{ author: string }>('select author from meeting_chat where meeting_id = ?', [id]);
       expect(chat.map((row) => row.author)).not.toContain('Avery Example');
+      expect(chat.map((row) => row.author)).toContain('Dana Other');
       const turns = await store.all<{ speaker: string }>("select speaker from call_turns where call_id = 'call-1'");
       expect(turns.map((row) => row.speaker)).toEqual(['Celeste Placeholder']);
     });
@@ -273,7 +289,13 @@ describe('a meeting review and the contacts outbox (PANT-2884)', () => {
     expect((await contacts.extract(h.home, STUDIO, id, CLI)).added).toBe(0);
     expect(await names()).not.toContain('Avery Example');
     const left = await outbox(h);
-    expect(left.map((row) => row.proposal.untrusted.name).sort()).toEqual(['Bram Sample', 'Celeste Placeholder']);
-    expect(JSON.stringify(left)).not.toMatch(/Avery|avery@example\.com/);
+    expect(left.map((row) => row.proposal.untrusted.name).sort()).toEqual([
+      'Bram Sample',
+      'Celeste Placeholder',
+      'Dana Other',
+    ]);
+    expect(await names()).toContain('Dana Other');
+    expect(JSON.stringify(left)).not.toMatch(/Avery Example|"avery@example\.com"/);
+    expect(JSON.stringify(left)).toContain('dana.avery@example.com');
   });
 });
