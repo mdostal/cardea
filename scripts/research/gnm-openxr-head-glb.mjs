@@ -229,7 +229,9 @@ export function gnmHeadGlb(npz) {
     });
     const globals = [...local.keys()];
     const positions = new Float32Array(globals.length * 3);
-    globals.forEach((v, i) => positions.set(template.data.subarray(v * 3, v * 3 + 3), i * 3));
+    globals.forEach((v, i) => {
+      positions.set(template.data.subarray(v * 3, v * 3 + 3), i * 3);
+    });
     const position = addAccessor({
       bufferView: addView(positions),
       componentType: 5126,
