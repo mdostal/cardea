@@ -497,13 +497,40 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       dropped_values: { count: 0, rows: [] },
     },
   },
+  'contacts.outbox.list': {
+    input: { slug: 'studio' },
+    output: {
+      receptionist: 'studio',
+      adapter: 'contacts_sink.none',
+      chosen: false,
+      auto_send: false,
+      counts: { waiting: 0, sent: 0, dropped: 0, failed: 0 },
+      proposals: [],
+      next: 'cardea contacts sink show studio',
+    },
+  },
+  'contacts.outbox.send': {
+    input: { slug: 'studio', id: 'all' },
+    output: {
+      receptionist: 'studio',
+      adapter: 'contacts_sink.none',
+      sent: 0,
+      failed: 0,
+      results: [],
+      next: 'cardea contacts outbox list studio',
+    },
+  },
+  'contacts.outbox.drop': {
+    input: { slug: 'studio', id: 'all' },
+    output: { receptionist: 'studio', dropped: 0, results: [], next: 'cardea contacts outbox list studio' },
+  },
   'contacts.sink.propose': {
     input: { slug: 'studio', name: 'Sam Example', email: 'sam@example.com' },
     output: {
       receptionist: 'studio',
       adapter: 'contacts_sink.none',
       status: 'not_kept',
-      record: null,
+      outbox_id: null,
       contact: 'ct_0123456789abcdef01234567',
       dedupe_ref: 'cardea:in_example:manual:manual-0123456789abcdef:ct_0123456789abcdef01234567',
       sent: { name: 'Sam Example', emails: ['sam@example.com'], phones: [] },

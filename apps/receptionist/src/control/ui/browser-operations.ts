@@ -73,6 +73,10 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // Waiting replies screen (s6-replies-that-wait).
   'linkedin.paste': 'run',
   'linkedin.mark_sent': 'run',
+  // The Contacts outbox screen (PANT-2881): sending only asks, the terminal approves; dropping sends nothing.
+  'contacts.outbox.list': 'run',
+  'contacts.outbox.send': 'request',
+  'contacts.outbox.drop': 'run',
   'replies.list': 'run',
   'replies.show': 'run',
   'replies.approve': 'run',
