@@ -262,6 +262,7 @@ describe('a browser signed in with a pairing code', () => {
       'token.rotate',
       'trust.promote',
       'tunnel.status',
+      'usage.list',
       'where.model.check',
       'where.move',
       'where.receive',
