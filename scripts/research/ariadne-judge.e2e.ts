@@ -37,7 +37,10 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 // The wizard's identity step. Since PANT-2741 the operator types the name callers hear and the short name fills
 // itself from it; builds before that asked for Slug and Brand. Returns the labels typed into.
 async function fillIdentity(page: Page): Promise<string[]> {
-  await page.getByLabel(/^(Name callers hear|Slug)$/).first().waitFor({ timeout: 10_000 });
+  await page
+    .getByLabel(/^(Name callers hear|Slug)$/)
+    .first()
+    .waitFor({ timeout: 10_000 });
   const name = page.getByLabel('Name callers hear', { exact: true });
   if (await name.count()) {
     await name.fill('Front Desk');
