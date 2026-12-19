@@ -276,6 +276,7 @@ describe('R0.4 forward migrations on an existing home', () => {
     await registry.close();
     const upgraded = (await contents(join(home, INSTANCE_DB))) as Record<string, unknown[]>;
     expect(Object.keys(upgraded).sort()).toEqual([
+      'approval_secrets',
       'approvals',
       'install_knowledge',
       'install_settings',
