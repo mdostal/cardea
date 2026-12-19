@@ -68,10 +68,9 @@ export const SPEECH_PROVIDER_STEP: WizardStep = {
   id: 'speech_provider',
   title: 'Speech provider',
   help: [
-    'Which service turns your speech into text and speaks the receptionist’s replies on the local voice page.',
-    'OpenAI is the first one offered: the same kind of key as an OpenAI model. Your voice is sent to it; the',
-    'receptionist keeps a transcript of each conversation and no audio. A forward on this page is simulated:',
-    'the receptionist says whom it would connect you to and dials no one.',
+    'The speech provider transcribes browser voice and Plivo callers and speaks the replies.',
+    'OpenAI receives the audio. The receptionist keeps a transcript and no audio recording.',
+    'The browser page simulates forwards. On Plivo, a forward dials the configured number.',
   ].join('\n'),
   fields: [
     { name: 'stt_provider', label: 'Speech provider', kind: 'choice', required: true, choices: [...SPEECH_PROVIDERS] },
@@ -225,7 +224,7 @@ export function livekitRuntimeDescriptor(opts: LiveKitDescriptorOptions = {}): A
     secrets: [
       {
         name: SPEECH_KEY_SECRET,
-        purpose: 'OpenAI API key for speech to text and text to speech on the local voice page',
+        purpose: 'OpenAI API key for speech to text and text to speech for browser voice and Plivo calls',
         required: true,
         receptionistOnly: true,
       },
