@@ -51,7 +51,9 @@ export function sanitise(recorded: Recorded[], numbers: Record<string, string>, 
     let out = value;
     for (const [real, fake] of Object.entries(numbers)) out = out.split(real).join(fake);
     out = out.replace(UUID, ZERO_UUID);
-    return out.replace(/\d{7,}/g, (digits) => (Object.values(numbers).includes(digits) ? digits : '15555550100'));
+    return out.replace(/\d{7,}/g, (digits) =>
+      /^0+$/.test(digits) || Object.values(numbers).includes(digits) ? digits : '15555550100',
+    );
   };
   const callbacks = recorded.map((r) => {
     const params: Record<string, string> = {};
