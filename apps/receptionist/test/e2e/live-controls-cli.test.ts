@@ -14,13 +14,15 @@ import { answersFile, cleanups, runCli, SLUG, scratchDir, spawnStart, track } fr
 describe('live-call controls from a separate cardea process (PANT-2787)', () => {
   it('the CLI stops the recording of a live call and ends it, through the running service', async () => {
     const carrierApi = track(await fakeCarrierServer());
-    // The model keeps the call going: every turn is a plain reply, never a forward or an end.
+    // The model keeps the call going: every turn is a plain reply, never a forward or an end. Each reply
+    // is new, or the loop guard ends the call and takes a message.
+    let replies = 0;
     const model = track(
       await stubModelServer((request) => {
         const fields = request.response_format?.json_schema?.schema.properties ?? {};
         if (fields.changes !== undefined) return { changes: [] };
         if (fields.summary !== undefined) return { summary: 'The caller spoke with the receptionist.' };
-        return { say: 'Thank you, please go on.', action: null, facts: {} };
+        return { say: `Thank you, that is noted as point ${++replies}.`, action: null, facts: {} };
       }),
     );
 
@@ -75,10 +77,11 @@ describe('live-call controls from a separate cardea process (PANT-2787)', () => 
     relay.say('Hello, this is Riley Sample.');
     await waitFor(() => relay.texts().length > before, 20_000);
     await waitFor(() => carrierApi.twilio.calls('recording.start').length === 1, 20_000);
-    // The caller keeps talking: a call silent for 15 s ends by itself, and each control is a separate
-    // process, which takes seconds on a loaded host.
+    // The caller keeps talking, a new line each time: a call silent for 15 s ends by itself, and each
+    // control is a separate process, which takes seconds on a loaded host.
+    let lines = 0;
     const talking = setInterval(() => {
-      if (relay.isOpen()) relay.say('I am still here.');
+      if (relay.isOpen()) relay.say(`Another detail for the studio, number ${++lines}.`);
     }, 4_000);
     cleanups.push(() => clearInterval(talking));
 
