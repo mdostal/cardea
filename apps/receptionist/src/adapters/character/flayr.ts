@@ -6,8 +6,8 @@ import type { AdapterDescriptor, Secret } from '@cardea/conversation';
 import { stringify } from 'yaml';
 import { z } from 'zod';
 import {
-  CHARACTER_MODEL_MAX_COUNT,
   CHARACTER_MODEL_MAX_BYTES,
+  CHARACTER_MODEL_MAX_COUNT,
   CHARACTER_WIKI_MAX_BYTES,
   CHARACTER_WIKI_MAX_PAGES,
   type CharacterLayers,
