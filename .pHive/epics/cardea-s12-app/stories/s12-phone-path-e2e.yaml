@@ -10,7 +10,7 @@ depends_on:
 - s12-push
 wave: S12-W4
 action_id: S12-05
-ticket: PANT-2809-B
+ticket: PANT-3089
 description: |
   WHAT. One scripted test drives the whole path from the operator's side with no hand steps, and runs in `scripts/verify` as the required step `ui:e2e:phone` (missing Chromium or python3 is a required skip, never a pass):
   1. A wizard run from an answers file sets the operator address (the fake tailscale, or `own_url` at a local https proxy in front of `cardea start`'s operator listener). The proxy's certificate is signed by a CA the test makes in a scratch directory for this run only.
@@ -29,7 +29,7 @@ description: |
 
   SHARED RULES. Text from outside (callers, transcripts, scraped pages, persona output) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Never commit personal names, real addresses, real numbers or secrets (D60). Providers, keys and numbers come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
 
-  PROCESS (D43, D44). Branch `pant-<n>-s12-phone-path-e2e` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. The verify step uses no network and only the fakes in the repository; the live check is the only part that reaches a real phone and push service.
+  PROCESS (D43, D44). Branch `pant-3089-s12-phone-path-e2e` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. The verify step uses no network and only the fakes in the repository; the live check is the only part that reaches a real phone and push service.
 acceptance_criteria:
 - "S12.13 — Given `cardea start` with the operator address set by the wizard, When the scripted run executes, Then the browser is in a secure context at that address, signs in with the code read from `cardea ui pair` at a real pty, receives one push whose body is only a kind and an id, and opens the screen for that id. Test: `apps/operator-ui/e2e/phone-path.e2e.ts` (step `ui:e2e:phone` in `scripts/verify`)"
 - "S12.14 — Given a handover push that no device opens, When `handover.wait_seconds` passes, Then the caller on the fake carrier hears the message line and the handover ends `message_taken`. Test: `apps/operator-ui/e2e/phone-path.e2e.ts`"

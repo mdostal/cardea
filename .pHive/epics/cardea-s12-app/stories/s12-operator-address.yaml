@@ -7,7 +7,7 @@ methodology: bdd
 depends_on: []
 wave: S12-W1
 action_id: S12-04
-ticket: PANT-2809-A
+ticket: PANT-3088
 description: |
   WHAT. Add the wizard step "Your phone" and an `operator_address` capability behind the adapter pattern (D16 to D19), with adapters `none` (default, loopback only), `tailscale` (first: `tailscale serve` publishes the operator listener to the operator's own tailnet at its `ts.net` name with a certificate browsers already trust; Funnel is refused) and `own_url` (an https address the operator runs in front of the listener on their own network; refused when it resolves to a public IP). Planned adapters are greyed (D90). The wizard checks the address by fetching a one-time nonce from this operator listener through it, then stores it; the setting feeds the host list that `CARDEA_UI_HOSTS` holds today (the variable stays as an override). Changing the adapter is approval-required (D41). `cardea doctor` reports the address and whether the nonce check still passes.
   WHY. D92, D45, D27. Replanned by PANT-2809 from grill round 1 (s12 H1, U1): nothing gave a phone a trusted secure origin, and the hand step contradicted D45.
@@ -22,7 +22,7 @@ description: |
 
   SHARED RULES. Text from outside (callers, transcripts, scraped pages, persona output) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Never commit personal names, real addresses, real numbers or secrets (D60). Providers, keys and numbers come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
 
-  PROCESS (D43, D44). Branch `pant-<n>-s12-operator-address` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+  PROCESS (D43, D44). Branch `pant-3088-s12-operator-address` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
 acceptance_criteria:
 - "S12.08 — Given the wizard with the fake tailscale, When the operator picks tailscale, Then serve runs for the operator listener only, the nonce check passes through the address, the setting is stored and the host guard accepts that host without `CARDEA_UI_HOSTS`. Test: `apps/receptionist/test/wizard/operator-address.test.ts`"
 - "S12.09 — Given a Funnel-enabled tailnet or an `own_url` that resolves to a public IP, When the wizard checks it, Then it is refused with the reason and nothing is stored; the public listener never answers the nonce. Test: `apps/receptionist/test/wizard/operator-address-refusals.test.ts`"

@@ -116,7 +116,7 @@ checks:
       through the real push service with only a kind and an id and opens the right screen, and an
       unopened handover push falls back to taking a message.
     where: .pHive/epics/cardea-s12-app/stories/s12-phone-path-e2e.yaml (S12.15)
-    tickets: [PANT-2705, PANT-2809]
+    tickets: [PANT-2705, PANT-2809, PANT-3089]
     status: not_run
     date: null
     evidence: null
