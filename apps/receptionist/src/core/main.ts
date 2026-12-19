@@ -1,3 +1,6 @@
+import { onCall } from '../dispatch/calls.js';
+import type {PlivoNumbers} from '../adapters/numbers/plivo/adapter.js';
+import {publicRoutePath} from '../public/route-grammar.js';
 import type { AddressInfo } from 'node:net';
 import type { Scope } from '@cardea/conversation';
 import {
@@ -591,6 +594,17 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       : {
           // The running service holds the mail connections, so it prepares a dispatch's mail drafts (PANT-2939).
           dispatch: {
+            async dial(slug,from,to){
+              const row=await bindingStore?.getReceptionist(slug);
+              const base=await readInstallSetting(home,PUBLIC_BASE_URL_KEY);
+              if(!bindingStore || row?.state!=='ready'|| !base?.startsWith('https://')) throw new Error('Phone service unavailable');
+              const runtime=openedHome();
+              const numbers=await runtime.resolver.get(slug,'numbers');
+              const channel=await runtime.resolver.get(slug,'channel');
+              if(!numbers.ok || numbers.adapterId!=='numbers.plivo'||!channel.ok||channel.adapterId!==PLIVO) throw new Error('Plivo unavailable');
+              const {routeId}=await createRouteBindings(bindingStore).bindRoute({receptionistId:row.id},PLIVO);
+              return (numbers.instance as PlivoNumbers).dial(from.slice(1),to.slice(1),base.replace(/\/+$/,'')+publicRoutePath('http',routeId,'outbound'));
+            },
             mail: {
               has: (slug, connection) => connected.get(slug)?.instance(connection)?.compose !== undefined,
               async compose(slug, connection, message) {
@@ -1079,6 +1093,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     if (!origin) throw new Error('Unknown Plivo scope');
     return {
       ...(await wirePhone(scope)),
+      outbound: (event)=>withDispatch(origin.home,scope.id as Slug,{},dispatchSettings,(engine,store)=>onCall(engine,store,event)),
       async resolveLine(target) {
         const row = (await origin.runtime.access.receptionists()).find((r) => r.slug === target && r.state === 'ready');
         if (!row || (await origin.runtime.choose(row.slug, 'channel'))?.adapterId !== PLIVO) return;
