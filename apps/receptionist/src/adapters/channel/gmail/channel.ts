@@ -281,10 +281,9 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
     const { text, recipients } = outgoing(message.payload);
     if (!text.trim() || recipients.length === 0) throw new Error('This draft has no text or no recipient in Gmail');
     // Only the sender of the message answered can be verified, by that message's own results.
-    const history = await api.thread(item.thread);
-    // A dispatch's first message (PANT-2939) answers nothing.
-    const answered =
-      item.parent === '' ? undefined : history.find((m) => header(m.payload, 'message-id') === item.parent);
+    // A dispatch's first message (PANT-2939) answers nothing, and its new thread has no history to read.
+    const history = item.parent === '' ? [] : await api.thread(item.thread);
+    const answered = history.find((m) => header(m.payload, 'message-id') === item.parent);
     const sender = answered === undefined ? undefined : senderOf(answered.payload);
     const meta = answered === undefined ? undefined : metadata(answered.payload, s);
     const identities = recipients.map(
