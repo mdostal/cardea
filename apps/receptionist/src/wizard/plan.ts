@@ -10,6 +10,7 @@
 import type { AdapterDescriptor, Answers, Registry, WizardField, WizardStep } from '@cardea/conversation';
 import { FLAYR } from '../adapters/character/flayr.js';
 import { STACK_ASK_ORDER, stackPiece } from '../adapters/stack.js';
+import { BOOKING_CAPABILITY } from '../capabilities.js';
 import { channelKindOf } from '../channels/kind.js';
 import { CHARACTER_CAPABILITY } from '../contracts/character.js';
 import { joinsByLinkOnly } from '../meetings/joiners.js';
@@ -325,9 +326,9 @@ export function calendarForBooking(answers: Answers, bookingIds: readonly string
   const calendar = answers[`adapters.${CALENDAR_CAPABILITY}`];
   if (typeof calendar !== 'string' || !calendar.startsWith(`${CALENDAR_CAPABILITY}.`)) return undefined;
   const name = optionLabel(`adapters.${CALENDAR_CAPABILITY}`, calendar);
-  const same = `booking.${calendar.slice(CALENDAR_CAPABILITY.length + 1)}`;
+  const same = `${BOOKING_CAPABILITY}.${calendar.slice(CALENDAR_CAPABILITY.length + 1)}`;
   return bookingIds.includes(same)
-    ? `Your calendar is ${name}. To book on it too, choose ${optionLabel('adapters.booking', same)} here.`
+    ? `Your calendar is ${name}. To book on it too, choose ${optionLabel(`adapters.${BOOKING_CAPABILITY}`, same)} here.`
     : `Your calendar is ${name}; it only shows when you are busy and cannot book. To book, choose one of these services, or None.`;
 }
 
@@ -530,7 +531,8 @@ function resolve(
     if (home === 'deferred' || (home === undefined && skipped(groupId))) continue;
     const inStack = home === 'stack';
     const isInternalMemory = preset.id === 'internal-call-centre' && ask.capability === MEMORY_CAPABILITY;
-    const bookingNote = ask.capability === 'booking' ? calendarForBooking(answers, offeredIds(rawAdapters)) : undefined;
+    const bookingNote =
+      ask.capability === BOOKING_CAPABILITY ? calendarForBooking(answers, offeredIds(rawAdapters)) : undefined;
     const preferMnemosyne = ask.capability === MEMORY_CAPABILITY && opts?.mnemosyneSpaces === true;
     const withholdMnemosyne =
       ask.capability === MEMORY_CAPABILITY &&

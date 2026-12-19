@@ -23,9 +23,10 @@ export const MEETING_RECORDING_UNSUPPORTED_NOTE = `${MEETING_RECORD_AUDIO_KEY}: 
 export const RECORDING_REMINDER = [
   'Whether the sound of phone calls is recorded. A written transcript is kept either way.',
   `When audio is recorded, callers hear: "${RECORDING_ANNOUNCEMENT}"`,
-  'Patient or client details: recordings and transcripts can hold them. Transcripts stay on this',
-  'machine and recordings in your own phone carrier account, until you delete them. If your work',
-  'has rules on such records, choose do not record unless they allow it.',
+  'Patient or client details: recordings and transcripts can hold them. If your work has rules on',
+  'such records, choose do not record unless they allow it.',
+  'Retention: transcripts stay on this machine and recordings in your own phone carrier account,',
+  'until you delete them.',
   'Consent: some places require that callers agree to a recording, not only hear about it; check',
   'the rules where you and your callers are.',
   RECORDING_PATHS_TEXT,
