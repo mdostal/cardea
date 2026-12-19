@@ -115,9 +115,9 @@ describe('PANT-2894 licence and likeness consent', () => {
     expect(first.ok).toBe(true);
 
     const folder = characterFolder({ likeness: { real_person: true } });
-    expect(importCharacterFromFolder(home, 'front-desk', folder, { adapter: 'character.local', source: folder }).ok).toBe(
-      false,
-    );
+    expect(
+      importCharacterFromFolder(home, 'front-desk', folder, { adapter: 'character.local', source: folder }).ok,
+    ).toBe(false);
     expect(existsSync(join(characterDirOf(home, 'front-desk'), 'character.yaml'))).toBe(true);
   });
 

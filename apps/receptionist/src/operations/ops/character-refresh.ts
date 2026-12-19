@@ -55,7 +55,9 @@ async function refresh(ctx: OperationContext, slug: string, apply: boolean) {
     if (!apply) previews.set(ctx.services, fingerprint);
     else {
       if (previous !== fingerprint) throw new OperationError('Character changed since preview. Review again.');
-      const imported = changed.length ? importCharacterFromFolder(ctx.home, slug, prepared.folder, current.source) : null;
+      const imported = changed.length
+        ? importCharacterFromFolder(ctx.home, slug, prepared.folder, current.source)
+        : null;
       if (imported && !imported.ok)
         throw new OperationError(
           `Refresh failed validation: ${imported.errors.map((e) => `${e.file}: ${e.message}`).join('; ')}`,
