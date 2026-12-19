@@ -18,6 +18,7 @@ import type { TrySessions } from '../core/stored-try.js';
 import type { DataHandlingAccess } from '../data-handling/types.js';
 import type { LiveCallsAccess } from '../events/live-calls.js';
 import type { UntrustedSource } from '../events/types.js';
+import type { ServiceAnswer } from '../home/ask-service.js';
 import type { HomePath } from '../home/resolve.js';
 import type { KnowledgeAccess } from '../knowledge/service.js';
 import type { AuditActor, ConfirmedVia } from '../log/audit.js';
@@ -477,6 +478,13 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    * process that runs no calls (the CLI), where `receptionist.release` fails naming why.
    */
   liveRemoval?: LiveRemovalAccess;
+  /**
+   * Runs one operation in the running service of `home`, over its operator API (PANT-2787). Present in a
+   * process that holds no live calls (the CLI and stdio MCP), so their live-call and recording controls
+   * act on the calls the service holds. Undefined when no service runs on the home; throws when one was
+   * reached and gave no answer in time.
+   */
+  inService?(home: HomePath, operation: string, body: Record<string, unknown>): Promise<ServiceAnswer | undefined>;
   /**
    * Finishes or repeats a receptionist's phone setup from what the setup wizard kept: finds or buys
    * the number (at most once) and binds it. Absent where the build has no phone path wired.
