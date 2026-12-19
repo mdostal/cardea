@@ -4,7 +4,6 @@
 // approves it at the terminal. Refused, it leaves no trace.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Secret } from '@cardea/conversation';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { CALENDAR_ICS_FEED_ID, calendarIcsFeedDescriptor } from '../../src/adapters/calendar/ics-feed/index.js';
 import { createTerminalApprovals } from '../../src/control/approvals/terminal.js';
