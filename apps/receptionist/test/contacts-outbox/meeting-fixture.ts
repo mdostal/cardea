@@ -15,7 +15,12 @@ export const CHAT: readonly Message[] = [
 ];
 
 export const TURNS: readonly Message[] = [
-  { source: 'transcript', id: 'call-1:1', author: 'Celeste Placeholder', text: 'You can reach me at celeste@example.org' },
+  {
+    source: 'transcript',
+    id: 'call-1:1',
+    author: 'Celeste Placeholder',
+    text: 'You can reach me at celeste@example.org',
+  },
   {
     source: 'transcript',
     id: 'call-1:2',

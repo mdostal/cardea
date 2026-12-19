@@ -125,10 +125,20 @@ describe('a meeting review and the contacts outbox (PANT-2884)', () => {
     expect([name(avery), name(bram)]).toEqual(['Avery Example', 'Bram Sample']);
 
     await contacts.decide(h.home, STUDIO, id, avery?.id ?? '', { action: 'reject' }, CLI);
-    await contacts.decide(h.home, STUDIO, id, bram?.id ?? '', { action: 'edit', field: 'role', value: 'Designer' }, CLI);
+    await contacts.decide(
+      h.home,
+      STUDIO,
+      id,
+      bram?.id ?? '',
+      { action: 'edit', field: 'role', value: 'Designer' },
+      CLI,
+    );
     const byName = new Map((await outbox(h)).map((row) => [row.proposal.untrusted.name, row]));
     expect(byName.get('Avery Example')?.state).toBe('dropped');
-    expect(byName.get('Bram Sample')).toMatchObject({ state: 'waiting', proposal: { untrusted: { title: 'Designer' } } });
+    expect(byName.get('Bram Sample')).toMatchObject({
+      state: 'waiting',
+      proposal: { untrusted: { title: 'Designer' } },
+    });
     expect(byName.get('Celeste Placeholder')?.state).toBe('waiting');
 
     // Extracting again neither brings a rejected person back nor duplicates the edited one.

@@ -1,16 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import type { LlmAdapter } from '@cardea/conversation';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
+import { runningService } from '../home/run-file.js';
 import { createMeetingChatStore } from '../meetings/chat/store.js';
 import { CHAT_IMPORT_MAX_MESSAGES } from '../meetings/chat/types.js';
 import { type Evidence, extractContacts, type Field, type Message } from '../meetings/contact-extraction.js';
 import { createMeetingStore } from '../meetings/store.js';
-import { runningService } from '../home/run-file.js';
 import { RefusedOperationError } from '../operations/registry.js';
 import type { ChangeBy } from '../operations/types.js';
 import { readSettings } from '../settings/service.js';
-import type { HomePath, Slug } from '../store/slug.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
+import type { HomePath, Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import type { AdapterMechanism } from './main.js';
 import { dropMeetingPeople, type MeetingOutboxInput, offerMeetingPeople } from './meeting-outbox.js';

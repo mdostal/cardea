@@ -51,7 +51,7 @@ function where(meeting: MeetingFacts): string {
   return (title ? `${kind} "${title.slice(0, 400)}"` : kind).slice(0, 500);
 }
 
-const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const literal = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const first = (name: string): string => name.trim().split(/\s+/)[0] ?? '';
 const nameOf = (person: MeetingPerson): string | undefined =>
   person.fields.find((e) => e.field === 'name')?.value.trim() || undefined;
@@ -75,7 +75,7 @@ export function findIntroductions(
   const spellings = named.map(({ person, name }) => {
     const forms = [name];
     if (first(name) !== name && firsts.get(first(name).toLowerCase()) === 1) forms.push(first(name));
-    return { person, name, pattern: forms.map(escape).join('|') };
+    return { person, name, pattern: forms.map(literal).join('|') };
   });
   const found = new Map<string, { introducedBy: string; to?: string }>();
   for (const message of messages) {
@@ -90,8 +90,7 @@ export function findIntroductions(
       if (said === null) continue;
       const toText = said[1]?.toLowerCase() ?? '';
       const to = spellings.find(
-        (other) =>
-          other.person !== target.person && new RegExp(`^(?:${other.pattern})\\b`, 'i').test(toText),
+        (other) => other.person !== target.person && new RegExp(`^(?:${other.pattern})\\b`, 'i').test(toText),
       );
       found.set(target.person, {
         introducedBy: author.slice(0, 200),
@@ -105,7 +104,10 @@ export function findIntroductions(
 /** The untrusted half for one person, from the evidence the review holds. */
 function untrustedOf(person: MeetingPerson, met: string): UntrustedContact {
   const values = (field: Evidence['field']) =>
-    person.fields.filter((e) => e.field === field).map((e) => e.value.trim()).filter((v) => v !== '');
+    person.fields
+      .filter((e) => e.field === field)
+      .map((e) => e.value.trim())
+      .filter((v) => v !== '');
   const one = (field: Evidence['field'], max: number) => values(field)[0]?.slice(0, max);
   const handles = [
     ...values('linkedin').map((value) => ({ kind: 'linkedin' as const, value })),

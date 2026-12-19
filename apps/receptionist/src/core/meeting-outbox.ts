@@ -80,7 +80,11 @@ export async function dropMeetingPeople(input: MeetingOutboxInput): Promise<numb
   const { db, made } = found;
   let dropped = 0;
   for (const proposal of made) {
-    const row = await findByKey(db, input.store.receptionistId, idempotencyKey(proposal.source, proposal.cardeaContactId));
+    const row = await findByKey(
+      db,
+      input.store.receptionistId,
+      idempotencyKey(proposal.source, proposal.cardeaContactId),
+    );
     if (row !== undefined && (await markDropped(db, input.store.receptionistId, row.id, input.now))) dropped++;
   }
   return dropped;
