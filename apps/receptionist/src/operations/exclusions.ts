@@ -29,6 +29,11 @@ export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
     command: 'approve',
     reason: 'applies a pending approval after human confirmation at a TTY; never exposed over API or MCP (D41)',
   },
+  // pant-3072: turning a pending approval down is the same human decision, at the same terminal.
+  {
+    command: 'refuse',
+    reason: 'refuses a pending approval after human confirmation at a TTY; never exposed over API or MCP (D41)',
+  },
   // s1-console-channel: a text conversation in the terminal; it has no API or MCP form.
   // ui-auth-session: prints a one-time pairing code that signs a browser in.
   {
