@@ -78,8 +78,16 @@ None of the video models has code we could run under a licence we could ship, an
 - **No-go** for animating the existing 2D art or the dragon with GNM, and for any of the 2026 video-diffusion models.
 - The first step of that story is a measurement, not a feature: render the GNM OpenXR head in the Meet page at 15 fps on the operator's machine, record a clip with the operator's consent, and write the frame time into this note.
 
+## Operator decision (19 Dec 2026)
+
+- **Go** on the prototype story, filed as its own ticket.
+- **Ember goes first.**
+- **The model comes from a character maker, not Cardea** (D66): a textured, rigged model arrives through an adapter, `character.flayr` first. Until one is supplied, the prototype uses GNM's OpenXR head as its test model.
+- **Recording the Meet clip** needs the operator present on their own desktop Chrome (never a container or headless browser), with the recording announced.
+
 ## What is still open
 
-- **The recorded Meet clip.** It needs the 3D renderer above, a live Meet with the operator's consent, and the operator's machine. It was not made in this spike.
+These move to the prototype story:
+
+- **The recorded Meet clip**, made under the conditions above. It was not made in this spike.
 - **Measured latency and frame time.** None yet.
-- **Which character gets it first**, and who makes its textured, rigged model (D66).
