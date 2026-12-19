@@ -36,7 +36,10 @@ const SINK_MODULES = [
   join('contracts', 'contacts-sink.ts'),
   join('adapters', 'contacts-sink'),
   join('core', 'contacts-sink.ts'),
+  join('core', 'call-contacts.ts'),
+  join('contacts-outbox'),
   join('operations', 'ops', 'contacts-sink.ts'),
+  join('operations', 'ops', 'contacts-outbox.ts'),
 ];
 const isSinkModule = (rel: string) => SINK_MODULES.some((module) => rel === module || rel.startsWith(`${module}/`));
 
