@@ -711,6 +711,15 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     write: (document, value) => ({ ...document, notices: { include_summary: value } }),
     raises: (from, to) => !from && to,
   } satisfies Settable<boolean>,
+  // Turning it on lets a finished call or meeting send its contact to the contact book with no hold
+  // (PANT-2881, D81): it needs a person at the terminal, like `response_rules.may_respond`.
+  'contacts_sink.auto_send': {
+    allowed: 'true or false',
+    parse: bool,
+    read: (document) => document.contacts_sink?.auto_send ?? false,
+    write: (document, value) => ({ ...document, contacts_sink: { auto_send: value } }),
+    raises: (from, to) => !from && to,
+  } satisfies Settable<boolean>,
   'replies.hold': {
     allowed: 'on or off (or true or false)',
     parse: (value) => {
@@ -1237,6 +1246,7 @@ function view(
         }))),
     { setting: 'notices.include_summary', value: document.notices?.include_summary ?? false },
     { setting: 'identity.self_pairing', value: document.identity?.self_pairing ?? false },
+    { setting: 'contacts_sink.auto_send', value: document.contacts_sink?.auto_send ?? false },
     {
       setting: 'knowledge.levels',
       value: document.knowledge?.levels === undefined ? 'owner default' : document.knowledge.levels.join(',') || 'none',
@@ -1501,7 +1511,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         // Letting it respond, and a connection doing more on its own (PANT-2940), need a person at the terminal.
         if (
           raised &&
-          (key === 'response_rules.may_respond' || autonomyOf !== undefined) &&
+          (key === 'response_rules.may_respond' || key === 'contacts_sink.auto_send' || autonomyOf !== undefined) &&
           !(by.via === 'cli' && by.confirmedVia === 'prompt')
         ) {
           throw needsAPerson(key);
