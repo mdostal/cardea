@@ -141,6 +141,11 @@ describe('a meeting review and the contacts outbox (PANT-2884)', () => {
     });
     expect(byName.get('Celeste Placeholder')?.state).toBe('waiting');
 
+    // Approving a rejected person holds them again.
+    await contacts.decide(h.home, STUDIO, id, avery?.id ?? '', { action: 'approve' }, CLI);
+    expect((await outbox(h)).find((row) => row.proposal.untrusted.name === 'Avery Example')?.state).toBe('waiting');
+    await contacts.decide(h.home, STUDIO, id, avery?.id ?? '', { action: 'reject' }, CLI);
+
     // Extracting again neither brings a rejected person back nor duplicates the edited one.
     await contacts.extract(h.home, STUDIO, id, CLI);
     const again = await outbox(h);

@@ -49,8 +49,9 @@ async function proposals(input: MeetingOutboxInput) {
 
 /**
  * Holds one proposal per person. A person already held keeps a decision the operator made about them
- * (sent or dropped); one still waiting takes the details the review holds now. With `revise`, an edit
- * by the operator, the details replace what is held whatever its state, as a manual offer does.
+ * (sent or dropped); one still waiting takes the details the review holds now. With `revise`, the
+ * operator approving or editing the person in the review, changed details replace what is held and a
+ * dropped person waits again, as a manual offer does; one sent with the same details stays sent.
  */
 export async function offerMeetingPeople(input: MeetingOutboxInput, opts: { revise?: boolean } = {}): Promise<number> {
   const found = await proposals(input);

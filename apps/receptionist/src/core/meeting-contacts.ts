@@ -161,13 +161,14 @@ export function meetingContacts(mechanism: AdapterMechanism) {
           await auditMeeting(tx, store.receptionistId, `contacts_${decision.action}`, id, by);
           return { id: current, state } as const;
         });
-        // The outbox follows the review: a rejected person no longer waits, an edited one waits as edited.
+        // The outbox follows the review: a rejected person no longer waits; an approved or edited one waits
+        // with the details the review holds now, and one sent with those same details stays sent.
         const row = await store.get<Row>('select * from meeting_contacts where id=?', [done.id]);
         if (row !== undefined) {
           const messages = decision.action === 'reject' ? [] : await sources(store, id);
           const input = outboxInput(home, store, slug, id, [row], messages);
           if (decision.action === 'reject') await dropMeetingPeople(input);
-          else await offerMeetingPeople(input, { revise: decision.action === 'edit' });
+          else await offerMeetingPeople(input, { revise: true });
         }
         return done;
       });
