@@ -23,10 +23,10 @@ describe('the rules with booking on', () => {
     expect(text).toMatch(/take a message, unless they want a time\./);
   });
 
-  it('do not change for a receptionist that does not book, or in a meeting', () => {
+  it('do not change for a receptionist that does not book, or in a meeting by default', () => {
     expect(rulesOf(false)).toBe(rulesOf());
     expect(rulesOf()).not.toMatch(/appointment|"select"/);
-    const meeting = meetingScreeningPolicy(() => 'Hello.')(baseConfig(), { booking: true }).rules().text;
+    const meeting = meetingScreeningPolicy(() => 'Hello.')(baseConfig()).rules().text;
     expect(meeting).not.toMatch(/appointment|"select"|\+booking/);
   });
 });

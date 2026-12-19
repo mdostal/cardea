@@ -66,6 +66,7 @@ import {
 } from './steps/reach.js';
 import { MEETING_RECORDING_STEP, MEETING_RECORDING_UNSUPPORTED_NOTE, RECORDING_STEP } from './steps/recording.js';
 import { FORWARD_TARGET_STEP, SCREENING_STEP } from './steps/screening.js';
+import { soundStep } from './steps/sound.js';
 import {
   choiceConflict,
   choosesEachPiece,
@@ -723,6 +724,8 @@ function resolve(
       ...stackSection,
       coreStep(SCREENING_STEP),
       coreStep(FORWARD_TARGET_STEP),
+      // How it sounds (PANT-3007): defaulted, so Enter or a script that leaves it out keeps the defaults.
+      coreStep(soundStep(answers)),
       ...answering,
       ...accounts,
       ...(preset.records ? [coreStep(RECORDING_STEP)] : []),

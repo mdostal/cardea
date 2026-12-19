@@ -53,6 +53,7 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   // Says this meeting's invitation title aloud in the opening (PANT-3003).
   'meetings.say_title': 'meetings',
   'booking.mode': 'booking_settings',
+  'booking.hold_in_meetings': 'booking_settings',
   'booking.event_type': 'booking_settings',
   'booking.days_ahead': 'booking_settings',
   'booking.daily_limit': 'booking_settings',

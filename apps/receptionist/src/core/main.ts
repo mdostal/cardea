@@ -106,6 +106,7 @@ import { startComparisons } from './comparisons.js';
 import type { ConnectedChannelView } from './connected-channels.js';
 import { type ConnectedSide, channelAwareResolve, createConnectedSide } from './connected-side.js';
 import { createContactLinksServices } from './contact-links.js';
+import { openContactsSink } from './contacts-sink.js';
 import { hasSomethingToExpire, openDataHandling, type RetentionSchedule, startRetention } from './data-handling.js';
 import { type AdapterFinding, runDoctor } from './doctor.js';
 import {
@@ -132,6 +133,7 @@ import { channelFindings } from './service-view.js';
 import { runStartHooks, type StartHook, type StartHookContext, startHooks } from './start-hooks.js';
 import { receptionistStatus } from './status.js';
 import { createStoredTalk } from './stored-talk.js';
+import { createStoredTry } from './stored-try.js';
 import { openStoredVoice, storedVoiceHook, type VoiceOptions } from './stored-voice.js';
 import { rotateOperatorToken } from './token.js';
 import { version } from './version.js';
@@ -305,6 +307,7 @@ export function instanceServices(
     tunnelStatus: readTunnelStatus,
     knowledge: (home, slug) => openKnowledge(mechanism, home, slug),
     dataHandling: (home, slug) => openDataHandling(mechanism, home, slug),
+    contactsSink: (home, slug) => openContactsSink(mechanism, home, slug),
     accountMemory: (home, slug) => openAccountMemory(mechanism, home, slug),
     callerCards: (home, slug) => openCallerCards(mechanism, home, slug),
     speech: (home, slug, adapterId, settings) => openSampleSpeaker(mechanism, home, slug, adapterId, settings),
@@ -514,6 +517,16 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           live,
           warn: (slug, error, message) => logger.warn({ err: error, receptionist: slug }, message),
         });
+  // The try-it conversations (PANT-3007): the stored receptionists with no memory, and no live side.
+  const tryIt =
+    mechanism.stored === undefined
+      ? undefined
+      : createStoredTry({
+          runtime: openedHome,
+          registry: mechanism.registry,
+          settings: mechanism.stored,
+          warn: (slug, error, message) => logger.warn({ err: error, receptionist: slug }, message),
+        });
   // The connected text channels of every ready receptionist, side by side with its phone channel
   // (channels plan 4.2). They need the stored settings, like the Talk page.
   const warnFor = (slug: string, error: unknown, message: string) =>
@@ -558,6 +571,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     ...live.services,
     meetingChat: createMeetingChatServices({ bus }),
     ...(talk === undefined ? {} : { talk }),
+    ...(tryIt === undefined ? {} : { tryIt }),
     meetings: createMeetingsServices({
       registry: mechanism.registry,
       settings: createSettingsServices({ registry: mechanism.registry }),
@@ -799,6 +813,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   } catch (error) {
     streams.dispose();
     await talk?.dispose().catch(() => undefined);
+    await tryIt?.dispose().catch(() => undefined);
     notices?.close();
     await meetings.close().catch(() => undefined);
     await connected?.close().catch(() => undefined);
@@ -865,6 +880,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         await Promise.all([listeners.operator.close(), listeners.public?.close()]);
         // Open test conversations are hung up and written like any other call.
         await talk?.dispose();
+        // Try-it conversations keep nothing; they are only hung up.
+        await tryIt?.dispose();
         // Every meeting is left, and its conversation recorded, while the phone channel is still there.
         await meetings.close();
         // Each connected channel's signal is aborted once; its open sessions finish and are recorded,

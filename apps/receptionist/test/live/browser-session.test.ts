@@ -203,6 +203,8 @@ describe('a browser signed in with a pairing code', () => {
       'contacts.levels.set',
       'contacts.link',
       'contacts.show',
+      'contacts.sink.propose',
+      'contacts.sink.show',
       'dispatch.cancel',
       'dispatch.list',
       'dispatch.show',

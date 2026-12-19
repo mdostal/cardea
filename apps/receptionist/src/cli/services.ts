@@ -17,6 +17,7 @@ import {
 } from '../core/receptionist-runtime.js';
 import { withRunningService } from '../core/service-view.js';
 import type { StartHook } from '../core/start-hooks.js';
+import { openTrialReceptionist } from '../core/stored-try.js';
 import { openStoredVoice, type VoiceOptions } from '../core/stored-voice.js';
 import type { HomePath } from '../home/resolve.js';
 import { createLogger, type Logger } from '../log/logger.js';
@@ -198,7 +199,49 @@ export function cliOpenTalk(env: NodeJS.ProcessEnv, seams: CliSeams = {}): NonNu
   };
 }
 
-export function cliOpenVoice(env: NodeJS.ProcessEnv, seams: CliSeams = {}): NonNullable<CliRuntime['openVoice']> {
+/**
+ * Opens one stored receptionist for a try-it conversation (`cardea try <slug>`, PANT-3007): its stored rules, model
+ * and knowledge with no memory, recording or stored outcome, and the persona being tried on top.
+ */
+export function cliOpenTry(env: NodeJS.ProcessEnv, seams: CliSeams = {}): NonNullable<CliRuntime['openTry']> {
+  return async (home, { slug, llm, persona, write }) => {
+    if (!isInitialised(home)) throw new Error(`There is no Cardea instance at ${home}; run cardea init.`);
+    const mechanism = mechanismFor(env, seams);
+    const runtime = mechanism.open(home);
+    try {
+      const row = await runtime.access.receptionist(slug);
+      if (row === undefined) throw new Error(`No receptionist ${slug}; run cardea receptionist list.`);
+      if (row.state !== 'ready') throw new Error(`${slug} is ${row.state}; run cardea doctor.`);
+      let lastFailure: string | undefined;
+      const opened = await openTrialReceptionist(
+        {
+          home,
+          slug,
+          runtime,
+          registry: mechanism.registry,
+          settings: storedSettings,
+          ...(llm === undefined ? {} : { llm }),
+          modelFailed(error) {
+            const line = modelFailureLine(slug, error);
+            if (line !== lastFailure) write(line);
+            lastFailure = line;
+          },
+        },
+        persona,
+      );
+      return { ...opened, close: () => opened.close().finally(() => runtime.close()) };
+    } catch (error) {
+      await runtime.close().catch(() => undefined);
+      throw error;
+    }
+  };
+}
+
+export function cliOpenVoice(
+  env: NodeJS.ProcessEnv,
+  seams: CliSeams = {},
+  trial?: boolean,
+): NonNullable<CliRuntime['openVoice']> {
   return async (home, slug, signal) => {
     if (!isInitialised(home)) throw new Error('Run cardea setup to configure browser voice.');
     const mechanism = mechanismFor(env, seams);
@@ -207,6 +250,8 @@ export function cliOpenVoice(env: NodeJS.ProcessEnv, seams: CliSeams = {}): NonN
       const desk = await openStoredVoice(
         { home, slug, runtime, registry: mechanism.registry, settings: storedSettings },
         signal,
+        // A spoken try-it conversation (PANT-3007): the stored persona, with no memory and nothing stored.
+        trial === true ? { persona: () => ({}) } : undefined,
       );
       if (!desk) throw new Error(`Set up browser voice for ${slug} in the setup wizard.`);
       return {

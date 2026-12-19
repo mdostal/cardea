@@ -127,6 +127,8 @@ describe('wizard.next (UI.74, UI.75)', () => {
         'screening.greeting': '',
         'forward.number': '',
         'forward.label': 'the owner',
+        'persona.sound': 'casual',
+        'persona.offers': '',
         'recording.audio_default': false,
         'recording.announce': true,
       },
