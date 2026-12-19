@@ -111,9 +111,11 @@ checks:
   - id: pwa-on-a-phone
     title: The operator app installed on a phone
     criterion: >-
-      The operator UI installs as an app on a real phone from the install's own address, pairs with a
-      terminal approval and receives a push.
-    where: .pHive/epics/cardea-s12-app (PR #253)
+      On a real Android phone over adb, on the operator's tailnet, the Cardea app is added from the
+      operator address the wizard set (D92), signs in with a code from `cardea ui pair`, receives a push
+      through the real push service with only a kind and an id and opens the right screen, and an
+      unopened handover push falls back to taking a message.
+    where: .pHive/epics/cardea-s12-app/stories/s12-phone-path-e2e.yaml (S12.15)
     tickets: [PANT-2705, PANT-2809]
     status: not_run
     date: null
@@ -125,3 +127,5 @@ checks:
       - on a phone
       - push notification
       - push notifications
+      - cardea app
+      - home screen

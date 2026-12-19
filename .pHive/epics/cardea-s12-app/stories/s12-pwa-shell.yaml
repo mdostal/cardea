@@ -36,7 +36,7 @@ design_decisions:
 - "Cache the shell only, so caller data never sits in a phone's cache."
 - "The proof of installability is the browser's own report, not a reading of the HTML (grill s12 H2)."
 risks:
-- "PR #253 targets dev before the first release (grill s12 U2); the release notes must list the app as not proven on a phone until the live check s12-phone-path passes."
+- "PR #253 targets dev before the first release (grill s12 U2); the release notes must list the app as not proven on a phone until the live check pwa-on-a-phone passes."
 references:
 - docs/operator-ui.md (Install it)
 - docs/browser-gate.md

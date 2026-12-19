@@ -18,7 +18,7 @@ description: |
   3. `cardea ui pair` runs at a real pseudo-terminal (Python's `pty` through `python3 -I`, no new npm dependency); the test reads the code from the terminal and types it into the sign-in screen.
   4. The app subscribes to push. The fake push service receives what the install sends for a pending approval, decrypts it with the subscription's keys and asserts the body is `{kind, id}` only; the test then delivers it into the browser through the DevTools protocol (`ServiceWorker.deliverPushMessage`), clicks the notification in the worker and asserts the approval's screen opened for that id.
   5. A call on the fake carrier asks for the operator; the handover push is delivered and not opened; after `handover.wait_seconds` the caller hears the message line and the handover ends `message_taken`.
-  A real phone run is a live check (`s12-phone-path` in `docs/live-checks.yaml`): the same script against an Android phone over adb (Chrome's DevTools port forwarded), on the operator's tailnet, with the real push service. Its status moves only with that run's output in a pull request.
+  A real phone run is a live check (`pwa-on-a-phone` in `docs/live-checks.yaml`): the same script against an Android phone over adb (Chrome's DevTools port forwarded), on the operator's tailnet, with the real push service. Its status moves only with that run's output in a pull request.
   WHY. D92 point 8; the operator's rule that a behaviour counts as working only when a scripted test proves it end to end. Replanned by PANT-2809 from grill round 1 (s12 H1, H3, U1, C1).
 
   IN SCOPE.
@@ -33,7 +33,7 @@ description: |
 acceptance_criteria:
 - "S12.13 — Given `cardea start` with the operator address set by the wizard, When the scripted run executes, Then the browser is in a secure context at that address, signs in with the code read from `cardea ui pair` at a real pty, receives one push whose body is only a kind and an id, and opens the screen for that id. Test: `apps/operator-ui/e2e/phone-path.e2e.ts` (step `ui:e2e:phone` in `scripts/verify`)"
 - "S12.14 — Given a handover push that no device opens, When `handover.wait_seconds` passes, Then the caller on the fake carrier hears the message line and the handover ends `message_taken`. Test: `apps/operator-ui/e2e/phone-path.e2e.ts`"
-- "S12.15 — Given an Android phone over adb on the operator's tailnet, When `scripts/live-phone-path.mjs` runs, Then steps 1 to 5 pass with the real push service and the live check `s12-phone-path` is recorded passed with that output. Live check: `docs/live-checks.yaml` (s12-phone-path)"
+- "S12.15 — Given an Android phone over adb on the operator's tailnet, When `scripts/live-phone-path.mjs` runs, Then steps 1 to 5 pass with the real push service and the live check `pwa-on-a-phone` is recorded passed with that output. Live check: `docs/live-checks.yaml` (pwa-on-a-phone)"
 context:
   key_files:
   - apps/operator-ui/e2e/
