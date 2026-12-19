@@ -76,6 +76,7 @@ import {
   CONTEXT_ASK_KEYS,
   CONTEXT_ASK_LINE_MAX,
   type ContextAskKey,
+  type ContextAsks,
   contextAsksOf,
   parseContextAskLine,
 } from './context-asks.js';
@@ -275,6 +276,8 @@ export interface SeedChoices {
   /** How it sounds (PANT-3007): the `persona` keys and `chattiness` the wizard's sound step chose; left out, the defaults. */
   persona?: { fillers?: boolean; offers?: readonly { kind: OfferKind; text: string }[] };
   chattiness?: Chattiness;
+  /** Asking for context first (PANT-2946): the `context_asks` lines the wizard's step wrote; left out, none. */
+  contextAsks?: ContextAsks;
   /** Who chose, for the audit rows of these values. */
   by?: { actor: AuditActor; surface?: AuditSurface; osUser?: string; confirmedVia?: ConfirmedVia };
 }
@@ -354,6 +357,12 @@ function withChoices(
   if (choices.chattiness !== undefined) {
     document = { ...document, chattiness: choices.chattiness };
     rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'chattiness', to: choices.chattiness });
+  }
+  // Each line is named in its own audit row; the row holds none of the operator's words.
+  const asks = Object.entries(choices.contextAsks ?? {}).filter(([, line]) => line !== undefined && line !== '');
+  if (asks.length > 0) {
+    document = { ...document, context_asks: Object.fromEntries(asks) };
+    for (const [key] of asks) rows.push({ kind: SETTINGS_CHANGED, ...by, key: `context_asks.${key}` });
   }
   for (const [name, block] of Object.entries(choices.rules ?? {})) {
     if (!RULE_BLOCK_NAME.test(name) || name === 'version' || name === 'may_respond') continue;
