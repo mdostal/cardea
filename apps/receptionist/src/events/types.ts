@@ -136,7 +136,7 @@ export type ObserveReasonNote = (typeof OBSERVE_REASONS)[number];
  * Who let a held reply go out (`reply.sent`, PANT-2940): the operator, approving that one item.
  * Earned trust (S13.9, PANT-2947) adds the reply kinds the operator promoted.
  */
-export const SEND_APPROVALS = ['operator'] as const;
+export const SEND_APPROVALS = ['operator', 'earned'] as const;
 
 /** Who answers a thread (PANT-2937), as `thread.owner_changed` carries it. */
 const THREAD_OWNER = z.enum(['cardea', 'other_tool', 'operator']);
@@ -284,6 +284,10 @@ export const EVENT_SCHEMAS = {
       /** For `observed`, why the message gets no answer. */
       why: z.enum(OBSERVE_REASONS).optional(),
     }),
+    untrusted: untrusted({}),
+  },
+  'inbound.handoff_mismatch': {
+    data: z.strictObject({ field: z.enum(['owner', 'stage', 'dates', 'links']) }),
     untrusted: untrusted({}),
   },
   'thread.owner_changed': {
