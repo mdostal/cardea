@@ -150,6 +150,7 @@ describe('inbound.cheatsheet', () => {
           reason: 'Follow up on the Lindenworks proposal',
           wording: 'Hi {name}, following up on the proposal.',
           context: [{ key: 'gig', value: 'Brand refresh for Lindenworks' }],
+          people: [{ ref: 'p1', address: 'quinn@lindenworks.example', note: 'Met at the spring fair' }],
         },
         connection: 'channel.gmail',
         people: [
