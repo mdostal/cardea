@@ -229,6 +229,20 @@ async function onward(page: Page) {
   return form.locator('button[type="submit"]');
 }
 
+// Skip to review can make several wizard.next requests before the screen changes.
+async function waitForStepChange(page: Page, title: string) {
+  await expect
+    .poll(
+      async () => {
+        if (await page.getByRole('button', { name: /^Create the receptionist/ }).count()) return true;
+        const [next] = await page.locator('form.step-form #step-title').allTextContents();
+        return next !== undefined && next.trim() !== title;
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true);
+}
+
 const OPENED: Array<{ name: string; phase: Phase; path: string; open(page: Page): Promise<void> }> = [
   {
     name: 'take over confirmation',
@@ -256,8 +270,9 @@ const OPENED: Array<{ name: string; phase: Phase; path: string; open(page: Page)
       await fillIdentity(page);
       for (let i = 0; i < 40; i += 1) {
         if (await page.getByRole('button', { name: /^Create the receptionist/ }).count()) return;
+        const title = ((await page.locator('form.step-form #step-title').textContent()) ?? '').trim();
         await (await onward(page)).click({ timeout: 10_000 });
-        await sleep(400);
+        await waitForStepChange(page, title);
       }
     },
   },
@@ -435,14 +450,10 @@ async function walkTheWizard(browser: Browser, origin: string, statePath: string
         wizardSteps.push(title);
         const chosen = await onward(page);
         if (await chosen.isDisabled()) reason = `step "${title}" waits for something only the terminal gives`;
-        else await press(chosen, `button "${((await chosen.textContent()) ?? '').trim()}"`);
-        const now = (
-          (await form
-            .locator('#step-title')
-            .textContent()
-            .catch(() => null)) ?? ''
-        ).trim();
-        if (reason === null && now === title && !(await create.count())) reason = `step "${title}" refused`;
+        else {
+          await press(chosen, `button "${((await chosen.textContent()) ?? '').trim()}"`);
+          await waitForStepChange(page, title);
+        }
       }
     } catch (error) {
       reason = (error as Error).message.split('\n')[0] ?? 'failed';
