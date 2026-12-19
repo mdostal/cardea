@@ -3,9 +3,10 @@
 // setting is read from the system store in the background and cached, since the guard runs on every
 // request and cannot wait on the store. `CARDEA_UI_HOSTS` stays an override on top of this.
 import type { HomePath } from '../home/resolve.js';
+import { systemStoreSettings } from '../settings/operator-address.js';
 import { ADDRESS_CHECK_PREFIX, pendingCheckHost } from './check.js';
 import { hostOf } from './port.js';
-import { storedFrom, systemStoreSettings } from './service.js';
+import { storedFrom } from './service.js';
 
 const DEFAULT_MAX_AGE_MS = 2_000;
 

@@ -7,7 +7,7 @@ import { resolveListenConfig } from '../core/listen-config.js';
 import type { HomePath } from '../home/resolve.js';
 import { runningService } from '../home/run-file.js';
 import type { AuditSurface } from '../log/audit.js';
-import { openSystemStore } from '../store/system-store.js';
+import { systemStoreSettings } from '../settings/operator-address.js';
 import { ensureBinary } from '../tunnel/binary.js';
 import type { Fetcher } from '../tunnel/check.js';
 import { type AddressCheck, checkAddress } from './check.js';
@@ -64,25 +64,6 @@ export interface OperatorAddressStore {
   read(home: HomePath): Promise<Record<string, string>>;
   write(home: HomePath, entries: ReadonlyArray<readonly [string, string]>, by: { via: AuditSurface }): Promise<void>;
 }
-
-export const systemStoreSettings: OperatorAddressStore = {
-  async read(home) {
-    const store = await openSystemStore(home);
-    try {
-      return { ...(await store.installSettings()) };
-    } finally {
-      await store.close();
-    }
-  },
-  async write(home, entries, by) {
-    const store = await openSystemStore(home);
-    try {
-      for (const [key, value] of entries) await store.setInstallSetting(key, value, { surface: by.via });
-    } finally {
-      await store.close();
-    }
-  },
-};
 
 /** The stored operator address; `none` when nothing usable is stored. */
 export function storedFrom(settings: Record<string, string>): StoredOperatorAddress {
