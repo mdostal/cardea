@@ -1,0 +1,37 @@
+[
+  {
+    "id": "fixture/live-a",
+    "firstSoundMs": 898,
+    "perMin": 0.02,
+    "perCall": 0.06,
+    "priceBasis": "session price",
+    "flag": "ok",
+    "note": "Rules kept on the turns checked.",
+    "turns": [
+      {
+        "id": "c01",
+        "firstAudioMs": 711
+      },
+      {
+        "id": "c05",
+        "firstAudioMs": 240
+      }
+    ]
+  },
+  {
+    "id": "fixture/live-b",
+    "firstSoundMs": null,
+    "perMin": null,
+    "perCall": null,
+    "priceBasis": "",
+    "flag": "fail",
+    "note": "No turn gave audio.",
+    "turns": [
+      {
+        "id": "c01",
+        "firstAudioMs": null,
+        "error": "closed 1008"
+      }
+    ]
+  }
+]
