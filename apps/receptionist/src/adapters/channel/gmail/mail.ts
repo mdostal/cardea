@@ -211,6 +211,35 @@ export function draft(mail: Mail, address: string, text: string) {
   return { message: { threadId: mail.thread, raw: Buffer.from(raw).toString('base64url') } };
 }
 
+/** A header value that is one line, and ASCII or encoded as the mail standard says (RFC 2047). */
+function headerValue(value: string): string {
+  const line = value.replace(/[\p{C}\s]+/gu, ' ').trim();
+  return /^[\x20-\x7e]*$/.test(line) ? line : `=?UTF-8?B?${Buffer.from(line).toString('base64')}?=`;
+}
+
+/**
+ * A new mail as a draft (PANT-2939): to one person, with a subject, in a thread of its own or, for a
+ * follow-up, in `thread`. It carries no In-Reply-To: nothing is being answered.
+ */
+export function compose(to: string, address: string, subject: string, text: string, thread?: string) {
+  const raw = [
+    'From: ' + z.email().parse(address),
+    'To: ' + z.email().parse(to),
+    'Subject: ' + headerValue(subject),
+    'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset=UTF-8',
+    'Content-Transfer-Encoding: base64',
+    '',
+    Buffer.from(text.replace(/\r?\n/g, '\r\n'))
+      .toString('base64')
+      .match(/.{1,76}/g)
+      ?.join('\r\n') ?? '',
+  ].join('\r\n');
+  return {
+    message: { ...(thread === undefined ? {} : { threadId: thread }), raw: Buffer.from(raw).toString('base64url') },
+  };
+}
+
 /** Every text part of a message, plain and HTML, as one text: what a check of outgoing mail reads. */
 function everyText(p: Part): string[] {
   if (p.filename || p.body?.attachmentId || /^attachment/i.test(header(p, 'content-disposition'))) return [];

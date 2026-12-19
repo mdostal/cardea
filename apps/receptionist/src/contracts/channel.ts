@@ -8,6 +8,7 @@ import type {
   ExchangedLine,
   GuardVerdict,
   RealtimeGovernor,
+  ThoughtRecord,
   TurnHandler,
 } from '@cardea/conversation';
 import type { ContactIdKind } from './contact.js';
@@ -62,6 +63,8 @@ export type EndHow =
  * conversation ends from either side.
  */
 export interface LiveConversation {
+  /** For offline measurements only. Never await background work on a caller's turn. */
+  settledThoughts?(): Promise<readonly ThoughtRecord[]>;
   readonly sessionId: string;
   readonly handler: TurnHandler;
   readonly signal: AbortSignal;

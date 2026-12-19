@@ -31,6 +31,7 @@ describe('contact assurance (B4.35)', () => {
     expect(Object.keys(engine).sort()).toEqual([
       'ADAPTER_ID_GRAMMAR',
       'ActionSchema',
+      'BRAIN_DEFAULTS',
       'CONFIDENTIAL_RUN_WORDS',
       'CONTEXT_HOOK_MAX_CHARS',
       'DECISION_CAPS',
@@ -56,6 +57,7 @@ describe('contact assurance (B4.35)', () => {
       'SPEECH_FORMATS',
       'Secret',
       'TERMINATE_DEADLINE_MS',
+      'THOUGHT_CAPS',
       'TtsError',
       'TurnDecisionSchema',
       'adapterStorageKey',
@@ -84,6 +86,7 @@ describe('contact assurance (B4.35)', () => {
       'encodeSecretKey',
       'firstNumberLimits',
       'isAdapterId',
+      'isFollowUp',
       'isRealtimeFunction',
       'isSecretName',
       'isSecretScope',
