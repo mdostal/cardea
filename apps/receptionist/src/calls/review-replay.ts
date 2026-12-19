@@ -25,7 +25,7 @@ export function reviewReplayConfig(): ScreeningSetup {
 
 export interface ReviewReplay {
   /** True when the replay met the fixture's expectation. */
-  passed: boolean;
+  met: boolean;
   /** What it got wrong, by position; never a caller's words. */
   failures: string[];
 }
@@ -44,5 +44,5 @@ export async function replayReviewFixture(script: ConvoScript): Promise<ReviewRe
   } catch {
     failures = ['the replay ended without an outcome'];
   }
-  return { passed: failures.length === 0, failures };
+  return { met: failures.length === 0, failures };
 }

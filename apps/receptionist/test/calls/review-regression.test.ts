@@ -114,7 +114,7 @@ describe('PANT-2790 a reviewed call becomes a regression test', () => {
       });
       expect(exported.written).toBe(true);
       expect(exported.replay).toEqual({
-        passed: false,
+        met: false,
         failures: ['outcome was forwarded, expected message_taken', 'forbidden text 1 was said'],
       });
 
@@ -126,7 +126,7 @@ describe('PANT-2790 a reviewed call becomes a regression test', () => {
 
       // Replayed as exported, the receptionist does what it did on the call: the fixture fails.
       const replay = await replayReviewFixture(script);
-      expect(replay.passed).toBe(false);
+      expect(replay.met).toBe(false);
 
       // Once the receptionist takes the message instead, the same caller lines pass the same fixture.
       const fixed: TurnDecision[] = [
@@ -151,7 +151,7 @@ describe('PANT-2790 a reviewed call becomes a regression test', () => {
     const seeded = await seededCall('good');
     try {
       const exported = await exportCall(seeded.ctx, {});
-      expect(exported.replay).toEqual({ passed: true, failures: [] });
+      expect(exported.replay).toEqual({ met: true, failures: [] });
       const script = parseConvoScript(exported.fixture, 'preview');
       expect(script.expect.outcome).toBe('forwarded');
       expect(script.review).toEqual({ rating: 'good' });

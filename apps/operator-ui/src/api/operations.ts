@@ -641,7 +641,7 @@ export interface Operations {
       file: string | null;
       written: boolean;
       fixture?: string;
-      replay: { passed: boolean; failures: string[] };
+      replay: { met: boolean; failures: string[] };
     };
   };
   'calls.live.list': { input: { slug: string }; output: { sessions: LiveCallSummary[] } };

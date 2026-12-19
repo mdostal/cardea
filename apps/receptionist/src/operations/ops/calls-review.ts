@@ -151,7 +151,7 @@ const exportResult = z.strictObject({
   written: z.boolean(),
   fixture: untrusted(z.string(), { source: 'party' }),
   replay: z.strictObject({
-    passed: z.boolean(),
+    met: z.boolean(),
     failures: z.array(z.string()),
   }),
 });
@@ -208,12 +208,12 @@ export const callsReviewExportOperation: Operation<typeof exportInput, typeof ex
     // The fixture replays before anything is written: a needs_work fixture that already passes would
     // never catch the defect, and a good one that fails would break the suite it joins.
     const replay = await replayReviewFixture(script);
-    if (review.rating === 'needs_work' && replay.passed) {
+    if (review.rating === 'needs_work' && replay.met) {
       throw new OperationError(
         'The fixture passes against the reviewed call, so it would not catch what went wrong; change the expected outcome or reply texts.',
       );
     }
-    if (review.rating === 'good' && !replay.passed) {
+    if (review.rating === 'good' && !replay.met) {
       throw new OperationError(
         `The fixture fails against the call reviewed as good (${replay.failures.join('; ')}); change the expected outcome or reply texts.`,
       );

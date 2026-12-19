@@ -54,7 +54,7 @@ describe('PANT-2790 reviewed-call fixtures replay in the suite', () => {
     const replay = await replayReviewFixture(script);
     if (isOpenReview(script)) {
       expect(
-        replay.passed,
+        replay.met,
         'this needs_work fixture passes now: the behaviour changed, so set its review state to "fixed"',
       ).toBe(false);
     } else {
