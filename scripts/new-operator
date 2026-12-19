@@ -15,6 +15,8 @@ fi
 
 # A loaded machine can need longer than the default for npm ci, the build and the tests in the container.
 limit=${CARDEA_NEW_OPERATOR_TIMEOUT:-15m}
+# The test inside the container has its own limit, in milliseconds.
+test_ms=${CARDEA_NEW_OPERATOR_TEST_TIMEOUT_MS:-240000}
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -24,14 +26,14 @@ test "$(git -C "$work/repo" rev-parse HEAD)" = "$commit"
 echo "clone $commit ${SECONDS}s"
 status=0
 tar -C "$work/repo" --exclude=.git -cf - . |
-  timeout "$limit" "$engine" run --rm -i --user node node:24-slim bash -euc '
+  timeout "$limit" "$engine" run --rm -i --user node -e CARDEA_NEW_OPERATOR_TEST_TIMEOUT_MS="$test_ms" node:24-slim bash -euc '
     test "$(id -u)" != 0
     cd "$(mktemp -d)"
     tar -xf -
     bash scripts/new-operator-inside
   ' || status=$?
 if (( status == 124 )); then
-  echo "new-operator: the container did not finish within $limit; set CARDEA_NEW_OPERATOR_TIMEOUT (for example 45m) on a loaded machine" >&2
+  echo "new-operator: the container did not finish within $limit; set CARDEA_NEW_OPERATOR_TIMEOUT (for example 45m) and CARDEA_NEW_OPERATOR_TEST_TIMEOUT_MS on a loaded machine" >&2
 fi
 (( status == 0 )) || exit "$status"
 echo "NEW OPERATOR OK $commit"

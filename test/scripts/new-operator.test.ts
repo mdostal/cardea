@@ -1,7 +1,7 @@
 // Runs scripts/new-operator from a scratch git repo with a fake container engine, so no image is pulled
 // and the container's run time is chosen by the test (PANT-3052).
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,10 +41,24 @@ describe('scripts/new-operator container limit', () => {
     expect(result.stdout).toContain('NEW OPERATOR OK');
   });
 
+  it('passes the test limit into the container', () => {
+    const { repo, engine } = repoWithEngine(0);
+    writeFileSync(engine, '#!/usr/bin/env bash\ncat >/dev/null\nprintf "%s\\n" "$@" > args.txt\n');
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      CARDEA_NEW_OPERATOR_ENGINE: engine,
+      CARDEA_NEW_OPERATOR_TEST_TIMEOUT_MS: '900000',
+    };
+    const result = spawnSync('bash', ['scripts/new-operator'], { cwd: repo, env, encoding: 'utf8' });
+    expect(result.status).toBe(0);
+    expect(readFileSync(join(repo, 'args.txt'), 'utf8')).toContain('CARDEA_NEW_OPERATOR_TEST_TIMEOUT_MS=900000');
+  });
+
   it('names the variable when the container runs past the limit', () => {
     const result = run(5, '1s');
     expect(result.status).toBe(124);
     expect(result.stdout).not.toContain('NEW OPERATOR OK');
     expect(result.stderr).toContain('did not finish within 1s; set CARDEA_NEW_OPERATOR_TIMEOUT');
+    expect(result.stderr).toContain('CARDEA_NEW_OPERATOR_TEST_TIMEOUT_MS');
   });
 });
