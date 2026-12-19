@@ -117,7 +117,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     expect(walk(boot)).toBe('where.models');
     const models = { ...boot, 'where.models': 'hosted' };
     expect(walk(models)).toBe('operator_address.provider');
-    const memory = { ...models, 'operator_address.provider':'none', 'adapters.memory': 'memory.builtin' };
+    const memory = { ...models, 'operator_address.provider': 'none', 'adapters.memory': 'memory.builtin' };
     expect(walk(memory)).toBe('choice.integrations');
     const integrations = { ...memory, 'integrations.skip': false };
     expect(walk(integrations)).toBe('choice.character');

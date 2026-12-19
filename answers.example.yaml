@@ -100,3 +100,8 @@ reach.phone: false
 # public_address.provider: cloudflared
 # public_address.provider: own_url
 # public_address.url: "https://calls.example.com"
+
+# Your phone (private access only). A scripted change waits for terminal approval.
+# operator_address:
+#   provider: own_url  # none (default), tailscale or own_url
+#   url: https://desk.home.example  # own_url only

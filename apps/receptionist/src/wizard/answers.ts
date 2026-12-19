@@ -1,4 +1,3 @@
-import {ADDRESS_STEP,ADDRESS_URL_STEP} from './steps/operator-address.js';
 // The answers file (R0.5, R0.16, B6.4, B6.13 to B6.15): the answers of a scripted run, behind
 // `--answers <file>`. The file is untrusted text and is read strictly: the `yaml` package parses it
 // as a document, a walk over the parser's tokens refuses tags, anchors and aliases, and a duplicate
@@ -31,6 +30,7 @@ import {
 } from './plan.js';
 import { answersRulesStep, answersStep } from './steps/answers.js';
 import { choiceHeader, IDENTITY_STEP, isSetupCapability, presetOf, SETUP_CHOICES, TYPE_STEP } from './steps/core.js';
+import { ADDRESS_STEP, ADDRESS_URL_STEP } from './steps/operator-address.js';
 import { EXISTING_NUMBERS_STEP, PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
 import { REACH_STEP } from './steps/reach.js';
 import { RECORDING_STEP } from './steps/recording.js';
@@ -127,7 +127,8 @@ function knownFields(registry: Registry): Map<string, PlanField> {
     PHONE_NUMBER_STEP,
     EXISTING_NUMBERS_STEP,
     PUBLIC_ADDRESS_STEP,
-    ADDRESS_STEP, ADDRESS_URL_STEP,
+    ADDRESS_STEP,
+    ADDRESS_URL_STEP,
   ]) {
     for (const field of step.fields) fields.set(field.name, field);
   }

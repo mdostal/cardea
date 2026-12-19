@@ -55,7 +55,7 @@ export function pendingCheckHost(home: HomePath, now: number = Date.now()): stri
 }
 
 const equal = (a: string, b: string): boolean =>
-  a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+  Buffer.byteLength(a) === Buffer.byteLength(b) && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 /** The nonce of check `id` when `host` is the address it is for; the check is used up either way it matches. */
 export function takeNonce(home: HomePath, id: string, host: string, now: number = Date.now()): string | undefined {
@@ -80,7 +80,7 @@ export function addressCheckMount(home: HomePath, clock: () => number = Date.now
     openRoutes,
     register(app: FastifyInstance) {
       app.get<{ Params: { id: string } }>(ADDRESS_CHECK_ROUTE, async (request, reply) => {
-        const host = /^\[?([^\]]+?)\]?(?::\d+)?$/.exec(request.headers.host ?? '')?.[1]?.toLowerCase() ?? '';
+        const host = /^(\[[^\]]+\]|[^:]+)(?::\d+)?$/.exec(request.headers.host ?? '')?.[1]?.toLowerCase() ?? '';
         const nonce = takeNonce(home, request.params.id, host, clock());
         if (nonce === undefined) return reply.code(404).send({ error: 'not_found' });
         return reply.header('cache-control', 'no-store').send({ nonce });
