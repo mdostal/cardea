@@ -1,7 +1,7 @@
 import { Secret } from '@cardea/conversation';
 import { expect, it, vi } from 'vitest';
-import { FLAYR_CLONE_NOTE } from '../../src/adapters/character/flayr.js';
 import { adapterSpeech } from '../../src/adapters/channel/phone-plivo/voice.js';
+import { FLAYR_CLONE_NOTE } from '../../src/adapters/character/flayr.js';
 import { createGoogleSpeech } from '../../src/adapters/tts/ai-sdk-speech.js';
 import { GOOGLE_SPEECH_MAX_CHARS, GoogleSpeechSettingsSchema, TTS_GOOGLE_ID } from '../../src/adapters/tts/google.js';
 import { withCharacterVoice } from '../../src/character/voice.js';
