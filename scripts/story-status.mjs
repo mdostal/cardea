@@ -15,7 +15,9 @@
 //   anywhere in the story) that does not exist;
 // - a dropped story gives no reason.
 // A merged ticket is one whose branch was merged by a pull request ("Merge pull request #n from
-// owner/pant-<n>-...") or that a commit on HEAD names in its scope ("feat(PANT-<n>): ...").
+// owner/pant-<n>-...") or that a commit on HEAD names in its scope ("feat(PANT-<n>): ..."). The
+// ticket of the checked-out branch (`pant-<n>-...`) counts as well, so a pull request that adds a
+// feature without its story fails its own gate instead of turning dev red once it merges.
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, globSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
@@ -67,6 +69,9 @@ export function mergedTickets(root) {
     const scope = subject.match(/^[a-z]+\(([^)]*)\)!?:/);
     if (scope) for (const [, n] of scope[1].matchAll(/PANT-(\d+)(?!\d)/g)) merged.add(`PANT-${n}`);
   }
+  const branch = spawnSync('git', ['-C', root, 'symbolic-ref', '--quiet', '--short', 'HEAD'], { encoding: 'utf8' });
+  const own = branch.status === 0 ? branch.stdout.trim().match(/^pant-(\d+)-/i) : null;
+  if (own) merged.add(`PANT-${own[1]}`);
   return merged;
 }
 

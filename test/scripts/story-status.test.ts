@@ -132,6 +132,24 @@ describe('story-status', () => {
     expect(ledger.stderr).toContain('PANT-4: no why');
   });
 
+  it('counts the ticket of the checked-out branch, so a pull request fails before it merges', () => {
+    const repo = repository();
+    git(repo, 'checkout', '-q', '-b', 'pant-5-new-feature');
+    write(repo, 'src/feature.ts', '// a feature\n');
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-q', '-m', 'PANT-5: a feature without a story');
+    const result = run(repo);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('PANT-5 has merged but has no story file');
+
+    write(
+      repo,
+      '.pHive/epics/cardea-x/stories/x-feature.yaml',
+      story('x-feature', 'status: done\nticket: PANT-5\nproof:\n- test/greeting.test.ts\n'),
+    );
+    expect(run(repo)).toMatchObject({ status: 0, stderr: '' });
+  });
+
   it('fails when a story still says pending although its ticket merged', () => {
     const repo = repository();
     write(
