@@ -105,7 +105,7 @@ export const wsConnect: LiveConnect = (url, headers) => {
       ws.on('message', (data) => cb(Array.isArray(data) ? Buffer.concat(data).toString() : data.toString()));
     },
     onClose(cb) {
-      ws.on('close', () => cb());
+      ws.on('close', (code, reason) => cb(code, reason.toString('utf8').slice(0, 300)));
     },
     send(frame) {
       if (ws.readyState === WebSocket.CONNECTING) waiting.push(frame);
