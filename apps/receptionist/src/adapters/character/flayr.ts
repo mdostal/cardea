@@ -20,7 +20,9 @@ import {
   type SupportedModelFormat,
   validateCharacterFolder,
 } from '../../character/format.js';
+import { saysAutomated } from '../../character/automated-line.js';
 import { CHARACTER_CAPABILITY, type CharacterAdapter } from '../../contracts/character.js';
+import { CHATTINESS, type Chattiness } from '../../contracts/screening.js';
 import { stripControl } from '../../screening/config.js';
 import { GOOGLE_SPEECH_MODELS } from '../tts/google.js';
 import { SPEECH_MODELS } from '../tts/openai.js';
@@ -64,6 +66,16 @@ const bibleSchema = z.object({
     })
     .optional(),
   wiki: z.array(wikiInputSchema).optional(),
+  // Flayr's live-agent pack (PANT-2871). Read leniently: an unknown chattiness is dropped, not a failed import.
+  liveAgent: z
+    .object({
+      greeting: z.string().optional(),
+      decline: z.string().optional(),
+      handoff: z.string().optional(),
+      chattiness: z.string().optional(),
+      automatedLine: z.string().optional(),
+    })
+    .optional(),
 });
 const asset = z.object({
   role: z.string(),
@@ -111,6 +123,25 @@ function gatewayVoice(voice: z.infer<typeof bibleSchema>['voice']) {
   return { voice: { ...fields, provider, model } };
 }
 
+/**
+ * The live-agent pack as persona fields: one-line, capped manner notes, a known chattiness, and the "are you a
+ * person" line only when it says it is automated (otherwise the fixed rule's own answer is used).
+ */
+function liveAgentPersona(pack: z.infer<typeof bibleSchema>['liveAgent']) {
+  if (!pack) return {};
+  const note = (value: string | undefined) => clean(value?.replace(/\s+/g, ' '), caps.mannerNote) || undefined;
+  const line = clean(pack.automatedLine?.replace(/\s+/g, ' '), caps.automatedLine);
+  const chattiness = CHATTINESS.find((c): c is Chattiness => c === pack.chattiness);
+  const fields = {
+    greeting: note(pack.greeting),
+    decline: note(pack.decline),
+    handoff: note(pack.handoff),
+    chattiness,
+    automated_line: saysAutomated(line) ? line : undefined,
+  };
+  return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
+}
+
 function settings(bible: z.infer<typeof bibleSchema>) {
   const { identity, personality: p, look, sheet } = bible;
   const tone = identity.toneWords.length ? identity.toneWords : p?.toneWords;
@@ -144,6 +175,7 @@ function settings(bible: z.infer<typeof bibleSchema>) {
         .map((line) => clean(line, caps.sampleLine))
         .filter(Boolean)
         .slice(0, caps.sampleLines),
+      ...liveAgentPersona(bible.liveAgent),
     },
     palette: { primary: colors[0], accent: colors[1], background: colors[2], foreground: colors[3] },
   };

@@ -5,6 +5,7 @@
 // do. The wording choices, sentence by sentence against catalogue cases 1 to
 // 8, are recorded in docs/screening.md.
 import type { WhenUnknown } from '../answers/rules.js';
+import { saysAutomated } from '../character/automated-line.js';
 import type { Chattiness, ScreeningConfig } from '../contracts/index.js';
 import { FREE_TIMES } from './free-times.js';
 import { ABOUT_CALLER, EARLIER_CONVERSATION } from './memory-items.js';
@@ -301,6 +302,11 @@ export function operatorBlockText(config: ScreeningConfig): string {
   const sampleLines = config.characterPersona?.sample_lines ?? [];
   const { desk } = config;
   const boundaries = config.characterPersona?.boundaries ?? [];
+  // The character's live-agent manner (PANT-2871): style notes inside this block, below the fixed rules. The
+  // "are you a person" line is checked again here; the fixed rule above says the same thing and always wins.
+  const { greeting, decline, handoff } = config.characterPersona ?? {};
+  const ownLine = config.characterPersona?.automated_line;
+  const automatedLine = ownLine !== undefined && saysAutomated(ownLine) ? ownLine.replace(/"/g, "'") : undefined;
   const lines = [
     OPERATOR_BLOCK_START,
     `Receptionist: ${config.receptionistName}`,
@@ -309,6 +315,10 @@ export function operatorBlockText(config: ScreeningConfig): string {
     ...(bio ? [`Persona: ${bio}`] : []),
     ...(sampleLines.length > 0 ? ['Sample lines:', ...list(sampleLines)] : []),
     ...(boundaries.length > 0 ? ['Boundaries:', ...list(boundaries)] : []),
+    ...(greeting ? [`Greeting style: ${greeting}`] : []),
+    ...(decline ? [`How you say no: ${decline}`] : []),
+    ...(handoff ? [`How you hand over or take a message: ${handoff}`] : []),
+    ...(automatedLine ? [`If sincerely asked whether you are a person, say: "${automatedLine}"`] : []),
     'Who the operator serves:',
     ...list(config.operatorSegments),
     'Fit criteria:',
