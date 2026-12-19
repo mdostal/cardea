@@ -57,7 +57,11 @@ export interface ChannelContext
   stayOut?(person: string, thread: string): Promise<boolean>;
   mailbox?: {
     hold(draft: import('./text/runner.js').HeldReplyDraft): Promise<string>;
-    finish(id: string, sent: boolean): Promise<void>;
+    automatic?(
+      id: string,
+      send: (expected: string, stillAllowed: () => Promise<boolean>) => Promise<{ text: string }>,
+    ): Promise<boolean>;
+    finish(id: string, sent: boolean, text?: string): Promise<void>;
   };
   /** Who answers each thread of this connection (PANT-2937), for a mail channel. */
   threads?: import('../threads/owners.js').ThreadOwners;

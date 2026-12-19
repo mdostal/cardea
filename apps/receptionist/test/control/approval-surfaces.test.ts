@@ -198,6 +198,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "trust.promote",
+          "when": "always",
+        },
+        {
           "operation": "where.move",
           "when": "always",
         },
