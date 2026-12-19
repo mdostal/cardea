@@ -50,7 +50,7 @@ Before anything is stored, the calendar is read once (the next seven days) with 
 
 - **An address on this machine or a private network**, of a feed or of a server, is used only when a person says yes at the prompt. `--yes` and an answers file do not say it.
 - **A change of either invitation answer** on an existing receptionist needs a person at the prompt too. The audit log names the setting, never the address.
-- **From the API or MCP** the same operation (`settings.wizard`) only creates a pending approval, and `receptionist.add` refuses to set up a calendar.
+- **From the API, MCP or the browser setup** the same operation (`settings.wizard`) only creates a pending approval. A calendar chosen while a new receptionist is set up in the browser (`receptionist.add`) does not stop the setup: the receptionist is created without it, and the calendar becomes one pending approval. The Calendar feed step in the browser has a password box for the link, marked as kept secret until approved; the link is sent once, with the setup, and waits apart from the approval's input. Until `cardea approve <id>` is run at a terminal nothing of the calendar is used and no secret is written; approved, the adapter is set and the link goes to the receptionist's secret store. `cardea refuse <id>` deletes the approval's held link. A link left empty is set up at the terminal later. A private or loopback address cannot be confirmed from the browser.
 
 ## Busy times
 
@@ -85,7 +85,7 @@ The running service reads the calendar of each receptionist every `meetings.sync
 
 `calendar.ics-feed` reads a private iCalendar (`.ics`) feed address over HTTPS. No app registration or OAuth flow is required.
 
-- **Secret handling:** The feed address is treated as a credential (`FEED_URL` in the receptionist's secret store). It is entered only in the terminal wizard and never appears in logs, events, settings, approvals or error messages.
+- **Secret handling:** The feed address is treated as a credential (`FEED_URL` in the receptionist's secret store). It is entered in the terminal wizard, or once in the browser setup of a new receptionist (held until approved, see above), and never appears in logs, events, settings, approvals or error messages.
 - **Transport bounds:** Requires `https://`, refuses private and loopback hosts unless explicitly confirmed in the wizard (`allowPrivate: true`), refuses redirects to another host or non-HTTPS scheme, enforces a request timeout, and streams the body with a hard byte cap so no more than the cap is held in memory.
 - **Parsing:** Uses pinned `ical.js` behind `apps/receptionist/src/adapters/calendar/ics-feed/parse.ts`. Converts embedded `VTIMEZONE`s and IANA time zones to UTC instants, drops all-day events, expands recurring events inside the requested window, applies `RECURRENCE-ID` moves and cancellations, and skips malformed events (`complete: false`, `skipped` incremented) without failing the rest.
 - **Offline doctor:** `cardea doctor` checks offline (zero network calls) that the adapter is configured, `FEED_URL` is present and well formed, and `meetings.invite_address` is set whenever `meetings.select` is `attendee`.
