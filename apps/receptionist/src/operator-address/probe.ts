@@ -21,7 +21,7 @@ export const privateProbe: Fetcher = async (url, { signal }) => {
       {
         agent: false,
         signal,
-        autoSelectFamily: false,
+        family: isIP(address),
         lookup: (_host, _opts, done) => done(null, address, isIP(address)),
       },
       (res) => {
