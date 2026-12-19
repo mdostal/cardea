@@ -76,11 +76,11 @@ const outbox = (h: Home) =>
 
 /** Marks the first held proposal sent, as a send to the contact book would. */
 const sendOne = (h: Home) =>
-  withFile(h, ({ store }) =>
-    store.installMemory?.run(
+  withFile(h, async ({ store }) => {
+    await store.installMemory?.run(
       "update contacts_outbox set state = 'sent', sent_at = updated_at where rowid = (select min(rowid) from contacts_outbox)",
-    ),
-  );
+    );
+  });
 
 /** Data handling over the home, a long time after the fixture meeting. */
 const dataHandling = (h: Home) =>
