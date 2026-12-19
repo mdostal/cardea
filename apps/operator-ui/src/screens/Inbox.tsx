@@ -12,6 +12,7 @@ import { type InboxThreadRow, type Untrusted, untrustedAt } from '../api/operati
 import { useSelection, useServices } from '../app/services';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
+import { DeskReport } from '../inbox/DeskReport';
 import { type InboxAct, InboxCard } from '../inbox/InboxCard';
 import { LANES } from '../inbox/text';
 import { refusal } from '../meetings/text';
@@ -156,6 +157,7 @@ export function Inbox() {
           followed.
         </p>
       </header>
+      <DeskReport key={slug} slug={slug} />
       {notice ? <StatusLine tone="ok">{notice}</StatusLine> : null}
       {loaded.kind === 'loading' ? <StatusLine tone="info">Loading the inbox...</StatusLine> : null}
       {loaded.kind === 'failed' ? <StatusLine tone="bad">{loaded.message}</StatusLine> : null}

@@ -7,7 +7,7 @@
 //   sends that one (for Gmail, `drafts.send` of that draft).
 // - `auto_screen`: as approve-before-send, and Cardea routes, quarantines and files by itself. Sending
 //   a kind of reply with no approval is an override earned per route and reply kind (S13.9,
-//   PANT-2947); no kind is promoted in this version, so every send still waits for an approval.
+//   PANT-2947).
 //
 // The mode sits on top of the other switches and never widens them: anything past observe-only also
 // needs the connection to serve guests (`audience`), and the receptionist to be allowed to respond
@@ -67,13 +67,13 @@ export interface ReplyKind {
 /**
  * The seam for earned trust (S13.9, PANT-2947, D88): whether Cardea may send a reply of this kind
  * with no approval of that one item. Only `auto_screen` can, and only for a kind the operator
- * promoted at the terminal; `promoted` is that record. Nothing is promoted in this version.
+ * promoted at the terminal; `promoted` is that record.
  */
 export function sendsUnapproved(mode: Autonomy, kind: ReplyKind, promoted: (kind: ReplyKind) => boolean): boolean {
   return mode === 'auto_screen' && promoted(kind);
 }
 
-/** No reply kind is promoted until S13.9 keeps the record of approvals. */
+/** Default when no trust record is available. */
 export const NOTHING_PROMOTED = (_kind: ReplyKind): boolean => false;
 
 const AUTONOMY_KEY = /^autonomy\.(channel\.[a-z0-9][a-z0-9_-]*)(?::([a-z0-9_]+))?$/;
