@@ -25,6 +25,7 @@ tracks:
     - s9-character-format
     - s9-character-flayr
     - s9-character-states
+    - s9-likeness-consent
   V:
     name: Voice and camera
     stories:
