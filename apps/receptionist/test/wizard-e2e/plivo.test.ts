@@ -21,6 +21,7 @@ import {
   SPEECH_KEY,
 } from '../support/fake-providers.js';
 import { FakeRelayClient } from '../support/fake-relay.js';
+import { fakeDeepgramStt } from '../support/fake-stt.js';
 import { fakeClock } from '../support/scripted-conversation.js';
 import { scriptedPrompter } from '../wizard/support.js';
 
@@ -44,23 +45,18 @@ it('rejects unconfirmed rent and refreshes only a changed application', async ()
 });
 it('buys in setup, binds at startup, answers, streams a conversation and forwards only to the stored operator', async () => {
   const fake = carrier();
-  const h = fakeInstall();
-  let ws: WebSocket | undefined;
-  const audio: Buffer[] = [];
   const lines = [
     'Hello, my name is Riley Sample.',
     'I am calling from Example Publishing.',
     'We have a book design project starting next month.',
   ];
+  // The receptionist hears callers through `stt.deepgram`, set up by the wizard (PANT-2932).
+  const ears = fakeDeepgramStt(() => lines.shift());
+  const h = fakeInstall({ adapters: [ears.adapter] });
+  let ws: WebSocket | undefined;
   vi.spyOn(speech, 'deepgram').mockImplementation(() => ({
-    listen(receive) {
-      return {
-        audio(bytes) {
-          audio.push(bytes);
-          receive(lines.shift() ?? '', true);
-        },
-        close() {},
-      };
+    listen() {
+      throw new Error('the line listens through its stt adapter');
     },
     async speak() {
       return Buffer.from([1, 2, 3]);
@@ -130,7 +126,8 @@ it('buys in setup, binds at startup, answers, streams a conversation and forward
       await waitFor(() => heard > before);
     }
     await waitFor(() => socket.readyState === WebSocket.CLOSED);
-    expect(audio).toHaveLength(3);
+    expect(ears.heard.map((line) => line.adapterId)).toEqual(['stt.deepgram', 'stt.deepgram', 'stt.deepgram']);
+    expect(ears.keys).toEqual([SPEECH_KEY]);
     const dial = await post('action', true, { To: '14155550199' });
     expect(dial.body).toContain(`<Number>${FORWARD_NUMBER}</Number>`);
     expect(dial.body).toContain('confirmKey="1"');
@@ -171,7 +168,7 @@ it('terminal shows Plivo prices before typed confirmation', async () => {
       'numbers.plivo.AUTH_ID': CARRIER_SID,
       'numbers.plivo.AUTH_TOKEN': CARRIER_TOKEN,
       'numbers.plivo.number_choice': 'search_and_buy',
-      'channel.phone-plivo.DEEPGRAM_API_KEY': SPEECH_KEY,
+      'stt.deepgram.DEEPGRAM_API_KEY': SPEECH_KEY,
       'phone.number': ['', `+${number}`],
       'phone.confirm': `+${number}`,
     });

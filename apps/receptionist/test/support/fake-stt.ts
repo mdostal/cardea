@@ -1,4 +1,5 @@
-// Two fake speech-to-text adapters of different shapes (PANT-2932), `stt.ears` and `stt.parrot`. Each keeps
+// Two fake speech-to-text adapters of different shapes (PANT-2932), `stt.ears` and `stt.parrot`, and a
+// `stt.deepgram` that hears a script instead of reaching Deepgram. Each keeps
 // the `SttAdapter` contract, hears the next line of a shared script in any audio it is sent (an interim guess
 // first, then the final phrase) and remembers who heard what, so a test can tell which adapter listened.
 import {
@@ -10,6 +11,7 @@ import {
   type SttErrorKind,
 } from '@cardea/conversation';
 import { z } from 'zod';
+import { DEEPGRAM_KEY_SECRET, deepgramListener, STT_DEEPGRAM_ID } from '../../src/adapters/stt/deepgram.js';
 
 export interface HeardLine {
   adapterId: string;
@@ -108,5 +110,27 @@ export function fakeSttAdapters(next: () => string | undefined): {
       ),
     ],
     heard,
+  };
+}
+
+/**
+ * `stt.deepgram` as shipped (its key, its wizard step, its doctor) hearing the lines `next` gives instead of
+ * Deepgram, so a Plivo call test keeps off the network. `keys` holds the key each listener was made with.
+ */
+export function fakeDeepgramStt(
+  next: () => string | undefined,
+  heard: HeardLine[] = [],
+): { adapter: AdapterDescriptor<'stt'>; heard: HeardLine[]; keys: (string | undefined)[] } {
+  const keys: (string | undefined)[] = [];
+  return {
+    adapter: {
+      ...deepgramListener,
+      async create(scope) {
+        keys.push((await scope.secrets.get(DEEPGRAM_KEY_SECRET))?.reveal());
+        return fakeEars(STT_DEEPGRAM_ID, heard, { encodings: ['mulaw', 'pcm16'], maxBufferedBytes: 64_000, next });
+      },
+    },
+    heard,
+    keys,
   };
 }

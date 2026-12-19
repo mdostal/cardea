@@ -62,7 +62,7 @@ export function plivoAnswers(h: ReturnType<typeof fakeInstall>) {
     'numbers.plivo.AUTH_ID_FILE': join(h.scratch, 'carrier.sid'),
     'numbers.plivo.AUTH_TOKEN_FILE': join(h.scratch, 'carrier.token'),
     'numbers.plivo.number_choice': 'search_and_buy',
-    'channel.phone-plivo.DEEPGRAM_API_KEY_FILE': join(h.scratch, 'speech.key'),
+    'stt.deepgram.DEEPGRAM_API_KEY_FILE': join(h.scratch, 'speech.key'),
     'phone.buy': 'first_match',
     'public_address.provider': 'cloudflared',
     'screening.greeting': 'Welcome to our studio.',
