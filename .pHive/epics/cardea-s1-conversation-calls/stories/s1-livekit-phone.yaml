@@ -1,0 +1,32 @@
+id: s1-livekit-phone
+epic: cardea-s1-conversation-calls
+title: 'voice_runtime.livekit answers Plivo calls, with room sound mixed under the agent (PANT-2729)'
+status: pending
+complexity: large
+methodology: bdd
+depends_on:
+- s1-livekit-runtime
+wave: S1-W5
+description: |
+  Plan: `.pHive/epics/cardea-s1-conversation-calls/docs/livekit-calls-meetings-plan.md` (decisions 1, 2 and 4). The room sound part needs PR #247 (PANT-2719) merged; the leg and the wiring can be built before it.
+
+  WHAT. A receptionist whose voice runtime is LiveKit answers its Plivo number. WHY. D31 and D34: LiveKit Agents is the first full runtime and must carry calls; D79: room sound mixes under whatever runtime carries a call.
+
+  IN SCOPE.
+  - `livekit/phone-leg.ts`, the only new importer of `@livekit/rtc-node`: joins the call's room as the caller, publishes the Plivo stream (8 kHz mu-law to 16 kHz PCM) as a track, reads the agent's track, takes it to 8 kHz mu-law and sends it as `playAudio`. Audio conversion reuses `gemini-live/audio.ts` (moved to a shared place if both use it).
+  - The LiveKit runtime implements the raw-media seam (`takesMedia`, `bindMedia`) the Plivo channel already uses for Gemini Live; the room is named from the session id and the worker job's link is bound to that session.
+  - Room sound: every 20 ms frame of the agent's audio goes through the receptionist's mixer, `mix` on speech and `bed` on silence; `none` leaves the audio untouched; the bed stops with a fade when the stream ends (forward or hang-up) and follows the Plivo carrier speech rule on takeover.
+  - `phone/stored.ts` accepts `voice_runtime.livekit` on Plivo lines and keeps refusing it on Twilio with the command that fixes it. The wizard's stack step stops calling the pair a conflict for Plivo.
+  - `ROOM_SOUND_PATHS`, `docs/room-sound.md` and `docs/adapters.md`: LiveKit on Plivo calls moves to "plays"; meetings stay "cannot" until `s1-livekit-meetings`.
+
+  OUT OF SCOPE. LiveKit SIP, Twilio, warm transfer, recorded audio, meetings.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network, no LiveKit server and only the fakes in the repository (`test/support/fake-livekit*.{ts,mjs}`, `fake-relay.ts`). Update with `git merge origin/dev`, never rebase. The operator never arranges an account or key beforehand (D45).
+acceptance_criteria:
+- 'LK-P1 — Given a fake Plivo socket and a fake room, When a call is bound to the LiveKit runtime, Then caller frames reach the room track at 16 kHz in order (early frames included) and agent audio comes back as playAudio mu-law at 8 kHz. Test: `apps/receptionist/test/adapters/livekit/phone-leg.test.ts`'
+- 'LK-P2 — Given room sound `office` at -30 dBFS, When the agent sends full-scale speech and silence, Then no output sample clips, the voice samples are unchanged where it speaks, and silence carries the bed at its level. Test: `apps/receptionist/test/adapters/livekit/phone-room-sound.test.ts`'
+- 'LK-P3 — Given room sound `none`, When the agent speaks, Then the bytes sent equal the agent audio converted without a mixer. Test: same file'
+- 'LK-P4 — Given a call with room sound, When it is forwarded or the caller hangs up, Then the bed fades and no further frame is sent. Test: same file'
+- 'LK-P5 — Given a Plivo receptionist with LiveKit, When the phone wiring is built, Then it is accepted; on Twilio it is refused naming the fixing command. Test: `apps/receptionist/test/phone/stored-runtime.test.ts`'
+- 'LK-P6 — The voice runtime conformance suite passes for the LiveKit runtime over the phone leg with fakes. Test: `apps/receptionist/test/adapters/livekit/conformance.test.ts`'
+- 'LK-P7 — `cardea doctor` lists LiveKit Plivo calls among the paths where room sound plays, and meetings through LiveKit among those where it cannot. Test: `apps/receptionist/test/adapters/room-sound/doctor.test.ts`'

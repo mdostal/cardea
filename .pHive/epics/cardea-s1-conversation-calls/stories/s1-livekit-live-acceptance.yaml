@@ -1,0 +1,14 @@
+id: s1-livekit-live-acceptance
+epic: cardea-s1-conversation-calls
+title: 'Live check: a Plivo call and a Meet meeting through LiveKit, room sound none vs home (PANT-2729)'
+status: pending
+complexity: small
+methodology: bdd
+depends_on:
+- s1-livekit-phone
+- s1-livekit-meetings
+wave: S1-W6
+description: |
+  Operator check in the setup session on this machine (D45: number, meeting and keys come from the wizard). With LiveKit selected: one Plivo call and one Meet meeting, each with room sound `none` and `home` at -30 dBFS. Record with consent and note on the PRs: speech stays clear and unclipped, `none` is silent between lines, the bed stops on forward (call) and on takeover only in that meeting, it returns on release, the speaking indicator and noise suppression behaviour in Meet, and the median seconds from end of caller speech to first reply audio over five turns against carrier speech. Redacted recording references only. This check is not a merge gate.
+acceptance_criteria:
+- 'LK-L1 — The call and meeting recordings and the latency figures are noted on the PRs of `s1-livekit-phone` and `s1-livekit-meetings`.'
