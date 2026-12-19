@@ -166,10 +166,10 @@ describe('persona simulation fixes: screens and copy (PANT-2746)', () => {
     expect(RECORDING_REMINDER).toMatch(/Consent:/);
   });
 
-  it('f20 (example): the example answers file lists every suggested model', () => {
+  it('f20 (example): the example answers file lists each provider’s suggestions in order', () => {
     const example = readFileSync(new URL('../../../../answers.example.yaml', import.meta.url), 'utf8');
-    for (const { suggested } of Object.values(MODEL_SUGGESTIONS)) {
-      for (const model of suggested) expect(example).toContain(model);
+    for (const [provider, { suggested }] of Object.entries(MODEL_SUGGESTIONS)) {
+      expect(example.split('\n')).toContain(`#   llm.${provider}.model: ${suggested.join(', ')}`);
     }
     expect(example).toContain('adapters.memory: memory.builtin');
   });
