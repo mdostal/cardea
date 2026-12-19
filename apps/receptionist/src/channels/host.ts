@@ -10,6 +10,7 @@
 // `createCallHost`, which owns finishing: the one `CallOutcome`, the summary,
 // the message record, memory and the outcome sink.
 import {
+  type BrainConfig,
   type Clock,
   type ContactRef,
   type ContentPart,
@@ -22,6 +23,7 @@ import {
   type OutputGuardOptions,
   type RealtimeCostMapping,
   type ScriptedLines,
+  type ThoughtEvent,
   type Turn,
 } from '@cardea/conversation';
 import type { AccountsProvider } from '../answers/accounts-provider.js';
@@ -53,6 +55,7 @@ import {
   knownFromCard,
   type ScreeningPolicyHandle,
   speechHold,
+  speechRulesText,
 } from '../screening/index.js';
 import { behaviourOf, type ReceptionistTypeId } from '../types/behaviour.js';
 import type { ElevationFilter } from './elevation-filter.js';
@@ -68,6 +71,9 @@ export function callerStated(facts: Readonly<Record<string, string>>): { name?: 
 }
 
 export type HostMode = 'screen' | 'message_only';
+
+/** How long the brain's own search of earlier conversations may take: it runs in the background. */
+export const BRAIN_RECALL_WAIT_MS = 2000;
 
 /** What a guard or monitor factory knows about the session it serves. */
 export interface HostSessionInfo {
@@ -90,6 +96,13 @@ export interface ConversationHostDeps {
   llm(): Promise<LlmAdapter>;
   /** The model for the post-call summary; defaults to none, which gives the template summary. */
   summaryLlm?(): Promise<LlmAdapter>;
+  /**
+   * The background brain as stored now (PANT-2904): its model and budget, or undefined while it is
+   * off. Read once per conversation. Not used on a speech-to-speech path, which has no turn loop.
+   */
+  brain?(): Promise<Pick<BrainConfig, 'llm' | 'timeoutMs' | 'maxThoughts'> | undefined>;
+  /** Told of each change to a thought of a conversation's brain; its text is untrusted. */
+  onThought?(sessionId: string, event: ThoughtEvent): void;
   /** Builds the screening policy from a config; defaults to `createScreeningPolicy`. */
   policy?: (config: ScreeningConfig, answering?: AnsweringRules) => ScreeningPolicyHandle;
   /**
@@ -386,6 +399,37 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         deps.threadHistory ??
         (await (deps.recall && startRecall(deps.recall, { sessionId, contact }).catch(() => undefined)));
 
+      // The background brain (PANT-2904), never on a speech-to-speech path, and never refusing a conversation.
+      const brainModel = deps.realtime === undefined ? await deps.brain?.().catch(() => undefined) : undefined;
+      // Its own search of the same caller's earlier conversations, with the same scope as the front's (D58)
+      // but with time to wait: it runs in the background, so it is never late, and it reports nothing.
+      const recallDeps = deps.recall;
+      const brainRecall =
+        brainModel === undefined || recallDeps === undefined || deps.threadHistory !== undefined
+          ? undefined
+          : await startRecall(
+              {
+                ...recallDeps,
+                settings: async () => ({ ...(await recallDeps.settings()), recall_wait_ms: BRAIN_RECALL_WAIT_MS }),
+                skipped: undefined,
+              },
+              { sessionId, contact },
+            ).catch(() => undefined);
+      const brain: BrainConfig | undefined =
+        brainModel === undefined
+          ? undefined
+          : {
+              ...brainModel,
+              // Searched with the thought's question: the front model's words over the caller's, data either way.
+              ...(brainRecall === undefined
+                ? {}
+                : {
+                    context: (question: string, turn: Turn) =>
+                      brainRecall({ ...turn, parts: [{ type: 'text', text: question, origin: 'party' }] }),
+                  }),
+              onThought: (event) => deps.onThought?.(sessionId, event),
+            };
+
       const calls = createCallHost({
         engine: {
           rules,
@@ -425,9 +469,11 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           shapeReply: (text, state, party) => asked.shape(text, state.facts, party),
           context: combinedContextHook,
           ...(recall === undefined ? {} : { rememberedContext: recall }),
+          ...(brain === undefined ? {} : { brain }),
           monitor,
           scriptedLines: hostScriptedLines(config),
-          protectedTexts: [rules.text],
+          // A Live session is set up with the speech form of the rules (PANT-3017); no reply may repeat either.
+          protectedTexts: deps.realtime === undefined ? [rules.text] : [rules.text, speechRulesText(rules.text)],
         },
         ...(deps.memory ? { memory: deps.memory } : {}),
         ...(deps.receptionistId !== undefined ? { receptionistId: deps.receptionistId } : {}),
@@ -445,7 +491,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               realtime: {
                 costMapping: deps.realtime.costMapping,
                 guard: deps.realtime.guardOptions(info),
-                instructions: rules.text,
+                instructions: speechRulesText(rules.text),
                 // The re-ask check on speech (PANT-3009): a question the card answers or that was let go is
                 // not released; what the caller heard is counted, as `shapeReply` counts on the turn path.
                 checkReply: (text, state) =>
@@ -470,6 +516,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const handler = elevation === undefined ? pairedHandler : elevation.handler(pairedHandler);
       return Object.freeze({
         sessionId: live.sessionId,
+        ...(live.settledThoughts ? { settledThoughts: live.settledThoughts } : {}),
         handler: recording ? recording.handler(handler) : handler,
         signal: live.signal,
         tick: () => live.tick(),
@@ -512,7 +559,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           ? {}
           : {
               realtime: live.realtime,
-              realtimeInstructions: (live as { realtimeInstructions?: string }).realtimeInstructions ?? rules.text,
+              realtimeInstructions:
+                (live as { realtimeInstructions?: string }).realtimeInstructions ?? speechRulesText(rules.text),
             }),
       });
     },

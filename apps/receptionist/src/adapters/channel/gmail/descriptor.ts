@@ -132,6 +132,8 @@ export async function createGmail(
     ...runner,
     /** Sends one held draft the operator approved, when the connection's mode sends on approval (PANT-2940). */
     sendHeld: mail.sendHeld,
+    /** Prepares a new mail as a held draft for a dispatch (PANT-2939); never sends it. */
+    compose: mail.compose,
     async run(host: Parameters<TextChannel['run']>[0], signal: AbortSignal) {
       signal.addEventListener('abort', () => stop.abort(), { once: true });
       await runner.run(host, signal);

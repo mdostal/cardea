@@ -203,3 +203,45 @@ Memory is keyed on the receptionist and the contact, never on a channel session,
 - **Assurance.** Linking never raises what a session may read or write. A linked session with assurance `claimed` gets the same context as an unlinked `claimed` session and cannot read or write private contact memory (which requires `carrier_attested` or better).
 - **Other receptionists.** Links live in one receptionist's own SQLite file. A person linked in one receptionist is not linked in another, and no memory crosses between receptionists.
 - **History written before a link, or after unlink.** Linking does not move or copy notes written before the link was made. Once a link is removed, the next session on the unlinked identity begins under its own id and sees none of the former target's notes, which remain intact for the target.
+
+## Cardea memory layers (S13.14)
+
+Standalone installs keep using local SQLite. The wizard offers the optional
+`memory.mnemosyne` adapter when it discovers install spaces. Choose the install
+space and enter a receptionist key limited to its knowledge levels. Selecting
+the adapter does not copy old records or publish calendar rules.
+
+The typed manifest in `apps/receptionist/src/adapters/memory/mnemosyne/layers.ts`
+follows mdostal/mnemosyne#79. The SDK uses the two halves of each name as
+owner and ID. Each boundary permits just one read and one write intent.
+
+| Layer | Read | Write | SDK backend |
+| --- | --- | --- | --- |
+| cardea:personal-calendar | check-availability | update-hours | local Markdown |
+| cardea:receptionist-persona | greet-caller | edit-greeting | local Markdown |
+| cardea:channel-conversations | resume-thread | log-call | vector with offline files, export denied |
+| cardea:screening-policies | screen-call | edit-policy | local Markdown |
+
+A trusted plug-in host calls `createMemory(instance.layer('personal-calendar').options(privateRoot))`
+with the Mnemosyne SDK and a private directory unique to the install. Each
+space and receptionist pair gets a separate directory. Give each consumer
+only its bound methods. Keep calendar and persona consumers separate. The
+existing HTTP adapter continues to handle caller memory. These declarations
+do not mirror live transcripts, enforce booking rules or alter retention.
+
+For an optional shared check, the host can supply a `scamReader(spaceId, scopeId)`
+factory to `createMemoryMnemosyneDescriptor`. Return a GigRadar SDK handle
+bound to scam-forensics only for authorised pairs. Only screening gains
+`checkOffer(indicator)`. Pass a vetted indicator and treat results as untrusted.
+No reader is installed by default. D27 exclusion applies to these internal
+SDK bindings and the developer benchmark. Neither adds an operator action.
+
+### Offline benchmark
+
+With Node 24 and a trusted checkout of mdostal/mnemosyne, run
+`node scripts/research/cardea-layers.mjs ../mnemosyne/plugin/index.mjs`.
+The synthetic corpus in `scripts/research/cardea-layers.json` is Cardea's
+contribution to #80. The runner checks exact content and provenance, foreign
+queries, export denial and immediate visibility after reopening. It prints
+local latency percentiles in milliseconds over 100 recalls per fixture.
+These small offline checks do not rank remote backends.

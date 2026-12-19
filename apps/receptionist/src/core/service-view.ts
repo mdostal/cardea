@@ -10,6 +10,8 @@ import { bookingNoticeFindings } from './channels-services.js';
 
 /** How long a command waits for the service before it shows what it knows by itself. */
 const ANSWER_MS = 5_000;
+/** How long a live-call control waits: an end speaks the closing line first (PANT-2787). */
+const CONTROL_MS = 30_000;
 const NO_ANSWER = 'the running service did not answer';
 
 type ChannelStates = NonNullable<ReceptionistStatus['channels']>;
@@ -69,6 +71,13 @@ export function withRunningService(services: OperationServices): OperationServic
 
   return {
     ...services,
+    // A process with no calls of its own sends live-call controls to the service (PANT-2787).
+    ...(services.takeover === undefined || services.recording === undefined
+      ? {
+          inService: (home: HomePath, operation: string, body: Record<string, unknown>) =>
+            askService(home, operation, body, CONTROL_MS),
+        }
+      : {}),
     ...(channels === undefined
       ? {}
       : {
