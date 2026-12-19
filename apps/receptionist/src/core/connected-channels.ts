@@ -18,6 +18,7 @@ import type { TextChannelLimits } from '../channels/text/limits.js';
 import type { HeldReplyDraft } from '../channels/text/runner.js';
 import type { AgentPeers } from '../contracts/agent-peers.js';
 import type { ConversationHost, LiveConversation, ThreadRef } from '../contracts/channel.js';
+import { noteInbound } from '../dispatch/service.js';
 import { type ConversationEventBus, emitSafely } from '../events/bus.js';
 import type { PolicyRefusal } from '../policy/leak-guard.js';
 import { mailboxReplies } from '../replies/mailbox.js';
@@ -60,6 +61,18 @@ export interface ChannelInstance {
   dispose(): Promise<void>;
   /** Shows a line on a live session, outside a model turn (ui-takeover-ops). */
   send?(sessionId: string, text: string): Promise<void>;
+  /**
+   * Prepares a new mail as a held draft for a dispatch (PANT-2939): to one person, never sent from here.
+   * Present on a mail connection.
+   */
+  compose?(message: {
+    to: string;
+    subject: string;
+    text: string;
+    sessionId: string;
+    contactId: string;
+    thread?: string | undefined;
+  }): Promise<{ thread: string; held: string }>;
   /** Delivers an approved held reply to a thread. */
   deliver?(to: ThreadRef, text: string, inReplyTo?: string): Promise<void>;
   /**
@@ -284,6 +297,7 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
         if (store && deps.runtime) context.stayOut = outreachGuard(deps.runtime(), deps.slug, store, adapter.id);
         if (store) context.mailbox = mailboxReplies(store, key, (await deps.read()).expireDays ?? 7);
         if (store) context.threads = threadOwners(store, key);
+        if (store) context.dispatch = { inbound: (event) => noteInbound(store, { connection: key, ...event }) };
         if (store && deps.triage) context.triage = deps.triage(store, key);
       }
       const instance = await create(scope, settings, context);

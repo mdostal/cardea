@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { GOOGLE_CLIENT_SECRET } from '../../calendar/google/settings.js';
 import { createAccessTokens, type GoogleLimits, parseAnswer } from '../../calendar/google/tokens.js';
 import { fetchIcsFeed } from '../../calendar/ics-feed/index.js';
-import { draft, id, type Mail, message } from './mail.js';
+import { compose, draft, id, type Mail, message } from './mail.js';
 import { GMAIL_GRANT, type MailSettings } from './settings.js';
 
 const ref = z.object({ id, threadId: id });
@@ -40,7 +40,7 @@ export function gmailApi(
     path: string,
     schema: z.ZodType<T>,
     params: Record<string, string> = {},
-    body?: ReturnType<typeof draft> | { id: string },
+    body?: ReturnType<typeof draft> | ReturnType<typeof compose> | { id: string },
   ): Promise<T | undefined> {
     const url = new URL(path, base);
     url.search = new URLSearchParams(params).toString();
@@ -123,6 +123,17 @@ export function gmailApi(
       const sent = await request('drafts/send', z.object({ id, threadId: id }), {}, { id: id.parse(draftId) });
       if (!sent) throw new Error('Gmail send unavailable');
       return sent;
+    },
+    /** A new mail as a draft, in a thread of its own or in `thread` (PANT-2939); nothing is sent. */
+    async compose(to: string, address: string, subject: string, text: string, thread?: string) {
+      const created = await request(
+        'drafts',
+        z.object({ id, message: z.object({ id, threadId: id }) }),
+        {},
+        compose(to, address, subject, text, thread),
+      );
+      if (!created) throw new Error('Gmail draft unavailable');
+      return { draft: created.id, thread: created.message.threadId };
     },
     async create(mail: Mail, address: string, text: string) {
       const created = await request('drafts', z.object({ id }), {}, draft(mail, address, text));

@@ -9,7 +9,7 @@ export interface SkippedThread {
 
 export interface UntrustedText {
   text: string;
-  source: 'party' | 'assistant' | 'operator' | 'summary' | 'translation';
+  source: 'party' | 'assistant' | 'operator' | 'summary' | 'translation' | 'brain';
   truncated: boolean;
 }
 
