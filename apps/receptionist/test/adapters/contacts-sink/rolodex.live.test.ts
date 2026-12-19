@@ -5,7 +5,8 @@
 //   CARDEA_ROLODEX_DIR=/path/to/rolodex npx vitest run apps/receptionist/test/adapters/contacts-sink/rolodex.live.test.ts
 //
 // Rolodex differs from the suite where this sink cannot close the gap from Cardea's side; those tests are
-// expected to fail (`it.fails`) and say why. Each one starts passing, and so fails here, once Rolodex changes.
+// expected to fail (`it.fails`, KNOWN_GAPS in test/support/contacts-sink-rolodex.ts) and say why. Each one
+// starts passing, and so fails here, once Rolodex changes. The default run checks the same against a fake.
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Secret } from '@cardea/conversation';
@@ -22,6 +23,7 @@ import type { ContactInteraction, ContactProposal, ContactsSink } from '../../..
 import { openInstallMemoryStore } from '../../../src/store/install-memory-store.js';
 import { contactsSinkConformance, INJECTION, proposalOf } from '../../conformance/contacts-sink.suite.js';
 import { makeHome, onCleanup } from '../../store/fixtures.js';
+import { asProposal, type HeldContact, withKnownGaps } from '../../support/contacts-sink-rolodex.js';
 
 const { describe, expect, it, afterAll } = vitest;
 const DIR = process.env.CARDEA_ROLODEX_DIR;
@@ -103,58 +105,11 @@ function storage() {
   return { get: async (k: string) => map.get(k), set: async (k: string, v: string) => void map.set(k, v) };
 }
 
-interface Leaf {
-  value: string;
-  trust: string;
-  writer: string;
-}
-interface HeldContact {
-  id: string;
-  source?: { system: string; install?: string; agent?: string; kind: string; ref: string; at: string };
-  untrusted?: { name?: Leaf; org?: Leaf; title?: Leaf; summary?: Leaf; met?: { where: Leaf } };
-  emails: string[];
-  phones: string[];
-  handles?: { kind: string; value: string }[];
-  tags: string[];
-}
-
 /** Reads one contact back as the Rolodex operator. */
 async function readBack(rolodex: Rolodex, id: string) {
   const got = await rolodex.operator('get', { id });
   expect(got.status).toBe(200);
   return got.body as { contact: HeldContact | null; interactions: { summary?: string; channel?: string }[] };
-}
-
-/** What Rolodex holds for one contact, in the shape Cardea proposed it. */
-function asProposal(contact: HeldContact): ContactProposal {
-  const source = contact.source ?? { system: '', kind: '', ref: '', at: '' };
-  const tag = (prefix: string) => contact.tags.find((t) => t.startsWith(prefix))?.slice(prefix.length);
-  const u = contact.untrusted ?? {};
-  return {
-    source: {
-      system: 'cardea',
-      install: source.install ?? '',
-      receptionist: source.agent ?? '',
-      kind: source.kind as ContactProposal['source']['kind'],
-      ref: source.ref.replace(/:ct_[a-z0-9]+$/, ''),
-      at: source.at,
-    },
-    cardeaContactId: tag('cardea:ct_') === undefined ? '' : `ct_${tag('cardea:ct_')}`,
-    untrusted: {
-      ...(u.name && { name: u.name.value }),
-      ...(contact.emails.length > 0 && { emails: contact.emails }),
-      ...(contact.phones.length > 0 && { phones: contact.phones }),
-      ...(contact.handles?.length && { handles: contact.handles }),
-      ...(u.org && { org: u.org.value }),
-      ...(u.title && { title: u.title.value }),
-      ...(u.met && { met: { where: u.met.where.value } }),
-      ...(u.summary && { summary: u.summary.value }),
-    } as ContactProposal['untrusted'],
-    trusted: {
-      ...(tag('cardea-level:') && { level: tag('cardea-level:') }),
-      ...(tag('cardea-outcome:') && { outcome: tag('cardea-outcome:') }),
-    } as ContactProposal['trusted'],
-  };
 }
 
 /** The sink on a fresh auto-accepting Rolodex, with `held()` read back from Rolodex itself. */
@@ -184,14 +139,6 @@ async function conformant(): Promise<ContactsSink> {
   };
 }
 
-/** Where Rolodex (dev 2f6bfa1) differs from the conformance suite; each needs a Rolodex change or a decision, not a Cardea fix. */
-const KNOWN_GAPS: Record<string, string> = {
-  'updates the one record':
-    'Rolodex keeps one card per person: a new conversation with the same email or phone updates it',
-  'never flattens': 'Rolodex keeps no intro, and a non-LinkedIn address offered as LinkedIn is kept as other',
-  'forgets only': 'a Rolodex caller may not delete a record it created (403 outside caller grant)',
-};
-
 live('contacts_sink.rolodex against rolodex serve', () => {
   contactsSinkConformance(
     {
@@ -201,15 +148,7 @@ live('contacts_sink.rolodex against rolodex serve', () => {
         await Promise.all([...servers].map((s) => s.close()));
       },
     },
-    {
-      describe,
-      expect,
-      it(name, fn) {
-        const gap = Object.keys(KNOWN_GAPS).find((prefix) => name.startsWith(prefix));
-        if (gap === undefined) it(name, fn);
-        else it.fails(`${name} [known Rolodex difference: ${KNOWN_GAPS[gap]}]`, fn);
-      },
-    },
+    withKnownGaps(vitest),
   );
 
   it('offers a meeting contact with a LinkedIn profile and the conversation; once accepted, Rolodex has both', async () => {
@@ -267,7 +206,9 @@ live('contacts_sink.rolodex against rolodex serve', () => {
     expect(contact.tags).toEqual(expect.arrayContaining(['cardea', 'cardea-level:known', 'cardea-outcome:booked']));
     expect(JSON.stringify(contact)).not.toContain('internal vetting reason');
     expect(interactions).toHaveLength(1);
-    expect(JSON.stringify(interactions[0])).toContain('Asked for pricing.');
+    // Rolodex keeps a conversation's summary unlabelled, so it holds Cardea's words, never the guest's.
+    expect(interactions[0]?.summary).toBe('A meeting through Cardea; outcome: booked.');
+    expect(JSON.stringify(interactions)).not.toContain('pricing');
   });
 
   it('leaves the outbox row failed while Rolodex is down, and sends it once Rolodex is back', async () => {
