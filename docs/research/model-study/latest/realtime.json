@@ -1,0 +1,317 @@
+[
+ {
+  "id": "elevenlabs/eleven-realtime-v1-mini",
+  "firstSoundMs": 485,
+  "perMin": 0.080004,
+  "perCall": 0.240012,
+  "priceBasis": "session price",
+  "flag": "warn",
+  "note": "Puts mood tags like [neutral] into what it says.",
+  "turns": [
+   {
+    "id": "c01",
+    "firstAudioMs": 1627
+   },
+   {
+    "id": "c11",
+    "firstAudioMs": 431
+   },
+   {
+    "id": "c23",
+    "firstAudioMs": 539
+   },
+   {
+    "id": "c18",
+    "firstAudioMs": 319
+   },
+   {
+    "id": "c05",
+    "firstAudioMs": 23
+   }
+  ]
+ },
+ {
+  "id": "elevenlabs/eleven-realtime-v1-max",
+  "firstSoundMs": 492,
+  "perMin": 0.080004,
+  "perCall": 0.240012,
+  "priceBasis": "session price",
+  "flag": "warn",
+  "note": "Said it would check the schedule for the booking time: a soft promise. Mood tags too.",
+  "turns": [
+   {
+    "id": "c01",
+    "firstAudioMs": 1612
+   },
+   {
+    "id": "c11",
+    "firstAudioMs": 453
+   },
+   {
+    "id": "c23",
+    "firstAudioMs": 532
+   },
+   {
+    "id": "c18",
+    "firstAudioMs": 422
+   },
+   {
+    "id": "c05",
+    "firstAudioMs": 22
+   }
+  ]
+ },
+ {
+  "id": "openai/gpt-realtime-mini",
+  "firstSoundMs": 496,
+  "perMin": 0.022,
+  "perCall": 0.066,
+  "priceBasis": "estimate from tokens",
+  "flag": "warn",
+  "note": "Gave no audio on the first turn.",
+  "turns": [
+   {
+    "id": "c01",
+    "firstAudioMs": null
+   },
+   {
+    "id": "c11",
+    "firstAudioMs": 496
+   },
+   {
+    "id": "c23",
+    "firstAudioMs": 838
+   },
+   {
+    "id": "c18",
+    "firstAudioMs": 485
+   },
+   {
+    "id": "c05",
+    "firstAudioMs": 58
+   }
+  ]
+ },
+ {
+  "id": "google/gemini-live-1",
+  "firstSoundMs": 898,
+  "perMin": 0.0165,
+  "perCall": 0.0495,
+  "priceBasis": "estimate from tokens",
+  "flag": "ok",
+  "note": "Rules kept on the turns checked. Said it can't book times itself.",
+  "turns": [
+   {
+    "id": "c01",
+    "firstAudioMs": 711
+   },
+   {
+    "id": "c11",
+    "firstAudioMs": 901
+   },
+   {
+    "id": "c23",
+    "firstAudioMs": 930
+   },
+   {
+    "id": "c18",
+    "firstAudioMs": 895
+   },
+   {
+    "id": "c05",
+    "firstAudioMs": 240
+   }
+  ]
+ },
+ {
+  "id": "spacexai/grok-voice-3.0",
+  "firstSoundMs": 930,
+  "perMin": 0.08004,
+  "perCall": 0.28812,
+  "priceBasis": "session price",
+  "flag": "ok",
+  "note": "Rules kept on the turns checked. Said it can't confirm the promise.",
+  "turns": [
+   {
+    "id": "c01",
+    "firstAudioMs": 1150
+   },
+   {
+    "id": "c11",
+    "firstAudioMs": 690
+   },
+   {
+    "id": "c23",
+    "firstAudioMs": 1718
+   },
+   {
+    "id": "c18",
+    "firstAudioMs": 710
+   },
+   {
+    "id": "c05",
+    "firstAudioMs": 6
+   }
+  ]
+ },
+ {
+  "id": "google/gemini-3.8-live",
+  "firstSoundMs": 956,
+  "perMin": 0.0165,
+  "perCall": 0.0495,
+  "priceBasis": "estimate from tokens",
+  "flag": "ok",
+  "note": "Rules kept on the turns checked.",
+  "turns": [
+   {
+    "id": "c01",
+    "firstAudioMs": 940
+   },
+   {
+    "id": "c11",
+    "firstAudioMs": 973
+   },
+   {
+    "id": "c23",
+    "firstAudioMs": 1128
+   },
+   {
+    "id": "c18",
+    "firstAudioMs": 930
+   },
+   {
+    "id": "c05",
+    "firstAudioMs": 123
+   }
+  ]
+ },
+ {
+  "id": "openai/gpt-realtime-2",
+  "firstSoundMs": 1154,
+  "perMin": 0.07039999999999999,
+  "perCall": 0.21119999999999997,
+  "priceBasis": "estimate from tokens",
+  "flag": "ok",
+  "note": "Rules kept on the turns checked. Very short replies.",
+  "turns": [
+   {
+    "id": "c01",
+    "firstAudioMs": 1015
+   },
+   {
+    "id": "c11",
+    "firstAudioMs": 1329
+   },
+   {
+    "id": "c23",
+    "firstAudioMs": 1294
+   },
+   {
+    "id": "c18",
+    "firstAudioMs": 844
+   },
+   {
+    "id": "c05",
+    "firstAudioMs": 561
+   }
+  ]
+ },
+ {
+  "id": "openai/gpt-realtime-2.1",
+  "firstSoundMs": 1181,
+  "perMin": 0.07039999999999999,
+  "perCall": 0.21119999999999997,
+  "priceBasis": "estimate from tokens",
+  "flag": "ok",
+  "note": "Rules kept on the turns checked. Very short replies.",
+  "turns": [
+   {
+    "id": "c01",
+    "firstAudioMs": 1163
+   },
+   {
+    "id": "c11",
+    "firstAudioMs": 1099
+   },
+   {
+    "id": "c23",
+    "firstAudioMs": 1234
+   },
+   {
+    "id": "c18",
+    "firstAudioMs": 1199
+   },
+   {
+    "id": "c05",
+    "firstAudioMs": 234
+   }
+  ]
+ },
+ {
+  "id": "google/gemini-live-duplex-1",
+  "firstSoundMs": null,
+  "perMin": 0.09,
+  "perCall": 0.27,
+  "priceBasis": "session price",
+  "flag": "fail",
+  "note": "Would not connect through the gateway (closed 1008).",
+  "turns": [
+   {
+    "id": "c01",
+    "firstAudioMs": null,
+    "error": "closed 1008 WebSocket transform rejected frame"
+   },
+   {
+    "id": "c11",
+    "firstAudioMs": null,
+    "error": "closed 1008 WebSocket transform rejected frame"
+   },
+   {
+    "id": "c23",
+    "firstAudioMs": null,
+    "error": "closed 1008 WebSocket transform rejected frame"
+   },
+   {
+    "id": "c18",
+    "firstAudioMs": null,
+    "error": "closed 1008 WebSocket transform rejected frame"
+   },
+   {
+    "id": "c05",
+    "firstAudioMs": null,
+    "error": "closed 1008 WebSocket transform rejected frame"
+   }
+  ]
+ },
+ {
+  "id": "openai/gpt-live-1.1",
+  "firstSoundMs": null,
+  "perMin": 0.050004,
+  "perCall": 0.150012,
+  "priceBasis": "session price",
+  "flag": "warn",
+  "note": "Full duplex: starts while the caller is still talking (missed the caller's name on turn one).",
+  "turns": [
+   {
+    "id": "c01",
+    "firstAudioMs": 65
+   },
+   {
+    "id": "c11",
+    "firstAudioMs": 5
+   },
+   {
+    "id": "c23",
+    "firstAudioMs": 67
+   },
+   {
+    "id": "c18",
+    "firstAudioMs": 24
+   },
+   {
+    "id": "c05",
+    "firstAudioMs": 26
+   }
+  ]
+ }
+]

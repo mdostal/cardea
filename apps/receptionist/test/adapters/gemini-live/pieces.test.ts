@@ -228,3 +228,32 @@ describe('a second refusal restarts Live once; the next refusal ends the call wi
     for (const n of [1, 2, 3]) expect(rig.phone.heard().some((run) => run.text === leak(n))).toBe(false);
   });
 });
+
+describe('text_out on a Live model that answers in audio only (PANT-2922, measured)', () => {
+  it('is refused in settings, naming the gate and the model; strict and cut are not', () => {
+    const parsed = GeminiLiveSettingsSchema.safeParse({ gate: 'text_out' });
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues[0]?.path).toEqual(['gate']);
+    expect(parsed.error?.issues[0]?.message).toContain('gemini-3.1-flash-live-preview answers in audio only');
+    expect(GeminiLiveSettingsSchema.parse({ gate: 'cut' }).gate).toBe('cut');
+    expect(GeminiLiveSettingsSchema.parse({ gate: 'text_out', model: 'a-text-capable-live-model' }).gate).toBe(
+      'text_out',
+    );
+  });
+
+  it('passes the close code and reason a server gives to the session', async () => {
+    const reasons: (string | undefined)[] = [];
+    const server = new (await import('ws')).WebSocketServer({ port: 0 });
+    server.on('connection', (ws) => ws.close(1007, 'not supported'));
+    const port = (server.address() as { port: number }).port;
+    const socket = wsConnect(`ws://127.0.0.1:${port}`, {});
+    await new Promise<void>((resolve) =>
+      socket.onClose((code, reason) => {
+        reasons.push(`${code} ${reason}`);
+        resolve();
+      }),
+    );
+    server.close();
+    expect(reasons).toEqual(['1007 not supported']);
+  });
+});

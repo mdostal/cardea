@@ -9,6 +9,12 @@ import {
   quarantineReleaseOperation,
   quarantineShowOperation,
 } from '../../operations/ops/quarantine.js';
+import {
+  demoteOperation,
+  inboundReportOperation,
+  promoteOperation,
+  trustListOperation,
+} from '../../operations/ops/trust.js';
 
 const slug = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
 const id = { name: 'id', field: 'id', description: 'the quarantine id, from cardea quarantine list' } as const;
@@ -37,6 +43,20 @@ export function registerCommands(program: Command): void {
   });
 
   const inbound = program.command('inbound').description('The inbound threads a receptionist triaged (the Inbox).');
+  registerOperationCommand(inbound, inboundReportOperation, {
+    name: 'report',
+    arguments: [slug],
+    options: [{ flags: '--day <day>', field: 'day', description: 'UTC day (YYYY-MM-DD)' }],
+  });
+  const trust = program.command('trust').description('Manage earned trust per route and reply kind.');
+  registerOperationCommand(trust, trustListOperation, { name: 'list', arguments: [slug] });
+  const args = [
+    slug,
+    { name: 'route', field: 'route', description: 'the triage route' },
+    { name: 'kind', field: 'kind', description: 'text or link' },
+  ] as const;
+  registerOperationCommand(trust, promoteOperation, { name: 'promote', arguments: [...args] });
+  registerOperationCommand(trust, demoteOperation, { name: 'demote', arguments: [...args] });
   registerOperationCommand(inbound, inboundListOperation, {
     name: 'list',
     arguments: [slug],
