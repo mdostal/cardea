@@ -18,6 +18,7 @@ tracks:
     stories:
     - s7-circleback-compare
     - s7-call-review
+    - s7-review-regression-fixtures
 critical_path:
 - s7-circleback-compare
 grill:

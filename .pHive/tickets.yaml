@@ -209,3 +209,6 @@ tickets:
   PANT-3006:
     kind: chore
     why: "verify skips the onnxruntime-node CUDA download."
+  PANT-3020:
+    kind: decision
+    why: "Recorded D89 to D91 (three places, planned adapters, renting a server); docs only."
