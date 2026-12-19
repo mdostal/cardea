@@ -191,6 +191,7 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.networking.intro_text': 'none',
       'meetings.networking.intro_links': 'none',
       'meetings.networking.intro_post': 'ask',
+      'meetings.networking.chat_invites': false,
     });
   });
 });

@@ -77,6 +77,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'meetings.networking.intro_text      none',
         'meetings.networking.intro_links     none',
         'meetings.networking.intro_post      ask',
+        'meetings.networking.chat_invites    false',
         'booking.mode                        hold',
         'booking.event_type                  none',
         'booking.days_ahead                  14',

@@ -33,7 +33,7 @@ const DEFAULTS = {
   max_concurrent_meetings: 1,
   keep_days: 30,
   ai_clients_may_join: true,
-  networking: { intro_links: [], intro_post: 'ask' },
+  networking: { intro_links: [], intro_post: 'ask', chat_invites: false },
 };
 
 /** Each protected key with a widening value, then a narrowing one, and what is stored after each. */
@@ -62,25 +62,27 @@ const CHANGES: readonly (readonly [key: string, value: string, stored: Record<st
   [
     'meetings.networking.intro_text',
     'Hi all, I run a small example studio.',
-    { networking: { intro_text: 'Hi all, I run a small example studio.', intro_links: [], intro_post: 'ask' } },
+    { networking: { intro_text: 'Hi all, I run a small example studio.', intro_links: [], intro_post: 'ask', chat_invites: false } },
   ],
   [
     'meetings.networking.intro_links.add',
     'https://example.com/studio',
-    { networking: { intro_text: 'Hi all, I run a small example studio.', intro_links: ['https://example.com/studio'], intro_post: 'ask' } },
+    { networking: { intro_text: 'Hi all, I run a small example studio.', intro_links: ['https://example.com/studio'], intro_post: 'ask', chat_invites: false } },
   ],
   [
     'meetings.networking.intro_post',
     'auto',
-    { networking: { intro_text: 'Hi all, I run a small example studio.', intro_links: ['https://example.com/studio'], intro_post: 'auto' } },
+    { networking: { intro_text: 'Hi all, I run a small example studio.', intro_links: ['https://example.com/studio'], intro_post: 'auto', chat_invites: false } },
   ],
   [
     'meetings.networking.intro_links.remove',
     'https://example.com/studio',
-    { networking: { intro_text: 'Hi all, I run a small example studio.', intro_links: [], intro_post: 'auto' } },
+    { networking: { intro_text: 'Hi all, I run a small example studio.', intro_links: [], intro_post: 'auto', chat_invites: false } },
   ],
-  ['meetings.networking.intro_post', 'ask', { networking: { intro_text: 'Hi all, I run a small example studio.', intro_links: [], intro_post: 'ask' } }],
-  ['meetings.networking.intro_text', 'none', { networking: { intro_links: [], intro_post: 'ask' } }],
+  ['meetings.networking.intro_post', 'ask', { networking: { intro_text: 'Hi all, I run a small example studio.', intro_links: [], intro_post: 'ask', chat_invites: false } }],
+  ['meetings.networking.intro_text', 'none', { networking: { intro_links: [], intro_post: 'ask', chat_invites: false } }],
+  ['meetings.networking.chat_invites', 'true', { networking: { intro_links: [], intro_post: 'ask', chat_invites: true } }],
+  ['meetings.networking.chat_invites', 'false', { networking: { intro_links: [], intro_post: 'ask', chat_invites: false } }],
 ];
 
 describe('J3.33 settings: the protected meeting keys', () => {

@@ -27,6 +27,7 @@ const PROTECTED: Readonly<Record<string, string>> = {
   'meetings.networking.intro_text': '<intro>',
   [INTRO_LINKS]: '<https link>',
   'meetings.networking.intro_post': 'ask|auto',
+  'meetings.networking.chat_invites': 'true|false',
 };
 
 /** True for a meeting setting that only a person at the terminal changes; a list of joiners is one too. */

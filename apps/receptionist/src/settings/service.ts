@@ -912,6 +912,12 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => meetingsOf(document).networking.intro_post,
     write: (document, value) => withNetworking(document, { intro_post: value }),
   } satisfies Settable<MeetingSettings['networking']['intro_post']>,
+  'meetings.networking.chat_invites': {
+    allowed: 'true or false',
+    parse: (value) => (value === 'true' ? true : value === 'false' ? false : INVALID),
+    read: (document) => meetingsOf(document).networking.chat_invites,
+    write: (document, value) => withNetworking(document, { chat_invites: value }),
+  } satisfies Settable<boolean>,
   'meetings.dial_in.allowed_countries': {
     allowed: `own (the country of the receptionist's own number), or up to ${DIAL_IN_COUNTRIES_MAX} two-letter country codes separated by commas`,
     parse: (value) => {
@@ -1234,6 +1240,7 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.networking.intro_text', value: meetings.networking.intro_text ?? 'none' },
     { setting: 'meetings.networking.intro_links', value: list(meetings.networking.intro_links) },
     { setting: 'meetings.networking.intro_post', value: meetings.networking.intro_post },
+    { setting: 'meetings.networking.chat_invites', value: meetings.networking.chat_invites },
   ];
 }
 

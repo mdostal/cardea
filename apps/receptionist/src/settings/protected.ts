@@ -57,6 +57,7 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'meetings.networking.intro_links.add': 'meetings',
   'meetings.networking.intro_links.remove': 'meetings',
   'meetings.networking.intro_post': 'meetings',
+  'meetings.networking.chat_invites': 'meetings',
   'booking.mode': 'booking_settings',
   'booking.hold_in_meetings': 'booking_settings',
   'booking.event_type': 'booking_settings',

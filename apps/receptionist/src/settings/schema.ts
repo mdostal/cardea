@@ -452,6 +452,7 @@ const meetings = z.strictObject({
         .refine(noRepeats, 'meetings.networking.intro_links must hold each link once')
         .optional(),
       intro_post: z.enum(INTRO_POST).optional(),
+      chat_invites: flag('meetings.networking.chat_invites').optional(),
     })
     .optional(),
 });
@@ -723,6 +724,8 @@ export interface MeetingSettings {
     intro_text?: string;
     intro_links: readonly string[];
     intro_post: (typeof INTRO_POST)[number];
+    /** Whether a chat line can invite the intro too; captions always can. Off: chat text never triggers a post. */
+    chat_invites: boolean;
   };
 }
 
@@ -773,6 +776,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
       ...(stored.networking?.intro_text === undefined ? {} : { intro_text: stored.networking.intro_text }),
       intro_links: stored.networking?.intro_links ?? [],
       intro_post: stored.networking?.intro_post ?? 'ask',
+      chat_invites: stored.networking?.chat_invites ?? false,
     },
   };
 }
