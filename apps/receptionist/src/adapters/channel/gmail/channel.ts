@@ -114,7 +114,9 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
       const sent = messages.find(
         (m) => m.labelIds.includes('SENT') && header(m.payload, 'in-reply-to') === item.parent,
       );
-      await ctx.mailbox.finish(item.held, !!sent, sent ? outgoing(sent.payload).text : undefined);
+      // IMAP reconciles with headers alone, so the final text may be unknown.
+      const text = sent ? outgoing(sent.payload).text : undefined;
+      await ctx.mailbox.finish(item.held, !!sent, text || undefined);
       waiting = waiting.filter((w) => w !== item);
       await save();
       ctx.resume(item.session);
@@ -201,7 +203,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     await storage.set(prefix + 'seen/' + input.inReplyTo, '1');
     await storage.delete(key);
     // Only the first flush of a new draft may attempt an automatic send.
-    if (fresh && autonomy() === 'auto_screen' && ctx.mailbox.automatic) {
+    if (fresh && api.send && api.draft && autonomy() === 'auto_screen' && ctx.mailbox.automatic) {
       const id = fresh;
       const sent = await ctx.mailbox.automatic(id, (expected, stillAllowed) =>
         sendHeld(id, { expected, stillAllowed }),
