@@ -4,7 +4,7 @@
 // outcomes a pipeline reads back or receives on its webhook.
 //
 // What it never does:
-// - send text or dial without approval. A driver only prepares: a held draft the operator approves, or sends from
+// - send text or dial without approval. A text driver only prepares: a held draft the operator approves, or sends from
 //   Gmail or LinkedIn by hand. Sending an approved draft is `replies.approve` (PANT-2940). Under
 //   `auto_screen`, sending a kind of reply with no approval is earned per route and kind (S13.9); the
 //   routes `dispatch` and the kinds `first_message` and `follow_up` are what that story promotes.
@@ -79,7 +79,7 @@ export type DriverResult =
 
 /**
  * What a channel offers a dispatch: prepare one message for one person, never send it (PANT-2939).
- * PANT-2950 adds the `call` driver, which queues a call for the outbound role the same way.
+ * Calls use Dial instead because the approved action has an immediate external effect.
  */
 export interface DispatchDriver {
   readonly channel: DispatchChannel;

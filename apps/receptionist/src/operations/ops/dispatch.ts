@@ -5,8 +5,8 @@
 //
 // - `dispatch.submit` is approval-required: over the API and MCP it only creates a pending approval,
 //   and the lists stored and the drafts made come when a person approves it at the terminal. (S13.9
-//   lets an operator let one kind of dispatch through; until then every one waits.) Approving it
-//   sends nothing either: the drafts are held, and each is sent only by the approval of that one item
+//   lets an operator let one kind of dispatch through; until then every one waits.) Approval authorizes calls immediately.
+//   For text the drafts are held, and each is sent only by the approval of that one item
 //   (`replies.approve`, PANT-2940) or by the operator in the mailbox or on LinkedIn.
 // - Names, addresses, the reason, the wording, the context packet and every note came from outside:
 //   the output marks them untrusted, so the API and MCP return them in the `untrusted` envelope.
