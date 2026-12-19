@@ -167,6 +167,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       file: null,
       written: false,
       fixture: '{"name":"reviewed call call-1","caller":[],"model":[],"expect":{"outcome":"ended"}}\n',
+      replay: { met: true, failures: [] },
     },
   },
   'calls.live.say': {

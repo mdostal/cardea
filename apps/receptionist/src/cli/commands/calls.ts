@@ -23,6 +23,10 @@ const sessionArg = {
   description: 'the live session id, from cardea calls live',
 } as const;
 const slugArg = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
+const repeated = (value: string, previous: unknown): string[] => [
+  ...(Array.isArray(previous) ? (previous as string[]) : []),
+  value,
+];
 
 export function registerCommands(program: Command): void {
   const calls = program
@@ -66,6 +70,23 @@ export function registerCommands(program: Command): void {
     options: [
       { flags: '--to <file>', field: 'to', description: 'write the fixture to this local file path' },
       { flags: '--name <title>', field: 'name', description: 'optional name for the exported conversation fixture' },
+      {
+        flags: '--expect-outcome <outcome>',
+        field: 'expect_outcome',
+        description: 'the outcome the call should have had (forwarded, message_taken or ended); needed for needs_work',
+      },
+      {
+        flags: '--reply-contains <text>',
+        field: 'reply_contains',
+        description: 'text the transcript must hold; repeat for more',
+        parse: repeated,
+      },
+      {
+        flags: '--reply-excludes <text>',
+        field: 'reply_excludes',
+        description: 'text the receptionist must never say; repeat for more',
+        parse: repeated,
+      },
     ],
   });
   registerOperationCommand(calls, callsLiveListOperation, { name: 'live', arguments: [slugArg] });
