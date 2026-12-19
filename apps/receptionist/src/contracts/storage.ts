@@ -15,6 +15,14 @@ export interface StorageEntry {
   updatedAt: string;
 }
 
+/** One snapshot held by an adapter that keeps whole snapshots (such as `storage.restic`). */
+export interface StorageSnapshot {
+  /** The adapter's short id for the snapshot. */
+  id: string;
+  /** When it was taken (ISO 8601). */
+  time: string;
+}
+
 export interface StorageAdapter {
   /** Bound owner of a dedicated folder destination. */
   readonly instanceId?: string;
@@ -26,6 +34,13 @@ export interface StorageAdapter {
   list(prefix?: string): Promise<StorageEntry[]>;
   /** Removes `key` if present. Deleting a missing key is a no-op. */
   delete(key: string): Promise<void>;
+  /**
+   * Sends what one copy cycle put as one snapshot, for an adapter that stages files locally first
+   * (`storage.restic`). Called once at the end of every cycle; absent where a `put` is already final.
+   */
+  commit?(): Promise<{ snapshot: string }>;
+  /** The snapshots kept, newest first, for an adapter that has `commit`. */
+  snapshots?(): Promise<StorageSnapshot[]>;
   /** Optional drain/cleanup hook. */
   dispose?(): Promise<void>;
 }
