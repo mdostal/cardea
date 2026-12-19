@@ -20,7 +20,7 @@ import { GeminiLiveSettingsSchema } from '../adapters/voice-runtime/gemini-live/
 import { GEMINI_LIVE_RUNTIME_ID, type GeminiLiveRuntime } from '../adapters/voice-runtime/gemini-live/runtime.js';
 import { ttsLineSpeaker } from '../adapters/voice-runtime/gemini-live/tts-lines.js';
 import { chooseLiveVoice } from '../adapters/voice-runtime/gemini-live/voices.js';
-import { type LiveKitPhone, liveKitPhone, phoneRooms } from '../adapters/voice-runtime/livekit/phone.js';
+import type { LiveKitPhone } from '../adapters/voice-runtime/livekit/phone.js';
 import { LIVEKIT_RUNTIME_ID } from '../adapters/voice-runtime/livekit/runtime.js';
 import { readInstalledCharacter } from '../character/store.js';
 import type { HomeRuntime } from '../core/adapters.js';
@@ -137,9 +137,7 @@ export async function storedPhoneRuntime(runtime: Pick<HomeRuntime, 'resolver'>,
       `${PHONE_TWILIO_ID}: phone calls need the ${CARRIER_SPEECH_RUNTIME_ID} runtime; run cardea settings adapter ${slug} voice_runtime ${CARRIER_SPEECH_RUNTIME_ID}.`,
     );
   }
-  const speechRuntime = isKit
-    ? liveKitPhone(phoneRooms(runtime, slug), realTimers)
-    : (voice.instance as CarrierSpeechRuntime | GeminiLiveRuntime);
+  const speechRuntime = voice.instance as StoredPhoneWiring['runtime'];
   return { speechRuntime, raw, isLive };
 }
 

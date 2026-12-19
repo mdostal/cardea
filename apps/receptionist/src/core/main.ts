@@ -17,6 +17,7 @@ import { phoneTwilioDescriptor } from '../adapters/channel/phone-twilio/descript
 import { type CallOwners, createCallOwners } from '../adapters/channel/phone-twilio/owners.js';
 import {
   ADAPTERS,
+  livekitUnwired,
   loadMeetCameraConfig,
   meetBrowserDescriptor,
   meetBrowserUnwired,
@@ -29,6 +30,8 @@ import { mnemosyneSpacesHere } from '../adapters/memory/mnemosyne/index.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
 import { googleSpeech } from '../adapters/tts/google.js';
 import { takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
+import { livekitRuntimeDescriptor } from '../adapters/voice-runtime/livekit/descriptor.js';
+import { phoneRooms } from '../adapters/voice-runtime/livekit/phone.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { respondingOf } from '../channels/autonomy.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
@@ -1109,6 +1112,15 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   const wired = new Map<AdapterDescriptor<string>, AdapterDescriptor<string>>([
     [phoneTwilioUnwired, wiredPhone],
     [plivoUnwired, wiredPlivo],
+    [
+      livekitUnwired,
+      livekitRuntimeDescriptor({
+        phoneFor(scope) {
+          const origin = made.get(scope);
+          return origin ? phoneRooms(origin.runtime, scope.id) : undefined;
+        },
+      }),
+    ],
     [meetBrowserUnwired, wiredBrowser],
     [meetHostedUnwired, wiredHosted],
   ]);

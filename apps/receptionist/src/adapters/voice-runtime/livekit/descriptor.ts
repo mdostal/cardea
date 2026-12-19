@@ -13,6 +13,7 @@ import type { AdapterDescriptor, DoctorContext, DoctorFinding, Scope, WizardStep
 import { z } from 'zod';
 import { binaryPath } from '../../../tunnel/binary.js';
 import type { CloudflaredPins } from '../../../tunnel/pins.js';
+import { liveKitPhone, type PhoneRooms } from './phone.js';
 import { LIVEKIT_SERVER_PINS } from './pins.js';
 import { createLiveKitRuntime, LIVEKIT_RUNTIME_ID, type RoomControl } from './runtime.js';
 
@@ -119,6 +120,7 @@ export const SERVER_BINARY_STEP: WizardStep = {
 };
 
 export interface LiveKitDescriptorOptions {
+  phoneFor?(scope: Scope): PhoneRooms | undefined;
   platform?: string;
   arch?: string;
   pins?: CloudflaredPins;
@@ -140,7 +142,10 @@ function executable(path: string): boolean {
 }
 
 /** Offline: the server binary is there (and, when pinned, matches its hash) and the speech key is set. */
-async function doctorFindings(ctx: DoctorContext, opts: Required<Omit<LiveKitDescriptorOptions, 'rooms'>>) {
+async function doctorFindings(
+  ctx: DoctorContext,
+  opts: Required<Omit<LiveKitDescriptorOptions, 'rooms' | 'phoneFor'>>,
+) {
   const findings: DoctorFinding[] = [];
   const id = LIVEKIT_RUNTIME_ID;
   const own = 'install livekit-server yourself and set CARDEA_LIVEKIT_SERVER to its absolute path';
@@ -213,7 +218,7 @@ export function livekitRuntimeDescriptor(opts: LiveKitDescriptorOptions = {}): A
     capability: 'voice_runtime',
     title: 'LiveKit voice (local)',
     summary:
-      'Talk to the receptionist by voice in a browser on this machine: a local LiveKit server and agent, speech by the chosen provider, the engine answering every turn. Transcript only, no audio; forwards are simulated.',
+      'A local LiveKit server handles browser voice and Plivo calls. The speech provider hears the caller. Transcript only. Browser forwards are simulated.',
     firstParty: true,
     settingsVersion: 1,
     settingsSchema: LiveKitSettingsSchema,
@@ -227,8 +232,14 @@ export function livekitRuntimeDescriptor(opts: LiveKitDescriptorOptions = {}): A
     ],
     wizardSteps: [SPEECH_PROVIDER_STEP, SPEECH_KEY_STEP, SERVER_BINARY_STEP],
     doctor: (ctx) => doctorFindings(ctx, resolved),
-    async create(_scope: Scope, settings: unknown) {
+    async create(scope: Scope, settings: unknown) {
       LiveKitSettingsSchema.parse(settings ?? {});
+      const hub = opts.phoneFor?.(scope);
+      if (hub)
+        return liveKitPhone(hub, {
+          setInterval: (fn, ms) => setInterval(fn, ms),
+          clearInterval: (handle) => clearInterval(handle as ReturnType<typeof setInterval>),
+        });
       return createLiveKitRuntime({
         rooms: { deleteRoom: (room) => (opts.rooms?.() ?? noRooms).deleteRoom(room) },
         timers: {
