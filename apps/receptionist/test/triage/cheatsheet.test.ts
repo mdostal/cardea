@@ -7,6 +7,7 @@ import {
   type CheatsheetInput,
   renderCheatsheet,
 } from '../../src/triage/cheatsheet.js';
+import { FREE_MAIL_DOMAINS } from '../../src/triage/signals.js';
 import { examplePolicy } from '../policy/support.js';
 
 const NOW = Date.parse('2026-12-14T15:00:00.000Z');
@@ -101,7 +102,8 @@ describe('S13.8 the pre-call cheatsheet', () => {
   });
 
   it('a well-known free-mail address has no company', () => {
-    const sheet = buildCheatsheet({ thread: thread({ senderAddress: 'sam@gmail.com' }) });
+    // A domain from the built-in free-mail list, so no real mailbox is written into the repo.
+    const sheet = buildCheatsheet({ thread: thread({ senderAddress: `sam@${FREE_MAIL_DOMAINS[0]}` }) });
     expect(sheet.company).toBeNull();
     expect(renderCheatsheet(sheet)).toContain('Company: none (free mail)');
   });
