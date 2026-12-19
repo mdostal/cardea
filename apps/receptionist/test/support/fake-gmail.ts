@@ -52,7 +52,9 @@ export function fakeGmail() {
   };
   const fake = {
     messages: [incoming()],
-    drafts: [] as { threadId: string; raw: string }[],
+    /** Other threads of the mailbox, by id (PANT-2939): what a mail Cardea started has in it. */
+    threads: {} as Record<string, Message[]>,
+    drafts: [] as { threadId?: string; raw: string }[],
     /** The drafts sent with `drafts.send`, by id (PANT-2940). */
     sent: [] as string[],
     /** What the operator changed in the draft in Gmail before it was approved. */
@@ -83,7 +85,10 @@ export function fakeGmail() {
         if (fake.failWrite) return new Response('outside error', { status: 503 });
         const { message } = JSON.parse(String(init.body));
         fake.drafts.push({ ...message, raw: Buffer.from(message.raw, 'base64url').toString() });
-        return Response.json({ id: 'd' + fake.drafts.length });
+        return Response.json({
+          id: 'd' + fake.drafts.length,
+          message: { id: 'dm' + fake.drafts.length, threadId: message.threadId ?? 'tnew' + fake.drafts.length },
+        });
       }
       const messages = fake.messages.map(({ id, threadId }) => ({ id, threadId }));
       switch (path) {
@@ -107,10 +112,16 @@ export function fakeGmail() {
         case 'drafts/d1':
           if (!fake.exists) return new Response(null, { status: 404 });
           return url.searchParams.get('format') === 'full'
-            ? Response.json({ id: 'd1', message: draftMessage(fake.drafts[0]?.raw ?? '', fake.edited) })
+            ? Response.json({
+                id: 'd1',
+                message: draftMessage(fake.drafts[0]?.raw ?? '', fake.edited, fake.drafts[0]?.threadId),
+              })
             : Response.json({ id: 'd1' });
-        default:
+        default: {
+          const other = path?.startsWith('threads/') ? fake.threads[path.slice('threads/'.length)] : undefined;
+          if (other) return Response.json({ messages: other });
           throw new Error('Unexpected Gmail path');
+        }
       }
     },
   };
@@ -124,7 +135,7 @@ export function fakeGmail() {
 }
 
 /** A draft as Gmail returns it in full: its headers, and its text with the operator's edits. */
-function draftMessage(raw: string, edited?: { text?: string; to?: string }): Message {
+function draftMessage(raw: string, edited?: { text?: string; to?: string }, threadId?: string): Message {
   const [head = '', body = ''] = raw.split('\r\n\r\n');
   const headers = head.split('\r\n').map((line) => {
     const at = line.indexOf(': ');
@@ -135,7 +146,7 @@ function draftMessage(raw: string, edited?: { text?: string; to?: string }): Mes
   const text = edited?.text ?? Buffer.from(body, 'base64').toString();
   return {
     id: 'dm1',
-    threadId: 'thread1',
+    threadId: threadId ?? 'tnew1',
     labelIds: ['DRAFT'],
     payload: { mimeType: 'text/plain', headers, body: { data: Buffer.from(text).toString('base64url') } },
   };

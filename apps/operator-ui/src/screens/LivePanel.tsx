@@ -17,7 +17,7 @@ import type { CallSummary } from '../api/operations';
 import { useSelection, useServices } from '../app/services';
 import { CharacterPanel } from '../live/CharacterPanel';
 import { type Clock, LiveHeader } from '../live/LiveHeader';
-import { LiveTranscript } from '../live/LiveTranscript';
+import { LiveTranscript, PendingThoughts } from '../live/LiveTranscript';
 import { MeetingBar } from '../live/MeetingBar';
 import { OutcomeCard } from '../live/OutcomeCard';
 import { RecordingToggle } from '../live/RecordingToggle';
@@ -113,6 +113,7 @@ export function LivePanel({ now, store: given }: LivePanelProps) {
               Show translations
             </label>
           ) : null}
+          {!view.outcome && <PendingThoughts lines={view.lines} />}
           <div className="conversation-body">
             {slug && (
               <CharacterPanel

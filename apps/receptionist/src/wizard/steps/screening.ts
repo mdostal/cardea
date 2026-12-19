@@ -9,6 +9,7 @@
 import type { Answers } from '@cardea/conversation';
 import type { CountryCode } from 'libphonenumber-js';
 import { parseScreeningConfig, ScreeningConfigError } from '../../screening/index.js';
+import { BRAIN_MODEL_MAX, BRAIN_MODEL_PATTERN } from '../../settings/schema.js';
 import { SCREENING_SETTINGS_VERSION } from '../../settings/screening-source.js';
 import { homeCountry, internationalNumber, numberFormatHint } from '../number-format.js';
 import type { CoreWizardStep } from '../plan.js';
@@ -91,6 +92,27 @@ export const SCREENING_STEP: CoreWizardStep = {
   ],
   check: (answers) => problem(answers, ['fitCriteria', 'greeting']),
 };
+
+export const BRAIN_MODEL_KEY = 'brain.model';
+
+export function screeningWithBrain(): CoreWizardStep {
+  return {
+    ...SCREENING_STEP,
+    help:
+      SCREENING_STEP.help +
+      '\nA second model at the same provider can check notes while the receptionist talks. It receives the conversation and may cost extra. Leave blank to keep it off.',
+    fields: [
+      ...SCREENING_STEP.fields,
+      { name: BRAIN_MODEL_KEY, label: 'Background model name (optional)', kind: 'text', required: false },
+    ],
+    check: (answers) => {
+      const model = text(answers[BRAIN_MODEL_KEY]);
+      if (model && (model.length > BRAIN_MODEL_MAX || !BRAIN_MODEL_PATTERN.test(model)))
+        return 'Enter a model name without spaces.';
+      return problem(answers, ['fitCriteria', 'greeting']);
+    },
+  };
+}
 
 // The number format with an example in the operator's own country, and a number written as at home is
 // taken (PANT-2746, f16: ten of thirty simulated personas stopped at "international form").
