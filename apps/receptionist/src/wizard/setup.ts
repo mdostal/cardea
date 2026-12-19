@@ -7,6 +7,10 @@
 // answers and the protected values they typed. The CLI then calls the operation with them, so what
 // a person typed is checked and applied by exactly the code a script reaches.
 import type { Answers, Registry, Scope, Secret } from '@cardea/conversation';
+import { CALENDAR_CALCOM_ID } from '../adapters/calendar/calcom/index.js';
+import { CALENDAR_CALDAV_ID } from '../adapters/calendar/caldav/index.js';
+import { CALENDAR_CALENDLY_ID } from '../adapters/calendar/calendly/settings.js';
+import { CALENDAR_ICS_FEED_ID } from '../adapters/calendar/ics-feed/index.js';
 import { type NumbersAdapter, NumbersError } from '../contracts/numbers.js';
 import { withApprovalsStore } from '../control/approvals/store.js';
 import type { HomeRuntime } from '../core/adapters.js';
@@ -175,6 +179,17 @@ async function requestCalendar(
 }
 
 /**
+ * The calendars whose sign-in a browser may type and leave waiting (PANT-3072). Google is not one:
+ * its permission is granted only in a browser opened from the terminal, so it is refused as before.
+ */
+const BROWSER_CALENDARS: ReadonlySet<string> = new Set([
+  CALENDAR_ICS_FEED_ID,
+  CALENDAR_CALCOM_ID,
+  CALENDAR_CALENDLY_ID,
+  CALENDAR_CALDAV_ID,
+]);
+
+/**
  * A calendar chosen away from the terminal with a protected value left empty (PANT-3072): a pending
  * approval could not set it up, since approving asks for nothing. The run goes on without the calendar,
  * its answers dropped, and the calendar is set up at the terminal instead. `undefined` when no calendar
@@ -187,7 +202,7 @@ function calendarLeftEmpty(
 ): { adapter: string; answers: Answers } | undefined {
   const choiceKey = adapterChoiceKey(CALENDAR_CAPABILITY);
   const adapter = request.answers[choiceKey];
-  if (request.by.via === 'cli' || typeof adapter !== 'string' || adapter === NO_ADAPTER) return undefined;
+  if (request.by.via === 'cli' || typeof adapter !== 'string' || !BROWSER_CALENDARS.has(adapter)) return undefined;
   const plan = buildWizardPlan(registry, presetOf(request.answers), request.answers, undefined, { mnemosyneSpaces });
   const missing = plan.steps
     .flatMap((step) => step.fields)
