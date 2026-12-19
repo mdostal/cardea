@@ -144,6 +144,28 @@ The 20 personas behind these findings were rerun on `gemini-3.5-flash` with `--r
 - Runs that ended, unrelated to these screens: two browser personas at the Google Calendar client screen (ticket 8 below).
 - Cost: 670 calls and 628419 tokens. Raw output: `docs/research/persona-sim/rerun-plain-labels/`.
 
+### Tickets 9 to 23, the remaining screens (PANT-2746)
+
+Tickets 9 to 23 above, in the copy and defaults of the screens:
+
+- **Existing numbers, which number, forward target, screening (9, 12, 14, 15):** no commands, "port" or "VoIP" on the screen; a number written as at home is taken and stored in international form; the example is in the home country (the carrier's search country, otherwise the locale); "leave empty" instead of "press Enter", and an empty list is a choice that is explained. The carrier screen says the carrier charges your own account for the number each month and per minute, and "Which number" says nothing is bought until one is picked.
+- **Where it runs (10, 16):** what starting with the computer means, and that skipping the choice leaves the receptionist with no model.
+- **Carrier and call screens (11):** the calls-at-once box is filled with the default and says what "at once" counts; no "Auth Token", "line owner" or "slug"; Deepgram is named as a speech service.
+- **How it is built (13):** you need not understand the list; "Not sure? Keep the recommended set".
+- **Answers (17):** an example (opening hours), a default (off), why only this computer can turn it on, and `<short name>` instead of `<slug>`.
+- **Meeting screens (18):** they say they are about online meetings and do not affect phone calls, whose address to invite, and the opening line cites no regulation. They are still shown to phone-only operators; hiding them is a flow change for another ticket.
+- **Recording (19):** the screen starts with what is recorded, then the announcement, patient and client details, consent and retention.
+- **`answers.example.yaml` (20):** model names per provider from the built-in suggestions (a test keeps them in step) and the memory answer for the internal call centre.
+- **Booking (21):** says which calendar was chosen and whether it can book on it.
+- **The one-line purpose (22):** says it is a note to tell receptionists apart and callers do not hear it.
+- **Public address (23):** if calls must never be missed, move later to your own web address.
+
+Tests: `apps/receptionist/test/wizard/persona-sim-fixes-screens.test.ts`.
+
+**Not rerun.** The personas were not rerun for this ticket: the run needs a model key, and the machine that made the change has none. The next run should cover these screens and confirm or reopen each row.
+
+**A runner artifact to fix before that run.** `cleanText` in `scripts/research/persona-sim/run.mjs` replaces every digit run of seven or more that is not in the fictional 555-01xx form with "[number removed]". It appears 149 times in the first run's output, and several personas quote it as a value that was filled in and then refused as a number format. Part of the "number format refused" count behind ticket 9 may therefore come from the runner, not the screens.
+
 ## Remaining findings, to be filed
 
 Ranked by the personas behind them in the first run. Related findings are merged into one ticket.
@@ -158,21 +180,21 @@ Ranked by the personas behind them in the first run. Related findings are merged
 | 6 | ~~Review in plain words: labels instead of field names, and for each key shown as "not set", when and how it is typed.~~ Done in PANT-2742, see above. | f10, f29 | 12 (3 blocked) |
 | 7 | The terminal cannot leave a required carrier key for later; three terminal personas left the wizard. Let it wait until after apply, as the browser does. | runs that ended | 3 |
 | 8 | The Google Calendar step needs a Google Cloud client nobody had; say so before it is chosen and offer going back to another calendar. Four browser personas could not get past it. | runs that ended, refusals | 4 |
-| 9 | The existing numbers screen: number format refused for 7 personas, command-line instructions in the browser, "port" and "VoIP". | f24, f43, refusals | 8 |
-| 10 | Start at boot and the service screen: systemd, podman and Dockerfile with no plain line. | f12, f40 | 11 |
-| 11 | The carrier and call screens: "Auth Token", Deepgram, "line owner (slug)", and the concurrent-calls box left empty. | f13, f22, f26, f37, f42, f45 | 11 |
-| 12 | Say what costs money before the number and carrier screens, and shorten the buying text of "Which number". | f14, f19 | 10 (1 blocked) |
-| 13 | "How it is built": the stack list in plain words. | f15 | 10 |
-| 14 | Forward target: show the number format with an example in the person's own country. | f16 | 10 |
-| 15 | Screening: "press Enter" in a browser, and the warning that empty criteria put nobody through. | f18, f36 | 9 |
-| 16 | Where it runs: what "this machine" and "own server" mean, and what skipping the choice costs. | f20, f25, f32 | 9 |
-| 17 | The answers step asks for terminal commands in the browser and uses "slug". | f21, f28 | 9 |
-| 18 | Meeting screens (invitations, invite address, opening line) are shown to phone-only operators and cite EU rules without saying what to do. | f23, f31, f33, f38 | 8 |
-| 19 | Recording: the legal text is long; patient and client data are not addressed. | f30, f41 | 7 |
-| 20 | `answers.example.yaml` lists no model names per provider and no memory answer for the internal call centre; 3 of 5 answers-file personas were refused on the first try. | refusals | 3 |
-| 21 | Booking does not refer to the calendar just chosen. | f39 | 5 |
-| 22 | "Blurb" (now "What it is for, in one line") had no purpose; check in the next run. | f44 | 5 |
-| 23 | The quick tunnel's missing uptime promise worries those who rely on their number; say what to move to when it matters. | f46 | 5 |
+| 9 | ~~The existing numbers screen: number format refused for 7 personas, command-line instructions in the browser, "port" and "VoIP".~~ Done in PANT-2746, see above. | f24, f43, refusals | 8 |
+| 10 | ~~Start at boot and the service screen: systemd, podman and Dockerfile with no plain line.~~ Done in PANT-2746, see above. | f12, f40 | 11 |
+| 11 | ~~The carrier and call screens: "Auth Token", Deepgram, "line owner (slug)", and the concurrent-calls box left empty.~~ Done in PANT-2746, see above. | f13, f22, f26, f37, f42, f45 | 11 |
+| 12 | ~~Say what costs money before the number and carrier screens, and shorten the buying text of "Which number".~~ Done in PANT-2746, see above. | f14, f19 | 10 (1 blocked) |
+| 13 | ~~"How it is built": the stack list in plain words.~~ Done in PANT-2746, see above. | f15 | 10 |
+| 14 | ~~Forward target: show the number format with an example in the person's own country.~~ Done in PANT-2746, see above. | f16 | 10 |
+| 15 | ~~Screening: "press Enter" in a browser, and the warning that empty criteria put nobody through.~~ Done in PANT-2746, see above. | f18, f36 | 9 |
+| 16 | ~~Where it runs: what "this machine" and "own server" mean, and what skipping the choice costs.~~ Done in PANT-2746, see above. | f20, f25, f32 | 9 |
+| 17 | ~~The answers step asks for terminal commands in the browser and uses "slug".~~ Done in PANT-2746, see above. | f21, f28 | 9 |
+| 18 | ~~Meeting screens (invitations, invite address, opening line) are shown to phone-only operators and cite EU rules without saying what to do.~~ Copy done in PANT-2746, see above; the screens are still shown to phone-only operators. | f23, f31, f33, f38 | 8 |
+| 19 | ~~Recording: the legal text is long; patient and client data are not addressed.~~ Done in PANT-2746, see above. | f30, f41 | 7 |
+| 20 | ~~`answers.example.yaml` lists no model names per provider and no memory answer for the internal call centre; 3 of 5 answers-file personas were refused on the first try.~~ Done in PANT-2746, see above. | refusals | 3 |
+| 21 | ~~Booking does not refer to the calendar just chosen.~~ Done in PANT-2746, see above. | f39 | 5 |
+| 22 | ~~"Blurb" (now "What it is for, in one line") had no purpose; check in the next run.~~ Done in PANT-2746, see above. | f44 | 5 |
+| 23 | ~~The quick tunnel's missing uptime promise worries those who rely on their number; say what to move to when it matters.~~ Done in PANT-2746, see above. | f46 | 5 |
 
 The other 215 findings were each reported by four personas or fewer; they are in `docs/research/persona-sim/first/findings.json`.
 
