@@ -151,6 +151,7 @@ export const ADAPTER_NOTES: Readonly<Record<string, string>> = Object.freeze({
   'llm.anthropic': 'Cost: higher per call. Speed: fast with the smallest model.',
   'llm.openai-compatible':
     'Cost: nothing per call on your own server. Speed: depends on its hardware; a slow one makes callers wait.',
+  'stt.deepgram': 'Cost: billed per minute heard.',
   'tts.openai': 'Cost: billed per character spoken.',
   'tts.google': 'Cost: billed per character spoken.',
   'memory.builtin': 'Cost: none; runs inside Cardea.',

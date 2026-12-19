@@ -42,6 +42,7 @@ import { storageFolder } from './storage/folder.js';
 import { storageLocal } from './storage/local.js';
 import { storageRestic } from './storage/restic.js';
 import { translationLlmDescriptor } from './translation/llm/descriptor.js';
+import { deepgramListener } from './stt/deepgram.js';
 import { googleSpeech } from './tts/google.js';
 import { openaiSpeech } from './tts/openai.js';
 import { carrierSpeechDescriptor } from './voice-runtime/carrier-speech/descriptor.js';
@@ -94,6 +95,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   googleEmbeddings,
   openaiEmbeddings,
   openaiCompatibleEmbeddings,
+  deepgramListener,
   openaiSpeech,
   googleSpeech,
   numbersTwilioDescriptor(),
