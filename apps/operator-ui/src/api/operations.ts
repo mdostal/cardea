@@ -453,6 +453,40 @@ export interface ContactCardRemoveOutput {
 
 export type HeldReplyState = 'held' | 'sent' | 'dropped';
 
+export type OutboxState = 'waiting' | 'sent' | 'dropped' | 'failed';
+
+/**
+ * One person in the contacts outbox (PANT-2881). The ids, states and times are Cardea's; every text
+ * field (`name`, `emails`, `phones`, `handles`, `org`, `title`, `where`, `summary`) is what the other
+ * party said or showed and arrives in the envelope's `untrusted` map, never as markup or instruction.
+ */
+export interface OutboxProposalRow {
+  id: string;
+  state: OutboxState;
+  kind: string;
+  contact: string;
+  created_at: string;
+  updated_at: string;
+  sent_at: string | null;
+  attempts: number;
+  last_error: string | null;
+  name?: string | null;
+  emails?: string[];
+  phones?: string[];
+  handles?: string[];
+  org?: string | null;
+  title?: string | null;
+  where?: string | null;
+  summary?: string | null;
+}
+
+export interface OutboxResult {
+  id: string;
+  result: 'sent' | 'already_sent' | 'failed' | 'refused' | 'dropped' | 'already_dropped' | 'missing';
+  status?: 'created' | 'updated' | 'unchanged';
+  note?: string;
+}
+
 export interface HeldReplyRow {
   id: string;
   session_id: string;
@@ -706,6 +740,33 @@ export interface Operations {
     output: { reply: HeldReplyRow };
   };
   'linkedin.mark_sent': { input: { slug: string; id: string }; output: { reply: HeldReplyRow } };
+  'contacts.outbox.list': {
+    input: { slug: string; state?: OutboxState; limit?: number };
+    output: {
+      receptionist: string;
+      adapter: string;
+      chosen: boolean;
+      auto_send: boolean;
+      counts: Record<OutboxState, number>;
+      proposals: OutboxProposalRow[];
+      next: string;
+    };
+  };
+  'contacts.outbox.send': {
+    input: { slug: string; id: string };
+    output: {
+      receptionist: string;
+      adapter: string;
+      sent: number;
+      failed: number;
+      results: OutboxResult[];
+      next: string;
+    };
+  };
+  'contacts.outbox.drop': {
+    input: { slug: string; id: string };
+    output: { receptionist: string; dropped: number; results: OutboxResult[]; next: string };
+  };
   'replies.list': {
     input: { slug: string; state?: HeldReplyState; limit?: number };
     output: { replies: HeldReplyRow[]; skipped?: SkippedThread[] };
