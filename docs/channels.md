@@ -222,7 +222,7 @@ The code never reaches the model, and it is not in the transcript, an event or t
 - Nothing written before is moved. What the account wrote earlier is not read through the link, and comes back if you unlink.
 - What is written during a link stays with the phone's contact after an unlink.
 - It never raises how far a contact is trusted. That is always what the channel of the conversation says.
-- It holds for one receptionist only. Cardea stores two derived ids, not the number or the account id.
+- It is a fact about the person, for the whole install (D58). With `callers.shared_memory` on (the default), a link made at one receptionist holds at every receptionist of the install: the account is the same person there too, with the same memory. If two receptionists link one account to different people, it is linked to nobody at the others until you unlink one. With `callers.shared_memory` off, a link holds only at the receptionist that made it. Cardea stores two derived ids, not the number or the account id.
 - Erasing a person (`cardea contacts forget`) erases their linked accounts too, with what they wrote before the link.
 
 ## Text limits
