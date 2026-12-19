@@ -104,14 +104,15 @@ describe('scripts/new-operator container limit', () => {
   it('says so in one line when neither timeout nor gtimeout is installed', () => {
     const { root, repo, engine } = repoWithEngine();
     // Only dirname, which runs before the check; bash is started by its absolute path.
-    const tools = spawnSync('sh', ['-c', 'command -v bash; command -v dirname'], { encoding: 'utf8' }).stdout.split(
-      '\n',
-    );
+    const [bash, dirname] = spawnSync('sh', ['-c', 'command -v bash; command -v dirname'], {
+      encoding: 'utf8',
+    }).stdout.split('\n');
+    if (!bash || !dirname) throw new Error('Expected bash and dirname on PATH');
     const bin = join(root, 'bare');
     mkdirSync(bin);
-    symlinkSync(tools[1], join(bin, 'dirname'));
+    symlinkSync(dirname, join(bin, 'dirname'));
     const env: NodeJS.ProcessEnv = { ...process.env, PATH: bin, CARDEA_NEW_OPERATOR_ENGINE: engine };
-    const result = spawnSync(tools[0], ['scripts/new-operator'], { cwd: repo, env, encoding: 'utf8' });
+    const result = spawnSync(bash, ['scripts/new-operator'], { cwd: repo, env, encoding: 'utf8' });
     expect(result.status).toBe(1);
     expect(result.stderr.trim()).toBe(
       'new-operator requires GNU timeout (on macOS: brew install coreutils, which provides gtimeout)',
