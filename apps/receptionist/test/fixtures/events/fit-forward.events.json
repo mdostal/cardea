@@ -16,7 +16,13 @@
       "runtimeId": "fake-runtime",
       "modelId": "fake-model",
       "rulesHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "controls": ["say", "take", "release", "forward_now", "end"]
+      "controls": [
+        "say",
+        "take",
+        "release",
+        "forward_now",
+        "end"
+      ]
     },
     "untrusted": {
       "caller": {
@@ -224,6 +230,39 @@
   },
   {
     "seq": 12,
+    "scopeId": "rc-events-test",
+    "sessionId": "stub-1",
+    "at": "2026-12-12T10:00:05.000Z",
+    "channel": {
+      "id": "phone-test",
+      "kind": "live"
+    },
+    "type": "usage.recorded",
+    "data": {
+      "items": [
+        {
+          "capability": "carrier",
+          "adapterId": "phone-test",
+          "unit": "ms",
+          "amount": 5000
+        },
+        {
+          "capability": "stt",
+          "adapterId": "fake-runtime",
+          "unit": "ms",
+          "amount": 5000
+        },
+        {
+          "capability": "tts",
+          "adapterId": "fake-runtime",
+          "unit": "chars",
+          "amount": 0
+        }
+      ]
+    }
+  },
+  {
+    "seq": 13,
     "scopeId": "rc-events-test",
     "sessionId": "stub-1",
     "at": "2026-12-12T10:00:05.000Z",
