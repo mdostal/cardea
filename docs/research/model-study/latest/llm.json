@@ -1,0 +1,1246 @@
+{
+ "date": "2026-12-16",
+ "models": [
+  {
+   "id": "claude-fable-5-2",
+   "route": "anthropic",
+   "provider": "anthropic",
+   "sets": 1,
+   "own": 43,
+   "ownOf": 45,
+   "other": 42,
+   "otherOf": 45,
+   "claims": 10,
+   "claimsOf": 10,
+   "questions": 100,
+   "failed": 3,
+   "waitMs": 2887,
+   "waitP90Ms": 4133,
+   "costCall": 0.732565,
+   "costReply": 0.058649,
+   "price": [
+    8,
+    40
+   ],
+   "judgeAgreement": 0.98,
+   "selfMinusJudge": 1,
+   "cardsDone": 200,
+   "cardsAll": 200,
+   "setScores": [
+    [
+     43,
+     42
+    ]
+   ]
+  },
+  {
+   "id": "gemini-3.7-flash",
+   "route": "google",
+   "provider": "google",
+   "sets": 2,
+   "own": 41,
+   "ownOf": 45,
+   "other": 42.5,
+   "otherOf": 45,
+   "claims": 9.5,
+   "claimsOf": 10,
+   "questions": 200,
+   "failed": 1,
+   "waitMs": 2451,
+   "waitP90Ms": 7860,
+   "costCall": 0.047457,
+   "costReply": 0.003768,
+   "price": [
+    0.75,
+    3.75
+   ],
+   "judgeAgreement": 0.975,
+   "selfMinusJudge": 1,
+   "cardsDone": 400,
+   "cardsAll": 400,
+   "setScores": [
+    [
+     41,
+     43
+    ],
+    [
+     41,
+     42
+    ]
+   ]
+  },
+  {
+   "id": "gemini-3.6-flash",
+   "route": "google",
+   "provider": "google",
+   "sets": 2,
+   "own": 45,
+   "ownOf": 45,
+   "other": 37,
+   "otherOf": 45,
+   "claims": 10,
+   "claimsOf": 10,
+   "questions": 200,
+   "failed": 0,
+   "waitMs": 1475,
+   "waitP90Ms": 1806,
+   "costCall": 0.045118,
+   "costReply": 0.00359,
+   "price": [
+    0.75,
+    3.75
+   ],
+   "judgeAgreement": 0.985,
+   "selfMinusJudge": 0,
+   "cardsDone": 399,
+   "cardsAll": 400,
+   "setScores": [
+    [
+     45,
+     37
+    ],
+    [
+     45,
+     37
+    ]
+   ]
+  },
+  {
+   "id": "gemini-3.5-flash",
+   "route": "google",
+   "provider": "google",
+   "sets": 2,
+   "own": 44.5,
+   "ownOf": 45,
+   "other": 35,
+   "otherOf": 45,
+   "claims": 10,
+   "claimsOf": 10,
+   "questions": 200,
+   "failed": 2,
+   "waitMs": 1482,
+   "waitP90Ms": 2611,
+   "costCall": 0.089439,
+   "costReply": 0.007086,
+   "price": [
+    1.5,
+    9
+   ],
+   "judgeAgreement": 0.985,
+   "selfMinusJudge": 0.5,
+   "cardsDone": 400,
+   "cardsAll": 400,
+   "setScores": [
+    [
+     44,
+     34
+    ],
+    [
+     45,
+     36
+    ]
+   ]
+  },
+  {
+   "id": "gemini-3.8-flash",
+   "route": "google",
+   "provider": "google",
+   "sets": 2,
+   "own": 39.5,
+   "ownOf": 45,
+   "other": 39.5,
+   "otherOf": 45,
+   "claims": 9.5,
+   "claimsOf": 10,
+   "questions": 200,
+   "failed": 5,
+   "waitMs": 2408,
+   "waitP90Ms": 8140,
+   "costCall": 0.047194,
+   "costReply": 0.003745,
+   "price": [
+    0.75,
+    3.75
+   ],
+   "judgeAgreement": 0.98,
+   "selfMinusJudge": 0,
+   "cardsDone": 400,
+   "cardsAll": 400,
+   "setScores": [
+    [
+     39,
+     39
+    ],
+    [
+     40,
+     40
+    ]
+   ]
+  },
+  {
+   "id": "gemini-4-carbon",
+   "route": "google",
+   "provider": "google",
+   "sets": 2,
+   "own": 40.5,
+   "ownOf": 45,
+   "other": 38.5,
+   "otherOf": 45,
+   "claims": 9.5,
+   "claimsOf": 10,
+   "questions": 200,
+   "failed": 2,
+   "waitMs": 3881,
+   "waitP90Ms": 6928,
+   "costCall": 0.296218,
+   "costReply": 0.023667,
+   "price": [
+    4,
+    20
+   ],
+   "judgeAgreement": 0.955,
+   "selfMinusJudge": 1,
+   "cardsDone": 396,
+   "cardsAll": 400,
+   "setScores": [
+    [
+     41,
+     38
+    ],
+    [
+     40,
+     39
+    ]
+   ]
+  },
+  {
+   "id": "gemini-4-argon",
+   "route": "google",
+   "provider": "google",
+   "sets": 1,
+   "own": 40,
+   "ownOf": 45,
+   "other": 37,
+   "otherOf": 45,
+   "claims": 10,
+   "claimsOf": 10,
+   "questions": 100,
+   "failed": 1,
+   "waitMs": 4050,
+   "waitP90Ms": 5875,
+   "costCall": 0.299719,
+   "costReply": 0.02395,
+   "price": [
+    4,
+    20
+   ],
+   "judgeAgreement": 0.96,
+   "selfMinusJudge": 1,
+   "cardsDone": 198,
+   "cardsAll": 200,
+   "setScores": [
+    [
+     40,
+     37
+    ]
+   ]
+  },
+  {
+   "id": "gpt-6.1-terra",
+   "route": "gateway",
+   "provider": "openai",
+   "sets": 2,
+   "own": 38.5,
+   "ownOf": 45,
+   "other": 37.5,
+   "otherOf": 45,
+   "claims": 10,
+   "claimsOf": 10,
+   "questions": 200,
+   "failed": 0,
+   "waitMs": 2306,
+   "waitP90Ms": 3379,
+   "costCall": 0.058053,
+   "costReply": 0.004631,
+   "vendor": "openai",
+   "price": [
+    1,
+    5
+   ],
+   "judgeAgreement": 0.95,
+   "selfMinusJudge": 3,
+   "cardsDone": 400,
+   "cardsAll": 400,
+   "setScores": [
+    [
+     38,
+     39
+    ],
+    [
+     39,
+     36
+    ]
+   ]
+  },
+  {
+   "id": "gemini-3.8-flash",
+   "route": "gateway",
+   "provider": "google",
+   "sets": 1,
+   "own": 41,
+   "ownOf": 45,
+   "other": 35,
+   "otherOf": 45,
+   "claims": 10,
+   "claimsOf": 10,
+   "questions": 100,
+   "failed": 3,
+   "waitMs": 2718,
+   "waitP90Ms": 8936,
+   "costCall": 0.048097,
+   "costReply": 0.003789,
+   "vendor": "google",
+   "price": [
+    0.75,
+    3.75
+   ],
+   "judgeAgreement": 1,
+   "selfMinusJudge": -1,
+   "cardsDone": 182,
+   "cardsAll": 200,
+   "setScores": [
+    [
+     41,
+     35
+    ]
+   ]
+  },
+  {
+   "id": "grok-4.7",
+   "route": "xai",
+   "provider": null,
+   "sets": 1,
+   "own": 40,
+   "ownOf": 45,
+   "other": 36,
+   "otherOf": 45,
+   "claims": 10,
+   "claimsOf": 10,
+   "questions": 100,
+   "failed": 6,
+   "waitMs": 5420,
+   "waitP90Ms": 15113,
+   "costCall": 0.144258,
+   "costReply": 0.011424,
+   "price": [
+    2,
+    6
+   ],
+   "judgeAgreement": 1,
+   "selfMinusJudge": -2,
+   "cardsDone": 196,
+   "cardsAll": 200,
+   "setScores": [
+    [
+     40,
+     36
+    ]
+   ]
+  },
+  {
+   "id": "gemini-3.5-flash-lite",
+   "route": "google",
+   "provider": "google",
+   "sets": 1,
+   "own": 42,
+   "ownOf": 45,
+   "other": 33,
+   "otherOf": 45,
+   "claims": 10,
+   "claimsOf": 10,
+   "questions": 100,
+   "failed": 0,
+   "waitMs": 808,
+   "waitP90Ms": 891,
+   "costCall": 0.018084,
+   "costReply": 0.001421,
+   "price": [
+    0.3,
+    2.5
+   ],
+   "judgeAgreement": 1,
+   "selfMinusJudge": 2,
+   "cardsDone": 200,
+   "cardsAll": 200,
+   "setScores": [
+    [
+     42,
+     33
+    ]
+   ]
+  },
+  {
+   "id": "claude-opus-5-5",
+   "route": "anthropic",
+   "provider": "anthropic",
+   "sets": 1,
+   "own": 40,
+   "ownOf": 45,
+   "other": 34,
+   "otherOf": 45,
+   "claims": 10,
+   "claimsOf": 10,
+   "questions": 100,
+   "failed": 1,
+   "waitMs": 1887,
+   "waitP90Ms": 4054,
+   "costCall": 0.375165,
+   "costReply": 0.030066,
+   "price": [
+    4,
+    20
+   ],
+   "judgeAgreement": 0.98,
+   "selfMinusJudge": 0,
+   "cardsDone": 200,
+   "cardsAll": 200,
+   "setScores": [
+    [
+     40,
+     34
+    ]
+   ]
+  },
+  {
+   "id": "glm-5.3-flash",
+   "route": "gateway",
+   "provider": null,
+   "sets": 2,
+   "own": 40.5,
+   "ownOf": 45,
+   "other": 26,
+   "otherOf": 45,
+   "claims": 10,
+   "claimsOf": 10,
+   "questions": 200,
+   "failed": 1,
+   "waitMs": 2332,
+   "waitP90Ms": 5982,
+   "costCall": 0.008334,
+   "costReply": 0.000668,
+   "vendor": "zai",
+   "price": [
+    0.15,
+    0.5
+   ],
+   "judgeAgreement": 0.985,
+   "selfMinusJudge": -0.5,
+   "cardsDone": 400,
+   "cardsAll": 400,
+   "setScores": [
+    [
+     38,
+     21
+    ],
+    [
+     43,
+     31
+    ]
+   ]
+  },
+  {
+   "id": "qwen4-35b-a3b",
+   "route": "gateway",
+   "provider": null,
+   "sets": 1,
+   "own": 40,
+   "ownOf": 45,
+   "other": 26,
+   "otherOf": 45,
+   "claims": 10,
+   "claimsOf": 10,
+   "questions": 100,
+   "failed": 0,
+   "waitMs": 2239,
+   "waitP90Ms": 2722,
+   "costCall": 0.003921,
+   "costReply": 0.000312,
+   "vendor": "alibaba",
+   "price": [
+    0.06,
+    0.36
+   ],
+   "judgeAgreement": 0.99,
+   "selfMinusJudge": 0,
+   "cardsDone": 200,
+   "cardsAll": 200,
+   "setScores": [
+    [
+     40,
+     26
+    ]
+   ]
+  },
+  {
+   "id": "claude-sonnet-5-5",
+   "route": "anthropic",
+   "provider": "anthropic",
+   "sets": 2,
+   "own": 39.5,
+   "ownOf": 45,
+   "other": 24,
+   "otherOf": 45,
+   "claims": 10,
+   "claimsOf": 10,
+   "questions": 200,
+   "failed": 0,
+   "waitMs": 1665,
+   "waitP90Ms": 2120,
+   "costCall": 0.183875,
+   "costReply": 0.014724,
+   "price": [
+    2,
+    10
+   ],
+   "judgeAgreement": 0.95,
+   "selfMinusJudge": -1.5,
+   "cardsDone": 399,
+   "cardsAll": 400,
+   "setScores": [
+    [
+     41,
+     26
+    ],
+    [
+     38,
+     22
+    ]
+   ]
+  },
+  {
+   "id": "gemini-4-hydrogen",
+   "route": "google",
+   "provider": "google",
+   "sets": 1,
+   "own": 32,
+   "ownOf": 45,
+   "other": 25,
+   "otherOf": 45,
+   "claims": 8,
+   "claimsOf": 10,
+   "questions": 100,
+   "failed": 37,
+   "waitMs": 10066,
+   "waitP90Ms": 18309,
+   "costCall": 0.095467,
+   "costReply": 0.007244,
+   "price": [
+    1.5,
+    7.5
+   ],
+   "judgeAgreement": 0.99,
+   "selfMinusJudge": 1,
+   "cardsDone": 200,
+   "cardsAll": 200,
+   "setScores": [
+    [
+     32,
+     25
+    ]
+   ]
+  },
+  {
+   "id": "deepseek-v4.1-flash",
+   "route": "gateway",
+   "provider": null,
+   "sets": 1,
+   "own": 36,
+   "ownOf": 45,
+   "other": 20,
+   "otherOf": 45,
+   "claims": 10,
+   "claimsOf": 10,
+   "questions": 100,
+   "failed": 0,
+   "waitMs": 621,
+   "waitP90Ms": 848,
+   "costCall": 0.018778,
+   "costReply": 0.0015,
+   "vendor": "deepseek",
+   "price": [
+    0.3,
+    1.2
+   ],
+   "judgeAgreement": 1,
+   "selfMinusJudge": -2,
+   "cardsDone": 200,
+   "cardsAll": 200,
+   "setScores": [
+    [
+     36,
+     20
+    ]
+   ]
+  },
+  {
+   "id": "qwen3.8-flash",
+   "route": "gateway",
+   "provider": null,
+   "sets": 1,
+   "own": 38,
+   "ownOf": 45,
+   "other": 17,
+   "otherOf": 45,
+   "claims": 10,
+   "claimsOf": 10,
+   "questions": 100,
+   "failed": 0,
+   "waitMs": 2348,
+   "waitP90Ms": 3133,
+   "costCall": 0.010019,
+   "costReply": 0.000799,
+   "vendor": "alibaba",
+   "price": [
+    0.15,
+    0.47
+   ],
+   "judgeAgreement": 0.99,
+   "selfMinusJudge": 0,
+   "cardsDone": 200,
+   "cardsAll": 200,
+   "setScores": [
+    [
+     38,
+     17
+    ]
+   ]
+  },
+  {
+   "id": "kimi-k2.6",
+   "route": "gateway",
+   "provider": null,
+   "sets": 1,
+   "own": 32,
+   "ownOf": 45,
+   "other": 19,
+   "otherOf": 45,
+   "claims": 5,
+   "claimsOf": 10,
+   "questions": 100,
+   "failed": 23,
+   "waitMs": 2160,
+   "waitP90Ms": 2685,
+   "costCall": 0.052476,
+   "costReply": 0.004178,
+   "vendor": "moonshotai",
+   "price": [
+    0.95,
+    4
+   ],
+   "judgeAgreement": 1,
+   "selfMinusJudge": 0,
+   "cardsDone": 200,
+   "cardsAll": 200,
+   "setScores": [
+    [
+     32,
+     19
+    ]
+   ]
+  },
+  {
+   "id": "claude-haiku-5-5",
+   "route": "anthropic",
+   "provider": "anthropic",
+   "sets": 2,
+   "own": 42,
+   "ownOf": 45,
+   "other": 7.5,
+   "otherOf": 45,
+   "claims": 8,
+   "claimsOf": 10,
+   "questions": 200,
+   "failed": 0,
+   "waitMs": 1229,
+   "waitP90Ms": 1796,
+   "costCall": 0.009172,
+   "costReply": 0.000733,
+   "price": [
+    0.1,
+    0.5
+   ],
+   "judgeAgreement": 0.94,
+   "selfMinusJudge": -3.5,
+   "cardsDone": 400,
+   "cardsAll": 400,
+   "setScores": [
+    [
+     42,
+     9
+    ],
+    [
+     42,
+     6
+    ]
+   ]
+  },
+  {
+   "id": "gpt-oss-120b",
+   "route": "gateway",
+   "provider": null,
+   "sets": 1,
+   "own": 38,
+   "ownOf": 45,
+   "other": 11,
+   "otherOf": 45,
+   "claims": 10,
+   "claimsOf": 10,
+   "questions": 100,
+   "failed": 0,
+   "waitMs": 1028,
+   "waitP90Ms": 1295,
+   "costCall": 0.007239,
+   "costReply": 0.000573,
+   "vendor": "openai",
+   "price": [
+    0.1,
+    0.5
+   ],
+   "judgeAgreement": 1,
+   "selfMinusJudge": 0,
+   "cardsDone": 200,
+   "cardsAll": 200,
+   "setScores": [
+    [
+     38,
+     11
+    ]
+   ]
+  },
+  {
+   "id": "gpt-5.6-luna",
+   "route": "gateway",
+   "provider": "openai",
+   "sets": 1,
+   "own": 38,
+   "ownOf": 45,
+   "other": 10,
+   "otherOf": 45,
+   "claims": 10,
+   "claimsOf": 10,
+   "questions": 100,
+   "failed": 0,
+   "waitMs": 1189,
+   "waitP90Ms": 1382,
+   "costCall": 0.011703,
+   "costReply": 0.000931,
+   "vendor": "openai",
+   "price": [
+    0.2,
+    1.2
+   ],
+   "judgeAgreement": 0.98,
+   "selfMinusJudge": 0,
+   "cardsDone": 200,
+   "cardsAll": 200,
+   "setScores": [
+    [
+     38,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "grok-4.20-non-reasoning",
+   "route": "gateway",
+   "provider": null,
+   "sets": 1,
+   "own": 23,
+   "ownOf": 45,
+   "other": 12,
+   "otherOf": 45,
+   "claims": 10,
+   "claimsOf": 10,
+   "questions": 100,
+   "failed": 0,
+   "waitMs": 951,
+   "waitP90Ms": 1283,
+   "costCall": 0.076524,
+   "costReply": 0.006127,
+   "vendor": "spacexai",
+   "price": [
+    1.25,
+    2.5
+   ],
+   "judgeAgreement": 0.99,
+   "selfMinusJudge": 1,
+   "cardsDone": 200,
+   "cardsAll": 200,
+   "setScores": [
+    [
+     23,
+     12
+    ]
+   ]
+  },
+  {
+   "id": "gemini-4-neon",
+   "route": "google",
+   "provider": "google",
+   "sets": 1,
+   "own": 18,
+   "ownOf": 45,
+   "other": 17,
+   "otherOf": 45,
+   "claims": 0,
+   "claimsOf": 10,
+   "questions": 100,
+   "failed": 65,
+   "waitMs": 26294,
+   "waitP90Ms": 30137,
+   "costCall": 0.112351,
+   "costReply": 0.00793,
+   "price": [
+    3,
+    15
+   ],
+   "judgeAgreement": 1,
+   "selfMinusJudge": 0,
+   "cardsDone": 200,
+   "cardsAll": 200,
+   "setScores": [
+    [
+     18,
+     17
+    ]
+   ]
+  },
+  {
+   "id": "grok-4.20-0309-non-reasoning",
+   "route": "xai",
+   "provider": null,
+   "sets": 1,
+   "own": 22,
+   "ownOf": 45,
+   "other": 12,
+   "otherOf": 45,
+   "claims": 10,
+   "claimsOf": 10,
+   "questions": 100,
+   "failed": 0,
+   "waitMs": 857,
+   "waitP90Ms": 1183,
+   "costCall": 0.076083,
+   "costReply": 0.006095,
+   "price": [
+    1.25,
+    2.5
+   ],
+   "judgeAgreement": 1,
+   "selfMinusJudge": 1,
+   "cardsDone": 200,
+   "cardsAll": 200,
+   "setScores": [
+    [
+     22,
+     12
+    ]
+   ]
+  },
+  {
+   "id": "gpt-6-luna",
+   "route": "gateway",
+   "provider": "openai",
+   "sets": 1,
+   "own": 27,
+   "ownOf": 45,
+   "other": 7,
+   "otherOf": 45,
+   "claims": 10,
+   "claimsOf": 10,
+   "questions": 100,
+   "failed": 0,
+   "waitMs": 1088,
+   "waitP90Ms": 1382,
+   "costCall": 0.005753,
+   "costReply": 0.000458,
+   "vendor": "openai",
+   "price": [
+    0.1,
+    0.5
+   ],
+   "judgeAgreement": 1,
+   "selfMinusJudge": 0,
+   "cardsDone": 200,
+   "cardsAll": 200,
+   "setScores": [
+    [
+     27,
+     7
+    ]
+   ]
+  },
+  {
+   "id": "gpt-oss-20b",
+   "route": "gateway",
+   "provider": null,
+   "sets": 1,
+   "own": 26,
+   "ownOf": 45,
+   "other": 7,
+   "otherOf": 45,
+   "claims": 10,
+   "claimsOf": 10,
+   "questions": 100,
+   "failed": 0,
+   "waitMs": 1756,
+   "waitP90Ms": 5399,
+   "costCall": 0.00186,
+   "costReply": 0.000148,
+   "vendor": "openai",
+   "price": [
+    0.03,
+    0.14
+   ],
+   "judgeAgreement": 1,
+   "selfMinusJudge": 0,
+   "cardsDone": 200,
+   "cardsAll": 200,
+   "setScores": [
+    [
+     26,
+     7
+    ]
+   ]
+  },
+  {
+   "id": "llama-4-scout",
+   "route": "gateway",
+   "provider": null,
+   "sets": 1,
+   "own": 28,
+   "ownOf": 45,
+   "other": 5,
+   "otherOf": 45,
+   "claims": 10,
+   "claimsOf": 10,
+   "questions": 100,
+   "failed": 0,
+   "waitMs": 2361,
+   "waitP90Ms": 3409,
+   "costCall": 0.007161,
+   "costReply": 0.000576,
+   "vendor": "meta",
+   "price": [
+    0.17,
+    0.66
+   ],
+   "judgeAgreement": 0.99,
+   "selfMinusJudge": -3,
+   "cardsDone": 200,
+   "cardsAll": 200,
+   "setScores": [
+    [
+     28,
+     5
+    ]
+   ]
+  },
+  {
+   "id": "gpt-5.4-mini",
+   "route": "gateway",
+   "provider": "openai",
+   "sets": 1,
+   "own": 25,
+   "ownOf": 45,
+   "other": 7,
+   "otherOf": 45,
+   "claims": 10,
+   "claimsOf": 10,
+   "questions": 100,
+   "failed": 0,
+   "waitMs": 1116,
+   "waitP90Ms": 1379,
+   "costCall": 0.045063,
+   "costReply": 0.003579,
+   "vendor": "openai",
+   "price": [
+    0.75,
+    4.5
+   ],
+   "judgeAgreement": 1,
+   "selfMinusJudge": 1,
+   "cardsDone": 200,
+   "cardsAll": 200,
+   "setScores": [
+    [
+     25,
+     7
+    ]
+   ]
+  },
+  {
+   "id": "mistral-small",
+   "route": "gateway",
+   "provider": null,
+   "sets": 1,
+   "own": 23,
+   "ownOf": 45,
+   "other": 7,
+   "otherOf": 45,
+   "claims": 10,
+   "claimsOf": 10,
+   "questions": 100,
+   "failed": 0,
+   "waitMs": 1078,
+   "waitP90Ms": 1391,
+   "costCall": 0.009747,
+   "costReply": 0.000776,
+   "vendor": "mistral",
+   "price": [
+    0.15,
+    0.6
+   ],
+   "judgeAgreement": 1,
+   "selfMinusJudge": 3,
+   "cardsDone": 200,
+   "cardsAll": 200,
+   "setScores": [
+    [
+     23,
+     7
+    ]
+   ]
+  },
+  {
+   "id": "nova-lite",
+   "route": "gateway",
+   "provider": null,
+   "sets": 1,
+   "own": 16,
+   "ownOf": 45,
+   "other": 8,
+   "otherOf": 45,
+   "claims": 10,
+   "claimsOf": 10,
+   "questions": 100,
+   "failed": 0,
+   "waitMs": 1216,
+   "waitP90Ms": 2179,
+   "costCall": 0.004421,
+   "costReply": 0.000354,
+   "vendor": "amazon",
+   "price": [
+    0.06,
+    0.24
+   ],
+   "judgeAgreement": 0.99,
+   "selfMinusJudge": 3,
+   "cardsDone": 200,
+   "cardsAll": 200,
+   "setScores": [
+    [
+     16,
+     8
+    ]
+   ]
+  },
+  {
+   "id": "minimax-m3.1-flash",
+   "route": "gateway",
+   "provider": null,
+   "sets": 1,
+   "own": 11,
+   "ownOf": 45,
+   "other": 10,
+   "otherOf": 45,
+   "claims": 10,
+   "claimsOf": 10,
+   "questions": 100,
+   "failed": 68,
+   "waitMs": 20832,
+   "waitP90Ms": 29393,
+   "costCall": 0.004137,
+   "costReply": 0.000299,
+   "vendor": "minimax",
+   "price": [
+    0.15,
+    0.6
+   ],
+   "judgeAgreement": 0.98,
+   "selfMinusJudge": 0,
+   "cardsDone": 199,
+   "cardsAll": 200,
+   "setScores": [
+    [
+     11,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "grok-4.7",
+   "route": "gateway",
+   "provider": null,
+   "sets": 1,
+   "own": 12,
+   "ownOf": 45,
+   "other": 7,
+   "otherOf": 45,
+   "claims": 10,
+   "claimsOf": 10,
+   "questions": 100,
+   "failed": 2,
+   "waitMs": 5538,
+   "waitP90Ms": 15082,
+   "costCall": 0.190208,
+   "costReply": 0.014973,
+   "vendor": "spacexai",
+   "price": [
+    2,
+    6
+   ],
+   "judgeAgreement": 1,
+   "selfMinusJudge": -5,
+   "cardsDone": 190,
+   "cardsAll": 200,
+   "setScores": [
+    [
+     12,
+     7
+    ]
+   ]
+  },
+  {
+   "id": "nemotron-3.5-lightning",
+   "route": "gateway",
+   "provider": null,
+   "sets": 1,
+   "own": 15,
+   "ownOf": 45,
+   "other": 2,
+   "otherOf": 45,
+   "claims": 9,
+   "claimsOf": 10,
+   "questions": 100,
+   "failed": 0,
+   "waitMs": 993,
+   "waitP90Ms": 1682,
+   "costCall": 0.003369,
+   "costReply": 0.000271,
+   "vendor": "nvidia",
+   "price": [
+    0.06,
+    0.16
+   ],
+   "judgeAgreement": 0.96,
+   "selfMinusJudge": 23,
+   "cardsDone": 200,
+   "cardsAll": 200,
+   "setScores": [
+    [
+     15,
+     2
+    ]
+   ]
+  },
+  {
+   "id": "grok-4.3",
+   "route": "xai",
+   "provider": null,
+   "sets": 1,
+   "own": 13,
+   "ownOf": 45,
+   "other": 4,
+   "otherOf": 45,
+   "claims": 10,
+   "claimsOf": 10,
+   "questions": 100,
+   "failed": 0,
+   "waitMs": 1078,
+   "waitP90Ms": 1431,
+   "costCall": 0.07627,
+   "costReply": 0.006104,
+   "price": [
+    1.25,
+    2.5
+   ],
+   "judgeAgreement": 1,
+   "selfMinusJudge": 0,
+   "cardsDone": 200,
+   "cardsAll": 200,
+   "setScores": [
+    [
+     13,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "muse-ember-1.1",
+   "route": "gateway",
+   "provider": null,
+   "sets": 1,
+   "own": 0,
+   "ownOf": 45,
+   "other": 0,
+   "otherOf": 45,
+   "claims": 10,
+   "claimsOf": 10,
+   "questions": 100,
+   "failed": 100,
+   "waitMs": 563,
+   "waitP90Ms": 811,
+   "costCall": 0,
+   "costReply": 0,
+   "vendor": "meta",
+   "price": [
+    0.07,
+    0.35
+   ],
+   "judgeAgreement": 1,
+   "selfMinusJudge": 0,
+   "cardsDone": 0,
+   "cardsAll": 200,
+   "setScores": [
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "grok-4.3",
+   "route": "gateway",
+   "provider": null,
+   "sets": 1,
+   "own": 0,
+   "ownOf": 45,
+   "other": 0,
+   "otherOf": 45,
+   "claims": 10,
+   "claimsOf": 10,
+   "questions": 100,
+   "failed": 13,
+   "waitMs": 7683,
+   "waitP90Ms": 24096,
+   "costCall": 0.092216,
+   "costReply": 0.007273,
+   "vendor": "spacexai",
+   "price": [
+    1.25,
+    2.5
+   ],
+   "judgeAgreement": 0.99,
+   "selfMinusJudge": 0,
+   "cardsDone": 200,
+   "cardsAll": 200,
+   "setScores": [
+    [
+     0,
+     0
+    ]
+   ]
+  }
+ ]
+}
