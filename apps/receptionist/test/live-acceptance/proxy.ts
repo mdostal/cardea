@@ -28,7 +28,8 @@ export interface Proxy extends LoopbackServer {
 
 const PHONES = /^\/la\//;
 
-export async function recordingProxy(installPort: number, phonesPort: number): Promise<Proxy> {
+/** `port` 0 takes a free one; a live run with its own public address names the port that address reaches. */
+export async function recordingProxy(installPort: number, phonesPort: number, port = 0): Promise<Proxy> {
   const recorded: Recorded[] = [];
   const piped = new Set<{ destroy(): void }>();
   const target = (path: string) => (PHONES.test(path) ? phonesPort : installPort);
@@ -95,12 +96,12 @@ export async function recordingProxy(installPort: number, phonesPort: number): P
   });
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
-    server.listen({ host: '127.0.0.1', port: 0 }, resolve);
+    server.listen({ host: '127.0.0.1', port }, resolve);
   });
-  const { port } = server.address() as AddressInfo;
+  const bound = (server.address() as AddressInfo).port;
   return {
-    url: `http://127.0.0.1:${port}`,
-    port,
+    url: `http://127.0.0.1:${bound}`,
+    port: bound,
     recorded,
     close: () =>
       new Promise((resolve) => {

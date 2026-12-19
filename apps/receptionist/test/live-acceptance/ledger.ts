@@ -5,8 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 /** The checks a `scripts/live-acceptance` run proves. */
 export const LIVE_ACCEPTANCE_CHECKS = Object.freeze([
-  'first-receptionist-acceptance',
-  's11-16-one-phone',
+  'live-acceptance',
   'plivo-callbacks',
   's11-09-own-server',
 ] as const);

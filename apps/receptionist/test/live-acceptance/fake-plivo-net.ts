@@ -429,6 +429,10 @@ export async function fakePlivoNet(opts: FakePlivoOptions): Promise<FakePlivo> {
       if (match) {
         const number = match[1] as string;
         if (!owned.has(number)) return json(404, { error: 'not found' });
+        if (req.method === 'DELETE') {
+          owned.delete(number);
+          return json(204, {});
+        }
         if (post) {
           if (body.app_id !== undefined && !apps.has(body.app_id)) return json(404, { error: 'no such application' });
           owned.set(number, body.app_id ?? null);
@@ -446,6 +450,11 @@ export async function fakePlivoNet(opts: FakePlivoOptions): Promise<FakePlivo> {
       if (match) {
         const app = apps.get(match[1] as string);
         if (!app) return json(404, { error: 'not found' });
+        if (req.method === 'DELETE') {
+          apps.delete(app.app_id);
+          for (const [number, id] of owned) if (id === app.app_id) owned.set(number, null);
+          return json(204, {});
+        }
         if (post) {
           Object.assign(app, body);
           return json(202, { message: 'changed' });

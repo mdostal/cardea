@@ -108,6 +108,21 @@ checks:
     claims:
       - plivo
 
+  - id: live-acceptance
+    title: Scripted live acceptance against real providers
+    criterion: >-
+      scripts/live-acceptance --spend, with only the keys the wizard holds, sets up a scratch install with
+      a real number; a second number calls it as a fit caller, and a third, as the operator's phone, hears
+      the whisper, sees the caller's number and presses 1 to be put through; a non-fit caller leaves a
+      message. The run's carrier callbacks become the contract fixtures.
+    where: docs/testing/live-acceptance.md
+    tickets: [PANT-2788]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - live acceptance
+
   - id: pwa-on-a-phone
     title: The operator app installed on a phone
     criterion: >-

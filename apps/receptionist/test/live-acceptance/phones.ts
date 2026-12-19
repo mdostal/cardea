@@ -55,7 +55,8 @@ async function readBody(req: IncomingMessage): Promise<string> {
 const escapeXml = (text: string) =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-export async function phonesServer(publicUrl: string, authToken: () => string): Promise<Phones> {
+/** `port` 0 takes a free one. */
+export async function phonesServer(publicUrl: string, authToken: () => string, port = 0): Promise<Phones> {
   const base = publicUrl.replace(/\/+$/, '');
   const refused: string[] = [];
   let lines: string[] = [];
@@ -130,12 +131,12 @@ export async function phonesServer(publicUrl: string, authToken: () => string): 
   });
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
-    server.listen({ host: '127.0.0.1', port: 0 }, resolve);
+    server.listen({ host: '127.0.0.1', port }, resolve);
   });
-  const { port } = server.address() as AddressInfo;
+  const bound = (server.address() as AddressInfo).port;
   return {
-    url: `http://127.0.0.1:${port}`,
-    port,
+    url: `http://127.0.0.1:${bound}`,
+    port: bound,
     refused,
     callerAnswerUrl: `${base}/la/caller/answer`,
     operatorAnswerUrl: `${base}/la/operator/answer`,
