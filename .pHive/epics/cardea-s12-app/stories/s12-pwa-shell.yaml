@@ -1,40 +1,43 @@
 id: s12-pwa-shell
 epic: cardea-s12-app
-title: "Install the operator UI as an app (PWA) from your own install"
-status: pending
-complexity: medium
+title: "The Cardea app: what is left of the shell, named so nobody thinks it installs Cardea"
+status: in_review
+complexity: small
 methodology: bdd
 depends_on: []
 wave: S12-W1
 action_id: S12-01
 ticket: PANT-2705
 description: |
-  WHAT. Make the operator UI an installable web app served only by the operator listener: web app manifest, icons from the Doorway Voice logo, a service worker that caches the app shell (never conversation data) and shows an offline screen, and an install prompt on the dashboard.
-  WHY. D77: the operator wants to push and pull their own app on their own network.
+  WHAT. Finish the app shell on top of what PANT-2310 (PR #39) already shipped: the manifest, the icons, the shell-only service worker and the `/install` page are on `dev` and are not rebuilt here. New in this story: the offline screen naming the install it belongs to, the card on the dashboard that offers the app, and cache headers that keep every `/api/` answer out of any cache. In copy the app is "the Cardea app", added to the home screen; no button or heading says "Install Cardea" (D92 point 7), because installing Cardea means installing the product (README, epic s11).
+  WHY. D77, D92. Replanned by PANT-2809 from grill round 1 (s12 V2, V3).
 
   IN SCOPE.
-  - Manifest and icons (from `.pHive/brand/logo/`), theme colours from the design tokens.
-  - Service worker caching only static assets; API responses are never cached.
-  - Offline screen naming the install it belongs to.
-  - Install guidance on the dashboard for phone and desktop.
+  - Offline screen with the install's name and no install data; it points to the operator address when one is set (s12-operator-address) and otherwise says the app works on this machine only.
+  - Dashboard card "Add the Cardea app" (desktop: the browser's install offer; phone: how to add it to the home screen at the operator address). "Not now" stores nothing about calls.
+  - `Cache-Control: no-store` on every `/api/` answer of the operator listener.
+  - CONTEXT.md term "Cardea app".
 
-  OUT OF SCOPE. Push (s12-push). Phone pairing (s12-phone-pairing). App stores.
+  OUT OF SCOPE. The manifest, icons, service worker and `/install` page (shipped). The operator address (s12-operator-address). Pairing (s12-phone-pairing). Push (s12-push).
 
   SHARED RULES. Text from outside (callers, transcripts, scraped pages, persona output) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Never commit personal names, real addresses, real numbers or secrets (D60). Providers, keys and numbers come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
 
-  PROCESS (D43, D44). Branch `pant-2705-s12-pwa-shell` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+  PROCESS (D43, D44). Open as PR #253 on `pant-2705-s12-pwa-shell`; rename its copy to "the Cardea app" and update it with `git merge origin/dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
 acceptance_criteria:
-- "S12.01 \u2014 Given the operator listener, When a browser loads the operator UI, Then the manifest and service worker are served and the app is installable; the public listener serves neither. Test: `apps/operator-ui/test/app/pwa-manifest.test.ts` + `apps/receptionist/test/http/pwa-listener.test.ts`"
-- "S12.02 \u2014 Given the service worker, When API responses pass through it, Then none is cached and offline shows the offline screen. Test: `apps/operator-ui/test/app/service-worker.test.ts`"
+- "S12.01 — Given `cardea start` and headless Chromium, When the browser loads `/ui/` from the operator listener, Then Chromium's own installability report has no errors and a service worker is active; the public listener serves neither the manifest nor the worker. Test: `apps/operator-ui/e2e/pwa-install.e2e.ts` in the `ui:e2e:service` step of `scripts/verify` (missing Chromium is a required skip, never a pass), plus `apps/receptionist/test/http/pwa-listener.test.ts`"
+- "S12.02 — Given the active service worker in headless Chromium, When the app calls `/api/` and the network then goes away, Then the browser's cache storage holds no `/api/` answer and the offline screen shows. Test: `apps/operator-ui/e2e/pwa-install.e2e.ts` (cache storage read through the browser), plus `apps/operator-ui/test/app/service-worker.test.ts`"
+- "S12.07 — Given the operator UI, When any screen is rendered, Then no text says \"Install Cardea\" for the app and the card reads \"Add the Cardea app\". Test: `apps/operator-ui/test/app/app-naming.test.ts`"
 context:
   key_files:
-  - apps/operator-ui/
+  - apps/operator-ui/src/screens/InstallHint.tsx
+  - apps/operator-ui/public/
   - apps/receptionist/src/http/
-  - .pHive/brand/logo/
 design_decisions:
 - "Cache the shell only, so caller data never sits in a phone's cache."
+- "The proof of installability is the browser's own report, not a reading of the HTML (grill s12 H2)."
 risks:
-- "Service workers need a secure context; on a local network that means localhost or a certificate the install manages; say which in the docs."
+- "PR #253 targets dev before the first release (grill s12 U2); the release notes must list the app as not proven on a phone until the live check s12-phone-path passes."
 references:
-- docs/operator-ui.md
-- docs/deep-dive/02-decisions-and-open-questions.md (D27, D46, D77)
+- docs/operator-ui.md (Install it)
+- docs/browser-gate.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D27, D46, D77, D92)
