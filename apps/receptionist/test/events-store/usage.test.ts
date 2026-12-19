@@ -28,8 +28,9 @@ describe('usage.list (PANT-2889)', () => {
     expect(result.calls[0]).toMatchObject({ call_id: run.sessionId, channel_id: expect.any(String), meeting_id: null });
     expect(result.calls[0]?.items).toEqual([
       { capability: 'carrier', adapter_id: 'phone-test', unit: 'ms', amount: 4500 },
-      { capability: 'stt', adapter_id: 'fake-runtime', unit: 'ms', amount: 4500 },
-      { capability: 'tts', adapter_id: 'fake-runtime', unit: 'chars', amount: 0 },
+      { capability: 'stt', adapter_id: 'fake-stt', unit: 'ms', amount: 4500 },
+      // The characters of the scenario's spoken replies.
+      { capability: 'tts', adapter_id: 'fake-tts', unit: 'chars', amount: 159 },
     ]);
     expect(JSON.stringify(result)).not.toMatch(/price|cost|rate|plan|currency|billing/i);
   });
