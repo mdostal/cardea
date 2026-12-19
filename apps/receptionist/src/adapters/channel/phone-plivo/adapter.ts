@@ -38,7 +38,7 @@ type Settings = z.infer<typeof settingsSchema>;
 export interface PlivoWiring extends Omit<PhoneTwilioWiring, 'runtime'> {
   /** Carrier speech through the Deepgram bridge, or a runtime that takes the raw stream (Gemini Live, PANT-2921). */
   runtime: CarrierSpeechRuntime | GeminiLiveRuntime;
-  outbound?(event: import('../../../dispatch/calls.js').CallEvent):Promise<string|undefined>;
+  outbound?(event: import('../../../dispatch/calls.js').CallEvent): Promise<string | undefined>;
   resolveLine(slug: string): Promise<object | undefined>;
   /**
    * The receptionist's text-to-speech adapter, with its character's voice when one is installed, read
@@ -189,12 +189,28 @@ export function plivoChannel(
     if (!params) return refused;
     const route = req.pathSuffix;
     const hook = (suffix: string) => escapeXml(base + publicRoutePath('http', req.routeId, suffix));
-    if(route==='outbound'||route==='screen'){
-      if(!wiring.outbound || !settings.numberE164 || international(params.get('From'))!==settings.numberE164) return refused;
-      const kind=route==='screen'?'digits':params.get('Machine')==='true'?'machine':params.get('Event')==='Hangup' || params.has('HangupCause')?'end':'answer';
-      const text=await wiring.outbound({kind,request:params.get('RequestUUID')??'',leg:params.get('CallUUID')??'',to:international(params.get('To')),digit:params.get('Digits')??''});
-      if(!text) return hangup;
-      return xml(`<GetDigits action="${hook('screen')}" method="POST" numDigits="1" retries="1"><Speak>Hello, I am an automated assistant. ${escapeXml(text)} Press 1 if you are interested, 2 if you have already booked, or 9 to opt out of future calls.</Speak></GetDigits><Hangup/>`);
+    if (route === 'outbound' || route === 'screen') {
+      if (!wiring.outbound || !settings.numberE164 || international(params.get('From')) !== settings.numberE164)
+        return refused;
+      const kind =
+        route === 'screen'
+          ? 'digits'
+          : params.get('Machine') === 'true'
+            ? 'machine'
+            : params.get('Event') === 'Hangup' || params.has('HangupCause')
+              ? 'end'
+              : 'answer';
+      const text = await wiring.outbound({
+        kind,
+        request: params.get('RequestUUID') ?? '',
+        leg: params.get('CallUUID') ?? '',
+        to: international(params.get('To')),
+        digit: params.get('Digits') ?? '',
+      });
+      if (!text) return hangup;
+      return xml(
+        `<GetDigits action="${hook('screen')}" method="POST" numDigits="1" retries="1"><Speak>Hello, I am an automated assistant. ${escapeXml(text)} Press 1 if you are interested, 2 if you have already booked, or 9 to opt out of future calls.</Speak></GetDigits><Hangup/>`,
+      );
     }
     if (route === 'confirm') {
       // The operator's leg answered: the whisper names the caller and their reason (s11-one-phone).
@@ -395,7 +411,7 @@ export function plivoChannel(
     } = {
     traits: { kind: 'live', features: ['audio', 'dtmf'] },
     routeHandlers: {
-      http: { voice: http, menu: http, action: http, result: http, confirm: http, outbound:http, screen:http },
+      http: { voice: http, menu: http, action: http, result: http, confirm: http, outbound: http, screen: http },
       ws: { media: signedMedia },
     },
     activeCalls: () => calls.size,

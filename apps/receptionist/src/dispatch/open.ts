@@ -35,7 +35,7 @@ export async function withDispatch<T>(
     const engine = createDispatchEngine({
       store: file.store,
       slug,
-      dial:env.dial,
+      dial: env.dial,
       drivers: dispatchDrivers(slug, file.store, env.mail),
       connections: () => settings.connections(file.store),
       expireDays: await settings.expireDays(file.store),

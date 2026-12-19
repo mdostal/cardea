@@ -142,12 +142,12 @@ export const dispatchList = z
   })
   .superRefine((list, ctx) => {
     if (list.channel === 'call') {
-      if (list.follow_up || !list.list_ref || new Set(list.people.map(p=>p.address)).size !== list.people.length)
-        ctx.addIssue({code:'custom', message:'Calls require a list_ref, distinct numbers and no follow-up.'});
-      for(const p of list.people){
-        const spoken = fillWording(list.wording,p.name);
-        if(spoken.length>1000 || /[\p{Cc}\p{Cf}]|https?:\/\//iu.test(spoken))
-          ctx.addIssue({code:'custom', message:'Use up to 1000 characters of plain speech without links.'});
+      if (list.follow_up || !list.list_ref || new Set(list.people.map((p) => p.address)).size !== list.people.length)
+        ctx.addIssue({ code: 'custom', message: 'Calls require a list_ref, distinct numbers and no follow-up.' });
+      for (const p of list.people) {
+        const spoken = fillWording(list.wording, p.name);
+        if (spoken.length > 1000 || /[\p{Cc}\p{Cf}]|https?:\/\//iu.test(spoken))
+          ctx.addIssue({ code: 'custom', message: 'Use up to 1000 characters of plain speech without links.' });
       }
     }
     const seen = new Set<string>();
@@ -161,7 +161,12 @@ export const dispatchList = z
         ctx.addIssue({
           code: 'custom',
           path: ['people', at, 'address'],
-          message: list.channel === 'call' ? 'an E.164 telephone number' : list.channel === 'email' ? 'an email address' : 'a LinkedIn profile address',
+          message:
+            list.channel === 'call'
+              ? 'an E.164 telephone number'
+              : list.channel === 'email'
+                ? 'an email address'
+                : 'a LinkedIn profile address',
         });
       }
     }
@@ -177,5 +182,5 @@ export function fillWording(wording: string, name: string | undefined): string {
     .replace(/[\p{C}\s]+/gu, ' ')
     .trim()
     .slice(0, 80);
-  return wording.replaceAll('{name}', () => clean === '' ? 'there' : clean);
+  return wording.replaceAll('{name}', () => (clean === '' ? 'there' : clean));
 }

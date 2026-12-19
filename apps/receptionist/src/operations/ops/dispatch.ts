@@ -146,10 +146,11 @@ export const dispatchSubmitOperation: Operation<typeof submitInput, typeof submi
   confirm: {
     required: () => true,
     scriptable: false,
-    describe: ({ slug, list }) => list.channel === 'call' ?
-      `Authorize paid Plivo calls from ${slug} to ${list.people.map(p=>p.address).join(', ')} as soon as the service runs. Approved speech (data): ${JSON.stringify(list.wording)}. Names (data): ${JSON.stringify(list.people.map(p=>p.name))}.` :
-      `Take a list of ${list.people.length} people from ${list.source} for ${slug}, to ${list.channel === 'email' ? 'email' : list.channel} on ${list.connection ?? 'its default connection'}. ` +
-      `One draft per person is held for your approval and nothing is sent. Wording SHA-256 ${createHash('sha256').update(list.wording).digest('hex')}.`,
+    describe: ({ slug, list }) =>
+      list.channel === 'call'
+        ? `Authorize paid Plivo calls from ${slug} to ${list.people.length} people from ${list.source} as soon as the service runs. List SHA-256 ${createHash('sha256').update(JSON.stringify(list)).digest('hex')}.`
+        : `Take a list of ${list.people.length} people from ${list.source} for ${slug}, to ${list.channel === 'email' ? 'email' : list.channel} on ${list.connection ?? 'its default connection'}. ` +
+          `One draft per person is held for your approval and nothing is sent. Wording SHA-256 ${createHash('sha256').update(list.wording).digest('hex')}.`,
   },
   async handler(ctx, { slug, list }) {
     return withEngine(ctx, slug, async (engine) => {

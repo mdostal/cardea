@@ -1,6 +1,3 @@
-import { onCall } from '../dispatch/calls.js';
-import type {PlivoNumbers} from '../adapters/numbers/plivo/adapter.js';
-import {publicRoutePath} from '../public/route-grammar.js';
 import type { AddressInfo } from 'node:net';
 import type { Scope } from '@cardea/conversation';
 import {
@@ -29,6 +26,7 @@ import {
 } from '../adapters/index.js';
 import { LLM_KEY_SECRET } from '../adapters/llm/descriptor-common.js';
 import { mnemosyneSpacesHere } from '../adapters/memory/mnemosyne/index.js';
+import type { PlivoNumbers } from '../adapters/numbers/plivo/adapter.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
 import { googleSpeech } from '../adapters/tts/google.js';
 import { takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
@@ -43,6 +41,7 @@ import { createEventStream } from '../control/events-stream/index.js';
 import { allowedHostsFrom, registerGuards } from '../control/guards.js';
 import { createMcpHttpPlugin } from '../control/mcp/http.js';
 import { createOperatorUi } from '../control/ui/mount.js';
+import { onCall } from '../dispatch/calls.js';
 import { withDispatch } from '../dispatch/open.js';
 import { startDispatchTicker } from '../dispatch/ticker.js';
 import { type ConversationEventBus, createEventBus } from '../events/bus.js';
@@ -73,6 +72,7 @@ import { phoneDoctorFindings } from '../phone/setup-state.js';
 import { PUBLIC_BASE_URL_KEY, readInstallSetting, storedPhoneWiring } from '../phone/stored.js';
 import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
+import { publicRoutePath } from '../public/route-grammar.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
 import { createRepliesService } from '../replies/service.js';
 import { DEFAULT_STORAGE_ADAPTER, installStorageChoice, openInstalledRegistry } from '../settings/install.js';
@@ -594,16 +594,22 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       : {
           // The running service holds the mail connections, so it prepares a dispatch's mail drafts (PANT-2939).
           dispatch: {
-            async dial(slug,from,to){
-              const row=await bindingStore?.getReceptionist(slug);
-              const base=await readInstallSetting(home,PUBLIC_BASE_URL_KEY);
-              if(!bindingStore || row?.state!=='ready'|| !base?.startsWith('https://')) throw new Error('Phone service unavailable');
-              const runtime=openedHome();
-              const numbers=await runtime.resolver.get(slug,'numbers');
-              const channel=await runtime.resolver.get(slug,'channel');
-              if(!numbers.ok || numbers.adapterId!=='numbers.plivo'||!channel.ok||channel.adapterId!==PLIVO) throw new Error('Plivo unavailable');
-              const {routeId}=await createRouteBindings(bindingStore).bindRoute({receptionistId:row.id},PLIVO);
-              return (numbers.instance as PlivoNumbers).dial(from.slice(1),to.slice(1),base.replace(/\/+$/,'')+publicRoutePath('http',routeId,'outbound'));
+            async dial(slug, from, to) {
+              const row = await bindingStore?.getReceptionist(slug);
+              const base = await readInstallSetting(home, PUBLIC_BASE_URL_KEY);
+              if (!bindingStore || row?.state !== 'ready' || !base?.startsWith('https://'))
+                throw new Error('Phone service unavailable');
+              const runtime = openedHome();
+              const numbers = await runtime.resolver.get(slug, 'numbers');
+              const channel = await runtime.resolver.get(slug, 'channel');
+              if (!numbers.ok || numbers.adapterId !== 'numbers.plivo' || !channel.ok || channel.adapterId !== PLIVO)
+                throw new Error('Plivo unavailable');
+              const { routeId } = await createRouteBindings(bindingStore).bindRoute({ receptionistId: row.id }, PLIVO);
+              return (numbers.instance as PlivoNumbers).dial(
+                from.slice(1),
+                to.slice(1),
+                base.replace(/\/+$/, '') + publicRoutePath('http', routeId, 'outbound'),
+              );
             },
             mail: {
               has: (slug, connection) => connected.get(slug)?.instance(connection)?.compose !== undefined,
@@ -1093,7 +1099,10 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     if (!origin) throw new Error('Unknown Plivo scope');
     return {
       ...(await wirePhone(scope)),
-      outbound: (event)=>withDispatch(origin.home,scope.id as Slug,{},dispatchSettings,(engine,store)=>onCall(engine,store,event)),
+      outbound: (event) =>
+        withDispatch(origin.home, scope.id as Slug, {}, dispatchSettings, (engine, store) =>
+          onCall(engine, store, event),
+        ),
       async resolveLine(target) {
         const row = (await origin.runtime.access.receptionists()).find((r) => r.slug === target && r.state === 'ready');
         if (!row || (await origin.runtime.choose(row.slug, 'channel'))?.adapterId !== PLIVO) return;

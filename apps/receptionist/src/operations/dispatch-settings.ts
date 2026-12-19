@@ -7,10 +7,22 @@ import type { Store } from '../store/sqlite.js';
 
 export const dispatchSettings = {
   connections: async (store: Store) => {
-    const {document} = await readSettings(store);
+    const { document } = await readSettings(store);
     const line = document.adapters.channel;
     const number = line?.settings.numberE164;
-    return {channels:document.channels??[],responding:respondingOf(document), phone: line?.id==='channel.phone-plivo' && document.adapters.numbers?.id==='numbers.plivo' && typeof number==='string' ? number : undefined};
+    const account = document.adapters.numbers;
+    return {
+      channels: document.channels ?? [],
+      responding: respondingOf(document),
+      phone:
+        line?.id === 'channel.phone-plivo' &&
+        account?.id === 'numbers.plivo' &&
+        typeof number === 'string' &&
+        account.settings.e164 === number &&
+        account.settings.numberId === number.slice(1)
+          ? number
+          : undefined,
+    };
   },
   expireDays: async (store: Store) => repliesExpireDaysOf((await readSettings(store)).document),
 };

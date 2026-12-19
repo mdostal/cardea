@@ -97,7 +97,7 @@ export interface DispatchDeps {
   slug: Slug;
   drivers: DispatchDrivers;
   /** The receptionist's stored connections and whether it may respond at all. */
-  connections(): Promise<MailConnections & {phone?:string|undefined}>;
+  connections(): Promise<MailConnections & { phone?: string | undefined }>;
   expireDays: number;
   fetch?: typeof fetch;
   now?: () => Date;
@@ -107,7 +107,7 @@ export interface DispatchDeps {
 export function connectionAllows(channel: DispatchChannel, connection: string): boolean {
   if (channel === 'email') return /^channel\.gmail(:[a-z0-9_-]+)?$/.test(connection);
   if (channel === 'linkedin') return connection === DEFAULT_CONNECTION.linkedin;
-  return channel==='call' && connection===DEFAULT_CONNECTION.call;
+  return channel === 'call' && connection === DEFAULT_CONNECTION.call;
 }
 
 export type SubmitResult =
@@ -176,16 +176,16 @@ export function createDispatchEngine(deps: DispatchDeps) {
   }
 
   /** Whether a person may be messaged: the first reason it may not, or undefined. */
-  async function refusal(item: ItemRow): Promise<SkipReason | undefined> {
-    const marked = await store.get('SELECT 1 FROM outreach_marks WHERE contact=?', [item.contactId]);
+  async function refusal(item: ItemRow, db = store): Promise<SkipReason | undefined> {
+    const marked = await db.get('SELECT 1 FROM outreach_marks WHERE contact=?', [item.contactId]);
     if (marked !== undefined) return 'marked_other_tool';
-    const optedOut = await store.get(
+    const optedOut = await db.get(
       `SELECT 1 FROM dispatch_outcomes o JOIN dispatch_items i ON i.id = o.item_id
         WHERE i.contact_id = ? AND o.kind = 'opted_out'`,
       [item.contactId],
     );
     if (optedOut !== undefined) return 'opted_out';
-    const active = await store.get(
+    const active = await db.get(
       `SELECT 1 FROM dispatch_items WHERE contact_id=? AND id != ? AND state IN ('drafted','sent','replied')`,
       [item.contactId, item.id],
     );
@@ -359,28 +359,38 @@ export function createDispatchEngine(deps: DispatchDeps) {
 
   // Unlike a draft, a carrier request may have succeeded even if we lose its response.
   // Consume approval durably before POST. A worker crash must never cause another dial.
-  async function dialOne(item:ItemRow):Promise<'waiting'|'sent'|'skipped'> {
-    const {phone,responding}=await deps.connections();
-    const why = await refusal(item) ?? (!responding?'not_responding':!phone?'no_connection':undefined);
-    if(why || !phone){
-      await skip(item,why??'no_connection');
+  async function dialOne(item: ItemRow): Promise<'waiting' | 'sent' | 'skipped'> {
+    const { phone, responding } = await deps.connections();
+    const at = now();
+    const claimed = await store.transaction(async (tx) => {
+      const current = await getItem(tx, item.id);
+      if (
+        current?.state !== 'queued' ||
+        current.attempts !== 0 ||
+        (await getDispatch(tx, item.dispatchId))?.cancelledAt !== null
+      )
+        return 'waiting';
+      const why = (await refusal(item, tx)) ?? (!responding ? 'not_responding' : !phone ? 'no_connection' : undefined);
+      if (why) {
+        await updateItem(tx, item.id, { state: 'skipped', skipReason: why }, at);
+        await recordOutcomeRow(tx, { item, kind: 'skipped', messageRef: 'first', detail: why, at });
+        return 'skipped';
+      }
+      if (!deps.dial) return 'waiting';
+      await updateItem(tx, item.id, { state: 'sent', attempts: 1 }, at);
+      return 'claimed';
+    });
+    if (claimed !== 'claimed') return claimed;
+    if (!deps.dial || !phone) throw new Error('Missing call driver or line');
+    const thread = await deps.dial(slug, phone, item.address).catch(() => undefined);
+    if (!thread) {
+      await skip(item, 'driver_refused');
       return 'skipped';
     }
-    if(!deps.dial) return 'waiting';
-    const at=now().toISOString();
-    const claim=await store.run(`UPDATE dispatch_items SET state='sent', attempts=1, updated_at=?
-      WHERE id=? AND state='queued' AND attempts=0 AND EXISTS
-      (SELECT 1 FROM dispatches WHERE id=? AND cancelled_at IS NULL)`,[at,item.id,item.dispatchId]);
-    if(!claim.changes) return 'waiting';
-    const thread=await deps.dial(slug,phone,item.address).catch(()=>undefined);
-    if(!thread){
-      await skip(item,'driver_refused');
-      return 'skipped';
-    }
-    await updateItem(store,item.id,{thread,sentAt:at},now());
-    const sent=await reload(item);
-    await outcome(sent,'dispatched');
-    await outcome(sent,'sent');
+    await updateItem(store, item.id, { thread, sentAt: at.toISOString() }, now());
+    const sent = await reload(item);
+    await outcome(sent, 'dispatched');
+    await outcome(sent, 'sent');
     return 'sent';
   }
 
@@ -401,7 +411,7 @@ export function createDispatchEngine(deps: DispatchDeps) {
       const item = await getItem(store, id);
       const dispatch = item === undefined ? undefined : await getDispatch(store, item.dispatchId);
       if (item === undefined || dispatch === undefined || item.state !== 'queued') continue;
-      if(dispatch.channel==='call'){
+      if (dispatch.channel === 'call') {
         report[await dialOne(item)]++;
         continue;
       }
@@ -479,7 +489,8 @@ export function createDispatchEngine(deps: DispatchDeps) {
         }
       }
       const salt = await ensureContactSalt(store);
-      if(list.channel==='call' && !(await deps.connections()).phone) return {ok:false,reason:'Set up this receptionist’s Plivo number in the phone wizard first.'};
+      if (list.channel === 'call' && !(await deps.connections()).phone)
+        return { ok: false, reason: 'Set up this receptionist’s Plivo number in the phone wizard first.' };
       const kind = list.channel === 'call' ? 'phone' : list.channel;
       const people: NewPerson[] = [];
       for (const p of list.people) {

@@ -17,7 +17,7 @@ const page = z.object({ objects: z.array(row), meta: z.object({ next: z.string()
 const failed = () =>
   new NumbersError('unavailable', 'Plivo could not confirm this operation. Check the account before retrying.');
 export type PlivoNumbers = NumbersAdapter & {
-  dial(from:string,to:string,answer:string):Promise<string>;
+  dial(from: string, to: string, answer: string): Promise<string>;
 };
 export function plivoNumbers(id: string, token: string): PlivoNumbers {
   if (!/^[a-zA-Z0-9_-]+$/.test(id) || !token) throw new NumbersError('auth', 'Check the Plivo Auth ID and token.');
@@ -50,11 +50,18 @@ export function plivoNumbers(id: string, token: string): PlivoNumbers {
   }
   return {
     channelId: 'channel.phone-plivo',
-    async dial(from,to,answer){
-      if(!digits.test(from) || !digits.test(to) || !answer.startsWith('https://')) throw failed();
-      const result=await request('Call/',z.object({request_uuid:z.string().uuid()}),{
-        from,to,answer_url:answer,answer_method:'POST', machine_detection:'true',
-        machine_detection_url:answer,machine_detection_method:'POST', hangup_url:answer,hangup_method:'POST',
+    async dial(from, to, answer) {
+      if (!digits.test(from) || !digits.test(to) || !answer.startsWith('https://')) throw failed();
+      const result = await request('Call/', z.object({ request_uuid: z.string().uuid() }), {
+        from,
+        to,
+        answer_url: answer,
+        answer_method: 'POST',
+        machine_detection: 'true',
+        machine_detection_url: answer,
+        machine_detection_method: 'POST',
+        hangup_url: answer,
+        hangup_method: 'POST',
       });
       return result.request_uuid;
     },

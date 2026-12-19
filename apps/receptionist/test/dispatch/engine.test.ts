@@ -111,7 +111,9 @@ describe('what the connection’s autonomy mode lets a dispatch do', () => {
     await expect(r.submit(sampleList({ connection: 'channel.gmail:work' }))).rejects.toThrow(
       /no connection channel.gmail:work/,
     );
-    await expect(r.submit(sampleList({ channel: 'call' }))).rejects.toThrow(/E.164|address|invalid/i);
+    await expect(
+      r.submit(sampleList({ channel: 'call', people: [{ ref: 'p1', address: '+14155550123' }] })),
+    ).rejects.toThrow(/Plivo number/);
     await expect(
       r.submit(
         sampleList({
