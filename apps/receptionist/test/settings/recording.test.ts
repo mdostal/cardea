@@ -192,6 +192,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'main.ts'),
       // Extraction reads only the channel number to interpret national phone numbers.
       join('core', 'meeting-contacts.ts'),
+      // A meeting's people wait in the outbox only when a contact book is chosen (adapters.contacts_sink).
+      join('core', 'meeting-outbox.ts'),
       join('core', 'meetings-access.ts'),
       join('core', 'meetings-chat.ts'),
       join('core', 'meetings-live.ts'),
