@@ -1,6 +1,6 @@
 name: cardea-s13-inbound-desk
 title: 'The inbound desk: receptionists watch the inboxes, vet, draft and book, and hand job facts to the pipeline product'
-status: in_progress   # the P0 stories below merged; S13.9 (PANT-2947) merged too; S13.3, S13.4, S13.8, S13.10 and S13.13 to S13.15 are not built yet
+status: in_progress   # the P0 stories below merged; S13.9 (PANT-2947) and S13.14 (PANT-2949) merged too; S13.3, S13.4, S13.8, S13.10, S13.13 and S13.15 are not built yet
 target_codebase: .
 methodology: bdd
 decisions:
@@ -26,3 +26,7 @@ tracks:
     name: Inbound desk, P1
     stories:
     - s13-earned-trust
+  P2:
+    name: Inbound desk, P2
+    stories:
+    - s13-memory-layers

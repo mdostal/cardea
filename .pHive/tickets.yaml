@@ -212,3 +212,6 @@ tickets:
   PANT-3020:
     kind: decision
     why: "Recorded D89 to D91 (three places, planned adapters, renting a server); docs only."
+  PANT-3052:
+    kind: test
+    why: "scripts/new-operator forwards a custom timeout and accepts gtimeout; its test no longer needs GNU timeout."
