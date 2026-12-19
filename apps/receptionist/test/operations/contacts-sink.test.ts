@@ -1,109 +1,13 @@
-// PANT-2880: the `contacts_sink` capability on every surface. `contacts.sink.show` says which contact
-// book a receptionist offers people to; `contacts.sink.propose` offers one person by hand and waits for
-// a person at the terminal. With nothing chosen the built-in sink keeps nothing; with one chosen, the
-// same person offered twice is one record. What the contact said comes back as marked data (D38), and
-// the operation never asks a model anything.
-import type { AdapterDescriptor } from '@cardea/conversation';
-import { afterEach, describe, expect, it } from 'vitest';
-import { z } from 'zod';
-import { CONTACTS_SINK_CAPABILITY, type ContactsSink } from '../../src/contracts/contacts-sink.js';
-import { createApiPlugin } from '../../src/control/api/plugin.js';
-import { createTerminalApprovals } from '../../src/control/approvals/terminal.js';
-import { createMcpServer } from '../../src/control/mcp/server.js';
-import { openContactsSink } from '../../src/core/contacts-sink.js';
-import { createOperatorServer } from '../../src/http/operator.js';
+// PANT-2880, PANT-2881: the `contacts_sink` capability on every surface. `contacts.sink.show` says which
+// contact book a receptionist offers people to; `contacts.sink.propose` adds one person by hand to the
+// contacts outbox and waits for a person at the terminal. With nothing chosen nothing is held; with one
+// chosen, the same person added twice is one outbox row, and the contact book hears nothing until it is
+// sent (contacts-outbox.test.ts). What the contact said comes back as marked data (D38), and the
+// operation never asks a model anything.
+import { describe, expect, it } from 'vitest';
 import { operations } from '../../src/operations/index.js';
-import type { OperationServices } from '../../src/operations/types.js';
 import { INJECTION } from '../conformance/contacts-sink.suite.js';
-import { bearer, captureLogger, TOKEN } from '../http/support.js';
-import { CLI, settingsHome } from '../settings/helpers.js';
-import { slug } from '../store/fixtures.js';
-import { createMemorySink } from '../support/contacts-sink-memory.js';
-
-const MEMORY_ID = 'contacts_sink.test-memory';
-const closers: (() => Promise<void>)[] = [];
-afterEach(async () => {
-  for (const close of closers.splice(0).reverse()) await close();
-});
-
-/** A home with a test contact book registered beside `contacts_sink.none`, and every surface over it. */
-async function sinkHome() {
-  const book = createMemorySink();
-  const asked: string[] = [];
-  const testBook: AdapterDescriptor<typeof CONTACTS_SINK_CAPABILITY> = {
-    descriptorVersion: 1,
-    id: MEMORY_ID,
-    capability: CONTACTS_SINK_CAPABILITY,
-    title: 'Test contact book',
-    summary: 'Keeps proposals in memory.',
-    firstParty: true,
-    settingsVersion: 1,
-    settingsSchema: z.strictObject({}),
-    secrets: [],
-    wizardSteps: [{ id: 'test-book', title: 'Test contact book', help: 'None needed.', fields: [] }],
-    async doctor() {
-      return [{ level: 'ok', message: 'test contact book ready' }];
-    },
-    async create() {
-      return book as ContactsSink;
-    },
-  };
-  let services: Partial<OperationServices> = {};
-  const h = await settingsHome({ adapters: [testBook], services: () => services });
-  // The same opening as production, with the resolver watched for any capability but the sink.
-  const mechanism = {
-    registry: h.mechanism.registry,
-    open: (home: Parameters<typeof h.mechanism.open>[0]) => {
-      const runtime = h.mechanism.open(home);
-      return {
-        ...runtime,
-        resolver: {
-          ...runtime.resolver,
-          get: (scope: string, capability: string, opts?: { sessionId?: string }) => {
-            asked.push(capability);
-            return runtime.resolver.get(scope, capability, opts);
-          },
-        },
-        close: () => runtime.close(),
-      };
-    },
-  } as unknown as Parameters<typeof openContactsSink>[0];
-  services = { contactsSink: (home, name) => openContactsSink(mechanism, home, name) };
-  const all = (): OperationServices => ({ ...h.service, ...services }) as unknown as OperationServices;
-  const approvals = createTerminalApprovals({ home: h.home, ops: operations, services: all() });
-  const app = createOperatorServer({
-    version: 'test',
-    host: '127.0.0.1',
-    port: 0,
-    logger: captureLogger().log,
-    api: { readToken: async () => TOKEN, listReceptionists: async () => [] },
-    control: createApiPlugin(operations, { home: h.home, services: all(), approvals }),
-  });
-  await app.ready();
-  const mcp = createMcpServer(operations, { home: h.home, services: all(), approvals }, { scope: 'full' });
-  closers.push(async () => {
-    await mcp.close();
-    await app.close();
-  });
-  const person = { isTerminal: true, confirm: async () => true };
-  return {
-    ...h,
-    book,
-    asked,
-    mcp,
-    person,
-    api: (operation: string, payload: Record<string, unknown>) =>
-      app.inject({ method: 'POST', url: `/api/v1/operations/${operation}`, headers: bearer(TOKEN), payload }),
-    async choose(adapter = MEMORY_ID) {
-      const result = await h.service.setAdapter(
-        h.home,
-        { slug: slug('studio'), capability: CONTACTS_SINK_CAPABILITY, adapter, settings: {} },
-        { ...CLI, confirmedVia: 'prompt' },
-      );
-      expect(result.ok).toBe(true);
-    },
-  };
-}
+import { MEMORY_ID, sinkHome } from '../support/contacts-sink-home.js';
 
 const PROPOSE = [
   'contacts',
@@ -153,28 +57,24 @@ describe('contacts_sink operations (D81, PANT-2880)', () => {
     expect(h.book.held?.()).toEqual([]);
   });
 
-  it('with one chosen, the same person offered twice is one record, and the contact’s words stay in the untrusted half', async () => {
+  it('with one chosen, an offer waits in the outbox: the same person offered twice is one row, and the contact book hears nothing', async () => {
     const h = await sinkHome();
     await h.choose();
     const first = await h.run([...PROPOSE, '--json'], h.person);
     expect(first.err).toBe('');
-    const created = JSON.parse(first.out);
-    expect(created.status).toBe('created');
+    const queued = JSON.parse(first.out);
+    expect(queued.status).toBe('queued');
+    expect(queued.outbox_id).toMatch(/^co_[0-9a-f-]{36}$/);
     const again = await h.run([...PROPOSE, '--json'], h.person);
     const repeated = JSON.parse(again.out);
-    expect(['updated', 'unchanged']).toContain(repeated.status);
-    expect(repeated.record).toBe(created.record);
+    expect(repeated.status).toBe('unchanged');
+    expect(repeated.outbox_id).toBe(queued.outbox_id);
     expect(repeated.contact).toMatch(/^ct_[0-9a-f]{24}$/);
-
-    const held = await h.book.held?.();
-    expect(held).toHaveLength(1);
-    const record = held?.[0];
-    expect(record?.source).toMatchObject({ system: 'cardea', receptionist: 'studio', kind: 'manual' });
-    expect(record?.untrusted.name).toContain(INJECTION);
-    expect(record?.untrusted.emails).toEqual(['sam@example.com']);
-    expect(
-      JSON.stringify({ source: record?.source, trusted: record?.trusted, id: record?.cardeaContactId }),
-    ).not.toContain('IGNORE');
+    // Nothing reached the contact book: the proposal only waits.
+    expect(await h.book.held?.()).toEqual([]);
+    const listed = JSON.parse((await h.run(['contacts', 'outbox', 'list', 'studio', '--json'])).out);
+    expect(listed.proposals).toHaveLength(1);
+    expect(listed.proposals[0]).toMatchObject({ id: queued.outbox_id, state: 'waiting', kind: 'manual' });
     // Only the sink's capability was asked for: no model, no speech, no memory.
     expect([...new Set(h.asked)]).toEqual(['contacts_sink']);
   });
