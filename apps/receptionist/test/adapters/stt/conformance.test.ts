@@ -6,7 +6,8 @@ import { sttConformance } from '@cardea/conversation/testing';
 import * as vitest from 'vitest';
 import { afterAll, expect, it } from 'vitest';
 import { WebSocketServer } from 'ws';
-import { createDeepgramListener, deepgramListener, STT_DEEPGRAM_ID } from '../../../src/adapters/stt/deepgram.js';
+import { deepgramListener } from '../../../src/adapters/stt/deepgram.js';
+import { createDeepgramListener, STT_DEEPGRAM_ID } from '../../../src/adapters/stt/deepgram-listener.js';
 import { fakeEars, type HeardLine } from '../../support/fake-stt.js';
 
 const KEY = 'dg-test-key-1234567890';
