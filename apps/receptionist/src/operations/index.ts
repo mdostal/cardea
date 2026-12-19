@@ -3,6 +3,7 @@ import { linkedinMarkSentOperation, linkedinPasteOperation } from './ops/linkedi
 import { outreachMark, outreachUnmark } from './ops/outreach.js';
 import { QUARANTINE_OPERATIONS } from './ops/quarantine.js';
 import { THREADS_OPERATIONS } from './ops/threads.js';
+import { TRUST_OPERATIONS } from './ops/trust.js';
 // The one operations registry. Add an operation by defining it under ops/ and listing it here; the
 // CLI wraps it with registerOperationCommand and F6b exposes it on the operator API and MCP.
 
@@ -32,6 +33,7 @@ import { CONTACTS_OPERATIONS } from './ops/contacts.js';
 import { CONTACTS_CARD_OPERATIONS } from './ops/contacts-card.js';
 import { contactsImportOperation } from './ops/contacts-import.js';
 import { CONTACTS_LINKS_OPERATIONS } from './ops/contacts-links.js';
+import { CONTACTS_OUTBOX_OPERATIONS } from './ops/contacts-outbox.js';
 import { CONTACTS_SINK_OPERATIONS } from './ops/contacts-sink.js';
 import { contactsForgetOperation, memoryExportOperation, retentionRunOperation } from './ops/data-handling.js';
 import { doctorFixOperation, doctorRunOperation } from './ops/doctor.js';
@@ -78,6 +80,7 @@ import {
   settingsWizardOperation,
 } from './ops/settings.js';
 import { statusGetOperation } from './ops/status.js';
+import { storageBackupOperation, storageBackupsOperation, storageConnectOperation } from './ops/storage.js';
 import { talkEndOperation, talkSayOperation, talkStartOperation, talkVoiceOperation } from './ops/talk.js';
 import { tokenRotateOperation } from './ops/token.js';
 import { tryEndOperation, trySayOperation, tryStartOperation } from './ops/try.js';
@@ -108,6 +111,9 @@ export const ALL_OPERATIONS = [
   channelsConnectOperation,
   channelsAudienceOperation,
   channelsDisconnectOperation,
+  storageBackupsOperation,
+  storageBackupOperation,
+  storageConnectOperation,
   statusGetOperation,
   doctorRunOperation,
   doctorFixOperation,
@@ -158,6 +164,7 @@ export const ALL_OPERATIONS = [
   ...CONTACTS_OPERATIONS,
   ...CONTACTS_CARD_OPERATIONS,
   ...CONTACTS_SINK_OPERATIONS,
+  ...CONTACTS_OUTBOX_OPERATIONS,
   ...CONTACTS_LINKS_OPERATIONS,
   ...A2A_OPERATIONS,
   contactsImportOperation,
@@ -176,6 +183,7 @@ export const ALL_OPERATIONS = [
   outreachUnmark,
   ...THREADS_OPERATIONS,
   ...QUARANTINE_OPERATIONS,
+  ...TRUST_OPERATIONS,
   ...INBOUND_OPERATIONS,
   linkedinPasteOperation,
   linkedinMarkSentOperation,
