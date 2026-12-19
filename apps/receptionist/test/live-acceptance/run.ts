@@ -361,13 +361,18 @@ it(`scripts/live-acceptance: a fit caller is whispered and put through, a non-fi
       to: installNumber as string,
       answer_url: phones.callerAnswerUrl,
       answer_method: 'POST',
+      hangup_url: phones.callerHangupUrl,
+      hangup_method: 'POST',
     });
     let seen: string[] = [];
-    await waitFor(async () => {
-      if (!record.callerDone) return false;
-      seen = await outcomes(env);
-      return seen.length >= count;
-    }, LIVE ? 300_000 : 60_000);
+    await waitFor(
+      async () => {
+        if (!record.callerDone) return false;
+        seen = await outcomes(env);
+        return seen.length >= count;
+      },
+      LIVE ? 300_000 : 60_000,
+    );
     return { record, from };
   }
 

@@ -2,7 +2,8 @@
 // /la/ on the run's public address. The carrier runs them on real numbers of the same account:
 //   caller    the script's outbound call to the install's number. It listens (<GetInput> speech), and
 //             after each thing it hears says its next line; once its lines are said it keeps listening,
-//             and when it hears the operator it says goodbye and hangs up.
+//             and when it hears the operator it says goodbye and hangs up. Its hangup address tells it
+//             when the install ends the call first.
 //   operator  the operator number, which the install's <Dial> rings. It notes the caller ID the call came
 //             with, listens to the whisper, and when it is told to press 1 presses it and speaks.
 // Every webhook checks the carrier's V3 signature with the account's auth token, as the install does.
@@ -30,7 +31,7 @@ export interface CallRecord {
   pressed: boolean;
   /** The caller heard the operator after pressing. */
   connected: boolean;
-  /** The caller hung up on its own (goodbye or silence). */
+  /** The caller's leg ended: it hung up (goodbye or silence) or the install did. */
   callerDone: boolean;
 }
 
@@ -42,6 +43,8 @@ export interface Phones extends LoopbackServer {
   refused: string[];
   /** The answer address of the caller script, for the outbound call. */
   callerAnswerUrl: string;
+  /** The hangup address of the caller script, for the outbound call. */
+  callerHangupUrl: string;
   /** The answer address of the operator phone, for the operator number's application. */
   operatorAnswerUrl: string;
 }
@@ -72,6 +75,10 @@ export async function phonesServer(publicUrl: string, authToken: () => string, p
   const say = (text: string) => `<Speak>${escapeXml(text)}</Speak>`;
 
   function caller(step: string, params: URLSearchParams): string {
+    if (step === 'hangup') {
+      record.callerDone = true;
+      return '';
+    }
     if (step === 'answer') return listen('caller', 20);
     if (step === 'quiet') {
       quiet += 1;
@@ -103,6 +110,7 @@ export async function phonesServer(publicUrl: string, authToken: () => string, p
       return listen('operator', 20);
     }
     if (step === 'quiet') return '<Hangup/>';
+    if (step === 'hangup') return '';
     const speech = (params.get('Speech') ?? '').trim();
     if (speech) record.whisper.push(speech);
     if (!/press\s*(1|one)\b/i.test(record.whisper.join(' '))) return listen('operator', 15);
@@ -113,7 +121,7 @@ export async function phonesServer(publicUrl: string, authToken: () => string, p
   const server = createServer((req, res) => {
     void (async () => {
       const path = new URL(req.url ?? '/', 'http://phones').pathname;
-      const match = /^\/la\/(caller|operator)\/(answer|heard|quiet)$/.exec(path);
+      const match = /^\/la\/(caller|operator)\/(answer|heard|quiet|hangup)$/.exec(path);
       const body = await readBody(req);
       const params = new URLSearchParams(body);
       const nonce = String(req.headers['x-plivo-signature-v3-nonce'] ?? '');
@@ -139,6 +147,7 @@ export async function phonesServer(publicUrl: string, authToken: () => string, p
     port: bound,
     refused,
     callerAnswerUrl: `${base}/la/caller/answer`,
+    callerHangupUrl: `${base}/la/caller/hangup`,
     operatorAnswerUrl: `${base}/la/operator/answer`,
     next(callerLines) {
       lines = [...callerLines];

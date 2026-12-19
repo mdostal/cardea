@@ -33,7 +33,8 @@ const ZERO_UUID = '00000000-0000-0000-0000-000000000000';
 export function kindOf(r: Pick<Recorded, 'to' | 'path' | 'socket'>): FixtureKind {
   const last = r.path.split('/').filter(Boolean).at(-1) ?? '';
   if (r.socket) return 'stream';
-  if (r.to === 'phones') return last === 'heard' ? 'getinput' : last === 'quiet' ? 'phones-quiet' : 'answer';
+  if (r.to === 'phones')
+    return last === 'heard' ? 'getinput' : last === 'quiet' ? 'phones-quiet' : last === 'hangup' ? 'hangup' : 'answer';
   if (last === 'voice') return 'answer';
   if (last === 'action') return 'redirect';
   if (last === 'confirm') return 'confirm';
