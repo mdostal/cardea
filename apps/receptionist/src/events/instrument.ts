@@ -118,7 +118,8 @@ function instrumentConversation(
   let ended = false;
   // Characters handed to the speech adapter (PANT-2889): every line the caller hears in a voice, not
   // only the model's replies. A speech-to-speech model's own replies are in its tokens instead. An
-  // operator's lines reach the engine under this decorator, so the engine counts those.
+  // operator's lines go to the host past this decorator (takeover wraps the host inside it), so the
+  // host counts those.
   let spokenChars = usage.openingChars;
 
   const publishAction = (outcome: ConversationOutcome | undefined) => {
