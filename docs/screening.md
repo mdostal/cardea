@@ -326,7 +326,7 @@ Over the API and MCP, setting a line or adding a receptionist with one only crea
 
 ### The pre-call cheatsheet
 
-For a thread routed `escalate_or_book`, the cheatsheet is one screen to read before the call: who is writing, their company and role, what they want, the route and whether the sender is verified, the history from the contacts store (their level and up to five earlier threads from the same address), the dispatch context packet once S13.10 provides one, the red flags (for the operator only), and up to three slots from the calendar policy and the busy calendars, with the policy's fallbacks.
+For a thread routed `escalate_or_book`, the cheatsheet is one screen to read before the call: who is writing, their company and role, what they want, the route and whether the sender is verified, the history from the contacts store (their level and up to five earlier threads from the same address), the context packet of the dispatch that started the thread (S13.10: its reason, context and the note on this person, all marked untrusted), the red flags (for the operator only), and up to three slots from the calendar policy and the busy calendars, with the policy's fallbacks.
 
 ```sh
 cardea inbound cheatsheet studio <thread> [--connection channel.gmail:<account>]
