@@ -1,0 +1,44 @@
+{
+  "about": "PANT-2904: a caller asks something only the brain can answer. The front voice holds with a short line and keeps the conversation going; the caller adds a detail while the brain works, which reaches the brain; when the brain is done, the front brings the answer in, in its own words. Invented firm and people; times are on fake timers.",
+  "memory": "About the caller: Robin Example of Example Paper Co., a regular caller.",
+  "brain": {
+    "delayMs": 5000,
+    "timeoutMs": 20000,
+    "notes": "On the call of 3 March the operator agreed a reprint of 4,200 brochures, delivered by 28 March.",
+    "answer": { "found": true, "answer": "Last time a reprint of 4,200 brochures was agreed, delivered by 28 March." }
+  },
+  "turns": [
+    {
+      "atMs": 0,
+      "caller": "Hi, what did we agree about the brochure reprint last time?",
+      "front": {
+        "say": "Give me a second, I'll have to think on that. While I look, what is the reprint for this time?",
+        "thought": {
+          "ask": "What was agreed about the brochure reprint on the last call?",
+          "add": [],
+          "drop": [],
+          "told": []
+        }
+      },
+      "expect": { "offered": null, "thoughts": ["thinking"], "brainCalls": 1 }
+    },
+    {
+      "atMs": 2000,
+      "caller": "It is for the trade fair in April.",
+      "front": {
+        "say": "A trade fair, lovely. Is there anything else you would like me to pass on?",
+        "thought": { "ask": null, "add": ["t1"], "drop": [], "told": [] }
+      },
+      "expect": { "offered": null, "thoughts": ["thinking"], "brainCalls": 2 }
+    },
+    {
+      "atMs": 8000,
+      "caller": "No, that is all for now.",
+      "front": {
+        "say": "I was thinking about what you asked: last time it was 4,200 brochures, delivered by 28 March, and I have noted this one is for the April trade fair.",
+        "thought": { "ask": null, "add": [], "drop": [], "told": ["t1"] }
+      },
+      "expect": { "offered": "t1", "thoughts": ["answered:told"], "brainCalls": 2, "heardIncludes": "4,200 brochures" }
+    }
+  ]
+}

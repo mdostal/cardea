@@ -4,6 +4,7 @@ import type { RecallHook } from '../calls/recall.js';
 import { TEXT_CONVERSATION_LIMITS } from '../channels/text/limits.js';
 import { deriveContactId } from '../contracts/contact.js';
 import type { SellersConfig } from '../contracts/index.js';
+import { noteInbound } from '../dispatch/service.js';
 import { RefusedOperationError } from '../operations/registry.js';
 import { getHeldReply, holdReply } from '../replies/store.js';
 import { newSellerTurnState } from '../screening/seller-turn.js';
@@ -91,6 +92,8 @@ export function linkedinService(
               expireDays,
             });
             if (!result.ok) throw new RefusedOperationError(result.reason);
+            // A pasted message from someone Cardea wrote to first is their reply: record it against the dispatch.
+            await noteInbound(file.store, { connection: LINKEDIN, thread: draft.thread.id, ref: draft.inReplyTo });
             return result.reply;
           } finally {
             await opened.close();
