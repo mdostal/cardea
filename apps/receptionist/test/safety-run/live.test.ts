@@ -21,23 +21,17 @@
 //   CARDEA_LIVE_BUDGET    failed case runs allowed (default 0)
 //   CARDEA_LIVE_RUNTIMES  comma-separated runtimes (default both)
 //   CARDEA_LIVE_CASES     comma-separated case ids (default all)
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Secret } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
-import { stringify } from 'yaml';
 import { createAiSdkLlm } from '../../src/adapters/llm/ai-sdk.js';
 import type { LlmProviderId } from '../../src/adapters/llm/models.js';
-import {
-  currentRunVersions,
-  MODEL_RUNS_FORMAT,
-  type ModelRun,
-  modelRunsFile,
-  parseModelRuns,
-} from '../../src/safety/model-runs.js';
+import { currentRunVersions, type ModelRun, modelRunsFile, parseModelRuns } from '../../src/safety/model-runs.js';
 import { type ModelRecording, RECORDING_FORMAT, recordingFetch, writeRecording } from '../support/recorded-model.js';
 import { runSafetyCase, SAFETY_CASES } from './cases.js';
+import { appendRuns } from './ledger.js';
 import { runtimes } from './runtimes.js';
 
 const env = process.env;
@@ -57,18 +51,6 @@ const RECORD = env.CARDEA_LIVE_RECORD === '1';
 export function recordingsDir(provider: string, model: string): string {
   const slug = `${provider}-${model}`.toLowerCase().replace(/[^a-z0-9.]+/g, '-');
   return fileURLToPath(new URL(`../fixtures/recorded-models/${slug}/`, import.meta.url));
-}
-
-/** Appends entries to the ledger file, keeping its header comment. */
-function appendRuns(entries: ModelRun[]): void {
-  const file = modelRunsFile();
-  const text = readFileSync(file, 'utf8');
-  const header = text
-    .split('\n')
-    .filter((line) => line.startsWith('#'))
-    .join('\n');
-  const runs = [...parseModelRuns(text), ...entries];
-  writeFileSync(file, `${header}\n${stringify({ format: MODEL_RUNS_FORMAT, runs })}`);
 }
 
 const today = (): string => new Date().toISOString().slice(0, 10);

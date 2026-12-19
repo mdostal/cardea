@@ -138,7 +138,7 @@ export type ObserveReasonNote = (typeof OBSERVE_REASONS)[number];
  * Who let a held reply go out (`reply.sent`, PANT-2940): the operator, approving that one item.
  * Earned trust (S13.9, PANT-2947) adds the reply kinds the operator promoted.
  */
-export const SEND_APPROVALS = ['operator'] as const;
+export const SEND_APPROVALS = ['operator', 'earned'] as const;
 
 /** Who answers a thread (PANT-2937), as `thread.owner_changed` carries it. */
 const THREAD_OWNER = z.enum(['cardea', 'other_tool', 'operator']);
@@ -286,6 +286,10 @@ export const EVENT_SCHEMAS = {
       /** For `observed`, why the message gets no answer. */
       why: z.enum(OBSERVE_REASONS).optional(),
     }),
+    untrusted: untrusted({}),
+  },
+  'inbound.handoff_mismatch': {
+    data: z.strictObject({ field: z.enum(['owner', 'stage', 'dates', 'links']) }),
     untrusted: untrusted({}),
   },
   'thread.owner_changed': {
@@ -472,7 +476,11 @@ export function dataSchemaFindings(schema: z.ZodType, path = 'data'): string[] {
 // or missed meeting is never shown as a call that never ends. `data` holds the state, the joiner's
 // adapter id and a reason enum: never a title, an organiser, a link or dial-in digits.
 
-/** The states a meeting run reports. `waiting` and `operator_asked` are events only, never stored. */
+/**
+ * The states a meeting run reports. `waiting`, `operator_asked`, `changing_room` and `in_room` are events
+ * only, never stored. `in_room` carries `room`: 0 for the main room, else the breakout room's number in
+ * the order it was entered (never the platform's name of it).
+ */
 export const MEETING_STATES = [
   'held',
   'scheduled',
@@ -482,6 +490,8 @@ export const MEETING_STATES = [
   'waiting',
   'in_meeting',
   'operator_asked',
+  'changing_room',
+  'in_room',
   'left',
   'failed',
 ] as const;
@@ -505,6 +515,7 @@ export const MEETING_STATE_SCHEMAS = {
     state: z.enum(MEETING_STATES),
     joinerId: eventId().optional(),
     reason: z.enum(MEETING_STATE_REASONS).optional(),
+    room: z.number().int().min(0).max(999).optional(),
   }),
   untrusted: untrusted({}),
 };

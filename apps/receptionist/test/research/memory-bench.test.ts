@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { LlmRequest } from '@cardea/conversation';
 import * as engine from '@cardea/conversation';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { CALLERS_FILE, historyOf, MODULES, runBench } from '../../../../scripts/research/memory-bench.mjs';
 import * as adapters from '../../src/adapters/index.js';
@@ -131,5 +131,69 @@ describe('the memory bench (M6.40)', () => {
     expect(readdirSync(out).sort()).toEqual(['results.json', 'results.md']);
     expect(JSON.parse(readFileSync(join(out, 'results.json'), 'utf8')).sets[0].rows).toHaveLength(32);
     expect(readFileSync(join(out, 'results.md'), 'utf8')).toMatch(/\| Right, in other words \| \d+\/14 /);
+  }, 180_000);
+
+  // PANT-2911: the model study runs 37 models through this bench, so one provider error must not stop a run.
+  it('retries a provider error twice, and counts a question that still fails as wrong, marked failed', async () => {
+    const tried = new Set<string>();
+    const unavailable = () => Object.assign(new Error('down'), { retryable: true, kind: 'unavailable' });
+    const flaky = {
+      ...fake,
+      async generate(req: LlmRequest<unknown>) {
+        const party = textOf(req, 'party');
+        // The judge never grades this question (the conversation itself would swallow an error into "I did not catch
+        // that"); every other call fails once, then works.
+        if (textOf(req, 'system_notice').includes('Question: Which company')) throw unavailable();
+        const key = `${party}|${textOf(req, 'memory').length}|${textOf(req, 'system_notice')}`;
+        if (!tried.has(key)) {
+          tried.add(key);
+          throw unavailable();
+        }
+        return fake.generate(req);
+      },
+    };
+    const written = process.stderr.write.bind(process.stderr);
+    const lines: string[] = [];
+    const spy = vi.spyOn(process.stderr, 'write').mockImplementation(((chunk: string | Uint8Array) => {
+      lines.push(String(chunk));
+      return true;
+    }) as typeof process.stderr.write);
+    try {
+      const result = await runBench({
+        modules,
+        engine,
+        z,
+        data: {
+          ...data,
+          callers: data.callers.slice(0, 1),
+          weeks: 6,
+          date_moves_in: 3,
+          asked_about: [1],
+          long_calls: [2],
+        },
+        answers: [
+          'adapters.llm: llm.openai-compatible',
+          'llm.openai-compatible.baseUrl: "http://127.0.0.1:9/v1"',
+          'llm.openai-compatible.model: llama3.2',
+        ],
+        adapters: adapters.ADAPTERS.map((adapter) =>
+          adapter.id === flaky.id ? { ...adapter, create: async () => flaky } : adapter,
+        ),
+        sets: 1,
+        price: [1, 2],
+        out: join(out, 'flaky'),
+      });
+      const rows = result.sets[0]?.rows ?? [];
+      const failed = rows.filter((row) => (row as { failed?: string }).failed !== undefined);
+      expect(failed.map((row) => row.question)).toEqual(['Which company do you have me down for?']);
+      expect(failed[0]).toMatchObject({ right: false, said: '', ms: 30000 });
+      // Everything else got through on the retries.
+      expect(rows.length - failed.length).toBeGreaterThan(10);
+      expect(lines.some((line) => line.startsWith('RETRY'))).toBe(true);
+      expect(lines.some((line) => line.startsWith('FAILED'))).toBe(true);
+    } finally {
+      spy.mockRestore();
+      void written;
+    }
   }, 180_000);
 });

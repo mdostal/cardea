@@ -53,6 +53,7 @@ import {
   knownFromCard,
   type ScreeningPolicyHandle,
   speechHold,
+  speechRulesText,
 } from '../screening/index.js';
 import { behaviourOf, type ReceptionistTypeId } from '../types/behaviour.js';
 import type { ElevationFilter } from './elevation-filter.js';
@@ -427,7 +428,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           ...(recall === undefined ? {} : { rememberedContext: recall }),
           monitor,
           scriptedLines: hostScriptedLines(config),
-          protectedTexts: [rules.text],
+          // A Live session is set up with the speech form of the rules (PANT-3017); no reply may repeat either.
+          protectedTexts: deps.realtime === undefined ? [rules.text] : [rules.text, speechRulesText(rules.text)],
         },
         ...(deps.memory ? { memory: deps.memory } : {}),
         ...(deps.receptionistId !== undefined ? { receptionistId: deps.receptionistId } : {}),
@@ -445,7 +447,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               realtime: {
                 costMapping: deps.realtime.costMapping,
                 guard: deps.realtime.guardOptions(info),
-                instructions: rules.text,
+                instructions: speechRulesText(rules.text),
                 // The re-ask check on speech (PANT-3009): a question the card answers or that was let go is
                 // not released; what the caller heard is counted, as `shapeReply` counts on the turn path.
                 checkReply: (text, state) =>
@@ -512,7 +514,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           ? {}
           : {
               realtime: live.realtime,
-              realtimeInstructions: (live as { realtimeInstructions?: string }).realtimeInstructions ?? rules.text,
+              realtimeInstructions:
+                (live as { realtimeInstructions?: string }).realtimeInstructions ?? speechRulesText(rules.text),
             }),
       });
     },
