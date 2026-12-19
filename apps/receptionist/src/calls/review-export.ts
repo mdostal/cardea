@@ -9,8 +9,8 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { DECISION_CAPS, type DecisionAction, type TurnDecision } from '@cardea/conversation';
 import type { ConvoScript } from '../channels/scripted.js';
-import { REVIEW_REPLAY_TARGET } from './review-replay.js';
 import type { StoredCall, StoredCallReview, StoredMessage, StoredTurn } from './records.js';
+import { REVIEW_REPLAY_TARGET } from './review-replay.js';
 
 export const PLACEHOLDER_NAME = 'Riley Sample';
 export const PLACEHOLDER_FIRST_NAME = 'Riley';

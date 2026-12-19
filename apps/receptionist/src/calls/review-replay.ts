@@ -3,7 +3,7 @@
 // same receptionist: a placeholder studio with one forward target, `studio-desk`, on a fictional number.
 // A `needs_work` fixture stays `open` while the replay still fails its corrected expectation; once the
 // behaviour changes and it passes, it is marked `fixed` and must keep passing.
-import { checkConvoExpectations, type ConvoScript, runScriptedConversation } from '../channels/scripted.js';
+import { type ConvoScript, checkConvoExpectations, runScriptedConversation } from '../channels/scripted.js';
 import { parseScreeningConfig, type ScreeningSetup } from '../screening/index.js';
 
 /** The forward target every exported fixture uses; a receptionist's own target ids stay on its machine. */
