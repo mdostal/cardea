@@ -5,6 +5,7 @@ import { lstatSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { CONCIERGE_POLL_SECONDS, isClientId } from '../adapters/calendar/google/index.js';
 import { claimFolder } from '../adapters/storage/fs-store.js';
+import { checkResticRepository } from '../adapters/storage/restic.js';
 import type { HomePath } from '../home/resolve.js';
 import { catalogue } from '../knowledge/catalogue.js';
 import { INSTANCE_DB, openSystemStore, type SystemStore } from '../store/system-store.js';
@@ -20,6 +21,7 @@ export const INSTALL_KEYS = [
   'knowledge_levels',
   'storage_adapter',
   'storage_folder',
+  'storage_restic_repository',
   'concierge.google.account',
   'concierge.google.client_id',
   'concierge.google.poll_seconds',
@@ -53,6 +55,8 @@ export interface InstallDocument {
   storage_adapter?: string;
   /** Folder path when `storage_adapter` is `storage.folder`. */
   storage_folder?: string;
+  /** restic repository when `storage_adapter` is `storage.restic`; its password and keys are secrets. */
+  storage_restic_repository?: string;
   /** Shared concierge Google Calendar account settings (s10-calendar-plus-tags). */
   concierge?: {
     google?: {
@@ -66,6 +70,8 @@ export interface InstallDocument {
 export interface InstallStorageChoice {
   adapter: string;
   folder?: string;
+  /** The restic repository of `storage.restic`. */
+  repository?: string;
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -122,6 +128,12 @@ export function parseInstallSetting(key: string, value: string): { key: InstallK
     }
     return { key, value: trimmed };
   }
+  if (key === 'storage_restic_repository') {
+    const trimmed = value.trim();
+    const check = checkResticRepository(trimmed);
+    if (!check.ok) throw new SettingsError(`storage_restic_repository: ${check.reason}`);
+    return { key, value: trimmed };
+  }
   if (key === 'concierge.google.account') {
     const trimmed = value.trim().toLowerCase();
     if (trimmed.length > 254 || !CONCIERGE_ACCOUNT_EMAIL.test(trimmed)) {
@@ -163,7 +175,12 @@ export function installStorageChoice(stored: Readonly<Record<string, string>>): 
   const raw = stored.storage_adapter;
   const adapter = raw !== undefined && STORAGE_ADAPTER_ID.test(raw) ? raw : DEFAULT_STORAGE_ADAPTER;
   const folder = stored.storage_folder;
-  return folder !== undefined && folder.length > 0 ? { adapter, folder } : { adapter };
+  const repository = stored.storage_restic_repository;
+  return {
+    adapter,
+    ...(folder !== undefined && folder.length > 0 ? { folder } : {}),
+    ...(repository !== undefined && repository.length > 0 ? { repository } : {}),
+  };
 }
 
 /** Persists a non-default install-level storage choice to the registry. */
@@ -176,6 +193,10 @@ export async function saveInstallStorage(
   const sys = await openSystemStore(home);
   try {
     if (choice.adapter === 'storage.folder' && choice.folder) claimFolder(choice.folder, sys.instanceId);
+    // The repository is stored before the adapter, so storage.restic is never chosen without one.
+    if (choice.repository !== undefined) {
+      await sys.setInstallSetting('storage_restic_repository', choice.repository, by);
+    }
     await sys.setInstallSetting('storage_adapter', choice.adapter, by);
     if (choice.folder !== undefined) {
       await sys.setInstallSetting('storage_folder', choice.folder, by);
@@ -227,6 +248,7 @@ export async function readInstallDocument(registry: SystemStore): Promise<Instal
   if (stored.meeting_seat_mb !== undefined) doc.meeting_seat_mb = installMeetingSeatMb(stored);
   if (stored.storage_adapter !== undefined) doc.storage_adapter = stored.storage_adapter;
   if (stored.storage_folder !== undefined) doc.storage_folder = stored.storage_folder;
+  if (stored.storage_restic_repository !== undefined) doc.storage_restic_repository = stored.storage_restic_repository;
   const conciergeAccount = stored['concierge.google.account'];
   const conciergeClientId = stored['concierge.google.client_id'];
   const conciergePollRaw = stored['concierge.google.poll_seconds'];

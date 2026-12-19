@@ -87,6 +87,7 @@ export {
   type StorageCategory,
   type StorageEntry,
   StorageKeyError,
+  type StorageSnapshot,
 } from './storage.js';
 export {
   LANGUAGE_CODE,
