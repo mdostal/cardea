@@ -44,9 +44,21 @@ describe('receptionist.remove and the contacts outbox (PANT-3070)', () => {
     const memory = await openMemory(home);
     try {
       // One row in each state the removed receptionist can leave behind.
-      const waiting = await enqueue(memory, { receptionistId: first.id, proposal: proposal('first', 'c1', MARKER), at: AT });
-      const sent = await enqueue(memory, { receptionistId: first.id, proposal: proposal('first', 'c2', MARKER), at: AT });
-      const dropped = await enqueue(memory, { receptionistId: first.id, proposal: proposal('first', 'c3', MARKER), at: AT });
+      const waiting = await enqueue(memory, {
+        receptionistId: first.id,
+        proposal: proposal('first', 'c1', MARKER),
+        at: AT,
+      });
+      const sent = await enqueue(memory, {
+        receptionistId: first.id,
+        proposal: proposal('first', 'c2', MARKER),
+        at: AT,
+      });
+      const dropped = await enqueue(memory, {
+        receptionistId: first.id,
+        proposal: proposal('first', 'c3', MARKER),
+        at: AT,
+      });
       if (sent.status !== 'queued' || dropped.status !== 'queued' || waiting.status !== 'queued') {
         throw new Error('not queued');
       }
@@ -61,9 +73,9 @@ describe('receptionist.remove and the contacts outbox (PANT-3070)', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.contactProposalsRemoved).toBe(3);
-    expect(result.statement.erased.some((line) => line.includes('contacts outbox') && line.includes('(3 erased)'))).toBe(
-      true,
-    );
+    expect(
+      result.statement.erased.some((line) => line.includes('contacts outbox') && line.includes('(3 erased)')),
+    ).toBe(true);
     expect(result.statement.text).toContain('contacts outbox');
 
     const after = await openMemory(home);
