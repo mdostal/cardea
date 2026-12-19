@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import type { AdapterDescriptor, Secret } from '@cardea/conversation';
 import { stringify } from 'yaml';
 import { z } from 'zod';
+import { saysAutomated } from '../../character/automated-line.js';
 import {
   CHARACTER_MODEL_MAX_COUNT,
   CHARACTER_WIKI_MAX_BYTES,
@@ -20,7 +21,6 @@ import {
   type SupportedModelFormat,
   validateCharacterFolder,
 } from '../../character/format.js';
-import { saysAutomated } from '../../character/automated-line.js';
 import { CHARACTER_CAPABILITY, type CharacterAdapter } from '../../contracts/character.js';
 import { CHATTINESS, type Chattiness } from '../../contracts/screening.js';
 import { stripControl } from '../../screening/config.js';

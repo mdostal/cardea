@@ -51,6 +51,10 @@ persona:                     # optional
   boundaries:
     - "Never quote prices or promise availability."
   chattiness: normal         # optional: brief, normal or chatty
+  greeting: "Warm and quick, names the shop, asks how it can help."   # optional manner notes
+  decline: "Turns it down kindly, then offers what it can do."
+  handoff: "Offers to take a name, number and a short note."
+  automated_line: "I'm an automated assistant, not a person."         # optional; must say it is automated
 ```
 
 ### Required fields
@@ -65,13 +69,15 @@ persona:                     # optional
 - `backgrounds`: map of up to 16 named backgrounds (lowercase letters, digits, `_`, `-`). Each value is either a hex colour (`#rgb` or `#rrggbb`) or a relative image path. If no background is configured, Cardea uses `palette.background` or the neutral colour `#1e242b`.
 - `palette`: optional hex colours (`background`, `foreground`, `primary`, `accent`).
 - `voice`: optional `{ provider, model, voice, instructions }`. `provider`, `model`, and `voice` are capped at 80 characters; `instructions` is capped at 300 characters.
-- `persona`: optional `{ role, tone, bio, sample_lines, boundaries, chattiness }`. Every text field is stripped of control characters and capped like the screening persona fields:
+- `persona`: optional `{ role, tone, bio, sample_lines, boundaries, chattiness, greeting, decline, handoff, automated_line }`. Every text field is stripped of control characters and capped like the screening persona fields:
   - `role`: at most 80 characters
   - `tone`: at most 120 characters
   - `bio`: at most 300 characters
   - `sample_lines`: at most 10 lines, 200 characters each
   - `boundaries`: at most 10 lines, 200 characters each
   - `chattiness`: `brief`, `normal` or `chatty`, how much small talk the character makes ([screening.md](screening.md#warm-never-a-pushover)). It picks one fixed line of the rules, never operator text, and it is used only while the receptionist sets no `chattiness` of its own
+  - `greeting`, `decline`, `handoff`: at most 500 characters each. They are manner notes on how the character greets people, says no and hands over or takes a message. They are style only (PANT-2871).
+  - `automated_line`: at most 300 characters. This is the character's own answer to a sincere "are you a person?". A line that does not say it is automated, denies it, or claims to be a person is refused. The fixed rule that the receptionist says it is an automated assistant stays above it either way (D52).
 
 ## Image rules
 
@@ -82,7 +88,7 @@ persona:                     # optional
 
 ## Trust and precedence rules
 
-- Imported persona text (`role`, `tone`, `bio`, `sample_lines`, `boundaries`) is operator settings text: capped, single-line, and placed inside the delimited `<<<OPERATOR SETTINGS ... OPERATOR SETTINGS>>>` block below the fixed rules (D38). It can never override the fixed rules, and the receptionist still states truthfully that it is an automated assistant when sincerely asked (D52).
+- Imported persona text (`role`, `tone`, `bio`, `sample_lines`, `boundaries`, `greeting`, `decline`, `handoff`, `automated_line`) is operator settings text: capped, single-line, and placed inside the delimited `<<<OPERATOR SETTINGS ... OPERATOR SETTINGS>>>` block below the fixed rules (D38). It can never override the fixed rules, and the receptionist still states truthfully that it is an automated assistant when sincerely asked (D52).
 - Where a receptionist sets its own `role`, `tone` or `chattiness`, the receptionist's own setting wins over the character's (D56).
 - Changing or removing a receptionist's character requires a person in the terminal (D41); over the API and MCP it creates a pending approval until `cardea approve <id>` is run.
 
@@ -156,3 +162,13 @@ A character package may include a full open-character profile alongside `states`
 - `models`: optional list of up to 4 3D models (`{ format: "gltf" | "glb" | "vrm", path }`), each at most 50 MiB, verified by glTF 2.0 JSON (`asset.version`) or GLB/VRM binary header (`glTF` magic, version 2).
 
 All persona names, wiki pages, 2D layers, and 3D models live in the install under `<home>/receptionists/<slug>/character/`, never in the repository.
+
+## Flayr's live-agent pack
+
+The `character.flayr` adapter maps a Flayr character's optional `bible.liveAgent` pack (PANT-2871) like this:
+
+- `greeting`, `decline` and `handoff` map to the `persona` fields of the same names, made one line and capped.
+- `chattiness` maps to `persona.chattiness` when it is `brief`, `normal` or `chatty`. Any other value is dropped.
+- `automatedLine` maps to `persona.automated_line`, but only when it says it is automated. Otherwise it is dropped and the fixed rule's own answer is used.
+
+In the operator block these fields render as `Greeting style`, `How you say no`, `How you hand over or take a message` and `If sincerely asked whether you are a person, say: "..."`. They sit below the fixed rules, so they can never turn a rule off.
