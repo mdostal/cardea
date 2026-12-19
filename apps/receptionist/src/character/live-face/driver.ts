@@ -135,9 +135,11 @@ export interface FrameBudget {
 }
 
 /**
- * The 15 fps budget: a live frame that takes longer than `budgetMs` to draw (or that arrives more than two
- * budgets after the last, because the page was starved) puts the camera on still images for `cooldownMs`;
- * after `maxFallbacks` falls it stays on stills for the rest of the meeting.
+ * The 15 fps budget: a live frame that takes longer than `budgetMs` to draw, or a page starved for a while
+ * (`STARVED_OF` of the last `STARVED_WINDOW` frames came more than two budgets after the one before), puts
+ * the camera on still images for `cooldownMs`; after `maxFallbacks` falls it stays on stills for the rest of
+ * the meeting. One late frame is not a miss: the page stalls once whenever it decodes the next reply's audio
+ * or loads the model, and still images would not have come sooner.
  */
 export function createFrameBudget(options: {
   budgetMs: number;
@@ -146,6 +148,9 @@ export function createFrameBudget(options: {
 }): FrameBudget {
   const { budgetMs, cooldownMs, maxFallbacks } = options;
   const KEEP = 2000;
+  // Sent to the page as source: the constants live inside.
+  const STARVED_WINDOW = 8;
+  const STARVED_OF = 4;
   const renders: number[] = [];
   const intervals: number[] = [];
   let frames = 0;
@@ -155,6 +160,8 @@ export function createFrameBudget(options: {
   let permanent = false;
   let lastTick: number | undefined;
   let lastInterval = 0;
+  /** Whether each of the last frame intervals was starved, newest last. */
+  const late: boolean[] = [];
   const push = (list: number[], value: number) => {
     list.push(value);
     if (list.length > KEEP) list.shift();
@@ -176,9 +183,12 @@ export function createFrameBudget(options: {
     record(now: number, renderMs: number) {
       frames += 1;
       push(renders, renderMs);
-      const starved = lastInterval > budgetMs * 2;
+      late.push(lastInterval > budgetMs * 2);
+      if (late.length > STARVED_WINDOW) late.shift();
+      const starved = late.filter(Boolean).length >= STARVED_OF;
       if (renderMs > budgetMs || starved) {
         misses += 1;
+        late.length = 0;
         fallBack(now);
       }
     },

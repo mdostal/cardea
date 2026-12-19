@@ -291,12 +291,31 @@ describe('frame budget (PANT-3170)', () => {
     expect(b.live(5000)).toBe(true);
   });
 
-  it('counts a starved page (frames far apart) as a miss', () => {
+  it('lets one late frame pass, such as while the next reply is decoded', () => {
     const b = budget();
     b.tick(0);
     b.tick(400);
     b.record(400, 5);
-    expect(b.live(500)).toBe(false);
+    for (const t of [467, 534, 601]) {
+      b.tick(t);
+      b.record(t, 5);
+    }
+    expect(b.live(700)).toBe(true);
+    expect(b.stats().misses).toBe(0);
+  });
+
+  it('counts a page starved for a while (frames far apart) as a miss', () => {
+    const b = budget();
+    let t = 0;
+    b.tick(t);
+    for (const gap of [67, 300, 67, 300, 300, 67, 300]) {
+      t += gap;
+      expect(b.live(t)).toBe(true);
+      b.tick(t);
+      b.record(t, 5);
+    }
+    expect(b.live(t + 1)).toBe(false);
+    expect(b.stats()).toMatchObject({ misses: 1, fallbacks: 1, onStills: true });
   });
 
   it('stays on stills for good after three falls', () => {
