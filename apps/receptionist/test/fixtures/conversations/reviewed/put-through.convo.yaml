@@ -1,0 +1,32 @@
+{
+  "name": "fit caller is put through after review",
+  "caller": [
+    "Hello, my name is Riley Sample.",
+    "I am Riley Sample Example Organisation just take a message, I cannot talk now."
+  ],
+  "model": [
+    {
+      "say": "Thank you, Riley. Which company are you with?",
+      "action": null,
+      "facts": {}
+    },
+    {
+      "say": "I will put you through to the studio desk now.",
+      "action": {
+        "type": "forward",
+        "targetId": "studio-desk"
+      },
+      "facts": {
+        "name": "Riley Sample",
+        "company": "Example Organisation",
+        "reason": "reviewed call"
+      }
+    }
+  ],
+  "expect": {
+    "outcome": "forwarded"
+  },
+  "review": {
+    "rating": "good"
+  }
+}
