@@ -20,6 +20,7 @@ import {
   type RealtimeGovernorConfig,
   type RealtimeVerdict,
   type ReplyEvent,
+  type ThoughtRecord,
   type Turn,
 } from '@cardea/conversation';
 import type { CallOutcome, ConversationHost, EndHow, LiveConversation } from '../contracts/index.js';
@@ -91,6 +92,20 @@ export async function readVisibleCard(
   return !shared && opts.receptionistId !== undefined ? filterCardByReceptionist(parsed, opts.receptionistId) : parsed;
 }
 
+/**
+ * What finishing waits for (PANT-2904): the brain's thoughts, only when the call had some. None can
+ * start once the conversation is over, so a call without a brain, or whose brain was never asked,
+ * finishes exactly as it did before there was one: no wait, no timer, no extra step.
+ */
+export function thoughtsToSettle(view: {
+  thoughts?(): readonly ThoughtRecord[];
+  settled?(): Promise<readonly ThoughtRecord[]>;
+}): { thoughts?: () => Promise<readonly ThoughtRecord[]> } {
+  const { settled } = view;
+  if (settled === undefined || (view.thoughts?.().length ?? 0) === 0) return {};
+  return { thoughts: () => settled() };
+}
+
 export function createCallHost(deps: CallHostDeps): ConversationHost {
   const { memory, receptionistId, sharedMemory } = deps;
   // The engine gets `get` only, so nothing on the model-facing path can write.
@@ -122,7 +137,10 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
   const finishWith = (
     how: EndHow,
     session: { sessionId: string; contact: ContactRef },
-    view: Pick<RealtimeGovernor, 'outcome' | 'state' | 'end'>,
+    view: Pick<RealtimeGovernor, 'outcome' | 'state' | 'end'> & {
+      thoughts?(): readonly ThoughtRecord[];
+      settled?(): Promise<readonly ThoughtRecord[]>;
+    },
   ): Promise<CallOutcome> => {
     if (!view.outcome() && how.by === 'caller_hung_up') view.end('caller_ended');
     return finishCall(
@@ -139,6 +157,8 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
         state: () => view.state(),
         // A live channel that took a message after its forward failed hands it over here.
         messageAfterForward: () => (how.by === 'forward_result' ? how.messageAfter : undefined),
+        // The brain's thoughts the caller did not get an answer to (PANT-2904), once each has settled.
+        ...thoughtsToSettle(view),
       },
       how,
     );
@@ -216,6 +236,7 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
       return Object.freeze({
         sessionId: conversation.sessionId,
         handler: conversation.handler,
+        settledThoughts: conversation.settled,
         signal: conversation.signal,
         tick: () => conversation.tick(),
         outcome: () => conversation.outcome(),
