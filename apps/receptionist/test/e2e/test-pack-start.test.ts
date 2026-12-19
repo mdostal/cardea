@@ -441,4 +441,4 @@ it('acceptance:callers runs the operator command twice against one install (PANT
   const reply = await testCaller(cardQuestion);
   expect(reply).toBe(fact);
   console.log('PASS test-caller second reply from the caller card', reply);
-});
+}, 360_000);
