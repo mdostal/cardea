@@ -7,6 +7,7 @@ import { createApiPlugin } from '../../src/control/api/plugin.js';
 import { createTerminalApprovals } from '../../src/control/approvals/terminal.js';
 import { EXCLUSIONS } from '../../src/control/exclusions.js';
 import { createMcpServer } from '../../src/control/mcp/server.js';
+import { createDispatch, updateItem } from '../../src/dispatch/store.js';
 import { createOperatorServer } from '../../src/http/operator.js';
 import { operations } from '../../src/operations/index.js';
 import type { OperationServices } from '../../src/operations/types.js';
@@ -17,7 +18,14 @@ import { bearer, captureLogger, TOKEN } from '../http/support.js';
 import { examplePolicy } from '../policy/support.js';
 import { slug } from '../store/fixtures.js';
 import { type FakeInstall, fakeInstall, NO_PHONE, SLUG } from '../support/fake-providers.js';
-import { ctoSubjectDeveloperBody, ESTABLISHED, FREE_MAIL, fakeDomains, knownClient } from './fixtures.js';
+import {
+  ctoSubjectDeveloperBody,
+  ESTABLISHED,
+  FREE_MAIL,
+  fakeDomains,
+  knownClient,
+  unknownButClean,
+} from './fixtures.js';
 
 let h: FakeInstall;
 const studio = slug(SLUG);
@@ -58,6 +66,7 @@ type Sheet = {
   fallbacks: { kind: string }[];
   red_flags: { signal: string | null; note: string }[];
   history: { level: string | null; earlier: { route: string }[] };
+  dispatch: { id: string; source: string; context: { key: string }[] } | null;
 };
 
 /** Runs the operation as the API would, with the services given. */
@@ -126,6 +135,58 @@ describe('inbound.cheatsheet', () => {
     expect(sheet).toContain('Who: "Quinn Harper" <quinn@lindenworks.example>');
     expect(sheet).toContain('Route: escalate_or_book');
     expect(sheet.split('\n').length).toBeLessThanOrEqual(25);
+  });
+
+  it('shows the context packet of the dispatch that started the thread, only under untrusted (S13.10)', async () => {
+    await triageOne(knownClient(), new Date('2026-12-14T15:01:00.000Z'));
+    await triageOne(unknownButClean(), new Date('2026-12-14T15:02:00.000Z'));
+    const file = await openReceptionistFile(h.home, studio);
+    try {
+      const now = new Date('2026-12-10T09:00:00.000Z');
+      const { dispatch } = await createDispatch(file.store, {
+        list: {
+          source: 'gigpipe',
+          channel: 'email',
+          reason: 'Follow up on the Lindenworks proposal',
+          wording: 'Hi {name}, following up on the proposal.',
+          context: [{ key: 'gig', value: 'Brand refresh for Lindenworks' }],
+        },
+        connection: 'channel.gmail',
+        people: [
+          { ref: 'p1', address: 'quinn@lindenworks.example', note: 'Met at the spring fair', contactId: 'ct-quinn' },
+        ],
+        via: 'test',
+        now,
+      });
+      const item = await file.store.get<{ id: string }>('SELECT id FROM dispatch_items WHERE dispatch_id=?', [
+        dispatch.id,
+      ]);
+      await updateItem(file.store, item?.id ?? '', { state: 'replied', thread: 'thread-client' }, now);
+    } finally {
+      await file.close();
+    }
+
+    const { status, body } = await sheetVia(h.services, { slug: SLUG, thread: 'thread-client' });
+    expect(status).toBe(200);
+    expect(body.data.dispatch).toMatchObject({ source: 'gigpipe', context: [{ key: 'gig' }] });
+    for (const text of [
+      'Follow up on the Lindenworks proposal',
+      'Brand refresh for Lindenworks',
+      'Met at the spring fair',
+    ]) {
+      expect(JSON.stringify(body.data)).not.toContain(text);
+      expect(JSON.stringify(body.untrusted)).toContain(text);
+    }
+    const sheet = body.untrusted.sheet?.text ?? '';
+    expect(sheet).toContain('Dispatch (dispatch.gigpipe):');
+    expect(sheet).toContain('  Reason: Follow up on the Lindenworks proposal');
+    expect(sheet).toContain('  gig: Brand refresh for Lindenworks');
+    expect(sheet).toContain('  Note: Met at the spring fair');
+
+    // A thread no dispatch started has no packet.
+    const other = await sheetVia(h.services, { slug: SLUG, thread: 'thread-unknown' });
+    expect(other.body.data.dispatch).toBeNull();
+    expect(other.body.untrusted.sheet?.text).not.toContain('Dispatch (');
   });
 
   it('keeps the red flags on the operator side and shows the role the sender means', async () => {

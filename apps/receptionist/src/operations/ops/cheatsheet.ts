@@ -1,18 +1,26 @@
 // The pre-call cheatsheet operation (PANT-2946, S13.8, D27): one screen for the operator before a call that
 // `escalate_or_book` leads to. It shows who wrote, their company and role, what they want, what Cardea already
 // knows of them (the stored contact's level, their earlier threads), the red flags triage found, and the two
-// or three discrete slots the calendar policy allows, or the fallbacks. It is read on the operator side only:
+// or three discrete slots the calendar policy allows, or the fallbacks. When the thread is one a dispatch
+// started (S13.10, PANT-2939), the sheet also shows that dispatch's context packet: its reason, the context the
+// pipeline handed over and the note on this person. It is read on the operator side only:
 // nothing here is drafted or sent. Sender, name, subject, preview, the company taken from the sender's
-// domain, and the rendered sheet came from outside; the output marks them untrusted, so the API and MCP
+// domain, the dispatch's reason, context values and note, and the rendered sheet came from outside; the output marks them untrusted, so the API and MCP
 // return them in the `untrusted` envelope. Reading it changes nothing.
 import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';
+import { type DispatchRow, getDispatch, type ItemRow, itemByThread } from '../../dispatch/store.js';
 import { storedContactLevels } from '../../policy/identity.js';
 import { type Proposal, proposeSlots } from '../../policy/slots.js';
 import { readCalendarPolicy } from '../../policy/store.js';
 import { openReceptionistFile } from '../../store/receptionist-store.js';
 import type { Slug } from '../../store/slug.js';
-import { buildCheatsheet, CHEATSHEET_EARLIER_MAX, renderCheatsheet } from '../../triage/cheatsheet.js';
+import {
+  buildCheatsheet,
+  CHEATSHEET_EARLIER_MAX,
+  type DispatchContext,
+  renderCheatsheet,
+} from '../../triage/cheatsheet.js';
 import { earlierThreadsFrom, getInboxThread } from '../../triage/inbound.js';
 import { ROLE_TIERS } from '../../triage/signals.js';
 import { TRIAGE_ROUTES, TRIAGE_SIGNALS } from '../../triage/types.js';
@@ -47,6 +55,16 @@ const output = z.strictObject({
     level: z.string().nullable(),
     earlier: z.array(z.strictObject({ received_at: z.string(), route: z.enum(TRIAGE_ROUTES), subject: callerText() })),
   }),
+  /** The context packet of the dispatch that started this thread; null when no dispatch did. */
+  dispatch: z
+    .strictObject({
+      id: z.string(),
+      source: z.string(),
+      reason: untrusted(z.string(), { source: 'party' }),
+      context: z.array(z.strictObject({ key: z.string(), value: untrusted(z.string(), { source: 'party' }) })),
+      note: untrusted(z.string(), { source: 'party' }).nullable(),
+    })
+    .nullable(),
   /** Operator-only. Never drafted or sent. */
   red_flags: z.array(z.strictObject({ signal: z.enum(TRIAGE_SIGNALS).nullable(), note: z.string() })),
   slots: z.array(segment),
@@ -63,6 +81,18 @@ const output = z.strictObject({
   /** The sheet as one screen of plain text. It quotes the sender's words, so it is untrusted as a whole. */
   sheet: untrusted(z.string(), { source: 'party' }),
 });
+
+/** The dispatch that started a thread, with its item, as the sheet's packet: reason, context, the person's note. */
+function packetOf(d: DispatchRow, item: ItemRow): DispatchContext {
+  return {
+    source: `dispatch.${d.source}`,
+    lines: [
+      `Reason: ${d.reason}`,
+      ...d.context.map(({ key, value }) => `${key}: ${value}`),
+      ...(item.note === null ? [] : [`Note: ${item.note}`]),
+    ],
+  };
+}
 
 /** The slots the stored policy allows now, with the busy times of the calendar when one is set up. */
 async function proposalFor(ctx: OperationContext, slug: Slug) {
@@ -104,7 +134,7 @@ async function proposalFor(ctx: OperationContext, slug: Slug) {
 export const inboundCheatsheetOperation: Operation<typeof input, typeof output> = {
   name: 'inbound.cheatsheet',
   description:
-    'The pre-call cheatsheet of one inbound thread (the connection defaults to channel.gmail): who wrote, company, role, what they want, history, red flags, and the 2-3 slots the calendar policy allows or its fallbacks. Operator-only; nothing is sent.',
+    'The pre-call cheatsheet of one inbound thread (the connection defaults to channel.gmail): who wrote, company, role, what they want, history, the dispatch context packet when a dispatch started the thread, red flags, and the 2-3 slots the calendar policy allows or its fallbacks. Operator-only; nothing is sent.',
   input,
   output,
   surfaces: { cli: true, api: true, mcp: true },
@@ -116,6 +146,7 @@ export const inboundCheatsheetOperation: Operation<typeof input, typeof output> 
     let found: NonNullable<Awaited<ReturnType<typeof getInboxThread>>>;
     let earlier: Awaited<ReturnType<typeof earlierThreadsFrom>>;
     let level: string | undefined;
+    let dispatched: { dispatch: DispatchRow; item: ItemRow } | undefined;
     try {
       const t = await getInboxThread(file.store, connection, thread);
       if (t === undefined)
@@ -130,6 +161,9 @@ export const inboundCheatsheetOperation: Operation<typeof input, typeof output> 
         CHEATSHEET_EARLIER_MAX,
       );
       level = await storedContactLevels(file.store).levelOfEmail(t.senderAddress);
+      const item = await itemByThread(file.store, connection, thread);
+      const dispatch = item === undefined ? undefined : await getDispatch(file.store, item.dispatchId);
+      if (item !== undefined && dispatch !== undefined) dispatched = { dispatch, item };
     } finally {
       await file.close();
     }
@@ -137,6 +171,7 @@ export const inboundCheatsheetOperation: Operation<typeof input, typeof output> 
     const sheet = buildCheatsheet({
       thread: found,
       history: { ...(level === undefined ? {} : { level }), earlier },
+      ...(dispatched === undefined ? {} : { dispatch: packetOf(dispatched.dispatch, dispatched.item) }),
       ...(proposal === undefined ? {} : { proposal }),
     });
     return {
@@ -155,6 +190,16 @@ export const inboundCheatsheetOperation: Operation<typeof input, typeof output> 
         level: sheet.history.level,
         earlier: sheet.history.earlier.map((e) => ({ received_at: e.receivedAt, route: e.route, subject: e.subject })),
       },
+      dispatch:
+        dispatched === undefined
+          ? null
+          : {
+              id: dispatched.dispatch.id,
+              source: dispatched.dispatch.source,
+              reason: dispatched.dispatch.reason,
+              context: dispatched.dispatch.context.map(({ key, value }) => ({ key, value })),
+              note: dispatched.item.note,
+            },
       red_flags: sheet.redFlags.map(({ signal, note }) => ({ signal, note })),
       slots: sheet.slots.map(({ start, end, label }) => ({ start, end, label })),
       fallbacks: sheet.fallbacks.map((f) => ({
