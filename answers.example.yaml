@@ -80,7 +80,7 @@ reach.phone: false
 # numbers.plivo.country: US
 # numbers.plivo.area_code: "202"
 # channel.phone-plivo.same_account_as_number: true
-# channel.phone-plivo.DEEPGRAM_API_KEY_FILE: /run/secrets/example-speech-key
+# stt.deepgram.DEEPGRAM_API_KEY_FILE: /run/secrets/example-speech-key
 # Optional shared routing on the number owner
 # channel.phone-plivo.callers: "+12025550123=sales"
 # channel.phone-plivo.menu: "1=sales,2=support"

@@ -19,7 +19,7 @@ For streaming transcription, run `cardea settings adapter <slug> stt <adapter-id
 
 The default is `stt.deepgram` (Nova-3 with 400 ms of silence to end a phrase). Set its key with `cardea settings wizard <slug> stt`. Existing installations with no listener selected keep using the Deepgram key on the Plivo line. Setup accepts both the new `stt.deepgram.DEEPGRAM_API_KEY_FILE` and the old `channel.phone-plivo.DEEPGRAM_API_KEY_FILE` spelling.
 
-## Who speaks a Plivo call
+### Who speaks a Plivo call
 
 A Plivo call is spoken by the receptionist's `tts` setting, read afresh for every new call:
 
