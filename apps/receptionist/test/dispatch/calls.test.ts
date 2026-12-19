@@ -2,12 +2,14 @@ import { createHmac, randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
+import { createDispatchEngine } from '../../src/dispatch/service.js';
 import { listOutcomeRows } from '../../src/dispatch/store.js';
 import { dispatchList } from '../../src/dispatch/types.js';
+import { slug } from '../store/fixtures.js';
 import { TEST_PUBLIC_URL } from '../support/fake-carrier.js';
 import { loopbackTransport } from '../support/fake-carrier-net.js';
 import { carrier, PLIVO_NUMBER, plivoAnswers } from '../support/fake-plivo.js';
-import { CARRIER_TOKEN, fakeInstall, SLUG } from '../support/fake-providers.js';
+import { CARRIER_TOKEN, fakeInstall, NO_PHONE, SLUG } from '../support/fake-providers.js';
 import { sampleList, storeConnections, withStore } from './support.js';
 
 const list = sampleList({
@@ -114,3 +116,45 @@ it('only approved lists dial on the wizard line, screen signed answers and respe
     vi.unstubAllGlobals();
   }
 }, 60000);
+
+it('does not redial on a lost POST response, competing work, cancellation or disabled responses', async () => {
+  const h = fakeInstall();
+  try {
+    expect((await h.run(['init', '--answers', h.answersFile(NO_PHONE)])).err).toBe('');
+    await withStore(h.home, async (store) => {
+      const dial = vi.fn(async () => {
+        throw new Error('lost POST response');
+      });
+      let responding = true;
+      const engine = createDispatchEngine({
+        store,
+        slug: slug(SLUG),
+        dial,
+        drivers: {},
+        expireDays: 7,
+        connections: async () => ({ phone: '+' + PLIVO_NUMBER, channels: [], responding }),
+      });
+      const submit = async (ref: string) => {
+        const result = await engine.submit({ ...list, list_ref: ref, people: list.people.slice(0, 1) }, 'cli');
+        if (!result.ok) throw new Error(result.reason);
+        return result.dispatch.id;
+      };
+      const cancelled = await submit('cancel');
+      await engine.cancel(cancelled);
+      await engine.work();
+      expect(dial).not.toHaveBeenCalled();
+      responding = false;
+      const off = await submit('off');
+      await engine.work();
+      expect((await engine.items(off))[0]?.skipReason).toBe('not_responding');
+      responding = true;
+      const id = await submit('lost');
+      await Promise.all([engine.work(), engine.work()]);
+      await engine.work();
+      expect(dial).toHaveBeenCalledTimes(1);
+      expect((await engine.items(id))[0]?.skipReason).toBe('driver_refused');
+    });
+  } finally {
+    await h.close();
+  }
+});
