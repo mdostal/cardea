@@ -118,9 +118,10 @@ describe('live-call controls from a separate cardea process (PANT-2787)', () => 
     expect(refused.err).toMatch(/not_live: /);
     expect(relay.isOpen()).toBe(true);
 
-    // It ends the call.
-    clearInterval(talking);
+    // It ends the call. The caller talks until the end arrives: the `calls end` process can take longer to
+    // start than the silence limit.
     expect(await cardea('calls', 'end', SLUG, id, '--yes')).toEqual({ session_id: id, ended: true, changed: true });
+    clearInterval(talking);
     await waitFor(() => !relay.isOpen(), 10_000);
     await call.sessionEnded();
     expect(relay.handoff()).toMatchObject({ kind: 'end' });
