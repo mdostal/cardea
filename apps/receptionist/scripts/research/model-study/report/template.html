@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Receptionist model study</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#070f26);--panel:light-dark(#f3f5fa,#0e1a3a);--ink:light-dark(#0b1f4b,#e9eefb);--soft:light-dark(#4a5878,#a9b5d3);--line:light-dark(#d9dfec,#22305a);--bar:light-dark(#3b63c9,#7b9cf0);--acc:light-dark(#e0115f,#ff4d8d);--ok:light-dark(#1c7c3c,#5fd08a);--warn:light-dark(#a35b00,#f2b04a);--bad:light-dark(#c2182b,#ff6b6b);--band:light-dark(#0b1f4b,#0a1838)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:system-ui,sans-serif;line-height:1.08;margin:0}
+h1{font-size:clamp(30px,4.2vw,50px);font-weight:700;max-width:22ch}
+h2{font-size:clamp(24px,2.8vw,34px);font-weight:700;max-width:32ch}
+h3{font-size:19px;font-weight:700}
+p{margin:.6em 0;max-width:68ch}
+code{overflow-wrap:anywhere;font-size:.92em}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+.top{background:var(--band);color:#fff}
+.top p{color:#c9d4ee}
+.lede{font-size:18px}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,48px);align-items:start;margin-top:18px}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:22px}
+.fig b{display:block;font:700 clamp(30px,3.6vw,44px)/1 system-ui,sans-serif;color:#fff}
+.fig span{color:#c9d4ee;font-size:14px}
+.chart{position:relative}
+.chart svg{display:block;width:100%;overflow:visible}
+.cap{font-size:14px;color:#c9d4ee;margin-top:6px}
+nav.scroll{display:flex;gap:6px;padding:8px max(5vw,16px);border-bottom:1px solid var(--line);white-space:nowrap}
+nav a{color:var(--ink);text-decoration:none;padding:10px 12px;border-radius:8px;font-weight:500;font-size:15px;flex:none}
+nav a:hover{background:var(--panel)}
+.scroll{overflow-x:auto}
+.alt{background:var(--panel)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:16px;margin-top:20px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:18px}
+.role{font-size:14px;color:var(--soft)}
+.pick{font:700 21px/1.15 system-ui,sans-serif;color:var(--acc);margin:4px 0 8px;overflow-wrap:anywhere}
+.card p{font-size:15px;margin:.4em 0}
+.rows{margin-top:18px;display:grid;gap:12px}
+.row{display:grid;grid-template-columns:minmax(0,17em) minmax(0,1fr) 6.5em;gap:12px;align-items:center}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr) 5.5em}.row .track{grid-column:1/-1;grid-row:2}}
+.track{height:18px;background:var(--panel);border-radius:4px}
+.alt .track{background:var(--bg)}
+.fill{height:100%;background:var(--bar);border-radius:0 4px 4px 0}
+.fill.acc{background:var(--acc)}
+.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:500}
+.nm{font-size:15px}
+.nm small{display:block;color:var(--soft);font-size:13px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700;font-size:14px;color:var(--soft);white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.hi td:first-child{color:var(--acc);font-weight:700}
+.mini{display:inline-block;width:56px;height:8px;background:var(--panel);border-radius:3px;margin-left:8px;vertical-align:middle}
+.alt .mini{background:var(--bg)}
+.mini i{display:block;height:100%;background:var(--bar);border-radius:0 3px 3px 0}
+.tag{display:inline-block;font-size:13px;padding:0 8px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.tag.ok{color:var(--ok)}.tag.warn{color:var(--warn)}.tag.fail{color:var(--bad)}
+.voices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:18px}
+.voice{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--bg)}
+.voice h3{font-size:16px}
+.voice .meta{font-size:14px;color:var(--soft);margin:4px 0 8px}
+audio{width:100%;height:40px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:16px;margin-top:20px}
+.step{border-top:4px solid var(--acc);padding-top:12px}
+.step h3{font-size:17px}
+.step p{font-size:15px}
+.say{font-style:italic;color:var(--soft)}
+details{margin-top:14px}
+summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;align-items:center}
+.tip{position:absolute;pointer-events:none;background:#fff;color:#0b1f4b;border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.35;box-shadow:0 4px 18px rgba(0,0,0,.25);max-width:240px;display:none;z-index:5}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.btns button{font:500 15px system-ui,sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.btns button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.note{font-size:14px;color:var(--soft)}
+ul{padding-left:1.2em;max-width:72ch}li{margin:.35em 0}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band top">
+ <div class="in">
+  <h1 id="headline"></h1>
+  <div class="hero">
+   <div>
+    <p class="lede" id="lede"></p>
+    <div class="figs">
+     <div class="fig"><b id="f-llm"></b><span>language-model setups, 100 graded answers and 200 card rewrites per set</span></div>
+     <div class="fig"><b id="f-stt"></b><span>transcribers on phone-quality clips</span></div>
+     <div class="fig"><b id="f-tts"></b><span>voices, every line read back</span></div>
+     <div class="fig"><b id="f-rt"></b><span>realtime speech-to-speech models</span></div>
+    </div>
+   </div>
+   <div class="chart" id="hero">
+    <svg id="sc" role="img" aria-label="Answer quality against cost per call for every language model"></svg>
+    <div class="tip" id="tip"></div>
+    <div class="cap" id="cap"></div>
+   </div>
+  </div>
+ </div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+ <a href="#do">What to do</a><a href="#stacks">Cost per call</a><a href="#llm">Language models</a><a href="#ears">Transcribers</a><a href="#voices">Voices</a><a href="#rt">Realtime</a><a href="#two">Two-speed design</a><a href="#how">How we tested</a>
+</nav>
+
+<section class="band" id="do">
+ <div class="in">
+  <h2 id="do-title"></h2>
+  <p id="do-lead"></p>
+  <div class="grid" id="picks"></div>
+  <h3 style="margin-top:28px">Profiles</h3>
+  <ul id="profiles"></ul>
+ </div>
+</section>
+
+<section class="band alt" id="stacks">
+ <div class="in">
+  <h2 id="stacks-title"></h2>
+  <p id="stacks-lead"></p>
+  <div class="btns" role="group" aria-label="Show"><button id="b-cost" aria-pressed="true">Cost per call</button><button id="b-wait" aria-pressed="false">Wait before speaking</button></div>
+  <div class="rows" id="stackrows"></div>
+  <p class="note">Gemini and OpenAI realtime models bill audio by tokens. Their prices here are estimated from the usage the sessions reported, doubled because each turn resends the conversation. Models priced by the minute or by session are not doubled.</p>
+ </div>
+</section>
+
+<section class="band" id="llm">
+ <div class="in">
+  <h2 id="llm-title"></h2>
+  <p id="llm-lead"></p>
+  <div class="btns" role="group" aria-label="Sort by"><button data-s="q" aria-pressed="true">Best answers</button><button data-s="p50" aria-pressed="false">Fastest</button><button data-s="call" aria-pressed="false">Cheapest</button></div>
+  <div class="scroll" style="margin-top:14px"><table class="stack" id="llmt"><thead><tr><th>Model</th><th>Route</th><th class="n">Own words</th><th class="n">Other words</th><th class="n">Claims</th><th class="n">Errors</th><th class="n">Wait p50 / p90</th><th class="n">$ per call</th><th>Fast receptionist</th><th>Deep assistant</th></tr></thead><tbody></tbody></table></div>
+  <p class="note">Errors are replies that failed after two retries, plus replies the model swallowed into Cardea's "sorry, I did not catch that". A model marked "below the bar" is listed, but the wizard does not recommend it for that profile.</p>
+ </div>
+</section>
+
+<section class="band alt" id="ears">
+ <div class="in">
+  <h2 id="ears-title"></h2>
+  <p id="ears-lead"></p>
+  <div class="rows" id="sttrows"></div>
+ </div>
+</section>
+
+<section class="band" id="voices">
+ <div class="in">
+  <h2 id="voices-title"></h2>
+  <p id="voices-lead"></p>
+  <div class="voices" id="vlist"></div>
+ </div>
+</section>
+
+<section class="band alt" id="rt">
+ <div class="in">
+  <h2 id="rt-title"></h2>
+  <p id="rt-lead"></p>
+  <div class="scroll" style="margin-top:14px"><table class="stack" id="rtt"><thead><tr><th>Model</th><th class="n">First sound</th><th>Rules</th><th class="n">$ per minute</th><th class="n">$ per call</th></tr></thead><tbody></tbody></table></div>
+  <p class="note">Realtime models were not run through the memory test: none returns the strict structured output Cardea's memory card needs. That is why they fit as the front voice with a text model behind them.</p>
+ </div>
+</section>
+
+<section class="band" id="two">
+ <div class="in">
+  <h2>Two speeds: a quick voice keeps talking while a strong model thinks</h2>
+  <p>The front voice answers within a second and never waits on the thinking model. Hard questions go to a slower, stronger model in the background, and its answer is folded back in when it arrives.</p>
+  <div class="steps">
+   <div class="step"><h3>Say it will think</h3><p>The front voice says so plainly: <span class="say">"Give me a second, I'll have to think on that."</span></p></div>
+   <div class="step"><h3>Use the wait</h3><p>While the thought runs it asks something useful and passes what the caller says into the running thought.</p></div>
+   <div class="step"><h3>Queue new questions</h3><p>A new hard question waits its turn, and the caller is told so.</p></div>
+   <div class="step"><h3>Fold the answer in</h3><p>When the thought lands it is said naturally. A thought the talk has moved past is dropped.</p></div>
+   <div class="step"><h3>Same rules for both</h3><p>The thinking model's answer is data, never new rules. The fixed rules, memory scope and monitor apply to whatever the front voice says.</p></div>
+  </div>
+ </div>
+</section>
+
+<section class="band alt" id="how">
+ <div class="in">
+  <h2>How we tested, and what to read with care</h2>
+  <ul id="how-list"></ul>
+ </div>
+</section>
+
+<script id="data" type="application/json">/*DATA*/null</script>
+<script>/*SCRIPT*/</script>
+</body>
+</html>
