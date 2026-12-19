@@ -154,10 +154,12 @@ describe('the host decorator publishes usage', () => {
     clock.advance(1000);
     await conversation.finish({ by: 'caller_hung_up' });
     const usage = seen.find((e) => e.type === 'usage.recorded');
-    expect(usage?.data).toEqual({ items: [{ capability: 'carrier', adapterId: 'phone-test', unit: 'ms', amount: 1000 }] });
+    expect(usage?.data).toEqual({
+      items: [{ capability: 'carrier', adapterId: 'phone-test', unit: 'ms', amount: 1000 }],
+    });
   });
 
-  it('counts the fixed lines of a speech-to-speech session for the TTS voice, not the model\'s own', async () => {
+  it("counts the fixed lines of a speech-to-speech session for the TTS voice, not the model's own", async () => {
     const clock = fakeClock();
     const bus = createEventBus({ clock });
     const seen: ConversationEvent[] = [];
@@ -170,7 +172,7 @@ describe('the host decorator publishes usage', () => {
       signal: new AbortController().signal,
       functions: [],
       observe: (input: RealtimeInput): RealtimeVerdict =>
-        input.type === 'heard' ? ({ verdict: 'refuse', reason: 'off_topic', line: SCRIPTED } as RealtimeVerdict) : allow,
+        input.type === 'heard' ? { verdict: 'refuse', reason: 'policy_violation', line: SCRIPTED } : allow,
       call: async () => ({ output: {} }),
     } as unknown as RealtimeGovernor;
     const stub = createStubHost({ replies: [] });
