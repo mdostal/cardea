@@ -27,6 +27,7 @@ export {
   scriptedSpeaker,
 } from './scripted-speaker.js';
 export { createInMemoryStorage, type InMemoryStorage } from './storage.js';
+export { sttConformance } from './stt-conformance.js';
 export {
   type DrainingInstance,
   type DrainingSession,
@@ -40,5 +41,4 @@ export {
   testScope,
   toyAdapter,
 } from './test-adapters.js';
-export { sttConformance } from './stt-conformance.js';
 export { ttsConformance } from './tts-conformance.js';

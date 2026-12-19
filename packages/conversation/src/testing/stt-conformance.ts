@@ -53,8 +53,7 @@ function hearing(encoding: SttEncoding, signal: AbortSignal = new AbortControlle
     phrases,
     errors,
     request,
-    settled: () =>
-      Promise.race([done, new Promise<void>((resolve) => setTimeout(resolve, WAIT_MS).unref?.())]),
+    settled: () => Promise.race([done, new Promise<void>((resolve) => setTimeout(resolve, WAIT_MS).unref?.())]),
   };
 }
 

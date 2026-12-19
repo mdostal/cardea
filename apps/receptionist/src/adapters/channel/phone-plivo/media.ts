@@ -2,8 +2,8 @@
 // and translate only at this edge. No caller audio or provider errors go to logs.
 import { Secret } from '@cardea/conversation';
 import type { PublicSocket } from '../../../contracts/public-routes.js';
-import type { RelaySocket } from '../../voice-runtime/carrier-speech/session.js';
 import { createDeepgramListener } from '../../stt/deepgram-listener.js';
+import type { RelaySocket } from '../../voice-runtime/carrier-speech/session.js';
 import { adapterListening } from './listening.js';
 
 export interface Speech {

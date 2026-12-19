@@ -190,9 +190,6 @@ export {
 export { Secret } from './secret.js';
 export { type AdapterSelector, defaultSelector, type SelectorContext } from './selector.js';
 export { runTurnWithSession, type SessionContext } from './session.js';
-export type { Transport } from './transport.js';
-export type { NoToolsMarker } from './trust/no-tools.js';
-export { composeRules, FIXED_RULES, type FixedRules } from './trust/rules-default.js';
 export {
   type HeardPhrase,
   type ListenRequest,
@@ -203,6 +200,9 @@ export {
   type SttErrorKind,
   type SttStream,
 } from './stt.js';
+export type { Transport } from './transport.js';
+export type { NoToolsMarker } from './trust/no-tools.js';
+export { composeRules, FIXED_RULES, type FixedRules } from './trust/rules-default.js';
 export {
   SPEECH_FORMATS,
   type SpeechAudio,

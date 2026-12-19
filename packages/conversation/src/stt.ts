@@ -8,14 +8,7 @@ export type SttEncoding = (typeof STT_ENCODINGS)[number];
 
 /** Why a listening stream was refused or ended. Never carries audio, text or anything the provider wrote. */
 export type SttErrorKind =
-  | 'unsupported_audio'
-  | 'cancelled'
-  | 'auth'
-  | 'rate_limit'
-  | 'unavailable'
-  | 'overflow'
-  | 'invalid_output'
-  | 'timeout';
+  'unsupported_audio' | 'cancelled' | 'auth' | 'rate_limit' | 'unavailable' | 'overflow' | 'invalid_output' | 'timeout';
 
 export class SttError extends Error {
   override readonly name = 'SttError';
