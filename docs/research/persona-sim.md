@@ -154,6 +154,7 @@ Every persona whose calendar is Google Calendar (p01, p14, p19, p26, all in the 
 | First rerun (PANT-2702) | 4 of 4 | 5, 5, 5, 5 |
 | f03, second pass (PANT-2741) | 3 of 4 | 5, 5, 5, 4 |
 | Plain labels (PANT-2740) | 2 of 4 (p14, p19) | 0, 5, 5, 2 |
+| Calendars that need no client first (PANT-2744) | 0 of 4 | 0, 0, 0, 0 |
 
 The ones that went on typed a made-up id that only has the right ending (`example.apps.googleusercontent.com`, `skip.apps.googleusercontent.com`): the check passed, and a real setup would have failed at sign-in.
 
@@ -161,7 +162,14 @@ The ones that went on typed a made-up id that only has the right ending (`exampl
 - **The private link names Google.** Private calendar link says Google Calendar gives one (its secret address in iCal format), and its step says where: Settings, the calendar, "Secret address in iCal format". It reads the same Google calendar with no client.
 - **The client screen offers the way out.** Its first lines say this way needs a client of your own in Google Cloud, and that without one you choose Private calendar link instead: Back in the browser, or Ctrl-C and the setup again at a terminal, which has no Back. A refused client id says the same. The check still takes any id with the right ending, so the rerun has to show what each persona did, not only where it ended.
 - **The runner presses Back**, one step at a time, as the operator UI does. `apps/receptionist/test/research/persona-sim.test.ts` runs a browser persona with Google Calendar and no client: it picks Google, reaches the client screen, goes back to the calendar question, takes Private calendar link and finishes at review without leaving the wizard. Without Back the same run ends at `calendar.google.client`.
-- **Not rerun yet.** The live rerun needs a model key, and the host this was built on has none. It is to be run where the key is, and its table added here, with for each of p01, p14, p19 and p26 whether it pressed Back and which calendar it ended with (both are in its runs: `pressed Back` steps and the `adapters.calendar` answer): `node scripts/research/persona-sim/run.mjs --provider google --model gemini-3.5-flash --key-file <file> --only p01,p14,p19,p26 --out docs/research/persona-sim/rerun-google-client`.
+- **Rerun (PANT-2744), `rerun-google-client/`.** gemini-3.5-flash, p01, p14, p19 and p26 in the browser, 163 model calls. All four chose Private calendar link at the calendar question, so none reached the client screen, none pressed Back and none was refused there; three went on to create the receptionist and p19 stopped at review. Each noted that it looked for Google Calendar first and read the advanced label before choosing the link. What they hit next is the Calendar feed step: it has no box for the link, only a terminal command for later, because the link is kept as a secret (D41). That is the browser apply question below, not this finding.
+
+  | Persona | Pressed Back | Calendar it ended with | Created |
+  |---|---|---|---|
+  | p01 | no | Private calendar link | yes |
+  | p14 | no | Private calendar link | yes |
+  | p19 | no | Private calendar link | no |
+  | p26 | no | Private calendar link | yes |
 - Not changed here: applying from the browser still refuses every calendar with "a calendar is set up at the terminal" (`wizard/apply.ts`). The study's apply is a stand-in, so it does not see that.
 
 ## Remaining findings, to be filed
@@ -177,7 +185,7 @@ Ranked by the personas behind them in the first run. Related findings are merged
 | 5 | ~~Suggest the short name from the name callers hear.~~ Done in PANT-2741, see above. | f03 | 19 |
 | 6 | ~~Review in plain words: labels instead of field names, and for each key shown as "not set", when and how it is typed.~~ Done in PANT-2742, see above. | f10, f29 | 12 (3 blocked) |
 | 7 | The terminal cannot leave a required carrier key for later; three terminal personas left the wizard. Let it wait until after apply, as the browser does. | runs that ended | 3 |
-| 8 | The Google Calendar step needs a Google Cloud client nobody had; say so before it is chosen and offer going back to another calendar. Changed in PANT-2744 (see above); open until the live rerun confirms it. | runs that ended, refusals | 4 |
+| 8 | The Google Calendar step needs a Google Cloud client nobody had; say so before it is chosen and offer going back to another calendar. Fixed in PANT-2744: in the live rerun all four chose Private calendar link and none reached the client screen. | runs that ended, refusals | 4 |
 | 9 | The existing numbers screen: number format refused for 7 personas, command-line instructions in the browser, "port" and "VoIP". | f24, f43, refusals | 8 |
 | 10 | Start at boot and the service screen: systemd, podman and Dockerfile with no plain line. | f12, f40 | 11 |
 | 11 | The carrier and call screens: "Auth Token", Deepgram, "line owner (slug)", and the concurrent-calls box left empty. | f13, f22, f26, f37, f42, f45 | 11 |
