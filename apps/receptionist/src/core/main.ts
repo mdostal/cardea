@@ -17,7 +17,7 @@ import { phoneTwilioDescriptor } from '../adapters/channel/phone-twilio/descript
 import { type CallOwners, createCallOwners } from '../adapters/channel/phone-twilio/owners.js';
 import {
   ADAPTERS,
-  loadMeetCameraConfig,
+  loadMeetCamera,
   meetBrowserDescriptor,
   meetBrowserUnwired,
   meetHostedUnwired,
@@ -32,7 +32,7 @@ import { takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { respondingOf } from '../channels/autonomy.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
-import { LIVE_FACE_ID, loadLiveFace } from '../character/live-face/index.js';
+import { LIVE_FACE_ID } from '../character/live-face/index.js';
 import { followCharacterState } from '../character/states.js';
 import { readInstalledCharacter } from '../character/store.js';
 import { meetingBotVoiceOf, withCharacterVoice, writeMeetingBotEnvFile } from '../character/voice.js';
@@ -1126,18 +1126,9 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     camera(scope, mode) {
       const origin = made.get(scope);
       if (origin === undefined) return undefined;
-      const stills = loadMeetCameraConfig(origin.home, scope.id);
-      if (stills === undefined || mode !== 'character.live-face') return stills;
-      // The live face needs the stills to fall back on; without a model it stays on them.
-      const face = loadLiveFace(origin.home, scope.id);
-      if (!face.ok) {
-        opts.logger?.warn(
-          { receptionist: scope.id, reason: face.reason },
-          `${LIVE_FACE_ID}: the camera stays on stills`,
-        );
-        return stills;
-      }
-      return { ...stills, liveFace: face.payload };
+      return loadMeetCamera(origin.home, scope.id, mode, (reason) =>
+        opts.logger?.warn({ receptionist: scope.id, reason }, `${LIVE_FACE_ID}: the camera stays on stills`),
+      );
     },
     async onChat(scope, id, lines) {
       const origin = made.get(scope);

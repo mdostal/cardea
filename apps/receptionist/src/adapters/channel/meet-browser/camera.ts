@@ -12,8 +12,9 @@ import {
   MOUTH_SHAPES,
   type MouthShape,
 } from '../../../character/format.js';
-import type { LiveFacePayload } from '../../../character/live-face/index.js';
+import { type LiveFacePayload, loadLiveFace } from '../../../character/live-face/index.js';
 import { type InstalledCharacter, readInstalledCharacter } from '../../../character/store.js';
+import type { MeetCameraMode } from './settings.js';
 
 export const MEET_CAMERA_WIDTH = 1280;
 export const MEET_CAMERA_HEIGHT = 720;
@@ -134,4 +135,26 @@ export function loadMeetCameraConfig(
   });
   if (!character) return undefined;
   return cameraConfigFromCharacter(character, imageBytes);
+}
+
+/**
+ * The Meet camera for the joiner's `meet_camera` setting: the stills, plus the character's live face for
+ * `character.live-face`. The live face needs the stills to fall back on; a model that cannot be drawn
+ * leaves the camera on the stills, and `onStills` hears why.
+ */
+export function loadMeetCamera(
+  home: Parameters<typeof readInstalledCharacter>[0],
+  slug: string,
+  mode: MeetCameraMode,
+  onStills: (reason: string) => void = () => {},
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): MeetCameraConfig | undefined {
+  const stills = loadMeetCameraConfig(home, slug);
+  if (stills === undefined || mode !== 'character.live-face') return stills;
+  const face = loadLiveFace(home, slug, env);
+  if (!face.ok) {
+    onStills(face.reason);
+    return stills;
+  }
+  return { ...stills, liveFace: face.payload };
 }
