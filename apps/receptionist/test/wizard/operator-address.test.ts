@@ -14,6 +14,9 @@ it('S12.08 signs in, serves only the operator port and accepts the verified host
   expect(h.stored).toMatchObject({ provider: 'tailscale', url: 'https://desk.example.ts.net', overrideHosts: [] });
   expect(await h.hostStatus('desk.example.ts.net')).toBe(200);
   expect(await h.hostStatus('other.example')).toBe(403);
+  await h.operatorAddress.set(h.home, { provider: 'none' }, { via: 'cli' });
+  expect(h.calls()).toContain('serve --https=443 off');
+  expect((await h.operatorAddress.get(h.home)).provider).toBe('none');
 });
 it('accepts an own address after a one-time check', async () => {
   const h = await wizard('ok', 'own_url');

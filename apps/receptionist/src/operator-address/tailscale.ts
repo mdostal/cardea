@@ -196,6 +196,8 @@ export function createTailscaleClient(command: TailscaleCommand) {
     async status(): Promise<TailnetStatus> {
       const result = await run(['status', '--json']);
       // A signed-out client still answers JSON, with a non-zero exit on some versions.
+      if (!result.stdout.trim())
+        throw new OperatorAddressError('not_signed_in', 'Start the Tailscale daemon on this machine and try again.');
       return parseStatus(result.stdout);
     },
     async serveConfig(): Promise<ServeConfig> {
@@ -245,6 +247,8 @@ export function tailscaleProvider(deps: TailscaleDeps): OperatorAddressProvider 
         );
       }
       const name = status.dnsName;
+      if (!/^[a-z0-9.-]+\.ts\.net$/.test(name))
+        throw new OperatorAddressError('invalid_url', 'Tailscale did not return a ts.net name.');
       if (!status.certDomains.includes(name)) {
         throw new OperatorAddressError(
           'https_off',
@@ -285,7 +289,7 @@ export function tailscaleProvider(deps: TailscaleDeps): OperatorAddressProvider 
         await undo();
         throw error;
       }
-      return { url: `https://${name}`, undo };
+      return { url: `https://${name}`, undo, ...(added ? { addedTarget: target } : {}) };
     },
   };
 }

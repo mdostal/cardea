@@ -67,6 +67,7 @@ export interface OperatorListener {
 export interface PreparedAddress {
   url: string;
   /** Undoes what `prepare` changed (a serve it added); nothing when it changed nothing. */
+  addedTarget?: string;
   undo?(): Promise<void>;
 }
 

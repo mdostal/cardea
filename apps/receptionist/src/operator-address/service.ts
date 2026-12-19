@@ -28,6 +28,8 @@ import {
 import { privateProbe, withCheckListener } from './probe.js';
 import { createTailscaleClient, findTailscale, type TailscaleCommand, tailscaleProvider } from './tailscale.js';
 
+const SERVE_TARGET_KEY = 'operator_address.serve_target';
+
 export interface StoredOperatorAddress {
   provider: OperatorAddressProviderId;
   /** The https origin; absent with `none`. */
@@ -172,7 +174,23 @@ export function createOperatorAddressService(deps: OperatorAddressDeps) {
      * stored then.
      */
     async set(home: HomePath, input: SetOperatorAddress, by: { via: AuditSurface }): Promise<SetOutcome> {
-      const before = storedFrom(await store.read(home));
+      const settings = await store.read(home);
+      const before = storedFrom(settings);
+      const oldTarget = settings[SERVE_TARGET_KEY];
+      const removeOldServe = async (): Promise<string[]> => {
+        if (before.provider !== 'tailscale' || !oldTarget || !before.url) return [];
+        try {
+          const client = createTailscaleClient(await tailscaleCommand(home));
+          const config = await client.serveConfig();
+          const current = config.web[`${hostOf(before.url)}:443`];
+          if (current?.replace(/\/+$/, '') !== oldTarget)
+            return ['Tailscale Serve changed outside Cardea. Check tailscale serve status.'];
+          await client.unserve();
+          return ['Tailscale Serve for Cardea was removed.'];
+        } catch {
+          return ['Cardea could not remove its Tailscale Serve rule. Check tailscale serve status.'];
+        }
+      };
       const provider = await providerFor(home, input);
       if (provider === undefined) {
         await store.write(
@@ -180,11 +198,12 @@ export function createOperatorAddressService(deps: OperatorAddressDeps) {
           [
             [OPERATOR_PROVIDER_KEY, 'none'],
             [OPERATOR_URL_KEY, ''],
+            [SERVE_TARGET_KEY, ''],
           ],
           by,
         );
         const lines = ['operator address: none; the operator listener answers on this machine only.'];
-        if (before.provider === 'tailscale') lines.push(...(await this.unserveTailscale(home)));
+        lines.push(...(await removeOldServe()));
         return { provider: 'none', lines };
       }
       const prepared = await provider.prepare(listenerOf(home));
@@ -203,6 +222,11 @@ export function createOperatorAddressService(deps: OperatorAddressDeps) {
           [
             [OPERATOR_PROVIDER_KEY, provider.id],
             [OPERATOR_URL_KEY, prepared.url],
+            [
+              SERVE_TARGET_KEY,
+              prepared.addedTarget ??
+                (provider.id === 'tailscale' && before.url === prepared.url ? (oldTarget ?? '') : ''),
+            ],
           ],
           by,
         );
@@ -214,19 +238,8 @@ export function createOperatorAddressService(deps: OperatorAddressDeps) {
         `operator address: ${prepared.url} (${provider.id}); the check passed through it and it is stored.`,
         'The operator listener now accepts that name; the running service picks it up within seconds.',
       ];
-      if (before.provider === 'tailscale' && provider.id !== 'tailscale')
-        lines.push(...(await this.unserveTailscale(home)));
+      if (provider.id !== 'tailscale') lines.push(...(await removeOldServe()));
       return { provider: provider.id, url: prepared.url, lines };
-    },
-
-    /** Takes down the tailscale serve Cardea added, when the client is here; best effort. */
-    async unserveTailscale(home: HomePath): Promise<string[]> {
-      try {
-        await createTailscaleClient(await tailscaleCommand(home)).unserve();
-        return ['tailscale serve: the operator listener is no longer published to your tailnet.'];
-      } catch {
-        return ['tailscale serve: could not be turned off here; run tailscale serve --https=443 off.'];
-      }
     },
 
     /** `cardea doctor`: the stored address, and whether the nonce check still passes through it. */

@@ -61,6 +61,7 @@ export async function wizard(mode: string, provider = 'tailscale', confirmed = t
   await hosts.refresh();
   return {
     home,
+    operatorAddress,
     statuses,
     links,
     notes: result.where?.join(' '),

@@ -31,7 +31,7 @@ export function createOperatorHosts(home: HomePath, deps: OperatorHostsDeps = {}
         stored = url === undefined ? undefined : hostOf(url);
       })
       .catch(() => {
-        // The last known host stays; the next request tries again.
+        stored = undefined;
       })
       .finally(() => {
         readAt = now();
