@@ -289,7 +289,7 @@ A message routed to `request_context_first` (promising, but it leaves out what i
 | `context_asks.async_video` | Offers a short recorded video, when the calendar policy has it on. |
 | `context_asks.screener_call` | Offers a short screener call, when the calendar policy has it on; its earliest date follows. |
 
-Each line is one line of at most 400 characters. No model writes the ask, and the code refuses any figure the operator did not write: the only numbers that may appear beyond the lines are the screener call's date. Red flags and signal notes never reach the ask. With no line written, no ask is drafted and the thread waits for the operator. On Gmail the ask is held as the thread's draft like any other reply ([channels.md](channels.md#inbound-triage-on-gmail)).
+Each line is one line of at most 400 characters. No model writes the ask, and the code refuses any figure the operator did not write: the only numbers that may appear beyond the lines are the screener call's date. Red flags and signal notes never reach the ask. With no line written, Cardea drafts no ask of its own: the receptionist writes the context-first reply as it did before, and on Gmail it is held for the operator like any other draft. On Gmail the ask is held as the thread's draft like any other reply ([channels.md](channels.md#inbound-triage-on-gmail)).
 
 Setup asks "Write the lines of a context-first ask now?" (Enter: later). On yes it asks each line, all optional. Afterwards:
 

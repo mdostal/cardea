@@ -69,7 +69,7 @@ export const CONTEXT_ASKS_NOW_STEP: CoreWizardStep = {
   help: [
     'When a message is promising but leaves out what it pays, what the work is, or who is asking,',
     'the receptionist can draft a reply that asks first, made only of lines you write. Press Enter to',
-    'write them later with cardea settings set <slug> context_asks.<line> "...". Until then no such reply is drafted.',
+    'write them later with cardea settings set <slug> context_asks.<line> "...". Until then the receptionist drafts that reply itself.',
   ].join('\n'),
   fields: [
     {
@@ -89,7 +89,7 @@ export const CONTEXT_ASKS_STEP: CoreWizardStep = {
   help: [
     'The reply that asks first is made only of the lines you write',
     `here (each one line, at most ${CONTEXT_ASK_LINE_MAX} characters); it never adds a figure you did not write.`,
-    'Press Enter to leave a line out. With none written, no such reply is drafted. You can change',
+    'Press Enter to leave a line out. With none written, the receptionist drafts that reply itself. You can change',
     'them later in settings.',
   ].join('\n'),
   fields: CONTEXT_ASK_KEYS.map((key) => ({
