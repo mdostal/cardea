@@ -1,0 +1,18 @@
+# The operator's own server for scripts/own-server-check (PANT-2788): a Debian host with Node 24, npm,
+# an SSH server and systemd, whose user `cardea` has a lingering user manager. `cardea where move`
+# reaches it over SSH with a key made for the run; nothing in this image holds a key or a password.
+FROM node:24-bookworm
+RUN apt-get update \
+  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    systemd systemd-sysv dbus dbus-user-session libpam-systemd openssh-server \
+  && rm -rf /var/lib/apt/lists/* \
+  && useradd --create-home --shell /bin/bash cardea \
+  && mkdir -p /var/lib/systemd/linger /home/cardea/.ssh \
+  && touch /var/lib/systemd/linger/cardea \
+  && chmod 700 /home/cardea/.ssh \
+  && chown cardea:cardea /home/cardea/.ssh \
+  && printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin no\n' \
+    > /etc/ssh/sshd_config.d/cardea.conf \
+  && systemctl enable ssh
+STOPSIGNAL SIGRTMIN+3
+CMD ["/sbin/init"]

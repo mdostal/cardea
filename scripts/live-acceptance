@@ -54,4 +54,4 @@ else
   unset CARDEA_LIVE_SPEND
 fi
 
-npx vitest run --config scripts/live-acceptance.config.mjs --disableConsoleIntercept
+CARDEA_LIVE_ACCEPTANCE_PART=run npx vitest run --config scripts/live-acceptance.config.mjs --disableConsoleIntercept

@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Scripted check of "your own server" (PANT-2788, S11.09): `cardea where move` installs a receptionist on
+# a real SSH host, here a container started for the run (see docs/testing/live-acceptance.md). Spends
+# nothing and never reads or changes your own SSH set-up.
+#
+#   scripts/own-server-check            run the move; exits 0 when it passes
+#   scripts/own-server-check --record   also write the result to docs/live-checks.yaml (s11-09-own-server)
+#
+# Needs a container engine that can run systemd: docker (privileged) or podman. CARDEA_CONTAINER_ENGINE
+# picks one. Without a working engine the check is skipped: exit 77 under scripts/verify, 0 otherwise.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+record=0
+for arg in "$@"; do
+  case $arg in
+    --record) record=1 ;;
+    -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "own-server-check: unknown argument $arg (use --record or --help)" >&2; exit 2 ;;
+  esac
+done
+
+skip() {
+  echo "own-server-check: skipped: $1" >&2
+  if [[ -n "${CARDEA_VERIFY_STEP:-}" ]]; then exit 77; fi
+  exit 0
+}
+
+engine=''
+for candidate in ${CARDEA_CONTAINER_ENGINE:-docker podman}; do
+  if command -v "$candidate" >/dev/null && "$candidate" info >/dev/null 2>&1; then
+    engine=$candidate
+    break
+  fi
+done
+[[ -n $engine ]] || skip 'no container engine answers (docker or podman, or set CARDEA_CONTAINER_ENGINE)'
+for tool in ssh ssh-keygen ssh-keyscan git; do
+  command -v "$tool" >/dev/null || skip "$tool is not on PATH"
+done
+
+if [[ ! -f apps/receptionist/dist/cli/main.js ]]; then
+  echo 'own-server-check: build first (npm run build)' >&2
+  exit 1
+fi
+
+export CARDEA_OWN_SERVER_ENGINE=$engine CARDEA_LIVE_ACCEPTANCE_PART=own-server
+if (( record )); then export CARDEA_OWN_SERVER_RECORD=1; else unset CARDEA_OWN_SERVER_RECORD; fi
+echo "own-server-check: the move to a $engine container as the SSH host"
+npx vitest run --config scripts/live-acceptance.config.mjs --disableConsoleIntercept
