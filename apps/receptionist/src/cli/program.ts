@@ -29,6 +29,7 @@ import { registerCommands as registerReplies } from './commands/replies.js';
 import { registerCommands as registerSettings } from './commands/settings.js';
 import { registerCommands as registerStart } from './commands/start.js';
 import { registerCommands as registerStatus } from './commands/status.js';
+import { registerCommands as registerStorage } from './commands/storage.js';
 import { registerCommands as registerTalk } from './commands/talk.js';
 import { registerCommands as registerToken } from './commands/token.js';
 import { registerCommands as registerTry } from './commands/try.js';
@@ -66,6 +67,7 @@ export function createProgram(runtime: CliRuntime): Command {
   registerMcp(program);
   registerMemoryServer(program);
   registerStatus(program);
+  registerStorage(program);
   registerDoctor(program);
   registerToken(program);
   registerMessages(program);

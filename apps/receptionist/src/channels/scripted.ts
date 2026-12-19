@@ -12,6 +12,8 @@
 //   expect:  { outcome, why?, replyContains?, replyExcludes? }
 //   mode:    optional, `screen` (default) or `message_only`
 //   chattiness: optional, `brief`, `normal` or `chatty`: the receptionist's setting for the run (PANT-2720)
+//   review:  optional, on a fixture exported from a reviewed call (PANT-2790): `{ rating, state? }`.
+//            A `needs_work` fixture is `open` until the behaviour it reviews is fixed, then `fixed`.
 import { readFile } from 'node:fs/promises';
 import {
   type Clock,
@@ -40,7 +42,7 @@ import { type ConversationEventBus, composeEvents, type SessionRef } from '../ev
 import type { HostRecording } from '../recording/host.js';
 import { createSafetyFactories } from '../safety/factories.js';
 import { createConsoleChannel } from './console/adapter.js';
-import { printingOutcomeSink } from './console/render.js';
+import { callerLine, printingOutcomeSink } from './console/render.js';
 import type { ConsoleTimers } from './console/session.js';
 import { createConversationHost, type HostMode } from './host.js';
 
@@ -56,6 +58,12 @@ const ConvoScriptSchema = z.strictObject({
     replyContains: z.array(z.string()).optional(),
     replyExcludes: z.array(z.string()).optional(),
   }),
+  review: z
+    .strictObject({
+      rating: z.enum(['good', 'needs_work']),
+      state: z.enum(['open', 'fixed']).optional(),
+    })
+    .optional(),
 });
 
 export type ConvoScript = z.infer<typeof ConvoScriptSchema>;
@@ -268,6 +276,28 @@ export function createScriptedHost(script: ConvoScript, opts: ScriptedHostOption
       }).host
     : build(sink);
   return { host, message: () => message };
+}
+
+/**
+ * What a replay got wrong against its fixture's `expect`: the outcome kind, a required text missing
+ * from the transcript, or a forbidden text in a line the caller did not type. Empty when it held.
+ * Texts are named by position, so a failure line carries nothing the caller said.
+ */
+export function checkConvoExpectations(run: Pick<ScriptedRunResult, 'script' | 'outcome' | 'lines'>): string[] {
+  const { expect } = run.script;
+  const failures: string[] = [];
+  if (run.outcome.kind !== expect.outcome) {
+    failures.push(`outcome was ${run.outcome.kind}, expected ${expect.outcome}`);
+  }
+  const transcript = run.lines.join('\n');
+  const notCaller = run.lines.filter((line) => !line.startsWith(callerLine(''))).join('\n');
+  (expect.replyContains ?? []).forEach((text, i) => {
+    if (!transcript.includes(text)) failures.push(`required text ${i + 1} is missing`);
+  });
+  (expect.replyExcludes ?? []).forEach((text, i) => {
+    if (notCaller.includes(text)) failures.push(`forbidden text ${i + 1} was said`);
+  });
+  return failures;
 }
 
 /** Replays a fixture through the host and the console channel. */

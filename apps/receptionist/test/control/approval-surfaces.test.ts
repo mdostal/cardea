@@ -174,11 +174,23 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "storage.backup",
+          "when": "always",
+        },
+        {
+          "operation": "storage.connect",
+          "when": "always",
+        },
+        {
           "operation": "threads.owner.set",
           "when": "always",
         },
         {
           "operation": "token.rotate",
+          "when": "always",
+        },
+        {
+          "operation": "trust.promote",
           "when": "always",
         },
         {
