@@ -9,9 +9,12 @@
 //
 // Cardea is always a caller, never the host: every write lands in Rolodex's review queue until the
 // operator accepts it there. What the other party said goes in Rolodex's labelled `untrusted` block
-// (name, org, title, summary, where they were met); addresses and handles go as plain identifiers,
-// which is how Rolodex matches a person. An intro is not sent (intros are their own Rolodex record) and
-// `level_reason` never leaves Cardea. Nothing here logs; an error names the failure, never the token,
+// (name, org, title, summary, where they were met). Addresses, phones and handles go as plain
+// identifiers, which is how Rolodex matches a person, so only values shaped like one are sent; anything
+// else is dropped. Rolodex keeps a conversation's summary unlabelled, so a logged conversation carries
+// Cardea's own words only. An intro is not sent (Rolodex intros join contact ids, and Cardea has only
+// the names the other party said), no link is made (the one Cardea could make, `works_at` an org the
+// guest named, would put guest text in an unlabelled field), and `level_reason` never leaves Cardea. Nothing here logs; an error names the failure, never the token,
 // the request or what Rolodex answered. A failure throws, so the outbox marks the row `failed` and the
 // next send tries again.
 //
@@ -178,14 +181,42 @@ function parse<T>(schema: z.ZodType<T>, payload: unknown, op: Op): T {
 
 const email = z.email();
 const linkedin = /^(?:www\.|[a-z]{2}\.)?linkedin\.com$/i;
+const xHost = /^(?:www\.)?(?:x|twitter)\.com$/i;
+const githubHost = /^(?:www\.)?github\.com$/i;
 
-/** A LinkedIn handle Rolodex accepts as one; any other address goes as a plain `other` handle. */
-function handle({ kind, value }: UntrustedContact['handles'][number]) {
-  if (kind !== 'linkedin') return { kind, value };
+/** A phone number: digits with the usual separators and an optional leading +, 5 to 15 digits. */
+function isPhone(value: string) {
+  const digits = value.replace(/\D/g, '').length;
+  return /^\+?[0-9][0-9 ().-]*[0-9]$/.test(value) && digits >= 5 && digits <= 15;
+}
+
+/** An https or http address with a host and no credentials, written without spaces. */
+function webAddress(value: string, host?: RegExp) {
+  if (/\s/.test(value)) return undefined;
   const address = /^https?:\/\//i.test(value) ? value : `https://${value}`;
   const url = URL.canParse(address) ? new URL(address) : undefined;
-  const ok = url && linkedin.test(url.hostname) && !url.username && !url.password && !url.port;
-  return ok && url.pathname.replace(/\/+$/, '') ? { kind, value } : { kind: 'other' as const, value };
+  if (!url || !/^https?:$/.test(url.protocol) || !url.hostname.includes('.') || url.username || url.password)
+    return undefined;
+  return host && !host.test(url.hostname) ? undefined : url;
+}
+
+/**
+ * A handle Rolodex can match a person on, or nothing: a value that is not shaped like its kind is
+ * guest text, and Rolodex keeps handles unlabelled. A LinkedIn value that is a web address but not a
+ * linkedin.com profile goes as `other`.
+ */
+function handle({ kind, value }: UntrustedContact['handles'][number]) {
+  if (kind === 'linkedin') {
+    const url = webAddress(value, linkedin);
+    if (url && !url.port && url.pathname.replace(/\/+$/, '')) return { kind, value };
+    return webAddress(value) ? { kind: 'other' as const, value } : undefined;
+  }
+  if (kind === 'x') return /^@?[A-Za-z0-9_]{1,15}$/.test(value) || webAddress(value, xHost) ? { kind, value } : undefined;
+  if (kind === 'github')
+    return /^@?[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(value) || webAddress(value, githubHost)
+      ? { kind, value }
+      : undefined;
+  return webAddress(value) ? { kind, value } : undefined;
 }
 
 /** What the other party gave, in Rolodex's labelled block; identifiers beside it. */
@@ -204,8 +235,8 @@ function contactOf(proposal: ContactProposal) {
   if (t.outcome) tags.push(`cardea-outcome:${t.outcome}`);
   return {
     emails: u.emails.filter((value) => email.safeParse(value).success),
-    phones: u.phones,
-    handles: u.handles.map(handle),
+    phones: u.phones.filter(isPhone),
+    handles: u.handles.flatMap((h) => handle(h) ?? []),
     tags,
     untrusted: guest,
   };
@@ -275,7 +306,10 @@ export function createRolodexSink(options: RolodexSinkOptions): ContactsSink {
         );
         const contactId = offered.at(-1)?.id;
         if (!contactId) throw new RolodexUnknownContact('contacts_sink.rolodex: this person was not offered yet.');
-        const { source, untrusted, trusted } = interaction;
+        // `interaction.untrusted.summary` stays home: Rolodex 1.3 keeps a conversation's summary as plain
+        // text, and guest-derived words must not reach it unlabelled. The person's own summary goes in the
+        // labelled block with `propose`.
+        const { source, trusted } = interaction;
         parse(
           logged,
           await call('log', {
@@ -284,7 +318,7 @@ export function createRolodexSink(options: RolodexSinkOptions): ContactsSink {
               contactId,
               at: source.at,
               channel: source.kind,
-              summary: untrusted.summary ?? `A ${source.kind} through Cardea.`,
+              summary: `A ${source.kind} through Cardea${trusted.outcome ? `; outcome: ${trusted.outcome}` : ''}.`,
               ...(trusted.followUpAt ? { followUpAt: trusted.followUpAt } : {}),
             },
           }),
