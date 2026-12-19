@@ -304,6 +304,52 @@ const memory = z.strictObject({
   recall_wait_ms: recallNumber('recall_wait_ms'),
 });
 
+/**
+ * The background brain (PANT-2904): a second, slower model on the same llm adapter that thinks while
+ * the conversation goes on. Off until `model` is set; the numbers are the brain's own budget.
+ */
+export const BRAIN_LIMITS = {
+  timeout_ms: { default: 20_000, min: 2_000, max: 60_000 },
+  max_thoughts: { default: 4, min: 1, max: 8 },
+} as const;
+export type BrainKey = keyof typeof BRAIN_LIMITS;
+/** The longest model name `brain.model` takes. */
+export const BRAIN_MODEL_MAX = 100;
+/** What a model name may look like: provider model ids, with no spaces or control characters. */
+export const BRAIN_MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:/@-]*$/;
+
+const brainNumber = (key: BrainKey) => {
+  const { min, max } = BRAIN_LIMITS[key];
+  const error = `brain.${key} must be a whole number from ${min} to ${max}`;
+  return z.number({ error }).int(error).min(min, error).max(max, error).optional();
+};
+
+const brain = z.strictObject({
+  model: z
+    .string()
+    .max(BRAIN_MODEL_MAX, `brain.model must be at most ${BRAIN_MODEL_MAX} characters`)
+    .regex(BRAIN_MODEL_PATTERN, "brain.model must be a model name of the receptionist's llm provider")
+    .optional(),
+  timeout_ms: brainNumber('timeout_ms'),
+  max_thoughts: brainNumber('max_thoughts'),
+});
+
+/** The brain as a document has it: the model, or undefined while it is off, and each number or its default. */
+export interface BrainSettings {
+  model: string | undefined;
+  timeout_ms: number;
+  max_thoughts: number;
+}
+
+export function brainOf(document: object): BrainSettings {
+  const stored = (document as { brain?: Partial<BrainSettings> }).brain;
+  return {
+    model: typeof stored?.model === 'string' && stored.model !== '' ? stored.model : undefined,
+    timeout_ms: stored?.timeout_ms ?? BRAIN_LIMITS.timeout_ms.default,
+    max_thoughts: stored?.max_thoughts ?? BRAIN_LIMITS.max_thoughts.default,
+  };
+}
+
 /** Which invitations the receptionist joins with no person involved (meetings plan 4.6, 4.7). */
 export const AUTO_JOIN = ['trusted_organisers', 'anyone', 'off'] as const;
 /** Which calendar events are invitations: those that list `invite_address`, or every event. */
@@ -595,6 +641,8 @@ export const settingsDocument = z.strictObject({
     })
     .optional(),
   memory: memory.optional(),
+  /** The background brain (PANT-2904). Absent or without a model: off. `brain.model` is a protected key (D41). */
+  brain: brain.optional(),
   meetings: meetings.optional(),
   booking: booking.optional(),
   replies: replies.optional(),

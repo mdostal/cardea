@@ -7,6 +7,8 @@ import type { ContentPart } from './turn.js';
 export type ToolPart = Extract<ContentPart, { type: 'text' }> & { origin: 'tool' };
 /** A text part from a memory value. */
 export type MemoryPart = Extract<ContentPart, { type: 'text' }> & { origin: 'memory' };
+/** A text part from the background brain (PANT-2904): a thought, its question or what it found. */
+export type BrainPart = Extract<ContentPart, { type: 'text' }> & { origin: 'brain' };
 
 function textOf(value: string, what: string): string {
   if (typeof value !== 'string') throw new TypeError(`${what} must be text`);
@@ -21,4 +23,9 @@ export function toolPart(result: string): ToolPart {
 /** Wraps a memory value as an `origin: "memory"` part. */
 export function memoryPart(value: string): MemoryPart {
   return Object.freeze({ type: 'text', text: textOf(value, 'a memory value'), origin: 'memory' });
+}
+
+/** Wraps a thought of the background brain as an `origin: "brain"` part. */
+export function brainPart(value: string): BrainPart {
+  return Object.freeze({ type: 'text', text: textOf(value, 'a thought'), origin: 'brain' });
 }

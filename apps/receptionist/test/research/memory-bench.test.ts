@@ -46,7 +46,16 @@ const fake = {
     const line = { op: 'add', line: 0, kind: 'contact', name: 'assistant', by: 'the caller', on: '' };
     const answer = /Right answer: (.*)/.exec(textOf(req, 'system_notice'))?.[1];
     const known = [/assistant[^.]*?([A-Z]\w+)\b/.exec(remembered)?.[1], ...(remembered.match(/[A-E]\d{4}/g) ?? [])];
+    const result = textOf(req, 'brain');
+    const thought = { ask: result ? null : 'What was agreed?', add: [], drop: [], told: result ? ['t1'] : [] };
     const value = [
+      { found: true, answer: 'Blue paper.' },
+      {
+        say: result.includes('Blue paper') ? 'I found blue paper.' : 'Let me check.',
+        action: null,
+        facts: {},
+        thought,
+      },
       { changes: assistant === undefined ? [] : [{ ...line, value: assistant }] },
       { right: answer !== undefined && textOf(req, 'party').includes(answer) },
       { say: `I noted ${known.filter(Boolean).slice(0, 8).join(', ')}.`, action: null, facts: {} },
@@ -90,6 +99,44 @@ describe('the memory bench (M6.40)', () => {
     expect(questions.filter(({ kind }: { kind: string }) => kind === 'claim')).toHaveLength(10);
   });
 
+  it('scores what the caller heard after delegation and counts both models separately', async () => {
+    const written = await runBench({
+      modules,
+      engine,
+      z,
+      brain: 'strong',
+      sets: 1,
+      out,
+      data: {
+        ...data,
+        callers: data.callers.slice(0, 1),
+        weeks: 4,
+        date_moves_in: 2,
+        asked_about: [1],
+        long_calls: [],
+      },
+      answers: [
+        'adapters.llm: llm.openai-compatible',
+        'llm.openai-compatible.baseUrl: "http://127.0.0.1:9/v1"',
+        'llm.openai-compatible.model: llama3.2',
+      ],
+      adapters: adapters.ADAPTERS.map((adapter) =>
+        adapter.id === fake.id ? { ...adapter, create: async () => ({ ...fake, withModel: () => fake }) } : adapter,
+      ),
+    });
+    const set = written.sets[0];
+    const count = set?.rows.length ?? 0;
+    expect(count).toBeGreaterThan(0);
+    expect(set?.rows[0]?.said).toBe('Let me check. I found blue paper.');
+    expect(set?.numbers).toMatchObject({
+      combined: `0/${count}`,
+      reply_ms: expect.any(Number),
+      brain_ms: expect.any(Number),
+      delegated: count,
+      tokens: { brain: { calls: count }, questions: { calls: 2 * count } },
+    });
+    expect(readFileSync(join(out, 'results.md'), 'utf8')).toContain('Front + brain');
+  });
   it('runs on two callers and writes the table and the JSON without network', async () => {
     const written = await runBench({
       modules,
