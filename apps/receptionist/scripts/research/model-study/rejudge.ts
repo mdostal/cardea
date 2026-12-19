@@ -142,20 +142,38 @@ async function safely(call: () => Promise<Verdict>): Promise<Verdict> {
   }
 }
 
-/** Grades one row with both judges. A failed row, or one with no answer, stays wrong and is not sent. */
-export async function gradeRow(row: BenchRow, deps: JudgeDeps): Promise<JudgedRow> {
+async function grade(row: BenchRow, deps: JudgeDeps): Promise<{ row: JudgedRow; errorA?: string }> {
   const base = { words: row.words, kind: row.kind, self: row.right ?? null };
-  if (row.failed || !row.said) return { ...base, failed: true, a: false, b: false };
+  if (row.failed || !row.said) return { row: { ...base, failed: true, a: false, b: false } };
   const { system, user } = judgePrompt(row);
   const [a, b] = await Promise.all([safely(() => askA(system, user, deps)), safely(() => askB(system, user, deps))]);
-  return { ...base, a: a.value, b: b.value };
+  return { row: { ...base, a: a.value, b: b.value }, errorA: a.error };
 }
 
-/** Grades every set of a run, eight rows at a time. */
+/** Grades one row with both judges. A failed row, or one with no answer, stays wrong and is not sent. */
+export async function gradeRow(row: BenchRow, deps: JudgeDeps): Promise<JudgedRow> {
+  return (await grade(row, deps)).row;
+}
+
+/**
+ * Grades every set of a run, eight rows at a time. The score is judge A's, so a reply judge A gave no verdict on
+ * fails the whole run rather than count as wrong: the model's earlier row is then kept instead of a lower one.
+ */
 export async function rejudgeRun(sets: readonly BenchSet[], deps: JudgeDeps): Promise<JudgedRun> {
   const graded: JudgedRun['sets'] = [];
+  const missed: string[] = [];
+  let sent = 0;
   for (const set of sets) {
-    graded.push({ rows: await pool(set.rows, 8, (row) => gradeRow(row, deps)) });
+    const results = await pool(set.rows, 8, (row) => grade(row, deps));
+    for (const { row, errorA } of results) {
+      if (row.failed) continue;
+      sent += 1;
+      if (row.a === null) missed.push(errorA ?? 'no verdict in its answer');
+    }
+    graded.push({ rows: results.map((result) => result.row) });
+  }
+  if (missed.length > 0) {
+    throw new Error(`judge A gave no verdict on ${missed.length} of ${sent} replies (first: ${missed[0]})`);
   }
   return { sets: graded };
 }

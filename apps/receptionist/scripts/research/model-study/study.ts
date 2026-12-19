@@ -110,23 +110,38 @@ export function entryFromAdd(gatewayId: string): LlmEntry {
   return entryForGatewayId(gatewayId, NATIVE_ROUTE_OF_OWNER);
 }
 
-/** The catalog entries of what the last run measured, so that a dry run can estimate without asking the gateway. */
+/**
+ * The catalog entries of what the last run measured, so that a dry run can estimate without asking the gateway. Each
+ * carries its type, so that discovery never queues a transcriber or a voice as a language model.
+ */
 export function catalogFromRun(run: StudyRun | undefined): CatalogModel[] {
   if (run === undefined) return [];
   const sttEntries = run.speech.stt.flatMap((row) =>
     row.usdPerMin === null
       ? []
-      : [{ id: row.id, pricing: { transcription_duration_cost_per_second: String(row.usdPerMin / 60) } }],
+      : [
+          {
+            id: row.id,
+            type: 'transcription',
+            pricing: { transcription_duration_cost_per_second: String(row.usdPerMin / 60) },
+          },
+        ],
   );
   const ttsEntries = run.speech.tts.flatMap((row) =>
     row.usdPerKchar === null
       ? []
-      : [{ id: row.id, pricing: { speech_input_character_cost: String(row.usdPerKchar / 1000) } }],
+      : [{ id: row.id, type: 'speech', pricing: { speech_input_character_cost: String(row.usdPerKchar / 1000) } }],
   );
   const rtEntries = run.realtime.flatMap((row) =>
     row.perMin === null
       ? []
-      : [{ id: row.id, pricing: { realtime_session_duration_cost_per_second: String(row.perMin / 60) } }],
+      : [
+          {
+            id: row.id,
+            type: 'realtime',
+            pricing: { realtime_session_duration_cost_per_second: String(row.perMin / 60) },
+          },
+        ],
   );
   return [...sttEntries, ...ttsEntries, ...rtEntries];
 }
@@ -248,10 +263,9 @@ export async function runStudy(opts: StudyOptions, deps: StudyDeps): Promise<Stu
   const log = deps.log;
   const latestDir = join(opts.out, 'latest');
   const previous = readRun(latestDir);
-  const base =
-    opts.models.length === 0
-      ? listFor(previous, opts.add)
-      : listFor(previous, opts.add).filter((e) => opts.models.includes(e.id));
+  // The whole list stays the list: `--models` picks what runs now, and every other model keeps its published row.
+  const full = listFor(previous, opts.add);
+  const base = opts.models.length === 0 ? full : full.filter((e) => opts.models.includes(e.id));
   const catalog = opts.dryRun
     ? catalogFromRun(previous)
     : [
@@ -342,10 +356,10 @@ export async function runStudy(opts: StudyOptions, deps: StudyDeps): Promise<Stu
     }
 
     // The gateway's list of models: unseen ones in a known family are queued for the next run.
-    const known = [...base.map((entry) => gatewayIdOf(entry, CATALOG_VENDOR)), ...(previous?.meta.discovered ?? [])];
+    const known = [...full.map((entry) => gatewayIdOf(entry, CATALOG_VENDOR)), ...(previous?.meta.discovered ?? [])];
     const discovered = catalog.length === 0 ? [] : discover(catalog, known, new Date(`${opts.date}T12:00:00Z`)).fresh;
 
-    const listed = new Set(base.map(catalogKey));
+    const listed = new Set(full.map(catalogKey));
     const merged: StudyRun = {
       meta: {
         date: opts.date,

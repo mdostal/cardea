@@ -1,7 +1,12 @@
 // PANT-2911: the fixed judges, the speech scorers, the realtime summary, the spend cap, retries and keys.
 // A fake fetch stands in for every provider: nothing here reaches the network.
+
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { answersFor, setCostUsd } from '../../../scripts/research/model-study/bench.js';
+import { answersFor, runLlm, setCostUsd } from '../../../scripts/research/model-study/bench.js';
+import { ASSUMED_PRICE } from '../../../scripts/research/model-study/config.js';
 import { postJson } from '../../../scripts/research/model-study/http.js';
 import { ENV_NAMES, resolveKey, resolveKeys } from '../../../scripts/research/model-study/keys.js';
 import {
@@ -108,6 +113,24 @@ describe('the two fixed judges', () => {
         : Response.json({ choices: [{ message: { content: '{"right": true}' } }] }),
     ) as unknown as typeof fetch;
     expect(await gradeRow(row(), { keys, fetchImpl, sleep: nowait })).toMatchObject({ a: null, b: true });
+  });
+
+  it('fails the run when judge A gives no verdict, rather than score the reply as wrong', async () => {
+    const fetchImpl = vi.fn(async (url: string | URL | Request) =>
+      String(url).includes('anthropic')
+        ? new Response('bad key', { status: 401 })
+        : Response.json({ choices: [{ message: { content: '{"right": true}' } }] }),
+    ) as unknown as typeof fetch;
+    await expect(
+      rejudgeRun([{ rows: [row(), row({ said: '' })] }], { keys, fetchImpl, sleep: nowait }),
+    ).rejects.toThrow(/judge A gave no verdict on 1 of 1 replies \(first: .*401/);
+    // Judge B alone missing is fine: only judge A scores.
+    const { fetchImpl: onlyA } = fakeJudges(() => true);
+    const aOnly = vi.fn(async (url: string | URL | Request, init?: RequestInit) =>
+      String(url).includes('anthropic') ? onlyA(url, init) : new Response('', { status: 400 }),
+    ) as unknown as typeof fetch;
+    const run = await rejudgeRun([{ rows: [row()] }], { keys, fetchImpl: aOnly, sleep: nowait });
+    expect(run.sets[0]?.rows[0]).toMatchObject({ a: true, b: null });
   });
 
   it('regrades every set of a run', async () => {
@@ -330,6 +353,32 @@ describe('the bench', () => {
     expect(answersFor({ id: 'grok-4.3', route: 'xai' }, '/k/route', '/k/emb')).toContain(
       'llm.openai-compatible.baseUrl: https://api.x.ai/v1',
     );
+  });
+
+  it('charges a model with no known price to the spend meter at the assumed price, and leaves its stated cost unknown', async () => {
+    const work = mkdtempSync(join(tmpdir(), 'cardea-bench-unpriced-'));
+    try {
+      const tokens = { cards: { input: 1_000_000, output: 0 }, questions: { input: 0, output: 1_000_000 } };
+      const runBench = async () => ({ sets: [{ numbers: { tokens }, rows: [] }] });
+      const meter = new SpendMeter(1000);
+      const keys = { route: 'sentinel-r', embeddings: 'sentinel-e' };
+      const built = { modules: {}, engine: {}, z: {} };
+      const entry = { id: 'unlisted-1', route: 'gateway', vendor: 'nobody' } as const;
+      const run = await runLlm(entry, { keys, work: join(work, 'a'), sets: 2, price: null, meter }, built, runBench);
+      expect(run.usd).toBeNull();
+      expect(meter.spentUsd).toBeCloseTo(2 * (ASSUMED_PRICE[0] + ASSUMED_PRICE[1]), 6);
+      const priced = new SpendMeter(1000);
+      const known = await runLlm(
+        entry,
+        { keys, work: join(work, 'b'), sets: 1, price: [1, 2], meter: priced },
+        built,
+        runBench,
+      );
+      expect(known.usd).toBeCloseTo(3, 6);
+      expect(priced.spentUsd).toBeCloseTo(3, 6);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
   });
 
   it("works out what a set cost: the card updates, the replies and the model's own grading", () => {

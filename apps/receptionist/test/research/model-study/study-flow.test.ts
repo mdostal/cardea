@@ -4,6 +4,7 @@ import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } fr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { discover } from '../../../scripts/research/model-study/discovery.js';
 import { readRun, snapshotSource } from '../../../scripts/research/model-study/publish.js';
 import {
   catalogFromRun,
@@ -94,6 +95,18 @@ describe('a run', () => {
       snapshotSource({ date: '2026-02-01', models: readRun(join(dir, 'latest'))?.llm ?? [] }),
     );
     expect(readdirSync(dir).sort()).toEqual(['2026-02-01', 'latest', 'snapshot.ts']);
+  });
+
+  it('--models runs only the named models and keeps every other row in latest/ and the snapshot', async () => {
+    const before = (readRun(fixture)?.llm ?? []).map((row) => `${row.route}:${row.id}`).sort();
+    const outcome = await runStudy(options({ models: ['fixture-flash'] }), deps({ executors: fakeLlm(() => 0.1) }));
+    expect(outcome.run?.meta.runs.map((r) => r.id)).toEqual(['fixture-flash']);
+    const latest = readRun(join(dir, 'latest'))?.llm ?? [];
+    expect(latest.map((row) => `${row.route}:${row.id}`).sort()).toEqual(before);
+    expect(latest.find((row) => row.id === 'fixture-flash')?.waitMs).toBe(700);
+    expect(readFileSync(snapshot, 'utf8')).toBe(snapshotSource({ date: '2026-02-01', models: latest }));
+    // The models it did not name are known, so the catalog does not queue them as new.
+    expect(outcome.run?.meta.discovered).toEqual(['google/fixture-flash-3']);
   });
 
   it('queues models the catalog lists in a family already in the list, for the next run', async () => {
@@ -201,5 +214,8 @@ describe('what a run is built from', () => {
     const entries = catalogFromRun(readRun(fixture));
     const hear = entries.find((entry) => entry.id === 'fixture/hear-a');
     expect(Number(hear?.pricing?.transcription_duration_cost_per_second) * 60).toBeCloseTo(0.0037, 6);
+    // Typed, so that discovery never takes a transcriber, a voice or a realtime model for a language model.
+    expect(new Set(entries.map((entry) => entry.type))).toEqual(new Set(['transcription', 'speech', 'realtime']));
+    expect(discover(entries, ['fixture/hear-z', 'fixture/say-z', 'fixture/live-z']).fresh).toEqual([]);
   });
 });

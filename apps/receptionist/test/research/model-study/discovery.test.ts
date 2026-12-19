@@ -44,6 +44,11 @@ describe('finding new models', () => {
     ]);
   });
 
+  it('does not take an untyped transcriber or voice for a language model', () => {
+    const speech = [{ id: 'spacexai/grok-stt' }, { id: 'spacexai/grok-voice-3.0' }, { id: 'spacexai/grok-5' }];
+    expect(discover(speech, ['spacexai/grok-4.3'], now).fresh).toEqual(['spacexai/grok-5']);
+  });
+
   it('finds nothing twice: a model already queued or tested is known', () => {
     const first = discover(catalog, known, now).fresh;
     expect(discover(catalog, [...known, ...first], now).fresh).toEqual([]);

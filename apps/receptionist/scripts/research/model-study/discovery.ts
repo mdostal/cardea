@@ -5,7 +5,8 @@ import type { CatalogModel } from './aggregate.js';
 import type { LlmEntry } from './types.js';
 
 /** A model name that is not a language model to talk to, whatever the catalog calls its type. */
-const NOT_A_CHAT_MODEL = /embed|image|video|tts|speech|transcribe|realtime|live|rerank|moderation|guard|vision|audio/i;
+const NOT_A_CHAT_MODEL =
+  /embed|image|video|tts|stt|speech|voice|transcri|realtime|live|rerank|moderation|guard|vision|audio/i;
 
 /** The family of a gateway id: its owner and the first word of its name, `google/gemini` for `google/gemini-3.9-flash`. */
 export function familyOf(gatewayId: string): string {

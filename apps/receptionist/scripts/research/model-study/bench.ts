@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { RawRun } from './aggregate.js';
-import { GATEWAY_BASE_URL, XAI_BASE_URL } from './config.js';
+import { ASSUMED_PRICE, GATEWAY_BASE_URL, XAI_BASE_URL } from './config.js';
 import type { BenchSet } from './rejudge.js';
 import { CapReached, type SpendMeter } from './spend.js';
 import type { LlmEntry } from './types.js';
@@ -140,10 +140,10 @@ export async function runLlm(
       sets.push(...result.sets);
       meta = result;
       const tokens = (result.sets[0]?.numbers as { tokens: Parameters<typeof setCostUsd>[0] } | undefined)?.tokens;
-      if (tokens !== undefined && deps.price !== null && usd !== null) {
-        const spent = setCostUsd(tokens, deps.price);
-        usd += spent;
-        deps.meter?.charge(spent);
+      if (tokens !== undefined) {
+        // A model with no known price is charged at the assumed one, so the cap holds; its stated cost stays unknown.
+        deps.meter?.charge(setCostUsd(tokens, deps.price ?? ASSUMED_PRICE));
+        if (deps.price !== null && usd !== null) usd += setCostUsd(tokens, deps.price);
       }
     }
   } finally {

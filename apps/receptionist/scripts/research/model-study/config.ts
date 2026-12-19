@@ -132,6 +132,12 @@ export const JUDGE_A = { provider: 'anthropic', model: 'claude-opus-5-5', usdPer
 export const JUDGE_B = { provider: 'gateway', model: 'openai/gpt-6.1-terra', usdPerMTok: [1, 5] } as const;
 
 /**
+ * US dollars per million tokens in and out assumed for a model with no known price: what the plan estimates with and
+ * what the spend meter charges, so that the cap still holds when the gateway's price list cannot be read.
+ */
+export const ASSUMED_PRICE: readonly [number, number] = Object.freeze([3, 15] as const);
+
+/**
  * List prices (US dollars per million tokens in and out) for models the gateway's catalog does not list under the
  * name the route uses, checked on 16 December 2026. The catalog wins when it has the model.
  */

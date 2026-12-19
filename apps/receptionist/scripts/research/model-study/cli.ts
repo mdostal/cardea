@@ -26,7 +26,7 @@ Reruns the receptionist model study: language models, transcribers, voices and r
   --keep-audio         Keep the voice and caller samples in the run folder.
   --no-latest          Write the dated folder but leave latest/ and the shipped snapshot alone.
   --home <dir>         A Cardea home whose wizard-stored keys may be used (default $CARDEA_HOME).
-  --receptionist <s>   The receptionist of that home to read keys from (default the first).
+  --receptionist <s>   The receptionist of that home to read keys from (default studio).
 
 Keys come from the environment (ANTHROPIC_API_KEY, GEMINI_API_KEY, AI_GATEWAY_API_KEY, XAI_API_KEY; or the same
 name with _FILE holding a path) or from the setup wizard's stored settings. Nothing is written to the results.

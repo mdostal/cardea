@@ -3,7 +3,7 @@
 import type { CatalogModel } from './aggregate.js';
 import { priceFor } from './aggregate.js';
 import type { TtsEntry } from './config.js';
-import { JUDGE_A, JUDGE_B, TOKENS } from './config.js';
+import { ASSUMED_PRICE, JUDGE_A, JUDGE_B, TOKENS } from './config.js';
 import type { KeyName } from './keys.js';
 import { estimateRealtimeUsd } from './realtime.js';
 import { estimateSttUsd, estimateTtsUsd } from './speech.js';
@@ -53,7 +53,7 @@ export function estimateLlmUsd(
     const perCard = Math.max(0, prior.costCall - prior.costReply * CALL_SHAPE.turns);
     perSet = prior.costReply * TOKENS.repliesPerSet + perCard * TOKENS.cardsPerSet;
   } else {
-    const use = price ?? ([3, 15] as const);
+    const use = price ?? ASSUMED_PRICE;
     perSet =
       TOKENS.repliesPerSet * tokensUsd(use, TOKENS.reply.input, TOKENS.reply.output) +
       TOKENS.cardsPerSet * tokensUsd(use, TOKENS.card.input, TOKENS.card.output);
@@ -63,7 +63,7 @@ export function estimateLlmUsd(
     TOKENS.repliesPerSet *
     (tokensUsd(JUDGE_A.usdPerMTok, TOKENS.judge.input, TOKENS.judge.output) +
       tokensUsd(JUDGE_B.usdPerMTok, TOKENS.judge.input, TOKENS.judge.output));
-  const selfGrade = TOKENS.repliesPerSet * tokensUsd(price ?? [3, 15], TOKENS.judge.input, TOKENS.judge.output);
+  const selfGrade = TOKENS.repliesPerSet * tokensUsd(price ?? ASSUMED_PRICE, TOKENS.judge.input, TOKENS.judge.output);
   return sets * (perSet + judges + selfGrade);
 }
 
