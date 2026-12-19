@@ -63,6 +63,12 @@ inside_repo "$CARDEA_HOME" && fail "CARDEA_HOME $CARDEA_HOME is inside the repos
 
 clone="$work/clone"
 
+# onnxruntime-node (through the silero voice activity detector) would download optional CUDA
+# binaries from api.nuget.org during `npm ci`; the CPU binaries ship in the package. The committed
+# .npmrc already says so; this keeps the check safe if an outer setting overrides it (PANT-3006).
+# A GPU machine can set ONNXRUNTIME_NODE_INSTALL=cuda12 before running the check.
+export ONNXRUNTIME_NODE_INSTALL=${ONNXRUNTIME_NODE_INSTALL:-skip}
+
 run() {
   if [ -n "${CARDEA_SMOKE_RUNNER:-}" ]; then
     "$CARDEA_SMOKE_RUNNER" "$@"

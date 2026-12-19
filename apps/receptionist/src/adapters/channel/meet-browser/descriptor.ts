@@ -4,6 +4,7 @@
 import type { AdapterDescriptor, Scope, TtsAdapter } from '@cardea/conversation';
 import type { CharacterState } from '../../../character/format.js';
 import type { LiveChannelAdapter } from '../../../contracts/index.js';
+import type { LiveChatLine } from '../../../meetings/chat/types.js';
 import type { CheckedJoiner, JoinerCheck } from '../../../meetings/joiner-check.js';
 import { openAttachedChrome } from './attach.js';
 import type { MeetCameraConfig } from './camera.js';
@@ -40,6 +41,7 @@ const realClock: JoinerClock = {
 export interface MeetBrowserOptions {
   /** Test seams. Production leaves them unset. */
   openWire?: OpenWire;
+  onChat?: (scope: Scope, meetingId: string, lines: LiveChatLine[]) => Promise<void>;
   clock?: JoinerClock;
   /** Optional hook that resolves the receptionist's character voice and 0600 env file for the bot. */
   tts?: (scope: Scope) => Promise<TtsAdapter | undefined>;
@@ -178,6 +180,9 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
           clock,
           mode === 'launch' ? openChrome : openAttachedChrome,
           {
+            ...(mode === 'attach' && opts.onChat
+              ? { onChat: async (id: string, lines: LiveChatLine[]) => opts.onChat?.(scope, id, lines) }
+              : {}),
             resolveCamera: () => opts.camera?.(scope),
             ...(opts.subscribeCharacterState === undefined
               ? {}

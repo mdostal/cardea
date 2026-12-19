@@ -3,7 +3,10 @@
 // answered by the test or refused, and the browser resolves no host name.
 //
 // The browser is the installed Google Chrome Stable or, where there is none, the installed Chromium: never
-// a test build. Without either, or without a desktop to show the window on, the test is skipped.
+// a test build. It opens a visible window, so it runs only when the operator sets CARDEA_DESKTOP_TESTS=1
+// (PANT-2914): a desktop being present is not permission to use it. Otherwise, or without a browser or a
+// desktop, the test is skipped.
+
 import { accessSync, constants, existsSync, readFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { delimiter, join } from 'node:path';
@@ -14,6 +17,7 @@ import { profileOf } from '../../src/adapters/channel/meet-browser/chrome.js';
 import { googleMeet } from '../../src/adapters/channel/meet-browser/google-meet.js';
 import { createMeetBrowserJoiner, type JoinerClock } from '../../src/adapters/channel/meet-browser/joiner.js';
 import type { MeetingUtterance, TextMeetingMedia } from '../../src/contracts/meeting.js';
+import { testHomeRoot } from '../support/test-home.js';
 
 function installed(): string | undefined {
   for (const name of ['google-chrome-stable', 'chromium', 'chromium-browser']) {
@@ -30,6 +34,7 @@ function installed(): string | undefined {
 }
 const browser = installed();
 const desktop = Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY);
+const optedIn = process.env.CARDEA_DESKTOP_TESTS === '1';
 
 const LINK = 'https://meet.google.com/abc-defg-hij';
 const SAID = 'Could we meet on Friday morning?';
@@ -132,10 +137,10 @@ const refused = (port: number) =>
     socket.once('error', () => resolve(true));
   });
 
-it.skipIf(!browser || !desktop)(
+it.skipIf(!optedIn || !browser || !desktop)(
   'joins a fixture meeting through an attached real Chrome, hears, speaks and closes the port on leaving',
   async ({ onTestFinished }) => {
-    const dir = join(process.env.CARDEA_HOME as string, 'meet');
+    const dir = join(testHomeRoot(), 'meet');
     let attached: AttachedChrome | undefined;
     onTestFinished(async () => attached?.close());
     const open = async (profile: string) => {

@@ -19,6 +19,12 @@ import {
   contactsIdentitiesListOperation,
   contactsIdentitiesUnlinkOperation,
 } from '../../operations/ops/contacts-links.js';
+import {
+  contactsOutboxDropOperation,
+  contactsOutboxListOperation,
+  contactsOutboxSendOperation,
+} from '../../operations/ops/contacts-outbox.js';
+import { contactsSinkProposeOperation, contactsSinkShowOperation } from '../../operations/ops/contacts-sink.js';
 
 const slugArg = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
 const email = { flags: '--email <email>', field: 'email', description: 'the email address' } as const;
@@ -144,4 +150,37 @@ export function registerCommands(program: Command): void {
       { flags: '--dry-run', field: 'dry_run', description: 'show what would change; write nothing' },
     ],
   });
+  const sink = contacts
+    .command('sink')
+    .description('Where a receptionist offers the people it meets: its contact book, or none.');
+  registerOperationCommand(sink, contactsSinkShowOperation, { name: 'show', arguments: [slugArg] });
+  registerOperationCommand(sink, contactsSinkProposeOperation, {
+    name: 'propose',
+    arguments: [slugArg],
+    options: [
+      { flags: '--name <name>', field: 'name', description: 'the name' },
+      email,
+      phone,
+      { flags: '--linkedin <url>', field: 'linkedin', description: 'their LinkedIn profile address' },
+      { flags: '--org <org>', field: 'org', description: 'their organization' },
+      { flags: '--title <title>', field: 'title', description: 'their job title' },
+      { flags: '--where <where>', field: 'where', description: 'where you met' },
+      { flags: '--summary <text>', field: 'summary', description: 'one or two lines about them' },
+    ],
+  });
+  const outbox = contacts
+    .command('outbox')
+    .description('The people waiting to be offered to the contact book: list them, send them, or drop them.');
+  const target = {
+    name: 'id',
+    field: 'id',
+    description: 'a proposal id from cardea contacts outbox list, or all',
+  } as const;
+  registerOperationCommand(outbox, contactsOutboxListOperation, {
+    name: 'list',
+    arguments: [slugArg],
+    options: [{ flags: '--state <state>', field: 'state', description: 'waiting, sent, dropped or failed' }],
+  });
+  registerOperationCommand(outbox, contactsOutboxSendOperation, { name: 'send', arguments: [slugArg, target] });
+  registerOperationCommand(outbox, contactsOutboxDropOperation, { name: 'drop', arguments: [slugArg, target] });
 }

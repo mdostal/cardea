@@ -19,7 +19,9 @@ export {
   type MnemosyneHttpClientOptions,
   MnemosyneHttpError,
   type MnemosyneRecordPayload,
+  mnemosyneSpacesHere,
   probeMnemosyne,
+  probeMnemosyneSpaces,
 } from './client.js';
 export {
   createMemoryMnemosyneDescriptor,
@@ -29,3 +31,4 @@ export {
   MnemosyneMemorySettingsSchema,
   memoryMnemosyne,
 } from './descriptor.js';
+export { bindMemoryLayers, type CardeaLayer, cardeaManifest, type ScamReader } from './layers.js';

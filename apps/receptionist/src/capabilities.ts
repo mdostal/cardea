@@ -5,7 +5,7 @@
 // `meetings` do not exist.
 import { ENGINE_CAPABILITY_IDS, type EngineCapabilityId } from '@cardea/conversation';
 
-/** The thirteen capabilities the application reserves on top of the engine's. */
+/** The fourteen capabilities the application reserves on top of the engine's. */
 export const APPLICATION_CAPABILITY_IDS = Object.freeze([
   'channel',
   'numbers',
@@ -20,11 +20,12 @@ export const APPLICATION_CAPABILITY_IDS = Object.freeze([
   'storage',
   'character',
   'outreach_check',
+  'contacts_sink',
 ] as const);
 
 export type ApplicationCapabilityId = (typeof APPLICATION_CAPABILITY_IDS)[number];
 
-/** All eighteen capability ids: the engine's five, then the application's thirteen. */
+/** All nineteen capability ids: the engine's five, then the application's fourteen. */
 export const CAPABILITY_IDS: readonly CapabilityId[] = Object.freeze([
   ...ENGINE_CAPABILITY_IDS,
   ...APPLICATION_CAPABILITY_IDS,

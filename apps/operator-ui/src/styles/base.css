@@ -1110,6 +1110,30 @@ textarea.field {
   padding-left: var(--space-6);
 }
 
+/* A meeting's chat (PANT-2758): each message is marked outside text, kept as its own lines. */
+.meeting-chat-list {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.meeting-chat-list .untrusted:not(.inline) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.meeting-chat-import {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.meeting-chat-import .btn[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .meeting-top {
   display: flex;
   flex-wrap: wrap;
@@ -1311,6 +1335,24 @@ textarea.field {
 .character-card h2 {
   text-transform: capitalize;
 }
+.voice-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.voice-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--space-2);
+  overflow-wrap: anywhere;
+}
 .character-card .colour-preview,
 .character-card img {
   width: 100%;
@@ -1349,8 +1391,33 @@ textarea.field {
 .character-panel .backdrop {
   object-fit: cover;
 }
+/* The state, as the meeting camera draws it: a ring and a labelled badge (PANT-2801). */
+.character-panel[data-state="listening"] {
+  box-shadow: inset 0 0 0 3px var(--color-primary);
+}
+.character-panel[data-state="speaking"],
+.character-panel[data-state="pleased"] {
+  box-shadow: inset 0 0 0 5px var(--color-accent);
+}
+.character-panel[data-state="thinking"],
+.character-panel[data-state="sorry"],
+.character-panel[data-state="confused"] {
+  box-shadow: inset 0 0 0 3px var(--color-border-strong);
+}
+.character-panel .character-state {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 1;
+  padding: 0 var(--space-2);
+  border-radius: var(--space-1);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
 @media (prefers-reduced-motion: no-preference) {
-  .character-panel img:last-child {
+  .character-panel img:last-of-type {
     animation: character-appear 120ms ease-out;
   }
 }
@@ -1361,4 +1428,93 @@ textarea.field {
   to {
     opacity: 1;
   }
+}
+
+/* inbox (PANT-2943): one card per inbound thread, one column on a phone, two when wide */
+.inbox-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.inbox-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.inbox-card p,
+.inbox-card ul {
+  margin: 0;
+}
+
+.inbox-h {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  align-items: baseline;
+}
+
+.inbox-from {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.inbox-signals {
+  padding-left: var(--space-6);
+}
+
+.inbox-draft label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.inbox-draft textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.inbox-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.inbox-actions .btn {
+  padding: var(--space-2) var(--space-4);
+}
+
+.inbox-actions .btn[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.inbox-section + .inbox-section {
+  margin-top: var(--space-6);
+}
+
+@media (min-width: 1200px) {
+  .inbox-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Try it now (PANT-3007): the short conversation after the browser wizard set up a receptionist. */
+.try-it {
+  margin-top: var(--space-4);
+}
+
+.try-lines {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
 }

@@ -54,6 +54,7 @@ describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
       'adapters.translation',
       'adapters.notes_source',
       'adapters.outreach_check',
+      'adapters.contacts_sink',
       'character.skip',
       'character.mode',
       'room_sound.choice',
@@ -62,6 +63,8 @@ describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
       'screening.greeting',
       'forward.number',
       'forward.label',
+      'persona.sound',
+      'persona.offers',
       'recording.audio_default',
     ]);
     expect(prompter.problems).toEqual([]);

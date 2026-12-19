@@ -3,7 +3,7 @@
 // derived, so `calls.show` withholds them unless the caller holds `read_sensitive`, and returns
 // them as marked untrusted data when it does.
 import { z } from 'zod';
-import { CALL_PATHS, callPathOf } from '../../calls/records.js';
+import { CALL_PATHS, callPathOf, VOUCHERS, vouchedByOf } from '../../calls/records.js';
 import { LeaveReasonSchema } from '../../contracts/meeting.js';
 import type { Comparison } from '../../contracts/notes-source.js';
 import { untrusted } from '../../control/untrusted.js';
@@ -42,6 +42,11 @@ const callFields = {
   /** The meeting it was held in, for `meetings.show`, and why the receptionist left it. */
   meeting_id: z.string().nullable(),
   leave_reason: LeaveReasonSchema.nullable(),
+  /**
+   * Who vouched for the caller: `channel` (a carrier on a phone), `terminal` (the operator, with
+   * `cardea talk --vouched`, PANT-3005); null when the caller's identity was only a claim.
+   */
+  vouched_by: z.enum(VOUCHERS).nullable(),
 };
 
 function base(call: StoredCall) {
@@ -59,6 +64,7 @@ function base(call: StoredCall) {
     path: callPathOf(call),
     meeting_id: call.meetingId,
     leave_reason: call.leaveReason,
+    vouched_by: vouchedByOf(call),
   };
 }
 

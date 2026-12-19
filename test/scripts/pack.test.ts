@@ -5,9 +5,15 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 
+// These tests install the packed tarballs with npm, which fetches every dependency it does not have
+// cached. The limit is an install's time on a busy machine, not a measure of Cardea (PANT-2998).
+const INSTALL_LIMIT_MS = 300_000;
+
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const dryRunScript = join(repoRoot, 'scripts/release-dry-run');
 const scanScript = join(repoRoot, 'scripts/scan.mjs');
+/** The version every package carries: the root package.json's, never a literal (PANT-2782). */
+const rootVersion = (JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8')) as { version: string }).version;
 
 const FORBIDDEN_COMMANDS = ['npm publish', 'gh release', 'git push', 'git tag', 'gh workflow', 'git commit'] as const;
 
@@ -60,7 +66,7 @@ describe('packaging and release dry run', () => {
     }
   });
 
-  it('version is a -dev pre-release', () => {
+  it('every package carries the root version before and after the release bump', () => {
     const manifests = [
       'package.json',
       'packages/conversation/package.json',
@@ -72,45 +78,48 @@ describe('packaging and release dry run', () => {
         version: string;
         dependencies?: Record<string, string>;
       };
-      expect(pkg.version, `${rel} version`).toBe('0.1.0-dev.0');
-      expect(pkg.version).toMatch(/-dev\.\d+$/);
+      expect(pkg.version, `${rel} version`).toBe(rootVersion);
+      expect(pkg.version).toMatch(/^\d+\.\d+\.\d+(-dev\.\d+)?$/);
       if (rel === 'apps/receptionist/package.json') {
-        expect(pkg.dependencies?.['@cardea/conversation']).toBe('0.1.0-dev.0');
+        expect(pkg.dependencies?.['@cardea/conversation']).toBe(rootVersion);
       }
     }
   });
 
-  // Clean installs here and in release-dry-run can take over 150 seconds on a shared host (PANT-2719).
-  it('both tarballs install into an empty directory and cardea version runs', () => {
-    const packDir = scratch('pack');
-    const installDir = scratch('install');
+  it(
+    'both tarballs install into an empty directory and cardea version runs',
+    () => {
+      const packDir = scratch('pack');
+      const installDir = scratch('install');
 
-    execFileSync('npm', ['pack', '-w', '@cardea/conversation', '--pack-destination', packDir], {
-      cwd: repoRoot,
-      stdio: 'ignore',
-    });
-    execFileSync('npm', ['pack', '-w', '@cardea/receptionist', '--pack-destination', packDir], {
-      cwd: repoRoot,
-      stdio: 'ignore',
-    });
+      execFileSync('npm', ['pack', '-w', '@cardea/conversation', '--pack-destination', packDir], {
+        cwd: repoRoot,
+        stdio: 'ignore',
+      });
+      execFileSync('npm', ['pack', '-w', '@cardea/receptionist', '--pack-destination', packDir], {
+        cwd: repoRoot,
+        stdio: 'ignore',
+      });
 
-    const tarballs = readdirSync(packDir)
-      .filter((f) => f.endsWith('.tgz'))
-      .map((f) => join(packDir, f));
-    expect(tarballs).toHaveLength(2);
+      const tarballs = readdirSync(packDir)
+        .filter((f) => f.endsWith('.tgz'))
+        .map((f) => join(packDir, f));
+      expect(tarballs).toHaveLength(2);
 
-    execFileSync('npm', ['init', '-y'], { cwd: installDir, stdio: 'ignore' });
-    execFileSync('npm', ['install', '--no-audit', '--no-fund', '--ignore-scripts', ...tarballs], {
-      cwd: installDir,
-      stdio: 'ignore',
-    });
+      execFileSync('npm', ['init', '-y'], { cwd: installDir, stdio: 'ignore' });
+      execFileSync('npm', ['install', '--prefer-offline', '--no-audit', '--no-fund', '--ignore-scripts', ...tarballs], {
+        cwd: installDir,
+        stdio: 'ignore',
+      });
 
-    const out = execFileSync(join(installDir, 'node_modules/.bin/cardea'), ['version'], {
-      cwd: installDir,
-      encoding: 'utf8',
-    });
-    expect(out.trim()).toBe('0.1.0-dev.0');
-  }, 240_000);
+      const out = execFileSync(join(installDir, 'node_modules/.bin/cardea'), ['version'], {
+        cwd: installDir,
+        encoding: 'utf8',
+      });
+      expect(out.trim()).toBe(rootVersion);
+    },
+    INSTALL_LIMIT_MS,
+  );
 
   it('scan rules pass over the unpacked tarballs', () => {
     const packDir = scratch('scan-pack');
@@ -157,18 +166,28 @@ describe('packaging and release dry run', () => {
     }
   });
 
-  it('release-dry-run packs, installs and runs cardea version, creating no tag', () => {
-    const tagsBefore = execFileSync('git', ['tag'], { cwd: repoRoot, encoding: 'utf8' });
-    const result = spawnSync('bash', [dryRunScript], {
-      cwd: repoRoot,
-      encoding: 'utf8',
-    });
-    const tagsAfter = execFileSync('git', ['tag'], { cwd: repoRoot, encoding: 'utf8' });
+  it(
+    'release-dry-run packs, installs, runs cardea version, setup and a talk, then the release gate, creating no tag',
+    () => {
+      const tagsBefore = execFileSync('git', ['tag'], { cwd: repoRoot, encoding: 'utf8' });
+      const result = spawnSync('bash', [dryRunScript], {
+        cwd: repoRoot,
+        encoding: 'utf8',
+      });
+      const tagsAfter = execFileSync('git', ['tag'], { cwd: repoRoot, encoding: 'utf8' });
 
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toContain('cardea version: 0.1.0-dev.0');
-    expect(tagsAfter).toBe(tagsBefore);
-  }, 240_000);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout).toContain(`cardea version: ${rootVersion}`);
+      // Setup from the example answers and one scripted conversation run from the installed program.
+      expect(result.stdout).toContain('== cardea setup --answers answers.example.yaml ==');
+      expect(result.stdout).toContain('== cardea talk example-studio --script fit-forward.convo.yaml ==');
+      expect(result.stdout).toMatch(/would forward to/);
+      expect(result.stdout).toContain('== release gate ==');
+      expect(result.stdout).toContain(`release-dry-run: ok (${rootVersion})`);
+      expect(tagsAfter).toBe(tagsBefore);
+    },
+    INSTALL_LIMIT_MS,
+  );
 
   it('release-dry-run fails on an unexpected file', () => {
     const packDir = scratch('extra-pack');

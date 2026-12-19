@@ -11,7 +11,12 @@ export interface Speech {
     receive: (text: string, last: boolean) => void,
     fail: () => void,
   ): { audio(bytes: Buffer): void; close(): void };
+  /** One part of a line as 8 kHz mono mu-law. */
   speak(text: string, signal: AbortSignal): Promise<Buffer>;
+  /** The parts a line is spoken in, in order; without it a line is spoken whole. */
+  parts?(text: string): string[];
+  /** Speaks the greeting over the stream itself, instead of leaving it to the carrier's voice (PANT-2785). */
+  greets?: boolean;
 }
 export function deepgram(key: string): Speech {
   const headers = { Authorization: `Token ${key}` };
@@ -104,7 +109,7 @@ export function mediaBridge(
   let bed: RoomSoundMixer | undefined;
   let bedTimer: ReturnType<typeof setInterval> | undefined;
   const controller = new AbortController();
-  const play = (bytes: Buffer) =>
+  const sendAudio = (bytes: Buffer) =>
     socket.send(
       JSON.stringify({
         event: 'playAudio',
@@ -120,7 +125,7 @@ export function mediaBridge(
     const now = Date.now();
     if (bedUntil < now) bedUntil = now;
     while (bedUntil < now + BED_LEAD_MS) {
-      play(muLawEncode(bed.bed(BED_CHUNK_MS * 8)));
+      sendAudio(muLawEncode(bed.bed(BED_CHUNK_MS * 8)));
       bedUntil += BED_CHUNK_MS;
     }
   };
@@ -138,7 +143,7 @@ export function mediaBridge(
     if (bedTimer !== undefined) clearInterval(bedTimer);
     if (bed === undefined || bed.stopped) return;
     bed.stop();
-    if (fade && socket.isOpen()) play(muLawEncode(bed.bed(BED_CHUNK_MS * 8)));
+    if (fade && socket.isOpen()) sendAudio(muLawEncode(bed.bed(BED_CHUNK_MS * 8)));
   };
   // Audio may arrive before host.begin has finished loading receptionist state.
   const pending: string[] = [];
@@ -152,16 +157,59 @@ export function mediaBridge(
   let sequence = 0;
   let queued = 0;
   let generation = 0;
+  /** Ends the synthesis of the parts a barge-in dropped. */
+  let cut = new AbortController();
+  /** One part is synthesised at a time, ahead of playback, so the next is ready when one ends. */
+  let synthesis: Promise<unknown> = Promise.resolve();
   const fail = () => {
     if (!socket.isOpen()) return;
     onSpeechFailure();
     socket.close(1011);
+  };
+  const play = (part: string) => {
+    if (++queued > 32) return fail();
+    const turn = generation;
+    const signal = AbortSignal.any([controller.signal, cut.signal]);
+    const live = () => turn === generation && socket.isOpen();
+    const audio = synthesis.then(() => (live() ? speech.speak(part, signal) : undefined));
+    synthesis = audio.catch(() => {});
+    playback = playback
+      .then(async () => {
+        if (!live()) return;
+        // A part a barge-in dropped, or a call that ended, is not a speech failure.
+        const spoken = await audio.catch((error: unknown) => {
+          if (live()) throw error;
+          return undefined;
+        });
+        if (!spoken || !live()) return;
+        speaking = true;
+        const bytes = bed === undefined || bed.stopped ? spoken : muLawEncode(bed.mix(muLawDecode(spoken)));
+        for (let i = 0; i < bytes.length; i += 8000) sendAudio(bytes.subarray(i, i + 8000));
+        // Delay the stream close (and subsequent Redirect) until the closing line has played.
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(() => completed?.(), Math.ceil(bytes.length / 8) + 2000);
+          completed = () => {
+            clearTimeout(timer);
+            completed = undefined;
+            resolve();
+          };
+          socket.send(JSON.stringify({ event: 'checkpoint', streamId, name: String(++sequence) }));
+        });
+        if (turn === generation) queued--;
+      })
+      .catch(fail)
+      .finally(() => {
+        speaking = false;
+        bedUntil = 0;
+      });
   };
   const listener = speech.listen((voicePrompt, last) => {
     if (closing) return;
     if (interruptible && queued > 0) {
       generation++;
       queued = 0;
+      cut.abort();
+      cut = new AbortController();
       socket.send(JSON.stringify({ event: 'clearAudio', streamId }));
       completed?.();
       deliver(JSON.stringify({ type: 'interrupt', utteranceUntilInterrupt: '' }));
@@ -185,33 +233,7 @@ export function mediaBridge(
     send(frame) {
       const message = JSON.parse(frame);
       if (message.type !== 'text' || !message.token.trim()) return;
-      if (++queued > 32) return fail();
-      const turn = generation;
-      playback = playback
-        .then(async () => {
-          if (turn !== generation || !socket.isOpen()) return;
-          const spoken = await speech.speak(message.token, controller.signal);
-          if (turn !== generation || !socket.isOpen()) return;
-          speaking = true;
-          const bytes = bed === undefined || bed.stopped ? spoken : muLawEncode(bed.mix(muLawDecode(spoken)));
-          for (let i = 0; i < bytes.length; i += 8000) play(bytes.subarray(i, i + 8000));
-          // Delay the stream close (and subsequent Redirect) until the closing line has played.
-          await new Promise<void>((resolve) => {
-            const timer = setTimeout(() => completed?.(), Math.ceil(bytes.length / 8) + 2000);
-            completed = () => {
-              clearTimeout(timer);
-              completed = undefined;
-              resolve();
-            };
-            socket.send(JSON.stringify({ event: 'checkpoint', streamId, name: String(++sequence) }));
-          });
-          if (turn === generation) queued--;
-        })
-        .catch(fail)
-        .finally(() => {
-          speaking = false;
-          bedUntil = 0;
-        });
+      for (const part of speech.parts?.(message.token) ?? [message.token]) play(part);
     },
     close(code) {
       closing = true;

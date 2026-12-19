@@ -8,8 +8,9 @@ import { createMcpHttpPlugin } from '../../src/control/mcp/http.js';
 import { instanceServices, type StartedService, startService } from '../../src/core/main.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { createOperatorToken, OPERATOR_TOKEN_KEY, secretsPath } from '../../src/home/token.js';
+import { startListeners } from '../../src/http/listeners.js';
 import { createOperatorServer, operatorRoutes } from '../../src/http/operator.js';
-import { createPublicServer } from '../../src/http/public.js';
+import { createPublicServer, PUBLIC_NOT_FOUND_BODY } from '../../src/http/public.js';
 import type { StatusEntry } from '../../src/http/routes/status.js';
 import { operations } from '../../src/operations/index.js';
 import { openSystemStore } from '../../src/store/system-store.js';
@@ -74,6 +75,60 @@ describe('R0.7 listeners and trust boundary', () => {
     const publicServer = track(createPublicServer());
     await publicServer.ready();
     expect(publicServer.printRoutes()).toBe('(empty tree)');
+  });
+
+  it('the try-it operations are served on the operator listener only, never on the public one (PANT-3007)', async () => {
+    const home = makeHome();
+    const services = instanceServices({});
+    const listeners = await startListeners({
+      config: { operator: { host: '127.0.0.1', port: 0 }, public: { host: '127.0.0.1', port: 0 } },
+      readToken: async () => TOKEN,
+      listReceptionists: async () => RECEPTIONISTS,
+      audit: async () => {},
+      log: captureLogger().log,
+      control: Object.assign(
+        async (app: FastifyInstance) => {
+          registerGuards(app, { bindHost: '127.0.0.1', env: {} });
+          await app.register(createApiPlugin(operations, { home, services }));
+        },
+        { [Symbol.for('skip-override')]: true },
+      ),
+    });
+    track(listeners.operator);
+    track(listeners.public);
+    const open = listeners.public;
+    if (open === undefined) throw new Error('the public listener did not start');
+    const urlOf = (server: FastifyInstance) => {
+      const address = server.server.address();
+      if (address === null || typeof address === 'string') throw new Error('not listening on a port');
+      return `http://127.0.0.1:${address.port}`;
+    };
+    const inputs: Record<string, unknown> = {
+      'try.start': { slug: 'studio' },
+      'try.say': { session_id: 'try-0001', text: 'what can you do?' },
+      'try.end': { session_id: 'try-0001' },
+    };
+    const post = (base: string, name: string, headers: Record<string, string> = {}) =>
+      fetch(`${base}/api/v1/operations/${name}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...headers },
+        body: JSON.stringify(inputs[name]),
+      });
+
+    for (const name of Object.keys(inputs)) {
+      expect(operations.get(name)?.surfaces).toEqual({ cli: true, api: true, mcp: true });
+      // The public listener has no such route, token or no token.
+      for (const headers of [{}, bearer(TOKEN)]) {
+        const response = await post(urlOf(open), name, headers);
+        expect([name, response.status, await response.text()]).toEqual([name, 404, PUBLIC_NOT_FOUND_BODY]);
+      }
+      // The operator listener has it: no token is refused, and with the token the operation itself answers.
+      // No operator service runs here, so it is refused with the command that starts one, never a 404.
+      expect((await post(urlOf(listeners.operator), name)).status, name).toBe(401);
+      const served = await post(urlOf(listeners.operator), name, bearer(TOKEN));
+      expect(served.status, name).not.toBe(404);
+      expect(await served.text(), name).toMatch(/cardea start/);
+    }
   });
 
   it('without the token-protected routes the operator listener serves /health only', async () => {

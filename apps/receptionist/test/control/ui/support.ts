@@ -1,6 +1,7 @@
 // Shared set-up for the operator UI sign-in tests (ui-auth-session): a home made by `cardea init`,
 // a pairing code printed by `cardea ui pair` at a (pretend) terminal, and an operator listener with
 // the UI mounted the way the composition root mounts it.
+
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
@@ -16,6 +17,7 @@ import type { Logger } from '../../../src/log/logger.js';
 import { operations } from '../../../src/operations/index.js';
 import { cardea, cardeaWith } from '../../cli/helpers.js';
 import { captureLogger, track } from '../../http/support.js';
+import { testHomeRoot } from '../../support/test-home.js';
 
 export const HOST = '127.0.0.1:8752';
 export const ORIGIN = `http://${HOST}`;
@@ -26,7 +28,7 @@ export const SAME_ORIGIN = { host: HOST, origin: ORIGIN, 'content-type': 'applic
 
 /** A home with an instance and the receptionists `studio` and `annex`. */
 export async function initialised(): Promise<HomePath> {
-  const home = join(process.env.CARDEA_HOME ?? '', 'instance') as HomePath;
+  const home = join(testHomeRoot(), 'instance') as HomePath;
   const env = { CARDEA_HOME: home };
   const init = await cardea(
     env,

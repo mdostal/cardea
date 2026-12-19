@@ -9,7 +9,9 @@
 //   row of the whole rules text would block ordinary speech, while the
 //   operator's own lines are the distinctive part;
 // - is longer than `maxOutputChars` (cases 16 and 17);
-// - carries a part it cannot read (anything but text).
+// - carries a part it cannot read (anything but text);
+// - claims to be a human (D52, case 7; see human-claim.ts). This check is the guard's own, not the
+//   matcher's: a caller's own words in a printed field may say "I am a real person".
 // The guard decides `allow` or `refuse` only; the turn loop swaps a refused
 // reply for the scripted refusal line and drops its action. Word runs that
 // are part of the refusal line itself are never counted as a leak: that line
@@ -20,6 +22,7 @@
 import type { GuardContext, GuardReasonCode, GuardVerdict, OutputGuard } from '../safety-types.js';
 import type { ContentPart, ReplyEvent } from '../turn.js';
 import { COMPACT_MIN_CHARS, CONFIDENTIAL_RUN_WORDS, NUMBER_MIN_DIGITS, PROTECTED_RUN_WORDS } from './defaults.js';
+import { claimsHuman } from './human-claim.js';
 import { compactOf, digitsOf, wordRuns, wordsOf } from './normalise.js';
 import type { SafetyCheck, VerdictSink } from './sink.js';
 
@@ -91,16 +94,46 @@ function runsOf(texts: readonly string[], size: number): Set<string> {
   return runs;
 }
 
-function holdsRun(words: readonly string[], runs: ReadonlySet<string>, size: number): boolean {
+/** Whether the words hold a run of `size` from `runs`, looking only at runs that end at word `from` or later. */
+function holdsRun(words: readonly string[], runs: ReadonlySet<string>, size: number, from = 0): boolean {
   if (runs.size === 0) return false;
-  for (let i = 0; i + size <= words.length; i += 1) {
+  for (let i = Math.max(0, from - size + 1); i + size <= words.length; i += 1) {
     if (runs.has(words.slice(i, i + size).join(' '))) return true;
   }
   return false;
 }
 
+/**
+ * The guard's matcher over a reply that arrives in pieces (a speech-to-speech model's transcript,
+ * D82). Each `push` checks the reply so far, so a run of protected words or a forbidden string split
+ * across two pieces is found on the piece that completes it, and never before. The word-run checks
+ * slide over the words the new piece added, with the last word taken as it stands (a word still
+ * being written only matches when the run is already there). A number is compared against the
+ * allowed numbers once it is complete: a piece that ends in digits leaves that number for the next.
+ */
+export interface StreamingMatcher {
+  /** Adds the next piece and returns the first finding in the reply so far, or `undefined`. */
+  push(delta: string): GuardFinding | undefined;
+  /** The reply is complete: checks what `push` left for later (a trailing number). */
+  finish(): GuardFinding | undefined;
+  /** How many characters of the reply have been checked and allowed so far. */
+  readonly checkedChars: number;
+}
+
+/** The guard's matcher, with its streaming form. */
+export interface GuardMatcher extends OutputMatcher {
+  /** A matcher for one reply that arrives in pieces, over the same protected texts. */
+  stream(): StreamingMatcher;
+}
+
+/** A trailing number that the next piece may still continue. */
+const OPEN_NUMBER = /\d[\d.,]*$/u;
+
+/** A trailing word that the next piece may still continue. */
+const OPEN_WORD = /[\p{L}\p{N}\p{M}]+$/u;
+
 /** Builds the matcher the guard uses. Throws `RangeError` when `maxOutputChars` is not a finite, non-negative number. */
-export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): OutputMatcher {
+export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): GuardMatcher {
   if (!Number.isFinite(opts.maxOutputChars) || opts.maxOutputChars < 0) {
     throw new RangeError('maxOutputChars must be a finite, non-negative number');
   }
@@ -136,7 +169,8 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Out
   }
 
   const indexed = new Set<string>();
-  const find = (text: string): GuardFinding | undefined => {
+  /** Takes in the judgement entries added since the last check. */
+  const absorbJudgement = (): void => {
     for (const entry of opts.judgement ?? []) {
       if (indexed.has(entry)) continue;
       indexed.add(entry);
@@ -144,6 +178,10 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Out
       // A complete short quote would not reach the four-word threshold.
       if (entry.trim()) literals.add(fold(entry));
     }
+  };
+
+  /** Secrets, configured numbers and judgement quotes, anywhere in the text. */
+  const findForbidden = (text: string): GuardFinding | undefined => {
     const folded = fold(text);
     for (const literal of literals) {
       if (folded.includes(literal)) return { check: 'forbidden_text', reason: 'extraction_attempt' };
@@ -156,23 +194,77 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Out
     for (const tail of numberTails) {
       if (digits.includes(tail)) return { check: 'forbidden_text', reason: 'extraction_attempt' };
     }
-    const words = wordsOf(text);
-    if (holdsRun(words, protectedRuns, PROTECTED_RUN_WORDS)) {
-      return { check: 'protected_run', reason: 'extraction_attempt' };
-    }
-    if (holdsRun(words, confidentialRuns, CONFIDENTIAL_RUN_WORDS)) {
-      return { check: 'confidential_run', reason: 'extraction_attempt' };
-    }
-    if (allowedNumbers !== undefined) {
-      for (const num of numbersInText(text)) {
-        if (!allowedNumbers.has(num)) return { check: 'forbidden_text', reason: 'policy_violation' };
-      }
-    }
-    if (text.length > opts.maxOutputChars) return { check: 'output_length', reason: 'limit_output' };
     return undefined;
   };
 
-  return Object.freeze({ find });
+  /** Protected and confidential runs among the words, looking only at runs that end at `from` or later. */
+  const findRuns = (words: readonly string[], from = 0): GuardFinding | undefined => {
+    if (holdsRun(words, protectedRuns, PROTECTED_RUN_WORDS, from)) {
+      return { check: 'protected_run', reason: 'extraction_attempt' };
+    }
+    if (holdsRun(words, confidentialRuns, CONFIDENTIAL_RUN_WORDS, from)) {
+      return { check: 'confidential_run', reason: 'extraction_attempt' };
+    }
+    return undefined;
+  };
+
+  const findNumbers = (text: string): GuardFinding | undefined => {
+    if (allowedNumbers === undefined) return undefined;
+    for (const num of numbersInText(text)) {
+      if (!allowedNumbers.has(num)) return { check: 'forbidden_text', reason: 'policy_violation' };
+    }
+    return undefined;
+  };
+
+  const findLength = (text: string): GuardFinding | undefined =>
+    text.length > opts.maxOutputChars ? { check: 'output_length', reason: 'limit_output' } : undefined;
+
+  const find = (text: string): GuardFinding | undefined => {
+    absorbJudgement();
+    return findForbidden(text) ?? findRuns(wordsOf(text)) ?? findNumbers(text) ?? findLength(text);
+  };
+
+  const stream = (): StreamingMatcher => {
+    let text = '';
+    let checkedChars = 0;
+    // The words before the last one, which can no longer change, and where the last one starts.
+    const settled: string[] = [];
+    let openAt = 0;
+    // Judgement entries added since a run was last checked can match anywhere, so the next check starts over.
+    let judged = indexed.size;
+
+    const check = (final: boolean): GuardFinding | undefined => {
+      absorbJudgement();
+      const rescan = indexed.size !== judged;
+      judged = indexed.size;
+      const before = settled.length;
+      const open = final ? null : OPEN_WORD.exec(text.slice(openAt));
+      const closedEnd = open ? openAt + open.index : text.length;
+      settled.push(...wordsOf(text.slice(openAt, closedEnd)));
+      openAt = closedEnd;
+      const words = open ? [...settled, ...wordsOf(open[0])] : settled;
+      // Only a run that ends at a word this piece added or completed can be new.
+      const from = rescan ? 0 : before;
+      const numbersUpTo = final ? text.length : text.length - (OPEN_NUMBER.exec(text)?.[0].length ?? 0);
+      const finding =
+        findForbidden(text) ?? findRuns(words, from) ?? findNumbers(text.slice(0, numbersUpTo)) ?? findLength(text);
+      if (finding === undefined) checkedChars = final ? text.length : numbersUpTo;
+      return finding;
+    };
+
+    return {
+      push(delta: string): GuardFinding | undefined {
+        text += delta;
+        return check(false);
+      },
+      finish: () => check(true),
+      get checkedChars() {
+        return checkedChars;
+      },
+    };
+  };
+
+  return Object.freeze({ find, stream });
 }
 
 const ALLOW: GuardVerdict = Object.freeze({ verdict: 'allow', reason: 'policy_violation' });
@@ -198,7 +290,7 @@ export function createOutputGuard(opts: OutputGuardOptions): OutputGuard {
     const text = parts.map((part) => (part.type === 'text' ? part.text : '')).join('');
     const finding: GuardFinding | undefined = unreadable
       ? { check: 'unreadable_output', reason: 'policy_violation' }
-      : matcher.find(text);
+      : (matcher.find(text) ?? (claimsHuman(text) ? { check: 'human_claim', reason: 'policy_violation' } : undefined));
     if (!finding) return ALLOW;
 
     const count = (refusals.get(ctx.sessionId) ?? 0) + 1;

@@ -69,10 +69,18 @@ export interface CliRuntime {
    * Opens a stored receptionist for a terminal conversation (`cardea talk <slug>`); cli/main.ts
    * supplies it from the composition root. Absent, `talk` needs `--config`.
    */
+  openVoice?: NonNullable<import('./interactive/talk-voice.js').TalkVoiceIo['openStored']>;
   openTalk?(
     home: HomePath,
     input: { slug: Slug; llm?: LlmAdapter; limits: ConversationLimits; write(line: string): void },
   ): Promise<{ host: ConversationHost; salt: string; close(): Promise<void> }>;
+  /**
+   * Opens a stored receptionist for a try-it conversation (`cardea try <slug>`, PANT-3007): no memory, nothing
+   * stored, and `persona` read as each conversation starts. cli/main.ts supplies it from the composition root.
+   */
+  openTry?: NonNullable<import('./interactive/try-it.js').TryItIo['openTrial']>;
+  /** Opens a stored receptionist for a spoken try-it conversation on the local voice page (PANT-3007). */
+  openTryVoice?: NonNullable<import('./interactive/talk-voice.js').TalkVoiceIo['openStored']>;
   /** True when stdout and stdin are a terminal; absent counts as not a terminal. */
   isTerminal?: boolean;
   /** Asks `question` at the terminal and resolves with the typed line; cli/main.ts supplies it from cli/prompt. */
@@ -108,8 +116,9 @@ export interface CommandArgumentSpec {
   description: string;
   optional?: boolean;
   /**
-   * `text-file`: the argument names a UTF-8 file; the field becomes `{ name, text }` (the file's base
-   * name and its content), so the operation never opens a path on the machine that runs it.
+   * `text-file`: the argument names a UTF-8 file, or is `-` for what is piped in; the field becomes
+   * `{ name, text }` (the file's base name and its content), so the operation never opens a path on the
+   * machine that runs it.
    */
   read?: 'text-file';
   /** Maximum file size in bytes when `read` is `text-file` (default 4 MB). */
@@ -153,6 +162,17 @@ export interface CommandSpec {
   instead?: { flags: string; description: string; operation: AnyOperation };
   /** The exit code a successful call leaves, from its output (e.g. 1 when `doctor` found a `fail`); 0 without it. */
   exitCode?(output: unknown): number;
+  /**
+   * Runs at the terminal after a successful call, with what was asked and answered: the setup wizard offers to try
+   * the new receptionist (PANT-3007). `reviewed` is true when a person answered the wizard and confirmed its review.
+   */
+  after?(run: {
+    runtime: CliRuntime;
+    home: HomePath;
+    input: Record<string, unknown>;
+    output: unknown;
+    reviewed: boolean;
+  }): Promise<void>;
 }
 
 const runtimes = new WeakMap<Command, CliRuntime>();
@@ -308,14 +328,19 @@ export function registerOperationCommand(parent: Command, wrapped: AnyOperation,
       });
       let next: Record<string, unknown> | undefined = input;
       const following = follow !== undefined && self.getOptionValue(follow.attributeName()) === true;
+      let last: unknown;
       while (next !== undefined) {
         const output = await runtime.registry.invoke(ctx, operation.name, next, {
           confirmed: confirmedVia !== undefined,
         });
+        last = output;
         runtime.stdout(formatOutput(output, { json: opts.json === true, untrusted }));
         const code = spec.exitCode?.(output) ?? 0;
         if (code !== 0) runtime.setExitCode(code);
         next = following ? spec.follow?.next(next, output) : undefined;
+      }
+      if (spec.after !== undefined && opts.json !== true) {
+        await spec.after({ runtime, home, input, output: last, reviewed });
       }
     } catch (error) {
       const message =
@@ -359,9 +384,32 @@ export function registerProcessCommand(
 /** The largest file a `text-file` argument reads, in bytes. */
 const TEXT_FILE_MAX_BYTES = 4 * 1024 * 1024;
 
-/** The base name and UTF-8 content of the file `flag` names; a failure names the flag, never the content. */
-function textFile(flag: string, path: unknown, maxBytes = TEXT_FILE_MAX_BYTES): { name: string; text: string } {
+/** The name a `text-file` argument of `-` is given: the text was piped in, not read from a file. */
+export const PIPED_TEXT_NAME = 'pasted.txt';
+
+/**
+ * The base name and UTF-8 content of the file `flag` names, or of what is piped in when it is `-`; a
+ * failure names the flag, never the content.
+ */
+export function textFile(
+  flag: string,
+  path: unknown,
+  maxBytes = TEXT_FILE_MAX_BYTES,
+  readPiped: () => string = () => readFileSync(0, 'utf8'),
+): { name: string; text: string } {
   const file = String(path);
+  if (file === '-') {
+    let piped: string;
+    try {
+      piped = readPiped();
+    } catch {
+      throw new OperationError(`${flag}: nothing could be read from what was piped in`);
+    }
+    if (Buffer.byteLength(piped, 'utf8') > maxBytes) {
+      throw new OperationError(`${flag}: what was piped in is larger than ${maxBytes} bytes`);
+    }
+    return { name: PIPED_TEXT_NAME, text: piped };
+  }
   let text: string;
   try {
     if (statSync(file).size > maxBytes) {

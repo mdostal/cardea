@@ -16,6 +16,7 @@ import { StatusLine } from '../components/StatusLine';
 import { waitsForProtectedValue } from './protected-values';
 import { Review } from './Review';
 import { StepForm } from './StepForm';
+import { TryIt } from './TryIt';
 
 export interface WizardProps {
   /** The receptionist being reconfigured; left out to set up a new one. */
@@ -316,6 +317,8 @@ export function Wizard({ slug, capability }: WizardProps) {
           label={slug ? 'Apply' : 'Create the receptionist'}
           apply={apply}
           onBack={history.length > 0 ? back : undefined}
+          // A new receptionist can be tried at once (PANT-3007); skipping it is not starting it.
+          {...(slug ? {} : { afterApplied: <TryIt slug={text(answers.slug)} /> })}
         />
       ) : null}
     </section>

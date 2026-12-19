@@ -140,7 +140,7 @@ operation list or the built bundle). Run them with `npm test -w @cardea/operator
   `innerHTML`, `eval` and the other HTML sinks in `src`.
 - The bundle is self-contained: no inline script or style, no source maps, nothing loaded from another
   address. `test/build/dist-scan.test.ts` builds the app and checks this. The listener serves it with
-  `default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:;
+  `default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; media-src 'self' data:;
   frame-ancestors 'none'; base-uri 'none'; form-action 'none'`.
 - The bearer travels in the `Authorization` header only, never in an address or a cookie (see
   "Signing in" for where the browser keeps it). A 401 signs out; a `confirm_required` answer shows the exact text and
@@ -377,6 +377,12 @@ every setting from `settings.show`, and applying runs the existing operations.
   resent with it. An approval-required change answers 202: the screen shows "Waiting for approval"
   with the approval id, the `cardea approve <id>` command and a link to the approvals screen. Nothing
   is approved in the browser.
+- **Try it now** (`TryIt.tsx`, PANT-3007): after a new receptionist is applied, a card offers a short
+  typed try through `try.start`, `try.say` and `try.end`, with no memory and nothing stored. The
+  receptionist's lines are drawn only from the envelope's `untrusted` part, as text. A line such as
+  "fewer fillers" changes the try and starts it again; the words saying so are Cardea's. "Finish" shows
+  what was tried, and "Keep it" sends `settings.set` for each change, which for these protected keys
+  answers 202: "Waiting for approval" with the `cardea approve <id>` command.
 - **Settings** (`Settings.tsx`, `src/settings/protected.ts`): the groups from `settings.show`, each
   setting edited in place and saved through `settings.set` with confirmation. Settings in the
   approval-required class (the level and whether it may respond, recording defaults, the fixed
@@ -451,4 +457,6 @@ takes over, speaks on, releases, puts through and ends a call, checking what the
 opens the other screens on the real service. `CARDEA_UI_E2E_SHOTS=<folder>` saves a picture of each
 state, at phone and desktop size, light and dark; keep that folder outside the repository.
 
-Both are run by hand. Neither is part of `npm test` or `scripts/verify`.
+Both run in `scripts/verify` separately from `npm test`. The [browser gate](browser-gate.md)
+also walks setup, audits contrast and checks PWA installability. A missing browser skips both
+steps and fails verification.

@@ -68,7 +68,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     const cli = adapterCli(await homeWith('studio'));
     const { capabilities, adapters } = await list(cli);
 
-    expect(capabilities).toHaveLength(18);
+    expect(capabilities).toHaveLength(19);
     expect(capabilities).toEqual([...CAPABILITY_IDS]);
     // Every capability appears, and secrets and memory have defaults.
     for (const capability of capabilities) expect(rowsOf(adapters, capability).length, capability).toBeGreaterThan(0);
@@ -127,7 +127,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     const plain = await cli.run('adapters', 'list');
     expect(plain.code).toBe(0);
     expect(plain.out).toMatch(
-      /^capabilities: secrets, memory, llm, stt, tts, channel, numbers, voice_runtime, calendar, booking, email, translation, room_sound, embeddings, notes_source, storage, character, outreach_check$/m,
+      /^capabilities: secrets, memory, llm, stt, tts, channel, numbers, voice_runtime, calendar, booking, email, translation, room_sound, embeddings, notes_source, storage, character, outreach_check, contacts_sink$/m,
     );
     expect(plain.out).toMatch(/^secrets\s+secrets\.local\s+Local secrets\s+active\s+-$/m);
     expect(plain.out).toMatch(/^stt\s+-\s+-\s+not available in this version\s+-$/m);
@@ -136,7 +136,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
 
     // With `secrets.local` alone, as the mechanism first shipped: every other capability has nothing.
     const only = await list(adapterCli(await homeWith('studio'), { adapters: [secretsLocal] }));
-    expect(only.adapters).toHaveLength(18);
+    expect(only.adapters).toHaveLength(19);
     expect(only.adapters.filter((r) => r.state === NOT_AVAILABLE).map((r) => r.capability)).toEqual(
       CAPABILITY_IDS.filter((id) => id !== 'secrets'),
     );
@@ -180,6 +180,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       'storage',
       'character',
       'outreach_check',
+      'contacts_sink',
     ]);
     expect([...CAPABILITY_IDS]).toEqual([...ENGINE_CAPABILITY_IDS, ...APPLICATION_CAPABILITY_IDS]);
     expect([...CAPABILITY_IDS]).toEqual([
@@ -201,6 +202,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       'storage',
       'character',
       'outreach_check',
+      'contacts_sink',
     ]);
     expect(new Set(CAPABILITY_IDS).size).toBe(18);
     expect(CAPABILITY_IDS).not.toContain('calls');
@@ -217,7 +219,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
         expect(row.state, `${id} ${row.adapter}`).toBe(row.adapter === null ? NOT_AVAILABLE : CAN_BE_CHOSEN);
     }
 
-    // The registry refuses an adapter of an id that is not one of the eleven.
+    // The registry refuses an adapter of an id that is not one of the twelve.
     for (const gone of ['calls', 'meetings']) {
       const adapter = { ...toyAdapter('toy.x'), capability: gone, id: `${gone}.x` } as AdapterDescriptor<string>;
       expect(() => createAdapterMechanism({ env: {}, adapters: [secretsLocal, adapter] })).toThrow(

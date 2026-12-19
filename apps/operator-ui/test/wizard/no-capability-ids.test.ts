@@ -33,13 +33,13 @@ function capabilityIds(): string[] {
 
 /**
  * Adapter ids (`<capability>.<name>`) and their names, and provider ids and names, from the adapter
- * sources of the application and the engine. A generic name ("local", "builtin") counts only as the
+ * sources of the application and the engine. A generic name ("local", "builtin", "none") counts only as the
  * full id.
  */
 function adapterNames(capabilities: string[]): string[] {
   // Field keys such as room_sound.choice also match the adapter pattern. The browser
   // knows "choice" as a field kind, but must still never name the full key.
-  const generic = new Set(['local', 'builtin', 'choice', ...capabilities]);
+  const generic = new Set(['local', 'builtin', 'none', 'choice', ...capabilities]);
   const sources = [
     ...files(join(root, 'apps', 'receptionist', 'src', 'adapters')),
     ...files(join(root, 'packages', 'conversation', 'src')),

@@ -18,10 +18,11 @@ describe('R0.16 wizard recording step (B6.19)', () => {
       expect(type.records).toBe(true);
       const plan = buildWizardPlan(testRegistry(), type, {});
       const step = recordingStep(plan.steps);
-      // After the forward target (and answering, for a type that may respond), before review.
+      // After the forward target and how it sounds (and answering, for a type that may respond), before review.
       const stepIds = plan.steps.map((s) => s.id);
       expect(stepIds.slice(stepIds.indexOf('forward_target'), stepIds.indexOf('review') + 1)).toEqual([
         'forward_target',
+        'sound',
         ...(type.level === 'responding' ? ['answers'] : []),
         ...(type.id === 'internal-call-centre' ? ['accounts'] : []),
         'recording',

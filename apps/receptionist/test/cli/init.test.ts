@@ -1,5 +1,6 @@
 // `cardea init`, `receptionist add` and `receptionist list` end to end on the real operations and
 // core services (B2.9, B2.10). Every test uses a fresh home under TMPDIR, never the default data directory.
+
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,6 +12,7 @@ import { writeAudit } from '../../src/log/audit.js';
 import { ReceptionistStores } from '../../src/store/receptionist-store.js';
 import { parseSlug, type Slug } from '../../src/store/slug.js';
 import { openSystemStore } from '../../src/store/system-store.js';
+import { testHomeRoot } from '../support/test-home.js';
 import { cardea } from './helpers.js';
 
 // A scripted run answers the recording question outright (B6.19); every other answer is a default.
@@ -43,7 +45,7 @@ afterEach(async () => {
 
 /** A home that does not exist yet, inside the per-test scratch directory. */
 function cleanHome(): HomePath {
-  return join(process.env.CARDEA_HOME ?? '', 'instance') as HomePath;
+  return join(testHomeRoot(), 'instance') as HomePath;
 }
 
 function slug(input: string): Slug {
@@ -196,7 +198,7 @@ describe('cardea init', () => {
 
   it('creates what is missing in a directory that already exists and keeps an existing token', async () => {
     // `mktemp -d` in the README makes the directory first.
-    const home = process.env.CARDEA_HOME as HomePath;
+    const home = testHomeRoot() as HomePath;
     const first = await init(home);
     expect(first.out).toContain('created: registry, operator token, receptionist\nexisted: home\n');
     const token = operatorToken(home);
@@ -366,7 +368,7 @@ describe('cardea receptionist add and list', () => {
 
   it('every error names the fix and changes nothing', async () => {
     // A home that was never initialised: nothing is created by add or list.
-    const empty = process.env.CARDEA_HOME as string;
+    const empty = testHomeRoot();
     const noInitAdd = await cardea({ CARDEA_HOME: empty }, 'receptionist', 'add', 'studio', '--brand', 'B');
     expect(noInitAdd.exitCode).toBe(1);
     expect(noInitAdd.err).toMatch(/^error: --blurb: /);

@@ -1,9 +1,15 @@
 import { createGmail } from '../../../../src/adapters/channel/gmail/descriptor.js';
+import type { Autonomy } from '../../../../src/channels/autonomy.js';
+import type { ChannelContext } from '../../../../src/channels/kind.js';
 import { TEXT_LIMIT_DEFAULTS } from '../../../../src/channels/text/limits.js';
+import type { ConversationHost } from '../../../../src/contracts/index.js';
 import type { OutreachCheck } from '../../../../src/contracts/outreach.js';
 import { mailboxReplies } from '../../../../src/replies/mailbox.js';
 import { stayOut } from '../../../../src/replies/outreach.js';
 import { listHeldReplies } from '../../../../src/replies/store.js';
+import type { Store } from '../../../../src/store/sqlite.js';
+import { listThreadOwners, threadOwners } from '../../../../src/threads/owners.js';
+import type { MailTriage } from '../../../../src/triage/mail.js';
 import { TEXT_SALT, textRig } from '../../../channels/text/rig.js';
 import { fakeGmail, intervals, settings } from '../../../support/fake-gmail.js';
 
@@ -11,9 +17,23 @@ export async function mailRig(
   configure?: (fake: ReturnType<typeof fakeGmail>['fake']) => void,
   overrides = {},
   tool?: OutreachCheck,
+  opts: {
+    audience?: 'guests' | 'operator_only';
+    /** The connection's mode now (PANT-2940); by default it follows the audience. */
+    autonomy?: () => Autonomy;
+    /** The leak guard on a mail about to be sent; none by default, so nothing is sent. */
+    outbound?: ChannelContext['outbound'];
+    before?: (rig: Awaited<ReturnType<typeof textRig>>) => Promise<void>;
+    /** Inbound triage over the rig's store, under the connection's key (PANT-2985); none by default. */
+    triage?: (store: Store, connection: string) => MailTriage;
+    /** Told of each message that arrives in a thread (PANT-2939). */
+    dispatch?: ChannelContext['dispatch'];
+  } = {},
 ) {
-  const rig = await textRig({ channelId: 'channel.gmail' });
-  const { fake, scope } = fakeGmail();
+  const channelId = 'channel.gmail';
+  const rig = await textRig({ channelId, audience: opts.audience ?? 'guests' });
+  await opts.before?.(rig);
+  const { fake, scope, kv } = fakeGmail();
   configure?.(fake);
   const time = intervals();
   const channel = await createGmail(
@@ -25,21 +45,39 @@ export async function mailRig(
       limits: () => TEXT_LIMIT_DEFAULTS,
       resolveContact: (id) => id,
       audience: () => rig.audience.now,
-      stayOut: (person, thread) => stayOut(rig.store, 'channel.gmail', thread, person, async () => tool),
-      mailbox: mailboxReplies(rig.store, 'channel.gmail', 7),
+      stayOut: (person, thread) => stayOut(rig.store, channelId, thread, person, async () => tool),
+      mailbox: mailboxReplies(rig.store, channelId, 7),
+      threads: threadOwners(rig.store, channelId),
+      ...(opts.triage === undefined ? {} : { triage: opts.triage(rig.store, channelId) }),
+      events: { bus: rig.bus, scopeId: rig.slug, channelId },
       onError: (e) => void rig.errors.push(e),
+      ...(opts.autonomy === undefined ? {} : { autonomy: opts.autonomy }),
+      ...(opts.outbound === undefined ? {} : { outbound: opts.outbound }),
+      ...(opts.dispatch === undefined ? {} : { dispatch: opts.dispatch }),
     },
     { fetchImpl: fake.fetchImpl },
     time.wait,
   );
+  // What each session was begun with, as the channel handed it to the host.
+  const begun: Parameters<ConversationHost['begin']>[0][] = [];
+  const host: ConversationHost = {
+    begin(init) {
+      begun.push(init);
+      return rig.host.begin(init);
+    },
+  };
   const stop = new AbortController();
-  const done = channel.run(rig.host, stop.signal);
+  const done = channel.run(host, stop.signal);
   await time.first;
   return {
     ...rig,
     fake,
+    kv,
+    channel,
     advance: time.advance,
+    begun,
     replies: () => listHeldReplies(rig.store),
+    owners: () => listThreadOwners(rig.store),
     async close() {
       stop.abort();
       await done;

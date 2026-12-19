@@ -21,10 +21,19 @@ import {
   stackGroupOf,
   stackPiece,
 } from '../../adapters/stack.js';
+import { GEMINI_LIVE_MODELS } from '../../adapters/voice-runtime/gemini-live/descriptor.js';
+import { GEMINI_LIVE_RUNTIME, unsafePairReason, unsafeRuntimeReason } from '../../safety/model-runs.js';
 import { ADAPTER_ANSWERS } from '../adapter-answers.js';
 import { optionLabel } from '../options.js';
 import type { CoreWizardStep, StackRow } from '../plan.js';
-import { stackRowLine as rowLine, SECTION_PIECES, SETUP_CHOICES, shownAdapter as shown } from './core.js';
+import {
+  LLM_CAPABILITY,
+  stackRowLine as rowLine,
+  SECTION_PIECES,
+  SETUP_CHOICES,
+  shownAdapter as shown,
+  VOICE_RUNTIME_CAPABILITY,
+} from './core.js';
 import { LOCAL_VOICE_ADAPTER, reachesByBrowserVoice, reachesByPhone } from './reach.js';
 import { STORAGE_ADAPTER_KEY } from './storage.js';
 
@@ -159,7 +168,45 @@ export function choiceConflict(capability: string, adapter: unknown, context: An
     const piece = pieceLabel(capability);
     return `${copy.adapter} copies the key of ${copy.source}, so the ${piece} must be ${copy.source}; ${adapter} cannot run beside it. The earlier choice is kept.`;
   }
+  // A voice runtime and model pair over its safety-run budget cannot be chosen (PANT-2786); a runtime that
+  // is offered only after a pass is refused until the run is on record (PANT-2922, D82).
+  if (capability === VOICE_RUNTIME_CAPABILITY) {
+    const unproven = runtimeRunConflict(adapter, context);
+    if (unproven !== undefined) return unproven;
+    const llm = chosenFor(LLM_CAPABILITY, context);
+    return llm === undefined ? undefined : safetyRunConflict(llm, { ...context, [`adapters.${capability}`]: adapter });
+  }
+  if (capability === LLM_CAPABILITY) return safetyRunConflict(adapter, context);
   return undefined;
+}
+
+/** The model the operator chose for an llm adapter: its `model` answer, or the typed name after "other". */
+function chosenModel(llm: string, answers: Answers): string | undefined {
+  const own = ownAnswers(llm, answers);
+  const model = own.model === 'other' ? own.model_other : own.model;
+  return typeof model === 'string' && model.trim() !== '' ? model.trim() : undefined;
+}
+
+/**
+ * Why the model of `llm`, with the voice runtime of `answers`, cannot be chosen: its latest safety run
+ * (src/safety/model-runs.yaml) went over the failure budget. Undefined while no model is named yet.
+ */
+export function safetyRunConflict(llm: string, answers: Answers): string | undefined {
+  const model = chosenModel(llm, answers);
+  if (model === undefined) return undefined;
+  const runtime = chosenFor(VOICE_RUNTIME_CAPABILITY, answers);
+  return unsafePairReason({ ...(runtime !== undefined && runtime !== 'none' ? { runtime } : {}), llm, model });
+}
+
+/**
+ * Why a voice runtime that is offered only after a pass of the safety run cannot be chosen: the run of its
+ * pair with its own model (the `model` answer of the adapter, else its default) is missing or over budget.
+ */
+export function runtimeRunConflict(adapter: string, answers: Answers): string | undefined {
+  if (adapter !== GEMINI_LIVE_RUNTIME) return undefined;
+  const given = ownAnswers(adapter, answers).model;
+  const model = typeof given === 'string' && given.trim() !== '' ? given.trim() : GEMINI_LIVE_MODELS[0];
+  return unsafeRuntimeReason(adapter, model);
 }
 
 /** A piece as the operator reads it, in a sentence. */

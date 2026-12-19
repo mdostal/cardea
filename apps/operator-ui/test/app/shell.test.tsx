@@ -7,8 +7,10 @@ import { renderApp } from '../support/render';
 
 const LABELS = [
   'Live',
+  'Inbox',
   'Calls',
   'Contacts',
+  'Contacts outbox',
   'Levels',
   'Messages',
   'Waiting replies',

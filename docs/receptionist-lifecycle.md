@@ -19,6 +19,7 @@ cardea receptionist backup <slug> --to <dir>
 
 - Creates `<dir>/<slug>-<timestamp>/` with mode `0700`.
 - Copies the SQLite database using `VACUUM INTO` so the snapshot is consistent while the service is running.
+- Includes `install-memory.db`, a separate SQLite snapshot of **all receptionists’ built-in caller memory**. It holds cards, conversations, indexes, vectors and the contact salt. Keep the whole backup private even when exporting a single receptionist. The server move command omits this snapshot.
 - Copies the receptionist's adapter directories and local recording files (symlinks are never followed).
 - Writes `manifest.json` with the Cardea version, schema version, per-table row counts, adapter ids, required secret names, and what was left out.
 - Never copies `secrets.env` or any secret value.
@@ -36,6 +37,14 @@ cardea receptionist restore --from <backup-dir> [--as <slug>]
 - Runs database migrations forward; refuses backups created by a newer schema version.
 - Leaves the restored receptionist in state `blocked` until `cardea doctor` passes, because secrets are never included in backups.
 - Over the operator API and MCP, `receptionist.restore` is approval-required and `--from` must be under `<home>/backups/`.
+
+### Recover after disk loss
+
+Stop the service and point `CARDEA_HOME` at a fresh, empty directory. Run the restore command above without `--as`, using the local backup directory or `<storage_folder>/backups/<stamp>/<slug>`. The first restore recovers the install identity, caller lookup salt, memory sharing setting and built-in memory. Retire the old home before reusing the same storage folder. Restore the remaining receptionists from the same copy cycle. Re-enter secrets and run `cardea doctor`.
+
+With encrypted off-site backups (`storage.restic`), `scripts/restore-drill` restores the latest snapshot and runs these restores for you; the whole drill is in [restore-drill.md](restore-drill.md).
+
+A restore with `--as` or into a registry with receptionists leaves shared memory alone. Older backups without a memory snapshot restore only the receptionist. A backup with a missing declared snapshot cannot recover the install.
 
 ## Remove a receptionist
 
@@ -68,6 +77,7 @@ cardea receptionist remove <slug> [--backup-to <dir>] [--drain-seconds <n>] [--n
 - The receptionist's database (knowledge, contacts, calls, transcripts, messages, settings)
 - Adapter files under `<home>/receptionists/<slug>/`
 - Route bindings in the instance registry
+- Contact proposals the receptionist made, in the contacts outbox in `<home>/install/memory.db`, whatever their state (waiting, sent, dropped or failed); they are deleted with `secure_delete` on, and the statement gives the count
 
 **What is NOT erased:**
 

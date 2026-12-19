@@ -94,7 +94,15 @@ export interface SystemStore {
    */
   registerReceptionist(
     receptionist: Store,
-    input: { id: string; slug: Slug; brand: string; blurb: string; actor: AuditActor; pending?: boolean },
+    input: {
+      id: string;
+      slug: Slug;
+      brand: string;
+      blurb: string;
+      actor: AuditActor;
+      pending?: boolean;
+      recovery?: { instanceId: string; contactSalt: string; shared: string };
+    },
   ): Promise<void>;
   /**
    * Takes back a registration whose setup was rolled back: deletes the registry row and the
@@ -288,9 +296,19 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
       return raw === undefined ? undefined : toRow(raw);
     },
     registerReceptionist: (receptionist, input) =>
-      recordReceptionistCreated(receptionist, store, { receptionistId: input.id, actor: input.actor }, (tx) =>
-        insertRow(tx, input),
-      ),
+      recordReceptionistCreated(receptionist, store, { receptionistId: input.id, actor: input.actor }, async (tx) => {
+        if (input.recovery) {
+          if (await tx.get('select 1 from receptionists limit 1'))
+            throw new Error('Recovery requires an empty registry.');
+          await tx.run("update meta set value = ? where key = 'instance_id'", [input.recovery.instanceId]);
+          await tx.run("update meta set value = ? where key = 'contact_salt'", [input.recovery.contactSalt]);
+          await tx.run(
+            "insert into install_settings (key,value,updated_at) values ('callers.shared_memory',?,?) on conflict(key) do update set value=excluded.value",
+            [input.recovery.shared, new Date().toISOString()],
+          );
+        }
+        await insertRow(tx, input);
+      }),
     removeReceptionist: (id) =>
       store.transaction(async (tx) => {
         await tx.run('delete from system_audit where receptionist_id = ?', [id]);
