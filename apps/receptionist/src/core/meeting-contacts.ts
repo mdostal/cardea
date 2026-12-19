@@ -5,12 +5,15 @@ import { createMeetingChatStore } from '../meetings/chat/store.js';
 import { CHAT_IMPORT_MAX_MESSAGES } from '../meetings/chat/types.js';
 import { type Evidence, extractContacts, type Field, type Message } from '../meetings/contact-extraction.js';
 import { createMeetingStore } from '../meetings/store.js';
+import { runningService } from '../home/run-file.js';
 import { RefusedOperationError } from '../operations/registry.js';
 import type { ChangeBy } from '../operations/types.js';
 import { readSettings } from '../settings/service.js';
 import type { HomePath, Slug } from '../store/slug.js';
+import type { ReceptionistStore } from '../store/receptionist-store.js';
 import type { Store } from '../store/sqlite.js';
 import type { AdapterMechanism } from './main.js';
+import { dropMeetingPeople, type MeetingOutboxInput, offerMeetingPeople } from './meeting-outbox.js';
 import { auditMeeting, withReceptionistFile } from './meetings-access.js';
 
 interface Row {
@@ -18,6 +21,7 @@ interface Row {
   state: 'draft' | 'approved' | 'rejected';
   evidence: string;
   edited: number;
+  person: string;
 }
 type Decision = { action: 'approve' | 'reject' } | { action: 'edit'; field: Field; value: string };
 
@@ -34,6 +38,27 @@ async function sources(db: Store, id: string): Promise<Message[]> {
 }
 
 const decode = (row: Row) => JSON.parse(row.evidence) as Evidence[];
+const personOf = (row: Row) => ({ person: row.person, fields: decode(row) });
+
+/** What the outbox needs to offer, revise or drop people of this meeting (PANT-2884). */
+function outboxInput(
+  home: HomePath,
+  store: ReceptionistStore,
+  slug: Slug,
+  meetingId: string,
+  people: Row[],
+  messages: Message[],
+): MeetingOutboxInput {
+  return {
+    store,
+    slug,
+    meetingId,
+    people: people.map(personOf),
+    messages,
+    operatorUrl: runningService(home)?.operatorUrl,
+    now: new Date().toISOString(),
+  };
+}
 function keys(values: Evidence[]) {
   return values
     .filter((v) => ['name', 'email', 'linkedin'].includes(v.field))
@@ -55,7 +80,7 @@ export function meetingContacts(mechanism: AdapterMechanism) {
             country,
             model.ok ? (model.instance as LlmAdapter) : undefined,
           );
-          return await store.transaction(async (tx) => {
+          const done = await store.transaction(async (tx) => {
             if (JSON.stringify(messages) !== JSON.stringify(await sources(tx, id)))
               throw new RefusedOperationError('Meeting data changed. Extract again.');
             const previous = await tx.all<Row>('select * from meeting_contacts where meeting_id=?', [id]);
@@ -80,16 +105,22 @@ export function meetingContacts(mechanism: AdapterMechanism) {
                 }
                 continue;
               }
-              await tx.run("insert into meeting_contacts(id,meeting_id,state,evidence) values(?,?,'draft',?)", [
-                randomUUID(),
-                id,
-                JSON.stringify(values),
-              ]);
+              await tx.run(
+                "insert into meeting_contacts(id,meeting_id,state,evidence,person) values(?,?,'draft',?,?)",
+                [randomUUID(), id, JSON.stringify(values), randomUUID()],
+              );
               added++;
             }
             await auditMeeting(tx, store.receptionistId, 'contacts_extract', id, by);
             return { added, incomplete: result.incomplete };
           });
+          // Everyone the review has not rejected waits in the contacts outbox for the operator.
+          const people = await store.all<Row>(
+            "select * from meeting_contacts where meeting_id=? and state!='rejected' order by rowid",
+            [id],
+          );
+          await offerMeetingPeople(outboxInput(home, store, slug, id, people, messages));
+          return done;
         } finally {
           await runtime.close();
         }
@@ -106,8 +137,8 @@ export function meetingContacts(mechanism: AdapterMechanism) {
       });
     },
     async decide(home: HomePath, slug: Slug, id: string, contact: string, decision: Decision, by: ChangeBy) {
-      return withReceptionistFile(home, slug, (store) =>
-        store.transaction(async (tx) => {
+      return withReceptionistFile(home, slug, async (store) => {
+        const done = await store.transaction(async (tx) => {
           const row = await tx.get<Row>('select * from meeting_contacts where meeting_id=? and id=?', [id, contact]);
           if (!row) throw new RefusedOperationError('No such meeting contact. List the contacts again.');
           const state: Row['state'] =
@@ -129,8 +160,17 @@ export function meetingContacts(mechanism: AdapterMechanism) {
           }
           await auditMeeting(tx, store.receptionistId, `contacts_${decision.action}`, id, by);
           return { id: current, state } as const;
-        }),
-      );
+        });
+        // The outbox follows the review: a rejected person no longer waits, an edited one waits as edited.
+        const row = await store.get<Row>('select * from meeting_contacts where id=?', [done.id]);
+        if (row !== undefined) {
+          const messages = decision.action === 'reject' ? [] : await sources(store, id);
+          const input = outboxInput(home, store, slug, id, [row], messages);
+          if (decision.action === 'reject') await dropMeetingPeople(input);
+          else await offerMeetingPeople(input, { revise: decision.action === 'edit' });
+        }
+        return done;
+      });
     },
   };
 }

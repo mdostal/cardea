@@ -197,3 +197,15 @@ export async function markDropped(db: Store, receptionistId: string, id: string,
   );
   return done.changes > 0;
 }
+
+/** The row one idempotency key names, with its state; undefined when nothing was ever held for it. */
+export async function findByKey(
+  db: Store,
+  receptionistId: string,
+  key: string,
+): Promise<{ id: string; state: OutboxState } | undefined> {
+  return db.get<{ id: string; state: OutboxState }>(
+    'select id, state from contacts_outbox where receptionist_id = ? and idempotency_key = ?',
+    [receptionistId, key],
+  );
+}
