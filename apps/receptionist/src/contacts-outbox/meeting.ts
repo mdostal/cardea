@@ -60,7 +60,8 @@ const nameOf = (person: MeetingPerson): string | undefined =>
  * Who introduced whom: a message or a turn where its author introduces another person the meeting
  * found ("let me introduce Bram", "meet Celeste Ortiz", "introducing Bram to Celeste"). A full name, or a
  * first name only one person has, names a person; nobody is ever made up from an introduction, and a
- * message that reads like an instruction introduces nobody. The first introduction of a person wins.
+ * message that reads like an instruction introduces nobody, nor does a greeting ("nice to meet Bram"). The
+ * first introduction of a person wins.
  */
 export function findIntroductions(
   messages: readonly Message[],
@@ -84,7 +85,7 @@ export function findIntroductions(
     for (const target of spellings) {
       if (found.has(target.person) || target.name.toLowerCase() === author.toLowerCase()) continue;
       const said = new RegExp(
-        `\\b(?:introduce|introducing|meet|say (?:hi|hello) to)\\s+(?:${target.pattern})\\b(?:\\s+to\\s+(.{1,200}))?`,
+        `\\b(?:introduce|introducing|(?<!\\bto\\s+)meet|say (?:hi|hello) to)\\s+(?:${target.pattern})\\b(?:\\s+to\\s+(.{1,200}))?`,
         'i',
       ).exec(message.text);
       if (said === null) continue;

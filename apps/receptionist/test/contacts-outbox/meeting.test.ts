@@ -86,6 +86,12 @@ describe('meeting contact proposals (PANT-2884)', () => {
       await people(),
     );
     expect(none.size).toBe(0);
+    // Meeting someone is not introducing them.
+    const greeting = findIntroductions(
+      [{ source: 'chat', id: 'y', author: 'Avery Example', text: 'Nice to meet Bram, and great to meet Celeste' }],
+      await people(),
+    );
+    expect(greeting.size).toBe(0);
   });
 
   it('names the platform alone when the invitation had no title', async () => {

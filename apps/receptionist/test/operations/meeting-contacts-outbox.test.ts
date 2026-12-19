@@ -219,7 +219,7 @@ describe('a meeting review and the contacts outbox (PANT-2884)', () => {
       await access.close();
     }
     expect(await outbox(h)).toEqual([]);
-    expect(await review(h, id)).toEqual([]);
+    await expect(review(h, id)).rejects.toThrow('No such meeting');
   });
 
   it('erasing the organiser removes the proposals of the meetings they organised', async () => {

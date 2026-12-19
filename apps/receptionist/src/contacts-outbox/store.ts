@@ -43,14 +43,17 @@ function present(raw: RawRow): OutboxRow {
   return { ...rest, proposal: contactProposalSchema.parse(JSON.parse(proposal_json)) };
 }
 
-/** True when a stored proposal says what `next` says, whatever time each was made. */
+/**
+ * True when a stored proposal says what `next` says, whatever time each was made and whether the service
+ * ran to give it a link: neither is a detail of the person.
+ */
 function sameDetails(storedJson: string, next: ContactProposal): boolean {
+  const details = (p: ContactProposal) => {
+    const { link: _link, ...source } = p.source;
+    return JSON.stringify({ ...p, source: { ...source, at: '' } });
+  };
   try {
-    const stored = contactProposalSchema.parse(JSON.parse(storedJson));
-    return (
-      JSON.stringify({ ...stored, source: { ...stored.source, at: '' } }) ===
-      JSON.stringify({ ...next, source: { ...next.source, at: '' } })
-    );
+    return details(contactProposalSchema.parse(JSON.parse(storedJson))) === details(next);
   } catch {
     return false;
   }
