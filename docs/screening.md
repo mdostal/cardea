@@ -273,7 +273,41 @@ On a card you can:
 cardea inbound list studio [--lane open|waiting|sent|quarantined]
 ```
 
-The API and MCP operation is `inbound.list`. It returns the thread id, sender, subject, preview and draft only as marked untrusted data. Proposed times and the pre-call cheatsheet are not on the cards yet; they come with booking on mail and the context-first asks.
+The API and MCP operation is `inbound.list`. It returns the thread id, sender, subject, preview and draft only as marked untrusted data. Proposed times and the pre-call cheatsheet are not on the cards yet; the cheatsheet is its own operation (below) and the cards show it with S13.12.
+
+### Asking for context first
+
+A message routed to `request_context_first` (promising, but it leaves out what it pays, what the work is, or who is asking, or the sender is not verified) gets a reply that asks first. That reply is made only of lines the operator wrote, in the protected `context_asks` block (D41, D62):
+
+| Setting | Used |
+|---|---|
+| `context_asks.opening`, `context_asks.closing` | Around every ask. |
+| `context_asks.compensation` | The message did not say what it pays. |
+| `context_asks.scope` | The message did not say what the work is. |
+| `context_asks.role` | The role does not match what the operator does. |
+| `context_asks.general` | Any other reason (an unverified sender, a young domain, a held lookup). |
+| `context_asks.async_video` | Offers a short recorded video, when the calendar policy has it on. |
+| `context_asks.screener_call` | Offers a short screener call, when the calendar policy has it on; its earliest date follows. |
+
+Each line is one line of at most 400 characters. No model writes the ask, and the code refuses any figure the operator did not write: the only numbers that may appear beyond the lines are the screener call's date. Red flags and signal notes never reach the ask. With no line written, no ask is drafted and the thread waits for the operator. On Gmail the ask is held as the thread's draft like any other reply ([channels.md](channels.md#inbound-triage-on-gmail)).
+
+Setup asks "Write the lines of a context-first ask now?" (Enter: later). On yes it asks each line, all optional. Afterwards:
+
+```sh
+cardea settings set studio context_asks.opening "Thanks for writing; one question before we book anything."
+```
+
+Over the API and MCP, setting a line or adding a receptionist with one only creates a pending approval.
+
+### The pre-call cheatsheet
+
+For a thread routed `escalate_or_book`, the cheatsheet is one screen to read before the call: who is writing, their company and role, what they want, the route and whether the sender is verified, the history from the contacts store (their level and up to five earlier threads from the same address), the dispatch context packet once S13.10 provides one, the red flags (for the operator only), and up to three slots from the calendar policy and the busy calendars, with the policy's fallbacks.
+
+```sh
+cardea inbound cheatsheet studio <thread> [--connection channel.gmail:<account>]
+```
+
+The API and MCP operation is `inbound.cheatsheet` (scope `read_sensitive`). Everything the sender wrote, and the rendered sheet, are returned only as marked untrusted data. When the calendar cannot be read the sheet says so and offers no slot; the reason is not shown.
 
 ### On a live mail connection
 
