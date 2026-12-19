@@ -24,6 +24,7 @@ import {
   fallbackStatesOf,
   isHexColor,
   type OptionalCharacterState,
+  placementRefusals,
   type ValidatedImage,
   type ValidatedModel,
   type ValidatedWikiPage,
@@ -58,7 +59,8 @@ export type ImportCharacterResult =
   { ok: true; character: InstalledCharacter } | { ok: false; errors: CharacterValidationIssue[] };
 
 /**
- * Validates `sourceFolder` and copies `character.yaml` plus every validated image into
+ * Validates `sourceFolder`, refuses a character that may not be placed on a receptionist (an unconsented
+ * likeness or a licence without live-agent use, PANT-2894), and copies `character.yaml` plus every validated image into
  * `<home>/receptionists/<slug>/character/`. Replaces any previous character atomically.
  */
 export function importCharacterFromFolder(
@@ -70,6 +72,10 @@ export function importCharacterFromFolder(
   const validation = validateCharacterFolder(sourceFolder);
   if (!validation.ok) {
     return { ok: false, errors: validation.errors };
+  }
+  const refusals = placementRefusals(validation.manifest);
+  if (refusals.length > 0) {
+    return { ok: false, errors: refusals };
   }
 
   const targetDir = characterDirOf(home, slug);
