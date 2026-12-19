@@ -42,6 +42,13 @@ export function introAskLine(slug: string, meetingId: string): string {
   return `${slug} was invited to post your intro in a meeting chat. To post it, run: cardea meetings intro approve ${slug} ${meetingId}`;
 }
 
+/** The follow-up packet after a networking meeting: how many contact drafts are held, and where to review them. */
+export function harvestLine(slug: string, meetingId: string, added: number, incomplete: boolean): string {
+  const drafts = added === 1 ? '1 new contact draft is' : `${added} new contact drafts are`;
+  const partly = incomplete ? ' Some of the meeting could not be read.' : '';
+  return `${slug} left a networking meeting: ${drafts} held for you.${partly} To review them, run: cardea meetings contacts list ${slug} ${meetingId}`;
+}
+
 export function attachIntroDrop(deps: AttachIntroDeps): AttachedIntro {
   let closed = false;
   const drop = createIntroDrop({
@@ -49,9 +56,10 @@ export function attachIntroDrop(deps: AttachIntroDeps): AttachedIntro {
     config: deps.config,
     claim: deps.claim,
     ...(deps.media.sendChat === undefined ? {} : { sendChat: deps.media.sendChat }),
-    ask: (room) => deps.notify(deps.slug, introAskLine(deps.slug, deps.meetingId)).catch((error: unknown) => {
-      deps.warn(error, `the operator could not be told of an intro waiting in room ${room}`);
-    }),
+    ask: (room) =>
+      deps.notify(deps.slug, introAskLine(deps.slug, deps.meetingId)).catch((error: unknown) => {
+        deps.warn(error, `the operator could not be told of an intro waiting in room ${room}`);
+      }),
     outcome: (room: number, outcome: IntroOutcome) => {
       deps.record(room, outcome).catch((error: unknown) => deps.warn(error, 'an intro outcome could not be stored'));
     },

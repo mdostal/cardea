@@ -54,6 +54,7 @@ import type { InstallAuditKind } from '../log/audit.js';
 import { createLogger, type Logger } from '../log/logger.js';
 import { storedHostedWiring } from '../meetings/hosted.js';
 import { buildJoinerKinds, type JoinerKinds } from '../meetings/joiners.js';
+import { harvestLine } from '../meetings/networking/live.js';
 import type { MeetingRunnerClock } from '../meetings/runner.js';
 import { dispatchSettings } from '../operations/dispatch-settings.js';
 import { operations } from '../operations/index.js';
@@ -569,6 +570,15 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     kinds: mechanism.joinerKinds,
     warn: warnFor,
     ...(opts.meetingsClock === undefined ? {} : { clock: opts.meetingsClock }),
+    // Networking mode (PANT-2766): the intro ask and the follow-up packet go to the operator's channels.
+    notify: async (slug, text) => notices?.tell(slug, text),
+    async harvest(slug, id) {
+      const { added, incomplete } = await meetingContacts(mechanism).extract(home, slug, id, {
+        actor: 'system',
+        via: 'cli',
+      });
+      await notices?.tell(slug, harvestLine(slug, id, added, incomplete));
+    },
   });
   const baseServices = instanceServices(env, mechanism);
   const services: OperationServices = {

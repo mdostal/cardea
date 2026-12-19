@@ -4,7 +4,7 @@ import type { MeetingRoomSignal, MeetingUtterance, TextMeetingMedia } from '../.
 import { createEventBus } from '../../../src/events/bus.js';
 import { untrustedText } from '../../../src/events/types.js';
 import type { IntroOutcome } from '../../../src/meetings/networking/intro.js';
-import { attachIntroDrop, introAskLine, type NetworkingConfig } from '../../../src/meetings/networking/live.js';
+import { attachIntroDrop, harvestLine, introAskLine, type NetworkingConfig } from '../../../src/meetings/networking/live.js';
 
 const SLUG = 'studio';
 const MEETING = 'meeting-0001';
@@ -159,5 +159,12 @@ describe('networking mode in a meeting (PANT-2766)', () => {
       [0, 'lapsed'],
     ]);
     expect(m.warned).toEqual([]);
+  });
+
+  it('the follow-up packet is one fixed line naming the review command', () => {
+    expect(harvestLine(SLUG, MEETING, 1, false)).toBe(
+      `${SLUG} left a networking meeting: 1 new contact draft is held for you. To review them, run: cardea meetings contacts list ${SLUG} ${MEETING}`,
+    );
+    expect(harvestLine(SLUG, MEETING, 3, true)).toContain('3 new contact drafts are held for you. Some of the meeting');
   });
 });
