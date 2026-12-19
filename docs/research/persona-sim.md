@@ -169,6 +169,43 @@ Tests: `apps/receptionist/test/wizard/persona-sim-fixes-screens.test.ts`.
 - The increases were the stack (f15, 10 to 11), carrier (f22, 9 to 21), invitation address (f31, 7 to 12), recording privacy (f41, 5 to 7), simultaneous calls (f42, 5 to 14) and uptime (f46, 5 to 10). Several notes matched to f42 questioned whether one person could take three calls even though the box now showed 3.
 - After this measurement the wizard replaced the voice runtime and embeddings labels, explained the two phone companies and who takes simultaneous calls, and clarified what to enter before a meeting mailbox exists. Privacy and uptime concerns remain. The warning about the free link stays visible.
 
+#### Comparison by finding
+
+The original `docs/research/persona-sim/first` baseline and the first rerun use the same 25 browser and terminal personas. The last column covers only the 18 original reporters across the six findings retested after the wording changes in 64e163a2 (648 calls, 628191 tokens). Compare it to the original counts for those six rows. A dash means the finding was outside that follow-up. Counts are simulated reports, and the matcher sometimes groups related concerns together.
+
+| Finding | Original /25 | eaf32fa8 /25 | Follow-up /18 |
+|---|---:|---:|---:|
+| f12 Jargon and technical terms systemd podman Dockerfile on where.service screen | 11 | 3 | — |
+| f13 Unclear term Twilio Auth Token on channel.phone-twilio.calls screen | 11 | 8 | 0 |
+| f14 Fear of unexpected charges when selecting numbers or carrier options | 10 | 3 | — |
+| f15 Confusing technical jargon on choice stack screen | 10 | 11 | 2 |
+| f16 Unclear phone number international format requirements on forward target screen | 10 | 3 | — |
+| f18 Confused or hesitated about default greeting instructions and pressing Enter in browser | 9 | 0 | — |
+| f19 Confusing long text about buying numbers versus scripts on phone_number screen | 9 | 0 | — |
+| f20 Hesitation identifying local versus remote machine on where.place screen | 9 | 8 | — |
+| f21 Terminal command requirement to enable answers feels overly technical for browser wizard | 9 | 3 | — |
+| f22 Unclear technical terms like Plivo or Deepgram on carrier screen | 9 | 21 | 8 |
+| f23 Confusing attendees explanation and settings on invitations screen | 8 | 0 | — |
+| f24 Confusing CLI command instructions on existing_numbers screen | 8 | 0 | — |
+| f25 Confusing terminology and hesitation about model location choices on choice.where screen | 8 | 8 | — |
+| f26 Hesitation over simultaneous/concurrent calls limit on channel.phone-twilio.calls screen | 8 | 2 | 7 |
+| f28 Unclear technical jargon slug and terminal on answers screen | 8 | 7 | — |
+| f30 Excessive legal text and consent warnings on recording screen | 7 | 6 | — |
+| f31 Uncertainty over what email address to input on invite_address screen | 7 | 12 | 9 |
+| f32 Uncertainty whether skipping choice.where affects service or model setup | 7 | 3 | — |
+| f33 Confusing EU legal compliance references on meeting_opening_line screen | 6 | 1 | — |
+| f36 Confusing warning that leaving criteria empty prevents anyone from being put through | 5 | 1 | — |
+| f37 Confusion on channel.phone-plivo.calls due to Deepgram key instructions on Plivo page | 5 | 1 | — |
+| f38 Confusion over applicability of meeting references to phone call screening | 5 | 1 | — |
+| f39 Expected previously selected calendar adapter option on adapters.booking screen | 5 | 4 | — |
+| f40 Hesitation about automatic startup impact on boot on where.start_at_boot screen | 5 | 5 | — |
+| f41 Privacy and patient data safety concerns causing hesitation on call recording | 5 | 7 | — |
+| f42 Uncertainty whether to type explicit 3 for default concurrent calls on channel.phone-twilio.calls | 5 | 14 | 0 |
+| f43 Unclear technical terms like carrier, port, or VoIP on existing_numbers screen | 5 | 0 | — |
+| f44 Unclear term 'blurb' or missing purpose explanation | 5 | 0 | — |
+| f45 Unclear term line owner (slug) on channel.phone-plivo.calls screen | 5 | 1 | — |
+| f46 Worry over cloudflared/quick tunnel lack of uptime guarantee on public_address screen | 5 | 10 | — |
+
 ## Remaining findings, to be filed
 
 Ranked by the personas behind them in the first run. Related findings are merged into one ticket.
