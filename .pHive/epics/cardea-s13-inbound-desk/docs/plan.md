@@ -116,3 +116,13 @@ Personal policy is imported from the operator's own file at run time; fixtures u
 ## Out of scope here
 
 Sending through SMTP; LinkedIn automation (the bridge only carries what another tool reads); CRM, funnel and campaign logic (D55, D87); GigRadar's own changes (gigradar#459).
+
+### S13.14 implementation checks (PANT-2949)
+
+Keep D58's single install space. Within it, bind each receptionist and layer
+separately. Verify with Mnemosyne #79's SDK that the owner plus slug forms
+the qualified name, calendar reads stay private, and persona cannot export
+conversation history. Permit only an optional, host-granted scam lookup for
+screening. Never route caller text to a foreign index automatically. Keep D9
+SQLite and the existing wizard defaults. Supply synthetic recall, isolation,
+freshness and source checks for #80. Reuse S13.2a's account connection flow.
