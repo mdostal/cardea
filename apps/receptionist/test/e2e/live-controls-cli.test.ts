@@ -41,13 +41,6 @@ describe('live-call controls from a separate cardea process (PANT-2787)', () => 
       CARDEA_PUBLIC_PORT: String(publicPort),
       [TEST_PACK_ENV]: pack,
     };
-    const cardea = async (...args: string[]) => {
-      const run = await runCli([...args, '--json'], env);
-      expect(run.err, args.join(' ')).toBe('');
-      expect(run.code, args.join(' ')).toBe(0);
-      return JSON.parse(run.out);
-    };
-
     // Before anything runs, a control says the service is not running.
     const init = await runCli(['init', '--answers', answersFile(files, model.url)], env);
     expect(init.code, init.err).toBe(0);
@@ -66,6 +59,14 @@ describe('live-call controls from a separate cardea process (PANT-2787)', () => 
     const transport = loopbackTransport(`http://127.0.0.1:${publicPort}`);
     cleanups.push(() => transport.close());
     const carrier = new FakeCarrier({ transport, routeId });
+    // A failed control shows what the service logged, so the cause is in the test output.
+    const cardea = async (...args: string[]) => {
+      const run = await runCli([...args, '--json'], env);
+      const where = `${args.join(' ')}\n--- cardea start ---\n${started.output()}`;
+      expect(run.err, where).toBe('');
+      expect(run.code, where).toBe(0);
+      return JSON.parse(run.out);
+    };
 
     const call = await carrier.call();
     expect(call.answer.status).toBe(200);
@@ -74,6 +75,12 @@ describe('live-call controls from a separate cardea process (PANT-2787)', () => 
     relay.say('Hello, this is Riley Sample.');
     await waitFor(() => relay.texts().length > before, 20_000);
     await waitFor(() => carrierApi.twilio.calls('recording.start').length === 1, 20_000);
+    // The caller keeps talking: a call silent for 15 s ends by itself, and each control is a separate
+    // process, which takes seconds on a loaded host.
+    const talking = setInterval(() => {
+      if (relay.isOpen()) relay.say('I am still here.');
+    }, 4_000);
+    cleanups.push(() => clearInterval(talking));
 
     // A separate process sees the live call.
     type Row = { session_id: string; recording_state: string };
@@ -99,6 +106,7 @@ describe('live-call controls from a separate cardea process (PANT-2787)', () => 
     expect(relay.isOpen()).toBe(true);
 
     // It ends the call.
+    clearInterval(talking);
     expect(await cardea('calls', 'end', SLUG, id, '--yes')).toEqual({ session_id: id, ended: true, changed: true });
     await waitFor(() => !relay.isOpen(), 10_000);
     await call.sessionEnded();

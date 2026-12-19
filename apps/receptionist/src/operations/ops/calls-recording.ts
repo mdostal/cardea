@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { RecordingStopError } from '../../recording/control.js';
 import { RecordingStartError } from '../../recording/operator-start.js';
 import { TakeoverError } from '../../takeover/types.js';
-import { OperationError, RefusedOperationError } from '../registry.js';
+import { RefusedOperationError } from '../registry.js';
 import type { Operation } from '../types.js';
 import { slugField } from './fields.js';
 import { inRunningService } from './in-service.js';
@@ -61,9 +61,10 @@ export const callsRecordingStopOperation: Operation<typeof stopInput, typeof sto
       }
       throw error;
     });
+    // Fixed words, so the operator API, and the CLI and stdio MCP that ask it, pass them on (PANT-2787).
     if (result === 'not_live') {
-      throw new OperationError(
-        `${CALL_NOT_LIVE}: ${slug} has no live call with that id, so there is no recording to stop; run cardea calls live ${slug}.`,
+      throw new RefusedOperationError(
+        `${CALL_NOT_LIVE}: this receptionist has no live call with that id, so there is no recording to stop; run cardea calls live.`,
       );
     }
     return { session_id, recording: 'stopped', changed: result === 'stopped' };
