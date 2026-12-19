@@ -20,7 +20,7 @@ describe('live-call controls from a separate cardea process (PANT-2787)', () => 
         const fields = request.response_format?.json_schema?.schema.properties ?? {};
         if (fields.changes !== undefined) return { changes: [] };
         if (fields.summary !== undefined) return { summary: 'The caller spoke with the receptionist.' };
-        return { say: 'Thank you, please go on.', action: null };
+        return { say: 'Thank you, please go on.', action: null, facts: {} };
       }),
     );
 
