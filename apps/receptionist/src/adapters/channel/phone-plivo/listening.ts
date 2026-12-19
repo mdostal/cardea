@@ -35,7 +35,11 @@ export const unheard: SttAdapter = Object.freeze({
 });
 
 /** Speech for one call: listens with `stt`, and speaks as `voice` does. */
-export function adapterListening(stt: SttAdapter, voice: Speech, log?: VoiceLog): Speech {
+export function adapterListening(
+  stt: SttAdapter,
+  voice: Omit<Speech, 'listen'>,
+  log?: VoiceLog,
+): Speech {
   const encoding = stt.encodings.includes('mulaw') ? 'mulaw' : 'pcm16';
   return {
     ...voice,
