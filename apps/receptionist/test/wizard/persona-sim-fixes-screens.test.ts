@@ -121,7 +121,8 @@ describe('persona simulation fixes: screens and copy (PANT-2746)', () => {
     const max = calls?.fields.find((field) => field.name.endsWith('maxConcurrentCalls'));
     expect(max?.default).toBe('3');
     expect(max?.label).not.toContain('default');
-    expect(flat(calls?.help)).toContain('does not ring you more often');
+    expect(flat(calls?.help)).toContain('Even if you work alone, you can keep 3');
+    expect(max?.label).toContain('the receptionist');
     for (const field of calls?.fields ?? []) expect(field.label).not.toContain('Auth Token');
   });
 
@@ -154,6 +155,7 @@ describe('persona simulation fixes: screens and copy (PANT-2746)', () => {
   it('f18: the meeting screens say they are about meetings, whose address to use, and cite no regulation', () => {
     expect(flat(invitationsStep().help)).toContain('phone calls are not affected');
     expect(flat(inviteAddressStep().help)).toContain('not your own');
+    expect(flat(inviteAddressStep().help)).toContain('does not create a mailbox');
     const opening = flat(openingLineStep().help);
     expect(opening).toContain('Not sure? Keep the standard line');
     expect(opening).not.toMatch(/Article|Regulation|AI Act/);

@@ -673,8 +673,9 @@ function resolve(
               id: 'carrier',
               title: 'Phone carrier',
               help: [
-                'The phone company that holds the receptionist’s number. It charges your own account for the',
-                'number each month and for each minute of calls. Not sure? Twilio needs one account only.',
+                'Plivo and Twilio are phone companies. Both charge for the number each month and for each minute of calls.',
+                'Choose Plivo to share a number or compare lower rates. It needs a separate speech service.',
+                'Choose Twilio if you prefer one account for both calls and speech.',
               ].join('\n'),
               fields: [
                 {

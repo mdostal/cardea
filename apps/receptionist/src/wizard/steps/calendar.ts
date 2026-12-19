@@ -75,8 +75,9 @@ export function inviteAddressStep(kept?: InvitationsAsk): CoreWizardStep {
     // Which address, in words (PANT-2746, f31).
     help: [
       'The email address you add as a guest to a meeting when you want the receptionist to join it.',
-      'Use an address of the receptionist’s own, for example a new one at your company, not your own:',
-      'meetings that invite it are the ones it joins.',
+      'Use an address for the receptionist, not your own. If you have none yet, choose one you plan to use.',
+      'Cardea checks the guest list for this address. It does not create a mailbox. Invite that address only',
+      'to meetings you want the receptionist to join.',
     ].join('\n'),
     fields: [
       {

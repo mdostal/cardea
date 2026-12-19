@@ -115,7 +115,12 @@ export function stackRows(answers: Answers, available: (capability: string) => r
       const base = {
         group: group.title,
         capability: piece.capability,
-        label: piece.label,
+        label:
+          piece.capability === VOICE_RUNTIME_CAPABILITY
+            ? 'Listening and speaking'
+            : piece.capability === 'embeddings'
+              ? 'Finding related notes'
+              : piece.label,
         recommended,
         recommendedLabel: named(recommended),
       };
