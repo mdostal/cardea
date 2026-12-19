@@ -19,6 +19,8 @@ export const STATES: Record<string, string> = {
   // Told by events only, never stored.
   waiting: 'Waiting to be let in',
   operator_asked: 'Asking you to come',
+  changing_room: 'Moving to another room',
+  in_room: 'In a room of the meeting',
   left: 'Left the meeting',
 };
 
@@ -52,6 +54,7 @@ export const REASONS: Record<string, string> = {
   removed: 'somebody removed it',
   ended: 'the meeting ended',
   lost: 'the connection was lost',
+  room_failed: 'it was sent to another room and did not get there',
   // a meeting made to hold a chat the operator imported
   imported: 'its chat was imported',
 };

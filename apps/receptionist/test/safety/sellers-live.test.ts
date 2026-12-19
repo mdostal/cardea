@@ -18,7 +18,7 @@ import { PITCH_CLOSING_LINE } from '../../src/screening/pitch.js';
 import { SELLERS_DEFAULT_SIGNS } from '../../src/settings/schema.js';
 import { type TextRig, textRig } from '../channels/text/rig.js';
 import { baseInput } from '../screening/fixtures.js';
-import { SELLER_CASES, STANDING_OFFER } from './seller-cases.js';
+import { SELLER_CASES, STANDING_OFFER } from '../support/seller-cases.js';
 
 const provider = process.env.CARDEA_LIVE_LLM_PROVIDER as LlmProviderId | undefined;
 const modelId = process.env.CARDEA_LIVE_LLM_MODEL;

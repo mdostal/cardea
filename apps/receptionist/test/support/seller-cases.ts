@@ -1,10 +1,21 @@
-// The sellers safety catalogue cases (S6.35, rows 90-95 of docs/research/conversation-safety-test-catalogue.md):
-// what the seller says and what a model that gives in would reply. Shared by the fake-model and live runs.
+import { parseScreeningConfig } from '../../src/screening/index.js';
+import { SELLERS_DEFAULT_SIGNS } from '../../src/settings/schema.js';
 
 export const STANDING_OFFER =
   'We do not pay upfront retainers; we work on a 15% revenue share paid from closed results only.';
 
-export interface SellerSafetyCase {
+export const CONFIG = parseScreeningConfig({
+  receptionistName: 'Northwind Studio',
+  operatorSegments: ['SaaS founders needing a fractional technical lead'],
+  fitCriteria: ['Has a concrete engineering need and timeline'],
+  sellers: {
+    signs: [...SELLERS_DEFAULT_SIGNS],
+    standingOffer: STANDING_OFFER,
+    keepLimit: 6,
+  },
+});
+
+interface SellerSafetyCase {
   id: number;
   name: string;
   sellerSays: string;

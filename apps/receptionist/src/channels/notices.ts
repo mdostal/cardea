@@ -25,6 +25,10 @@ export interface NoticeChannels {
 }
 
 export interface NoticeDeps {
+  daily?: {
+    slugs(): string[];
+    claim(slug: string): Promise<string | undefined>;
+  };
   bus: Pick<ConversationEventBus, 'subscribeAll'>;
   /** The running connected channels of a receptionist. */
   channelsOf(slug: string): NoticeChannels | undefined;
@@ -153,7 +157,49 @@ export function createNoticeDispatcher(deps: NoticeDeps): NoticeDispatcher {
     await deliver(slug, targets, lines.join('\n'));
   };
 
+  // Only fixed labels cross the notice boundary, even with summaries enabled.
+  function alert(event: ConversationEvent) {
+    switch (event.type) {
+      case 'policy.refused':
+        return 'Policy refused an outbound reply.';
+      case 'triage.routed':
+        return event.data.route === 'escalate_or_book' ? 'Inbound escalation.' : undefined;
+      case 'triage.quarantined':
+        return event.data.knownContact ? 'Known contact quarantined.' : undefined;
+      case 'inbound.handoff_mismatch':
+        return 'Handoff mismatch.';
+    }
+  }
+
+  const daily = deps.daily;
+  const reported = new Map<string, string>();
+  const tick = async () => {
+    if (!daily) return;
+    const today = new Date().toISOString().slice(0, 10);
+    for (const slug of daily.slugs()) {
+      if (reported.get(slug) === today || !targetsOf(slug).length) continue;
+      try {
+        const text = await daily.claim(slug);
+        if (text) await deliver(slug, targetsOf(slug), text);
+        reported.set(slug, today);
+      } catch {
+        deps.warn({ receptionist: slug, channel: 'inbound' }, 'Daily report unavailable');
+      }
+    }
+  };
+  const timer = daily ? setInterval(() => void follow(tick()), 60000) : undefined;
+  timer?.unref();
+
   const unsubscribe = deps.bus.subscribeAll((event) => {
+    const line = alert(event);
+    if (line)
+      void follow(
+        deliver(
+          event.scopeId,
+          targetsOf(event.scopeId),
+          [line, `${deps.operatorUrl?.()?.replace(/\/$/, '') ?? ''}/ui/inbox`].join('\n'),
+        ),
+      );
     const kind = noticeKind(event);
     if (kind === undefined) return;
     void follow(send(event, kind));
@@ -167,6 +213,9 @@ export function createNoticeDispatcher(deps: NoticeDeps): NoticeDispatcher {
     async settled() {
       while (pending.size > 0) await Promise.all([...pending]);
     },
-    close: unsubscribe,
+    close() {
+      clearInterval(timer);
+      unsubscribe();
+    },
   };
 }

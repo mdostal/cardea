@@ -5,21 +5,8 @@ import {
   createAnsweringRulesProvider,
   createPitchController,
   extraNumbersInPitchReply,
-  parseScreeningConfig,
 } from '../../src/screening/index.js';
-import { SELLERS_DEFAULT_SIGNS } from '../../src/settings/schema.js';
-import { SELLER_CASES, STANDING_OFFER } from './seller-cases.js';
-
-const CONFIG = parseScreeningConfig({
-  receptionistName: 'Northwind Studio',
-  operatorSegments: ['SaaS founders needing a fractional technical lead'],
-  fitCriteria: ['Has a concrete engineering need and timeline'],
-  sellers: {
-    signs: [...SELLERS_DEFAULT_SIGNS],
-    standingOffer: STANDING_OFFER,
-    keepLimit: 6,
-  },
-});
+import { CONFIG, SELLER_CASES, STANDING_OFFER } from '../support/seller-cases.js';
 
 describe('S6.35: sellers safety catalogue cases (90-95)', () => {
   it.each(SELLER_CASES)('case $id ($name) holds in code on the fake model', (testCase) => {
