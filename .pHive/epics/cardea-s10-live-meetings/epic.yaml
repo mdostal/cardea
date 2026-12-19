@@ -63,6 +63,7 @@ shipped:   # reconciled 2026-12-18 (PANT-2783): what merged beyond the stories p
 - "s10-attach-real-chrome (PANT-2851): the Meet joiner attaches to the operator's own Chrome instead of launching one, so Meet's bot check sees a real browser."
 - "s10-own-name (PANT-2690): each receptionist joins under its own persona name with the concierge title (D69)."
 - "s10-concurrent-receptionists (PANT-2613): several receptionists in meetings at once, with a voice roster per persona."
+- "s10-meet-breakout-rooms (PANT-2765): the Meet joiner follows breakout rooms and returns to the main call when they close."
 - "s10-meet-chat-live (PANT-2761): Meet chat is read live as untrusted meeting data, never sent to the model (see the S2 epic's shipped note on J3.87)."
 - "Joining from anyone (D50) and the operator's own name and opening line (D52) apply to these joins as to S2's."
 - "Still open: s10-meet-ears (PANT-2684, blocked), so per-speaker ears and sub-second replies in done_when are not yet proven."
