@@ -10,7 +10,7 @@ import {
   pcm24kToMulaw8k,
   pcmToMulaw8k,
   wavPcm,
-} from '../../../src/adapters/voice-runtime/gemini-live/audio.js';
+} from '../../../src/adapters/voice-runtime/phone-audio.js';
 import {
   GEMINI_LIVE_WIZARD_STEPS,
   GeminiLiveSettingsSchema,

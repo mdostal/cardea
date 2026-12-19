@@ -15,7 +15,7 @@
 import { type AddressInfo, createServer } from 'node:net';
 import { WebSocketServer } from 'ws';
 import type { RelayTimers } from '../../src/adapters/voice-runtime/carrier-speech/session.js';
-import { linearToMulaw, mulawToLinear } from '../../src/adapters/voice-runtime/gemini-live/audio.js';
+import { linearToMulaw, mulawToLinear } from '../../src/adapters/voice-runtime/phone-audio.js';
 import type { LiveConnect, LiveSocket, MediaSocket } from '../../src/adapters/voice-runtime/gemini-live/session.js';
 
 /** How long the fake voice takes per letter: slower than the gate's 50 ms, like real speech. */
