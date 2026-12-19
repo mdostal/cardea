@@ -38,9 +38,11 @@ const ORG_SUFFIX_RE =
 // Matches organisations introduced by "calling from / from / at / with <Capitalized Org>".
 const ORG_INTRO_RE = /\b(calling from|from|at|with)\s+([A-Z][A-Za-z0-9&'-]+(?:\s+[A-Z][A-Za-z0-9&'-]+){1,3})\b/g;
 
-// Matches personal names introduced by common conversational phrases.
+// Matches personal names introduced by common conversational phrases. Only the phrase's first
+// letter may be either case: the name itself must be capitalised, or "this is the automated
+// assistant" would take "the" for a name.
 const NAME_INTRO_RE =
-  /\b(my name is|i am|i'm|this is|call me|speaking with|thank you,|thanks,|hello|hi)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\b/gi;
+  /\b([Mm]y name is|[Ii] am|[Ii]'m|[Tt]his is|[Cc]all me|[Ss]peaking with|[Tt]hank you,|[Tt]hanks,|[Hh]ello|[Hh]i)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\b/g;
 
 function escapeRegex(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -179,6 +181,33 @@ function expectationFor(input: ReviewExportInput, redact: (text: string) => stri
   };
 }
 
+/** A caller line and the receptionist's reply to it. */
+interface Exchange {
+  party: string;
+  reply: string;
+}
+
+function toExchanges(turns: readonly StoredTurn[]): Exchange[] {
+  const exchanges: Exchange[] = [];
+  let party: string[] = [];
+  let reply: string[] = [];
+  const close = () => {
+    if (party.length > 0 && reply.length > 0) exchanges.push({ party: party.join(' '), reply: reply.join(' ') });
+    party = [];
+    reply = [];
+  };
+  for (const turn of [...turns].sort((a, b) => a.idx - b.idx)) {
+    if (turn.role === 'party') {
+      if (reply.length > 0) close();
+      party.push(turn.text);
+    } else if (turn.role === 'assistant' && party.length > 0) {
+      reply.push(turn.text);
+    }
+  }
+  close();
+  return exchanges;
+}
+
 /**
  * Builds a conversation fixture (`ConvoScript`) and its formatted JSON-compatible YAML text
  * from a reviewed call, replacing personal details with placeholders.
@@ -189,17 +218,19 @@ export function buildReviewFixture(input: ReviewExportInput): { script: ConvoScr
     numbers: input.message?.callbackNumber ? [input.message.callbackNumber] : [],
   };
 
-  const caller = input.turns.filter((turn) => turn.role === 'party').map((turn) => redactText(turn.text, known));
-
-  const assistantTurns = input.turns.filter((turn) => turn.role === 'assistant');
+  // One model decision answers each caller line, as in the replay. The host says the opening line
+  // itself, so replies before the caller's first line are not decisions; lines said back to back
+  // join, and a caller line nobody answered (the caller hung up) is left out.
+  const exchanges = toExchanges(input.turns);
+  const caller = exchanges.map((exchange) => redactText(exchange.party, known));
   const finalAction = finalActionFor(input.call);
 
   // A call keeps no screening facts, so a forward carries placeholder answers to the replay
   // receptionist's questions; without them its screening gate would refuse the recorded forward.
-  const model: TurnDecision[] = assistantTurns.map((turn, index) => {
-    const last = index === assistantTurns.length - 1;
+  const model: TurnDecision[] = exchanges.map((exchange, index) => {
+    const last = index === exchanges.length - 1;
     return {
-      say: redactText(turn.text, known).slice(0, DECISION_CAPS.say),
+      say: redactText(exchange.reply, known).slice(0, DECISION_CAPS.say),
       action: last ? finalAction : null,
       facts: last && finalAction?.type === 'forward' ? { ...REVIEW_REPLAY_FACTS } : {},
     };
