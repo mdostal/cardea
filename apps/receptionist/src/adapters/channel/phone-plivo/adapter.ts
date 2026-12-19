@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import type { TtsAdapter } from '@cardea/conversation';
+import type { SttAdapter, TtsAdapter } from '@cardea/conversation';
 import { z } from 'zod';
 import {
   type ConversationHost,
@@ -17,6 +17,7 @@ import type { CarrierSpeechRuntime } from '../../voice-runtime/carrier-speech/ru
 import { type GeminiLiveRuntime, takesMedia } from '../../voice-runtime/gemini-live/runtime.js';
 import type { PhoneTwilioWiring } from '../phone-twilio/descriptor.js';
 import { FORWARD_TEST_LINE, phoneContact } from '../phone-twilio/handlers.js';
+import { adapterListening, hearsPhone, unheard } from './listening.js';
 import { heldMedia } from './live-media.js';
 import { mediaBridge, type Speech } from './media.js';
 import { escapeXml, validSignature, verifiedForm, xml } from './protocol.js';
@@ -44,6 +45,11 @@ export interface PlivoWiring extends Omit<PhoneTwilioWiring, 'runtime'> {
    * afresh for each call (PANT-2785). Without one, or when it gives no WAV, the channel's own voice speaks.
    */
   tts?(): Promise<TtsAdapter | undefined>;
+  /**
+   * The receptionist's speech-to-text adapter, read afresh for each call (PANT-2932). Without one the
+   * channel's own Deepgram listener hears the call, as before.
+   */
+  stt?(): Promise<SttAdapter | undefined>;
 }
 interface Desk {
   settings: Settings;
@@ -98,7 +104,7 @@ function failed(call: Call) {
   if (marks.size < 100) marks.set(call.id, now + 60000);
 }
 /** The voice of one new call on `desk`: its speech adapter when it has one that can speak a phone line. */
-async function speechOf(desk: Desk): Promise<Speech> {
+async function voiceOf(desk: Desk): Promise<Speech> {
   const { wiring } = desk;
   try {
     const tts = await wiring.tts?.();
@@ -108,6 +114,27 @@ async function speechOf(desk: Desk): Promise<Speech> {
     wiring.log?.warn({}, 'Plivo call speech adapter unavailable');
   }
   return desk.speech;
+}
+/**
+ * Who hears and speaks one new call on `desk`: its stt adapter listens when it has one (PANT-2932), and
+ * the channel's own listener when it has none. A listener that is set but cannot hear the call ends it
+ * with the speech failure line; its audio never goes to the channel's own listener instead.
+ */
+async function speechOf(desk: Desk): Promise<Speech> {
+  const { wiring } = desk;
+  const voice = await voiceOf(desk);
+  let stt: SttAdapter | undefined;
+  try {
+    stt = await wiring.stt?.();
+  } catch {
+    stt = unheard;
+  }
+  if (stt === undefined) return voice;
+  if (!hearsPhone(stt)) {
+    wiring.log?.warn({ adapterId: stt.id }, 'Plivo calls need a listener that takes mu-law or PCM');
+    stt = unheard;
+  }
+  return adapterListening(stt, voice, wiring.log);
 }
 const full = (desk: Desk) => desk.draining || !desk.host || desk.calls.size >= desk.settings.maxConcurrentCalls;
 

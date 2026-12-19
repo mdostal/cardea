@@ -1,7 +1,7 @@
 // Deepgram's streaming recognition behind the `stt` port (PANT-2932): the listener a Plivo line used before,
 // unchanged: nova-3, interim results, 400 ms endpointing. No audio, text, key or provider message reaches
 // an error or a log. The `stt.deepgram` descriptor (deepgram.ts) and the Plivo channel's own key both use it.
-import { type Secret, type SttAdapter, type SttEncoding, SttError, type SttErrorKind } from '@cardea/conversation';
+import { type ListenRequest, type Secret, type SttAdapter, type SttEncoding, SttError, type SttErrorKind } from '@cardea/conversation';
 import WebSocket from 'ws';
 
 export const STT_DEEPGRAM_ID = 'stt.deepgram';
@@ -30,7 +30,7 @@ export function createDeepgramListener(opts: DeepgramListenerOptions): SttAdapte
     id: STT_DEEPGRAM_ID,
     encodings: Object.freeze(['mulaw', 'pcm16'] as const),
     maxBufferedBytes: DEEPGRAM_MAX_BUFFERED_BYTES,
-    listen(req) {
+    listen(req: ListenRequest) {
       if (!Object.hasOwn(ENCODINGS, req.encoding)) throw refuse('unsupported_audio');
       if (req.signal.aborted) throw refuse('cancelled');
       if (opts.apiKey === undefined) throw refuse('auth');
@@ -93,7 +93,7 @@ export function createDeepgramListener(opts: DeepgramListenerOptions): SttAdapte
       ws.on('error', () => fail('unavailable'));
       ws.on('close', () => fail('unavailable'));
       return {
-        audio(bytes) {
+        audio(bytes: Uint8Array) {
           if (stopped) return;
           if (ws.readyState === WebSocket.CONNECTING) {
             size += bytes.length;

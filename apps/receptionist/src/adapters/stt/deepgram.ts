@@ -1,6 +1,13 @@
 // The `stt.deepgram` descriptor (PANT-2932): a caller's speech to text with Deepgram's streaming API and the
 // operator's own key, asked in its own wizard step.
-import type { AdapterDescriptor, DoctorContext, DoctorFinding, Scope, SttAdapter, WizardStep } from '@cardea/conversation';
+import type {
+  AdapterDescriptor,
+  DoctorContext,
+  DoctorFinding,
+  Scope,
+  SttAdapter,
+  WizardStep,
+} from '@cardea/conversation';
 import { z } from 'zod';
 import { createDeepgramListener, DEEPGRAM_KEY_SECRET, STT_DEEPGRAM_ID } from './deepgram-listener.js';
 
