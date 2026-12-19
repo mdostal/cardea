@@ -33,6 +33,23 @@ const viewports = (process.env.ARIADNE_JUDGE_VIEWPORTS ?? 'desktop,mobile').spli
 
 const say = (text: string) => process.stdout.write(`ariadne-judge: ${text}\n`);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// The wizard's identity step. Since PANT-2741 the operator types the name callers hear and the short name fills
+// itself from it; builds before that asked for Slug and Brand. Returns the labels typed into.
+async function fillIdentity(page: Page): Promise<string[]> {
+  await page.getByLabel(/^(Name callers hear|Slug)$/).first().waitFor({ timeout: 10_000 });
+  const name = page.getByLabel('Name callers hear', { exact: true });
+  if (await name.count()) {
+    await name.fill('Front Desk');
+    // Wait for the suggested short name: Next pressed before it arrives is refused for an empty short name.
+    const short = page.getByLabel('Short name for commands', { exact: true });
+    for (let waited = 0; waited < 50 && (await short.inputValue()) === ''; waited += 1) await sleep(100);
+    return ['Name callers hear'];
+  }
+  await page.getByLabel('Slug', { exact: true }).fill('front-desk');
+  await page.getByLabel('Brand', { exact: true }).fill('Front Desk');
+  return ['Slug', 'Brand'];
+}
 let phone: LivePhone | undefined;
 const closers: Array<() => Promise<void> | void> = [];
 
@@ -233,8 +250,7 @@ const OPENED: Array<{ name: string; phase: Phase; path: string; open(page: Page)
     phase: 'main',
     path: '/ui/settings/setup',
     async open(page) {
-      await page.getByLabel('Slug', { exact: true }).fill('front-desk');
-      await page.getByLabel('Brand', { exact: true }).fill('Front Desk');
+      await fillIdentity(page);
       for (let i = 0; i < 40; i += 1) {
         if (await page.getByRole('button', { name: /^Create the receptionist/ }).count()) return;
         await (await onward(page)).click({ timeout: 10_000 });
@@ -389,11 +405,6 @@ async function walkTheWizard(browser: Browser, origin: string, statePath: string
       await sleep(700);
       routes.add(new URL(page.url()).pathname);
     };
-    const type = async (name: string, value: string) => {
-      await page.getByLabel(name, { exact: true }).fill(value);
-      path.push(`type in textbox "${name}"`);
-      typed += 1;
-    };
     try {
       await page.goto(`${origin}/ui/live`);
       await sleep(1500);
@@ -406,8 +417,10 @@ async function walkTheWizard(browser: Browser, origin: string, statePath: string
         page.getByRole('link', { name: 'Set up another receptionist' }),
         'link "Set up another receptionist"',
       );
-      await type('Slug', 'front-desk');
-      await type('Brand', 'Front Desk');
+      for (const label of await fillIdentity(page)) {
+        path.push(`type in textbox "${label}"`);
+        typed += 1;
+      }
       for (let i = 0; i < 40 && reason === null; i += 1) {
         const create = page.getByRole('button', { name: /^Create the receptionist/ });
         if (await create.count()) {

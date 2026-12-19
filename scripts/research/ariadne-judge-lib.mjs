@@ -77,6 +77,9 @@ export const MAIN_FLOWS = FLOWS.filter((flow) => !LIVE_FLOWS.includes(flow));
 export const TYPING = [
   { match: '^slug$', value: 'front-desk' },
   { match: '^brand$', value: 'Front Desk' },
+  // The identity labels since PANT-2741; the two above judge earlier builds.
+  { match: '^name callers hear$', value: 'Front Desk' },
+  { match: '^short name for commands$', value: 'front-desk' },
   { match: '^title$', value: 'Planning call' },
   { match: '^attendees', value: 'Sam Example <sam@example.com>' },
 ];
