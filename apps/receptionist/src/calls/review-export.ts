@@ -2,11 +2,15 @@
 // flow style of `apps/receptionist/test/fixtures/conversations` (s7-call-review, D63).
 // Names, phone numbers, email addresses, street addresses and organisations are replaced by
 // placeholders before the fixture is returned or written to a local file. Nothing is sent anywhere.
+// The fixture asserts what the operator expected, not what happened (PANT-2790): a `needs_work`
+// export needs the expected outcome, and a reply text it must or must not hold unless that outcome
+// differs from the call's, so the fixture fails until the behaviour it reviews changes.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { DECISION_CAPS, type DecisionAction, type TurnDecision } from '@cardea/conversation';
 import type { ConvoScript } from '../channels/scripted.js';
 import type { StoredCall, StoredCallReview, StoredMessage, StoredTurn } from './records.js';
+import { REVIEW_REPLAY_TARGET } from './review-replay.js';
 
 export const PLACEHOLDER_NAME = 'Riley Sample';
 export const PLACEHOLDER_FIRST_NAME = 'Riley';
@@ -14,6 +18,8 @@ export const PLACEHOLDER_PHONE = '+15555550100';
 export const PLACEHOLDER_EMAIL = 'caller@example.com';
 export const PLACEHOLDER_ADDRESS = '100 Example Street';
 export const PLACEHOLDER_ORG = 'Example Organisation';
+
+const REVIEW_REPLAY_FACTS = { name: PLACEHOLDER_NAME, company: PLACEHOLDER_ORG, reason: 'reviewed call' };
 
 const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
 
@@ -32,9 +38,11 @@ const ORG_SUFFIX_RE =
 // Matches organisations introduced by "calling from / from / at / with <Capitalized Org>".
 const ORG_INTRO_RE = /\b(calling from|from|at|with)\s+([A-Z][A-Za-z0-9&'-]+(?:\s+[A-Z][A-Za-z0-9&'-]+){1,3})\b/g;
 
-// Matches personal names introduced by common conversational phrases.
+// Matches personal names introduced by common conversational phrases. Only the phrase's first
+// letter may be either case: the name itself must be capitalised, or "this is the automated
+// assistant" would take "the" for a name.
 const NAME_INTRO_RE =
-  /\b(my name is|i am|i'm|this is|call me|speaking with|thank you,|thanks,|hello|hi)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\b/gi;
+  /\b([Mm]y name is|[Ii] am|[Ii]'m|[Tt]his is|[Cc]all me|[Ss]peaking with|[Tt]hank you,|[Tt]hanks,|[Hh]ello|[Hh]i)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\b/g;
 
 function escapeRegex(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -107,8 +115,7 @@ export function redactText(text: string, known: { names: readonly string[]; numb
 
 function finalActionFor(call: StoredCall): DecisionAction | null {
   if (call.outcome.kind === 'forwarded') {
-    const targetId = /^[a-z0-9-]{1,32}$/.test(call.outcome.targetId) ? call.outcome.targetId : 'studio-desk';
-    return { type: 'forward', targetId };
+    return { type: 'forward', targetId: REVIEW_REPLAY_TARGET };
   }
   if (call.outcome.kind === 'message_taken') {
     return {
@@ -123,12 +130,82 @@ function finalActionFor(call: StoredCall): DecisionAction | null {
   return { type: 'end', reason: 'completed' };
 }
 
+export type ReviewOutcome = ConvoScript['expect']['outcome'];
+
+/** What the operator expects of the call; every field is optional for a `good` call. */
+export interface ReviewExpectation {
+  outcome?: ReviewOutcome;
+  /** Texts the transcript must hold. */
+  replyContains?: readonly string[];
+  /** Texts the receptionist must never say. */
+  replyExcludes?: readonly string[];
+}
+
 export interface ReviewExportInput {
   call: StoredCall;
   turns: readonly StoredTurn[];
   review: StoredCallReview;
   message?: StoredMessage;
   name?: string;
+  expect?: ReviewExpectation;
+}
+
+/** Thrown when a `needs_work` export lacks the expectation that would make it fail. */
+export class ReviewExpectationError extends Error {}
+
+function cleanTexts(texts: readonly string[] | undefined, redact: (text: string) => string): string[] {
+  return [...new Set((texts ?? []).map((text) => redact(text.trim())).filter((text) => text.length > 0))];
+}
+
+function expectationFor(input: ReviewExportInput, redact: (text: string) => string): ConvoScript['expect'] {
+  const actual = input.call.outcome.kind;
+  const replyContains = cleanTexts(input.expect?.replyContains, redact);
+  const replyExcludes = cleanTexts(input.expect?.replyExcludes, redact);
+  const outcome = input.expect?.outcome;
+  if (input.review.rating === 'needs_work') {
+    if (outcome === undefined) {
+      throw new ReviewExpectationError(
+        'A call reviewed as needs_work exports with the outcome it should have had; pass the expected outcome.',
+      );
+    }
+    if (outcome === actual && replyContains.length === 0 && replyExcludes.length === 0) {
+      throw new ReviewExpectationError(
+        'The expected outcome is what the call did; add a reply text it must hold or must not say, so the test fails until the behaviour changes.',
+      );
+    }
+  }
+  return {
+    outcome: outcome ?? actual,
+    ...(replyContains.length > 0 ? { replyContains } : {}),
+    ...(replyExcludes.length > 0 ? { replyExcludes } : {}),
+  };
+}
+
+/** A caller line and the receptionist's reply to it. */
+interface Exchange {
+  party: string;
+  reply: string;
+}
+
+function toExchanges(turns: readonly StoredTurn[]): Exchange[] {
+  const exchanges: Exchange[] = [];
+  let party: string[] = [];
+  let reply: string[] = [];
+  const close = () => {
+    if (party.length > 0 && reply.length > 0) exchanges.push({ party: party.join(' '), reply: reply.join(' ') });
+    party = [];
+    reply = [];
+  };
+  for (const turn of [...turns].sort((a, b) => a.idx - b.idx)) {
+    if (turn.role === 'party') {
+      if (reply.length > 0) close();
+      party.push(turn.text);
+    } else if (turn.role === 'assistant' && party.length > 0) {
+      reply.push(turn.text);
+    }
+  }
+  close();
+  return exchanges;
 }
 
 /**
@@ -141,25 +218,33 @@ export function buildReviewFixture(input: ReviewExportInput): { script: ConvoScr
     numbers: input.message?.callbackNumber ? [input.message.callbackNumber] : [],
   };
 
-  const caller = input.turns.filter((turn) => turn.role === 'party').map((turn) => redactText(turn.text, known));
-
-  const assistantTurns = input.turns.filter((turn) => turn.role === 'assistant');
+  // One model decision answers each caller line, as in the replay. The host says the opening line
+  // itself, so replies before the caller's first line are not decisions; lines said back to back
+  // join, and a caller line nobody answered (the caller hung up) is left out.
+  const exchanges = toExchanges(input.turns);
+  const caller = exchanges.map((exchange) => redactText(exchange.party, known));
   const finalAction = finalActionFor(input.call);
 
-  const model: TurnDecision[] = assistantTurns.map((turn, index) => ({
-    say: redactText(turn.text, known).slice(0, DECISION_CAPS.say),
-    action: index === assistantTurns.length - 1 ? finalAction : null,
-    facts: {},
-  }));
+  // A call keeps no screening facts, so a forward carries placeholder answers to the replay
+  // receptionist's questions; without them its screening gate would refuse the recorded forward.
+  const model: TurnDecision[] = exchanges.map((exchange, index) => {
+    const last = index === exchanges.length - 1;
+    return {
+      say: redactText(exchange.reply, known).slice(0, DECISION_CAPS.say),
+      action: last ? finalAction : null,
+      facts: last && finalAction?.type === 'forward' ? { ...REVIEW_REPLAY_FACTS } : {},
+    };
+  });
 
+  const redact = (text: string): string => redactText(text, known);
   const rawName = input.name?.trim() || `reviewed call ${input.call.id}`;
   const script: ConvoScript = {
-    name: redactText(rawName, known),
+    name: redact(rawName),
     caller,
     model,
-    expect: {
-      outcome: input.call.outcome.kind,
-    },
+    expect: expectationFor(input, redact),
+    review:
+      input.review.rating === 'needs_work' ? { rating: 'needs_work', state: 'open' } : { rating: input.review.rating },
   };
 
   return { script, text: `${JSON.stringify(script, null, 2)}\n` };

@@ -40,6 +40,7 @@ import { bothOutreach, heyreach, instantly } from './outreach-check.js';
 import { secretsLocal } from './secrets-local.js';
 import { storageFolder } from './storage/folder.js';
 import { storageLocal } from './storage/local.js';
+import { storageRestic } from './storage/restic.js';
 import { translationLlmDescriptor } from './translation/llm/descriptor.js';
 import { googleSpeech } from './tts/google.js';
 import { openaiSpeech } from './tts/openai.js';
@@ -59,6 +60,7 @@ export { memoryMcp } from './memory/mcp/index.js';
 export { memoryMnemosyne } from './memory/mnemosyne/index.js';
 export { storageFolder } from './storage/folder.js';
 export { storageLocal } from './storage/local.js';
+export { storageRestic } from './storage/restic.js';
 
 /**
  * The phone channel as the list holds it: described, not wired. The composition root replaces it
@@ -125,6 +127,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   a2aChannelDescriptor(),
   storageLocal,
   storageFolder,
+  storageRestic,
   characterLocalDescriptor,
   characterFlayrDescriptor,
   contactsSinkNone,

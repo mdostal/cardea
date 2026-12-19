@@ -148,6 +148,7 @@ async function main() {
       'Inbox',
       'Calls',
       'Contacts',
+      'Contacts outbox',
       'Levels',
       'Messages',
       'Waiting replies',
