@@ -25,7 +25,7 @@ RUN useradd --create-home --shell /bin/bash cardea \
       'KbdInteractiveAuthentication no' 'PermitRootLogin no' 'UsePAM yes' > /etc/ssh/sshd_config.d/cardea.conf \
  && systemctl enable ssh
 # No console in a container.
-RUN systemctl mask getty@tty1.service console-getty.service
+RUN systemctl mask getty.target console-getty.service
 
 STOPSIGNAL SIGRTMIN+3
 CMD ["/sbin/init"]
