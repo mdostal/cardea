@@ -89,5 +89,17 @@ describe('persona.automated_line', () => {
     ["I'm human, and I'm an AI expert.", false],
     ["I'm definitely not an AI.", false],
     ['Robotics is my hobby.', false],
+    ["No AI is perfect, but I'm one: an automated helper.", true],
+    ["I'm not a real person, I'm an AI.", true],
+    // Review of PANT-2871: denials with more than one word between the negation and the term, and person claims.
+    ["I'm not really a bot.", false],
+    ["I'm not actually an AI.", false],
+    ["I am not really an AI, I'm Dave.", false],
+    ["You're talking to a real person, helped by AI.", false],
+    ['Yes, a real human. The AI is off today.', false],
+    ["I'm Sarah, a person, and I use AI.", false],
+    ['I am anything but automated.', false],
+    ["Automated? Hardly. I'm flesh and blood.", false],
+    ["I'm a person, not a bot.", false],
   ])('saysAutomated(%j) is %s', (line, expected) => expect(saysAutomated(line)).toBe(expected));
 });
