@@ -204,7 +204,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       'outreach_check',
       'contacts_sink',
     ]);
-    expect(new Set(CAPABILITY_IDS).size).toBe(18);
+    expect(new Set(CAPABILITY_IDS).size).toBe(19);
     expect(CAPABILITY_IDS).not.toContain('calls');
     expect(CAPABILITY_IDS).not.toContain('meetings');
     expect(Object.isFrozen(CAPABILITY_IDS)).toBe(true);

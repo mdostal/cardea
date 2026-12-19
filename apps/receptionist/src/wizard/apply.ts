@@ -123,7 +123,6 @@ import {
 import { LOCAL_VOICE_RULE, LOCAL_VOICE_RULE_VERSION } from './steps/reach.js';
 import { type RecordingChoice, recordingFromAnswers } from './steps/recording.js';
 import { roomSoundFromAnswers } from './steps/room-sound.js';
-import { screeningBlock } from './steps/screening.js';
 import { BRAIN_MODEL_KEY, screeningBlock } from './steps/screening.js';
 import { ALWAYS_OFFER_KEY, SOUND_KEY, soundIsDefault, soundOf } from './steps/sound.js';
 import { type StorageWizardChoice, storageFromAnswers } from './steps/storage.js';
