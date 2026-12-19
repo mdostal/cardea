@@ -15,11 +15,11 @@ import { loadConvoScript } from '../../src/channels/scripted.js';
 import { readInstalledCharacter } from '../../src/character/store.js';
 import { VOICE_STYLE_BEGIN, VOICE_STYLE_END } from '../../src/character/voice.js';
 import { SENTINEL } from '../safety/support.js';
-import { fakeDeepgramStt } from '../support/fake-stt.js';
 import { TEST_PUBLIC_URL } from '../support/fake-carrier.js';
 import { loopbackTransport, waitFor } from '../support/fake-carrier-net.js';
 import { carrier, PLIVO_NUMBER, plivoAnswers, wsHeaders } from '../support/fake-plivo.js';
 import { CARRIER_TOKEN, FORWARD_NUMBER, fakeInstall, MODEL_KEY, SLUG } from '../support/fake-providers.js';
+import { fakeDeepgramStt } from '../support/fake-stt.js';
 import {
   fakeSpeechAdapters,
   GOOGLE_SHAPE,

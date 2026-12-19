@@ -81,7 +81,7 @@ function fakeDescriptor(id: `stt.${string}`, title: string, make: () => SttAdapt
     settingsVersion: 1,
     settingsSchema: z.strictObject({}),
     secrets: [],
-    wizardSteps: [],
+    wizardSteps: [{ id: 'listen', title, help: 'Nothing to set: a fake listener for tests.', fields: [] }],
     async doctor() {
       return [{ level: 'ok', message: `${id}: ready` }];
     },
