@@ -146,14 +146,14 @@ The 20 personas behind these findings were rerun on `gemini-3.5-flash` with `--r
 
 ### Tickets 9 to 23, the remaining screens (PANT-2746)
 
-Tickets 9 to 23 above, in the copy and defaults of the screens:
+Tickets 9 to 23 below, in the copy and defaults of the screens:
 
 - **Existing numbers, which number, forward target, screening (9, 12, 14, 15):** no commands, "port" or "VoIP" on the screen; a number written as at home is taken and stored in international form; the example is in the home country (the carrier's search country, otherwise the locale); "leave empty" instead of "press Enter", and an empty list is a choice that is explained. The carrier screen says the carrier charges your own account for the number each month and per minute, and "Which number" says nothing is bought until one is picked.
 - **Where it runs (10, 16):** what starting with the computer means, and that skipping the choice leaves the receptionist with no model.
 - **Carrier and call screens (11):** the calls-at-once box is filled with the default and says what "at once" counts; no "Auth Token", "line owner" or "slug"; Deepgram is named as a speech service.
 - **How it is built (13):** you need not understand the list; "Not sure? Keep the recommended set".
 - **Answers (17):** an example (opening hours), a default (off), why only this computer can turn it on, and `<short name>` instead of `<slug>`.
-- **Meeting screens (18):** they say they are about online meetings and do not affect phone calls, whose address to invite, and the opening line cites no regulation. They are still shown to phone-only operators; hiding them is a flow change for another ticket.
+- **Meeting screens (18):** they say they are about online meetings and do not affect phone calls, whose address to invite, and the opening line explains the standard introduction. They are still shown to phone-only operators; hiding them is a flow change for another ticket.
 - **Recording (19):** the screen starts with what is recorded, then the announcement, patient and client details, consent and retention.
 - **`answers.example.yaml` (20):** model names per provider from the built-in suggestions (a test keeps them in step) and the memory answer for the internal call centre.
 - **Booking (21):** says which calendar was chosen and whether it can book on it.
@@ -162,9 +162,12 @@ Tickets 9 to 23 above, in the copy and defaults of the screens:
 
 Tests: `apps/receptionist/test/wizard/persona-sim-fixes-screens.test.ts`.
 
-**Not rerun.** The personas were not rerun for this ticket: the run needs a model key, and the machine that made the change has none. The next run should cover these screens and confirm or reopen each row.
+**Rerun on 2026-12-19 (eaf32fa8).** The same Gemini model played the 25 browser and terminal personas behind the 30 findings in rows 9–23 (997 calls, 923522 tokens). A separate run covered all five answers files (19 calls, 27882 tokens). The runner saved completed personas between requests and used longer network timeouts. The prompts, wizard and matching rules stayed the same.
 
-**A runner artifact to fix before that run.** `cleanText` in `scripts/research/persona-sim/run.mjs` replaces every digit run of seven or more that is not in the fictional 555-01xx form with "[number removed]". It appears 149 times in the first run's output, and several personas quote it as a value that was filled in and then refused as a number format. Part of the "number format refused" count behind ticket 9 may therefore come from the runner, not the screens.
+- 22 findings drew fewer reports, two held steady and six drew more. The existing numbers step refused 0 of 25, down from 7. The runner removes numbers outside the fictional range before validation, so the original refusals may include redacted inputs.
+- One answers file was refused on the first try, down from three. It lacked an invitation address and passed on retry. None failed on model or memory selection. Three browser runs ended at the Google Calendar client step.
+- The increases were the stack (f15, 10 to 11), carrier (f22, 9 to 21), invitation address (f31, 7 to 12), recording privacy (f41, 5 to 7), simultaneous calls (f42, 5 to 14) and uptime (f46, 5 to 10). Several notes matched to f42 questioned whether one person could take three calls even though the box now showed 3.
+- After this measurement the wizard replaced the voice runtime and embeddings labels, explained the two phone companies and who takes simultaneous calls, and clarified what to enter before a meeting mailbox exists. Privacy and uptime concerns remain. The warning about the free link stays visible.
 
 ## Remaining findings, to be filed
 
