@@ -43,7 +43,7 @@ async function fillIdentity(page: Page): Promise<string[]> {
     await name.fill('Front Desk');
     // Wait for the suggested short name: Next pressed before it arrives is refused for an empty short name.
     const short = page.getByLabel('Short name for commands', { exact: true });
-    for (let waited = 0; waited < 50 && (await short.inputValue()) === ''; waited += 1) await sleep(100);
+    await expect.poll(() => short.inputValue(), { timeout: 5000 }).toBe('front-desk');
     return ['Name callers hear'];
   }
   await page.getByLabel('Slug', { exact: true }).fill('front-desk');
