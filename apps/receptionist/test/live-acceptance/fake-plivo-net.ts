@@ -137,9 +137,15 @@ export async function fakePlivoNet(opts: FakePlivoOptions): Promise<FakePlivo> {
   /** Audio reaching `leg` from its pair: through a bridge, into a stream, or held for <GetInput>. */
   function hear(leg: Leg | undefined, text: string): void {
     if (!leg?.alive || !text) return;
-    if (leg.bridged) return send(leg.bridged, text);
+    if (leg.bridged) {
+      send(leg.bridged, text);
+      return;
+    }
     transcript.push({ leg: leg.label, event: 'heard', text });
-    if (leg.stream) return leg.stream(text);
+    if (leg.stream) {
+      leg.stream(text);
+      return;
+    }
     leg.buffer.push(text);
     leg.lastHeard = Date.now();
   }

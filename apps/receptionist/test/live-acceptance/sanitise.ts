@@ -6,14 +6,7 @@ import type { Recorded } from './proxy.js';
 
 /** A carrier callback kind, by the path it arrived on. */
 export type FixtureKind =
-  | 'answer'
-  | 'redirect'
-  | 'getinput'
-  | 'confirm'
-  | 'dial-action'
-  | 'hangup'
-  | 'stream'
-  | 'phones-quiet';
+  'answer' | 'redirect' | 'getinput' | 'confirm' | 'dial-action' | 'hangup' | 'stream' | 'phones-quiet';
 
 export interface FixtureCallback {
   kind: FixtureKind;

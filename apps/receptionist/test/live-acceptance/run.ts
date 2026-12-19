@@ -62,6 +62,8 @@ interface Network {
   numbers: { install?: string; caller: string; operator: string };
   /** The model's scripted decisions for a call (fake run only). */
   script?: (decisions: unknown[]) => void;
+  /** What the fake network saw, for a failing run's report. */
+  report?: () => string;
 }
 
 const digits = (e164: string) => e164.replace(/^\+/, '');
@@ -154,9 +156,6 @@ async function fakeNetwork(root: string, proxyUrl: () => string): Promise<Networ
       },
     }),
   );
-  cleanups.push(() => {
-    if (plivoNet.errors.length > 0) console.error(`fake Plivo errors:\n${plivoNet.errors.join('\n')}`);
-  });
   const home = join(root, 'home');
   const pack = join(root, 'pack.json');
   writeFileSync(
@@ -188,6 +187,12 @@ async function fakeNetwork(root: string, proxyUrl: () => string): Promise<Networ
     env: { CARDEA_HOME: home, [TEST_PACK_ENV]: pack },
     numbers: { caller: `+${FAKE.caller}`, operator: `+${FAKE.operator}` },
     script: (answers) => model.script(answers),
+    report: () =>
+      [
+        ...plivoNet.transcript.map((t) => `  ${t.leg} ${t.event} ${t.text}`),
+        ...plivoNet.errors.map((e) => `  error: ${e}`),
+        `  model asked ${model.asked.length} turn(s)`,
+      ].join('\n'),
   };
 }
 
@@ -253,7 +258,7 @@ async function outcomes(env: Record<string, string>): Promise<string[]> {
 
 /** The env a live run's `cardea` gets: no test switches, nothing of this process beyond PATH and HOME. */
 function cliEnv(net: Network, ports: Record<string, string>): Record<string, string> {
-  const base = LIVE ? { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' } : {};
+  const base: Record<string, string> = LIVE ? { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' } : {};
   return { ...base, ...net.env, ...ports };
 }
 
@@ -362,7 +367,7 @@ it(`scripts/live-acceptance: a fit caller is whispered and put through, a non-fi
       if (!record.callerDone) return false;
       seen = await outcomes(env);
       return seen.length >= count;
-    }, 300_000);
+    }, LIVE ? 300_000 : 60_000);
     return { record, from };
   }
 
@@ -400,6 +405,19 @@ it(`scripts/live-acceptance: a fit caller is whispered and put through, a non-fi
     mkdirSync(out, { recursive: true });
     for (const [name, fixture] of Object.entries(fixtures))
       writeFileSync(join(out, `${name}.json`), `${JSON.stringify(fixture, null, 2)}\n`);
+    if (results.noFit !== true) {
+      console.error(
+        [
+          'live-acceptance: the run failed; what it saw:',
+          `phones: ${JSON.stringify(phones.refused.length ? { refused: phones.refused } : {})}`,
+          'callbacks:',
+          ...proxy.recorded.map((r) => `  ${r.to} ${r.socket ? 'socket' : r.method} ${r.path}`),
+          ...(net.report ? ['carrier:', net.report()] : []),
+          'cardea start:',
+          started.output().slice(-4000),
+        ].join('\n'),
+      );
+    }
     if (LIVE) {
       const passed = results.fit === true && results.noFit === true;
       const evidence = `scripts/live-acceptance --spend; fixtures in apps/receptionist/test/fixtures/plivo-live/`;
