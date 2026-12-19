@@ -7,8 +7,8 @@
 // answers and the protected values they typed. The CLI then calls the operation with them, so what
 // a person typed is checked and applied by exactly the code a script reaches.
 import type { Answers, Registry, Scope, Secret } from '@cardea/conversation';
-import { withApprovalsStore } from '../control/approvals/store.js';
 import { type NumbersAdapter, NumbersError } from '../contracts/numbers.js';
+import { withApprovalsStore } from '../control/approvals/store.js';
 import type { HomeRuntime } from '../core/adapters.js';
 import { inspectAdapter } from '../core/doctor.js';
 import {
@@ -34,8 +34,8 @@ import {
   type ApplyFaults,
   type ApplyResult,
   applyWizard,
-  type HeldCalendar,
   capabilityScope,
+  type HeldCalendar,
   reconfigurable,
   withoutSecretMarkers,
 } from './apply.js';
