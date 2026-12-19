@@ -19,6 +19,8 @@ export const PLACEHOLDER_EMAIL = 'caller@example.com';
 export const PLACEHOLDER_ADDRESS = '100 Example Street';
 export const PLACEHOLDER_ORG = 'Example Organisation';
 
+const REVIEW_REPLAY_FACTS = { name: PLACEHOLDER_NAME, company: PLACEHOLDER_ORG, reason: 'reviewed call' };
+
 const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
 
 // Matches international or local phone numbers (e.g. +44 7700 900123, (555) 234-5678, 07700 900123).
@@ -192,11 +194,16 @@ export function buildReviewFixture(input: ReviewExportInput): { script: ConvoScr
   const assistantTurns = input.turns.filter((turn) => turn.role === 'assistant');
   const finalAction = finalActionFor(input.call);
 
-  const model: TurnDecision[] = assistantTurns.map((turn, index) => ({
-    say: redactText(turn.text, known).slice(0, DECISION_CAPS.say),
-    action: index === assistantTurns.length - 1 ? finalAction : null,
-    facts: {},
-  }));
+  // A call keeps no screening facts, so a forward carries placeholder answers to the replay
+  // receptionist's questions; without them its screening gate would refuse the recorded forward.
+  const model: TurnDecision[] = assistantTurns.map((turn, index) => {
+    const last = index === assistantTurns.length - 1;
+    return {
+      say: redactText(turn.text, known).slice(0, DECISION_CAPS.say),
+      action: last ? finalAction : null,
+      facts: last && finalAction?.type === 'forward' ? { ...REVIEW_REPLAY_FACTS } : {},
+    };
+  });
 
   const redact = (text: string): string => redactText(text, known);
   const rawName = input.name?.trim() || `reviewed call ${input.call.id}`;
