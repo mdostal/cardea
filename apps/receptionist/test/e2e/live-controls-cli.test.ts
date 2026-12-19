@@ -61,10 +61,17 @@ describe('live-call controls from a separate cardea process (PANT-2787)', () => 
     const transport = loopbackTransport(`http://127.0.0.1:${publicPort}`);
     cleanups.push(() => transport.close());
     const carrier = new FakeCarrier({ transport, routeId });
-    // A failed control shows what the service logged, so the cause is in the test output.
+    // A failed control shows what the service logged and how the stored call ended, so the cause is in
+    // the test output.
+    let callId = '';
     const cardea = async (...args: string[]) => {
       const run = await runCli([...args, '--json'], env);
-      const where = `${args.join(' ')}\n--- cardea start ---\n${started.output()}`;
+      let ended = '';
+      if (run.code !== 0 && callId !== '') {
+        const shown = await runCli(['calls', 'show', SLUG, callId, '--json'], env);
+        ended = `\n--- calls show ${callId} ---\n${shown.out}${shown.err}`;
+      }
+      const where = `${args.join(' ')}${ended}\n--- cardea start ---\n${started.output()}`;
       expect(run.err, where).toBe('');
       expect(run.code, where).toBe(0);
       return JSON.parse(run.out);
@@ -78,11 +85,13 @@ describe('live-call controls from a separate cardea process (PANT-2787)', () => 
     await waitFor(() => relay.texts().length > before, 20_000);
     await waitFor(() => carrierApi.twilio.calls('recording.start').length === 1, 20_000);
     // The caller keeps talking, a new line each time: a call silent for 15 s ends by itself, and each
-    // control is a separate process, which takes seconds on a loaded host.
+    // control is a separate process, which can take 20 s on a loaded host. A line every 10 s stays under
+    // the silence limit, and in the test's 240 s it is at most 24 caller turns: under the call's limit of
+    // 30, however slow the controls are.
     let lines = 0;
     const talking = setInterval(() => {
       if (relay.isOpen()) relay.say(`Another detail for the studio, number ${++lines}.`);
-    }, 4_000);
+    }, 10_000);
     cleanups.push(() => clearInterval(talking));
 
     // A separate process sees the live call.
@@ -91,6 +100,7 @@ describe('live-call controls from a separate cardea process (PANT-2787)', () => 
     const [row] = await live();
     expect(row?.recording_state).toBe('recording');
     const id = row?.session_id ?? '';
+    callId = id;
 
     // It stops the recording: the carrier is told, and the service holds the call as not recording.
     expect(await cardea('calls', 'recording-stop', SLUG, id, '--yes')).toEqual({
