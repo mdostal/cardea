@@ -53,7 +53,8 @@ function countryName(country: CountryCode): string {
  * home country, and that a number written as at home is taken too when the country is known.
  */
 export function numberFormatHint(country: CountryCode | undefined): string {
-  const example = country === undefined ? undefined : getExampleNumber(country, examples);
+  const example =
+    country === 'US' ? parsePhoneNumberFromString('+12025550123') : country && getExampleNumber(country, examples);
   if (country === undefined || example === undefined) {
     return 'Start with + and the country code, for example +1 202 555 0123 for a number in the United States.';
   }
@@ -62,9 +63,10 @@ export function numberFormatHint(country: CountryCode | undefined): string {
 
 /** A number in international form, or `undefined` when `value` is not one; a national number is read in `country`. */
 export function internationalNumber(value: string, country?: CountryCode): string | undefined {
-  const parsed = parsePhoneNumberFromString(
-    value.trim(),
-    country === undefined ? undefined : { defaultCountry: country },
-  );
-  return parsed?.isValid() ? (parsed.number as string) : undefined;
+  // Never silently discard an extension or extract a destination from surrounding prose.
+  const parsed = parsePhoneNumberFromString(value.trim(), {
+    extract: false,
+    ...(country && { defaultCountry: country }),
+  });
+  return parsed?.isValid() && parsed.ext === undefined ? parsed.number : undefined;
 }

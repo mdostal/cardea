@@ -56,7 +56,9 @@ describe('persona simulation fixes: screens and copy (PANT-2746)', () => {
     expect(internationalNumber('(415) 555-0123', 'US')).toBe('+14155550123');
     expect(internationalNumber('+1 415 555 0123')).toBe('+14155550123');
     expect(internationalNumber('415 555 0123')).toBeUndefined();
-    expect(numberFormatHint('US')).toContain('in United States');
+    expect(internationalNumber('call 415 555 0123', 'US')).toBeUndefined();
+    expect(internationalNumber('415 555 0123 ext 123', 'US')).toBeUndefined();
+    expect(numberFormatHint('US')).toContain('+1 202 555 0123 in United States');
     expect(numberFormatHint('US')).toContain('works too');
     expect(numberFormatHint(undefined)).not.toContain('works too');
   });
