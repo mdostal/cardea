@@ -169,6 +169,10 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Another folder or disk',
     about: 'Backups, exports and recordings are copied to a folder or disk you name.',
   },
+  'storage.restic': {
+    label: 'Encrypted off-site backups',
+    about: 'Backups and recordings are encrypted and sent every night to a bucket or server you name, with restic.',
+  },
   'character.local': { label: 'A character folder', about: 'A character you made, from a folder on this machine.' },
   'character.flayr': { label: 'Flayr', about: 'A character you made in Flayr, copied from your Flayr account.' },
 });
