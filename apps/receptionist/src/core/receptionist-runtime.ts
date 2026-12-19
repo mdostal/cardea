@@ -34,6 +34,7 @@ import {
   fixedLinesOf,
   type HostedConversationHost,
 } from '../channels/host.js';
+import { LOCAL_CHANNEL_ID } from '../channels/local/adapter.js';
 import type { PhonePairing } from '../channels/pairing.js';
 import { createPairingFilter, type PairingFilter } from '../channels/pairing-filter.js';
 import { meetingSpeakingName } from '../character/meeting-name.js';
@@ -41,7 +42,15 @@ import { readInstalledCharacter } from '../character/store.js';
 import type { BookingAdapter, BookingSlot } from '../contracts/booking.js';
 import type { BusyResult, CalendarReader } from '../contracts/calendar.js';
 import type { EmbeddingsAdapter } from '../contracts/embeddings.js';
-import type { Chattiness, ConversationHost, DeskOffer, FrontDesk, OutcomeSink } from '../contracts/index.js';
+import type {
+  CallOutcome,
+  Chattiness,
+  ConversationHost,
+  DeskOffer,
+  FrontDesk,
+  MessageRecord,
+  OutcomeSink,
+} from '../contracts/index.js';
 import { composeEvents, emitSafely, type HostEventMeta, recordingReports, untrustedText } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
 import { levelSearchFor, publicKnowledgeFor, readableLevelIds } from '../knowledge/public-knowledge.js';
@@ -87,6 +96,7 @@ import { withTakeover } from '../takeover/host-wrapper.js';
 import { createTakeoverService, type OperatorOutput, type TakeoverService } from '../takeover/service.js';
 import { CALENDAR_CAPABILITY } from '../wizard/steps/core.js';
 import type { ChooseAdapter, HomeRuntime } from './adapters.js';
+import { offerCallContact } from './call-contacts.js';
 import type { LiveSide } from './live-side.js';
 import { reportingModel } from './model-failures.js';
 
@@ -515,8 +525,42 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       signal: closing.signal,
     });
     const updates = new Set<Promise<void>>();
-    const rememberAfter = (entry: { sessionId: string; contactId?: string; callerAssurance?: string }): void => {
+    // A call that learned who the person is offers them to the contact book, held for the operator unless
+    // `contacts_sink.auto_send` is on (PANT-2881). A meeting offers its people itself, a typed chat is not a call.
+    const offersContacts =
+      deps.path.meeting === undefined &&
+      deps.path.channelKind !== 'message' &&
+      deps.path.channelId !== LOCAL_CHANNEL_ID;
+    const rememberAfter = (entry: {
+      sessionId: string;
+      contactId?: string;
+      callerAssurance?: string;
+      outcome?: CallOutcome;
+      message?: MessageRecord;
+      summary?: string;
+    }): void => {
       const tasks: Promise<unknown>[] = [index.add(entry.sessionId), cards.run(entry.sessionId)];
+      if (offersContacts && entry.contactId !== undefined && entry.outcome !== undefined) {
+        tasks.push(
+          offerCallContact(
+            {
+              store,
+              slug,
+              registry,
+              resolver: runtime.resolver as never,
+              now,
+              warn,
+            },
+            {
+              sessionId: entry.sessionId,
+              contactId: entry.contactId,
+              outcome: entry.outcome,
+              message: entry.message,
+              summary: entry.summary,
+            },
+          ),
+        );
+      }
       if (
         store.installMemory !== undefined &&
         entry.contactId !== undefined &&
