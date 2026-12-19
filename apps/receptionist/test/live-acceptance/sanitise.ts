@@ -6,14 +6,7 @@ import type { Recorded } from './proxy.js';
 
 /** A carrier callback kind, by the path it arrived on. */
 export type FixtureKind =
-  | 'answer'
-  | 'redirect'
-  | 'getinput'
-  | 'confirm'
-  | 'dial-action'
-  | 'hangup'
-  | 'stream'
-  | 'phones-quiet';
+  'answer' | 'redirect' | 'getinput' | 'confirm' | 'dial-action' | 'hangup' | 'stream' | 'phones-quiet';
 
 export interface FixtureCallback {
   kind: FixtureKind;
@@ -40,7 +33,11 @@ const ZERO_UUID = '00000000-0000-0000-0000-000000000000';
 export function kindOf(r: Pick<Recorded, 'to' | 'path' | 'socket'>): FixtureKind {
   const last = r.path.split('/').filter(Boolean).at(-1) ?? '';
   if (r.socket) return 'stream';
-  if (r.to === 'phones') return last === 'heard' ? 'getinput' : last === 'quiet' ? 'phones-quiet' : 'answer';
+  if (r.to === 'phones') {
+    if (last === 'heard') return 'getinput';
+    if (last === 'quiet') return 'phones-quiet';
+    return last === 'hangup' ? 'hangup' : 'answer';
+  }
   if (last === 'voice') return 'answer';
   if (last === 'action') return 'redirect';
   if (last === 'confirm') return 'confirm';

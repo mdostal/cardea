@@ -1,35 +1,32 @@
 #!/usr/bin/env bash
-# Scripted acceptance of the phone path, end to end (PANT-2788). See docs/testing/live-acceptance.md.
+# The acceptance run of docs/first-receptionist.md as a script (PANT-2788). See docs/testing/live-acceptance.md.
 #
-#   scripts/live-acceptance            fake Plivo, fake Deepgram and the stub model on loopback; spends
-#                                      nothing. scripts/verify runs this.
-#   scripts/live-acceptance --spend    the real Plivo, Deepgram and model, with only the keys the setup
-#                                      wizard holds. Places real calls and may buy a number. Writes the
-#                                      carrier fixtures and docs/live-checks.yaml.
+#   scripts/live-acceptance             the whole run against fakes: fake Plivo, fake Deepgram and the stub
+#                                       model on loopback, the fake SSH host for the move. Spends nothing
+#                                       and moves no check. scripts/verify runs this.
+#   scripts/live-acceptance --spend     the same run against the real providers, with only what the setup
+#                                       wizard holds: it buys a number for the run, places real calls, moves
+#                                       a receptionist to a local container over SSH once you approve it at
+#                                       a terminal, and writes the results into docs/live-checks.yaml.
 #
-# A live run needs:
-#   CARDEA_LIVE_KEYS_FROM   the wizard home whose secrets.env holds the Plivo, Deepgram and model keys
-#   CARDEA_LIVE_ANSWERS     an answers file with the model's non-secret settings (adapters.llm and its
-#                           baseUrl and model); any *_FILE line in it is ignored
-#   CARDEA_LIVE_CALLER      a number of the same Plivo account that places the calls (E.164)
-#   CARDEA_LIVE_OPERATOR    a number of the same account that acts as the operator's phone (E.164); its
-#                           application link is restored after the run
-# and may set:
-#   CARDEA_LIVE_NUMBER      use this number of the account for the install instead of buying one
-#   CARDEA_LIVE_KEEP_NUMBER=1  keep a number bought for the run (it is released by default)
-#   CARDEA_LIVE_AREA_CODE   area code to buy in (default 415)
-#   CARDEA_LIVE_PUBLIC_URL and CARDEA_LIVE_PROXY_PORT  an https address that reaches that loopback port;
-#                           without them a cloudflared quick tunnel is started
+# Options of a --spend run:
+#   --from <home>   the wizard home to read (default: CARDEA_HOME, else Cardea's default home)
+#   --slug <slug>   its receptionist on Plivo, when it has more than one
+# A --spend run refuses, before anything is spent, and says what is missing when the wizard does not
+# hold a Plivo account, a Deepgram key, a model or a phone number.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 spend=0
-for arg in "$@"; do
-  case $arg in
+while (( $# > 0 )); do
+  case $1 in
     --spend) spend=1 ;;
-    -h|--help) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *) echo "live-acceptance: unknown argument $arg (use --spend or --help)" >&2; exit 2 ;;
+    --from) export CARDEA_LIVE_FROM="${2:?--from needs a home}"; shift ;;
+    --slug) export CARDEA_LIVE_SLUG="${2:?--slug needs a slug}"; shift ;;
+    -h|--help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "live-acceptance: unknown argument $1 (scripts/live-acceptance --help)" >&2; exit 2 ;;
   esac
+  shift
 done
 
 if [[ ! -f apps/receptionist/dist/cli/main.js ]]; then
@@ -38,20 +35,22 @@ if [[ ! -f apps/receptionist/dist/cli/main.js ]]; then
 fi
 
 if (( spend )); then
-  for name in CARDEA_LIVE_KEYS_FROM CARDEA_LIVE_ANSWERS CARDEA_LIVE_CALLER CARDEA_LIVE_OPERATOR; do
-    if [[ -z "${!name:-}" ]]; then
-      echo "live-acceptance: --spend needs $name (scripts/live-acceptance --help)" >&2
-      exit 2
-    fi
-  done
-  if [[ -z "${CARDEA_LIVE_PUBLIC_URL:-}" ]] && ! command -v "${CARDEA_LIVE_CLOUDFLARED:-cloudflared}" >/dev/null; then
-    echo 'live-acceptance: --spend needs cloudflared on PATH, or CARDEA_LIVE_PUBLIC_URL and CARDEA_LIVE_PROXY_PORT' >&2
-    exit 2
-  fi
-  echo 'live-acceptance: LIVE run: real calls on the Plivo account; a number may be bought'
-  export CARDEA_LIVE_SPEND=1
+  missing=()
+  for tool in podman ssh ssh-keygen; do command -v "$tool" >/dev/null || missing+=("$tool"); done
+  export CARDEA_LIVE_MISSING_TOOLS="${missing[*]}"
+  if command -v "${CARDEA_LIVE_CLOUDFLARED:-cloudflared}" >/dev/null; then export CARDEA_LIVE_HAS_CLOUDFLARED=1; fi
+  refusal="$(mktemp "${TMPDIR:-/tmp}/cardea-live-refusal.XXXXXX")"
+  trap 'rm -f "$refusal"' EXIT
+  export CARDEA_LIVE_SPEND=1 CARDEA_LIVE_REFUSAL="$refusal"
+  echo 'live-acceptance: LIVE run against the providers the wizard holds: real calls, and numbers bought for the run'
 else
-  unset CARDEA_LIVE_SPEND
+  unset CARDEA_LIVE_SPEND CARDEA_LIVE_REFUSAL
 fi
 
-npx vitest run --config scripts/live-acceptance.config.mjs --disableConsoleIntercept
+status=0
+npx --no-install vitest run --config scripts/live-acceptance.config.mjs --disableConsoleIntercept || status=$?
+if (( spend )) && [[ -s "$refusal" ]]; then
+  cat "$refusal" >&2
+  exit 2
+fi
+exit "$status"

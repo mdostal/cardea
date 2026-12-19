@@ -30,14 +30,20 @@ export interface CallRecord {
   pressed: boolean;
   /** The caller heard the operator after pressing. */
   connected: boolean;
-  /** The caller hung up on its own (goodbye or silence). */
+  /** The call is over for the caller: it hung up (goodbye or silence) or was hung up on. */
   callerDone: boolean;
+  /** Whether the operator's phone was set to press 1 on this call. */
+  operatorAnswers: boolean;
 }
 
 export interface Phones extends LoopbackServer {
   port: number;
-  /** Starts a new call: the caller will say `lines`. Returns its record, filled in as the call goes. */
-  next(lines: string[]): CallRecord;
+  /**
+   * Starts a new call: the caller will say `lines`. With `operatorAnswers` false the operator's phone
+   * listens to the whisper and never presses 1, as an operator who does not take the call. Returns the
+   * call's record, filled in as the call goes.
+   */
+  next(lines: string[], opts?: { operatorAnswers?: boolean }): CallRecord;
   /** Webhooks refused (bad signature, unknown path). */
   refused: string[];
   /** The answer address of the caller script, for the outbound call. */
@@ -63,10 +69,18 @@ export async function phonesServer(publicUrl: string, authToken: () => string, p
   const refused: string[] = [];
   let lines: string[] = [];
   let quiet = 0;
-  let record: CallRecord = blank();
+  let record: CallRecord = blank(true);
 
-  function blank(): CallRecord {
-    return { callerHeard: [], callerSaid: [], whisper: [], pressed: false, connected: false, callerDone: false };
+  function blank(operatorAnswers: boolean): CallRecord {
+    return {
+      callerHeard: [],
+      callerSaid: [],
+      whisper: [],
+      pressed: false,
+      connected: false,
+      callerDone: false,
+      operatorAnswers,
+    };
   }
   const listen = (who: 'caller' | 'operator', seconds: number) =>
     `<GetInput action="${base}/la/${who}/heard" method="POST" inputType="speech" executionTimeout="${seconds}" speechEndTimeout="1" language="en-US" redirect="true"></GetInput>` +
@@ -114,6 +128,8 @@ export async function phonesServer(publicUrl: string, authToken: () => string, p
     const speech = (params.get('Speech') ?? '').trim();
     if (speech) record.whisper.push(speech);
     if (!/press\s*(1|one)\b/i.test(record.whisper.join(' '))) return listen('operator', 15);
+    // An operator who does not take the call lets it ring out: the install's Dial times out.
+    if (!record.operatorAnswers) return '<Wait length="60"></Wait><Hangup/>';
     record.pressed = true;
     return `<DTMF>1</DTMF><Wait length="1"></Wait>${say(OPERATOR_LINE)}<Wait length="30"></Wait><Hangup/>`;
   }
@@ -149,10 +165,10 @@ export async function phonesServer(publicUrl: string, authToken: () => string, p
     callerAnswerUrl: `${base}/la/caller/answer`,
     callerHangupUrl: `${base}/la/caller/hangup`,
     operatorAnswerUrl: `${base}/la/operator/answer`,
-    next(callerLines) {
+    next(callerLines, opts = {}) {
       lines = [...callerLines];
       quiet = 0;
-      record = blank();
+      record = blank(opts.operatorAnswers ?? true);
       return record;
     },
     close: () =>
