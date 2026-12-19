@@ -328,6 +328,8 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^meetings\.record_audio$/, z.enum(BOOLEAN_VALUES)],
   [/^meetings\.ai_clients_may_join$/, z.enum(BOOLEAN_VALUES)],
   [/^meetings\.say_title$/, z.enum(BOOLEAN_VALUES)],
+  // Networking mode (PANT-2766): how the intro is posted; its text and links are operator wording, never recorded.
+  [/^meetings\.networking\.intro_post$/, z.enum(['ask', 'auto'])],
   // A joiner's adapter id added or removed, never its settings.
   [/^meetings\.joiners$/, z.union([adapterId, z.literal(NO_ADAPTER)])],
   [/^meetings\.order$/, z.string().regex(/^(dial_in|browser|hosted)(,(dial_in|browser|hosted)){0,2}$/)],
