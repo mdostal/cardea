@@ -825,6 +825,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           channel: { id: deps.path.channelId, kind: deps.path.channelKind ?? 'live' },
           clock,
           runtimeId: deps.path.runtimeId,
+          speechToSpeech: deps.path.realtime !== undefined,
           opening: deps.path.opening ?? ((line) => line),
           covered: (sessionId, turn) =>
             elevationFilters.get(sessionId)?.mask(turn) ?? filters.get(sessionId)?.mask(turn),

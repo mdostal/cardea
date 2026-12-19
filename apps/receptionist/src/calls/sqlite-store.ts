@@ -19,6 +19,7 @@ import type { ReceptionistStore, ReceptionistStores } from '../store/receptionis
 import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import type { CallRecord, CallRecordPort } from './ports.js';
+import { listUsage } from './usage.js';
 import type {
   CallRecordsAccess,
   CallReviewRating,
@@ -427,6 +428,7 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
         turns: turns.map(({ speaker, ...turn }) => (speaker === null ? turn : { ...turn, speaker })),
       };
     },
+    listUsage: ({ limit }) => listUsage(store, limit),
     async listEvents(callId, afterSeq, limit) {
       const row = await store.get<{ id: string }>('select id from calls where id = ?', [callId]);
       if (row === undefined) return undefined;

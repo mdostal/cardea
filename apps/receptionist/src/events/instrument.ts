@@ -29,6 +29,7 @@ import type {
 } from '../contracts/index.js';
 import { type ConversationEventBus, emitSafely } from './bus.js';
 import { EVENT_ID_PATTERN, type EventData, type SESSION_CONTROLS, type SessionRef, untrustedText } from './types.js';
+import { usageItems } from './usage.js';
 
 /** What the host decorator knows about the receptionist and channel it serves. */
 export interface HostEventMeta {
@@ -41,6 +42,8 @@ export interface HostEventMeta {
   controls?: readonly (typeof SESSION_CONTROLS)[number][];
   /** How the session is recorded as it starts. */
   recording?: 'audio' | 'transcript_only';
+  /** The runtime's model hears and speaks itself (Gemini Live): its usage has no separate STT or TTS. */
+  speechToSpeech?: boolean;
   /** What is only known once the host built the session (its model, its rules); wins over the fields above. */
   session?(sessionId: string, mode: 'screen' | 'message_only'): SessionEventMeta;
   /**
@@ -90,12 +93,21 @@ function endedData(outcome: CallOutcome | undefined, how: EndHow, durationMs: nu
   }
 }
 
+/** What the conversation's usage record is built from, besides what the engine counted (PANT-2889). */
+interface UsageContext {
+  runtimeId?: string;
+  modelId?: string;
+  speechToSpeech: boolean;
+  openingChars: number;
+}
+
 function instrumentConversation(
   inner: LiveConversation,
   bus: ConversationEventBus,
   ref: SessionRef,
   clock: Clock,
   covered: HostEventMeta['covered'],
+  usage: UsageContext,
 ): LiveConversation {
   const startedAt = clock.now();
   let turns = 0;
@@ -140,6 +152,16 @@ function instrumentConversation(
     emitSafely(bus, { ...ref, type: 'session.ended', data });
   };
   const elapsed = () => Math.max(0, clock.now() - startedAt);
+  const publishUsage = () => {
+    const engine = inner.usage?.();
+    const items = usageItems({
+      channel: ref.channel,
+      ...usage,
+      connectedMs: elapsed(),
+      ...(engine === undefined ? {} : { engine }),
+    });
+    emitSafely(bus, { ...ref, type: 'usage.recorded', data: { items } });
+  };
 
   // A speech-to-speech session never calls its handler: the same events come from its governor (PANT-2921).
   const realtime =
@@ -220,6 +242,8 @@ function instrumentConversation(
         result = await inner.finish(how);
         return result;
       } finally {
+        // A finished conversation's usage goes with its record, ahead of `session.ended` (PANT-2889, D8).
+        if (result !== undefined && !ended) publishUsage();
         publishEnded(endedData(result, how, elapsed(), turns));
       }
     },
@@ -272,7 +296,12 @@ export function withEvents(host: ConversationHost, bus: ConversationEventBus, me
           untrusted: { text: untrustedText(opening, 'assistant') },
         });
       }
-      return instrumentConversation(conversation, bus, ref, meta.clock, meta.covered);
+      return instrumentConversation(conversation, bus, ref, meta.clock, meta.covered, {
+        ...(known.runtimeId === undefined ? {} : { runtimeId: known.runtimeId }),
+        ...(known.modelId === undefined ? {} : { modelId: known.modelId }),
+        speechToSpeech: known.speechToSpeech === true,
+        openingChars: opening?.length ?? 0,
+      });
     },
   };
 }
