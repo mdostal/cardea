@@ -279,7 +279,7 @@ it('a channel that cannot speak a typed line explains the controls that are off'
 // Stop at review: applying a number purchase or handling carrier credentials is out of scope.
 for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE })) {
   for (const path of ['all-skip', 'phone']) {
-    it(`walks ${path} setup on ${size} in at most ten presses plus recording consent`, async () => {
+    it(`walks ${path} setup on ${size} in at most ten presses`, async () => {
       const page = await signIn({ viewport });
       page.setDefaultTimeout(15000);
       const presses: string[] = [];
@@ -302,9 +302,6 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
         await press('radio', 'Buy a new number');
       }
       await press('button', 'Skip to review');
-      await page.getByRole('heading', { name: 'Call recording' }).waitFor();
-      expect(await page.locator('.step-help').innerText()).toMatch(/Consent:[\s\S]*Retention:/);
-      await page.getByRole('button', { name: 'Next', exact: true }).click();
       const create = page.getByRole('button', { name: 'Create the receptionist' });
       await create.waitFor();
       expect(await create.isEnabled()).toBe(true);
@@ -312,13 +309,22 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
       expect(presses.length, presses.join(' → ')).toBeLessThanOrEqual(10);
       const review = await page.getByRole('list', { name: 'Changes' }).innerText();
       if (path === 'phone') {
-        expect(review).toContain('reach.phone: true');
-        expect(review).toContain('Number: search_and_buy');
+        expect(review).toContain('Answer a phone number: yes, set up a phone number');
+        expect(review).toContain('Number: Buy a new number');
+        expect(review).not.toMatch(/reach\.phone|number_choice|search_and_buy/);
       } else {
-        for (const choice of ['Phone provider', 'Where it runs', 'Integrations', 'Character'])
-          expect(review).toContain(`Skipped ${choice}`);
+        for (const [choice, capability] of [
+          ['Phone provider', 'numbers'],
+          ['Where it runs', 'llm'],
+          ['Integrations', 'calendar'],
+          ['Character', 'character'],
+        ]) {
+          expect(review).toContain(
+            `${choice}\nSkipped for now. To set it up later, in the terminal: cardea settings wizard front-desk ${capability}`,
+          );
+        }
       }
-      step(`${path} on ${size}: ${presses.length} presses plus recording consent to Create`);
+      step(`${path} on ${size}: ${presses.length} presses to Create`);
       await page.context().close();
     });
   }

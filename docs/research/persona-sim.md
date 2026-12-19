@@ -110,6 +110,23 @@ The 19 personas behind f03 (18 browser, 1 terminal) were rerun twice on `gemini-
 - Runs that ended, unrelated to this step: three browser personas at the Google Calendar client screen, one terminal persona at a model key it did not have (findings 7 and 8 below).
 - Cost: 665 calls and 616336 tokens, then 627 calls and 581685 tokens. Raw output of the second pass: `docs/research/persona-sim/rerun-f03/`.
 
+### f10 and f29, the review (PANT-2742)
+
+The review page now reads in plain words, in the browser and the terminal alike (both show the lines `reviewLines` returns):
+
+- **Keys first.** Each key still to be given is one line: its label and the service it belongs to, what it is for, that setup finishes without it, what the receptionist does until it is given, and the command that gives it at a terminal (D41). For example: `API key (Google): lets the receptionist think and talk with the model you chose. Setup finishes without it; until it is given, studio cannot hold a conversation. Type it in the terminal: cardea settings wizard studio llm`. A carrier key left for later (PANT-2743) adds the command that finishes the phone. No line reads "not set".
+- **Labels, grouped by choice.** Every other answer is shown by its label under the choice that asked it (Your receptionist, Phone provider, Where it runs, Integrations, Character, How it is built), and an adapter or receptionist type by its name (`Google Gemini`, `Built-in memory`, `Screen my calls`). A skipped choice says how to set it up later.
+- `apps/receptionist/test/wizard/review-plain.test.ts` takes the browser wizard through every choice with the real adapters and checks that no review line holds a field's key and that every key not set has its line and command.
+
+The review uses the same plain option labels as the questions (PANT-2740).
+
+| Finding | First run | Rerun after the fix |
+|---|---|---|
+| f10, review shows field names and code terms | 12 personas | 9 of 16 |
+| f29, keys shown as "not set" with no next step | 7 personas, 3 blocked | 0 of 16 |
+
+All 16 personas reached review in the first rerun on `gemini-3.5-flash` (`--rerun docs/research/persona-sim/first --findings f10,f29`, 558 calls, 534579 tokens). Eight of the nine remaining f10 notes mentioned using a terminal. Two mentioned the phone account ID or token, including one who also mentioned the terminal. The review now explains where to open Terminal, when to enter keys and where to find the Twilio or Plivo account details. [PR #263](https://github.com/mdostal/cardea/pull/263) records the follow-up run.
+
 ### f06, f09, f11, f27, f35: plain labels (PANT-2740)
 
 Every option of the wizard now reads by a plain label and one line on what it is for, with the cost and speed in words where the stack knows them; the raw id stays the answer. The words live in one table, `apps/receptionist/src/adapters/labels.ts`, next to the stack's notes. The browser keeps the ids behind a closed "Technical names" toggle; the terminal lists the options by number and label, shows the ids on "?" (and as the hint of the option under the cursor), and takes a number, a label or an id. Step help no longer repeats the options as "id: description" lines, and a terminal question no longer prints its key beside its label (`Short name for commands (slug)`, the PANT-2741 leftover). Model and voice names stay as the provider writes them.
@@ -140,7 +157,7 @@ Ranked by the personas behind them in the first run. Related findings are merged
 | 3 | Operator decision: after "Set up now" on Phone provider, preselect "yes, set up a phone number"; this changes B6.6. | f05 | 15 |
 | 4 | Operator decision: the preselected type is the basic one, while most personas want screening (`full`). | f02 | 19 (17 in the rerun) |
 | 5 | ~~Suggest the short name from the name callers hear.~~ Done in PANT-2741, see above. | f03 | 19 |
-| 6 | Review in plain words: labels instead of field names, and for each key shown as "not set", when and how it is typed. | f10, f29 | 12 (3 blocked) |
+| 6 | ~~Review in plain words: labels instead of field names, and for each key shown as "not set", when and how it is typed.~~ Done in PANT-2742, see above. | f10, f29 | 12 (3 blocked) |
 | 7 | The terminal cannot leave a required carrier key for later; three terminal personas left the wizard. Let it wait until after apply, as the browser does. | runs that ended | 3 |
 | 8 | The Google Calendar step needs a Google Cloud client nobody had; say so before it is chosen and offer going back to another calendar. Four browser personas could not get past it. | runs that ended, refusals | 4 |
 | 9 | The existing numbers screen: number format refused for 7 personas, command-line instructions in the browser, "port" and "VoIP". | f24, f43, refusals | 8 |

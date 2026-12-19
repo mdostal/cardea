@@ -2,7 +2,7 @@
 // by the calendar loop on a clock the test moves, the joiner and the model are scripted, and everything
 // between them is real: the runner, the meeting's rules, the host, the recording, the operator's surfaces
 // and the store. No network. Placeholder names, example domains, invented links.
-import type { LlmAdapter, TurnDecision } from '@cardea/conversation';
+import type { AdapterDescriptor, LlmAdapter, TurnDecision } from '@cardea/conversation';
 import { loadConvoScript } from '../../src/channels/scripted.js';
 import type { CalendarEvent } from '../../src/contracts/calendar.js';
 import type { ConversationEvent } from '../../src/events/types.js';
@@ -41,6 +41,7 @@ export async function fitCaller() {
 }
 
 export interface MeetingOptions {
+  booking?: AdapterDescriptor<string>;
   decisions?: readonly TurnDecision[] | LlmAdapter;
   /** Settings set before the service starts, as a person at the terminal sets them. */
   settings?: Readonly<Record<string, string>>;
@@ -51,7 +52,10 @@ export interface MeetingOptions {
 }
 
 export async function behaviourHome(opts: MeetingOptions = {}) {
-  const h = await calendarHome({ linkRecords: opts.records === true });
+  const h = await calendarHome({
+    ...(opts.booking ? { booking: opts.booking } : {}),
+    linkRecords: opts.records === true,
+  });
   if (opts.blind === true) Object.assign(h.link.abilities, { reports_participants: false });
   for (const [key, value] of Object.entries(opts.settings ?? {})) await h.set(key, value);
   if (opts.decisions !== undefined) h.script(opts.decisions);

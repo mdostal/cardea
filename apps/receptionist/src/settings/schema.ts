@@ -465,6 +465,7 @@ const booking = z.strictObject({
     .max(BOOKING_NOTICE_HOURS_MAX)
     .optional(),
   time_zone: z.string().min(1).max(80).optional(),
+  hold_in_meetings: flag('booking.hold_in_meetings').optional(),
   meet_link: flag('booking.meet_link').optional(),
   create_mode: z.enum(BOOKING_CREATE_MODES, { error: () => 'booking.create_mode must be hold or book' }).optional(),
 });
@@ -739,6 +740,7 @@ export interface BookingSettings {
   daily_limit: number;
   notice_hours: number;
   time_zone: string;
+  hold_in_meetings: boolean;
   /** Add a video meeting link (Google Meet) unless a request says otherwise. */
   meet_link: boolean;
   /** `booking.create`: hold the meeting for approval, or book it straight away. */
@@ -755,6 +757,7 @@ export function bookingOf(document: { booking?: z.infer<typeof booking> }): Book
     daily_limit: stored.daily_limit ?? BOOKING_DAILY_LIMIT_DEFAULT,
     notice_hours: stored.notice_hours ?? BOOKING_NOTICE_HOURS_DEFAULT,
     time_zone: stored.time_zone ?? 'UTC',
+    hold_in_meetings: stored.hold_in_meetings ?? false,
     meet_link: stored.meet_link ?? true,
     create_mode: stored.create_mode ?? 'hold',
   };
