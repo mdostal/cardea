@@ -9,7 +9,7 @@ import { untrusted } from '../../control/untrusted.js';
 import type { LiveCallsAccess } from '../../events/live-calls.js';
 import { type CallEvent, markStored } from '../../events/sqlite-event-store.js';
 import { UNTRUSTED_SOURCES, type UntrustedSource } from '../../events/types.js';
-import { OperationError } from '../registry.js';
+import { OperationError, RefusedOperationError } from '../registry.js';
 import { maySeeSensitive, type Operation, type OperationContext } from '../types.js';
 import { slugField } from './fields.js';
 import { recordIdField } from './records.js';
@@ -55,6 +55,7 @@ export const callsLiveListOperation: Operation<typeof liveInput, typeof liveOutp
   scopes: ['read'],
   mutates: false,
   async handler(ctx, { slug }) {
+    if (ctx.services.liveCalls === undefined && ctx.services.inService !== undefined) return listInService(ctx, slug);
     const live = await liveCallsOf(ctx, slug);
     const sensitive = maySeeSensitive(ctx);
     const rows = live?.list() ?? [];
@@ -78,6 +79,26 @@ export const callsLiveListOperation: Operation<typeof liveInput, typeof liveOutp
     };
   },
 };
+
+/**
+ * The live calls of the running service, for a process that holds none (the CLI, stdio MCP; PANT-2787),
+ * so it can name the session a control acts on. The caller label is withheld: the service sends it
+ * apart as marked data, and this list has no place for it. With no service running there are none.
+ */
+async function listInService(ctx: OperationContext, slug: string): Promise<z.output<typeof liveOutput>> {
+  let answer: Awaited<ReturnType<NonNullable<OperationContext['services']['inService']>>>;
+  try {
+    answer = await ctx.services.inService?.(ctx.home, 'calls.live.list', { slug });
+  } catch {
+    throw new OperationError('The running Cardea service did not answer in time; run cardea status to see it.');
+  }
+  if (answer === undefined) return { sessions: [] };
+  if (!answer.ok) throw new RefusedOperationError(answer.reason);
+  const rows = Array.isArray(answer.data.sessions) ? (answer.data.sessions as Record<string, unknown>[]) : [];
+  return liveOutput.parse({
+    sessions: rows.map((row) => ({ ...row, sensitive_withheld: true, caller_label: null })),
+  });
+}
 
 const quotedItem = (source: UntrustedSource) =>
   z.strictObject({

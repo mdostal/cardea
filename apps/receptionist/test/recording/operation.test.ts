@@ -159,7 +159,7 @@ describe('S1.118 calls.recording.stop', () => {
     for (const id of ['call-a', 'no-such-call']) {
       const api = await apiClient(deps, write).post('calls.recording.stop', input(id), { confirmed: true });
       expect(api.status).toBe(400);
-      expect(api.error).toContain(`${CALL_NOT_LIVE}: studio has no live call with that id`);
+      expect(api.error).toContain(`${CALL_NOT_LIVE}: this receptionist has no live call with that id`);
       const mcp = await mcpClient(deps, write).callTool('calls.recording.stop', input(id), { confirmed: true });
       expect(mcp.error).toContain(CALL_NOT_LIVE);
       const shell = await cli(['calls', 'recording-stop', 'studio', id, '--yes']);
