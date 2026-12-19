@@ -21,7 +21,7 @@ import {
 } from '@cardea/conversation';
 import { type HostSessionInfo, hostScriptedLines } from '../channels/host.js';
 import type { ScreeningConfig } from '../contracts/index.js';
-import { createScreeningPolicy, deskSectionOf } from '../screening/index.js';
+import { createScreeningPolicy, deskSectionOf, speechRulesText } from '../screening/index.js';
 
 export interface SafetyDeps {
   limits: ConversationLimits;
@@ -116,14 +116,21 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
         ...(deps.sink ? { sink: deps.sink } : {}),
       }),
     guardOptions: (info: HostSessionInfo) => {
+      // A Live session is set up with the speech form of the rules (PANT-3017): no reply may repeat either form.
       const { lines: _lines, ...options } = guardOptions(
         info.config,
-        [info.rulesText],
+        [info.rulesText, speechRulesText(info.rulesText)],
         deps.limits.maxOutputCharsPerTurn,
         info.neverSay,
       );
       return {
         ...options,
+        // Live has no trusted pitch classification before audio release. With seller rules active, spoken
+        // figures are held to the standing offer from the first delta. This is Live only (the turn path
+        // classifies the pitch first), and it also holds back dates and times on those calls: the seller rules
+        // send a genuine chance to a taken message and never offer a booking, so a Live call with sellers on
+        // has no time to name.
+        ...(info.config.sellers ? { allowedNumbersFrom: [info.config.sellers.standingOffer ?? ''] } : {}),
         ...(info.judgement ? { judgement: info.judgement } : {}),
         ...(deps.sink ? { sink: deps.sink } : {}),
       };

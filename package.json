@@ -25,6 +25,7 @@
     "acceptance:callers": "vitest run --maxWorkers=1 --disableConsoleIntercept apps/receptionist/test/e2e/test-pack-start.test.ts -t acceptance:callers",
     "scan": "node scripts/scan.mjs",
     "safety:live": "vitest run --project application test/safety-run/live.test.ts",
+    "safety:live-gemini": "vitest run --maxWorkers=2 --project application test/safety/live-cases.test.ts && vitest run --maxWorkers=2 --project application test/safety-run/live-gemini.test.ts",
     "docs-check": "node scripts/docs-check.mjs",
     "smoke": "scripts/smoke",
     "container:check": "scripts/container-check",
