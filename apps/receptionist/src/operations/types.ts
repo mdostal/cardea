@@ -554,6 +554,25 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   /** Held replies waiting for operator approval; absent in a process built without them. */
   linkedin?: ReturnType<typeof import('../core/linkedin.js').linkedinService>;
   replies?: RepliesServices;
+  /** What dispatches need from the running service (PANT-2939); absent in a process built without them. */
+  dispatch?: DispatchServices;
+}
+
+/**
+ * The parts of a dispatch only the running service can do (PANT-2939, D87). The operations store
+ * lists, outcomes and the webhook themselves; preparing a mail draft needs the mail connection the
+ * service holds. A CLI process has no `mail`: its mail people wait, and `nudge` asks the running
+ * service to work them.
+ */
+export interface DispatchServices {
+  /** Prepares mail drafts on the connections this process holds; only the running service has it. */
+  mail?: import('../dispatch/drivers.js').MailComposer;
+  /** Asks the running service of this home to work the receptionist's dispatches now; false: none runs. */
+  nudge?(home: HomePath, slug: Slug): Promise<boolean>;
+  /** The network call of the webhook: a test passes a fake. */
+  fetch?: typeof fetch;
+  /** The clock, for a test. */
+  now?(): Date;
 }
 
 export interface RepliesServices {

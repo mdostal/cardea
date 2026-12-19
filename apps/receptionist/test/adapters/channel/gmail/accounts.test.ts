@@ -227,3 +227,30 @@ it('PANT-2937 given two Gmail accounts, a message in each becomes a session on i
   expect(await work.get('GMAIL_GRANT_WORK')).toBeUndefined();
   expect((await plain.get(GMAIL_GRANT))?.reveal()).toBe('grant-default');
 });
+
+it('allows eight labelled Gmail connections and refuses a ninth', async () => {
+  const h = await settingsHome();
+  const service = createChannelsServices({
+    registry: h.mechanism.registry,
+    settings: h.service,
+    open: (home) => h.mechanism.open(home),
+    gmailGrant: async () => Secret.of('fixture-grant'),
+  });
+  for (let i = 1; i <= 9; i++) {
+    const result = await service.connect(
+      h.home,
+      {
+        slug: slug('studio'),
+        adapter: GMAIL,
+        account: `desk${i}`,
+        settings,
+        secrets: new Map([['CLIENT_SECRET', Secret.of('fixture-secret')]]),
+      },
+      { ...CLI, confirmedVia: 'prompt' },
+    );
+    expect(result.ok).toBe(i <= 8);
+  }
+  const stored = await receptionistSettings(h.home, slug('studio'));
+  if (!stored.ok) throw new Error(stored.reason);
+  expect(stored.settings.document.channels).toHaveLength(8);
+});

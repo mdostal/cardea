@@ -16,6 +16,7 @@ import type {
   LlmError,
   RealtimeCostMapping,
   Registry,
+  ThoughtEvent,
 } from '@cardea/conversation';
 import { createAccountsProvider } from '../answers/accounts-provider.js';
 import { createAnswersProvider } from '../answers/provider.js';
@@ -50,7 +51,7 @@ import type {
   MessageRecord,
   OutcomeSink,
 } from '../contracts/index.js';
-import { composeEvents, emitSafely, type HostEventMeta, recordingReports } from '../events/index.js';
+import { composeEvents, emitSafely, type HostEventMeta, recordingReports, untrustedText } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
 import { levelSearchFor, publicKnowledgeFor, readableLevelIds } from '../knowledge/public-knowledge.js';
 import { writeAudit } from '../log/audit.js';
@@ -79,6 +80,7 @@ import { meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.
 import { personaOf } from '../settings/persona.js';
 import {
   bookingOf,
+  brainOf,
   chattinessSettingOf,
   elevationOf,
   mentionFirstOf,
@@ -371,6 +373,49 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       return reportingModel(resolved.instance as LlmAdapter, modelFailed);
     };
 
+    /**
+     * The background brain (PANT-2904): another model of the same llm adapter, as `brain.model` says,
+     * with its own budget; undefined while it is off, or when the adapter cannot change its model.
+     */
+    const brainModel = async () => {
+      const settings = brainOf(await deps.settings.document(store));
+      if (settings.model === undefined) return undefined;
+      let base: LlmAdapter | undefined = deps.llm;
+      if (base === undefined) {
+        const resolved = await runtime.resolver.get(slug, 'llm');
+        base = resolved.ok ? (resolved.instance as LlmAdapter) : undefined;
+      }
+      const llm = base?.withModel?.(settings.model);
+      if (llm === undefined) return undefined;
+      return {
+        llm: reportingModel(llm, modelFailed),
+        timeoutMs: settings.timeout_ms,
+        maxThoughts: settings.max_thoughts,
+      };
+    };
+    const onThought = (sessionId: string, event: ThoughtEvent) => {
+      const bus = deps.live?.bus;
+      const ref = bus?.session(sessionId);
+      if (!bus || !ref || ref.scopeId !== slug) return;
+      const { thought } = event;
+      emitSafely(bus, {
+        ...ref,
+        type: 'thought.changed',
+        data: {
+          thoughtId: thought.id,
+          change: event.type,
+          status: thought.status,
+          ...(thought.found === undefined ? {} : { found: thought.found }),
+          ...(thought.failure === undefined ? {} : { failure: thought.failure }),
+          ...(event.ms === undefined ? {} : { ms: Math.max(0, Math.round(event.ms)) }),
+        },
+        untrusted: {
+          question: untrustedText(thought.question, 'assistant'),
+          ...(thought.answer === undefined ? {} : { answer: untrustedText(thought.answer, 'brain') }),
+        },
+      });
+    };
+
     // A model server on this machine drops an idle model and needs seconds to load it again, which the
     // first turn would spend in silence and an apology. So it is loaded while the greeting is spoken
     // (and for a phone at start, phone/start-hook.ts). Nothing waits for it, and a real turn reports a failure.
@@ -636,6 +681,8 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             return deps.turnModel?.(model) ?? model;
           },
           summaryLlm: storedModel,
+          brain: brainModel,
+          onThought,
           answers,
           accounts,
           receptionistType: async () => ((await deps.settings.document(store)).type as TypeId) ?? 'incoming-calls',

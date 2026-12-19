@@ -179,7 +179,7 @@ export async function createLiveWire(opts: LiveWireOptions): Promise<LiveWire> {
     url: connection.url,
     headers: Object.freeze({ ...connection.headers }),
     setup(setup: LiveSetup): string {
-      return frame({
+      const encoded = frame({
         type: 'session-update',
         config: {
           instructions: setup.instructions,
@@ -194,6 +194,18 @@ export async function createLiveWire(opts: LiveWireOptions): Promise<LiveWire> {
             description: fn.description,
             parameters: fn.parameters,
           })),
+        },
+      });
+      // The SDK has no Google end-of-speech setting. Allow a pause between booking details.
+      const { setup: session } = JSON.parse(encoded);
+      const input = session.realtimeInputConfig ?? {};
+      return JSON.stringify({
+        setup: {
+          ...session,
+          realtimeInputConfig: {
+            ...input,
+            automaticActivityDetection: { ...input.automaticActivityDetection, silenceDurationMs: 800 },
+          },
         },
       });
     },

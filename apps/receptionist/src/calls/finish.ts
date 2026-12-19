@@ -19,12 +19,18 @@
 //   `ended`, why the limit that ended it, and leaves no message;
 // - an operator's end (ui-takeover-ops) is `ended` why `operator_ended`, whatever the engine had
 //   decided; an operator's forward maps like the model's and says `by: operator`.
-import type { ContactRef, ConversationOutcome, HistoryMessage } from '@cardea/conversation';
+import {
+  type ContactRef,
+  type ConversationOutcome,
+  type HistoryMessage,
+  isFollowUp,
+  type ThoughtRecord,
+} from '@cardea/conversation';
 import type { CallMemoryNote, CallOutcome, EndHow, MessageRecord, OutcomeSink } from '../contracts/index.js';
 import type { MemoryCapability } from './memory-seam.js';
 import { rememberCall } from './memory-writer.js';
 import { buildMessageRecord, type MessageFields } from './message.js';
-import { type SummaryDeps, summarise } from './summary.js';
+import { type SummaryDeps, summarise, withFollowUps } from './summary.js';
 
 export interface FinishDeps {
   summary: SummaryDeps;
@@ -48,6 +54,32 @@ export interface FinishingConversation {
   state(): { readonly history: readonly HistoryMessage[] };
   /** A message the channel took after a forward failed; undefined when it took none. */
   messageAfterForward?(): MessageFields | undefined;
+  /**
+   * The background brain's thoughts once none is still thinking (PANT-2904). Each has a deadline, so
+   * this settles; the ones the caller did not get an answer to go into the notes for the operator.
+   */
+  thoughts?(): Promise<readonly ThoughtRecord[]>;
+}
+
+/** The longest finishing waits for the brain's thoughts; each has its own, shorter, deadline. */
+export const THOUGHTS_WAIT_MS = 65_000;
+
+/** The thoughts the operator should hear of; none when there are none or they do not settle in time. */
+async function followUpsOf(conversation: FinishingConversation): Promise<readonly ThoughtRecord[]> {
+  if (conversation.thoughts === undefined) return [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<readonly ThoughtRecord[]>((resolve) => {
+    timer = setTimeout(() => resolve([]), THOUGHTS_WAIT_MS);
+    timer.unref?.();
+  });
+  try {
+    const thoughts = await Promise.race([conversation.thoughts(), late]);
+    return thoughts.filter(isFollowUp);
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 const PENDING_ID = '';
@@ -124,10 +156,14 @@ export async function finishCall(
     deps.messageOnly === true,
   );
   const endedAt = deps.now();
-  const summary = await summarise(deps.summary, {
-    history: conversation.state().history,
-    message: mapped.message,
-  });
+  const followUps = conversation.thoughts ? await followUpsOf(conversation) : [];
+  const summary = withFollowUps(
+    await summarise(deps.summary, {
+      history: conversation.state().history,
+      message: mapped.message,
+    }),
+    followUps,
+  );
 
   let outcome = mapped.outcome;
   let message: MessageRecord | undefined;

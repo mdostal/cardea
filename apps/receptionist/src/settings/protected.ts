@@ -19,7 +19,8 @@ export type ProtectedBlock =
   | 'speech'
   | 'manner'
   | 'persona'
-  | 'context_asks';
+  | 'context_asks'
+  | 'brain';
 
 const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.freeze({
   'recording.audio_default': 'recording',
@@ -87,6 +88,8 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'context_asks.async_video': 'context_asks',
   'context_asks.screener_call': 'context_asks',
   'context_asks.closing': 'context_asks',
+  // Sends the conversation to a second model, with its own cost (PANT-2904): like choosing an adapter (D41).
+  'brain.model': 'brain',
 });
 
 /** The protected block `key` changes, or undefined for any other key, settable or not. */

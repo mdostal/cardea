@@ -36,6 +36,8 @@ import {
 import { conversationTexts, type PublicKnowledgeReader, writerProvenance } from '@cardea/conversation/public';
 import type { MnemosyneClient, MnemosyneConversationPayload, MnemosyneRecordPayload } from './client.js';
 
+import { bindMemoryLayers, type ScamReader } from './layers.js';
+
 const MEMORY_KEY_MAX_CHARS = 256;
 
 export const MNEMOSYNE_WRITE_QUEUE_MAX = 100;
@@ -52,12 +54,15 @@ export interface MnemosyneAuditEvent {
 export interface MnemosyneMemoryAdapterOptions {
   readonly scopeId: string;
   readonly client: MnemosyneClient;
+  readonly spaceId?: string;
+  readonly scamReader?: ScamReader;
   readonly defaultLevel?: string;
   readonly storage?: ScopeStorage;
   readonly onAudit?: (event: MnemosyneAuditEvent) => void;
 }
 
 export interface MnemosyneMemoryInstance extends MemoryCapability {
+  readonly layer: ReturnType<typeof bindMemoryLayers>;
   /** Drains any queued writes in FIFO order. Returns the number of writes delivered. */
   flushQueue(): Promise<number>;
   /** Current queue and drop counters persisted in `cardea.db` (`adapter_kv`). */
@@ -542,6 +547,7 @@ export function createMnemosyneMemoryAdapter(opts: MnemosyneMemoryAdapterOptions
   }
 
   return {
+    layer: bindMemoryLayers(opts.spaceId ?? 'default', opts.scopeId, opts.scamReader),
     put,
     get,
     entry,

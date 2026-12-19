@@ -158,7 +158,7 @@ export function renderCheatsheet(sheet: Cheatsheet): string {
     for (const line of sheet.dispatch.lines) out.push(`  ${plain(line)}`);
   }
   out.push(`Red flags (operator only): ${sheet.redFlags.length === 0 ? 'none' : ''}`.trimEnd());
-  for (const f of sheet.redFlags) out.push(`  ${f.note}`);
+  for (const f of sheet.redFlags) out.push(`  ${plain(f.note)}`);
   out.push(`Route: ${sheet.route}`);
   if (sheet.calendar === 'none') out.push('Slots: none (no calendar policy; run cardea policy import)');
   else if (sheet.calendar === 'unread') out.push('Slots: none (a calendar could not be read)');

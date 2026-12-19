@@ -25,7 +25,21 @@ interface Waiting {
   thread: string;
   session: string;
   held: string;
+  /** The message a reply answers; empty for a mail Cardea starts (PANT-2939). */
   parent: string;
+  /** For a mail Cardea starts: how many mails of the thread were sent when its draft was made. */
+  outbound?: number;
+}
+
+/** A new mail to prepare as a draft (PANT-2939): never sent from here. */
+export interface ComposeMessage {
+  to: string;
+  subject: string;
+  text: string;
+  sessionId: string;
+  contactId: string;
+  /** The thread of an earlier mail of ours, for a follow-up in it. */
+  thread?: string | undefined;
 }
 
 /** What a connection may do with mail (PANT-2940): one of the autonomy modes. */
@@ -71,6 +85,11 @@ export interface MailboxContext {
     vet(message: MailMessage): Promise<VettedMail>;
     record(vetted: VettedMail, sessionId: string | undefined, routed: boolean): Promise<void>;
   };
+  /**
+   * A message arrived in `thread` (PANT-2939): lets a dispatch that started the thread note the reply,
+   * or a scam signal. Told once per message, whatever the connection does with it.
+   */
+  dispatch?: { inbound(event: { thread: string; ref: string; scam: boolean }): Promise<void> };
   /** For the jitter of the poll interval; Math.random by default. */
   random?(): number;
 }
@@ -100,9 +119,14 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
     for (const item of [...waiting]) {
       if (await api.exists(item.draft)) continue;
       const messages = await api.thread(item.thread);
-      const sent = messages.find(
-        (m) => m.labelIds.includes('SENT') && header(m.payload, 'in-reply-to') === item.parent,
-      );
+      const sentMessages = messages.filter((m) => m.labelIds.includes('SENT'));
+      // A reply is found by its In-Reply-To; a dispatch's new thread (PANT-2939) by one more sent message.
+      const sent =
+        item.outbound === undefined
+          ? sentMessages.find((m) => header(m.payload, 'in-reply-to') === item.parent)
+          : sentMessages.length > item.outbound
+            ? sentMessages.at(-1)
+            : undefined;
       await ctx.mailbox.finish(item.held, !!sent, sent ? outgoing(sent.payload).text : undefined);
       waiting = waiting.filter((w) => w !== item);
       await save();
@@ -257,7 +281,8 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
     const { text, recipients } = outgoing(message.payload);
     if (!text.trim() || recipients.length === 0) throw new Error('This draft has no text or no recipient in Gmail');
     // Only the sender of the message answered can be verified, by that message's own results.
-    const history = await api.thread(item.thread);
+    // A dispatch's first message (PANT-2939) answers nothing, and its new thread has no history to read.
+    const history = item.parent === '' ? [] : await api.thread(item.thread);
     const answered = history.find((m) => header(m.payload, 'message-id') === item.parent);
     const sender = answered === undefined ? undefined : senderOf(answered.payload);
     const meta = answered === undefined ? undefined : metadata(answered.payload, s);
@@ -292,6 +317,41 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
     await save();
     ctx.sent?.(item.session, held, !!auto);
     return { text };
+  }
+
+  /**
+   * Prepares a new mail as a draft in the mailbox and holds it for the operator (PANT-2939): to one
+   * person, in a thread of its own or in `message.thread`. Nothing is sent: the draft is approved like
+   * any other (`sendHeld`) or sent by the operator in Gmail. Throws, with nothing made, when the
+   * connection does not draft.
+   */
+  async function compose(message: ComposeMessage): Promise<{ thread: string; held: string }> {
+    if (stop.signal.aborted) throw new Error('This connection is stopped');
+    if (!drafts()) throw new Error('This connection does not draft mail');
+    if (!prefix) await open();
+    const text = signed(message.text, s);
+    const sentBefore =
+      message.thread === undefined
+        ? 0
+        : (await api.thread(message.thread)).filter((m) => m.labelIds.includes('SENT')).length;
+    const made = await api.compose(message.to, address, message.subject, text, message.thread);
+    const held = await ctx.mailbox.hold({
+      sessionId: message.sessionId,
+      thread: { id: made.thread },
+      inReplyTo: `dispatch:${message.sessionId}`,
+      contactId: message.contactId,
+      text,
+    });
+    waiting.push({
+      draft: made.draft,
+      thread: made.thread,
+      session: message.sessionId,
+      held,
+      parent: '',
+      outbound: sentBefore,
+    });
+    await save();
+    return { thread: made.thread, held };
   }
 
   async function poll(sink: InboundSink) {
@@ -333,6 +393,10 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
         else if (why === undefined && vetted.ask !== undefined) why = 'context_ask';
         vetting.set(mail.ref, { vetted, routed: why !== 'spam', recorded: false });
       }
+      // A reply to a thread a dispatch started is an outcome, whatever the connection does with it.
+      await ctx.dispatch
+        ?.inbound({ thread, ref: mail.ref, scam: vetted?.decision.route === 'quarantine_scam' })
+        .catch(() => ctx.onError(new Error('Dispatch outcome could not be recorded')));
       if (why !== undefined) observing.set(mail.ref, why);
       beginnings.set(mail.ref, {
         identity: mailIdentity(mail.sender, mail.meta),
@@ -422,6 +486,7 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
     hold,
     poll,
     sendHeld,
+    compose,
     taken,
     interval,
     /** Why the runner should only observe this message, while it is being handed over. */
