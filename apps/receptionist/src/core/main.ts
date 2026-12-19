@@ -76,6 +76,7 @@ import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount
 import { recordingDoctorFindings } from '../recording/reader.js';
 import { createRepliesService } from '../replies/service.js';
 import { DEFAULT_STORAGE_ADAPTER, installStorageChoice, openInstalledRegistry } from '../settings/install.js';
+import { systemStoreSettings } from '../settings/operator-address.js';
 import { meetingsOf, repliesExpireDaysOf, sellersOf, textLimitsOf } from '../settings/schema.js';
 import {
   createSettingsChooser,
@@ -280,6 +281,7 @@ export function instanceServices(
   const where = createWhereServices({ open: mechanism.open, adapters: mechanism.registry, env, version });
   // The trusted https address a phone reaches the operator listener on (D92).
   const operatorAddress = createOperatorAddressService({
+    store: systemStoreSettings,
     env,
     onSignInUrl: (url) => process.stderr.write(`Sign in to Tailscale at ${url}\n`),
   });
@@ -749,7 +751,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     }
     try {
       // The stored operator address and a check in progress pass the host guard (D92).
-      const operatorHosts = createOperatorHosts(home);
+      const operatorHosts = createOperatorHosts(home, { readStored: systemStoreSettings.read });
       await operatorHosts.refresh();
       const extraHosts = (request: FastifyRequest) => operatorHosts.hosts(request);
       const controlPlugin = Object.assign(

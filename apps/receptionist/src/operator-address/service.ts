@@ -7,7 +7,6 @@ import { resolveListenConfig } from '../core/listen-config.js';
 import type { HomePath } from '../home/resolve.js';
 import { runningService } from '../home/run-file.js';
 import type { AuditSurface } from '../log/audit.js';
-import { systemStoreSettings } from '../settings/operator-address.js';
 import { ensureBinary } from '../tunnel/binary.js';
 import type { Fetcher } from '../tunnel/check.js';
 import { type AddressCheck, checkAddress } from './check.js';
@@ -59,7 +58,7 @@ export interface OperatorAddressFinding {
   fix?: string;
 }
 
-/** Reads and writes the two install settings. The default opens the instance's system store. */
+/** Reads and writes the two install settings. The composition root supplies the instance's system store. */
 export interface OperatorAddressStore {
   read(home: HomePath): Promise<Record<string, string>>;
   write(home: HomePath, entries: ReadonlyArray<readonly [string, string]>, by: { via: AuditSurface }): Promise<void>;
@@ -74,7 +73,7 @@ export function storedFrom(settings: Record<string, string>): StoredOperatorAddr
 
 export interface OperatorAddressDeps {
   env: Record<string, string | undefined>;
-  store?: OperatorAddressStore;
+  store: OperatorAddressStore;
   fetcher?: Fetcher;
   resolve?: Resolver;
   /** The tailscale client; found on PATH and in the usual places when absent. */
@@ -105,7 +104,7 @@ function overrideHosts(env: Record<string, string | undefined>): string[] {
 }
 
 export function createOperatorAddressService(deps: OperatorAddressDeps) {
-  const store = deps.store ?? systemStoreSettings;
+  const store = deps.store;
   const listenerOf = deps.listener ?? ((home: HomePath) => operatorListenerOf(home, deps.env));
   const tailscaleCommand = async (home: HomePath): Promise<TailscaleCommand> => {
     if (deps.tailscale !== undefined) return deps.tailscale;

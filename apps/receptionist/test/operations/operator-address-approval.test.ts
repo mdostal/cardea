@@ -5,6 +5,7 @@ import { createMcpServer } from '../../src/control/mcp/server.js';
 import { createOperatorServer } from '../../src/http/operator.js';
 import { operations } from '../../src/operations/index.js';
 import { createOperatorAddressService } from '../../src/operator-address/service.js';
+import { systemStoreSettings } from '../../src/settings/operator-address.js';
 import { bearer, captureLogger, TOKEN } from '../http/support.js';
 import { whereHome } from '../settings/where-harness.js';
 import { onCleanup } from '../store/fixtures.js';
@@ -15,6 +16,7 @@ async function surfaces() {
   const h = whereHome();
   await h.services.initInstance(h.home, request(plainAnswers('studio')));
   const operatorAddress = createOperatorAddressService({
+    store: systemStoreSettings,
     env: {},
     listener: () => {
       throw new Error('unexpected check');

@@ -6,6 +6,7 @@ import { createPublicServer } from '../../src/http/public.js';
 import { addressCheckMount } from '../../src/operator-address/check.js';
 import { createOperatorHosts } from '../../src/operator-address/hosts.js';
 import { createOperatorAddressService } from '../../src/operator-address/service.js';
+import { systemStoreSettings } from '../../src/settings/operator-address.js';
 import { createSetupServices } from '../../src/wizard/setup.js';
 import { captureLogger, TOKEN } from '../http/support.js';
 import { onCleanup } from '../store/fixtures.js';
@@ -13,7 +14,7 @@ import { plainAnswers, request, setupHome } from './setup-support.js';
 
 export async function wizard(mode: string, provider = 'tailscale', confirmed = true) {
   const { home, mechanism } = setupHome();
-  const hosts = createOperatorHosts(home);
+  const hosts = createOperatorHosts(home, { readStored: systemStoreSettings.read });
   const app = createOperatorServer({
     version: 'test',
     host: '127.0.0.1',
@@ -29,6 +30,7 @@ export async function wizard(mode: string, provider = 'tailscale', confirmed = t
   const statuses: number[] = [];
   const links: string[] = [];
   const operatorAddress = createOperatorAddressService({
+    store: systemStoreSettings,
     env: {},
     listener: () => ({ host: '127.0.0.1', port: 8752 }),
     tailscale: {
