@@ -1,7 +1,14 @@
 // Deepgram's streaming recognition behind the `stt` port (PANT-2932): the listener a Plivo line used before,
 // unchanged: nova-3, interim results, 400 ms endpointing. No audio, text, key or provider message reaches
-// an error or a log. The `stt.deepgram` descriptor (deepgram.ts) and the Plivo channel's own key both use it.
-import { type ListenRequest, type Secret, type SttAdapter, type SttEncoding, SttError, type SttErrorKind } from '@cardea/conversation';
+// an error or a log. The `stt.deepgram` descriptor (deepgram.ts) makes it from the receptionist's key.
+import {
+  type ListenRequest,
+  type Secret,
+  type SttAdapter,
+  type SttEncoding,
+  SttError,
+  type SttErrorKind,
+} from '@cardea/conversation';
 import WebSocket from 'ws';
 
 export const STT_DEEPGRAM_ID = 'stt.deepgram';
