@@ -366,8 +366,8 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
   }
 
   /** The runner took a message into a session: publish a pending change of its thread's owner there. */
-<<<<<<< HEAD
   function taken(event: Extract<InboundEvent, { type: 'message' }>, sessionId: string, contactId: string) {
+    if (mismatches.delete(event.messageRef)) ctx.mismatch?.(sessionId);
     const ask = vetting.get(event.messageRef)?.vetted.ask;
     if (ask !== undefined && observing.get(event.messageRef) === 'context_ask') {
       // Held like a model reply would be: persisted now, written to Gmail by the flush after the hand-over.
@@ -376,10 +376,6 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
         .finally(() => announcing.delete(holding));
       announcing.add(holding);
     }
-=======
-  function taken(event: Extract<InboundEvent, { type: 'message' }>, sessionId: string) {
-    if (mismatches.delete(event.messageRef)) ctx.mismatch?.(sessionId);
->>>>>>> origin/dev
     const routed = record(event.messageRef, sessionId);
     const work = threads.announce(event.thread.id).then(
       (change) => {
