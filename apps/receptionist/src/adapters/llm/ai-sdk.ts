@@ -102,19 +102,22 @@ function providerModel(opts: AiSdkLlmOptions): LanguageModel {
 /** Builds an `LlmAdapter` for one provider and model. */
 export function createAiSdkLlm(opts: AiSdkLlmOptions): LlmAdapter {
   const id = `llm.${opts.providerId}`;
+  // Another model on the same provider, key and endpoint (PANT-2904: the background brain).
+  const withModel = (model: string): LlmAdapter => createAiSdkLlm({ ...opts, model });
   // Without a key a provider would fall back to its environment variable; Cardea's keys come from the wizard only.
   if (opts.providerId !== 'openai-compatible' && opts.apiKey === undefined) {
     return Object.freeze({
       id,
       model: opts.model,
       generate: () => Promise.reject(toLlmError(id, { type: 'no_key' })),
+      withModel,
     });
   }
   const model = providerModel(opts);
   const adapter = llmOverModel(opts.providerId, opts.model, model);
   // Only a model server on this machine loads its model on demand, and only there is an extra call free.
   const local = opts.baseUrl !== undefined && isLoopback(new URL(opts.baseUrl).hostname);
-  return local ? Object.freeze({ ...adapter, warm: warmOver(id, model) }) : adapter;
+  return Object.freeze({ ...adapter, ...(local ? { warm: warmOver(id, model) } : {}), withModel });
 }
 
 /** The longest a model may take to load. Nothing waits for it but the next `warm`. */

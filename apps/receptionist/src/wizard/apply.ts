@@ -122,7 +122,7 @@ import {
 } from './steps/phone.js';
 import { LOCAL_VOICE_RULE, LOCAL_VOICE_RULE_VERSION } from './steps/reach.js';
 import { type RecordingChoice, recordingFromAnswers } from './steps/recording.js';
-import { screeningBlock } from './steps/screening.js';
+import { BRAIN_MODEL_KEY, screeningBlock } from './steps/screening.js';
 import { ALWAYS_OFFER_KEY, SOUND_KEY, soundIsDefault, soundOf } from './steps/sound.js';
 import { type StorageWizardChoice, storageFromAnswers } from './steps/storage.js';
 
@@ -350,6 +350,14 @@ export function planSetup(
     if (recording === undefined) return refused('the recording question is not answered.');
   }
 
+  const modelAnswer = answers[BRAIN_MODEL_KEY];
+  const brainModel = typeof modelAnswer === 'string' ? modelAnswer.trim() : '';
+  const enableBrain = brainModel !== '' && brainModel !== 'off';
+  if (enableBrain && !(by?.via === 'cli' && by.confirmedVia === 'prompt')) {
+    return refused(
+      'A person must confirm brain.model at the terminal. Leave it blank and use cardea settings set afterwards.',
+    );
+  }
   let screening: Record<string, unknown>;
   try {
     screening = screeningBlock(answers, brand.data);
@@ -491,6 +499,7 @@ export function planSetup(
       blurb: blurb.data,
       type: type as TypeId,
       choices: {
+        ...(enableBrain ? { brainModel } : {}),
         booking: bookingChoice(answers),
         ...(recording ? { recording } : {}),
         adapters,
