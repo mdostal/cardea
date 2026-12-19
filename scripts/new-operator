@@ -17,6 +17,12 @@ fi
 limit=${CARDEA_NEW_OPERATOR_TIMEOUT:-15m}
 # The test inside the container has its own limit, in milliseconds.
 test_ms=${CARDEA_NEW_OPERATOR_TEST_TIMEOUT_MS:-240000}
+# GNU timeout; Homebrew coreutils on macOS installs it as gtimeout.
+timeout_cmd=$(command -v timeout || command -v gtimeout || true)
+if [[ -z "$timeout_cmd" ]]; then
+  echo 'new-operator requires GNU timeout (on macOS: brew install coreutils, which provides gtimeout)' >&2
+  exit 1
+fi
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -26,7 +32,7 @@ test "$(git -C "$work/repo" rev-parse HEAD)" = "$commit"
 echo "clone $commit ${SECONDS}s"
 status=0
 tar -C "$work/repo" --exclude=.git -cf - . |
-  timeout "$limit" "$engine" run --rm -i --user node -e CARDEA_NEW_OPERATOR_TEST_TIMEOUT_MS="$test_ms" node:24-slim bash -euc '
+  "$timeout_cmd" "$limit" "$engine" run --rm -i --user node -e CARDEA_NEW_OPERATOR_TEST_TIMEOUT_MS="$test_ms" node:24-slim bash -euc '
     test "$(id -u)" != 0
     cd "$(mktemp -d)"
     tar -xf -
