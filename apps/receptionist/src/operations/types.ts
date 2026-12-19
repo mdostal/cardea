@@ -75,6 +75,20 @@ export interface SetupNotes {
   phone?: PhoneSetupNote;
   /** What "Where it runs" did, or left for a person at the terminal, in Cardea's own words (s11-where-it-runs). */
   where?: readonly string[];
+  /**
+   * A calendar chosen away from the terminal (D41): the pending approval it became and what to run. The
+   * link it was given is never in here.
+   */
+  calendar?: CalendarSetupNote;
+}
+
+/**
+ * A calendar chosen away from the terminal: its pending approval and what to run; never its protected
+ * values. No approval when they were left empty: the calendar is then set up at the terminal.
+ */
+export interface CalendarSetupNote {
+  approval?: string;
+  lines: readonly string[];
 }
 
 /** What phone setup did, in Cardea's own words; no number, address or credential. */
