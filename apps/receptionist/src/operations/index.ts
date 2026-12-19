@@ -79,6 +79,7 @@ import {
   settingsWizardOperation,
 } from './ops/settings.js';
 import { statusGetOperation } from './ops/status.js';
+import { storageBackupOperation, storageBackupsOperation, storageConnectOperation } from './ops/storage.js';
 import { talkEndOperation, talkSayOperation, talkStartOperation, talkVoiceOperation } from './ops/talk.js';
 import { tokenRotateOperation } from './ops/token.js';
 import { tryEndOperation, trySayOperation, tryStartOperation } from './ops/try.js';
@@ -109,6 +110,9 @@ export const ALL_OPERATIONS = [
   channelsConnectOperation,
   channelsAudienceOperation,
   channelsDisconnectOperation,
+  storageBackupsOperation,
+  storageBackupOperation,
+  storageConnectOperation,
   statusGetOperation,
   doctorRunOperation,
   doctorFixOperation,
