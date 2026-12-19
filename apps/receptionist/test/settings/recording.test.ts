@@ -199,6 +199,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'meetings.ts'),
       join('core', 'outreach.ts'),
       join('core', 'receptionist-runtime.ts'),
+      // Reads only the default of the install setting `meeting_seat_mb` (PANT-2888).
+      join('core', 'seat-memory.ts'),
       // A try-it conversation reads how it sounds now: `persona.fillers` and `chattiness` (PANT-3007).
       join('core', 'stored-try.ts'),
       join('lifecycle', 'backup-restore.ts'),

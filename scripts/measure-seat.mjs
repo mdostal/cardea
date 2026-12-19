@@ -24,7 +24,9 @@ const MB = 1024 * 1024;
 
 function usage(message) {
   if (message) console.error(message);
-  console.error('Usage: node scripts/measure-seat.mjs pid <pid> [--seconds N] | meet [--seconds N] [--chrome <path>] [--headless]');
+  console.error(
+    'Usage: node scripts/measure-seat.mjs pid <pid> [--seconds N] | meet [--seconds N] [--chrome <path>] [--headless]',
+  );
   process.exit(2);
 }
 
@@ -48,7 +50,12 @@ function processTable() {
     .trim()
     .split('\n')
     .map((line) => line.trim().split(/\s+/))
-    .map(([pid, ppid, rss, time]) => ({ pid: Number(pid), ppid: Number(ppid), rssKb: Number(rss), cpu: cpuSeconds(time) }));
+    .map(([pid, ppid, rss, time]) => ({
+      pid: Number(pid),
+      ppid: Number(ppid),
+      rssKb: Number(rss),
+      cpu: cpuSeconds(time),
+    }));
 }
 
 function pssKb(pid) {
