@@ -455,6 +455,40 @@ export interface ContactCardRemoveOutput {
 
 export type HeldReplyState = 'held' | 'sent' | 'dropped';
 
+export type OutboxState = 'waiting' | 'sent' | 'dropped' | 'failed';
+
+/**
+ * One person in the contacts outbox (PANT-2881). The ids, states and times are Cardea's; every text
+ * field (`name`, `emails`, `phones`, `handles`, `org`, `title`, `where`, `summary`) is what the other
+ * party said or showed and arrives in the envelope's `untrusted` map, never as markup or instruction.
+ */
+export interface OutboxProposalRow {
+  id: string;
+  state: OutboxState;
+  kind: string;
+  contact: string;
+  created_at: string;
+  updated_at: string;
+  sent_at: string | null;
+  attempts: number;
+  last_error: string | null;
+  name?: string | null;
+  emails?: string[];
+  phones?: string[];
+  handles?: string[];
+  org?: string | null;
+  title?: string | null;
+  where?: string | null;
+  summary?: string | null;
+}
+
+export interface OutboxResult {
+  id: string;
+  result: 'sent' | 'already_sent' | 'failed' | 'refused' | 'dropped' | 'already_dropped' | 'missing';
+  status?: 'created' | 'updated' | 'unchanged';
+  note?: string;
+}
+
 export interface HeldReplyRow {
   id: string;
   session_id: string;
@@ -519,6 +553,8 @@ export interface InboxThreadRow {
 }
 
 export type CallReviewRating = 'good' | 'needs_work';
+/** What a reviewed call should have ended in, for its exported test case (PANT-2790). */
+export type CallReviewOutcome = 'forwarded' | 'message_taken' | 'ended';
 export type CallReviewTag = 'pitch' | 'booking' | 'memory' | 'tone';
 
 export interface CallReviewRow {
@@ -627,8 +663,22 @@ export interface Operations {
     output: { reviews: CallReviewRow[] };
   };
   'calls.review.export': {
-    input: { slug: string; id: string; to?: string; name?: string };
-    output: { call_id: string; file: string | null; written: boolean; fixture?: string };
+    input: {
+      slug: string;
+      id: string;
+      to?: string;
+      name?: string;
+      expect_outcome?: CallReviewOutcome;
+      reply_contains?: string[];
+      reply_excludes?: string[];
+    };
+    output: {
+      call_id: string;
+      file: string | null;
+      written: boolean;
+      fixture?: string;
+      replay: { met: boolean; failures: string[] };
+    };
   };
   'calls.live.list': { input: { slug: string }; output: { sessions: LiveCallSummary[] } };
   'calls.live.say': { input: LiveCallRef & { line: string }; output: { session_id: string; spoken: true } };
@@ -708,6 +758,33 @@ export interface Operations {
     output: { reply: HeldReplyRow };
   };
   'linkedin.mark_sent': { input: { slug: string; id: string }; output: { reply: HeldReplyRow } };
+  'contacts.outbox.list': {
+    input: { slug: string; state?: OutboxState; limit?: number };
+    output: {
+      receptionist: string;
+      adapter: string;
+      chosen: boolean;
+      auto_send: boolean;
+      counts: Record<OutboxState, number>;
+      proposals: OutboxProposalRow[];
+      next: string;
+    };
+  };
+  'contacts.outbox.send': {
+    input: { slug: string; id: string };
+    output: {
+      receptionist: string;
+      adapter: string;
+      sent: number;
+      failed: number;
+      results: OutboxResult[];
+      next: string;
+    };
+  };
+  'contacts.outbox.drop': {
+    input: { slug: string; id: string };
+    output: { receptionist: string; dropped: number; results: OutboxResult[]; next: string };
+  };
   'replies.list': {
     input: { slug: string; state?: HeldReplyState; limit?: number };
     output: { replies: HeldReplyRow[]; skipped?: SkippedThread[] };
@@ -782,6 +859,34 @@ export interface Operations {
     output: ContactLevelsListOutput;
   };
   'inbound.list': { input: { slug: string; lane?: InboxLane; limit?: number }; output: { threads: InboxThreadRow[] } };
+  'inbound.report': {
+    input: { slug: string };
+    output: {
+      day: string;
+      routes: { route: TriageRoute; count: number }[];
+      automatic: number;
+      waiting: number;
+      quarantined: number;
+      links: string[];
+    };
+  };
+  'trust.list': {
+    input: { slug: string };
+    output: {
+      required: number;
+      records: {
+        route: TriageRoute;
+        kind: 'text' | 'link';
+        approved: number;
+        edited: number;
+        dropped: number;
+        clean: number;
+        promoted: boolean;
+        suggest: boolean;
+      }[];
+    };
+  };
+  'trust.demote': { input: { slug: string; route: TriageRoute; kind: 'text' | 'link' }; output: { promoted: boolean } };
   'quarantine.add': {
     input: { slug: string; thread: string; connection?: string };
     output: { id: string; state: 'quarantined'; created: boolean };

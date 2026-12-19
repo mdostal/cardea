@@ -22,6 +22,14 @@ import {
   type SecretBackend,
 } from '@cardea/conversation';
 import { checkStorageFolderPath } from '../adapters/storage/folder.js';
+import {
+  checkResticRepository,
+  findResticBinary,
+  RESTIC_BIN_ENV,
+  RESTIC_SECRETS,
+  STORAGE_RESTIC_ID,
+  storageRestic,
+} from '../adapters/storage/restic.js';
 import { checkNodeVersion, MIN_NODE_VERSION } from '../cli/node-version.js';
 import { assertHomeSafe } from '../home/guards.js';
 import type { HomePath } from '../home/resolve.js';
@@ -34,6 +42,7 @@ import { containedReceptionistDir, parseSlug, type ReceptionistDir, receptionist
 import { openSqlite, openStore } from '../store/sqlite.js';
 import { INSTANCE_DB, openSystemStore } from '../store/system-store.js';
 import { inspectOrphan, isInitialised, notInitialised } from './init.js';
+import { installStorageSecrets } from './install-storage.js';
 import { type ListenConfig, ListenConfigError, resolveListenConfig } from './listen-config.js';
 
 const REDACTED = '[redacted]';
@@ -623,7 +632,7 @@ const mcpClientCheck: Check = ({ env, cwd }) => {
   return [];
 };
 
-const storageCheck: Check = async ({ home }) => {
+const storageCheck: Check = async ({ home, env }) => {
   if (!isInitialised(home)) return [];
   const registry = await openSystemStore(home);
   try {
@@ -663,6 +672,40 @@ const storageCheck: Check = async ({ home }) => {
         ];
       }
       return [{ level: 'ok', message: `Storage: folder (storage.folder) at ${choice.folder}` }];
+    }
+    if (choice.adapter === STORAGE_RESTIC_ID) {
+      const check = checkResticRepository(choice.repository ?? '');
+      if (!check.ok) {
+        return [
+          {
+            level: 'fail',
+            message: `Storage: restic (storage.restic) — ${check.reason}`,
+            fix: 'Run cardea storage connect <repository>.',
+          },
+        ];
+      }
+      if (findResticBinary(env) === undefined) {
+        return [
+          {
+            level: 'fail',
+            message: 'Storage is set to storage.restic, but restic is not installed on this machine.',
+            fix: `Install restic, or set ${RESTIC_BIN_ENV} to its absolute path.`,
+          },
+        ];
+      }
+      const secrets = installStorageSecrets(home, env, storageRestic);
+      if ((await secrets.get(RESTIC_SECRETS.password)) === undefined) {
+        return [
+          {
+            level: 'fail',
+            message: 'Storage is set to storage.restic, but the repository password is not stored.',
+            fix: 'Run cardea storage connect <repository> and type the password.',
+          },
+        ];
+      }
+      return [
+        { level: 'ok', message: `Storage: encrypted off-site backups (storage.restic) to a ${check.kind} repository` },
+      ];
     }
     return [{ level: 'ok', message: `Storage: ${choice.adapter}` }];
   } finally {

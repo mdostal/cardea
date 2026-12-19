@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Restore drill (PANT-2887): brings an install back from its encrypted off-site restic backup onto a
+# clean machine. See docs/restore-drill.md for the whole drill, including the smoke call.
+#
+#   RESTIC_REPOSITORY=<repository> CARDEA_HOME=<empty dir> scripts/restore-drill
+#
+# - RESTIC_REPOSITORY: the repository `cardea storage connect` was given, such as
+#   s3:https://s3.us-west-004.backblazeb2.com/<bucket>/cardea or sftp:<user>@<host>:cardea.
+# - CARDEA_HOME: a directory that does not exist yet or is empty. The install is restored there.
+# - CARDEA_DRILL_TAG (optional): cardea-install-<id> when the repository holds more than one install.
+# - CARDEA_BIN (optional): the cardea command, default `cardea` on PATH.
+# - CARDEA_RESTIC_BIN (optional): the restic binary, default `restic` on PATH.
+#
+# The repository password (and, for s3, the bucket key id and secret key) are asked for at the
+# terminal unless RESTIC_PASSWORD_FILE or the AWS_* variables are already set. They go to restic
+# through its environment, never on a command line, and are never printed or written to disk.
+set -euo pipefail
+
+say() {
+  printf 'restore-drill: %s\n' "$*"
+}
+
+fail() {
+  say "$*" >&2
+  exit 1
+}
+
+restic="${CARDEA_RESTIC_BIN:-restic}"
+cardea="${CARDEA_BIN:-cardea}"
+command -v "$restic" >/dev/null 2>&1 || fail "restic is not installed: install it, or set CARDEA_RESTIC_BIN"
+command -v "$cardea" >/dev/null 2>&1 || fail "cardea is not on PATH: install it, or set CARDEA_BIN"
+[ -n "${RESTIC_REPOSITORY:-}" ] || fail "set RESTIC_REPOSITORY to the repository the backups went to"
+[ -n "${CARDEA_HOME:-}" ] || fail "set CARDEA_HOME to a new, empty directory for the restored install"
+if [ -e "$CARDEA_HOME" ] && [ -n "$(ls -A "$CARDEA_HOME")" ]; then
+  fail "CARDEA_HOME ($CARDEA_HOME) is not empty: a restore drill starts from a clean home"
+fi
+export RESTIC_REPOSITORY CARDEA_HOME
+
+ask_secret() {
+  local name="$1" label="$2" value
+  if [ -z "${!name:-}" ]; then
+    [ -t 0 ] || fail "$name is not set and there is no terminal to type it at"
+    read -rsp "$label: " value
+    printf '\n'
+    [ -n "$value" ] || fail "$label must be typed"
+    export "$name=$value"
+  fi
+}
+
+if [ -z "${RESTIC_PASSWORD_FILE:-}" ]; then
+  ask_secret RESTIC_PASSWORD 'Repository password'
+fi
+case "$RESTIC_REPOSITORY" in
+s3:*)
+  ask_secret AWS_ACCESS_KEY_ID 'Bucket key id (Backblaze B2: keyID)'
+  ask_secret AWS_SECRET_ACCESS_KEY 'Bucket secret key (Backblaze B2: applicationKey)'
+  ;;
+esac
+
+scratch="$(mktemp -d "${TMPDIR:-/tmp}/cardea-restore-drill.XXXXXX")"
+trap 'rm -rf "$scratch"' EXIT
+
+filter=(--host cardea)
+[ -z "${CARDEA_DRILL_TAG:-}" ] || filter+=(--tag "$CARDEA_DRILL_TAG")
+
+say "backups in the repository:"
+"$restic" snapshots --no-cache "${filter[@]}"
+
+say "restoring the latest backup"
+"$restic" restore latest --no-cache "${filter[@]}" --target "$scratch/restored" >/dev/null
+
+backups=()
+while IFS= read -r manifest; do
+  backups+=("$(dirname "$manifest")")
+done < <(find "$scratch/restored" -type f -name manifest.json | sort)
+[ "${#backups[@]}" -gt 0 ] || fail "the latest backup holds no receptionist (no manifest.json)"
+
+mkdir -p "$CARDEA_HOME"
+for dir in "${backups[@]}"; do
+  say "restoring receptionist $(basename "$dir")"
+  "$cardea" receptionist restore --from "$dir"
+done
+
+say "restored ${#backups[@]} receptionist(s) into $CARDEA_HOME"
+say "running cardea doctor (secrets are never in a backup: until they are typed again, it names them)"
+"$cardea" doctor || true
+say "next: re-enter the secrets doctor names, run cardea doctor until it passes, then the smoke call:"
+say "  cardea try <slug>"
+say "and cardea storage connect $RESTIC_REPOSITORY to resume nightly backups from this machine."

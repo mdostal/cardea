@@ -42,6 +42,8 @@ cardea receptionist restore --from <backup-dir> [--as <slug>]
 
 Stop the service and point `CARDEA_HOME` at a fresh, empty directory. Run the restore command above without `--as`, using the local backup directory or `<storage_folder>/backups/<stamp>/<slug>`. The first restore recovers the install identity, caller lookup salt, memory sharing setting and built-in memory. Retire the old home before reusing the same storage folder. Restore the remaining receptionists from the same copy cycle. Re-enter secrets and run `cardea doctor`.
 
+With encrypted off-site backups (`storage.restic`), `scripts/restore-drill` restores the latest snapshot and runs these restores for you; the whole drill is in [restore-drill.md](restore-drill.md).
+
 A restore with `--as` or into a registry with receptionists leaves shared memory alone. Older backups without a memory snapshot restore only the receptionist. A backup with a missing declared snapshot cannot recover the install.
 
 ## Remove a receptionist

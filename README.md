@@ -358,7 +358,7 @@ A new receptionist knows only its brand and whom to put through. These steps let
 
 Then, when you need them: the people you know, from a CSV or vCard file (`cardea contacts import studio contacts.csv --dry-run`), which never makes anyone sayable to a caller; and taking a person out again (`cardea contacts forget studio --phone <number>`).
 
-[`docs/knowledge.md`](docs/knowledge.md) has the file format and every command, [`docs/memory.md`](docs/memory.md) what is kept where and how to use another memory system, [`docs/response-rules.md`](docs/response-rules.md) the answer rules, [`docs/data-handling.md`](docs/data-handling.md) erasing, exporting and retention, and [`docs/receptionist-lifecycle.md`](docs/receptionist-lifecycle.md) backup, restore and removal.
+[`docs/knowledge.md`](docs/knowledge.md) has the file format and every command, [`docs/memory.md`](docs/memory.md) what is kept where and how to use another memory system, [`docs/response-rules.md`](docs/response-rules.md) the answer rules, [`docs/data-handling.md`](docs/data-handling.md) erasing, exporting and retention, and [`docs/receptionist-lifecycle.md`](docs/receptionist-lifecycle.md) backup, restore and removal. [`docs/restore-drill.md`](docs/restore-drill.md) sends encrypted nightly backups off this machine with restic and shows the restore drill.
 
 ## Phone calls
 

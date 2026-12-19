@@ -67,6 +67,8 @@ export async function setThreadOwner(
 
 /** What a channel may do with the owners of its own connection, and nothing of another's. */
 export interface ThreadOwners {
+  /** When a dispatch handed this thread to Cardea, for detecting conflicting sends. */
+  dispatchedAt?(thread: string): Promise<number | undefined>;
   get(thread: string): Promise<ThreadOwner | undefined>;
   /** Marks an unowned thread as found; an owner that is already set is kept. */
   detect(thread: string, owner: ThreadOwner): Promise<ThreadOwner>;
@@ -76,6 +78,10 @@ export interface ThreadOwners {
 
 export function threadOwners(store: Store, connection: string): ThreadOwners {
   return {
+    async dispatchedAt(thread) {
+      const row = await getThreadOwner(store, connection, thread);
+      return row?.set_by === 'dispatch' && row.owner === 'cardea' ? Date.parse(row.changed_at) : undefined;
+    },
     async get(thread) {
       return (await getThreadOwner(store, connection, thread))?.owner;
     },

@@ -40,6 +40,8 @@ export interface StorageCopyResult {
   backupsCopied: number;
   recordingsCopied: number;
   receptionists: string[];
+  /** The snapshot the cycle was sent as, for an adapter that commits (`storage.restic`). */
+  snapshot?: string;
 }
 
 /**
@@ -123,7 +125,16 @@ export async function copyInstallToStorage(
       }
     }
 
-    return { ok: true, stamp, backupsCopied, recordingsCopied, receptionists };
+    // An adapter that stages files sends them now, as one snapshot.
+    const committed = await storage.commit?.();
+    return {
+      ok: true,
+      stamp,
+      backupsCopied,
+      recordingsCopied,
+      receptionists,
+      ...(committed === undefined ? {} : { snapshot: committed.snapshot }),
+    };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
@@ -134,6 +145,73 @@ export interface StorageCopySchedule {
   runNow(): Promise<StorageCopyResult>;
   /** Stops the scheduled timer. */
   stop(): void;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Milliseconds from `now` to the next `hour`:00 local time (today when still ahead, else tomorrow). */
+export function msUntilHour(now: Date, hour: number): number {
+  const next = new Date(now);
+  next.setHours(hour, 0, 0, 0);
+  if (next.getTime() <= now.getTime()) next.setDate(next.getDate() + 1);
+  return next.getTime() - now.getTime();
+}
+
+/**
+ * Starts the nightly copy: the first at `hour`:00 local time (03:00 by default), then once a day.
+ * A cycle still running when the next is due is not overlapped. The timers never keep the process alive.
+ */
+export function startNightlyStorageCopy(opts: {
+  home: HomePath;
+  /** Opens the install storage adapter for one cycle; it is disposed after the cycle. */
+  open: () => Promise<StorageAdapter>;
+  hour?: number;
+  now?: () => Date;
+  adapterRegistry?: Registry;
+  /** Read before each scheduled cycle: false skips it (no storage adapter chosen yet). Defaults to true. */
+  due?: () => Promise<boolean>;
+  onDone?: (result: StorageCopyResult) => void;
+  onError?: (error: unknown) => void;
+}): StorageCopySchedule {
+  let running: Promise<StorageCopyResult> | undefined;
+  let interval: ReturnType<typeof setInterval> | undefined;
+  const runNow = (): Promise<StorageCopyResult> => {
+    running ??= (async () => {
+      const storage = await opts.open();
+      try {
+        return await copyInstallToStorage(opts.home, storage, {
+          ...(opts.adapterRegistry ? { adapterRegistry: opts.adapterRegistry } : {}),
+        });
+      } finally {
+        await storage.dispose?.();
+      }
+    })().finally(() => {
+      running = undefined;
+    });
+    return running;
+  };
+  const cycle = () => {
+    if (running !== undefined) return;
+    (opts.due ?? (async () => true))()
+      .then((due) => (due ? runNow().then((result) => opts.onDone?.(result)) : undefined))
+      .catch((error: unknown) => opts.onError?.(error));
+  };
+  const first = setTimeout(
+    () => {
+      cycle();
+      interval = setInterval(cycle, DAY_MS);
+      interval.unref();
+    },
+    msUntilHour((opts.now ?? (() => new Date()))(), opts.hour ?? 3),
+  );
+  first.unref();
+  return {
+    runNow,
+    stop() {
+      clearTimeout(first);
+      if (interval !== undefined) clearInterval(interval);
+    },
+  };
 }
 
 /**
