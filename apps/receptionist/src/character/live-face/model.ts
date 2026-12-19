@@ -43,6 +43,8 @@ export interface FaceModel {
   /** VRM expressions by lower-case preset name (VRM 1.0 names; VRM 0.x names are mapped), as morph binds. */
   expressions: Record<string, { morph: number; weight: number }[]>;
   bounds: { min: [number, number, number]; max: [number, number, number] };
+  /** Where the humanoid head bone sits, when the model is a VRM with one. */
+  head?: [number, number, number];
   /** Set when the model marks itself as a stand-in test model, such as the converted GNM head. */
   testModel?: string;
 }
@@ -97,11 +99,13 @@ interface Gltf {
   images?: { bufferView?: number; mimeType?: string; uri?: string }[];
   extensions?: {
     VRMC_vrm?: {
+      humanoid?: { humanBones?: Record<string, { node?: number }> };
       expressions?: {
         preset?: Record<string, { morphTargetBinds?: { node: number; index: number; weight: number }[] }>;
       };
     };
     VRM?: {
+      humanoid?: { humanBones?: { bone?: string; node?: number }[] };
       blendShapeMaster?: {
         blendShapeGroups?: { presetName?: string; binds?: { mesh: number; index: number; weight: number }[] }[];
       };
@@ -483,11 +487,19 @@ function parse(bytes: Uint8Array): FaceModel {
 
   const nodes = gltf.nodes ?? [];
   const seen = new Set<number>();
+  const headNode =
+    gltf.extensions?.VRMC_vrm?.humanoid?.humanBones?.head?.node ??
+    gltf.extensions?.VRM?.humanoid?.humanBones?.find((bone) => bone.bone === 'head')?.node;
+  let head: [number, number, number] | undefined;
   const visit = (index: number, parent: Mat4) => {
     if (seen.has(index)) fail('the node tree has a cycle');
     seen.add(index);
     const node = nodes[index] ?? fail(`missing node ${index}`);
     const world = multiply(parent, localMatrix(node));
+    if (index === headNode)
+      head = vrm0
+        ? [-(world[12] ?? 0), world[13] ?? 0, -(world[14] ?? 0)]
+        : [world[12] ?? 0, world[13] ?? 0, world[14] ?? 0];
     if (node.mesh !== undefined) {
       nodeMesh.set(index, node.mesh);
       // A skinned mesh is drawn at its bind pose, which glTF places in model space.
@@ -533,7 +545,15 @@ function parse(bytes: Uint8Array): FaceModel {
     }
   }
   const testModel = textOf(gltf.asset?.extras?.cardea_test_model, 120);
-  return { primitives, morphs, textures, expressions, bounds: { min, max }, ...(testModel ? { testModel } : {}) };
+  return {
+    primitives,
+    morphs,
+    textures,
+    expressions,
+    bounds: { min, max },
+    ...(head ? { head } : {}),
+    ...(testModel ? { testModel } : {}),
+  };
 }
 
 /** Reads a model's bytes into a live-face mesh, or says in a few words why it cannot be drawn. */
