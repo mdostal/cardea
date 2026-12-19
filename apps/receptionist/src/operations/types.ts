@@ -25,11 +25,11 @@ import type { AuditActor, ConfirmedVia } from '../log/audit.js';
 import type { MeetingStateEntry, MeetingStoreState, MeetingTarget, StoredMeeting } from '../meetings/store.js';
 import type { SyncFailure } from '../meetings/sync-state.js';
 import type { HandWay } from '../meetings/ways.js';
+import type { OperatorAddressService } from '../operator-address/service.js';
 import type { Slug } from '../store/slug.js';
 import type { ReceptionistState } from '../store/system-store.js';
 import type { TakeoverAccess, TakeoverActor } from '../takeover/types.js';
 import type { WhereServices } from '../where/services.js';
-import type { OperatorAddressService } from '../operator-address/service.js';
 
 import type { OperationScope } from './scopes.js';
 

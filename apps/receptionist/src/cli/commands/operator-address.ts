@@ -12,7 +12,11 @@ export function registerCommands(program: Command): void {
     name: 'set',
     options: [
       { flags: '--provider <provider>', field: 'provider', description: 'none, tailscale or own_url' },
-      { flags: '--url <url>', field: 'url', description: 'with own_url: your https address, like https://cardea.home.example' },
+      {
+        flags: '--url <url>',
+        field: 'url',
+        description: 'with own_url: your https address, like https://cardea.home.example',
+      },
     ],
   });
 }

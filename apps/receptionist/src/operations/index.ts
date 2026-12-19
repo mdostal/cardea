@@ -67,6 +67,7 @@ import {
   numbersSearchOperation,
   tunnelStatusOperation,
 } from './ops/numbers.js';
+import { OPERATOR_ADDRESS_OPERATIONS } from './ops/operator-address.js';
 import { POLICY_OPERATIONS } from './ops/policy.js';
 import { receptionistAddOperation, receptionistListOperation } from './ops/receptionist.js';
 import { REPLIES_OPERATIONS } from './ops/replies.js';
@@ -83,7 +84,6 @@ import {
 import { statusGetOperation } from './ops/status.js';
 import { storageBackupOperation, storageBackupsOperation, storageConnectOperation } from './ops/storage.js';
 import { talkEndOperation, talkSayOperation, talkStartOperation, talkVoiceOperation } from './ops/talk.js';
-import { OPERATOR_ADDRESS_OPERATIONS } from './ops/operator-address.js';
 import { tokenRotateOperation } from './ops/token.js';
 import { tryEndOperation, trySayOperation, tryStartOperation } from './ops/try.js';
 import { uiSessionsListOperation, uiSessionsRevokeOperation } from './ops/ui.js';

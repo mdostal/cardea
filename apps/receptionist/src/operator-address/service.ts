@@ -2,9 +2,10 @@
 // "Your phone" and `cardea doctor` (D92). Setting an address runs its adapter, checks the address by
 // fetching a one-time nonce from this operator listener through it, and only then stores it; a refused
 // or failed address stores nothing, and a serve the adapter added for it is taken down again.
+
+import { DEFAULT_HOST, DEFAULT_PORT, resolveListenConfig } from '../core/listen-config.js';
 import type { HomePath } from '../home/resolve.js';
 import { runningService } from '../home/run-file.js';
-import { DEFAULT_HOST, DEFAULT_PORT, resolveListenConfig } from '../core/listen-config.js';
 import type { AuditSurface } from '../log/audit.js';
 import { openSystemStore } from '../store/system-store.js';
 import type { Fetcher } from '../tunnel/check.js';
@@ -22,7 +23,13 @@ import {
   PLANNED_OPERATOR_ADDRESS_PROVIDERS,
   type PlannedOperatorAddressProvider,
 } from './port.js';
-import { createTailscaleClient, findTailscale, notInstalled, type TailscaleCommand, tailscaleProvider } from './tailscale.js';
+import {
+  createTailscaleClient,
+  findTailscale,
+  notInstalled,
+  type TailscaleCommand,
+  tailscaleProvider,
+} from './tailscale.js';
 
 export interface StoredOperatorAddress {
   provider: OperatorAddressProviderId;
@@ -134,7 +141,10 @@ export function createOperatorAddressService(deps: OperatorAddressDeps) {
     if (input.provider === 'none') return undefined;
     if (input.provider === 'own_url') {
       if (input.url === undefined || input.url.trim() === '') {
-        throw new OperatorAddressError('invalid_url', 'own_url needs the https address, like https://cardea.home.example.');
+        throw new OperatorAddressError(
+          'invalid_url',
+          'own_url needs the https address, like https://cardea.home.example.',
+        );
       }
       return ownUrlProvider(input.url, deps.resolve);
     }
@@ -201,7 +211,8 @@ export function createOperatorAddressService(deps: OperatorAddressDeps) {
         `operator address: ${prepared.url} (${provider.id}); the check passed through it and it is stored.`,
         'The operator listener now accepts that name; the running service picks it up within seconds.',
       ];
-      if (before.provider === 'tailscale' && provider.id !== 'tailscale') lines.push(...(await this.unserveTailscale()));
+      if (before.provider === 'tailscale' && provider.id !== 'tailscale')
+        lines.push(...(await this.unserveTailscale()));
       return { provider: provider.id, url: prepared.url, lines };
     },
 

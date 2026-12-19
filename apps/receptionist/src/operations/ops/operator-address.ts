@@ -4,7 +4,11 @@
 //   operator_address.set  chooses it: none, tailscale or own_url (D41: changing the adapter is approved
 //                         by a person at the terminal; API and MCP only leave a pending approval)
 import { z } from 'zod';
-import { OperatorAddressError, OPERATOR_ADDRESS_LABELS, OPERATOR_ADDRESS_PROVIDER_IDS } from '../../operator-address/port.js';
+import {
+  OPERATOR_ADDRESS_LABELS,
+  OPERATOR_ADDRESS_PROVIDER_IDS,
+  OperatorAddressError,
+} from '../../operator-address/port.js';
 import type { OperatorAddressService } from '../../operator-address/service.js';
 import { OperationError } from '../registry.js';
 import { type Operation, type OperationContext, surfaceOf } from '../types.js';

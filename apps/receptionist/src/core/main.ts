@@ -8,7 +8,7 @@ import {
   type Registry,
   type TtsAdapter,
 } from '@cardea/conversation';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { createHostedBots, type HostedBots } from '../adapters/channel/meet-hosted/bots.js';
 import { meetHostedDescriptor } from '../adapters/channel/meet-hosted/descriptor.js';
 import { PLIVO } from '../adapters/channel/phone-plivo/adapter.js';
@@ -64,6 +64,9 @@ import type {
   UiAuditKind,
   WizardServices,
 } from '../operations/types.js';
+import { addressCheckMount } from '../operator-address/check.js';
+import { createOperatorHosts } from '../operator-address/hosts.js';
+import { createOperatorAddressService } from '../operator-address/service.js';
 import { meetingDialDoctorFindings } from '../phone/meeting-dial.js';
 import { createPhoneSetup } from '../phone/setup.js';
 import { phoneDoctorFindings } from '../phone/setup-state.js';
@@ -275,6 +278,8 @@ export function instanceServices(
   });
   // Where Cardea runs: this machine's user service, a move over SSH, the local model's check call.
   const where = createWhereServices({ open: mechanism.open, adapters: mechanism.registry, env, version });
+  // The trusted https address a phone reaches the operator listener on (D92).
+  const operatorAddress = createOperatorAddressService({ env });
   return {
     ...coreServices,
     receptionistStatus,
@@ -287,6 +292,7 @@ export function instanceServices(
       mnemosyneSpaces: () => mnemosyneSpacesHere(env),
     }),
     where,
+    operatorAddress,
     async finishPhoneSetup(home, slug, by) {
       const outcome = await phone.finish(home, slug, by);
       if (outcome.state === 'none') return { ok: false, reason: outcome.lines.join(' ') };
@@ -385,6 +391,8 @@ export function instanceServices(
         findings.push(...(await recordingDoctorFindings(home)));
         // A phone path whose number was never found, bought or bound cannot take a call.
         findings.push(...(await phoneDoctorFindings(home)));
+        // The operator address, and whether the nonce check still passes through it.
+        findings.push(...(await operatorAddress.doctor(home)));
         // Dialling into meetings needs the number and its carrier account; a note says which is missing.
         findings.push(
           ...(await meetingDialDoctorFindings(home, (slug, secret) =>
@@ -736,9 +744,13 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       });
     }
     try {
+      // The stored operator address and a check in progress pass the host guard (D92).
+      const operatorHosts = createOperatorHosts(home);
+      await operatorHosts.refresh();
+      const extraHosts = (request: FastifyRequest) => operatorHosts.hosts(request);
       const controlPlugin = Object.assign(
         async (app: FastifyInstance) => {
-          registerGuards(app, { bindHost: config.operator.host, env });
+          registerGuards(app, { bindHost: config.operator.host, env, extraHosts });
           await app.register(createApiPlugin(operations, { home, services }));
           if (env.CARDEA_MCP_HTTP === '1') {
             await app.register(
@@ -746,7 +758,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
                 operations,
                 { home, services },
                 {
-                  policy: { bindHost: config.operator.host, allowedHosts: allowedHostsFrom(env) },
+                  policy: { bindHost: config.operator.host, allowedHosts: allowedHostsFrom(env), extraHosts },
                 },
               ),
             );
@@ -767,10 +779,12 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           home,
           env,
           bindHost: config.operator.host,
+          extraHosts,
           audit: (kind) => recordUiAudit(home, kind),
           ...(opts.uiDist === undefined ? {} : { dist: opts.uiDist }),
         }),
         events: streams,
+        addressCheck: addressCheckMount(home),
         ...(mount === undefined ? {} : { mount }),
       });
     } catch (error) {

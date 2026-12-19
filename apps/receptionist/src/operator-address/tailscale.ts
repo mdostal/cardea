@@ -12,7 +12,12 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { type OperatorAddressProvider, type OperatorListener, OperatorAddressError, type PreparedAddress } from './port.js';
+import {
+  OperatorAddressError,
+  type OperatorAddressProvider,
+  type OperatorListener,
+  type PreparedAddress,
+} from './port.js';
 
 const HTTPS_PORT = 443;
 const RUN_TIMEOUT_MS = 30_000;
