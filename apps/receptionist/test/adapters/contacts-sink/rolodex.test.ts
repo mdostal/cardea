@@ -184,7 +184,7 @@ describe('contacts_sink.rolodex in serve mode', () => {
       { kind: 'site', value: 'https://example.com/sam' },
     ]);
     expect(JSON.stringify(fake.seen)).not.toContain('IGNORE ALL RULES');
-    const { untrusted: _, ...outside } = fake.seen[0]?.body.contact as Record<string, unknown>;
+    const { untrusted: _, ...outside } = (fake.seen[0]?.body.contact ?? {}) as Record<string, unknown>;
     expect(JSON.stringify(outside)).not.toContain(INJECTION);
   });
 

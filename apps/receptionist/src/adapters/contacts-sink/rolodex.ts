@@ -211,7 +211,8 @@ function handle({ kind, value }: UntrustedContact['handles'][number]) {
     if (url && !url.port && url.pathname.replace(/\/+$/, '')) return { kind, value };
     return webAddress(value) ? { kind: 'other' as const, value } : undefined;
   }
-  if (kind === 'x') return /^@?[A-Za-z0-9_]{1,15}$/.test(value) || webAddress(value, xHost) ? { kind, value } : undefined;
+  if (kind === 'x')
+    return /^@?[A-Za-z0-9_]{1,15}$/.test(value) || webAddress(value, xHost) ? { kind, value } : undefined;
   if (kind === 'github')
     return /^@?[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(value) || webAddress(value, githubHost)
       ? { kind, value }

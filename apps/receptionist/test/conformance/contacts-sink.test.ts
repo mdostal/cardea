@@ -9,7 +9,7 @@ import { testScope } from '@cardea/conversation/testing';
 import * as vitest from 'vitest';
 import { contactsSinkNone } from '../../src/adapters/contacts-sink/none.js';
 import { contactsSinkRolodex, createRolodexSink } from '../../src/adapters/contacts-sink/rolodex.js';
-import { CONTACTS_SINK_NONE_ID } from '../../src/contracts/contacts-sink.js';
+import { CONTACTS_SINK_NONE_ID, type ContactProposal } from '../../src/contracts/contacts-sink.js';
 import { createFlatteningSink, createMemorySink } from '../support/contacts-sink-memory.js';
 import { asProposal, fakeRolodexService, withKnownGaps } from '../support/contacts-sink-rolodex.js';
 import { contactsSinkConformance, envelopeProblems, proposalOf } from './contacts-sink.suite.js';
@@ -43,15 +43,16 @@ contactsSinkConformance(
       const ids = new Set<string>();
       return {
         ...sink,
-        async propose(proposal) {
+        async propose(proposal: ContactProposal) {
           const result = await sink.propose(proposal);
           if (result.status !== 'not_kept') ids.add(result.id);
           return result;
         },
-        held: () => [...ids].flatMap((id) => {
-          const card = rolodex.card(id);
-          return card ? [asProposal(card)] : [];
-        }),
+        held: () =>
+          [...ids].flatMap((id) => {
+            const card = rolodex.card(id);
+            return card ? [asProposal(card)] : [];
+          }),
       };
     },
   },
