@@ -93,6 +93,9 @@ npm run acceptance:new-operator
 step acceptance-callers
 npm run acceptance:callers
 
+step acceptance-inbound
+npm run acceptance:inbound
+
 step live-acceptance
 npm run acceptance:live
 
