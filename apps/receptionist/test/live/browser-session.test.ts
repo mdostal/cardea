@@ -210,6 +210,8 @@ describe('a browser signed in with a pairing code', () => {
       'handover.in',
       'handover.out',
       'handover.show',
+      // The pre-call cheatsheet (PANT-2946) is on the CLI, API and MCP; the Inbox cards show it later (S13.12).
+      'inbound.cheatsheet',
       'knowledge.add',
       'knowledge.import',
       'knowledge.list',
