@@ -22,6 +22,7 @@ A capability is one kind of outside service. The engine (`packages/conversation/
 | `booking` | application | Free times and booking one (see [booking.md](booking.md)). Separate from `calendar`, which never writes. | `booking.calcom`, `booking.calendly`, `booking.google` |
 | `email` | application | Sending and reading mail. | none |
 | `translation` | application | Translating what is said, for the operator or the other party. | `translation.llm` |
+| `room_sound` | application | A quiet looping room sound under the voice (see [room-sound.md](room-sound.md)). | `room_sound.clips` |
 | `storage` | application | Install-level file store for recordings, exports and backups. | `storage.local`, `storage.folder`, `storage.restic` (encrypted off-site backups, see [restore-drill.md](restore-drill.md)) |
 | `contacts_sink` | application | Where the people a receptionist meets are offered (a contact book). Skipping this step selects `contacts_sink.none`, which keeps nothing. See [Contacts sink](#contacts-sink-contacts_sink). | `contacts_sink.none`, `contacts_sink.rolodex` |
 | `host` (planned) | not declared yet | Renting, resizing and releasing a server for this install, with an approval for each (D91). | none; OVH US first (PANT-3022), the other studied providers planned |

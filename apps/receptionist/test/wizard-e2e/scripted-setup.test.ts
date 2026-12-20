@@ -12,6 +12,7 @@ import { ReceptionistStores } from '../../src/store/receptionist-store.js';
 import type { Slug } from '../../src/store/slug.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { TEST_PUBLIC_URL } from '../support/fake-carrier.js';
+import { freePorts } from '../support/fake-livekit.js';
 import {
   CARRIER_SID,
   CARRIER_TOKEN,
@@ -39,7 +40,7 @@ interface SettingsRow {
 
 describe('the setup wizard end to end (S1.120)', () => {
   it('one scripted setup builds everything', async () => {
-    install = fakeInstall();
+    install = fakeInstall({ env: { CARDEA_PORT: String(await freePorts(1)) } });
     const h = install;
     const init = await h.run(['init', '--answers', h.answersFile(), '--json']);
     expect(init.err).toBe('');
