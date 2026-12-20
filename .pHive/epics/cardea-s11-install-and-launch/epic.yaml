@@ -38,6 +38,7 @@ tracks:
     name: Launch checks and release
     stories:
     - s11-persona-sim
+    - s11-persona-sim-screen-fixes
     - s11-ariadne-judge
     - s11-release
 critical_path:

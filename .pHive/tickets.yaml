@@ -221,3 +221,6 @@ tickets:
   PANT-3076:
     kind: fix
     why: "scripts/copy-assets.mjs removes a stale migration copy from dist; proved by test/scripts/copy-assets.test.ts."
+  PANT-3160:
+    kind: test
+    why: "test/e2e/live-controls-cli.test.ts holds the live call open and polls calls show longer under load; test only."
