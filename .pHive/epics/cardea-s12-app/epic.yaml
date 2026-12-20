@@ -1,6 +1,6 @@
 name: cardea-s12-app
 title: 'The Cardea app: the operator UI as a PWA from your own install, with push and phone pairing'
-status: planned
+status: in_progress   # s12-operator-address merged (PANT-3088); the other stories are not built yet
 target_codebase: .
 methodology: bdd
 depends_on_epic: cardea-s11-install-and-launch

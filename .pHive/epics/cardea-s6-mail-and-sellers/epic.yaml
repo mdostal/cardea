@@ -32,6 +32,7 @@ tracks:
     name: Sellers
     stories:
     - s6-pitch-or-chance
+    - s6-seller-limits
 critical_path:
 - s6-replies-that-wait
 - s6-gmail

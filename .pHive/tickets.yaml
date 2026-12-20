@@ -224,3 +224,9 @@ tickets:
   PANT-3160:
     kind: test
     why: "test/e2e/live-controls-cli.test.ts holds the live call open and polls calls show longer under load; test only."
+  PANT-2744:
+    kind: test
+    why: "macOS script(1) is fed from a cat pipe in the levels suite and new-operator test helper; test only."
+  PANT-2809:
+    kind: plan
+    why: "Replanned the s12 phone path (operator address, pairing, push, phone path e2e) and recorded D92."
