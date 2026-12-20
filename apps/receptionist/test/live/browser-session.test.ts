@@ -216,6 +216,8 @@ describe('a browser signed in with a pairing code', () => {
       'dispatch.webhook.set',
       'dispatch.webhook.show',
       'dispatch.work',
+      'dm.configure',
+      'dm.intake',
       'doctor.fix',
       'doctor.run',
       'handover.in',

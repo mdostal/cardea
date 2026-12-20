@@ -261,6 +261,8 @@ function checkCaller(
       });
       return apiError(reply, 'unauthorized');
     }
+    if (op.name === 'dm.intake' && !/^(?:127\.\d+\.\d+\.\d+|::1|::ffff:127\.\d+\.\d+\.\d+)$/.test(request.ip))
+      return apiError(reply, 'forbidden');
     if (caller.kind === 'operator') return;
     if (caller.kind === 'token') {
       if (!operationsForScopes(ops, caller.scopes, 'api').some((allowed) => allowed.name === op.name)) {

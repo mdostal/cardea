@@ -1,7 +1,7 @@
 import { CHEATSHEET_OPERATIONS } from './ops/cheatsheet.js';
 import { DISPATCH_OPERATIONS } from './ops/dispatch.js';
 import { INBOUND_OPERATIONS } from './ops/inbound.js';
-import { linkedinMarkSentOperation, linkedinPasteOperation } from './ops/linkedin.js';
+import { dmConfigure, dmIntake, linkedinMarkSentOperation, linkedinPasteOperation } from './ops/linkedin.js';
 import { outreachMark, outreachUnmark } from './ops/outreach.js';
 import { QUARANTINE_OPERATIONS } from './ops/quarantine.js';
 import { THREADS_OPERATIONS } from './ops/threads.js';
@@ -192,6 +192,8 @@ export const ALL_OPERATIONS = [
   ...QUARANTINE_OPERATIONS,
   ...TRUST_OPERATIONS,
   ...INBOUND_OPERATIONS,
+  dmConfigure,
+  dmIntake,
   ...CHEATSHEET_OPERATIONS,
   ...DISPATCH_OPERATIONS,
   linkedinPasteOperation,
