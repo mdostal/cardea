@@ -33,6 +33,11 @@ tracks:
     stories:
     - s6-pitch-or-chance
     - s6-seller-limits
+  C:
+    name: Contacts outbox
+    stories:
+    - s6-rolodex-sink
+    - s6-meeting-contact-proposals
 critical_path:
 - s6-replies-that-wait
 - s6-gmail

@@ -230,3 +230,9 @@ tickets:
   PANT-2809:
     kind: plan
     why: "Replanned the s12 phone path (operator address, pairing, push, phone path e2e) and recorded D92."
+  PANT-3002:
+    kind: study
+    why: "GNM-v4 live-face spike note in docs/research/live-face-gnm-v4.md; research only."
+  PANT-3079:
+    kind: chore
+    why: "Reviewer process: a current gate block is the gate result (CLAUDE.md, docs/contributing.md); docs only."

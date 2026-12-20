@@ -21,7 +21,7 @@ grill_record: .pHive/epics/cardea-s3-channels/docs/grill-record.md
 tracks:
   M: {name: "Message contract, runner and several channels", stories: [c4-channel-message-contract, c4-channels-settings-ops]}
   T: {name: "Text adapters", stories: [c4-slack-adapter, c4-telegram-adapter, c4-discord-adapter]}
-  I: {name: "Identity and shared memory", stories: [c4-contact-identity-linking, c4-shared-memory-voice-text]}
+  I: {name: "Identity and shared memory", stories: [c4-contact-identity-linking, c4-shared-memory-voice-text, c4-contact-across-receptionists]}
   A: {name: "Agent-to-agent", stories: [c4-a2a-exposure]}
   E: {name: "Email study", stories: [c4-email-presentation-study]}
   converge: {name: "Acceptance, contract freeze and handoff", stories: [c4-channels-acceptance]}

@@ -26,6 +26,7 @@ tracks:
     - s11-wizard-four-choices
     - s11-where-it-runs
     - s11-wizard-under-the-hood
+    - s11-planned-adapters
   P:
     name: One phone
     stories:

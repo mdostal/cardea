@@ -26,6 +26,8 @@ tracks:
     - s9-character-flayr
     - s9-character-states
     - s9-likeness-consent
+    - s9-flayr-live-agent
+    - s9-flayr-models
   V:
     name: Voice and camera
     stories:
