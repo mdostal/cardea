@@ -127,6 +127,7 @@ describe('PANT-2740: every wizard option by a plain label', () => {
       'where.place',
       'where.service',
       'where.models',
+      'operator_address.provider',
       'adapters.llm',
       'adapters.memory',
       'adapters.translation',

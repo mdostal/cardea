@@ -102,7 +102,11 @@ export async function stubModelServer(
       asked.push(body);
       if (!answer && queue.length === 0)
         return sendJson(res, 503, { error: { message: 'the script has no more answers' } });
-      content = JSON.stringify(answer ? answer(body) : queue.shift());
+      const reply = answer ? answer(body) : queue.shift();
+      // Ordinary scripted callers are not sellers. Explicit pitch decisions take precedence.
+      content = JSON.stringify(
+        fields?.pitch !== undefined && reply !== null && typeof reply === 'object' ? { pitch: false, ...reply } : reply,
+      );
     }
     id += 1;
     sendJson(res, 200, {
