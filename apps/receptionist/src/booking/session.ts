@@ -75,6 +75,16 @@ export interface BookingSessionOptions {
   confirmedEmail?: string;
   /** Delivers a one-use booking link. Without it, and outside `book` mode, no link is offered. */
   linkSender?: LinkSender;
+  /**
+   * The calendar policy's leak guard for a link about to be sent (S13.5): returns the link, or the recipient's
+   * own tier page in place of a higher tier's. Absent: no policy applies.
+   */
+  guardLink?(url: string): string;
+  /**
+   * The calendar policy's say over the provider's free times (S13.6): hard blocks, approval-only windows,
+   * working hours and busy times across the listed calendars. Absent: every free time may be offered.
+   */
+  allowSlots?(slots: readonly BookingSlot[], signal: AbortSignal): Promise<BookingSlot[]>;
 }
 
 export interface BookingSession {
@@ -157,7 +167,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
     const fromMs = nowMs + noticeHours * 3_600_000;
     const toMs = nowMs + settings.days_ahead * 86_400_000;
     if (toMs <= fromMs) return [];
-    return adapter.slots(
+    const slots = await adapter.slots(
       {
         eventTypeId: settings.event_type,
         from: new Date(fromMs).toISOString(),
@@ -166,6 +176,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
       },
       signal,
     );
+    return opts.allowSlots === undefined ? slots : opts.allowSlots(slots, signal);
   }
 
   /** The address to book with, undefined when there is none to be had, or what to say to get it. */
@@ -411,6 +422,9 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
         );
         // The provider's answer is data: only a well-formed one-use link goes out.
         link = BookingLinkSchema.parse(minted);
+        // A provider that hands back a static page of a higher tier gets it replaced (S13.5).
+        const guarded = opts.guardLink?.(link.url) ?? link.url;
+        if (guarded !== link.url) link = { ...link, url: BookingLinkSchema.shape.url.parse(guarded) };
       } catch {
         return { say: LINK_UNAVAILABLE };
       }

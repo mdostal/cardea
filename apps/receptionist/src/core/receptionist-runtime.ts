@@ -9,27 +9,61 @@
 // adapters its own settings name (D10).
 
 import { createHash } from 'node:crypto';
-import type { Clock, ConversationLimits, LlmAdapter, LlmError, Registry } from '@cardea/conversation';
+import type {
+  Clock,
+  ConversationLimits,
+  LlmAdapter,
+  LlmError,
+  RealtimeCostMapping,
+  Registry,
+  ThoughtEvent,
+} from '@cardea/conversation';
 import { createAccountsProvider } from '../answers/accounts-provider.js';
 import { createAnswersProvider } from '../answers/provider.js';
 import { createBookingSession, openBookingStore } from '../booking/index.js';
+import type { LinkSender } from '../booking/link.js';
+import { busyAcross } from '../calendar/busy.js';
 import { createCardQueue } from '../calls/card-queue.js';
 import { createRecallIndex, lastConversation } from '../calls/recall-index.js';
 import { type CallFacts, createSqliteOutcomeSink, UNKNOWN_CALL_FACTS } from '../calls/sqlite-store.js';
 import { BOOKING_CAPABILITY } from '../capabilities.js';
 import { createElevationFilter, type ElevationFilter } from '../channels/elevation-filter.js';
-import { createConversationHost, fixedLinesOf, type HostedConversationHost } from '../channels/host.js';
+import {
+  type ConversationHostDeps,
+  createConversationHost,
+  fixedLinesOf,
+  type HostedConversationHost,
+} from '../channels/host.js';
+import { LOCAL_CHANNEL_ID } from '../channels/local/adapter.js';
 import type { PhonePairing } from '../channels/pairing.js';
 import { createPairingFilter, type PairingFilter } from '../channels/pairing-filter.js';
+import { meetingSpeakingName } from '../character/meeting-name.js';
 import { readInstalledCharacter } from '../character/store.js';
-import type { BookingAdapter } from '../contracts/booking.js';
+import type { BookingAdapter, BookingSlot } from '../contracts/booking.js';
+import type { BusyResult, CalendarReader } from '../contracts/calendar.js';
 import type { EmbeddingsAdapter } from '../contracts/embeddings.js';
-import type { ConversationHost, OutcomeSink } from '../contracts/index.js';
-import { composeEvents, emitSafely, type HostEventMeta, recordingReports } from '../events/index.js';
+import type {
+  CallOutcome,
+  Chattiness,
+  ConversationHost,
+  DeskOffer,
+  FrontDesk,
+  MessageRecord,
+  OutcomeSink,
+} from '../contracts/index.js';
+import { composeEvents, emitSafely, type HostEventMeta, recordingReports, untrustedText } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
-import { levelSearchFor, publicKnowledgeFor } from '../knowledge/public-knowledge.js';
+import { levelSearchFor, publicKnowledgeFor, readableLevelIds } from '../knowledge/public-knowledge.js';
 import { writeAudit } from '../log/audit.js';
 import type { RecordingAccess } from '../operations/types.js';
+import {
+  type CalendarPolicy,
+  createSessionPolicy,
+  readCalendarPolicy,
+  recipientTier,
+  storedContactLevels,
+} from '../policy/index.js';
+import { refusalOf } from '../policy/slots.js';
 import {
   type CallRecorder,
   createHostRecording,
@@ -43,12 +77,15 @@ import {
 } from '../recording/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
 import { meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.js';
+import { personaOf } from '../settings/persona.js';
 import {
   bookingOf,
+  brainOf,
   chattinessSettingOf,
   elevationOf,
   mentionFirstOf,
   recallOf,
+  sellersOf,
   type TypeId,
 } from '../settings/schema.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
@@ -58,7 +95,9 @@ import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import { withTakeover } from '../takeover/host-wrapper.js';
 import { createTakeoverService, type OperatorOutput, type TakeoverService } from '../takeover/service.js';
+import { CALENDAR_CAPABILITY } from '../wizard/steps/core.js';
 import type { ChooseAdapter, HomeRuntime } from './adapters.js';
+import { offerCallContact } from './call-contacts.js';
 import type { LiveSide } from './live-side.js';
 import { reportingModel } from './model-failures.js';
 
@@ -92,6 +131,16 @@ export interface MeetingPath {
   wrap(host: ConversationHost): ConversationHost;
 }
 
+/**
+ * Persona settings a try-it conversation previews over the stored ones (PANT-3007): what the operator asked for in
+ * the conversation before it is stored. Each field left out is the stored value.
+ */
+export interface TrialPersona {
+  fillers?: boolean;
+  chattiness?: Chattiness;
+  offers?: readonly DeskOffer[];
+}
+
 export interface ReceptionistRuntimeDeps {
   home: HomePath;
   slug: Slug;
@@ -104,8 +153,13 @@ export interface ReceptionistRuntimeDeps {
    * the caller closes after this. Without it the runtime opens its own.
    */
   store?: ReceptionistStore;
-  /** Optional channel-specific screening applied before the normal output guard. */
+  /**
+   * The seller handling in place of the stored `sellers.*` settings (a LinkedIn paste reads them with
+   * its own policy). Absent, they are read from settings for every conversation but a meeting's.
+   */
   sellers?: import('../contracts/index.js').SellersConfig;
+  /** The seller state of each conversation; a LinkedIn thread seeds it with the replies already kept. */
+  sellerState?(): import('../screening/seller-turn.js').SellerTurnState;
   turnModel?(model: LlmAdapter): LlmAdapter;
   threadHistory?: import('../calls/recall.js').RecallHook;
   /** The path the conversations arrive on, for the recording decision and the call record. */
@@ -120,10 +174,17 @@ export interface ReceptionistRuntimeDeps {
     opening?: HostEventMeta['opening'];
     /** The meeting the conversation is held in; absent on every other path. */
     meeting?: MeetingPath;
+    /**
+     * Set when the path's voice runtime is speech-to-speech (PANT-2921): every session runs on the
+     * engine's realtime governor, with this runtime's cost mapping.
+     */
+    realtime?: { costMapping: RealtimeCostMapping };
   };
   /** The carrier's call recording, on a path that has one. */
   recorder?: CallRecorder;
   limits: ConversationLimits;
+  /** Secrets used outside the active adapter choices, such as browser speech beside phone service. */
+  extraSecrets?: readonly string[];
   clock?: Clock;
   /** Replaces the stored model (a replayed conversation fixture). */
   llm?: LlmAdapter;
@@ -143,6 +204,13 @@ export interface ReceptionistRuntimeDeps {
   warn?(error: unknown, message: string): void;
   /** Told why a model call got no answer, in place of `warn`. */
   modelFailed?(error: LlmError): void;
+  /**
+   * A try-it conversation (PANT-3007): the stored rules, model, knowledge, guard and monitor, with the persona the
+   * operator is trying out on top, read as each conversation starts. Nothing of any caller is read or remembered
+   * (no memory, earlier conversations or caller card), nothing is recorded, booked or stored, and it has no live
+   * side. Fillers are previewed as on a call, whatever the path.
+   */
+  trial?: { persona(): TrialPersona };
 }
 
 export interface ReceptionistRuntime {
@@ -160,6 +228,12 @@ export interface ReceptionistRuntime {
   holds(sessionId: string): boolean;
   /** Whether a model-written text holds anything the guard protects, for a printed field. */
   withholds(text: string): boolean;
+  /**
+   * Waits for what finished conversations still write to memory (the caller's card, the recall index) and lets
+   * it finish; `close` cuts it short. `cardea talk --vouched`, a process that ends after one conversation, calls
+   * this first, so the next conversation reads the card this one wrote (PANT-3005).
+   */
+  settle(): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -181,25 +255,63 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       ? await openReceptionistFile(home, slug)
       : { store: deps.store, close: async (): Promise<void> => {} };
   try {
+    if (deps.trial !== undefined && (deps.live !== undefined || deps.path.meeting !== undefined)) {
+      throw new Error('a try-it conversation has no live side and is never held in a meeting');
+    }
     const salt = await ensureContactSalt(store);
     const source = settingsConfigSource({
       readSettings: () => deps.settings.document(store),
     });
     const meeting = deps.path.meeting;
+    const audience = deps.path.audience ?? 'guests';
+    /**
+     * How it answers "what can you do" (PANT-3003): the operator's `persona.*`, with the example tasks of the
+     * knowledge levels it reads on this path only (D58), and fillers only in a spoken conversation.
+     */
+    const frontDesk = async (document: object): Promise<FrontDesk> => {
+      const persona = personaOf(document);
+      const readable = persona.examples.length === 0 ? new Set<string>() : await readableLevelIds(store, audience);
+      return {
+        offers: persona.offers,
+        examples: persona.examples.filter((example) => readable.has(example.level)).map((example) => example.text),
+        // A try-it conversation previews the spoken receptionist, so it hears the fillers a call would.
+        fillers: persona.fillers && (deps.trial !== undefined || deps.path.channelKind !== 'message'),
+        ...(persona.department === undefined ? {} : { department: persona.department }),
+        ...(persona.purpose === undefined ? {} : { purpose: persona.purpose }),
+      };
+    };
     const screening = async (): Promise<ScreeningSetup> => {
       try {
         const setup = await source.load();
-        const persona = readInstalledCharacter(home, slug)?.manifest.persona;
+        const character = readInstalledCharacter(home, slug);
+        const persona = character?.manifest.persona;
+        const document = await deps.settings.document(store);
         // The receptionist's own chattiness, read as each conversation starts; absent, the character's applies.
-        const chattiness = chattinessSettingOf(await deps.settings.document(store));
+        const chattiness = chattinessSettingOf(document);
         const withPersona = persona ? { ...setup, characterPersona: persona } : setup;
-        const configured = chattiness === undefined ? withPersona : { ...withPersona, chattiness };
-        return meeting?.mayForward === false ? { ...configured, forwardTargets: [] } : configured;
+        const withManner = chattiness === undefined ? withPersona : { ...withPersona, chattiness };
+        const desk = await frontDesk(document);
+        const configured = deps.trial === undefined ? { ...withManner, desk } : trialSetup(withManner, desk);
+        if (meeting === undefined) return configured;
+        // A meeting hears the character's name, as the opening line and the shown name say (PANT-2801).
+        const named = { ...configured, receptionistName: meetingSpeakingName(configured.receptionistName, character) };
+        return meeting.mayForward === false ? { ...named, forwardTargets: [] } : named;
       } catch (error) {
         throw new ReceptionistNotReadyError(
           `${slug} has no usable screening settings (${(error as Error).message}); run the setup wizard for it.`,
         );
       }
+    };
+
+    /** The stored setup with the persona being tried on top (PANT-3007). */
+    const trialSetup = (setup: ScreeningSetup, desk: FrontDesk): ScreeningSetup => {
+      const tried = deps.trial?.persona() ?? {};
+      const fillers = tried.fillers ?? desk.fillers;
+      return {
+        ...setup,
+        ...(tried.chattiness === undefined ? {} : { chattiness: tried.chattiness }),
+        desk: { ...desk, fillers, ...(tried.offers === undefined ? {} : { offers: tried.offers }) },
+      };
     };
 
     const elevationSecretOwner = {
@@ -211,7 +323,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     let secrets: string[] = [];
     let names: string[] = [];
     const refreshForbidden = async (): Promise<void> => {
-      const held: string[] = [];
+      const held: string[] = [...(deps.extraSecrets ?? [])];
       const internal: string[] = [];
       for (const capability of registry.capabilities) {
         const choice = await runtime.choose(slug, capability);
@@ -246,7 +358,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     const memory = runtime.memory(slug);
     const answers = createAnswersProvider({
       publicKnowledge: publicKnowledgeFor(store),
-      levelSearch: levelSearchFor(store, deps.path.audience ?? 'guests'),
+      levelSearch: levelSearchFor(store, audience),
       settings: () => deps.settings.document(store),
     });
     const accounts = createAccountsProvider({
@@ -265,6 +377,49 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         );
       }
       return reportingModel(resolved.instance as LlmAdapter, modelFailed);
+    };
+
+    /**
+     * The background brain (PANT-2904): another model of the same llm adapter, as `brain.model` says,
+     * with its own budget; undefined while it is off, or when the adapter cannot change its model.
+     */
+    const brainModel = async () => {
+      const settings = brainOf(await deps.settings.document(store));
+      if (settings.model === undefined) return undefined;
+      let base: LlmAdapter | undefined = deps.llm;
+      if (base === undefined) {
+        const resolved = await runtime.resolver.get(slug, 'llm');
+        base = resolved.ok ? (resolved.instance as LlmAdapter) : undefined;
+      }
+      const llm = base?.withModel?.(settings.model);
+      if (llm === undefined) return undefined;
+      return {
+        llm: reportingModel(llm, modelFailed),
+        timeoutMs: settings.timeout_ms,
+        maxThoughts: settings.max_thoughts,
+      };
+    };
+    const onThought = (sessionId: string, event: ThoughtEvent) => {
+      const bus = deps.live?.bus;
+      const ref = bus?.session(sessionId);
+      if (!bus || !ref || ref.scopeId !== slug) return;
+      const { thought } = event;
+      emitSafely(bus, {
+        ...ref,
+        type: 'thought.changed',
+        data: {
+          thoughtId: thought.id,
+          change: event.type,
+          status: thought.status,
+          ...(thought.found === undefined ? {} : { found: thought.found }),
+          ...(thought.failure === undefined ? {} : { failure: thought.failure }),
+          ...(event.ms === undefined ? {} : { ms: Math.max(0, Math.round(event.ms)) }),
+        },
+        untrusted: {
+          question: untrustedText(thought.question, 'assistant'),
+          ...(thought.answer === undefined ? {} : { answer: untrustedText(thought.answer, 'brain') }),
+        },
+      });
     };
 
     // A model server on this machine drops an idle model and needs seconds to load it again, which the
@@ -376,8 +531,42 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       signal: closing.signal,
     });
     const updates = new Set<Promise<void>>();
-    const rememberAfter = (entry: { sessionId: string; contactId?: string; callerAssurance?: string }): void => {
+    // A call that learned who the person is offers them to the contact book, held for the operator unless
+    // `contacts_sink.auto_send` is on (PANT-2881). A meeting offers its people itself, a typed chat is not a call.
+    const offersContacts =
+      deps.path.meeting === undefined &&
+      deps.path.channelKind !== 'message' &&
+      deps.path.channelId !== LOCAL_CHANNEL_ID;
+    const rememberAfter = (entry: {
+      sessionId: string;
+      contactId?: string;
+      callerAssurance?: string;
+      outcome?: CallOutcome;
+      message?: MessageRecord;
+      summary?: string;
+    }): void => {
       const tasks: Promise<unknown>[] = [index.add(entry.sessionId), cards.run(entry.sessionId)];
+      if (offersContacts && entry.contactId !== undefined && entry.outcome !== undefined) {
+        tasks.push(
+          offerCallContact(
+            {
+              store,
+              slug,
+              registry,
+              resolver: runtime.resolver as never,
+              now,
+              warn,
+            },
+            {
+              sessionId: entry.sessionId,
+              contactId: entry.contactId,
+              outcome: entry.outcome,
+              message: entry.message,
+              summary: entry.summary,
+            },
+          ),
+        );
+      }
       if (
         store.installMemory !== undefined &&
         entry.contactId !== undefined &&
@@ -439,6 +628,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     const elevationFilters = new Map<string, ElevationFilter>();
     const { pairing } = deps;
 
+    const trialOnly = (options: ConversationHostDeps): ConversationHostDeps =>
+      deps.trial === undefined ? options : withoutCallers(options);
+
     let nextId = 0;
     const onSignal = (sessionId: string, signal: 'booked' | 'ask_again' | 'refused') => {
       const bus = deps.live?.bus;
@@ -446,125 +638,228 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       if (bus && ref && ref.scopeId === slug)
         emitSafely(bus, { ...ref, type: 'conversation.signal', data: { signal } });
     };
+    /**
+     * The provider's free times the calendar policy lets through (S13.6): busy times are read across the
+     * receptionist's calendar and the policy's `busy_calendars`; when one cannot be read, nothing is offered.
+     */
+    const allowedByPolicy = async (
+      policy: CalendarPolicy,
+      slots: readonly BookingSlot[],
+      signal: AbortSignal,
+      noticeHours: number | undefined,
+      daysAhead: number | undefined,
+    ): Promise<BookingSlot[]> => {
+      const now = clock.now();
+      const window = {
+        from: new Date(now).toISOString(),
+        to: new Date(now + (daysAhead ?? 14) * 86_400_000 + 86_400_000).toISOString(),
+      };
+      let busy: BusyResult = { intervals: [], complete: true };
+      // No calendar set up: the policy alone decides. A calendar that could not be opened: busy times are unknown.
+      const calendar = await Promise.resolve()
+        .then(() => runtime.resolver.get(slug, CALENDAR_CAPABILITY))
+        .catch(() => 'failed' as const);
+      if (calendar === 'failed') return [];
+      if (calendar.ok) {
+        busy = await busyAcross(
+          [{ reader: calendar.instance as CalendarReader, calendars: policy.busy_calendars }],
+          window,
+          signal,
+        );
+      }
+      if (!busy.complete) return [];
+      const opts = { policy, busy: busy.intervals, now, ...(noticeHours === undefined ? {} : { noticeHours }) };
+      return slots.filter((slot) => refusalOf(opts, Date.parse(slot.start)) === undefined);
+    };
     const buildHost = (outcomeSink: OutcomeSink): HostedConversationHost =>
-      createConversationHost({
-        recording,
-        async loadConfig() {
-          await refreshForbidden();
-          const config = await screening();
-          return deps.sellers ? { ...config, sellers: deps.sellers } : config;
-        },
-        async llm() {
-          const model = await storedModel();
-          modelId = modelIdOf(model);
-          warmUp(model);
-          return deps.turnModel?.(model) ?? model;
-        },
-        summaryLlm: storedModel,
-        answers,
-        accounts,
-        receptionistType: async () => ((await deps.settings.document(store)).type as TypeId) ?? 'incoming-calls',
-        onSignal,
-        booking: async ({ contact, sessionId }) => {
-          if (meeting !== undefined) return undefined; // Nobody in a meeting is vouched for, and several may speak.
-          const doc = (await deps.settings.document(store)) as { booking?: Parameters<typeof bookingOf>[0]['booking'] };
-          const cfg = bookingOf(doc);
-          if (cfg.mode === 'off' || !cfg.event_type) return undefined;
-          let adapter: BookingAdapter | undefined;
-          try {
-            const resolved = await runtime.resolver.get(slug, BOOKING_CAPABILITY);
-            if (resolved.ok) adapter = resolved.instance as BookingAdapter;
-          } catch {
-            return undefined;
-          }
-          if (!adapter) return undefined;
-          const bookingStore = await openBookingStore(store);
-          const session = createBookingSession({
-            onSignal: (signal) => onSignal(sessionId, signal),
-            adapter,
-            store: bookingStore,
-            onRequested: (request) => deps.live?.bookingRequested?.(slug, request),
-            settings: cfg,
-            contact,
-            now: () => clock.now(),
-          });
-          // Not awaited: the caller is answered at once, and the times join the conversation when they are
-          // there. Without them it runs as one that does not book.
-          session.refreshOffers(AbortSignal.timeout(10_000)).catch(() => {});
-          return session;
-        },
-        memory,
-        receptionistId: store.receptionistId,
-        ...(store.sharedMemory !== undefined ? { sharedMemory: store.sharedMemory } : {}),
-        ...(deps.threadHistory ? { threadHistory: deps.threadHistory } : {}),
-        mentionFirst: async () => mentionFirstOf(await deps.settings.document(store)),
-        recall: {
+      createConversationHost(
+        trialOnly({
+          recording,
+          async loadConfig() {
+            await refreshForbidden();
+            const config = await screening();
+            // Nobody in a meeting is held to the seller limits: several may speak, and none is vouched for.
+            if (meeting !== undefined) return config;
+            const sellers = deps.sellers ?? storedSellers(await deps.settings.document(store));
+            return { ...config, sellers };
+          },
+          async llm() {
+            const model = await storedModel();
+            modelId = modelIdOf(model);
+            warmUp(model);
+            return deps.turnModel?.(model) ?? model;
+          },
+          ...(deps.sellerState === undefined ? {} : { sellerState: deps.sellerState }),
+          summaryLlm: storedModel,
+          brain: brainModel,
+          onThought,
+          answers,
+          accounts,
+          receptionistType: async () => ((await deps.settings.document(store)).type as TypeId) ?? 'incoming-calls',
+          onSignal,
+          calendarPolicy: async ({ sessionId, identity }) => {
+            // Read as each conversation starts, so an import applies from the next one (S13.5).
+            const stored = readCalendarPolicy(home, slug);
+            if (stored === undefined) return undefined;
+            const decision = await recipientTier(
+              stored.policy,
+              identity ?? { kind: 'unknown' },
+              storedContactLevels(store),
+            );
+            return createSessionPolicy({
+              policy: stored.policy,
+              decision,
+              // A page is written only on a typed channel; a call never hears a link read out (PANT-2727).
+              offerPage: deps.path.channelKind === 'message' && meeting === undefined,
+              onRefused: (refusal) =>
+                deps.live?.bus.publish({
+                  scopeId: slug,
+                  sessionId,
+                  channel: { id: deps.path.channelId, kind: deps.path.channelKind ?? 'live' },
+                  type: 'policy.refused',
+                  data: { ...refusal },
+                }),
+            });
+          },
+          booking: async ({ contact, sessionId, mode, calendarPolicy }) => {
+            // A typed conversation books in either mode (S13.6); a call that only takes a message does not.
+            if (mode !== 'screen' && deps.path.channelKind !== 'message') return undefined;
+            const doc = (await deps.settings.document(store)) as {
+              booking?: Parameters<typeof bookingOf>[0]['booking'];
+            };
+            const cfg = bookingOf(doc);
+            if (cfg.mode === 'off' || !cfg.event_type) return undefined;
+            // Several people may speak. Even a confirmed address cannot authorise a booking here.
+            if (meeting !== undefined && !cfg.hold_in_meetings) return undefined;
+            let adapter: BookingAdapter | undefined;
+            try {
+              const resolved = await runtime.resolver.get(slug, BOOKING_CAPABILITY);
+              if (resolved.ok) adapter = resolved.instance as BookingAdapter;
+            } catch {
+              return undefined;
+            }
+            if (!adapter) return undefined;
+            // Only a phone caller can request delivery. Missing email must not disable picking a time.
+            let linkSender: LinkSender | undefined;
+            if (cfg.mode === 'book' && meeting === undefined && deps.path.channelId.startsWith('channel.phone-')) {
+              try {
+                const email = await runtime.resolver.get(slug, 'email');
+                if (email.ok) linkSender = email.instance as LinkSender;
+              } catch {
+                // An unavailable sender leaves the session without a link offer.
+              }
+            }
+            const bookingStore = await openBookingStore(store);
+            const session = createBookingSession({
+              onSignal: (signal) => onSignal(sessionId, signal),
+              adapter,
+              store: bookingStore,
+              ...(linkSender ? { linkSender } : {}),
+              onRequested: (request) => deps.live?.bookingRequested?.(slug, request),
+              settings: meeting === undefined ? cfg : { ...cfg, mode: 'hold' },
+              contact,
+              now: () => clock.now(),
+              ...(calendarPolicy === undefined
+                ? {}
+                : {
+                    guardLink: (url: string) => calendarPolicy.guardText(url, 'booking_link'),
+                    allowSlots: (slots: readonly BookingSlot[], signal: AbortSignal) =>
+                      allowedByPolicy(calendarPolicy.policy, slots, signal, cfg.notice_hours, cfg.days_ahead),
+                  }),
+            });
+            // Not awaited: the caller is answered at once, and the times join the conversation when they are
+            // there. Without them it runs as one that does not book.
+            session.refreshOffers(AbortSignal.timeout(10_000)).catch(() => {
+              warn(
+                new Error('Booking availability unavailable'),
+                'Could not list free times. Run cardea doctor to check booking.',
+              );
+            });
+            return session;
+          },
           memory,
-          vectors: { store: store.installMemory ?? store, embeddings: embeddingsAdapter },
-          last: (contact) => lastConversation(store, contact),
-          settings: async () => recallOf(await deps.settings.document(store)),
           receptionistId: store.receptionistId,
           ...(store.sharedMemory !== undefined ? { sharedMemory: store.sharedMemory } : {}),
-          skipped: (sessionId, reason) =>
-            deps.live?.bus.publish({
-              scopeId: slug,
-              sessionId,
-              channel: { id: deps.path.channelId, kind: deps.path.channelKind ?? 'live' },
-              type: 'memory.skipped',
-              data: { reason },
-            }),
-        },
-        clock,
-        newId: () => `c${clock.now().toString(36)}${(++nextId).toString(36)}${randomSuffix()}`,
-        outcomeSink,
-        guardFactory(info) {
-          started.set(info.sessionId, {
-            startedAt: new Date(clock.now()).toISOString(),
-            rulesHash: createHash('sha256').update(info.rulesText, 'utf8').digest('hex'),
-            modelId,
-          });
-          return safety.guardFactory(info);
-        },
-        monitorFactory: safety.monitorFactory,
-        limits: deps.limits,
-        ...(pairing === undefined || meeting !== undefined
-          ? {}
-          : {
-              pairing: ({ sessionId, contact, live }) => {
-                const filter = createPairingFilter({ phone: pairing, contact, live, clock, warn });
-                filters.set(sessionId, filter);
-                live.signal.addEventListener('abort', () => filters.delete(sessionId), { once: true });
-                return filter;
-              },
-            }),
-        elevation: async ({ sessionId, contact, internalCall }) => {
-          const doc = (await deps.settings.document(store)) as {
-            knowledge?: Parameters<typeof elevationOf>[0]['knowledge'];
-          };
-          const settings = elevationOf(doc);
-          if (!settings.passphrase && !settings.internal_call) return undefined;
-          const filter = createElevationFilter({
-            contact,
-            settings,
-            ...(internalCall !== undefined ? { internalCall } : {}),
-            loadPassphrase: () => runtime.access.secretsFor(slug, elevationSecretOwner).get('PASSPHRASE'),
-            onEvent: (data) => {
+          ...(deps.threadHistory ? { threadHistory: deps.threadHistory } : {}),
+          mentionFirst: async () => mentionFirstOf(await deps.settings.document(store)),
+          recall: {
+            memory,
+            vectors: { store: store.installMemory ?? store, embeddings: embeddingsAdapter },
+            last: (contact) => lastConversation(store, contact),
+            settings: async () => recallOf(await deps.settings.document(store)),
+            receptionistId: store.receptionistId,
+            ...(store.sharedMemory !== undefined ? { sharedMemory: store.sharedMemory } : {}),
+            skipped: (sessionId, reason) =>
               deps.live?.bus.publish({
                 scopeId: slug,
                 sessionId,
                 channel: { id: deps.path.channelId, kind: deps.path.channelKind ?? 'live' },
-                type: 'elevation.state',
-                data,
-              });
-            },
-          });
-          elevationFilters.set(sessionId, filter);
-          return filter;
-        },
-        ...(takeover === undefined && meeting === undefined ? {} : { wrapEngine: steered }),
-        ...(meeting === undefined ? {} : { policy: meetingScreeningPolicy((mode) => meeting.openingLine(mode)) }),
-      });
+                type: 'memory.skipped',
+                data: { reason },
+              }),
+          },
+          clock,
+          newId: () => `c${clock.now().toString(36)}${(++nextId).toString(36)}${randomSuffix()}`,
+          outcomeSink,
+          guardFactory(info) {
+            started.set(info.sessionId, {
+              startedAt: new Date(clock.now()).toISOString(),
+              rulesHash: createHash('sha256').update(info.rulesText, 'utf8').digest('hex'),
+              modelId,
+            });
+            return safety.guardFactory(info);
+          },
+          monitorFactory: safety.monitorFactory,
+          ...(deps.path.realtime === undefined
+            ? {}
+            : { realtime: { costMapping: deps.path.realtime.costMapping, guardOptions: safety.guardOptions } }),
+          limits: deps.limits,
+          ...(pairing === undefined || meeting !== undefined
+            ? {}
+            : {
+                pairing: ({ sessionId, contact, live }) => {
+                  const filter = createPairingFilter({ phone: pairing, contact, live, clock, warn });
+                  filters.set(sessionId, filter);
+                  live.signal.addEventListener('abort', () => filters.delete(sessionId), { once: true });
+                  return filter;
+                },
+              }),
+          elevation: async ({ sessionId, contact, internalCall }) => {
+            const doc = (await deps.settings.document(store)) as {
+              knowledge?: Parameters<typeof elevationOf>[0]['knowledge'];
+            };
+            const settings = elevationOf(doc);
+            if (!settings.passphrase && !settings.internal_call) return undefined;
+            const filter = createElevationFilter({
+              contact,
+              settings,
+              ...(internalCall !== undefined ? { internalCall } : {}),
+              loadPassphrase: () => runtime.access.secretsFor(slug, elevationSecretOwner).get('PASSPHRASE'),
+              onEvent: (data) => {
+                deps.live?.bus.publish({
+                  scopeId: slug,
+                  sessionId,
+                  channel: { id: deps.path.channelId, kind: deps.path.channelKind ?? 'live' },
+                  type: 'elevation.state',
+                  data,
+                });
+              },
+            });
+            elevationFilters.set(sessionId, filter);
+            return filter;
+          },
+          ...(takeover === undefined && meeting === undefined ? {} : { wrapEngine: steered }),
+          ...(meeting === undefined ? {} : { policy: meetingScreeningPolicy((mode) => meeting.openingLine(mode)) }),
+        }),
+      );
 
+    /** A try-it conversation keeps nothing: only `alsoRecord` hears how it ended (PANT-3007). */
+    const trialHost = (): HostedConversationHost =>
+      buildHost({
+        async record(entry) {
+          await deps.alsoRecord?.record(entry);
+        },
+      });
     /** Without a live side: each outcome goes straight to the receptionist's file. */
     const quietHost = (): HostedConversationHost => {
       const stored = createSqliteOutcomeSink(store, { facts, now });
@@ -620,7 +915,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       // The event decorators pass on every member they do not act on, so a session is still a hosted one.
       return composed.host as HostedConversationHost;
     };
-    const host = deps.live === undefined ? quietHost() : liveHost(deps.live);
+    const host = deps.trial !== undefined ? trialHost() : deps.live === undefined ? quietHost() : liveHost(deps.live);
 
     const operatorRecording: RecordingAccess = {
       ...createOperatorRecordingStop({ sessions, audit, ...reported }),
@@ -653,6 +948,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       },
       holds: (sessionId) => takeover?.holds(sessionId) ?? false,
       withholds: (text) => (lastConfig === undefined ? false : safety.withholds(lastConfig)(text)),
+      async settle() {
+        while (updates.size > 0) await Promise.all(updates);
+      },
       async close() {
         closing.abort();
         leave?.();
@@ -666,6 +964,30 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
   }
 }
 
+/**
+ * What a try-it conversation's host leaves out (PANT-3007): every reader and writer of a caller's memory (memory,
+ * earlier conversations, the caller card, account records), recording, booking, keypad pairing, elevation and the
+ * summary for the record. What is left is the stored rules, model, public knowledge, guard and monitor.
+ */
+function withoutCallers(options: ConversationHostDeps): ConversationHostDeps {
+  const {
+    memory: _memory,
+    recall: _recall,
+    mentionFirst: _mentionFirst,
+    sharedMemory: _sharedMemory,
+    threadHistory: _threadHistory,
+    accounts: _accounts,
+    recording: _recording,
+    booking: _booking,
+    pairing: _pairing,
+    elevation: _elevation,
+    // The summary of a call is for its record, and a try keeps none: no model call is spent on it.
+    summaryLlm: _summaryLlm,
+    ...kept
+  } = options;
+  return kept;
+}
+
 function modelIdOf(adapter: Pick<LlmAdapter, 'id' | 'model'>): string {
   const name = adapter.model?.trim();
   if (!name) return adapter.id;
@@ -676,4 +998,14 @@ function randomSuffix(): string {
   return Math.floor(Math.random() * 36 ** 4)
     .toString(36)
     .padStart(4, '0');
+}
+
+/** The stored `sellers.*` settings as the seller limits read them (screening/seller-turn.ts). */
+function storedSellers(document: ScreeningSettingsDocument): import('../contracts/index.js').SellersConfig {
+  const stored = sellersOf(document as Parameters<typeof sellersOf>[0]);
+  return {
+    signs: stored.signs,
+    keepLimit: stored.keep_limit,
+    ...(stored.standing_offer ? { standingOffer: stored.standing_offer } : {}),
+  };
 }

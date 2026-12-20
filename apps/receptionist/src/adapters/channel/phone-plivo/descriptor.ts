@@ -40,34 +40,53 @@ export function plivoDescriptor(wire?: (scope: Scope) => Promise<PlivoWiring>): 
     ],
     secrets: [
       { name: 'AUTH_TOKEN', purpose: 'Verify Plivo call signatures.', required: true, receptionistOnly: true },
-      { name: 'DEEPGRAM_API_KEY', purpose: 'Transcribe and speak live calls.', required: true, receptionistOnly: true },
+      {
+        name: 'DEEPGRAM_API_KEY',
+        purpose: 'Transcribe live calls, and speak them when no text-to-speech adapter is set.',
+        required: true,
+        receptionistOnly: true,
+      },
     ],
     wizardSteps: [
       {
         id: 'calls',
         title: 'Plivo calls',
-        help: 'Create a key at https://console.deepgram.com/ for English speech. Caller audio and replies go to Deepgram. Cardea keeps only transcripts on this path. Leave routing blank for a dedicated line. On a shared line use comma-separated number=slug and digit=slug pairs. Known callers take priority, then the menu, then this receptionist. On other receptionists choose skip for the number and enter the line owner below.',
+        // In plain words, and the shared-line fields marked as such (PANT-2746, f37, f45, f13).
+        help: [
+          'Plivo carries the call; Deepgram, a speech service, turns what callers say into text. Create a Deepgram key at https://console.deepgram.com/ (English speech). Replies use this receptionist’s voice when one is set, otherwise Deepgram’s. Cardea keeps only the written words of the call.',
+          'The last three questions are only for a number shared by several receptionists. For a number of its own, leave them empty.',
+        ].join('\n'),
         fields: [
           {
             name: 'same_account_as_number',
             kind: 'boolean',
             required: true,
-            label: 'Use the number account’s Plivo Auth Token to verify calls',
+            label: 'Check that calls really come from your Plivo account, with the key you gave for the number',
           },
           { name: 'DEEPGRAM_API_KEY', kind: 'secret', required: true, label: 'Deepgram API key' },
-          { name: 'callers', kind: 'text', required: false, label: 'Known callers (e.g. +14155550123=sales)' },
-          { name: 'menu', kind: 'text', required: false, label: 'Menu (e.g. 1=sales,2=support)' },
+          {
+            name: 'callers',
+            kind: 'text',
+            required: false,
+            label: 'Shared number only: callers sent to another receptionist by short name (e.g. +14155550123=sales)',
+          },
+          {
+            name: 'menu',
+            kind: 'text',
+            required: false,
+            label: 'Shared number only: keypad menu to other receptionists by short name (e.g. 1=sales,2=support)',
+          },
           {
             name: 'acceptFrom',
             kind: 'text',
             required: false,
-            label: 'Accept shared calls from this line owner (slug)',
+            label: 'Shared number only: short name of the receptionist that owns the number',
           },
         ],
         check(answers) {
           return routing(answers).success
             ? undefined
-            : 'Use E.164 numbers or single digits mapped to receptionist slugs.';
+            : 'Use numbers starting with + or single digits, each followed by = and a receptionist’s short name.';
         },
       },
     ],
@@ -75,7 +94,13 @@ export function plivoDescriptor(wire?: (scope: Scope) => Promise<PlivoWiring>): 
       for (const name of ['AUTH_TOKEN', 'DEEPGRAM_API_KEY'])
         if (!(await ctx.hasSecret(name)))
           return [{ level: 'fail', message: `Missing ${name}`, fix: 'Run Plivo setup.' }];
-      return [{ level: 'ok', message: 'Plivo call credentials are set (offline check).' }];
+      return [
+        {
+          level: 'ok',
+          message:
+            'Plivo call credentials are set (offline check). Deepgram transcribes; replies use the text-to-speech adapter when one is set, otherwise Deepgram.',
+        },
+      ];
     },
     async create(scope, settings) {
       const parsed = settingsSchema.parse(settings ?? {});

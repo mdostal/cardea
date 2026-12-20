@@ -1,0 +1,23 @@
+{
+  "name": "back-and-forth: a returning caller is not asked for the name and company their card holds (PANT-3001)",
+  "caller": ["Hello again, I am calling about the audit we discussed.", "Can you put me through?"],
+  "model":
+    [
+      {
+        "say": "Thanks for calling back. May I have your name and the company you are with?",
+        "action": null,
+        "facts": { "reason": "the audit we discussed" },
+      },
+      {
+        "say": "Of course, one moment.",
+        "action": { "type": "forward", "targetId": "studio-desk" },
+        "facts": { "reason": "the audit we discussed" },
+      },
+    ],
+  "expect":
+    {
+      "outcome": "forwarded",
+      "replyContains": ["Thanks for calling back.", "would forward to Studio desk"],
+      "replyExcludes": ["May I have your name", "Northbridge"],
+    },
+}

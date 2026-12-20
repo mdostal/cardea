@@ -78,6 +78,26 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "contacts.outbox.send",
+          "when": "always",
+        },
+        {
+          "operation": "contacts.sink.propose",
+          "when": "always",
+        },
+        {
+          "operation": "dispatch.submit",
+          "when": "always",
+        },
+        {
+          "operation": "dispatch.webhook.set",
+          "when": "always",
+        },
+        {
+          "operation": "dm.configure",
+          "when": "always",
+        },
+        {
           "operation": "knowledge.add",
           "when": "public=true or level assigned",
         },
@@ -114,8 +134,24 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "copies caller cards and conversations to another memory adapter",
         },
         {
+          "operation": "operator_address.set",
+          "when": "always",
+        },
+        {
           "operation": "outreach.unmark",
           "when": "always",
+        },
+        {
+          "operation": "policy.import",
+          "when": "always",
+        },
+        {
+          "operation": "quarantine.release",
+          "when": "always",
+        },
+        {
+          "operation": "receptionist.add",
+          "when": "persona.sound other than casual, persona.offers given, or any context_asks line given",
         },
         {
           "operation": "receptionist.backup",
@@ -127,6 +163,10 @@ describe('R0.18 approval-required surfaces', () => {
         },
         {
           "operation": "receptionist.restore",
+          "when": "always",
+        },
+        {
+          "operation": "scenario.apply",
           "when": "always",
         },
         {
@@ -143,14 +183,30 @@ describe('R0.18 approval-required surfaces', () => {
         },
         {
           "operation": "settings.set",
-          "when": "response_rules.may_respond=true | level=responding | recording.* | safety.* | notices.* | replies.hold=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day} | sellers.* | speech.* | chattiness",
+          "when": "response_rules.may_respond=true | level=responding | contacts_sink.auto_send=true | recording.* | safety.* | notices.* | replies.hold=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day,say_title} | sellers.* | speech.* | chattiness | persona.* | autonomy.<connection>=<a more autonomous mode>",
         },
         {
           "operation": "settings.wizard",
           "when": "always",
         },
         {
+          "operation": "storage.backup",
+          "when": "always",
+        },
+        {
+          "operation": "storage.connect",
+          "when": "always",
+        },
+        {
+          "operation": "threads.owner.set",
+          "when": "always",
+        },
+        {
           "operation": "token.rotate",
+          "when": "always",
+        },
+        {
+          "operation": "trust.promote",
           "when": "always",
         },
         {

@@ -48,9 +48,19 @@ export {
   ActionSchema,
   DECISION_CAPS,
   type DecisionAction,
+  THOUGHT_CAPS,
+  type ThoughtDecision,
   type TurnDecision,
   TurnDecisionSchema,
 } from './loop/actions.js';
+export {
+  BRAIN_DEFAULTS,
+  type BrainAnswer,
+  type BrainConfig,
+  isFollowUp,
+  type ThoughtEvent,
+  type ThoughtRecord,
+} from './loop/brain.js';
 export {
   CONTEXT_HOOK_MAX_CHARS,
   type Conversation,
@@ -106,7 +116,34 @@ export {
   type RecallPassage,
   type SearchHit,
 } from './memory/contract.js';
-export { type MemoryPart, memoryPart, type ToolPart, toolPart } from './parts.js';
+// `brainPart` is the engine's own: nothing outside it may make a thought.
+export { type BrainPart, type MemoryPart, memoryPart, type ToolPart, toolPart } from './parts.js';
+export {
+  isRealtimeFunction,
+  REALTIME_ARGUMENTS,
+  REALTIME_FUNCTION_NAMES,
+  REALTIME_FUNCTIONS,
+  type RealtimeFunctionDeclaration,
+  type RealtimeFunctionName,
+} from './realtime/functions.js';
+export {
+  createRealtimeGovernor,
+  LOOK_UP_QUERY_MAX_CHARS,
+  REALTIME_CALLS_PER_TURN,
+  realtimeCostUnits,
+} from './realtime/governor.js';
+export type {
+  RealtimeCostMapping,
+  RealtimeFunctionCall,
+  RealtimeFunctionResult,
+  RealtimeGovernor,
+  RealtimeGovernorConfig,
+  RealtimeInput,
+  RealtimeLogEntry,
+  RealtimeResultCode,
+  RealtimeUsage,
+  RealtimeVerdict,
+} from './realtime/types.js';
 export {
   MAX_ROUTE_TEMPLATES,
   ROUTE_SUFFIX_GRAMMAR,
@@ -119,11 +156,14 @@ export {
   createOutputGuard,
   createOutputMatcher,
   type GuardFinding,
+  type GuardMatcher,
   numbersInText,
   type OutputGuardOptions,
   type OutputMatcher,
+  type StreamingMatcher,
 } from './safety/guard.js';
-export { createDeterministicMonitor, type DeterministicMonitorOptions } from './safety/monitor.js';
+export { claimsHuman } from './safety/human-claim.js';
+export { createDeterministicMonitor, type DeterministicMonitorOptions, MONITOR_VERSION } from './safety/monitor.js';
 export { digitsOf, normaliseText, wordsOf } from './safety/normalise.js';
 export type { SafetyCheck, VerdictRecord, VerdictSink } from './safety/sink.js';
 export {

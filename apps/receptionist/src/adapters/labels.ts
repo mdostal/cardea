@@ -88,6 +88,10 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'The phone company does the listening and speaking',
     about: 'Nothing extra to run on this machine. Works with a phone number.',
   },
+  'voice_runtime.gemini_live': {
+    label: 'Gemini Live listens and speaks on a Plivo line',
+    about: 'Google hears the callers. Cardea checks every word before the caller hears it.',
+  },
   'voice_runtime.livekit': {
     label: 'Voice in a browser on this machine',
     about: 'Talk to the receptionist in a browser to try it out. Runs a voice program on this machine.',
@@ -112,6 +116,16 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Instantly and HeyReach',
     about: 'Checks both before a reply is drafted.',
   },
+  'contacts_sink.none': {
+    label: 'Keep contacts in Cardea only',
+    about:
+      'Offers the people it meets to no contact book. Each contact’s level, the basic lists and handovers stay here.',
+  },
+  'contacts_sink.rolodex': {
+    label: 'Rolodex',
+    about:
+      'Offers each person to your Rolodex for review, directly or through Pantheon. Nothing is added until you accept it there.',
+  },
   'calendar.ics-feed': {
     label: 'Private calendar link',
     about: 'A private link to your calendar that most calendar apps can give you. Read only; no sign-up.',
@@ -131,6 +145,11 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
   },
   'booking.calcom': { label: 'Cal.com', about: 'Offers your free times on Cal.com and books them.' },
   'booking.calendly': { label: 'Calendly', about: 'Offers your free times on Calendly and books them.' },
+  'booking.google': {
+    label: 'Google Calendar',
+    about:
+      'Books meetings on a calendar of its own in your Google account, sends the invitations and adds a Meet link.',
+  },
   'channel.meet-browser': {
     label: 'Meetings by link, from this machine',
     about: 'Joins Zoom, Google Meet or Teams meetings by their link, from a browser on this machine.',
@@ -155,6 +174,10 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Another folder or disk',
     about: 'Backups, exports and recordings are copied to a folder or disk you name.',
   },
+  'storage.restic': {
+    label: 'Encrypted off-site backups',
+    about: 'Backups and recordings are encrypted and sent every night to a bucket or server you name, with restic.',
+  },
   'character.local': { label: 'A character folder', about: 'A character you made, from a folder on this machine.' },
   'character.flayr': { label: 'Flayr', about: 'A character you made in Flayr, copied from your Flayr account.' },
 });
@@ -170,6 +193,15 @@ export const NO_ADAPTER_WORDS: OptionWords = Object.freeze({
  * words, by the field's key in the answers (`where.place`, `numbers.twilio.number_choice`).
  */
 export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string, OptionWords>>>> = Object.freeze({
+  // How the receptionist sounds (PANT-3007): the wizard's one question about it.
+  'persona.sound': {
+    casual: {
+      label: 'Casual and human',
+      about: 'Talks like a person at a front desk and says a small "uh" or "so" now and then on calls.',
+    },
+    polished: { label: 'Polished', about: 'Friendly and clear, with no fillers.' },
+    brief: { label: 'Brief', about: 'No fillers, short answers and very little small talk.' },
+  },
   type: {
     'incoming-calls': {
       label: 'Take messages',
@@ -204,6 +236,11 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
       about: 'Cardea runs sealed off in its own container. Only if you already use Podman.',
     },
   },
+  'operator_address.provider': {
+    none: { label: 'This computer only', about: 'Keep access local.' },
+    tailscale: { label: 'Tailscale', about: 'Connect through your private network.' },
+    own_url: { label: 'My own private address', about: 'Use an HTTPS address on your network.' },
+  },
   'where.models': {
     hosted: {
       label: 'Online, from a model provider (recommended)',
@@ -229,11 +266,13 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     first_match: { label: 'The first number found', about: 'A script buys the first number its search finds.' },
   },
   'reach.carrier': {
+    // Deepgram named for what it is (PANT-2746, f22).
     plivo: {
       label: 'Plivo',
-      about: 'Often a lower price per minute and can share one number; speech needs a Deepgram key too.',
+      about:
+        'Often a lower price per minute and can share one number; also needs a key from Deepgram, a speech service.',
     },
-    twilio: { label: 'Twilio', about: 'Handles the speech itself; one account, nothing else to connect.' },
+    twilio: { label: 'Twilio', about: 'One account for the calls and the speech; nothing else to connect.' },
   },
   'meetings.select': {
     attendee: {

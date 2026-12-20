@@ -41,6 +41,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'where.place',
       'where.start_at_boot',
       'where.models',
+      'operator_address.provider',
       'adapters.memory',
       'choice.integrations',
       'choice.character',
@@ -49,6 +50,8 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'storage_destination',
       'screening',
       'forward_target',
+      'sound',
+      'context_asks_now',
       'recording',
       'review',
       'apply',
@@ -70,6 +73,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'where.place',
       'where.start_at_boot',
       'where.models',
+      'operator_address.provider',
       'adapters.memory',
       'memory.builtin.info',
       'choice.integrations',
@@ -79,6 +83,8 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'storage_destination',
       'screening',
       'forward_target',
+      'sound',
+      'context_asks_now',
       'recording',
       'review',
       'apply',
@@ -112,8 +118,8 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     const boot = { ...place, 'where.start_at_boot': false };
     expect(walk(boot)).toBe('where.models');
     const models = { ...boot, 'where.models': 'hosted' };
-    expect(walk(models)).toBe('adapters.memory');
-    const memory = { ...models, 'adapters.memory': 'memory.builtin' };
+    expect(walk(models)).toBe('operator_address.provider');
+    const memory = { ...models, 'operator_address.provider': 'none', 'adapters.memory': 'memory.builtin' };
     expect(walk(memory)).toBe('choice.integrations');
     const integrations = { ...memory, 'integrations.skip': false };
     expect(walk(integrations)).toBe('choice.character');
@@ -127,8 +133,39 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     const screened = { ...storage, 'screening.fit_criteria': '', 'screening.greeting': '' };
     expect(walk(screened)).toBe('forward_target');
     const forwarded = { ...screened, 'forward.number': '', 'forward.label': 'the owner' };
-    expect(walk(forwarded)).toBe('recording');
-    const done = { ...forwarded, 'recording.audio_default': true, 'recording.announce': true };
+    expect(walk(forwarded)).toBe('sound');
+    // How it sounds (PANT-3007): Enter takes casual and human, and no offers of its own.
+    const sounded = { ...forwarded, 'persona.sound': 'casual', 'persona.offers': '' };
+    expect(walk(sounded)).toBe('context_asks_now');
+    // Asking for context first (PANT-2946): yes asks the lines, each optional; Enter (no) asks nothing more.
+    const writes = { ...sounded, 'context_asks.now': true };
+    expect(walk(writes)).toBe('context_asks');
+    expect(buildWizardPlan(registry, incoming, writes).next?.fields.map((f) => f.name)).toEqual([
+      'context_asks.opening',
+      'context_asks.compensation',
+      'context_asks.scope',
+      'context_asks.role',
+      'context_asks.general',
+      'context_asks.async_video',
+      'context_asks.screener_call',
+      'context_asks.closing',
+    ]);
+    const blank = Object.fromEntries(
+      ['opening', 'compensation', 'scope', 'role', 'general', 'async_video', 'screener_call', 'closing'].map((k) => [
+        `context_asks.${k}`,
+        '',
+      ]),
+    );
+    expect(walk({ ...writes, ...blank })).toBe('recording');
+    // A line on two lines is refused by the step itself, naming the setting.
+    const twoLines = { ...writes, ...blank, 'context_asks.opening': 'Thanks for writing.\nOne question first.' };
+    expect(walk(twoLines)).toBe('context_asks');
+    expect(stepProblems(registry, incoming, 'context_asks', twoLines)).toEqual([
+      'context_asks: context_asks.opening must be 1 to 400 characters on one line.',
+    ]);
+    const later = { ...sounded, 'context_asks.now': false };
+    expect(walk(later)).toBe('recording');
+    const done = { ...later, 'recording.audio_default': true, 'recording.announce': true };
     expect(buildWizardPlan(registry, incoming, done).next).toBeNull();
 
     // A capability left without an adapter contributes no steps.
@@ -153,6 +190,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'notes_source',
       'character',
       'outreach_check',
+      'contacts_sink',
     ]);
     for (const capability of plan.unavailable) {
       expect(ids(plan.steps)).not.toContain(`adapters.${capability}`);

@@ -28,6 +28,8 @@ const LABELS: Record<ContentPart['origin'], string> = {
   memory: 'memory',
   tool: 'tool result',
   system_notice: 'notice',
+  // A thought of the background brain (PANT-2904): model output over the other party's words, data like the rest.
+  brain: 'thought',
 };
 
 function block(label: string, text: string): string {

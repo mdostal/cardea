@@ -9,9 +9,11 @@
 // answers document holds only the marker that the value is held.
 import type { Answers, Registry, Secret } from '@cardea/conversation';
 import { FLAYR, FLAYR_KEY, FLAYR_PICK, listFlayr } from '../adapters/character/flayr.js';
+import { plannedRefusal } from '../adapters/planned.js';
 import { NOT_AVAILABLE } from '../capabilities.js';
 import {
   type AnswerValue,
+  adapterTitles,
   buildWizardPlan,
   fieldProblem,
   laterCommand,
@@ -22,8 +24,9 @@ import {
   stepProblems,
   type TypePreset,
   type WizardPlan,
+  type WizardPlanOptions,
 } from './plan.js';
-import { APPLY_STEP_ID, presetOf, REVIEW_STEP_ID, reviewLines, SLUG_KEY } from './steps/core.js';
+import { APPLY_STEP_ID, NUMBERS_CAPABILITY, presetOf, REVIEW_STEP_ID, reviewLines, SLUG_KEY } from './steps/core.js';
 import { normalizeStackAnswers } from './steps/stack.js';
 
 /** What `apply` receives: the complete answers and the protected values, keyed like their fields. */
@@ -32,6 +35,8 @@ export interface WizardApplyInput {
   secrets: ReadonlyMap<string, Secret>;
   /** Values the receptionist already has stored that an answer asks to copy, by the key they were asked under. */
   held?: ReadonlyMap<string, Secret>;
+  /** The run's Mnemosyne probe, so apply plans with the choices the run offered (PANT-2794). */
+  mnemosyneSpaces?: boolean;
 }
 
 /** The result of `apply`. A failure names the step that failed; nothing may remain after one. */
@@ -82,6 +87,8 @@ export interface WizardRunOptions {
   answers?: Answers;
   /** The short names of the receptionists that exist, so the suggested short name avoids them. */
   takenSlugs?: readonly string[];
+  /** True when a Mnemosyne server with install spaces answers here, so `memory.mnemosyne` is offered (PANT-2794). */
+  mnemosyneSpaces?: boolean;
   /** Protected values of a scripted run, read from files by the answers loader, keyed like their fields. */
   secrets?: ReadonlyMap<string, Secret>;
   /** Required unless `scripted`. */
@@ -105,9 +112,29 @@ function mayRespondProblem(answers: Answers): string | undefined {
     : `${key} cannot be set during setup, by a flag, --yes or an answers file. A new receptionist never responds on its own; turn responding on yourself after setup.`;
 }
 
+/**
+ * The answer that names a planned adapter, as a refusal (PANT-3021): an adapter choice (`adapters.*`),
+ * the carrier or where Cardea runs, named by the id the planned list shows. Nothing is created.
+ */
+function plannedProblem(answers: Answers): string | undefined {
+  for (const [key, value] of Object.entries(answers)) {
+    if (!(key.startsWith('adapters.') || key === 'reach.carrier' || key === 'where.place')) continue;
+    const refused = plannedRefusal(value, key === 'reach.carrier' ? NUMBERS_CAPABILITY : undefined);
+    if (refused !== undefined) return `${key}: ${refused}`;
+  }
+  return undefined;
+}
+
+function planOptions(opts: WizardRunOptions): WizardPlanOptions {
+  return {
+    ...(opts.takenSlugs === undefined ? {} : { takenSlugs: opts.takenSlugs }),
+    ...(opts.mnemosyneSpaces === undefined ? {} : { mnemosyneSpaces: opts.mnemosyneSpaces }),
+  };
+}
+
 /** The plan of these answers: the whole setup, or the one capability of the run's scope. */
 function planFor(opts: WizardRunOptions, answers: Answers): WizardPlan {
-  const options = opts.takenSlugs === undefined ? undefined : { takenSlugs: opts.takenSlugs };
+  const options = planOptions(opts);
   return opts.scope === undefined
     ? buildWizardPlan(opts.registry, presetOf(answers), answers, undefined, options)
     : buildWizardPlan(opts.registry, opts.scope.preset, answers, opts.scope.capability, options);
@@ -125,8 +152,8 @@ function currentField(opts: WizardRunOptions, stepId: string, field: PlanField, 
 
 function problemsFor(opts: WizardRunOptions, stepId: string, answers: Answers): string[] {
   return opts.scope === undefined
-    ? stepProblems(opts.registry, presetOf(answers), stepId, answers)
-    : stepProblems(opts.registry, opts.scope.preset, stepId, answers, opts.scope.capability);
+    ? stepProblems(opts.registry, presetOf(answers), stepId, answers, undefined, planOptions(opts))
+    : stepProblems(opts.registry, opts.scope.preset, stepId, answers, opts.scope.capability, planOptions(opts));
 }
 
 function unavailableLines(capabilities: readonly string[]): string[] {
@@ -148,7 +175,11 @@ async function finish(
   const fields = new Set(steps.flatMap((step) => step.fields.map((field) => field.name)));
   const held = new Map([...secrets].filter(([key]) => fields.has(key) && answers[key] === SECRET_PROVIDED));
   const lines: string[] = [];
-  const applied = await opts.apply({ answers, secrets: held });
+  const applied = await opts.apply({
+    answers,
+    secrets: held,
+    ...(opts.mnemosyneSpaces === undefined ? {} : { mnemosyneSpaces: opts.mnemosyneSpaces }),
+  });
   if (!applied.ok) return { ok: false, reason: `Setup failed at ${APPLY_STEP_ID}: ${applied.reason}` };
   lines.push(...(applied.lines ?? []));
   let verified = true;
@@ -307,7 +338,11 @@ async function runInteractive(opts: WizardRunOptions, prompter: WizardPrompter):
     visited.add(step.id);
     if (step.id === REVIEW_STEP_ID) {
       prompter.step(step.title, step.help);
-      prompter.say([...reviewLines(plan.steps, answers), ...(plan.notes ?? []), ...unavailableLines(plan.unavailable)]);
+      prompter.say([
+        ...reviewLines(plan.steps, answers, adapterTitles(opts.registry)),
+        ...(plan.notes ?? []),
+        ...unavailableLines(plan.unavailable),
+      ]);
       const question =
         opts.scope === undefined ? 'Create this receptionist?' : `Change ${opts.scope.capability} like this?`;
       if (!(await prompter.confirm(question))) throw new WizardCancelled();
@@ -330,6 +365,8 @@ async function runInteractive(opts: WizardRunOptions, prompter: WizardPrompter):
 export async function runWizard(given: WizardRunOptions): Promise<WizardRunResult> {
   const refused = mayRespondProblem(given.answers ?? {});
   if (refused !== undefined) return { ok: false, reason: `${refused} Nothing was created.` };
+  const planned = plannedProblem(given.answers ?? {});
+  if (planned !== undefined) return { ok: false, reason: `${planned} Nothing was created.` };
   // `stack: recommended` and per-piece `stack.<piece>` answers, from any caller, become the plan's own keys.
   const stack = normalizeStackAnswers(given.answers ?? {});
   if (!stack.ok) return { ok: false, reason: `${stack.reason} Nothing was created.` };

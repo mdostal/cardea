@@ -66,6 +66,8 @@ const DESCRIPTOR_FIELDS = new Set([
   'wizardSteps',
   'doctor',
   'create',
+  // A speech adapter's documented voices (PANT-2918, adapters/tts/voices.ts).
+  'voices',
 ]);
 
 describe('meeting join conformance (J3)', () => {

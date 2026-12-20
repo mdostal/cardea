@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 # Local release dry run: packs @cardea/conversation and @cardea/receptionist,
 # checks both tarball file lists against the allowlist, installs both tarballs
-# into an empty temp directory, runs `cardea version`, and cleans up.
+# into an empty temp directory, and from that install runs `cardea version`
+# (it must print the version in the root package.json, which both packages must
+# carry too), `cardea setup --answers answers.example.yaml` on a fresh CARDEA_HOME
+# and one scripted `cardea talk` that must end in a forward, then the release gate
+# (scripts/release-gate.mjs). Then it cleans up.
+# PANT-2782: the version is never hard-coded here, so the release bump keeps verify green.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -87,14 +92,56 @@ check_tarball "@cardea/receptionist" "$rec_tgz" 1
 (
   cd "$install_dir"
   npm init -y >/dev/null 2>&1
-  npm install --no-audit --no-fund --ignore-scripts "$conv_tgz" "$rec_tgz" >/dev/null
+  npm install --prefer-offline --no-audit --no-fund --ignore-scripts "$conv_tgz" "$rec_tgz" >/dev/null
 )
 
-actual_version="$("$install_dir/node_modules/.bin/cardea" version)"
-echo "cardea version: $actual_version"
+expected_version="$(node -p 'require("./package.json").version')"
+for manifest in packages/conversation/package.json apps/receptionist/package.json; do
+  package_version="$(node -p "require('./$manifest').version")"
+  if [ "$package_version" != "$expected_version" ]; then
+    echo "release-dry-run: $manifest has version $package_version, the root package.json has $expected_version" >&2
+    exit 1
+  fi
+done
 
-expected_version="0.1.0-dev.0"
+cardea_bin="$install_dir/node_modules/.bin/cardea"
+
+actual_version="$("$cardea_bin" version)"
+echo "cardea version: $actual_version"
 if [ "$actual_version" != "$expected_version" ]; then
   echo "release-dry-run: expected version $expected_version, got $actual_version" >&2
   exit 1
 fi
+
+# The installed program, not the workspace, runs setup and one conversation. The answers file
+# and the conversation script are copied out of the checkout so nothing reads the repository.
+run_dir="$work_dir/run"
+mkdir -p "$run_dir/home"
+cp answers.example.yaml "$run_dir/answers.yaml"
+# The fixture forwards to `studio-desk`; a receptionist made by setup has one target, `operator`
+# (as in apps/receptionist/test/wizard-e2e/stored-talk.test.ts).
+sed 's/"targetId": "studio-desk"/"targetId": "operator"/' \
+  apps/receptionist/test/fixtures/conversations/fit-forward.convo.yaml >"$run_dir/fit-forward.convo.yaml"
+grep -q '"targetId": "operator"' "$run_dir/fit-forward.convo.yaml" || {
+  echo "release-dry-run: fit-forward.convo.yaml no longer forwards to studio-desk; update this script" >&2
+  exit 1
+}
+
+echo "== cardea setup --answers answers.example.yaml =="
+(cd "$run_dir" && CARDEA_HOME="$run_dir/home" "$cardea_bin" setup --answers answers.yaml)
+
+echo "== cardea talk example-studio --script fit-forward.convo.yaml =="
+talk_out="$(cd "$run_dir" && CARDEA_HOME="$run_dir/home" "$cardea_bin" talk example-studio --script fit-forward.convo.yaml)"
+printf '%s\n' "$talk_out"
+if ! printf '%s\n' "$talk_out" | grep -q 'would forward to'; then
+  echo "release-dry-run: the scripted talk did not end in a forward" >&2
+  exit 1
+fi
+
+# The release gate (PANT-2782): the ledger of live checks and the persona blockers register are well
+# formed; on a release version, an open blocker the operator has not accepted or release notes that
+# promise an unproven behaviour fail the dry run.
+echo "== release gate =="
+node scripts/release-gate.mjs
+
+echo "release-dry-run: ok ($expected_version)"

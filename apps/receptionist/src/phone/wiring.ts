@@ -20,9 +20,10 @@ export interface PhoneSettingsPort {
   screening(): Promise<ScreeningSetup>;
 }
 
-export interface PhoneWiringDeps {
+export interface PhoneWiringDeps<R = CarrierSpeechRuntime> {
   settings: PhoneSettingsPort;
-  runtime: CarrierSpeechRuntime;
+  /** Carrier speech; on the Plivo path also a runtime that takes the raw stream (PANT-2921). */
+  runtime: R;
   /** Whether the carrier speaks the greeting as it answers; off, the caller speaks first. */
   greet?: boolean;
   language?: string;
@@ -40,7 +41,9 @@ export function forwardFailedLine(setup: ScreeningSetup): string {
 }
 
 /** Builds the channel's wiring from the settings port: forward targets and spoken lines are read per call. */
-export function phoneWiring(deps: PhoneWiringDeps): PhoneTwilioWiring {
+export function phoneWiring<R = CarrierSpeechRuntime>(
+  deps: PhoneWiringDeps<R>,
+): Omit<PhoneTwilioWiring, 'runtime'> & { runtime: R } {
   const { settings, recording: recordingHooks } = deps;
   return {
     publicBaseUrl: () => settings.publicBaseUrl(),

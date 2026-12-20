@@ -6,7 +6,7 @@
 // Trust boundary: every transcript is the caller's speech, so it becomes an
 // `origin: "party"` part whatever it says.
 import { type ContactRef, type ContentPart, runTurnWithSession, type Turn } from '@cardea/conversation';
-import type { EndHow, LiveConversation } from '../../../contracts/index.js';
+import { type EndHow, type LiveConversation, NEVER_SILENT_LINES } from '../../../contracts/index.js';
 
 /** What the node yields: a reply to speak, or the signal that the session is over (after its closing line). */
 export type BridgeChunk =
@@ -66,22 +66,37 @@ export function createEngineLlmNode(conversation: LiveConversation, opts: Engine
       parts: Object.freeze([{ type: 'text', text, origin: 'party' } as const]),
     });
     let engineEnded = false;
+    let spoke = false;
+    let blank = false;
     try {
       for await (const event of runTurnWithSession(conversation.handler, turn, ctx, abort)) {
         if (abort.aborted) return;
         if (event.type === 'reply') {
           const said = spokenText(event.reply.parts);
-          if (said) yield { type: 'text', text: said };
+          if (said) {
+            spoke = true;
+            yield { type: 'text', text: said };
+          } else {
+            blank = true;
+          }
         } else if (event.type === 'end') {
           engineEnded = true;
         }
       }
     } catch {
+      // The call does not just drop (PANT-2780): the caller is told before the hang-up.
+      yield { type: 'text', text: NEVER_SILENT_LINES.failure };
       yield { type: 'finish', by: 'error', reasonCode: 'turn_failed', how: { by: 'engine' } };
       return;
     }
     // An interrupted turn says nothing more; the caller has moved on.
     if (abort.aborted) return;
-    if (engineEnded || conversation.signal.aborted) yield* closing();
+    const ending = engineEnded || conversation.signal.aborted;
+    // A call never ends, and a blank reply never passes, without words (PANT-2780). A forward speaks its own
+    // line below; a turn with no reply at all stays quiet (the operator holds the call, or a filter took it).
+    if (!spoke && ending && conversation.outcome()?.action.type !== 'forward')
+      yield { type: 'text', text: conversation.outcome()?.finalLine ?? NEVER_SILENT_LINES.farewell };
+    else if (!spoke && !ending && blank) yield { type: 'text', text: NEVER_SILENT_LINES.empty };
+    if (ending) yield* closing();
   };
 }

@@ -18,7 +18,7 @@ import type { Pairing, RedeemResult } from '../channels/pairing.js';
 import { PAIRING_TEXT_LINES } from '../channels/text/lines.js';
 import { CONTACT_LINK_ACTION, type ContactLinkAction, writeAudit } from '../log/audit.js';
 import type { Store } from '../store/sqlite.js';
-import { linkContact, linkOf, resolveContact, unlinkContact } from './contact-links.js';
+import { type ContactLink, linkContact, linkOf, resolveAcross, unlinkContact } from './contact-links.js';
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -53,6 +53,11 @@ export interface PairingDeps {
   notify?(text: string): Promise<void>;
   /** Receives failures; never given a code or anything a party wrote. */
   warn?(error: unknown, message: string): void;
+  /**
+   * The links the other receptionists of the install hold for an id, when `callers.shared_memory` is
+   * on (D58); none when it is off. Without it, only this receptionist's own links count.
+   */
+  linksElsewhere?(contactId: string): Promise<readonly (ContactLink | undefined)[]>;
   /** Test seam: the next code. */
   newCode?(): string;
 }
@@ -123,7 +128,15 @@ export function createPairing(deps: PairingDeps): Pairing {
   return {
     async resolveContact(contactId) {
       try {
-        return await store.read((db) => resolveContact(db, contactId));
+        const elsewhere = async () => (await deps.linksElsewhere?.(contactId)) ?? [];
+        const found = await store.read((db) => resolveAcross(db, contactId, elsewhere));
+        if (found.conflict) {
+          warn(
+            new Error(`${contactId} is linked to different contacts`),
+            'receptionists of this install link one identity to different contacts; here it stays unlinked',
+          );
+        }
+        return found.contactId;
       } catch (error) {
         // Nothing of the linked contact is shown: the session runs under its own id.
         warn(error, 'the contact links could not be read');

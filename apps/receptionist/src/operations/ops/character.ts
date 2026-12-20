@@ -9,6 +9,7 @@ import { importCharacterFromFolder, readInstalledCharacter, removeInstalledChara
 import { untrusted } from '../../control/untrusted.js';
 import { characterGalleryOperation, characterPlaceOperation } from './character-images.js';
 import { characterRefreshOperation } from './character-refresh.js';
+import { characterSampleOperation, characterVoicesOperation } from './character-voice.js';
 
 export { characterRefreshOperation };
 
@@ -33,6 +34,15 @@ const showOutput = z.strictObject({
       look: untrusted(z.string(), { source: 'operator' }).nullable(),
       tagline: untrusted(z.string(), { source: 'operator' }).nullable(),
       pronouns: untrusted(z.string(), { source: 'operator' }).nullable(),
+      licence: z
+        .strictObject({ holder: untrusted(z.string(), { source: 'operator' }), live_agent_use: z.boolean() })
+        .nullable(),
+      likeness: z
+        .strictObject({
+          real_person: z.boolean(),
+          consent_ref: untrusted(z.string(), { source: 'operator' }).nullable(),
+        })
+        .nullable(),
     })
     .nullable(),
   wiki: z.array(z.strictObject({ slug: z.string(), title: untrusted(z.string(), { source: 'operator' }) })),
@@ -79,6 +89,13 @@ export const characterShowOperation: Operation<typeof showInput, typeof showOutp
           look: installed.manifest.sheet.look ?? null,
           tagline: installed.manifest.sheet.tagline ?? null,
           pronouns: installed.manifest.sheet.pronouns ?? null,
+          licence: installed.manifest.sheet.licence ?? null,
+          likeness: installed.manifest.sheet.likeness
+            ? {
+                real_person: installed.manifest.sheet.likeness.real_person,
+                consent_ref: installed.manifest.sheet.likeness.consent_ref ?? null,
+              }
+            : null,
         }
       : null;
     const mouthShapes = installed.manifest.layers?.mouth
@@ -267,4 +284,6 @@ export const CHARACTER_OPERATIONS = [
   characterValidateOperation,
   characterImportOperation,
   characterRemoveOperation,
+  characterVoicesOperation,
+  characterSampleOperation,
 ] as const;

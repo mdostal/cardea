@@ -15,7 +15,7 @@ export const SKIP_LINE = 'skipped: no browser installed';
 async function launch(): Promise<Browser | null> {
   try {
     const executablePath = process.env.CARDEA_UI_E2E_CHROMIUM || undefined;
-    return await chromium.launch({ headless: true, executablePath });
+    return await chromium.launch({ headless: true, args: ['--disable-gpu'], executablePath });
   } catch (error) {
     if (error instanceof Error && /Executable doesn't exist|playwright[\w-]* install/i.test(error.message)) return null;
     throw error;
@@ -72,6 +72,42 @@ async function steerTheCall(page: Page, sent: FakeServer['live'], problems: stri
   if (wide) problems.push('the live panel is wider than a phone');
 }
 
+/**
+ * PANT-2739: on a 390 x 844 phone the bottom bar fits the width; each of its controls, and each screen in More's
+ * sheet, is on screen and at least 44 x 44 px; a screen in the sheet is two taps away and the sheet closes behind it.
+ */
+async function checkThePhoneBar(page: Page, problems: string[], measured: string[]) {
+  const size = { width: 390, height: 844 };
+  await page.setViewportSize(size);
+  const check = async (where: string, target: ReturnType<Page['locator']>) => {
+    const name = ((await target.textContent()) ?? '').trim();
+    const box = await target.boundingBox();
+    if (!box) return problems.push(`${where} "${name}" has no box`);
+    measured.push(`${where} ${name}: ${Math.round(box.width)} x ${Math.round(box.height)} at x ${Math.round(box.x)}`);
+    if (box.x < 0 || box.y < 0 || box.x + box.width > size.width || box.y + box.height > size.height)
+      problems.push(`${where} "${name}" is off the screen at ${JSON.stringify(box)}`);
+    if (box.width < 44 || box.height < 44)
+      problems.push(`${where} "${name}" is smaller than 44 px: ${JSON.stringify(box)}`);
+  };
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  const overflow = await page.evaluate(() => {
+    const bar = document.querySelector('.nav');
+    return document.documentElement.scrollWidth > window.innerWidth || (bar ? bar.scrollWidth > bar.clientWidth : true);
+  });
+  if (overflow) problems.push('the bottom bar or the page scrolls sideways at 390 px');
+  const bar = nav.locator(':scope > ul > li > :first-child');
+  for (let i = 0; i < (await bar.count()); i += 1) await check('bar', bar.nth(i));
+  await nav.getByRole('button', { name: 'More' }).click();
+  const sheet = page.getByRole('dialog', { name: 'More' });
+  const links = sheet.getByRole('link');
+  for (let i = 0; i < (await links.count()); i += 1) await check('sheet', links.nth(i));
+  await check('sheet', sheet.getByRole('button', { name: 'Close' }));
+  await sheet.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('heading', { level: 1, name: 'Settings' }).waitFor();
+  await sheet.waitFor({ state: 'detached' });
+  await page.setViewportSize({ width: 400, height: 720 });
+}
+
 /** Lets the held meeting in on the Meetings screen, which fits a narrow phone with its navigation. */
 async function decideAboutAMeeting(page: Page, problems: string[]) {
   await page.getByRole('link', { name: 'Meetings' }).click();
@@ -80,9 +116,17 @@ async function decideAboutAMeeting(page: Page, problems: string[]) {
   await held.getByText('<b>Quarterly review</b> of the delivery plan').waitFor();
   for (const width of [360, 400]) {
     await page.setViewportSize({ width, height: 720 });
-    const wide = await page.evaluate(() => {
-      const nav = document.querySelector('.nav');
-      return document.documentElement.scrollWidth > window.innerWidth || (nav?.scrollWidth ?? 0) > window.innerWidth;
+    // The menu scrolls horizontally inside the viewport. Its last link must be reachable
+    // without scrolling the document itself.
+    const last = page.getByRole('navigation', { name: 'Main' }).getByRole('link').last();
+    await last.scrollIntoViewIfNeeded();
+    const wide = await last.evaluate((link) => {
+      const bounds = link.getBoundingClientRect();
+      return (
+        document.documentElement.scrollWidth > window.innerWidth ||
+        Math.round(bounds.left) < 0 ||
+        Math.round(bounds.right) > window.innerWidth
+      );
     });
     if (wide) problems.push(`the Meetings screen or the navigation is wider than ${width} px`);
   }
@@ -97,6 +141,7 @@ async function main() {
   const browser = await launch();
   if (!browser) {
     console.log(SKIP_LINE);
+    if (process.env.CARDEA_VERIFY_STEP) process.exitCode = 77;
     return;
   }
 
@@ -111,6 +156,7 @@ async function main() {
 
   const server = await startFakeServer({ dist });
   const problems: string[] = [];
+  const measured: string[] = [];
   try {
     const page = await browser.newPage({ viewport: { width: 400, height: 720 } });
     page.on('console', (message) => {
@@ -133,23 +179,31 @@ async function main() {
     await page.getByRole('heading', { level: 1, name: 'Live' }).waitFor();
     const layout = await page.locator('.shell').getAttribute('data-layout');
     if (layout !== 'one-column') problems.push(`layout at 400 px is ${layout}`);
+    // The bar holds where the daily flows start; More opens the other screens (PANT-2739).
     const links = await page.getByRole('navigation', { name: 'Main' }).getByRole('link').allTextContents();
-    const expected = ['Live', 'Calls', 'Messages', 'Meetings', 'Talk', 'Settings', 'Approvals'];
+    const expected = ['Live', 'Messages', 'Meetings', 'Approvals'];
     if (links.join() !== expected.join()) problems.push(`navigation is ${links.join(', ')}`);
+    await checkThePhoneBar(page, problems, measured);
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Live', exact: true }).click();
+    await page.getByRole('heading', { level: 1, name: 'Live' }).waitFor();
 
     // Signed in, the switcher lists the receptionists with the session's token.
     await page.getByRole('combobox').waitFor();
 
     await steerTheCall(page, server.live, problems);
 
-    await page.getByRole('link', { name: 'Calls' }).click();
+    await page.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('dialog', { name: 'More' }).getByRole('link', { name: 'Calls' }).click();
     await page.getByRole('heading', { level: 1, name: 'Calls' }).waitFor();
 
     await decideAboutAMeeting(page, problems);
 
-    // From 900 px: two panes.
+    // From 900 px: two panes, every screen in the side navigation and no More.
     await page.setViewportSize({ width: 1200, height: 800 });
     await page.locator('.shell[data-layout="two-pane"]').waitFor();
+    const side = page.getByRole('complementary').getByRole('navigation', { name: 'Main' });
+    if ((await side.getByRole('link').count()) !== 14) problems.push('the side navigation does not hold every screen');
+    if (await side.getByRole('button', { name: 'More' }).count()) problems.push('More shows from 900 px');
   } catch (error) {
     problems.push(error instanceof Error ? error.message : String(error));
   } finally {
@@ -157,6 +211,7 @@ async function main() {
     await server.close();
   }
 
+  if (process.env.CARDEA_UI_E2E_MEASURES) for (const line of measured) console.log(line);
   if (problems.length > 0) fail(problems.join('\n'));
   console.log(
     'ui:e2e ok: sign-in, shell, live controls, meetings, navigation and layouts work under the CSP with no off-origin requests',

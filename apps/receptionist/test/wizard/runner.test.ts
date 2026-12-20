@@ -58,6 +58,10 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'screening.greeting': '',
       'forward.number': '',
       'forward.label': 'the owner',
+      // How it sounds (PANT-3007): casual and human, with the offers built from what is on.
+      'persona.sound': 'casual',
+      'persona.offers': '',
+      'context_asks.now': false,
       'reach.browser_voice': false,
       'reach.phone': false,
       'character.mode': 'none',
@@ -216,8 +220,10 @@ describe('R0.16 wizard runner (B6.2)', () => {
     expect(result.ok).toBe(true);
     expect(prompter.asked).toContain('numbers.alpha.ACCOUNT_KEY.later');
     expect(prompter.shown).toContain('To give it later, run at this terminal: cardea settings wizard studio numbers');
-    expect(prompter.shown).toContain('numbers.alpha.ACCOUNT_KEY: given later — cardea settings wizard studio numbers');
-    expect(prompter.shown.join('\n')).toContain('Until they are given, studio answers no phone calls');
+    expect(prompter.shown).toContain(
+      'Account key (Test numbers.alpha): lets Cardea use your phone carrier account for the number. Setup finishes without it; until it is given, studio answers no phone calls. Type it in the terminal: cardea settings wizard studio numbers',
+    );
+    expect(prompter.shown).toContain('Then finish the phone: cardea settings wizard studio phone');
     expect(spy.calls[0]?.answers['numbers.alpha.ACCOUNT_KEY']).toBe('[later]');
     expect(spy.calls[0]?.secrets.size).toBe(0);
   });
@@ -253,6 +259,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'where.place',
       'where.start_at_boot',
       'where.models',
+      'operator_address.provider',
       'adapters.memory',
       'integrations.skip',
       'character.skip',
@@ -262,6 +269,9 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'screening.greeting',
       'forward.number',
       'forward.label',
+      'persona.sound',
+      'persona.offers',
+      'context_asks.now',
       'recording.audio_default',
     ]);
     expect(spy.calls).toHaveLength(1);
@@ -274,8 +284,8 @@ describe('R0.16 wizard runner (B6.2)', () => {
     });
     expect(spy.calls[0]?.secrets.get('numbers.alpha.ACCOUNT_KEY')?.reveal()).toBe(FAKE_VALUE);
     // The review page lists what was answered and says only that the protected value is set.
-    expect(prompter.shown).toContain('brand: Example Studio');
-    expect(prompter.shown).toContain('numbers.alpha.ACCOUNT_KEY: set');
+    expect(prompter.shown).toContain('Name callers hear: Example Studio');
+    expect(prompter.shown).toContain('Account key: set');
     expect(prompter.shown).toContain('llm: not available in this version');
     expect(prompter.shown.join('\n')).not.toContain(FAKE_VALUE);
     expect(prompter.shown.join('\n')).not.toContain('handed-in-beforehand');

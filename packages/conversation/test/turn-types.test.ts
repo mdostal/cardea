@@ -38,7 +38,7 @@ describe('channel and turn types', () => {
     };
     expect(trusted).toBeDefined();
     expectTypeOf<Turn['parts'][number]['origin']>().toEqualTypeOf<'party'>();
-    expectTypeOf<ContentPart['origin']>().toEqualTypeOf<'party' | 'tool' | 'memory' | 'system_notice'>();
+    expectTypeOf<ContentPart['origin']>().toEqualTypeOf<'party' | 'tool' | 'memory' | 'system_notice' | 'brain'>();
 
     const handler: TurnHandler = async function* (turn, signal): AsyncGenerator<ReplyEvent> {
       yield {

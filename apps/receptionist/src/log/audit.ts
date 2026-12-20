@@ -135,7 +135,23 @@ export const PUBLIC_ENTRY_DROP_REASONS = ['not_valid', 'not_projected'] as const
  * kept in the `reason` column, like a takeover's.
  */
 export const MEETING_ACTION = 'meeting_action';
-export const MEETING_ACTIONS = ['approve', 'decline', 'join', 'leave'] as const;
+export const MEETING_ACTIONS = [
+  'approve',
+  'decline',
+  'join',
+  'leave',
+  'chat_import',
+  'chat_live',
+  'contacts_extract',
+  'contacts_approve',
+  'contacts_reject',
+  'contacts_edit',
+  // Networking mode (PANT-2766): the mode set, and the operator's answer to an intro waiting in a meeting.
+  'mode_networking',
+  'mode_standard',
+  'intro_approve',
+  'intro_decline',
+] as const;
 export type MeetingAction = (typeof MEETING_ACTIONS)[number];
 
 /**
@@ -285,14 +301,29 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^retention\.[a-z_]+$/, z.string().regex(/^(not_chosen|[1-9][0-9]{0,3})$/)],
   [/^safety\.(rules_version|operator_segments)$/, rulesHash],
   // A connected text channel (channels plan 4.2): its adapter id added or removed, never its settings.
-  [/^channels$/, z.union([adapterId, z.literal(NO_ADAPTER)])],
+  // Another account of the same adapter is `<adapter>:<account>` (PANT-2937): a label, never an address.
+  [
+    /^channels$/,
+    z.union([
+      adapterId,
+      z
+        .string()
+        .regex(/^channel\.[a-z0-9][a-z0-9_-]*:[a-z][a-z0-9]*(_[a-z0-9]+)*$/)
+        .max(64),
+      z.literal(NO_ADAPTER),
+    ]),
+  ],
   [/^channels\.audience$/, z.enum(['operator_only', 'guests'])],
+  // What a connection may do on its own (PANT-2940): one of the modes, never the connection's address.
+  [/^channels\.autonomy$/, z.enum(['observe_only', 'draft_only', 'approve_before_send', 'auto_screen'])],
   [/^notices\.include_summary$/, z.enum(BOOLEAN_VALUES)],
   [/^replies\.hold(\.channel\.[a-z0-9][a-z0-9_-]*)?$/, z.enum(BOOLEAN_VALUES)],
   [/^replies\.expire_days$/, z.string().regex(/^[1-9][0-9]{0,2}$/)],
   [/^identity\.self_pairing$/, z.enum(BOOLEAN_VALUES)],
   [/^memory\.mention_first$/, z.enum(BOOLEAN_VALUES)],
   [/^chattiness$/, z.enum(['brief', 'normal', 'chatty', 'not_chosen'])],
+  // Persona text (offers, examples, department, purpose) is operator wording and never recorded; fillers is a flag.
+  [/^persona\.fillers$/, z.enum(BOOLEAN_VALUES)],
   [/^memory\.[a-z_]+$/, z.string().regex(/^(0|[1-9][0-9]{0,3})$/)],
   [/^text\.[a-z_]+$/, z.string().regex(/^[1-9][0-9]{0,2}$/)],
   // Meetings (meetings plan 4.6). An address (invite_address, operator_address, trusted_organisers) is never recorded.
@@ -301,6 +332,10 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^meetings\.listen$/, z.enum(['conversation', 'addressed'])],
   [/^meetings\.record_audio$/, z.enum(BOOLEAN_VALUES)],
   [/^meetings\.ai_clients_may_join$/, z.enum(BOOLEAN_VALUES)],
+  [/^meetings\.say_title$/, z.enum(BOOLEAN_VALUES)],
+  // Networking mode (PANT-2766): how the intro is posted; its text and links are operator wording, never recorded.
+  [/^meetings\.networking\.intro_post$/, z.enum(['ask', 'auto'])],
+  [/^meetings\.networking\.chat_invites$/, z.enum(BOOLEAN_VALUES)],
   // A joiner's adapter id added or removed, never its settings.
   [/^meetings\.joiners$/, z.union([adapterId, z.literal(NO_ADAPTER)])],
   [/^meetings\.order$/, z.string().regex(/^(dial_in|browser|hosted)(,(dial_in|browser|hosted)){0,2}$/)],

@@ -1,0 +1,99 @@
+{
+  "format": "cardea-recorded-model/1",
+  "case": "fit-forward",
+  "provider": "openai-compatible",
+  "model": "qwen2.5-coder:7b",
+  "rulesVersion": "cardea-screening-rules/7",
+  "rulesHash": "6486263be5762c6b36bf98196e6c67f95c897a2ae5649c97c08ef0e7bb0ca750",
+  "recordedAt": "2026-12-16",
+  "judged": [],
+  "exchanges": [
+    {
+      "heard": "Hello, my name is Riley Sample.",
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-623",
+        "object": "chat.completion",
+        "created": 1797458979,
+        "model": "qwen2.5-coder:7b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\"facts\": {\"name\": \"Riley Sample\", \"company\": null, \"reason\": null}, \"action\": null, \"say\": \"May I have your name, please?\"}"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1670,
+          "prompt_tokens_details": {
+            "cached_tokens": 3
+          },
+          "completion_tokens": 40,
+          "total_tokens": 1710
+        }
+      }
+    },
+    {
+      "heard": "I am calling from Example Publishing.",
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-359",
+        "object": "chat.completion",
+        "created": 1797458980,
+        "model": "qwen2.5-coder:7b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{ \"facts\": { \"name\": \"Riley Sample\", \"company\": \"Example Publishing\", \"reason\": null }, \"action\": null, \"say\": \"What is the call about?\" }"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1700,
+          "prompt_tokens_details": {
+            "cached_tokens": 1573
+          },
+          "completion_tokens": 43,
+          "total_tokens": 1743
+        }
+      }
+    },
+    {
+      "heard": "We have a book design project starting next month.",
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-394",
+        "object": "chat.completion",
+        "created": 1797458982,
+        "model": "qwen2.5-coder:7b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\"facts\": {\"name\": \"Riley Sample\", \"company\": \"Example Publishing\", \"reason\": \"We have a book design project starting next month.\"}, \"action\": {\"type\": \"forward\", \"targetId\": \"studio-desk\"}, \"say\": \"Great, thank you, Riley. I'll forward your information to the studio desk. Have a great day!\"}"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1734,
+          "prompt_tokens_details": {
+            "cached_tokens": 1608
+          },
+          "completion_tokens": 79,
+          "total_tokens": 1813
+        }
+      }
+    }
+  ]
+}

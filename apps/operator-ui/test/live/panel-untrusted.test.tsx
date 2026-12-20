@@ -17,6 +17,28 @@ function hostileCall(): StreamEvent[] {
 }
 
 describe('UI.36 untrusted text', () => {
+  it('keeps open questions in ask order and shows inert answers in the transcript', () => {
+    const { services, container } = renderPanel();
+    const [started] = hostileCall();
+    if (!started) throw new Error('fixture changed');
+    const thought = (seq: number, thoughtId: string, change: string): StreamEvent => ({
+      ...started,
+      seq,
+      type: 'thought.changed',
+      data: { thoughtId, change, found: true },
+      untrusted: {
+        question: { text: `Question ${thoughtId}`, source: 'assistant', truncated: false },
+        answer: { text: HOSTILE, source: 'brain', truncated: false },
+      },
+    });
+    push(services, [started, thought(2, 't1', 'asked'), thought(3, 't2', 'asked'), thought(4, 't2', 'answered')]);
+    const pending = within(container).getByRole('list', { name: 'Pending questions' });
+    expect(pending.textContent).toMatch(/Question t1.*t2 is ready.*Question t2/);
+    expect(transcript().querySelector('[data-source="brain"]')?.textContent).toContain(HOSTILE);
+    expect(container.querySelector('img, script')).toBeNull();
+    push(services, [thought(5, 't1', 'dropped'), thought(6, 't2', 'told')]);
+    expect(within(container).queryByRole('list', { name: 'Pending questions' })).toBeNull();
+  });
   it('caller text is marked and inert', () => {
     const { services, container } = renderPanel();
     push(services, hostileCall());

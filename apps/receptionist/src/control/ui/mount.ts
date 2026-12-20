@@ -1,7 +1,7 @@
 // What the operator listener adds for the operator UI (ui-auth-session): the shell, the pairing
 // exchange, and the `ui` token resolver. Built by the composition root
 // (core/main.ts) and handed to createOperatorServer, so `http/` imports nothing from here.
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { HomePath } from '../../home/resolve.js';
 import { createUiSessionReader } from '../../home/token.js';
 import type { OpenRoute, OperatorUiMount } from '../../http/operator.js';
@@ -28,6 +28,8 @@ export interface OperatorUiOptions {
   env: Record<string, string | undefined>;
   /** The address the operator listener binds. */
   bindHost: string;
+  /** Host names allowed beyond `CARDEA_UI_HOSTS`: the stored operator address (D92). */
+  extraHosts?: (request: FastifyRequest) => readonly string[];
   audit(kind: UiAuditKind): Promise<void>;
   /** Test seams. */
   dist?: string;
@@ -51,7 +53,11 @@ export function createOperatorUi(opts: OperatorUiOptions): OperatorUiMount {
       registerUiShell(app, opts.dist === undefined ? {} : { dist: opts.dist });
       registerSessionRoute(app, {
         home: opts.home,
-        policy: { bindHost: opts.bindHost, allowedHosts: allowedHostsFrom(opts.env) },
+        policy: {
+          bindHost: opts.bindHost,
+          allowedHosts: allowedHostsFrom(opts.env),
+          ...(opts.extraHosts === undefined ? {} : { extraHosts: opts.extraHosts }),
+        },
         audit: opts.audit,
         ...(opts.clock === undefined ? {} : { clock: opts.clock }),
       });

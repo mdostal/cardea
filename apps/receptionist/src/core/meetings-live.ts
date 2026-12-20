@@ -7,20 +7,26 @@
 //
 // One receptionist's meetings only (D10): a meeting is left by the slug it was joined under.
 import { type ConversationLimits, firstNumberLimits, type Registry } from '@cardea/conversation';
+import { meetingSpeakingName } from '../character/meeting-name.js';
+import { readInstalledCharacter } from '../character/store.js';
 import type { ConversationHost } from '../contracts/channel.js';
 import type { LeaveReason } from '../contracts/meeting.js';
 import { forwardReports, runtimeEventSink } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
 import { newOpaqueId } from '../log/audit.js';
+import { companyFromAddress, type MeetingAbout, speakableTitle } from '../meetings/behaviour/about.js';
 import { createMeetingBehaviour } from '../meetings/behaviour/behaviour.js';
 import { SILENT_MS } from '../meetings/behaviour/leave-rules.js';
 import { meetingLeavingLine, meetingTakeoverLines } from '../meetings/behaviour/lines.js';
 import type { MeetingSource } from '../meetings/contact.js';
 import { dialInCountries, type JoinerKinds, joinerChoices, openJoiners } from '../meetings/joiners.js';
+import { type AttachedIntro, attachIntroDrop } from '../meetings/networking/live.js';
+import { createMeetingNetworkingStore } from '../meetings/networking/store.js';
 import {
   createMeetingRunner,
   type MeetingRun,
   type MeetingRunnerClock,
+  meetingDisplayName,
   type OrderedJoiner,
 } from '../meetings/runner.js';
 import { meetingPublisher } from '../meetings/state-events.js';
@@ -28,13 +34,14 @@ import { createMeetingStore, type MeetingStore, type MeetingTarget, type StoredM
 import type { MeetingStorePort, StoredMeetingRunState } from '../meetings/store-port.js';
 import type { SyncOutcome } from '../meetings/sync.js';
 import { type HandWay, withinPolicy } from '../meetings/ways.js';
-import type { ChangeBy, HandJoin, MeetingActionResult } from '../operations/types.js';
+import type { ChangeBy, HandJoin, IntroAnswer, MeetingActionResult, MeetingIntroResult } from '../operations/types.js';
 import { RecordingNotChosenError, recordingPolicyOf } from '../recording/index.js';
 import {
   INSTALL_MAX_CONCURRENT_MEETINGS,
   installMaxConcurrentMeetings,
   openInstalledRegistry,
 } from '../settings/install.js';
+import { personaOf } from '../settings/persona.js';
 import { type MeetingSettings, meetingsOf, type SettingsDocument } from '../settings/schema.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import { readSettings } from '../settings/service.js';
@@ -59,6 +66,10 @@ export interface LiveMeetingsDeps {
   clock?: MeetingRunnerClock;
   /** Override for install-wide concurrent meeting cap; defaults to reading install settings. */
   installMaxConcurrent?: () => Promise<number>;
+  /** Tells the operator on their own channels (networking mode's intro ask, PANT-2766); one fixed line. */
+  notify?(slug: Slug, text: string): Promise<void>;
+  /** After a networking meeting: extracts held contact drafts from its chat and transcript (PANT-2759). */
+  harvest?(slug: Slug, meetingId: string): Promise<void>;
 }
 
 export interface LiveMeetings {
@@ -75,6 +86,8 @@ export interface LiveMeetings {
   sync(slug: Slug): Promise<SyncOutcome>;
   join(slug: Slug, wanted: HandJoin, by: ChangeBy): Promise<MeetingActionResult>;
   leave(slug: Slug, meeting: { id: string; handedOver: boolean }, by: ChangeBy): Promise<MeetingActionResult>;
+  /** Answers the intro waiting in a meeting `slug` is in now (PANT-2766). */
+  intro(slug: Slug, meeting: { id: string; answer: IntroAnswer }, by: ChangeBy): Promise<MeetingIntroResult>;
   /** The joiner of this id in a meeting of `slug`, for the public route it declares; undefined in no meeting. */
   joiner(slug: string, adapterId: string): unknown;
   /** Leaves every meeting and resolves when each is recorded; no join starts after it was called. */
@@ -118,6 +131,8 @@ interface Live {
   leaving: boolean;
   /** The run is over, its record is written and everything opened for it is closed. */
   finished: Promise<void>;
+  /** Networking mode's intro drop, once a text way in is in the meeting. */
+  intro?: AttachedIntro;
 }
 
 /** What one meeting needs to be joined, opened from the receptionist's own file and settings. */
@@ -140,6 +155,35 @@ interface Entering {
   source: MeetingSource;
   target: HandWay;
   expected?: { scheduledEnd: number; otherAttendees?: number; operatorAttends: boolean };
+  /** This meeting's own invitation, for what the opening may say about it (PANT-3003); never another one's. */
+  invitation?: { title?: string; organiser?: string };
+}
+
+/**
+ * What the opening may say about this meeting (PANT-3003, D38): its own invitation's title when it reads as a plain
+ * title, the guest's company from the organiser's own domain when the organiser is not the operator's side, and the
+ * operator's department and purpose. Undefined when there is none of these: the default purpose line is said.
+ */
+function meetingAbout(
+  document: SettingsDocument,
+  settings: MeetingSettings,
+  invitation: Entering['invitation'],
+): MeetingAbout | undefined {
+  const { department, purpose } = personaOf(document);
+  // The operator's side: the receptionist's invite address and the operator's own. A trusted organiser may be a
+  // client, so their domain still names their company.
+  const own = [settings.invite_address, settings.operator_address].filter(
+    (address): address is string => address !== undefined,
+  );
+  const title = settings.say_title ? speakableTitle(invitation?.title) : undefined;
+  const company = companyFromAddress(invitation?.organiser, own);
+  const about: MeetingAbout = {
+    ...(title === undefined ? {} : { title }),
+    ...(company === undefined ? {} : { company }),
+    ...(department === undefined ? {} : { department }),
+    ...(purpose === undefined ? {} : { purpose }),
+  };
+  return Object.keys(about).length === 0 ? undefined : about;
 }
 
 const sourceOf = ({ link, dialIn }: HandWay): MeetingSource => {
@@ -228,13 +272,15 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       if ((await runtime.choose(slug, 'llm')) === null) {
         throw new MeetingRefusal(`${slug} has no model yet; run the setup wizard for it, or cardea doctor.`);
       }
-      const { receptionistName } = await settingsConfigSource({
+      const { receptionistName: ownName } = await settingsConfigSource({
         readSettings: async () => document as unknown as ScreeningSettingsDocument,
       })
         .load()
         .catch(() => {
           throw new MeetingRefusal(`${slug} has no usable screening rules; run the setup wizard for it.`);
         });
+      // In a meeting the receptionist goes by its character's name when it has one (PANT-2801).
+      const receptionistName = meetingSpeakingName(ownName, readInstalledCharacter(home, slug));
       const salt = await ensureContactSalt(store);
       const joiners = await openedJoiners(slug, runtime, document, warn);
       opened.push(joiners.close);
@@ -305,8 +351,8 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
   /** Walks into a stored meeting; resolves with its first state, and the run goes on. */
   const enter = async (
     slug: Slug,
-    { store, meetings, settings, receptionistName, answersFor, salt, joiners, opened }: Opened,
-    { id, source, target, expected }: Entering,
+    { store, meetings, document, settings, receptionistName, answersFor, salt, joiners, opened }: Opened,
+    { id, source, target, expected, invitation }: Entering,
   ): Promise<StoredMeetingRunState> => {
     const runtime = deps.runtime();
     const warn = (error: unknown, message: string) => deps.warn(slug, error, message);
@@ -334,10 +380,12 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
     };
     let conversation: Promise<ReceptionistRuntime> | undefined;
     let held: ReceptionistRuntime | undefined;
+    const about = meetingAbout(document, settings, invitation);
     const names = {
       receptionistName,
       answersFor,
       ...(settings.opening_line === undefined ? {} : { openingLine: settings.opening_line }),
+      ...(about === undefined ? {} : { about }),
     };
     const behaviour = createMeetingBehaviour({
       names,
@@ -413,6 +461,34 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       onLeaving: (_id, reason) => {
         leaveReason = reason;
       },
+      onText: (_id, media) => {
+        const held = runs.get(id);
+        if (held === undefined || held.intro !== undefined) return;
+        const networking = createMeetingNetworkingStore(store, clock.now);
+        const names = [meetingDisplayName(receptionistName, settings.display_name), receptionistName];
+        held.intro = attachIntroDrop({
+          meetingId: id,
+          slug,
+          media,
+          bus: live.bus,
+          networking: async () => (await networking.mode(id)) === 'networking',
+          config: async () => {
+            const { networking: intro } = meetingsOf((await readSettings(store)).document);
+            return {
+              text: intro.intro_text ?? '',
+              links: intro.intro_links,
+              post: intro.intro_post,
+              names,
+              chatInvites: intro.chat_invites,
+            };
+          },
+          claim: (room) => networking.claim(id, room),
+          record: (room, outcome) => networking.record(id, room, outcome),
+          notify: async (to, text) => deps.notify?.(to as Slug, text),
+          warn,
+          now: clock.now,
+        });
+      },
     }).start({
       meetingId: id,
       source,
@@ -437,6 +513,17 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
     const finished = run.done
       .catch((error: unknown) => warn(error, 'a meeting ended with a failure'))
       .then(async () => {
+        const intro = runs.get(id)?.intro;
+        intro?.close();
+        await intro?.drop.settled();
+        // A networking meeting's contacts are harvested as held drafts for the operator (PANT-2759).
+        if (deps.harvest !== undefined && inside) {
+          const mode = await createMeetingNetworkingStore(store)
+            .mode(id)
+            .catch(() => 'standard' as const);
+          if (mode === 'networking')
+            await deps.harvest(slug, id).catch((error: unknown) => warn(error, 'contacts could not be harvested'));
+        }
         await closeAll(slug, opened);
         runs.delete(id);
         release();
@@ -461,6 +548,10 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
           scheduledEnd: Date.parse(meeting.endsAt),
           ...(meeting.otherAttendees === undefined ? {} : { otherAttendees: meeting.otherAttendees }),
           operatorAttends: meeting.operatorAttends === true,
+        },
+        invitation: {
+          ...(meeting.title === undefined ? {} : { title: meeting.title }),
+          ...(meeting.organiser === undefined ? {} : { organiser: meeting.organiser }),
         },
       });
     } catch (error) {
@@ -576,6 +667,28 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       const { state } = await held.run.leave(handedOver ? 'handed_over' : 'operator');
       await held.finished;
       return { ok: true, id, state, changed };
+    },
+
+    async intro(slug, { id, answer }, by) {
+      const held = runs.get(id);
+      const drop = held?.slug === slug ? held.intro?.drop : undefined;
+      if (held === undefined || drop === undefined || drop.waiting() === undefined)
+        return {
+          ok: false,
+          reason: 'No intro is waiting in that meeting. An ask lapses after 10 minutes or a room change.',
+        };
+      await auditMeeting(
+        held.store,
+        held.store.receptionistId,
+        answer === 'approve' ? 'intro_approve' : 'intro_decline',
+        id,
+        by,
+      );
+      if (answer === 'decline') {
+        drop.decline();
+        return { ok: true, id, posted: false };
+      }
+      return { ok: true, id, posted: await drop.approve() };
     },
 
     joiner(slug, adapterId) {

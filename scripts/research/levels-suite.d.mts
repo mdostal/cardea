@@ -56,3 +56,6 @@ export declare function runSuite(options: {
   log?: (line: string) => void;
 }): Promise<SuiteResult>;
 export declare function table(result: SuiteResult): string;
+export declare function probeInstall(
+  options: Omit<Parameters<typeof runSuite>[0], 'scratch' | 'answers' | 'YAML'> & { home: string },
+): Promise<SuiteResult>;
