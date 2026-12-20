@@ -12,6 +12,12 @@ export interface ApprovalRequest {
   input: unknown;
   summary: string;
   surface: OperationVia;
+  /**
+   * Protected values that wait with the request (a calendar link typed in the browser, D41), by the
+   * answers key they were asked under. Kept apart from the input, never shown, and deleted when the
+   * approval is decided or expires. Handed to the operation only when a person approves it.
+   */
+  held?: ReadonlyMap<string, Secret>;
 }
 
 export interface PendingApproval {
@@ -36,7 +42,10 @@ export interface ApprovalsPort {
   list(): Promise<PendingApproval[]>;
   /**
    * Applies a pending approval. `secrets` are the protected values the approving person typed at
-   * the terminal for an operation that needs them (`channels.connect`); they are never stored.
+   * the terminal for an operation that needs them (`channels.connect`); they are never stored. The
+   * values held with the request are handed over too; what the person typed wins.
    */
   approve(id: string, approver: string, opts?: { secrets?: ReadonlyMap<string, Secret> }): Promise<ApprovalResult>;
+  /** Refuses a pending approval: nothing it asked for happens, and the values held with it are deleted. */
+  refuse(id: string, approver: string): Promise<ApprovalResult>;
 }

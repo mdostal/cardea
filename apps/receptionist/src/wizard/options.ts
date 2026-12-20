@@ -11,6 +11,14 @@ import {
   OTHER_MODEL_WORDS,
   PROVIDER_NAMED_FIELD,
 } from '../adapters/labels.js';
+import {
+  DEFAULT_PROFILE,
+  describeModel,
+  modelsOf,
+  rankModels,
+  STUDY_SNAPSHOT,
+  type StudyProvider,
+} from '../adapters/llm/model-study/index.js';
 import { ADAPTER_NOTES } from '../adapters/stack.js';
 
 /** One option of a `choice` field: the value answered, and how it is shown. */
@@ -34,13 +42,36 @@ export function optionWords(fieldName: string, value: string): OptionWords | und
   return ADAPTER_LABELS[value];
 }
 
-/** One option of `fieldName`; `recommended` marks the one Cardea recommends. */
+/** `llm.google.model`: the choice of a model the model study has ranked (PANT-2911). */
+const STUDIED_MODEL_FIELD = /^llm\.(openai|anthropic|google)\.model$/;
+
+/** What the model study says of one model of a provider's model step, for the profile the wizard asks for. */
+function studied(fieldName: string, value: string): { note?: string; pick: boolean; pickId?: string } {
+  const provider = STUDIED_MODEL_FIELD.exec(fieldName)?.[1] as StudyProvider | undefined;
+  if (provider === undefined) return { pick: false };
+  const ranked = rankModels(modelsOf(STUDY_SNAPSHOT, provider), DEFAULT_PROFILE);
+  const model = ranked.find((m) => m.id === value);
+  const pickId = ranked.find((m) => m.pick)?.id;
+  return {
+    ...(model === undefined ? {} : { note: describeModel(model, DEFAULT_PROFILE) }),
+    pick: pickId !== undefined && pickId === value,
+    ...(pickId === undefined ? {} : { pickId }),
+  };
+}
+
+/**
+ * One option of `fieldName`; `recommended` marks the one Cardea recommends. A model the study has ranked carries its
+ * score, the cost of a call and the wait as its note, and the study's pick is marked unless a caller says otherwise.
+ */
 export function choiceOption(fieldName: string, value: string, recommended?: string | null): ChoiceOption {
   const words = optionWords(fieldName, value);
-  const marked = value === recommended && !(words?.label ?? '').includes('recommended');
+  const study = studied(fieldName, value);
+  const marked =
+    (value === recommended || (recommended === undefined && study.pick)) &&
+    !(words?.label ?? '').includes('recommended');
   const option: ChoiceOption = { value, label: `${words?.label ?? value}${marked ? ' (recommended)' : ''}` };
   if (words?.about !== undefined) option.about = words.about;
-  const note = ADAPTER_NOTES[value];
+  const note = ADAPTER_NOTES[value] ?? study.note;
   if (note !== undefined) option.note = note;
   return option;
 }

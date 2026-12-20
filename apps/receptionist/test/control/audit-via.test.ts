@@ -305,6 +305,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       counts: { calls: 0, messages: 0, turns: 0, events: 0 },
       providerRecordings: 0,
       routeBindingsRemoved: 0,
+      contactProposalsRemoved: 0,
       secretsPurged: [],
       secretsKept: [],
       callsNotKept: [],
@@ -313,6 +314,44 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   },
   'outreach.mark': { input: { slug: 'studio', person: 'guest@example.com' }, output: { marked: true } },
   'outreach.unmark': { input: { slug: 'studio', person: 'guest@example.com' }, output: { marked: false } },
+  'dispatch.submit': {
+    input: {
+      slug: 'studio',
+      list: {
+        source: 'pipeline-one',
+        channel: 'email',
+        reason: 'A follow-up on the proposal we sent',
+        subject: 'The proposal',
+        wording: 'Hello {name}, a follow-up on the proposal.',
+        people: [{ ref: 'p1', name: 'Quinn Harper', address: 'quinn@northbridge-partners.example' }],
+      },
+    },
+    output: {
+      receptionist: 'studio',
+      dispatch: 'dsp_0123456789abcdef',
+      created: true,
+      people: 1,
+      work: { drafted: 0, follow_ups: 0, skipped: 0, waiting: 1, sent: 0, webhook_delivered: 0, webhook_failed: 0 },
+      next: 'cardea dispatch show studio dsp_0123456789abcdef',
+    },
+  },
+  'dispatch.cancel': {
+    input: { slug: 'studio', id: 'dsp_0123456789abcdef' },
+    output: { id: 'dsp_0123456789abcdef', cancelled: 1, dropped_drafts: 0 },
+  },
+  'dispatch.work': {
+    input: { slug: 'studio' },
+    output: { drafted: 0, follow_ups: 0, skipped: 0, waiting: 0, sent: 0, webhook_delivered: 0, webhook_failed: 0 },
+  },
+  'outcomes.add': {
+    input: { slug: 'studio', person: 'dit_0123456789abcdef', kind: 'booked' },
+    output: { person: 'dit_0123456789abcdef', kind: 'booked', recorded: true, state: 'closed' },
+  },
+  'dispatch.webhook.set': {
+    input: { slug: 'studio', url: 'https://hooks.example.com/cardea' },
+    output: { url: 'https://hooks.example.com/cardea', next: 'cardea dispatch webhook secret studio' },
+  },
+  'dispatch.webhook.clear': { input: { slug: 'studio' }, output: { cleared: true } },
   'threads.owner.set': {
     input: { slug: 'studio', thread: 'thread1', owner: 'operator' },
     output: { receptionist: 'studio', connection: 'channel.gmail', owner: 'operator', from: 'none', changed: true },
@@ -652,6 +691,18 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   'meetings.leave': {
     input: { slug: 'studio', id: 'meeting-1' },
     output: { id: 'meeting-1', state: 'ended', changed: true },
+  },
+  'meetings.mode': {
+    input: { slug: 'studio', id: 'meeting-1', mode: 'networking' },
+    output: { id: 'meeting-1', mode: 'networking', changed: true },
+  },
+  'meetings.intro.approve': {
+    input: { slug: 'studio', id: 'meeting-1' },
+    output: { id: 'meeting-1', posted: true },
+  },
+  'meetings.intro.decline': {
+    input: { slug: 'studio', id: 'meeting-1' },
+    output: { id: 'meeting-1', posted: false },
   },
   'meetings.chat.live': {
     input: {
@@ -1085,6 +1136,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio' },
     output: { receptionist: 'studio', removed: true, next: 'cardea settings show studio' },
   },
+  'operator_address.set': { input: { provider: 'none' }, output: { provider: 'none', url: null, lines: [] } },
   'where.service.install': {
     input: { kind: 'systemd' },
     output: {

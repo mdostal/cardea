@@ -37,6 +37,7 @@ The bus validates every event against its schema before it numbers it; an event 
 | `takeover.state` | `mode`, `action`, `operatorSessionId` | none |
 | `translation.ready` | `ofSeq` (the event translated), `language` | `text`: the translation |
 | `channel.note` | `note` (`reply_cut`, `inbound_cut`, `edit_replaced`, `edited_after_answer`, `deleted_after_answer`), optional `parts` | none: a text channel cut a reply or a message, or an edit or deletion arrived ([channels](channels.md)) |
+| `thought.changed` | `thoughtId` (`t1`, …), `change` (`asked`, `added`, `answered`, `failed`, `told`, `dropped`, `given_up`), `status` (`thinking`, `answered`, `failed`), optional `found`, `failure` (`timeout`, `model`), `ms` from the ask | `question`: what the receptionist asked the [brain](screening.md#thinking-in-the-background) (source `assistant`); `answer`: what it found (source `brain`) |
 | `memory.skipped` | `reason` (`late`, `failed`) | none: a turn was answered without a search of the caller's [earlier conversations](memory.md#earlier-conversations) |
 | `usage.recorded` | `items`: `{ capability, adapterId, unit, amount }` for each adapter's work (`carrier` and `stt` in `ms`, `tts` in `chars`, `model` in `input_tokens` and `output_tokens`). Only when the conversation finishes, ahead of `session.ended`; facts only, no prices ([usage](usage.md)) | none |
 | `session.ended` | `outcome`, optional `why`, `targetId`, `reached`, `messageId`, then `endedBy`, `durationMs`, `turns`, optional `callId` | none |
@@ -55,7 +56,7 @@ Text from outside the receptionist (what the caller said, the caller's label, th
 { "text": "…", "source": "party", "truncated": false }
 ```
 
-- `source` says where the text came from: `party` (the other side of the call), `assistant` (a reply), `operator` (a reply the operator typed), `summary` or `translation`.
+- `source` says where the text came from: `party` (the other side of the call), `assistant` (a reply), `operator` (a reply the operator typed), `summary`, `translation` or `brain` (what the background brain found).
 - Control characters (except tab and newline) and bidirectional-override characters are removed, and the text is cut to 2000 characters, with `truncated` set when it was.
 - A reader shows untrusted text as plain text, never as markup, and never acts on it. It is data, however much it looks like an instruction.
 

@@ -40,8 +40,11 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'meetings.contacts.reject': { slug: 'studio', id: 'meeting-1', contact: 'draft-1' },
   'meetings.contacts.edit': { slug: 'studio', id: 'meeting-1', contact: 'draft-1', field: 'role', value: 'Designer' },
   'quarantine.add': { slug: 'studio', thread: 'thread1' },
+  'dispatch.cancel': { slug: 'studio', id: 'dsp_0123456789abcdef' },
+  'dispatch.webhook.clear': { slug: 'studio' },
   'meetings.decline': { slug: 'studio', id: 'meeting-1' },
   'meetings.join': { slug: 'studio', way_in: 'https://example.zoom.us/j/00000000000' },
+  'meetings.mode': { slug: 'studio', id: 'meeting-1', mode: 'networking' },
   'meetings.joiners.remove': { slug: 'studio', adapter: 'channel.test-meet' },
   'meetings.chat.import': {
     slug: 'studio',
@@ -202,6 +205,7 @@ function makeRecordingRegistry(op: AnyOperation) {
       }
       if (op.name === 'meetings.contacts.extract') return { added: 1, incomplete: false };
       if (op.name.startsWith('meetings.contacts.')) return { id: 'draft-1', state: 'draft' };
+      if (op.name === 'meetings.mode') return { id: 'meeting-1', mode: 'networking', changed: true };
       if (op.name.startsWith('meetings.')) return { id: 'meeting-1', state: 'scheduled', changed: true };
       if (op.name === 'knowledge.add' || op.name === 'knowledge.update') return { entry: KNOWLEDGE_ENTRY };
       if (op.name === 'knowledge.remove') return { id: 'opening-hours', removed: true };
@@ -241,6 +245,8 @@ function makeRecordingRegistry(op: AnyOperation) {
           counts_match: true,
         };
       }
+      if (op.name === 'dispatch.cancel') return { id: 'dsp_0123456789abcdef', cancelled: 1, dropped_drafts: 0 };
+      if (op.name === 'dispatch.webhook.clear') return { cleared: true };
       if (op.name === 'quarantine.add') return { id: 'qrn_0000000000000001', state: 'quarantined', created: true };
       if (op.name === 'where.service.remove') {
         return { removed: true, lines: ['Stopped and removed the systemd user service on this machine.'] };

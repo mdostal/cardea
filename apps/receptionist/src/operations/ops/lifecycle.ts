@@ -120,6 +120,8 @@ const removeOutput = z.strictObject({
   }),
   providerRecordings: z.number().int().nonnegative(),
   routeBindingsRemoved: z.number().int().nonnegative(),
+  /** Rows of this receptionist erased from the install contacts outbox. */
+  contactProposalsRemoved: z.number().int().nonnegative(),
   secretsPurged: z.array(z.string()),
   secretsKept: z.array(z.string()),
   /** Calls that were in progress when the removal began and whose record was not in the file when it was deleted. */
@@ -182,6 +184,7 @@ export const receptionistRemoveOperation: Operation<typeof removeInput, typeof r
       counts: result.counts,
       providerRecordings: result.providerRecordings,
       routeBindingsRemoved: result.routeBindingsRemoved,
+      contactProposalsRemoved: result.contactProposalsRemoved,
       secretsPurged: result.secretsPurged,
       secretsKept: result.secretsKept,
       callsNotKept: result.callsNotKept,

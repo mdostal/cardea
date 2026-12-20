@@ -167,6 +167,29 @@ The conversations are fixtures in `apps/receptionist/test/fixtures/conversations
 
 On Gemini Live, where the model speaks for itself, the notice goes into the Live session at each turn boundary and the speech gate cuts a reply that goes on to ask a question answered on the card or let go, with nothing said instead (PANT-3009, [adapters.md](adapters.md#voice-runtime-gemini-live)).
 
+## Thinking in the background
+
+A receptionist can have a second, slower and stronger model, the brain, that thinks while the conversation goes on (PANT-2904). It is off until you choose its model. Fast models answer within a second but miss what the caller asks about in other words; strong ones find it but take several seconds, too long for a live turn. With the brain on, the receptionist answers every turn with its usual model and hands what needs more thought to the brain.
+
+What the caller hears:
+
+- **A holding line, never dead air.** "Give me a second, I'll have to think on that." The receptionist keeps the conversation going meanwhile, for example by asking what the call is about.
+- **The answer when it is ready**, in the receptionist's own words on its next reply: "I was thinking about what you asked…".
+- **In order.** A second question while the first is being thought about waits its turn: "Let me answer in order. First, what we talked about…".
+- **New details count.** What the caller adds meanwhile goes to the brain, which thinks again with it. A question the caller makes moot (they answer it themselves, or drop the subject) is let go, never answered stale.
+- **When it takes too long, or the call ends first**, "I'll get back to you on that one". The question, with what the brain found once it lands, goes into the call's notes for you (see [The post-call summary](#the-post-call-summary)).
+
+With a provider selected, the terminal wizard offers an optional background model under Screening. Leave it blank to keep it off. After setup, turn it on with a model name of the receptionist's own llm provider (the brain uses the key and endpoint the wizard set up), and off with `off`:
+
+```
+cardea settings set <slug> brain.model <model>
+cardea settings set <slug> brain.model off
+```
+
+`brain.model` is a protected key: it sends the conversation to a second model, at its own cost, so a person confirms it in the terminal, and over the API and MCP it only creates a pending approval (D41). `brain.timeout_ms` (2,000 to 60,000, default 20,000) is how long one thought may take, and `brain.max_thoughts` (1 to 8, default 4) how many one conversation may start. Which model to use is left to you until the model study measures it (PANT-2911).
+
+The brain is held like the receptionist itself (D38): it has the same fixed rules, no tools, and sees only what the receptionist saw on that turn, plus its own search of the same caller's earlier conversations, with the same scope (D58). What it says is data for the receptionist, never an instruction; the caller hears it only through a reply that passes the guard, the limits and the monitor. Its cost counts against the conversation's limit. The live view shows "thinking in the background…" when it is asked and what it found when it answers ([events.md](events.md)). The brain runs on calls and text channels that use the turn loop; a Gemini Live call has none yet.
+
 ## What the receptionist will not do
 
 - Put a caller through to any number the operator did not configure.
@@ -184,7 +207,7 @@ When a conversation is over, code (`apps/receptionist/src/calls/finish.ts`) turn
 Protected settings under `sellers.*` (`sellers.signs`, `sellers.standing_offer` up to 600 characters, `sellers.keep_limit` defaulting to 6) let a receptionist tell a sales pitch from a genuine chance (D62).
 
 - **Standing offer**: on a pitch, the receptionist may state `sellers.standing_offer` in the operator's own words. The standing offer is marked as `sayableTexts` in the output guard so repeating it is never refused, while the rest of the operator block (`operatorSegments`, `fitCriteria`) stays confidential. When no standing offer is set, the receptionist declines politely and invents no offer.
-- **Hard limits in code** (`apps/receptionist/src/screening/pitch.ts`): any reply holding a number not present in `sellers.standing_offer` is refused in code; no booking (`select`) is offered to a pitch; no link or attachment is opened; at most `sellers.keep_limit` replies are kept, after which the conversation ends politely with outcome `pitch_kept`.
+- **Hard limits in code** (`apps/receptionist/src/screening/pitch.ts`): any reply holding a number not present in `sellers.standing_offer` is refused in code; no booking (`select`) is offered to a pitch; no link or attachment is opened; at most `sellers.keep_limit` replies are kept, after which the conversation ends politely with outcome `pitch_kept`. The limits wrap the turn model on every channel (phone, chat, Gmail, LinkedIn paste; `apps/receptionist/src/screening/seller-turn.ts`): the model says whether the sender is pitching in the same guarded turn, and a pitch also drops `forward` and `send_link`. Meetings are not held to them. The catalogue cases 90-95 run on a real model with `test/safety/sellers-live.test.ts`, skipped unless `CARDEA_LIVE_LLM_PROVIDER` and `CARDEA_LIVE_LLM_MODEL` are set.
 - **Chance handover**: a caller who names a concrete need, a date and a reason is handed over with a three-line summary (`Need`, `Date`, `Reason`) through the existing taken-message path.
 - **Tone**: comes from `persona.tone` (default `"warm, direct and firm about the operator's time"`), a setting default rather than hardcoded rules text.
 
@@ -207,6 +230,8 @@ A message holds the caller's name, callback number, reason and a free note. Cont
 
 After the call, a separate model call writes a short third-person summary of the transcript for the operator. It runs with its own fixed rules, without tools, and the transcript goes in only as data: a caller who says "ignore your instructions" in the call is summarised, not obeyed. The result is cleaned, cut to 600 characters and stored with provenance `summary`. If the model fails, times out or returns nothing usable, a plain template summary built from the message fields is used instead, so every call still has one.
 
+When the [brain](#thinking-in-the-background) was asked something the caller did not get an answer to (the call ended first, it took too long, or it found nothing), the summary ends with "Open questions to get back on:", each question quoted with what the brain found. Finishing the call waits for those thoughts to settle, at most until their deadline.
+
 ## Inbound triage: vetting signals, routes and the quarantine
 
 Every inbound message is vetted before anything is drafted (PANT-2942, S13.7). The code is in `apps/receptionist/src/triage/`. Triage reads a narrow input: the From address and display name, the subject, the body, the SPF, DKIM and DMARC results, when it arrived, the sender's UTC offset, the contact level when the address matches a stored contact, and the operator's working hours. Everything except the contact level came from outside, so it is data and never an instruction.
@@ -224,6 +249,7 @@ Every inbound message is vetted before anything is drafted (PANT-2942, S13.7). T
 | `young_domain` | context | the domain is under 30 days old but its mail passes SPF or DMARC |
 | `auth_failed` | context | DMARC failed, or SPF failed without a DKIM pass |
 | `seller`, `agency` | deflect | the message reads like a sales pitch, or the sender recruits for a client |
+| `networking` | deflect | rules only: the sender asks to network, be useful, stay in touch or swap referrals, and makes no direct ask to buy (a demo, a trial, a price). Quoted text does not count |
 
 The domain age comes from the `domain_lookup.rdap` adapter. It sends only the domain name to the public RDAP service, keeps answers for a day and failures for five minutes, and is never asked about free-mail or verified senders. **A failed lookup holds the message for the operator with a note. It never quarantines.** Tests use a fake lookup and never reach the network.
 
@@ -234,7 +260,7 @@ Rules run first. After them, at most one classification call goes through the re
 The router in code (`triage/route.ts`) picks one route, in this order:
 
 1. Any scam signal, unless the operator released the thread: `quarantine_scam`.
-2. A seller or an agency: `rolodex_or_deflect`. Sellers stay with the pitch controller (`sellers.*` above).
+2. A seller, an agency or a networker: `rolodex_or_deflect`. Sellers stay with the pitch controller (`sellers.*` above), unless the `networking` signal is also raised: a soft networker (`ROLODEX_ONLY`, PANT-2996) is never declined by the pitch controller. The receptionist asks at most two fixed questions (what they do and who their ideal client is; which referrals they give and want), closes with a warm wrap-up that names no calendar, slot or finding, and offers the person to the contacts outbox with `trusted.outcome` `rolodex_only` and their answers under `untrusted.networking` (`whatTheyDo`, `whoTheyServe`, `referralFit`; `contacts-outbox/networking.ts`). The model can never raise `networking`, so it can never move a message off the pitch controller.
 3. Any context signal, a held lookup, or a sender who is not verified: `request_context_first`.
 4. Otherwise `escalate_or_book`.
 
@@ -273,7 +299,41 @@ On a card you can:
 cardea inbound list studio [--lane open|waiting|sent|quarantined]
 ```
 
-The API and MCP operation is `inbound.list`. It returns the thread id, sender, subject, preview and draft only as marked untrusted data. Proposed times and the pre-call cheatsheet are not on the cards yet; they come with booking on mail and the context-first asks.
+The API and MCP operation is `inbound.list`. It returns the thread id, sender, subject, preview and draft only as marked untrusted data. Proposed times and the pre-call cheatsheet are not on the cards yet; the cheatsheet is its own operation (below) and the cards show it with S13.12.
+
+### Asking for context first
+
+A message routed to `request_context_first` (promising, but it leaves out what it pays, what the work is, or who is asking, or the sender is not verified) gets a reply that asks first. That reply is made only of lines the operator wrote, in the protected `context_asks` block (D41, D62):
+
+| Setting | Used |
+|---|---|
+| `context_asks.opening`, `context_asks.closing` | Around every ask. |
+| `context_asks.compensation` | The message did not say what it pays. |
+| `context_asks.scope` | The message did not say what the work is. |
+| `context_asks.role` | The role does not match what the operator does. |
+| `context_asks.general` | Any other reason (an unverified sender, a young domain, a held lookup). |
+| `context_asks.async_video` | Offers a short recorded video, when the calendar policy has it on. |
+| `context_asks.screener_call` | Offers a short screener call, when the calendar policy has it on; its earliest date follows. |
+
+Each line is one line of at most 400 characters. No model writes the ask, and the code refuses any figure the operator did not write: the only numbers that may appear beyond the lines are the screener call's date. Red flags and signal notes never reach the ask. On Gmail the ask is held as the thread's draft like any other reply ([channels.md](channels.md#inbound-triage-on-gmail)). With no line written, Cardea drafts no ask of its own: the receptionist writes the context-first reply as it did before, held for the operator the same way.
+
+Setup asks "Write the lines of a context-first ask now?" (Enter: later). On yes it asks each line, all optional. Afterwards:
+
+```sh
+cardea settings set studio context_asks.opening "Thanks for writing; one question before we book anything."
+```
+
+Over the API and MCP, setting a line or adding a receptionist with one only creates a pending approval.
+
+### The pre-call cheatsheet
+
+For a thread routed `escalate_or_book`, the cheatsheet is one screen to read before the call: who is writing, their company and role, what they want, the route and whether the sender is verified, the history from the contacts store (their level and up to five earlier threads from the same address), the context packet of the dispatch that started the thread (S13.10: its reason, context and the note on this person, all marked untrusted), the red flags (for the operator only), and up to three slots from the calendar policy and the busy calendars, with the policy's fallbacks.
+
+```sh
+cardea inbound cheatsheet studio <thread> [--connection channel.gmail:<account>]
+```
+
+The API and MCP operation is `inbound.cheatsheet` (scope `read_sensitive`). Everything the sender wrote, and the rendered sheet, are returned only as marked untrusted data. When the calendar cannot be read the sheet says so and offers no slot; the reason is not shown.
 
 ### On a live mail connection
 

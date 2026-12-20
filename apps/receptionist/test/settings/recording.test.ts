@@ -188,6 +188,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'contacts-sink.ts'),
       join('core', 'data-handling.ts'),
       join('core', 'doctor.ts'),
+      // Inbound triage reads the `context_asks` lines for the context-first ask (PANT-2946).
+      join('core', 'inbound-triage.ts'),
       join('core', 'init.ts'),
       // The install storage choice (PANT-2887): `storage_adapter` and the restic repository, install settings only.
       join('core', 'install-storage.ts'),
@@ -212,6 +214,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('meetings', 'people.ts'),
       join('meetings', 'policy.ts'),
       join('meetings', 'rules.ts'),
+      // A dispatch reads the stored connections and how long a held reply waits (PANT-2939), handed to the engine.
+      join('operations', 'dispatch-settings.ts'),
       // The Inbox list reads the `channels` block and the response switches: where approving a draft sends it (PANT-2940).
       join('operations', 'ops', 'inbound.ts'),
       // Scenario validation uses the meeting fields only, before queuing the batch.
@@ -225,6 +229,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('wizard', 'calendar-read.ts'),
       join('wizard', 'setup.ts'),
       join('wizard', 'steps', 'calendar.ts'),
+      // The wizard step that writes the `context_asks` lines (PANT-2946, D16).
+      join('wizard', 'steps', 'context-asks.ts'),
       join('wizard', 'steps', 'core.ts'),
       join('wizard', 'steps', 'screening.ts'),
       // How it sounds reads the persona caps and the offer format (PANT-3007).

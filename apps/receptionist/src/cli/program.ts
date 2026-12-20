@@ -13,6 +13,7 @@ import { registerCommands as registerCharacter } from './commands/character.js';
 import { registerCommands as registerContacts } from './commands/contacts.js';
 import { registerCommands as registerDataHandling } from './commands/data-handling.js';
 import { registerCommands as registerDevPhone } from './commands/dev-phone.js';
+import { registerCommands as registerDispatch } from './commands/dispatch.js';
 import { registerCommands as registerDoctor } from './commands/doctor.js';
 import { registerCommands as registerHandover } from './commands/handover.js';
 import { registerCommands as registerInit } from './commands/init.js';
@@ -22,6 +23,7 @@ import { registerCommands as registerMeetings } from './commands/meetings.js';
 import { registerCommands as registerMemoryServer } from './commands/memory-server.js';
 import { registerCommands as registerMessages } from './commands/messages.js';
 import { registerCommands as registerNumbers } from './commands/numbers.js';
+import { registerCommands as registerOperatorAddress } from './commands/operator-address.js';
 import { registerCommands as registerPolicy } from './commands/policy.js';
 import { registerCommands as registerQuarantine } from './commands/quarantine.js';
 import { registerCommands as registerReceptionist } from './commands/receptionist.js';
@@ -63,6 +65,7 @@ export function createProgram(runtime: CliRuntime): Command {
   registerChannels(program);
   registerReplies(program);
   registerQuarantine(program);
+  registerDispatch(program);
   registerStart(program);
   registerMcp(program);
   registerMemoryServer(program);
@@ -89,5 +92,6 @@ export function createProgram(runtime: CliRuntime): Command {
   registerPolicy(program);
   registerHandover(program);
   registerWhere(program);
+  registerOperatorAddress(program);
   return program;
 }

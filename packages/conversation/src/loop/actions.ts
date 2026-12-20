@@ -40,15 +40,39 @@ export type DecisionAction =
     }
   | { type: 'end'; reason: 'completed' | 'caller_request' | 'no_fit' };
 
+/** Caps on the `thought` field of a decision (PANT-2904). */
+export const THOUGHT_CAPS = Object.freeze({
+  /** One question for the background brain, in characters. */
+  question: 300,
+  /** Thought ids in one of `add`, `drop` or `told`. */
+  ids: 4,
+});
+
+/**
+ * What the front model does with its background thoughts this turn (PANT-2904), only when the
+ * conversation has a brain: `ask` starts a new one (a short question in the model's words over the
+ * other party's, so untrusted), `add` appends what the other party just said to open ones, `drop`
+ * lets go of ones the other party made moot, and `told` names the ready ones this reply brings in.
+ * Ids are the engine's own (`t1`, `t2`, ...); an id the engine did not offer is ignored.
+ */
+export interface ThoughtDecision {
+  ask: string | null;
+  add?: string[];
+  drop?: string[];
+  told?: string[];
+}
+
 /**
  * One turn's decision: what to say, and an action or `null` to keep talking.
  * `facts` are caller-stated answers keyed by question id: untrusted and
  * capped; the application keeps only keys its screening questions name.
+ * `thought` is read only when the conversation has a brain.
  */
 export interface TurnDecision {
   say: string;
   action: DecisionAction | null;
   facts?: Record<string, string>;
+  thought?: ThoughtDecision | null;
 }
 
 const capped = (max: number) => z.string().max(max);
@@ -95,6 +119,29 @@ export const TurnDecisionSchema: z.ZodType<TurnDecision> = z.strictObject({
   ...decisionFields,
 });
 
+// No `maxItems`: not every provider's structured output takes it. The engine reads the first
+// `THOUGHT_CAPS.ids` of each list and ignores the rest.
+const thoughtIds = z
+  .array(z.string().regex(/^t[0-9]{1,3}$/))
+  .meta({ description: 'Ids of open thoughts, for example t1.' });
+
+/** The strict schema for `ThoughtDecision`. */
+export const ThoughtDecisionSchema: z.ZodType<ThoughtDecision> = z.strictObject({
+  ask: capped(THOUGHT_CAPS.question)
+    .nullable()
+    .meta({ description: 'A short question to think about in the background, or null.' }),
+  add: thoughtIds.optional(),
+  drop: thoughtIds.optional(),
+  told: thoughtIds.optional(),
+});
+
+/** `TurnDecisionSchema` with the `thought` field: what the engine accepts when the conversation has a brain. */
+export const ThoughtfulDecisionSchema: z.ZodType<TurnDecision> = z.strictObject({
+  facts: FactsSchema.optional(),
+  thought: ThoughtDecisionSchema.nullable().optional(),
+  ...decisionFields,
+});
+
 /** What a model answers: a `TurnDecision` whose `facts` may say `null` for a question without an answer. */
 export interface ModelDecision extends Omit<TurnDecision, 'facts'> {
   facts: Record<string, string | null | undefined>;
@@ -112,13 +159,22 @@ const anyFacts: z.ZodType<ModelDecision> = z.strictObject({ facts: FactsSchema, 
  * and no answer is ever recorded (PANT-2543). The JSON schema asks for every key, `null` when there
  * is no answer; an answer that leaves one out is still accepted, and a key nobody asked for is dropped.
  */
-export function modelDecisionSchema(factKeys: readonly string[] = []): z.ZodType<ModelDecision> {
-  if (factKeys.length === 0) return anyFacts;
+export function modelDecisionSchema(
+  factKeys: readonly string[] = [],
+  opts: { thought?: boolean } = {},
+): z.ZodType<ModelDecision> {
+  // With a brain, `thought` comes after the facts and before the action: the model notes, then
+  // decides what to think about, then acts and speaks (PANT-2904).
+  const withFacts = (facts: z.ZodType<ModelDecision['facts']>): z.ZodType<ModelDecision> =>
+    opts.thought === true
+      ? z.strictObject({ facts, thought: ThoughtDecisionSchema.nullable(), ...decisionFields })
+      : z.strictObject({ facts, ...decisionFields });
+  if (factKeys.length === 0) return opts.thought === true ? withFacts(FactsSchema) : anyFacts;
   const value = capped(DECISION_CAPS.factValue).nullish();
   const facts = z.object(Object.fromEntries(factKeys.map((key) => [key, value]))).meta({
     description:
       'What the other party said in answer to each question, in their words; null while they have not said it.',
     required: [...factKeys],
   });
-  return z.strictObject({ facts, ...decisionFields });
+  return withFacts(facts as z.ZodType<ModelDecision['facts']>);
 }

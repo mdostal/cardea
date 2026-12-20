@@ -12,7 +12,17 @@ import type {
 } from '@cardea/conversation';
 import type { z } from 'zod';
 import { createAiSdkLlm } from './ai-sdk.js';
-import { type LlmProviderId, MODEL_SUGGESTIONS } from './models.js';
+import { DEFAULT_PROFILE, PROFILE_IDS, PROFILES, type ProfileId } from './model-study/profiles.js';
+import {
+  describeModel,
+  modelsOf,
+  pickFor,
+  rankModels,
+  type StudyResults,
+  suggestionsFrom,
+} from './model-study/ranking.js';
+import { STUDY_SNAPSHOT } from './model-study/snapshot.js';
+import { FALLBACK_SUGGESTIONS, type LlmProviderId, suggestionsFor } from './models.js';
 
 /** The one secret every llm adapter declares. */
 export const LLM_KEY_SECRET = 'API_KEY';
@@ -36,21 +46,57 @@ export interface LlmDescriptorSpec<S extends z.ZodObject> {
   extraOptions?(settings: z.infer<S>): { baseUrl?: string };
 }
 
+/**
+ * The ranked list the model step prints (PANT-2911): each model with its score, the cost of a call and the wait, the
+ * pick marked, then the best of the other profile. Empty when the study has no model of this provider.
+ */
+export function rankedHelp(study: StudyResults | null, providerId: LlmProviderId, profile: ProfileId): string[] {
+  if (providerId === 'openai-compatible' || study === null) return [];
+  const shown = new Set(suggestionsFrom(study, providerId, profile, { default: '', suggested: [] }).suggested);
+  const ranked = rankModels(modelsOf(study, providerId), profile).filter((model) => shown.has(model.id));
+  if (ranked.length === 0) return [];
+  const other = PROFILE_IDS.find((id) => id !== profile) as ProfileId;
+  const otherPick = pickFor(study, providerId, other);
+  return [
+    '',
+    `Ranked by the model study of ${study.date} for a ${PROFILES[profile].title.toLowerCase()}: ${PROFILES[profile].summary}`,
+    ...ranked.map(
+      (model) =>
+        `  ${model.pick ? '* ' : '  '}${model.id}: ${describeModel(model, profile)}${model.pick ? ' (the pick)' : ''}`,
+    ),
+    ...(otherPick === undefined || otherPick.id === ranked.find((model) => model.pick)?.id
+      ? []
+      : [
+          `For a ${PROFILES[other].title.toLowerCase()} the study's pick is ${otherPick.id}: ${describeModel(otherPick, other)}.`,
+        ]),
+  ];
+}
+
 /** The model choice and, when the operator picks "other", the free-text model name. */
-export function modelSteps(providerId: LlmProviderId, providerName: string): WizardStep[] {
-  const models = MODEL_SUGGESTIONS[providerId];
+export function modelSteps(
+  providerId: LlmProviderId,
+  providerName: string,
+  study: StudyResults | null = STUDY_SNAPSHOT,
+  profile: ProfileId = DEFAULT_PROFILE,
+): WizardStep[] {
+  const models = suggestionsFor(providerId, study, profile);
+  // The names the wizard used to suggest stay accepted, after the ranked ones, so that an answers file or a script
+  // written against an earlier list still works.
+  const accepted = [
+    ...models.suggested,
+    ...FALLBACK_SUGGESTIONS[providerId].suggested.filter((name) => !models.suggested.includes(name)),
+  ];
   return [
     {
       id: 'model',
       title: `${providerName} model`,
       help: [
         `Which ${providerName} model answers for this receptionist. The first one, ${models.default}, is the`,
-        'default: fast and low cost, which suits live calls. A larger model reasons better and answers more',
+        'default: the best fit for live calls that the study found. A larger model reasons better and answers more',
         `slowly. Choose "${OTHER_MODEL}" to type any other model name; you can change it later in settings.`,
+        ...rankedHelp(study, providerId, profile),
       ].join('\n'),
-      fields: [
-        { name: 'model', label: 'Model', kind: 'choice', required: true, choices: [...models.suggested, OTHER_MODEL] },
-      ],
+      fields: [{ name: 'model', label: 'Model', kind: 'choice', required: true, choices: [...accepted, OTHER_MODEL] }],
     },
     {
       id: 'model_other',
