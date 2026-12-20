@@ -10,6 +10,9 @@ import { rdapDomainLookup } from '../adapters/domain-lookup/rdap.js';
 import type { DomainLookup } from '../contracts/domain-lookup.js';
 import type { HomePath } from '../home/resolve.js';
 import { readCalendarPolicy, storedContactLevels } from '../policy/index.js';
+import { policyFallbacks } from '../policy/slots.js';
+import { contextAsksOf } from '../settings/context-asks.js';
+import { readSettings } from '../settings/service.js';
 import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import { createTriage, type MailTriage, mailTriage, type TriageWorkingHours, workingHoursOf } from '../triage/index.js';
@@ -40,14 +43,31 @@ export function inboundTriage(deps: InboundTriageDeps): (store: Store, connectio
   };
   const triage = createTriage({ domains: deps.domains ?? rdapDomainLookup(), llm: model });
   // A policy that cannot be read gives no working hours; it never stops a message being routed.
-  const workingHours = (): TriageWorkingHours | undefined => {
+  const policy = () => {
     try {
-      const stored = readCalendarPolicy(deps.home, deps.slug);
-      return stored === undefined ? undefined : workingHoursOf(stored.policy);
+      return readCalendarPolicy(deps.home, deps.slug)?.policy;
     } catch {
       return undefined;
     }
   };
+  const workingHours = (): TriageWorkingHours | undefined => {
+    const read = policy();
+    return read === undefined ? undefined : workingHoursOf(read);
+  };
+  // The context-first ask (PANT-2946): the operator's lines as the settings hold them, and the policy's
+  // fallbacks from now.
+  const fallbacks = () => {
+    const read = policy();
+    return read === undefined ? undefined : policyFallbacks(read, Date.now());
+  };
   return (store, connection) =>
-    mailTriage({ triage, store, connection, contacts: storedContactLevels(store), workingHours });
+    mailTriage({
+      triage,
+      store,
+      connection,
+      contacts: storedContactLevels(store),
+      workingHours,
+      contextAsks: async () => contextAsksOf((await readSettings(store)).document),
+      fallbacks,
+    });
 }

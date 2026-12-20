@@ -113,6 +113,11 @@ export const TextMeetingMediaSchema = z.object({
   interrupt: fn<() => void>(),
   /** Absent where the way in has no breakout rooms. Each room is one conversation of the meeting. */
   onRoom: fn<(cb: (signal: MeetingRoomSignal) => void) => void>().optional(),
+  /**
+   * Posts one line of the operator's own text to the meeting chat of the room it is in (networking mode's
+   * intro, PANT-2766). Never anything a guest wrote. Absent where the way in cannot post to chat.
+   */
+  sendChat: fn<(text: string) => Promise<void>>().optional(),
 });
 
 /**

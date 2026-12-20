@@ -937,6 +937,104 @@
     }
   },
   {
+    "name": "meetings.intro.approve",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": false
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        }
+      },
+      "required": [
+        "slug",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "posted": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "posted"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.intro.decline",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": false
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        }
+      },
+      "required": [
+        "slug",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "posted": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "posted"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "meetings.join",
     "surfaces": {
       "cli": true,
@@ -1349,6 +1447,71 @@
       },
       "required": [
         "meetings"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.mode",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": true,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "standard",
+            "networking"
+          ]
+        }
+      },
+      "required": [
+        "slug",
+        "id",
+        "mode"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "standard",
+            "networking"
+          ]
+        },
+        "changed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "mode",
+        "changed"
       ],
       "additionalProperties": false
     }

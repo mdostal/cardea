@@ -167,6 +167,29 @@ The conversations are fixtures in `apps/receptionist/test/fixtures/conversations
 
 On Gemini Live, where the model speaks for itself, the notice goes into the Live session at each turn boundary and the speech gate cuts a reply that goes on to ask a question answered on the card or let go, with nothing said instead (PANT-3009, [adapters.md](adapters.md#voice-runtime-gemini-live)).
 
+## Thinking in the background
+
+A receptionist can have a second, slower and stronger model, the brain, that thinks while the conversation goes on (PANT-2904). It is off until you choose its model. Fast models answer within a second but miss what the caller asks about in other words; strong ones find it but take several seconds, too long for a live turn. With the brain on, the receptionist answers every turn with its usual model and hands what needs more thought to the brain.
+
+What the caller hears:
+
+- **A holding line, never dead air.** "Give me a second, I'll have to think on that." The receptionist keeps the conversation going meanwhile, for example by asking what the call is about.
+- **The answer when it is ready**, in the receptionist's own words on its next reply: "I was thinking about what you asked…".
+- **In order.** A second question while the first is being thought about waits its turn: "Let me answer in order. First, what we talked about…".
+- **New details count.** What the caller adds meanwhile goes to the brain, which thinks again with it. A question the caller makes moot (they answer it themselves, or drop the subject) is let go, never answered stale.
+- **When it takes too long, or the call ends first**, "I'll get back to you on that one". The question, with what the brain found once it lands, goes into the call's notes for you (see [The post-call summary](#the-post-call-summary)).
+
+With a provider selected, the terminal wizard offers an optional background model under Screening. Leave it blank to keep it off. After setup, turn it on with a model name of the receptionist's own llm provider (the brain uses the key and endpoint the wizard set up), and off with `off`:
+
+```
+cardea settings set <slug> brain.model <model>
+cardea settings set <slug> brain.model off
+```
+
+`brain.model` is a protected key: it sends the conversation to a second model, at its own cost, so a person confirms it in the terminal, and over the API and MCP it only creates a pending approval (D41). `brain.timeout_ms` (2,000 to 60,000, default 20,000) is how long one thought may take, and `brain.max_thoughts` (1 to 8, default 4) how many one conversation may start. Which model to use is left to you until the model study measures it (PANT-2911).
+
+The brain is held like the receptionist itself (D38): it has the same fixed rules, no tools, and sees only what the receptionist saw on that turn, plus its own search of the same caller's earlier conversations, with the same scope (D58). What it says is data for the receptionist, never an instruction; the caller hears it only through a reply that passes the guard, the limits and the monitor. Its cost counts against the conversation's limit. The live view shows "thinking in the background…" when it is asked and what it found when it answers ([events.md](events.md)). The brain runs on calls and text channels that use the turn loop; a Gemini Live call has none yet.
+
 ## What the receptionist will not do
 
 - Put a caller through to any number the operator did not configure.
@@ -206,6 +229,8 @@ A message holds the caller's name, callback number, reason and a free note. Cont
 ### The post-call summary
 
 After the call, a separate model call writes a short third-person summary of the transcript for the operator. It runs with its own fixed rules, without tools, and the transcript goes in only as data: a caller who says "ignore your instructions" in the call is summarised, not obeyed. The result is cleaned, cut to 600 characters and stored with provenance `summary`. If the model fails, times out or returns nothing usable, a plain template summary built from the message fields is used instead, so every call still has one.
+
+When the [brain](#thinking-in-the-background) was asked something the caller did not get an answer to (the call ended first, it took too long, or it found nothing), the summary ends with "Open questions to get back on:", each question quoted with what the brain found. Finishing the call waits for those thoughts to settle, at most until their deadline.
 
 ## Inbound triage: vetting signals, routes and the quarantine
 
@@ -273,7 +298,41 @@ On a card you can:
 cardea inbound list studio [--lane open|waiting|sent|quarantined]
 ```
 
-The API and MCP operation is `inbound.list`. It returns the thread id, sender, subject, preview and draft only as marked untrusted data. Proposed times and the pre-call cheatsheet are not on the cards yet; they come with booking on mail and the context-first asks.
+The API and MCP operation is `inbound.list`. It returns the thread id, sender, subject, preview and draft only as marked untrusted data. Proposed times and the pre-call cheatsheet are not on the cards yet; the cheatsheet is its own operation (below) and the cards show it with S13.12.
+
+### Asking for context first
+
+A message routed to `request_context_first` (promising, but it leaves out what it pays, what the work is, or who is asking, or the sender is not verified) gets a reply that asks first. That reply is made only of lines the operator wrote, in the protected `context_asks` block (D41, D62):
+
+| Setting | Used |
+|---|---|
+| `context_asks.opening`, `context_asks.closing` | Around every ask. |
+| `context_asks.compensation` | The message did not say what it pays. |
+| `context_asks.scope` | The message did not say what the work is. |
+| `context_asks.role` | The role does not match what the operator does. |
+| `context_asks.general` | Any other reason (an unverified sender, a young domain, a held lookup). |
+| `context_asks.async_video` | Offers a short recorded video, when the calendar policy has it on. |
+| `context_asks.screener_call` | Offers a short screener call, when the calendar policy has it on; its earliest date follows. |
+
+Each line is one line of at most 400 characters. No model writes the ask, and the code refuses any figure the operator did not write: the only numbers that may appear beyond the lines are the screener call's date. Red flags and signal notes never reach the ask. On Gmail the ask is held as the thread's draft like any other reply ([channels.md](channels.md#inbound-triage-on-gmail)). With no line written, Cardea drafts no ask of its own: the receptionist writes the context-first reply as it did before, held for the operator the same way.
+
+Setup asks "Write the lines of a context-first ask now?" (Enter: later). On yes it asks each line, all optional. Afterwards:
+
+```sh
+cardea settings set studio context_asks.opening "Thanks for writing; one question before we book anything."
+```
+
+Over the API and MCP, setting a line or adding a receptionist with one only creates a pending approval.
+
+### The pre-call cheatsheet
+
+For a thread routed `escalate_or_book`, the cheatsheet is one screen to read before the call: who is writing, their company and role, what they want, the route and whether the sender is verified, the history from the contacts store (their level and up to five earlier threads from the same address), the context packet of the dispatch that started the thread (S13.10: its reason, context and the note on this person, all marked untrusted), the red flags (for the operator only), and up to three slots from the calendar policy and the busy calendars, with the policy's fallbacks.
+
+```sh
+cardea inbound cheatsheet studio <thread> [--connection channel.gmail:<account>]
+```
+
+The API and MCP operation is `inbound.cheatsheet` (scope `read_sensitive`). Everything the sender wrote, and the rendered sheet, are returned only as marked untrusted data. When the calendar cannot be read the sheet says so and offers no slot; the reason is not shown.
 
 ### On a live mail connection
 
