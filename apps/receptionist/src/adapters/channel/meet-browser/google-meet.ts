@@ -12,7 +12,7 @@ import type {
 import type { LiveChatLine } from '../../../meetings/chat/types.js';
 import { openAttachedChrome } from './attach.js';
 import type { MeetCameraConfig } from './camera.js';
-import { panelReader } from './chat.js';
+import { panelReader, panelWriter } from './chat.js';
 import type { JoinerClock } from './joiner.js';
 import { captionReader, meetPage } from './meet-page.js';
 import { roomTracker } from './rooms.js';
@@ -41,6 +41,7 @@ function mediaFor(
   clock: JoinerClock,
   close: () => Promise<void>,
   left: AbortSignal,
+  chat: (text: string) => Promise<void>,
 ): TextMeetingMedia {
   const states = new Set<(event: MeetingStateSignal) => void>();
   const listeners = new Set<(line: MeetingUtterance) => void>();
@@ -118,6 +119,10 @@ function mediaFor(
     },
     onRoom(cb) {
       movers.add(cb);
+    },
+    async sendChat(text) {
+      if (left.aborted) throw new Error('Meet chat unavailable');
+      await chat(text);
     },
     interrupt() {
       speaking?.abort();
@@ -220,7 +225,8 @@ export function googleMeet(
           if (!left.signal.aborted) void joinedPage.setCameraState(state).catch(() => {});
         });
       }
-      return { state: 'joined', media: mediaFor(page, voice, clock, close, left.signal) };
+      const chat = panelWriter(tab, url.pathname.split('/')[1] ?? '');
+      return { state: 'joined', media: mediaFor(page, voice, clock, close, left.signal, chat) };
     } catch {
       return left.signal.aborted ? stopped : { state: 'failed', reason: 'provider_error' };
     } finally {

@@ -116,6 +116,8 @@ const PROTECTED: Readonly<Record<ProtectedBlock, string>> = {
     'Change how much this receptionist chats with callers (brief, normal or chatty). It changes the fixed conversation rules, never what the receptionist may do; the rules hash changes.',
   persona:
     'Change how this receptionist answers when asked what it can do: what it offers, whether it says "uhh" now and then, the example tasks it names, or the department and purpose it gives. Callers hear this text; it never changes the fixed rules or what the receptionist may do.',
+  context_asks:
+    'Change the lines a context-first reply is drafted from: when a sender has not said what the work is, what it pays, or who they are, Cardea drafts a reply made only of these lines. Senders read this text.',
   brain:
     'Change which second model thinks in the background during conversations (or turn it off). The conversation then also goes to that model, at its own cost; it never changes the fixed rules or what the receptionist may do.',
 };

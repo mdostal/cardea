@@ -9,7 +9,10 @@ import type { InboundMail } from '../contracts/channel.js';
 import type { NewConversationEvent, SessionRef } from '../events/types.js';
 import type { ContactLevelLookup } from '../policy/identity.js';
 import type { CalendarPolicy } from '../policy/schema.js';
+import type { FallbackOffer } from '../policy/slots.js';
 import type { Store } from '../store/sqlite.js';
+import { buildContextAsk, type ContextAsk } from './context-ask.js';
+import type { ContextAsks } from './context-ask-keys.js';
 import { threadQuarantined } from './quarantine.js';
 import { decideTriage, recordTriage, type TriageOutcome } from './service.js';
 import { TRIAGE_FAILED_NOTE, type Triage } from './triage.js';
@@ -22,6 +25,21 @@ import {
   type TriageWorkingHours,
   WEEKDAYS,
 } from './types.js';
+
+/** The ask for a decision, or undefined: another route, no lines written, or the lines could not be read. */
+async function contextAskOf(deps: MailTriageDeps, decision: TriageDecision): Promise<ContextAsk | undefined> {
+  if (decision.route !== 'request_context_first' || !decision.mayDraft || deps.contextAsks === undefined) return;
+  try {
+    const fallbacks = deps.fallbacks?.();
+    return buildContextAsk({
+      decision,
+      asks: await deps.contextAsks(),
+      ...(fallbacks === undefined ? {} : { fallbacks }),
+    });
+  } catch {
+    return undefined;
+  }
+}
 
 /** One inbound mail message as a mail channel read it. */
 export interface MailMessage {
@@ -41,6 +59,11 @@ export interface VettedMail {
   decision: TriageDecision;
   /** Another message of the thread is in the quarantine: nothing is drafted in it, whatever this one's route. */
   quarantinedThread: boolean;
+  /**
+   * The context-first ask (PANT-2946, S13.8): for `request_context_first`, the reply made only of the operator's
+   * `context_asks` lines and the policy's fallbacks. The channel holds it as the draft in place of a model turn.
+   */
+  ask?: ContextAsk;
 }
 
 export interface MailTriage {
@@ -63,6 +86,10 @@ export interface MailTriageDeps {
   contacts?: ContactLevelLookup;
   /** The operator's working hours as the calendar policy states them now; undefined without a policy. */
   workingHours?(): TriageWorkingHours | undefined;
+  /** The operator's `context_asks` lines as the settings hold them now (PANT-2946); none drafts no ask. */
+  contextAsks?(): Promise<ContextAsks> | ContextAsks;
+  /** The calendar policy's fallbacks (`policyFallbacks`) now; undefined without a policy. */
+  fallbacks?(): readonly FallbackOffer[] | undefined;
   now?(): Date;
 }
 
@@ -177,7 +204,8 @@ export function mailTriage(deps: MailTriageDeps): MailTriage {
         const quarantinedThread =
           decision.route !== 'quarantine_scam' &&
           (await threadQuarantined(deps.store, deps.connection, message.thread));
-        return { input, decision, quarantinedThread };
+        const ask = quarantinedThread ? undefined : await contextAskOf(deps, decision);
+        return { input, decision, quarantinedThread, ...(ask === undefined ? {} : { ask }) };
       } catch {
         return { input, decision: failedDecision(), quarantinedThread: false };
       }

@@ -256,11 +256,13 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     first_match: { label: 'The first number found', about: 'A script buys the first number its search finds.' },
   },
   'reach.carrier': {
+    // Deepgram named for what it is (PANT-2746, f22).
     plivo: {
       label: 'Plivo',
-      about: 'Often a lower price per minute and can share one number; speech needs a Deepgram key too.',
+      about:
+        'Often a lower price per minute and can share one number; also needs a key from Deepgram, a speech service.',
     },
-    twilio: { label: 'Twilio', about: 'Handles the speech itself; one account, nothing else to connect.' },
+    twilio: { label: 'Twilio', about: 'One account for the calls and the speech; nothing else to connect.' },
   },
   'meetings.select': {
     attendee: {
