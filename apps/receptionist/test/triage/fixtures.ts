@@ -128,4 +128,41 @@ export const ESTABLISHED: Record<string, number> = {
   'hireventure.example': 4000,
   'lindenworks.example': 6000,
   'quickhire-careers.example': 5,
+  'quillhouse-studio.example': 2500,
 };
+
+/**
+ * PANT-2996: an executive-ghostwriting studio that books a slot to "network" and "be useful" with no
+ * client project and no ask to buy. An invented studio on an `.example` domain; no real person.
+ */
+export const softNetworkingVendor = (over: Partial<TriageInput> = {}): TriageInput =>
+  base({
+    thread: 'thread-networking',
+    from: { address: 'jordan@quillhouse-studio.example', displayName: 'Jordan Reyes' },
+    subject: 'Quick intro',
+    body: [
+      'Hi,',
+      '',
+      'I run Quillhouse Studio. We ghostwrite LinkedIn posts and newsletters for founders and executives.',
+      'No agenda here, I just want to be useful and network: I am getting in front of more founders this year',
+      'and would love to swap referrals with people who work with early-stage teams.',
+      '',
+      'Jordan',
+    ].join('\n'),
+    auth: { spf: 'pass', dkim: 'pass', dmarc: 'pass', dmarcDomain: 'quillhouse-studio.example' },
+    ...over,
+  });
+
+/** The same studio with a direct ask to buy: a pitch, even though it says "network". */
+export const networkingFramedPitch = (): TriageInput =>
+  softNetworkingVendor({
+    thread: 'thread-networking-pitch',
+    body: [
+      'Hi,',
+      '',
+      'I run Quillhouse Studio. We help founders grow their audience with our ghostwriting services.',
+      'Would love to connect and network. Book a quick demo this week and get a free audit of your profile.',
+      '',
+      'Jordan',
+    ].join('\n'),
+  });

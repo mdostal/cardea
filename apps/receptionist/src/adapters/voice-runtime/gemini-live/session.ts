@@ -55,7 +55,8 @@ export interface MediaSocket {
 /** One connection to Live: text frames both ways. */
 export interface LiveSocket {
   onMessage(cb: (text: string) => void): void;
-  onClose(cb: () => void): void;
+  /** Told once the socket closed, with the close code and the server's reason when it gave them. */
+  onClose(cb: (code?: number, reason?: string) => void): void;
   send(text: string): void;
   close(): void;
 }
@@ -437,7 +438,9 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
           onLive(event);
         }
       });
-      socket.onClose(() => {
+      socket.onClose((code, reason) => {
+        // Google says why it closed a session (a refused setup is code 1007 with the cause); keep it in the log.
+        if (code !== undefined && code !== 1000) log.warn({ code, reason }, 'Live closed the session');
         if (live === link && !ended && !taken) lost();
       });
       socket.send(

@@ -112,6 +112,7 @@ it('uses the authenticated API context, rejects invalid output and hides exclude
   expect(invalid.statusCode).toBeGreaterThanOrEqual(400);
   expect(invalid.body).not.toContain('outside text');
   expect(EXCLUSIONS.map((e) => e.name)).toEqual([
+    'dm.intake',
     'init',
     'start',
     'mcp',
@@ -125,6 +126,8 @@ it('uses the authenticated API context, rejects invalid output and hides exclude
     'calls.recording.start',
     'receptionist.release',
     'meetings.decline',
+    'meetings.intro.approve',
+    'meetings.intro.decline',
     'meetings.leave',
     'meetings.open',
   ]);

@@ -20,10 +20,13 @@ import { SILENT_MS } from '../meetings/behaviour/leave-rules.js';
 import { meetingLeavingLine, meetingTakeoverLines } from '../meetings/behaviour/lines.js';
 import type { MeetingSource } from '../meetings/contact.js';
 import { dialInCountries, type JoinerKinds, joinerChoices, openJoiners } from '../meetings/joiners.js';
+import { type AttachedIntro, attachIntroDrop } from '../meetings/networking/live.js';
+import { createMeetingNetworkingStore } from '../meetings/networking/store.js';
 import {
   createMeetingRunner,
   type MeetingRun,
   type MeetingRunnerClock,
+  meetingDisplayName,
   type OrderedJoiner,
 } from '../meetings/runner.js';
 import { meetingPublisher } from '../meetings/state-events.js';
@@ -31,7 +34,7 @@ import { createMeetingStore, type MeetingStore, type MeetingTarget, type StoredM
 import type { MeetingStorePort, StoredMeetingRunState } from '../meetings/store-port.js';
 import type { SyncOutcome } from '../meetings/sync.js';
 import { type HandWay, withinPolicy } from '../meetings/ways.js';
-import type { ChangeBy, HandJoin, MeetingActionResult } from '../operations/types.js';
+import type { ChangeBy, HandJoin, IntroAnswer, MeetingActionResult, MeetingIntroResult } from '../operations/types.js';
 import { RecordingNotChosenError, recordingPolicyOf } from '../recording/index.js';
 import {
   INSTALL_MAX_CONCURRENT_MEETINGS,
@@ -63,6 +66,10 @@ export interface LiveMeetingsDeps {
   clock?: MeetingRunnerClock;
   /** Override for install-wide concurrent meeting cap; defaults to reading install settings. */
   installMaxConcurrent?: () => Promise<number>;
+  /** Tells the operator on their own channels (networking mode's intro ask, PANT-2766); one fixed line. */
+  notify?(slug: Slug, text: string): Promise<void>;
+  /** After a networking meeting: extracts held contact drafts from its chat and transcript (PANT-2759). */
+  harvest?(slug: Slug, meetingId: string): Promise<void>;
 }
 
 export interface LiveMeetings {
@@ -79,6 +86,8 @@ export interface LiveMeetings {
   sync(slug: Slug): Promise<SyncOutcome>;
   join(slug: Slug, wanted: HandJoin, by: ChangeBy): Promise<MeetingActionResult>;
   leave(slug: Slug, meeting: { id: string; handedOver: boolean }, by: ChangeBy): Promise<MeetingActionResult>;
+  /** Answers the intro waiting in a meeting `slug` is in now (PANT-2766). */
+  intro(slug: Slug, meeting: { id: string; answer: IntroAnswer }, by: ChangeBy): Promise<MeetingIntroResult>;
   /** The joiner of this id in a meeting of `slug`, for the public route it declares; undefined in no meeting. */
   joiner(slug: string, adapterId: string): unknown;
   /** Leaves every meeting and resolves when each is recorded; no join starts after it was called. */
@@ -122,6 +131,8 @@ interface Live {
   leaving: boolean;
   /** The run is over, its record is written and everything opened for it is closed. */
   finished: Promise<void>;
+  /** Networking mode's intro drop, once a text way in is in the meeting. */
+  intro?: AttachedIntro;
 }
 
 /** What one meeting needs to be joined, opened from the receptionist's own file and settings. */
@@ -450,6 +461,34 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       onLeaving: (_id, reason) => {
         leaveReason = reason;
       },
+      onText: (_id, media) => {
+        const held = runs.get(id);
+        if (held === undefined || held.intro !== undefined) return;
+        const networking = createMeetingNetworkingStore(store, clock.now);
+        const names = [meetingDisplayName(receptionistName, settings.display_name), receptionistName];
+        held.intro = attachIntroDrop({
+          meetingId: id,
+          slug,
+          media,
+          bus: live.bus,
+          networking: async () => (await networking.mode(id)) === 'networking',
+          config: async () => {
+            const { networking: intro } = meetingsOf((await readSettings(store)).document);
+            return {
+              text: intro.intro_text ?? '',
+              links: intro.intro_links,
+              post: intro.intro_post,
+              names,
+              chatInvites: intro.chat_invites,
+            };
+          },
+          claim: (room) => networking.claim(id, room),
+          record: (room, outcome) => networking.record(id, room, outcome),
+          notify: async (to, text) => deps.notify?.(to as Slug, text),
+          warn,
+          now: clock.now,
+        });
+      },
     }).start({
       meetingId: id,
       source,
@@ -474,6 +513,17 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
     const finished = run.done
       .catch((error: unknown) => warn(error, 'a meeting ended with a failure'))
       .then(async () => {
+        const intro = runs.get(id)?.intro;
+        intro?.close();
+        await intro?.drop.settled();
+        // A networking meeting's contacts are harvested as held drafts for the operator (PANT-2759).
+        if (deps.harvest !== undefined && inside) {
+          const mode = await createMeetingNetworkingStore(store)
+            .mode(id)
+            .catch(() => 'standard' as const);
+          if (mode === 'networking')
+            await deps.harvest(slug, id).catch((error: unknown) => warn(error, 'contacts could not be harvested'));
+        }
         await closeAll(slug, opened);
         runs.delete(id);
         release();
@@ -617,6 +667,28 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       const { state } = await held.run.leave(handedOver ? 'handed_over' : 'operator');
       await held.finished;
       return { ok: true, id, state, changed };
+    },
+
+    async intro(slug, { id, answer }, by) {
+      const held = runs.get(id);
+      const drop = held?.slug === slug ? held.intro?.drop : undefined;
+      if (held === undefined || drop === undefined || drop.waiting() === undefined)
+        return {
+          ok: false,
+          reason: 'No intro is waiting in that meeting. An ask lapses after 10 minutes or a room change.',
+        };
+      await auditMeeting(
+        held.store,
+        held.store.receptionistId,
+        answer === 'approve' ? 'intro_approve' : 'intro_decline',
+        id,
+        by,
+      );
+      if (answer === 'decline') {
+        drop.decline();
+        return { ok: true, id, posted: false };
+      }
+      return { ok: true, id, posted: await drop.approve() };
     },
 
     joiner(slug, adapterId) {

@@ -1,8 +1,10 @@
-// C4.45: a link is one hop between two derived ids, in one receptionist's own file.
+// C4.45: a link is one hop between two derived ids, kept in the file of the receptionist where it was made;
+// PANT-2796: under D58 it holds at every receptionist of the install while memory is shared.
 import { describe, expect, it } from 'vitest';
 import { createPairingSide } from '../../../src/core/pairing-side.js';
 import { linkContact, linkOf, listContactLinks, resolveContact } from '../../../src/knowledge/contact-links.js';
 import { openReceptionistFile } from '../../../src/store/receptionist-store.js';
+import { openSystemStore } from '../../../src/store/system-store.js';
 import { settingsHome } from '../../settings/helpers.js';
 import { slug } from '../../store/fixtures.js';
 
@@ -55,15 +57,54 @@ describe('C4.45 contact links', () => {
       await close();
     }
 
+    const warned: string[] = [];
     const side = createPairingSide({
       home: h.home,
       clock: { now: () => Date.now() },
       enabled: async () => false,
-      warn: (_slug, error) => {
-        throw error;
+      warn: (_slug, _error, message) => {
+        warned.push(message);
       },
     });
+    // D58: the contact is the install's, so while memory is shared a link made at one receptionist holds at all.
     expect(await side(slug('studio')).resolveContact(CHAT)).toBe(PHONE);
+    expect(await side(slug('second')).resolveContact(CHAT)).toBe(PHONE);
+    expect(await side(slug('second')).resolveContact(THIRD)).toBe(THIRD);
+
+    // A receptionist's own links win, and an id others are linked to here is not moved by a link elsewhere.
+    const second = await openReceptionistFile(h.home, slug('second'));
+    try {
+      await second.store.transaction((tx) =>
+        linkContact(tx, {
+          aliasId: OTHER_CHAT,
+          contactId: CHAT,
+          aliasKind: 'scripted',
+          linkedBy: 'operator',
+          at: '2026-01-01T00:00:00.000Z',
+        }),
+      );
+    } finally {
+      await second.close();
+    }
+    expect(await side(slug('second')).resolveContact(OTHER_CHAT)).toBe(CHAT);
     expect(await side(slug('second')).resolveContact(CHAT)).toBe(CHAT);
+    expect(await side(slug('studio')).resolveContact(OTHER_CHAT)).toBe(PHONE);
+    expect(warned).toEqual([]);
+
+    // Two receptionists linking one id to different contacts: elsewhere it stays itself, with a warning.
+    await h.add('third');
+    expect(await side(slug('third')).resolveContact(OTHER_CHAT)).toBe(OTHER_CHAT);
+    expect(warned).toHaveLength(1);
+    expect(warned[0]).toMatch(/link one identity to different contacts/);
+
+    // With memory kept per receptionist, a link holds where it was made only.
+    const system = await openSystemStore(h.home);
+    try {
+      await system.setInstallSetting('callers.shared_memory', 'false', { surface: 'cli' });
+    } finally {
+      await system.close();
+    }
+    expect(await side(slug('studio')).resolveContact(CHAT)).toBe(PHONE);
+    expect(await side(slug('third')).resolveContact(CHAT)).toBe(CHAT);
   });
 });

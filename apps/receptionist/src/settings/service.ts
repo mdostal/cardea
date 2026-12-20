@@ -10,6 +10,7 @@
 import { userInfo } from 'node:os';
 import type { Registry, ResolverChoice } from '@cardea/conversation';
 import { isSupportedCountry } from 'libphonenumber-js';
+import { plannedRefusal } from '../adapters/planned.js';
 import { SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
 import { claimFolder } from '../adapters/storage/fs-store.js';
 import {
@@ -72,6 +73,14 @@ import { parseSlug, type Slug } from '../store/slug.js';
 import { type Store, StoreOpenError } from '../store/sqlite.js';
 import type { SystemStore } from '../store/system-store.js';
 import { channelProblem } from './channels.js';
+import {
+  CONTEXT_ASK_KEYS,
+  CONTEXT_ASK_LINE_MAX,
+  type ContextAskKey,
+  type ContextAsks,
+  contextAsksOf,
+  parseContextAskLine,
+} from './context-asks.js';
 import { openInstalledRegistry, parseInstallSetting, readInstallDocument } from './install.js';
 import {
   PERSONA_CAPS,
@@ -102,7 +111,12 @@ import {
   BOOKING_NOTICE_HOURS_MAX,
   type BookingCreateMode,
   type BookingMode,
+  BRAIN_LIMITS,
+  BRAIN_MODEL_MAX,
+  BRAIN_MODEL_PATTERN,
+  type BrainKey,
   bookingOf,
+  brainOf,
   CHANNELS_MAX,
   CHATTINESS,
   type ChannelEntry,
@@ -114,7 +128,11 @@ import {
   describeIssues,
   effectiveRepliesHold,
   elevationOf,
+  INTRO_LINKS_MAX,
+  INTRO_POST,
+  INTRO_TEXT_MAX,
   type InvitationsChoice,
+  isIntroLink,
   JOIN_KINDS,
   JOINERS_MAX,
   LEVELS,
@@ -253,6 +271,7 @@ function withInvitations(
 
 /** What setup chose on top of the type preset. It is stored with the seed, in the same transaction. */
 export interface SeedChoices {
+  brainModel?: string;
   /** The answer to the recording question. */
   recording?: { audio_default: boolean; announce: boolean };
   /** One entry per capability setup asked about: the adapter with its settings, or null for none. */
@@ -268,6 +287,8 @@ export interface SeedChoices {
   /** How it sounds (PANT-3007): the `persona` keys and `chattiness` the wizard's sound step chose; left out, the defaults. */
   persona?: { fillers?: boolean; offers?: readonly { kind: OfferKind; text: string }[] };
   chattiness?: Chattiness;
+  /** Asking for context first (PANT-2946): the `context_asks` lines the wizard's step wrote; left out, none. */
+  contextAsks?: ContextAsks;
   /** Who chose, for the audit rows of these values. */
   by?: { actor: AuditActor; surface?: AuditSurface; osUser?: string; confirmedVia?: ConfirmedVia };
 }
@@ -297,6 +318,10 @@ function withChoices(
   } as const;
   const rows: AuditRow[] = [];
   let document = preset;
+  if (choices.brainModel) {
+    document = { ...document, brain: { model: choices.brainModel } };
+    rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'brain.model' });
+  }
   if (choices.recording !== undefined) {
     document = { ...document, recording: { ...document.recording, ...choices.recording } };
     for (const field of ['audio_default', 'announce'] as const) {
@@ -347,6 +372,12 @@ function withChoices(
   if (choices.chattiness !== undefined) {
     document = { ...document, chattiness: choices.chattiness };
     rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'chattiness', to: choices.chattiness });
+  }
+  // Each line is named in its own audit row; the row holds none of the operator's words.
+  const asks = Object.entries(choices.contextAsks ?? {}).filter(([, line]) => line !== undefined && line !== '');
+  if (asks.length > 0) {
+    document = { ...document, context_asks: Object.fromEntries(asks) };
+    for (const [key] of asks) rows.push({ kind: SETTINGS_CHANGED, ...by, key: `context_asks.${key}` });
   }
   for (const [name, block] of Object.entries(choices.rules ?? {})) {
     if (!RULE_BLOCK_NAME.test(name) || name === 'version' || name === 'may_respond') continue;
@@ -509,6 +540,17 @@ const recallNumber = (key: RecallKey): Settable<number> => ({
   write: (document, value) => ({ ...document, memory: { ...document.memory, [key]: value } }),
 });
 
+/** A number of the background brain's budget (PANT-2904). */
+const brainNumber = (key: BrainKey): Settable<number> => ({
+  allowed: `a whole number from ${BRAIN_LIMITS[key].min} to ${BRAIN_LIMITS[key].max}`,
+  parse: (value) => {
+    const n = /^[1-9][0-9]{0,5}$/.test(value) ? Number(value) : -1;
+    return n >= BRAIN_LIMITS[key].min && n <= BRAIN_LIMITS[key].max ? n : INVALID;
+  },
+  read: (document) => brainOf(document)[key],
+  write: (document, value) => ({ ...document, brain: { ...document.brain, [key]: value } }),
+});
+
 /** The document with some meeting keys changed; only what was set is stored. */
 const withMeetings = (
   document: SettingsDocument,
@@ -554,6 +596,19 @@ const meetingText = (key: 'opening_line' | 'display_name', max: number): Settabl
     return { ...document, meetings: value === null ? rest : { ...rest, [key]: value } };
   },
 });
+
+/** Networking mode's intro (PANT-2766): one part of it changed, the rest kept. */
+const withNetworking = (
+  document: SettingsDocument,
+  change: Partial<MeetingSettings['networking']>,
+): SettingsDocument => {
+  const { networking, ...rest } = document.meetings ?? {};
+  const next = { ...networking, ...change };
+  if (change.intro_text === undefined && 'intro_text' in change) delete next.intro_text;
+  return { ...document, meetings: { ...rest, networking: { ...next, intro_links: [...(next.intro_links ?? [])] } } };
+};
+
+const introLinks = (document: SettingsDocument) => meetingsOf(document).networking.intro_links;
 
 /** A meeting key that holds a whole number within its limits. */
 const meetingNumber = (key: MeetingNumberKey): Settable<number> => ({
@@ -607,6 +662,24 @@ const personaText = (field: 'department' | 'purpose', max: number): Settable<str
   read: (document) => personaOf(document)[field] ?? '',
   write: (document, value) => withPersona(document, { [field]: value === '' ? undefined : value }),
 });
+
+/** One context-ask line (PANT-2946, G29): empty or `none` clears it. */
+const contextAskLine = (key: ContextAskKey): Settable<string> => ({
+  allowed: `one line of at most ${CONTEXT_ASK_LINE_MAX} characters, or none to clear`,
+  parse: (value) => parseContextAskLine(value) ?? INVALID,
+  read: (document) => contextAsksOf(document)[key] ?? '',
+  write: (document, value) => {
+    const next: Record<string, unknown> = { ...document.context_asks, [key]: value === '' ? undefined : value };
+    for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
+    return { ...document, context_asks: next };
+  },
+});
+
+/** The context-ask lines as settings show lists them (PANT-2946). */
+function contextAskRows(document: SettingsDocument): SettingsView['settings'] {
+  const asks = contextAsksOf(document);
+  return CONTEXT_ASK_KEYS.map((key) => ({ setting: `context_asks.${key}`, value: asks[key] ?? 'none' }));
+}
 
 /** The persona block as settings show lists it (PANT-3003). */
 function personaRows(document: SettingsDocument): SettingsView['settings'] {
@@ -797,6 +870,22 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'memory.recall_max_chars': recallNumber('recall_max_chars'),
   'memory.last_call_max_chars': recallNumber('last_call_max_chars'),
   'memory.recall_wait_ms': recallNumber('recall_wait_ms'),
+  // Protected: the conversation then also goes to a second model, at its own cost (PANT-2904, D41).
+  'brain.model': {
+    allowed: `off, or a model name of the receptionist's llm provider (at most ${BRAIN_MODEL_MAX} characters)`,
+    parse: (value) => {
+      if (value === 'off') return undefined;
+      return value.length <= BRAIN_MODEL_MAX && BRAIN_MODEL_PATTERN.test(value) ? value : INVALID;
+    },
+    read: (document) => brainOf(document).model,
+    write: (document, value) => {
+      const { model: _model, ...rest } = document.brain ?? {};
+      return { ...document, brain: value === undefined ? rest : { ...rest, model: value } };
+    },
+    raises: (from, to) => to !== undefined && to !== from,
+  } satisfies Settable<string | undefined>,
+  'brain.timeout_ms': brainNumber('timeout_ms'),
+  'brain.max_thoughts': brainNumber('max_thoughts'),
   'text.idle_minutes': textLimit('idle_minutes'),
   'text.messages_per_minute': textLimit('messages_per_minute'),
   'text.sessions_per_contact_day': textLimit('sessions_per_contact_day'),
@@ -850,6 +939,57 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'meetings.ai_clients_may_join': meetingWord('ai_clients_may_join', 'true or false', bool),
   // The opening names this meeting's own invitation title (PANT-3003): who hears it is the meeting.
   'meetings.say_title': meetingWord('say_title', 'true or false', bool),
+  // Networking mode's intro (PANT-2766): operator text posted to a meeting chat, and whether it waits for the operator.
+  'meetings.networking.intro_text': {
+    allowed: `1 to ${INTRO_TEXT_MAX} characters on one line, or none`,
+    parse: (value) => {
+      const trimmed = value.trim();
+      if (trimmed === 'none') return null;
+      return trimmed.length >= 1 && trimmed.length <= INTRO_TEXT_MAX && SEGMENT.test(trimmed) ? trimmed : INVALID;
+    },
+    read: (document) => meetingsOf(document).networking.intro_text ?? null,
+    write: (document, value) => withNetworking(document, { intro_text: value ?? undefined }),
+  } satisfies Settable<string | null>,
+  'meetings.networking.intro_links.add': {
+    allowed: (document) =>
+      introLinks(document).length >= INTRO_LINKS_MAX
+        ? `added to fewer than ${INTRO_LINKS_MAX} intro links; remove one first`
+        : 'an https link',
+    parse: (value, document) => {
+      const links = introLinks(document);
+      const link = value.trim();
+      if (!isIntroLink(link)) return INVALID;
+      if (links.includes(link)) return links;
+      return links.length >= INTRO_LINKS_MAX ? INVALID : [...links, link];
+    },
+    read: introLinks,
+    write: (document, value) => withNetworking(document, { intro_links: [...value] }),
+  } satisfies Settable<readonly string[]>,
+  'meetings.networking.intro_links.remove': {
+    allowed: (document) =>
+      introLinks(document).length === 0
+        ? 'one of the intro links; there are none'
+        : 'one of the intro links; run cardea settings show',
+    parse: (value, document) => {
+      const links = introLinks(document);
+      const link = value.trim();
+      return links.includes(link) ? links.filter((one) => one !== link) : INVALID;
+    },
+    read: introLinks,
+    write: (document, value) => withNetworking(document, { intro_links: [...value] }),
+  } satisfies Settable<readonly string[]>,
+  'meetings.networking.intro_post': {
+    allowed: INTRO_POST.join(' or '),
+    parse: oneOf(INTRO_POST),
+    read: (document) => meetingsOf(document).networking.intro_post,
+    write: (document, value) => withNetworking(document, { intro_post: value }),
+  } satisfies Settable<MeetingSettings['networking']['intro_post']>,
+  'meetings.networking.chat_invites': {
+    allowed: 'true or false',
+    parse: (value) => (value === 'true' ? true : value === 'false' ? false : INVALID),
+    read: (document) => meetingsOf(document).networking.chat_invites,
+    write: (document, value) => withNetworking(document, { chat_invites: value }),
+  } satisfies Settable<boolean>,
   'meetings.dial_in.allowed_countries': {
     allowed: `own (the country of the receptionist's own number), or up to ${DIAL_IN_COUNTRIES_MAX} two-letter country codes separated by commas`,
     parse: (value) => {
@@ -1099,6 +1239,8 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<PersonaSettings['examples']>,
   'persona.department': personaText('department', PERSONA_CAPS.department),
   'persona.purpose': personaText('purpose', PERSONA_CAPS.purpose),
+  // The context-first ask lines (PANT-2946, S13.8, G29). Protected like the standing offer (D41).
+  ...Object.fromEntries(CONTEXT_ASK_KEYS.map((key) => [`context_asks.${key}`, contextAskLine(key)])),
 });
 
 /** The chattiness a conversation runs with, and where it comes from when the receptionist sets none. */
@@ -1169,6 +1311,10 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.display_name', value: meetings.display_name ?? 'default' },
     { setting: 'meetings.ai_clients_may_join', value: meetings.ai_clients_may_join },
     { setting: 'meetings.say_title', value: meetings.say_title },
+    { setting: 'meetings.networking.intro_text', value: meetings.networking.intro_text ?? 'none' },
+    { setting: 'meetings.networking.intro_links', value: list(meetings.networking.intro_links) },
+    { setting: 'meetings.networking.intro_post', value: meetings.networking.intro_post },
+    { setting: 'meetings.networking.chat_invites', value: meetings.networking.chat_invites },
   ];
 }
 
@@ -1255,6 +1401,9 @@ function view(
     { setting: 'knowledge.elevation.internal_call', value: elevationOf(document).internal_call },
     { setting: 'memory.mention_first', value: mentionFirstOf(document) },
     ...Object.entries(recallOf(document)).map(([key, value]) => ({ setting: `memory.${key}`, value })),
+    { setting: 'brain.model', value: brainOf(document).model ?? 'off' },
+    { setting: 'brain.timeout_ms', value: brainOf(document).timeout_ms },
+    { setting: 'brain.max_thoughts', value: brainOf(document).max_thoughts },
     ...Object.entries(textLimitsOf(document)).map(([key, value]) => ({ setting: `text.${key}`, value })),
     // Each connected text channel: its adapter id and audience; its settings are shown by `channels list`.
     ...(document.channels ?? []).map((entry) => ({
@@ -1283,6 +1432,7 @@ function view(
     ...speechRows(document),
     { setting: 'chattiness', value: chattinessShown(document, character) },
     ...personaRows(document),
+    ...contextAskRows(document),
     { setting: 'character.name', value: character ? character.manifest.name : 'none' },
     ...(character
       ? [{ setting: 'character.source', value: `${character.source.adapter} (${character.source.source})` }]
@@ -1549,6 +1699,9 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         }
         let next: AdapterChoice | null = null;
         if (adapterId !== null) {
+          // Planned and not built yet: refused with its ticket, whatever the capability (PANT-3021).
+          const planned = plannedRefusal(adapterId);
+          if (planned !== undefined) throw new SettingsError(planned);
           const adapter = ADAPTER_ID.test(adapterId) ? registry.get(adapterId) : undefined;
           if (adapter === undefined || adapter.capability !== capability) {
             const named = ADAPTER_ID.test(adapterId) ? adapterId : 'that';

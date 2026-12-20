@@ -136,7 +136,7 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
   };
 
   const reason = reasonText(meeting.state, meeting.reason);
-  const inside = meeting.state === 'in_meeting' || meeting.state === 'operator_asked';
+  const inside = ['in_meeting', 'operator_asked', 'changing_room', 'in_room'].includes(meeting.state);
   const elapsed = inside && since !== null ? clock(time - since) : null;
   return (
     <section className="meeting-bar" aria-label="Meeting" data-meeting={meeting.id} data-state={meeting.state}>

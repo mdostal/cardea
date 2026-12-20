@@ -6,7 +6,9 @@
 //   an alias goes to that alias's contact), and a contact other identities are linked to cannot become
 //   an alias. So a lookup is one read and cannot loop.
 // - A link never moves or copies what was written before it, and never changes an assurance.
-// - The rows live in the receptionist's own file, so a link means nothing to another receptionist (D10).
+// - The rows live in the receptionist's own file, where they are made, paired and audited. A link is a fact
+//   about the install's contact (D58): with `callers.shared_memory` on, a link made at one receptionist
+//   resolves the same person at every other one (`resolveAcross`); with it off, it means nothing elsewhere.
 import type { Store } from '../store/sqlite.js';
 
 /** The shape `deriveContactId` gives every contact id. */
@@ -61,6 +63,30 @@ export async function resolveContact(db: Store, contactId: string): Promise<stri
   return (await linkOf(db, contactId))?.contactId ?? contactId;
 }
 
+/** Whether `contactId` is the contact other identities in this file are linked to. */
+export async function hasAliases(db: Store, contactId: string): Promise<boolean> {
+  return (await db.get('select 1 as found from contact_links where contact_id = ?', [contactId])) !== undefined;
+}
+
+/**
+ * The contact `contactId` belongs to across the install (D58): its link in this receptionist's file
+ * first; when it has none and is no contact of its own here, the one contact the other receptionists'
+ * links agree on. When they name different contacts, it is nobody's: the session runs under its own id.
+ * Still one hop: the contact found is not looked up again.
+ */
+export async function resolveAcross(
+  own: Store,
+  contactId: string,
+  elsewhere: () => Promise<readonly (ContactLink | undefined)[]>,
+): Promise<{ contactId: string; conflict?: true }> {
+  const held = await linkOf(own, contactId);
+  if (held !== undefined) return { contactId: held.contactId };
+  if (await hasAliases(own, contactId)) return { contactId };
+  const found = new Set((await elsewhere()).flatMap((link) => (link === undefined ? [] : [link.contactId])));
+  if (found.size > 1) return { contactId, conflict: true };
+  return { contactId: [...found][0] ?? contactId };
+}
+
 /**
  * Makes `aliasId` the contact `contactId`. Call it inside a transaction: it checks, then writes.
  * Making a link that is already there changes nothing.
@@ -81,9 +107,7 @@ export async function linkContact(
       ? { ok: true, link: held, created: false }
       : { ok: false, reason: 'already_linked' };
   }
-  if ((await tx.get('select 1 as found from contact_links where contact_id = ?', [aliasId])) !== undefined) {
-    return { ok: false, reason: 'has_links' };
-  }
+  if (await hasAliases(tx, aliasId)) return { ok: false, reason: 'has_links' };
   const link: ContactLink = {
     aliasId,
     contactId,

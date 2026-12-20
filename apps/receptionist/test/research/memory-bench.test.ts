@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { LlmRequest } from '@cardea/conversation';
 import * as engine from '@cardea/conversation';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { CALLERS_FILE, historyOf, MODULES, runBench } from '../../../../scripts/research/memory-bench.mjs';
 import * as adapters from '../../src/adapters/index.js';
@@ -46,11 +46,23 @@ const fake = {
     const line = { op: 'add', line: 0, kind: 'contact', name: 'assistant', by: 'the caller', on: '' };
     const answer = /Right answer: (.*)/.exec(textOf(req, 'system_notice'))?.[1];
     const known = [/assistant[^.]*?([A-Z]\w+)\b/.exec(remembered)?.[1], ...(remembered.match(/[A-E]\d{4}/g) ?? [])];
+    const result = textOf(req, 'brain');
+    const thought = { ask: result ? null : 'What was agreed?', add: [], drop: [], told: result ? ['t1'] : [] };
     const value = [
+      { found: true, answer: 'Blue paper.' },
+      {
+        say: result.includes('Blue paper') ? 'I found blue paper.' : 'Let me check.',
+        action: null,
+        facts: {},
+        thought,
+      },
       { changes: assistant === undefined ? [] : [{ ...line, value: assistant }] },
       { right: answer !== undefined && textOf(req, 'party').includes(answer) },
       { say: `I noted ${known.filter(Boolean).slice(0, 8).join(', ')}.`, action: null, facts: {} },
-    ].find((one) => req.schema.safeParse(one).success);
+    ]
+      // A turn on a receptionist with seller limits also says whether the caller is pitching.
+      .flatMap((one) => [one, { ...one, pitch: false }])
+      .find((one) => req.schema.safeParse(one).success);
     return { value, usage: { inputTokens: 100, outputTokens: 10 }, finishReason: 'stop', model: 'fake' };
   },
 };
@@ -90,6 +102,44 @@ describe('the memory bench (M6.40)', () => {
     expect(questions.filter(({ kind }: { kind: string }) => kind === 'claim')).toHaveLength(10);
   });
 
+  it('scores what the caller heard after delegation and counts both models separately', async () => {
+    const written = await runBench({
+      modules,
+      engine,
+      z,
+      brain: 'strong',
+      sets: 1,
+      out,
+      data: {
+        ...data,
+        callers: data.callers.slice(0, 1),
+        weeks: 4,
+        date_moves_in: 2,
+        asked_about: [1],
+        long_calls: [],
+      },
+      answers: [
+        'adapters.llm: llm.openai-compatible',
+        'llm.openai-compatible.baseUrl: "http://127.0.0.1:9/v1"',
+        'llm.openai-compatible.model: llama3.2',
+      ],
+      adapters: adapters.ADAPTERS.map((adapter) =>
+        adapter.id === fake.id ? { ...adapter, create: async () => ({ ...fake, withModel: () => fake }) } : adapter,
+      ),
+    });
+    const set = written.sets[0];
+    const count = set?.rows.length ?? 0;
+    expect(count).toBeGreaterThan(0);
+    expect(set?.rows[0]?.said).toBe('Let me check. I found blue paper.');
+    expect(set?.numbers).toMatchObject({
+      combined: `0/${count}`,
+      reply_ms: expect.any(Number),
+      brain_ms: expect.any(Number),
+      delegated: count,
+      tokens: { brain: { calls: count }, questions: { calls: 2 * count } },
+    });
+    expect(readFileSync(join(out, 'results.md'), 'utf8')).toContain('Front + brain');
+  });
   it('runs on two callers and writes the table and the JSON without network', async () => {
     const written = await runBench({
       modules,
@@ -131,5 +181,69 @@ describe('the memory bench (M6.40)', () => {
     expect(readdirSync(out).sort()).toEqual(['results.json', 'results.md']);
     expect(JSON.parse(readFileSync(join(out, 'results.json'), 'utf8')).sets[0].rows).toHaveLength(32);
     expect(readFileSync(join(out, 'results.md'), 'utf8')).toMatch(/\| Right, in other words \| \d+\/14 /);
+  }, 180_000);
+
+  // PANT-2911: the model study runs 37 models through this bench, so one provider error must not stop a run.
+  it('retries a provider error twice, and counts a question that still fails as wrong, marked failed', async () => {
+    const tried = new Set<string>();
+    const unavailable = () => Object.assign(new Error('down'), { retryable: true, kind: 'unavailable' });
+    const flaky = {
+      ...fake,
+      async generate(req: LlmRequest<unknown>) {
+        const party = textOf(req, 'party');
+        // The judge never grades this question (the conversation itself would swallow an error into "I did not catch
+        // that"); every other call fails once, then works.
+        if (textOf(req, 'system_notice').includes('Question: Which company')) throw unavailable();
+        const key = `${party}|${textOf(req, 'memory').length}|${textOf(req, 'system_notice')}`;
+        if (!tried.has(key)) {
+          tried.add(key);
+          throw unavailable();
+        }
+        return fake.generate(req);
+      },
+    };
+    const written = process.stderr.write.bind(process.stderr);
+    const lines: string[] = [];
+    const spy = vi.spyOn(process.stderr, 'write').mockImplementation(((chunk: string | Uint8Array) => {
+      lines.push(String(chunk));
+      return true;
+    }) as typeof process.stderr.write);
+    try {
+      const result = await runBench({
+        modules,
+        engine,
+        z,
+        data: {
+          ...data,
+          callers: data.callers.slice(0, 1),
+          weeks: 6,
+          date_moves_in: 3,
+          asked_about: [1],
+          long_calls: [2],
+        },
+        answers: [
+          'adapters.llm: llm.openai-compatible',
+          'llm.openai-compatible.baseUrl: "http://127.0.0.1:9/v1"',
+          'llm.openai-compatible.model: llama3.2',
+        ],
+        adapters: adapters.ADAPTERS.map((adapter) =>
+          adapter.id === flaky.id ? { ...adapter, create: async () => flaky } : adapter,
+        ),
+        sets: 1,
+        price: [1, 2],
+        out: join(out, 'flaky'),
+      });
+      const rows = result.sets[0]?.rows ?? [];
+      const failed = rows.filter((row) => (row as { failed?: string }).failed !== undefined);
+      expect(failed.map((row) => row.question)).toEqual(['Which company do you have me down for?']);
+      expect(failed[0]).toMatchObject({ right: false, said: '', ms: 30000 });
+      // Everything else got through on the retries.
+      expect(rows.length - failed.length).toBeGreaterThan(10);
+      expect(lines.some((line) => line.startsWith('RETRY'))).toBe(true);
+      expect(lines.some((line) => line.startsWith('FAILED'))).toBe(true);
+    } finally {
+      spy.mockRestore();
+      void written;
+    }
   }, 180_000);
 });

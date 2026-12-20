@@ -45,7 +45,11 @@ describe('R0.15 settings: install-level public_base_url (B5.14)', () => {
       expect(refused.err, address).not.toContain('example.com');
     }
     expect((await install('set', 'private_base_url', ADDRESS)).err).toBe(
-      'error: that is not an install-level setting; choose one of: public_base_url, max_concurrent_meetings, callers.shared_memory, callers.keep_receptionist, knowledge_levels, storage_adapter, storage_folder, storage_restic_repository, concierge.google.account, concierge.google.client_id, concierge.google.poll_seconds\n',
+      'error: that is not an install-level setting; choose one of: public_base_url, max_concurrent_meetings, callers.shared_memory, knowledge_levels, storage_adapter, storage_folder, storage_restic_repository, concierge.google.account, concierge.google.client_id, concierge.google.poll_seconds\n',
+    );
+    // Nothing chooses a receptionist for a known caller yet, so there is no setting for it (PANT-2796).
+    expect((await install('set', 'callers.keep_receptionist', 'false')).err).toMatch(
+      /^error: that is not an install-level setting; /,
     );
     expect(await registryFile()).toMatchObject({ settings: [], audit: [] });
 
