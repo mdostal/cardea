@@ -8,6 +8,7 @@ import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
 import { CHATTINESS } from '../contracts/screening.js';
 import { SCREENING_CAPS, stripControl } from '../screening/config.js';
+import { AUTOMATED_LINE_RULE, saysAutomated } from './automated-line.js';
 
 /** Current version of the character folder format. */
 export const CHARACTER_FORMAT_VERSION = 1;
@@ -88,6 +89,9 @@ export const CHARACTER_CAPS = Object.freeze({
   tagline: 160,
   pronouns: 40,
   wikiTitle: 120,
+  /** Live-agent manner notes from Flayr's pack (PANT-2871): greeting, decline, handoff. */
+  mannerNote: 500,
+  automatedLine: 300,
   licenceHolder: 120,
   consentRef: 200,
 });
@@ -152,6 +156,12 @@ export const CharacterPersonaSchema = z.strictObject({
     .optional(),
   /** The character's manner: how much it chats (PANT-2720). The receptionist's own `chattiness` wins. */
   chattiness: z.enum(CHATTINESS, { error: () => 'chattiness must be brief, normal or chatty' }).optional(),
+  /** Live-agent manner notes (PANT-2871): style only, rendered as operator text below the fixed rules. */
+  greeting: operatorText(CHARACTER_CAPS.mannerNote).optional(),
+  decline: operatorText(CHARACTER_CAPS.mannerNote).optional(),
+  handoff: operatorText(CHARACTER_CAPS.mannerNote).optional(),
+  /** The answer to a sincere "are you a person?"; refused unless it says it is automated (D52). */
+  automated_line: operatorText(CHARACTER_CAPS.automatedLine).refine(saysAutomated, AUTOMATED_LINE_RULE).optional(),
 });
 
 /** Who holds the rights to the character and whether it may be used as a live agent (PANT-2894). */
