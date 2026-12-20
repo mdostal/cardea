@@ -227,6 +227,9 @@ tickets:
   PANT-2744:
     kind: test
     why: "macOS script(1) is fed from a cat pipe in the levels suite and new-operator test helper; test only."
+  PANT-2777:
+    kind: plan
+    why: "Grill round 1 across every epic: grill records under .pHive/epics/*/docs/ and .pHive/grill/; planning only."
   PANT-2809:
     kind: plan
     why: "Replanned the s12 phone path (operator address, pairing, push, phone path e2e) and recorded D92."

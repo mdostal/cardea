@@ -19,6 +19,11 @@ tracks:
     - s7-circleback-compare
     - s7-call-review
     - s7-review-regression-fixtures
+  V:
+    name: Voice and manner
+    stories:
+    - s7-warm-never-pushover
+    - s7-room-sound
 critical_path:
 - s7-circleback-compare
 grill:
