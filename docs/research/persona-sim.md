@@ -248,23 +248,6 @@ Ranked by the personas behind them in the first run. Related findings are merged
 | 6 | ~~Review in plain words: labels instead of field names, and for each key shown as "not set", when and how it is typed.~~ Done in PANT-2742, see above. | f10, f29 | 12 (3 blocked) |
 | 7 | The terminal cannot leave a required carrier key for later; three terminal personas left the wizard. Let it wait until after apply, as the browser does. | runs that ended | 3 |
 | 8 | The Google Calendar step needs a Google Cloud client nobody had; say so before it is chosen and offer going back to another calendar. Fixed in PANT-2744: in the live rerun all four chose Private calendar link and none reached the client screen. | runs that ended, refusals | 4 |
-| 9 | The existing numbers screen: number format refused for 7 personas, command-line instructions in the browser, "port" and "VoIP". | f24, f43, refusals | 8 |
-| 10 | Start at boot and the service screen: systemd, podman and Dockerfile with no plain line. | f12, f40 | 11 |
-| 11 | The carrier and call screens: "Auth Token", Deepgram, "line owner (slug)", and the concurrent-calls box left empty. | f13, f22, f26, f37, f42, f45 | 11 |
-| 12 | Say what costs money before the number and carrier screens, and shorten the buying text of "Which number". | f14, f19 | 10 (1 blocked) |
-| 13 | "How it is built": the stack list in plain words. | f15 | 10 |
-| 14 | Forward target: show the number format with an example in the person's own country. | f16 | 10 |
-| 15 | Screening: "press Enter" in a browser, and the warning that empty criteria put nobody through. | f18, f36 | 9 |
-| 16 | Where it runs: what "this machine" and "own server" mean, and what skipping the choice costs. | f20, f25, f32 | 9 |
-| 17 | The answers step asks for terminal commands in the browser and uses "slug". | f21, f28 | 9 |
-| 18 | Meeting screens (invitations, invite address, opening line) are shown to phone-only operators and cite EU rules without saying what to do. | f23, f31, f33, f38 | 8 |
-| 19 | Recording: the legal text is long; patient and client data are not addressed. | f30, f41 | 7 |
-| 20 | `answers.example.yaml` lists no model names per provider and no memory answer for the internal call centre; 3 of 5 answers-file personas were refused on the first try. | refusals | 3 |
-| 21 | Booking does not refer to the calendar just chosen. | f39 | 5 |
-| 22 | "Blurb" (now "What it is for, in one line") had no purpose; check in the next run. | f44 | 5 |
-| 23 | The quick tunnel's missing uptime promise worries those who rely on their number; say what to move to when it matters. | f46 | 5 |
-
-| 8 | The Google Calendar step needs a Google Cloud client nobody had; say so before it is chosen and offer going back to another calendar. Four browser personas could not get past it. | runs that ended, refusals | 4 |
 | 9 | ~~The existing numbers screen: number format refused for 7 personas, command-line instructions in the browser, "port" and "VoIP".~~ Done in PANT-2746, see above. | f24, f43, refusals | 8 |
 | 10 | ~~Start at boot and the service screen: systemd, podman and Dockerfile with no plain line.~~ Done in PANT-2746, see above. | f12, f40 | 11 |
 | 11 | ~~The carrier and call screens: "Auth Token", Deepgram, "line owner (slug)", and the concurrent-calls box left empty.~~ Done in PANT-2746, see above. | f13, f22, f26, f37, f42, f45 | 11 |
