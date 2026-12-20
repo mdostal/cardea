@@ -49,8 +49,20 @@ generated file is excluded from Biome so formatting never changes it. Styles use
 ## Shell
 
 At the design width (360 to 420 px) the shell is one column: the top bar (mark, receptionist
-switcher, "Install", "Pop out"), the screen, and the bottom navigation (Live, Calls, Messages, Talk, Settings,
-Approvals). From 900 px it is two panes, navigation on the left. The switcher lists receptionists with
+switcher, "Install", "Pop out"), the screen, and the bottom bar. From 900 px it is two panes, with every screen
+in the navigation on the left.
+
+The bottom bar (PANT-2739) holds the screens where the daily flows start: Live, Messages, Meetings and
+Approvals, the two with a count among them. Each is marked `bar: true` in `src/app/routes.tsx`. The fifth
+item, "More", opens a sheet from the bottom (`src/app/MoreSheet.tsx`, a native modal dialog) with every other
+screen in route order, including Inbox. A shortcut to "Set up another receptionist" lets the operator
+reach setup in two taps, just as through Settings on desktop. With the bar and sheet together,
+every screen is at most two taps from any screen, and nothing scrolls sideways. Choosing a screen closes the
+sheet, and so do Close, Escape and a tap outside it. More is marked when the open screen is one of the sheet's.
+Its name stays "More", so a screen reader, or a crawler replaying a press, finds it the same way every time.
+Every control of the bar and the sheet is at least 44 px (`--touch`). At 390 px the bar's five items measure
+57 to 91 px wide (`npm run ui:e2e` with `CARDEA_UI_E2E_MEASURES=1` prints them). `test/app/phone-nav.test.tsx`
+walks from every screen to every screen at 390 px. The switcher lists receptionists with
 `receptionist.list` and selects the first. "Pop out" opens the live panel in a 400 x 720 window. On a
 phone the four less used actions (Install, Devices, Pop out, Sign out) sit in one row under the mark and
 the switcher. The screen is the same element in both layouts, so turning a tablet loses nothing typed.
@@ -451,7 +463,8 @@ variable name appears there.
 local port, with the CSP above) and opens it in headless Chromium at 400 x 720 and at 1200 px. It
 signs in with a pairing code on the sign-in screen (the stand-in accepts a fixed sample code), then
 checks the shell, the navigation, the receptionist switcher and both layouts, and steers the sample call:
-take over, say a line, end. There must be no CSP violation and no request to another origin.
+take over, say a line, end. At 390 x 844 it checks that the bottom bar does not scroll sideways, and that
+every control of the bar and of More's sheet is on screen and at least 44 x 44 px. There must be no CSP violation and no request to another origin.
 
 Without an installed browser it prints `skipped: no browser installed` and exits 0. Install one with
 `npx playwright-core install chromium-headless-shell`, or point `CARDEA_UI_E2E_CHROMIUM` at an existing

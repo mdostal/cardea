@@ -249,6 +249,7 @@ Every inbound message is vetted before anything is drafted (PANT-2942, S13.7). T
 | `young_domain` | context | the domain is under 30 days old but its mail passes SPF or DMARC |
 | `auth_failed` | context | DMARC failed, or SPF failed without a DKIM pass |
 | `seller`, `agency` | deflect | the message reads like a sales pitch, or the sender recruits for a client |
+| `networking` | deflect | rules only: the sender asks to network, be useful, stay in touch or swap referrals, and makes no direct ask to buy (a demo, a trial, a price). Quoted text does not count |
 
 The domain age comes from the `domain_lookup.rdap` adapter. It sends only the domain name to the public RDAP service, keeps answers for a day and failures for five minutes, and is never asked about free-mail or verified senders. **A failed lookup holds the message for the operator with a note. It never quarantines.** Tests use a fake lookup and never reach the network.
 
@@ -259,7 +260,7 @@ Rules run first. After them, at most one classification call goes through the re
 The router in code (`triage/route.ts`) picks one route, in this order:
 
 1. Any scam signal, unless the operator released the thread: `quarantine_scam`.
-2. A seller or an agency: `rolodex_or_deflect`. Sellers stay with the pitch controller (`sellers.*` above).
+2. A seller, an agency or a networker: `rolodex_or_deflect`. Sellers stay with the pitch controller (`sellers.*` above), unless the `networking` signal is also raised: a soft networker (`ROLODEX_ONLY`, PANT-2996) is never declined by the pitch controller. The receptionist asks at most two fixed questions (what they do and who their ideal client is; which referrals they give and want), closes with a warm wrap-up that names no calendar, slot or finding, and offers the person to the contacts outbox with `trusted.outcome` `rolodex_only` and their answers under `untrusted.networking` (`whatTheyDo`, `whoTheyServe`, `referralFit`; `contacts-outbox/networking.ts`). The model can never raise `networking`, so it can never move a message off the pitch controller.
 3. Any context signal, a held lookup, or a sender who is not verified: `request_context_first`.
 4. Otherwise `escalate_or_book`.
 
