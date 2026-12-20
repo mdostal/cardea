@@ -215,3 +215,9 @@ tickets:
   PANT-3052:
     kind: test
     why: "scripts/new-operator forwards a custom timeout and accepts gtimeout; its test no longer needs GNU timeout."
+  PANT-3049:
+    kind: fix
+    why: "README five-minute demo and scripts/install-rehearsal use a script that forwards the caller; proved by test/e2e/install-rehearsal.test.ts."
+  PANT-3076:
+    kind: fix
+    why: "scripts/copy-assets.mjs removes a stale migration copy from dist; proved by test/scripts/copy-assets.test.ts."
