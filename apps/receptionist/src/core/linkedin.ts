@@ -1,5 +1,4 @@
-import { ActionSchema, type LlmAdapter, type LlmRequest, memoryPart } from '@cardea/conversation';
-import { z } from 'zod';
+import { memoryPart } from '@cardea/conversation';
 import { LINKEDIN, linkedinPaste, normaliseProfile, type Paste } from '../adapters/channel/linkedin-paste.js';
 import type { RecallHook } from '../calls/recall.js';
 import { TEXT_CONVERSATION_LIMITS } from '../channels/text/limits.js';
@@ -8,7 +7,7 @@ import type { SellersConfig } from '../contracts/index.js';
 import { noteInbound } from '../dispatch/service.js';
 import { RefusedOperationError } from '../operations/registry.js';
 import { getHeldReply, holdReply } from '../replies/store.js';
-import { createPitchController, PITCH_CLOSING_LINE } from '../screening/pitch.js';
+import { newSellerTurnState } from '../screening/seller-turn.js';
 import { openReceptionistFile } from '../store/receptionist-store.js';
 import type { HomePath, Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
@@ -34,42 +33,6 @@ function threadHistory(store: Store): RecallHook {
   };
 }
 
-// Classify in the same guarded turn. The model sees the operator's signs and
-// fit criteria in fixed rules. Strip the routing field before engine validation.
-function sellerTurn(model: LlmAdapter, config: SellersConfig, state: { pitch: boolean; kept: number }): LlmAdapter {
-  return {
-    id: model.id,
-    async generate<T>(request: LlmRequest<T>) {
-      const schema = request.schema;
-      if (!(schema instanceof z.ZodObject) || !schema.shape.say) return model.generate(request);
-      const response = await model.generate({
-        ...request,
-        schema: schema.extend({
-          pitch: z.boolean().describe('Is the sender pitching or selling to the operator, based on the pitch signs?'),
-        }),
-      });
-      const { pitch, ...answer } = response.value;
-      state.pitch = pitch === true;
-      if (state.pitch && typeof answer.say === 'string') {
-        const controller = createPitchController(config);
-        if (state.kept >= config.keepLimit) {
-          answer.say = PITCH_CLOSING_LINE;
-          answer.action = { type: 'end', reason: 'no_fit' };
-        } else {
-          answer.say = controller.evaluateReply(answer.say).say;
-          const action = ActionSchema.safeParse(answer.action);
-          if (
-            action.success &&
-            (action.data.type === 'select' || action.data.type === 'forward' || action.data.type === 'send_link')
-          )
-            answer.action = null;
-        }
-      }
-      return { ...response, value: answer as T };
-    },
-  };
-}
-
 export function linkedinService(
   mechanism: AdapterMechanism,
   readPolicy: (store: Store) => Promise<{ sellers: SellersConfig; expireDays: number }>,
@@ -86,7 +49,7 @@ export function linkedinService(
         const file = await openReceptionistFile(home, slug);
         try {
           const { sellers, expireDays } = await readPolicy(file.store);
-          const state = { pitch: false, kept: 0 };
+          const state = newSellerTurnState();
           const opened = await openReceptionistRuntime({
             home,
             slug,
@@ -97,7 +60,7 @@ export function linkedinService(
             limits: TEXT_CONVERSATION_LIMITS,
             store: file.store,
             sellers,
-            turnModel: (model) => sellerTurn(model, sellers, state),
+            sellerState: () => state,
             threadHistory: threadHistory(file.store),
             ...(live ? { live } : {}),
           });

@@ -32,6 +32,7 @@ import type {
   OperationServices,
   SetupRequest,
 } from '../operations/types.js';
+import type { OperatorAddressService } from '../operator-address/service.js';
 import type { PhoneSetup } from '../phone/setup.js';
 import { phoneSetupCommand } from '../phone/start-hook.js';
 import { createSettingsChooser, receptionistSettings } from '../settings/service.js';
@@ -66,6 +67,7 @@ import {
   presetOf,
   SLUG_KEY,
 } from './steps/core.js';
+import { settleAddress } from './steps/operator-address.js';
 import { PHONE_BUY_KEY, PHONE_NUMBER_KEY, phoneIntentFrom } from './steps/phone.js';
 import { settleWhere } from './where-setup.js';
 
@@ -78,6 +80,7 @@ export interface SetupCore {
   phone?: PhoneSetup;
   /** Installs the user service and checks a local model after apply (s11-where-it-runs). */
   where?: WhereServices;
+  operatorAddress?: OperatorAddressService;
   /** Test seam: faults and kills injected into apply. */
   faults?: ApplyFaults;
   /** Test seam: the OS account recorded with the choices. */
@@ -291,6 +294,7 @@ async function runSetup(
         }
       }
       where = await settleWhere(core.where, home, slug, input.answers, request.by);
+      where.push(...(await settleAddress(core.operatorAddress, home, input.answers, request.by)));
       if (applied.calendar !== undefined) {
         // The receptionist stays either way: a calendar that could not be put up for approval is set up at the terminal.
         try {

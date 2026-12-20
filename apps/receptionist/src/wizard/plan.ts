@@ -1,3 +1,4 @@
+import { ADDRESS_STEP, ADDRESS_URL_STEP } from './steps/operator-address.js';
 // The wizard's plan builder (R0.16, B6.1). It is pure: given the adapter registry, a type preset and
 // the answers so far, it says which steps apply, in order, and which one still needs an answer. The
 // result is plain data, so the runner, the operations and a later graphical front end work from the
@@ -717,7 +718,12 @@ function resolve(
       ...(stagesNumber ? [coreStep(PHONE_NUMBER_STEP), coreStep(existingNumbersStep(homeCountry(answers)))] : []),
       ...(needsPublicAddress ? [coreStep(PUBLIC_ADDRESS_STEP)] : []),
     ],
-    where: [...whereSteps(answers).map(coreStep), ...details(groups.where)],
+    where: [
+      ...whereSteps(answers).map(coreStep),
+      coreStep(ADDRESS_STEP),
+      ...(answers['operator_address.provider'] === 'own_url' ? [coreStep(ADDRESS_URL_STEP)] : []),
+      ...details(groups.where),
+    ],
     integrations: details(groups.integrations),
     [CHARACTER_CAPABILITY]: [
       ...details(groups[CHARACTER_CAPABILITY]),
