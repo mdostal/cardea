@@ -38,6 +38,7 @@ import {
   characterStep,
   wantsCharacterFolder,
 } from './steps/character.js';
+import { CONTEXT_ASKS_NOW_STEP, CONTEXT_ASKS_STEP, writesContextAsksNow } from './steps/context-asks.js';
 import {
   APPLY_STEP,
   ASKED_LATER,
@@ -775,6 +776,9 @@ function resolve(
       coreStep(forwardTargetStep(homeCountry(answers))),
       // How it sounds (PANT-3007): defaulted, so Enter or a script that leaves it out keeps the defaults.
       coreStep(soundStep(answers)),
+      // Asking for context first (PANT-2946): one question, Enter for later; the lines only when written now.
+      coreStep(CONTEXT_ASKS_NOW_STEP),
+      ...(writesContextAsksNow(answers) ? [coreStep(CONTEXT_ASKS_STEP)] : []),
       ...answering,
       ...accounts,
       ...(preset.records ? [coreStep(RECORDING_STEP)] : []),

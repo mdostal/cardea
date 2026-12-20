@@ -64,6 +64,7 @@ describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
       'forward.label',
       'persona.sound',
       'persona.offers',
+      'context_asks.now',
       'recording.audio_default',
     ]);
     expect(prompter.problems).toEqual([]);

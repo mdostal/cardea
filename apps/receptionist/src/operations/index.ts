@@ -1,3 +1,4 @@
+import { CHEATSHEET_OPERATIONS } from './ops/cheatsheet.js';
 import { DISPATCH_OPERATIONS } from './ops/dispatch.js';
 import { INBOUND_OPERATIONS } from './ops/inbound.js';
 import { linkedinMarkSentOperation, linkedinPasteOperation } from './ops/linkedin.js';
@@ -188,6 +189,7 @@ export const ALL_OPERATIONS = [
   ...QUARANTINE_OPERATIONS,
   ...TRUST_OPERATIONS,
   ...INBOUND_OPERATIONS,
+  ...CHEATSHEET_OPERATIONS,
   ...DISPATCH_OPERATIONS,
   linkedinPasteOperation,
   linkedinMarkSentOperation,
