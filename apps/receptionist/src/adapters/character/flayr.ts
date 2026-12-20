@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -6,6 +7,7 @@ import { stringify } from 'yaml';
 import { z } from 'zod';
 import { saysAutomated } from '../../character/automated-line.js';
 import {
+  CHARACTER_MODEL_MAX_BYTES,
   CHARACTER_MODEL_MAX_COUNT,
   CHARACTER_WIKI_MAX_BYTES,
   CHARACTER_WIKI_MAX_PAGES,
@@ -94,7 +96,12 @@ const asset = z.object({
   approved: z.boolean(),
   url: z.string().nullable(),
   ipCheck: z.object({ status: z.string() }).nullish(),
+  // 3D models (role 'model') carry their format and file facts.
+  format: z.string().nullish(),
+  bytes: z.number().int().nonnegative().nullish(),
+  sha256: z.string().nullish(),
 });
+const MODEL_FORMATS = new Set<string>(['vrm', 'glb']);
 
 function clean(value: string | undefined, max: number) {
   return stripControl(value ?? '')
@@ -211,20 +218,25 @@ async function copyImage(folder: string, label: string, url: string) {
   return file;
 }
 
-async function copyModel(folder: string, index: number, format: SupportedModelFormat, url: string) {
+// The download must match the size and SHA-256 Flayr lists, so a swapped or truncated file is skipped.
+async function copyModel(folder: string, index: number, model: z.infer<typeof asset>) {
+  const { format, bytes: size, sha256, url } = model;
+  if (!url || !format || !MODEL_FORMATS.has(format) || !size || !sha256) return undefined;
+  if (size > CHARACTER_MODEL_MAX_BYTES) return undefined;
   let bytes: Buffer;
   try {
-    bytes = await readAsset(url);
+    bytes = await readAsset(url, CHARACTER_MODEL_MAX_BYTES);
   } catch {
     return undefined;
   }
+  if (bytes.length !== size || createHash('sha256').update(bytes).digest('hex') !== sha256.toLowerCase())
+    return undefined;
   const file = `models/model-${index}.${format}`;
-  const model = inspectModelBytes(bytes, format, file);
-  if (!model.ok) return undefined;
+  if (!inspectModelBytes(bytes, format as SupportedModelFormat, file).ok) return undefined;
   const full = join(folder, file);
   mkdirSync(dirname(full), { recursive: true, mode: 0o700 });
   writeFileSync(full, bytes, { mode: 0o600 });
-  return { format, path: file } satisfies CharacterModelEntry;
+  return { format: format as SupportedModelFormat, path: file } satisfies CharacterModelEntry;
 }
 
 function writeWikiPages(
@@ -306,17 +318,16 @@ async function copyModels(
   approved: z.infer<typeof asset>[],
 ): Promise<CharacterModelEntry[] | undefined> {
   const models: CharacterModelEntry[] = [];
+  const seen = new Set<string>();
   for (const a of approved) {
     if (models.length >= CHARACTER_MODEL_MAX_COUNT) break;
-    const tag = a.canonical ?? a.role;
-    if (!a.url) continue;
-    let format: SupportedModelFormat | undefined;
-    if (tag === 'model:vrm') format = 'vrm';
-    else if (tag === 'model:glb') format = 'glb';
-    else if (tag === 'model:gltf') format = 'gltf';
-    if (!format) continue;
-    const copied = await copyModel(folder, models.length + 1, format, a.url);
-    if (copied) models.push(copied);
+    // The same file listed twice is copied once.
+    const sha = a.sha256?.toLowerCase();
+    if (a.role !== 'model' || !sha || seen.has(sha)) continue;
+    const copied = await copyModel(folder, models.length + 1, a);
+    if (!copied) continue;
+    seen.add(sha);
+    models.push(copied);
   }
   return models.length > 0 ? models : undefined;
 }
