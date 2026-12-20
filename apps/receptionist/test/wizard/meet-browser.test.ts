@@ -88,7 +88,10 @@ describe('setting up the browser bot (J3.94)', () => {
     expect(approved.err).toBe('');
     expect(between).toEqual([]);
     expect(await joiners()).toEqual([
-      { id: MEET_BROWSER_ID, settings: { loopback_url: served.url, google_meet_chrome: 'attach', meet_camera: 'stills' } },
+      {
+        id: MEET_BROWSER_ID,
+        settings: { loopback_url: served.url, google_meet_chrome: 'attach', meet_camera: 'stills' },
+      },
     ]);
 
     // One command, pinned by digest and bound to this machine.
