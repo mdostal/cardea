@@ -5,6 +5,7 @@
 // every change of one needs a person at the prompt, and no script, API or MCP call can give that.
 // No output holds a secret.
 import { z } from 'zod';
+import { plannedRefusal } from '../../adapters/planned.js';
 import { type Autonomy, autonomyConnectionOf, autonomyRank, parseAutonomy } from '../../channels/autonomy.js';
 import { catalogue, grants, levelSchema } from '../../knowledge/catalogue.js';
 import { isKeepPeriod, isRepliesHoldOff, type ProtectedBlock, protectedBlockOf } from '../../settings/protected.js';
@@ -261,6 +262,8 @@ export const settingsAdapterOperation: Operation<typeof adapterInput, typeof cha
   slugArg: 'slug',
   scopes: ['admin'],
   mutates: true,
+  // Planned and not built yet: refused with its ticket before a prompt or an approval (PANT-3021).
+  refuse: ({ adapter }) => plannedRefusal(adapter),
   confirm: {
     // Whether an adapter is replaced is only known once the settings are read, so every choice is confirmed.
     required: () => true,

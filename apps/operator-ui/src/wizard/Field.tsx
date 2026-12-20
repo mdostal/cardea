@@ -37,8 +37,11 @@ function Help({ id, text }: { id: string; text: string | undefined }) {
 
 /** A choice's options: as `wizard.next` worded them, or each choice as it is when it has no words. */
 function choiceOptions(field: WizardFieldView): WizardChoiceOption[] {
-  if (field.options !== undefined && field.options.length === (field.choices ?? []).length) return field.options;
-  return (field.choices ?? []).map((choice) => ({ value: choice, label: choice }));
+  const choices = field.choices ?? [];
+  // The planned options (PANT-3021) follow the built ones and are not among `choices`.
+  const built = (field.options ?? []).filter((option) => option.planned === undefined);
+  if (field.options !== undefined && built.length === choices.length) return field.options;
+  return choices.map((choice) => ({ value: choice, label: choice }));
 }
 
 export function Field({ field, value, onChange, problem }: FieldProps) {
@@ -48,7 +51,13 @@ export function Field({ field, value, onChange, problem }: FieldProps) {
   const described = [field.help ? helpId : '', problem ? problemId : ''].filter(Boolean).join(' ') || undefined;
 
   if (field.kind === 'choice' || field.kind === 'boolean') {
-    const options: { value: string | boolean; label: string; about?: string; note?: string }[] =
+    const options: {
+      value: string | boolean;
+      label: string;
+      about?: string;
+      note?: string;
+      planned?: { ticket: string };
+    }[] =
       field.kind === 'boolean'
         ? [
             { value: true, label: field.labels?.yes ?? 'Yes' },
@@ -57,7 +66,9 @@ export function Field({ field, value, onChange, problem }: FieldProps) {
         : choiceOptions(field);
     const technical = options.filter(
       (option): option is WizardChoiceOption =>
-        typeof option.value === 'string' && option.value.toLowerCase() !== option.label.toLowerCase(),
+        typeof option.value === 'string' &&
+        option.planned === undefined &&
+        option.value.toLowerCase() !== option.label.toLowerCase(),
     );
     return (
       <fieldset data-field={field.name} data-kind={field.kind} aria-describedby={described}>
@@ -66,22 +77,37 @@ export function Field({ field, value, onChange, problem }: FieldProps) {
           {field.required ? null : <span className="small muted"> (optional)</span>}
         </legend>
         <Help id={helpId} text={field.help} />
-        {options.map((option) => (
-          <label key={String(option.value)} className="opt">
-            <input
-              type="radio"
-              name={`${id}-${field.name}`}
-              checked={value === option.value}
-              onChange={() => onChange(option.value)}
-              aria-invalid={problem ? true : undefined}
-            />
-            <span className="opt-text">
-              <span>{option.label}</span>
-              {option.about ? <span className="small muted opt-about">{option.about}</span> : null}
-              {option.note ? <span className="small muted opt-note">{option.note}</span> : null}
-            </span>
-          </label>
-        ))}
+        {options.map((option) =>
+          option.planned === undefined ? (
+            <label key={String(option.value)} className="opt">
+              <input
+                type="radio"
+                name={`${id}-${field.name}`}
+                checked={value === option.value}
+                onChange={() => onChange(option.value)}
+                aria-invalid={problem ? true : undefined}
+              />
+              <span className="opt-text">
+                <span>{option.label}</span>
+                {option.about ? <span className="small muted opt-about">{option.about}</span> : null}
+                {option.note ? <span className="small muted opt-note">{option.note}</span> : null}
+              </span>
+            </label>
+          ) : (
+            // Planned, not built yet (PANT-3021): shown after the built ones, greyed, never selectable. Its
+            // words are text; the ticket says what builds it.
+            <label key={String(option.value)} className="opt" data-planned="true">
+              <input type="radio" name={`${id}-${field.name}`} checked={false} disabled aria-disabled="true" readOnly />
+              <span className="opt-text">
+                <span>{option.label}</span>
+                <span className="opt-planned">
+                  Planned, not built yet · <span data-ticket>{option.planned.ticket}</span>
+                </span>
+                {option.about ? <span className="small muted opt-about">{option.about}</span> : null}
+              </span>
+            </label>
+          ),
+        )}
         {technical.length > 0 ? (
           <details className="technical-names small muted">
             <summary>Technical names</summary>

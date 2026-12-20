@@ -196,12 +196,16 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'main.ts'),
       // Extraction reads only the channel number to interpret national phone numbers.
       join('core', 'meeting-contacts.ts'),
+      // A meeting's people wait in the outbox only when a contact book is chosen (adapters.contacts_sink).
+      join('core', 'meeting-outbox.ts'),
       join('core', 'meetings-access.ts'),
       join('core', 'meetings-chat.ts'),
       join('core', 'meetings-live.ts'),
       join('core', 'meetings-watch.ts'),
       join('core', 'meetings.ts'),
       join('core', 'outreach.ts'),
+      // Reads `callers.shared_memory` only, to resolve a contact's links across receptionists (PANT-2796).
+      join('core', 'pairing-side.ts'),
       join('core', 'receptionist-runtime.ts'),
       // Connecting off-site backups writes the install storage settings (PANT-2887).
       join('core', 'storage-services.ts'),
