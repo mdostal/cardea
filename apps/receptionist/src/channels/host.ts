@@ -57,6 +57,7 @@ import {
   speechHold,
   speechRulesText,
 } from '../screening/index.js';
+import { newSellerTurnState, type SellerTurnState, sellerTurn } from '../screening/seller-turn.js';
 import { behaviourOf, type ReceptionistTypeId } from '../types/behaviour.js';
 import type { ElevationFilter } from './elevation-filter.js';
 import type { PairingFilter } from './pairing-filter.js';
@@ -186,6 +187,12 @@ export interface ConversationHostDeps {
    * what it holds reaches neither the model nor the engine.
    */
   pairing?(session: { sessionId: string; contact: ContactRef; live: LiveConversation }): PairingFilter;
+  /**
+   * The seller state of a session whose config has `sellers` (screening/seller-turn.ts); a fresh one
+   * per session by default. A channel whose thread spans sessions supplies its own, seeded with the
+   * replies already kept.
+   */
+  sellerState?(): SellerTurnState;
   /**
    * In-call knowledge elevation and re-lock filter (PANT-2677): checks a passphrase outside the
    * model, elevates an internal call when enabled, and drops back to the caller's own levels when
@@ -357,7 +364,11 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const rules = policy.rules();
       // First: an unanswered recording question refuses the session before anything is built.
       const recording = await deps.recording?.begin({ sessionId, channelSessionRef });
-      const llm = await deps.llm();
+      // The seller limits hold on every channel, in code: the turn model is wrapped whenever sellers are set.
+      const sellers = config.sellers === undefined ? undefined : (deps.sellerState?.() ?? newSellerTurnState());
+      const model = await deps.llm();
+      const llm =
+        config.sellers === undefined || sellers === undefined ? model : sellerTurn(model, config.sellers, sellers);
       const info: HostSessionInfo = Object.freeze({
         sessionId,
         contact,
@@ -483,6 +494,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           sink: deps.outcomeSink,
           newMessageId: deps.newId,
           now: () => new Date(deps.clock.now()).toISOString(),
+          ...(sellers === undefined ? {} : { endedWhy: () => (sellers.closed ? ('pitch_kept' as const) : undefined) }),
         },
         newSessionId: () => sessionId,
         ...(deps.realtime === undefined
