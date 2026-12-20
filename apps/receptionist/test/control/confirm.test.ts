@@ -44,6 +44,7 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'dispatch.webhook.clear': { slug: 'studio' },
   'meetings.decline': { slug: 'studio', id: 'meeting-1' },
   'meetings.join': { slug: 'studio', way_in: 'https://example.zoom.us/j/00000000000' },
+  'meetings.mode': { slug: 'studio', id: 'meeting-1', mode: 'networking' },
   'meetings.joiners.remove': { slug: 'studio', adapter: 'channel.test-meet' },
   'meetings.chat.import': {
     slug: 'studio',
@@ -204,6 +205,7 @@ function makeRecordingRegistry(op: AnyOperation) {
       }
       if (op.name === 'meetings.contacts.extract') return { added: 1, incomplete: false };
       if (op.name.startsWith('meetings.contacts.')) return { id: 'draft-1', state: 'draft' };
+      if (op.name === 'meetings.mode') return { id: 'meeting-1', mode: 'networking', changed: true };
       if (op.name.startsWith('meetings.')) return { id: 'meeting-1', state: 'scheduled', changed: true };
       if (op.name === 'knowledge.add' || op.name === 'knowledge.update') return { entry: KNOWLEDGE_ENTRY };
       if (op.name === 'knowledge.remove') return { id: 'opening-hours', removed: true };

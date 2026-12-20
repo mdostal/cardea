@@ -5,6 +5,8 @@
 export interface ErasureStatementInput {
   slug: string;
   providerRecordingsCount: number;
+  /** Rows erased from the install contacts outbox; left out when not yet known (before the removal runs). */
+  contactProposalsRemoved?: number;
   secretsPurged: readonly string[];
   secretsKept: readonly string[];
   hasExternalMemory?: boolean;
@@ -22,6 +24,9 @@ export function buildErasureStatement(input: ErasureStatementInput): ErasureStat
     `Database for ${input.slug} (knowledge, contacts, calls, transcripts, messages, settings)`,
     `Adapter files under receptionists/${input.slug}/`,
     'Route bindings in the instance registry',
+    input.contactProposalsRemoved === undefined
+      ? `Contact proposals ${input.slug} made, in the contacts outbox (install/memory.db), whatever their state`
+      : `Contact proposals ${input.slug} made, in the contacts outbox (install/memory.db), whatever their state (${input.contactProposalsRemoved} erased)`,
   ];
 
   const recordingLine =

@@ -29,6 +29,7 @@ import {
   type WizardPlanOptions,
 } from './plan.js';
 import { answersRulesStep, answersStep } from './steps/answers.js';
+import { CONTEXT_ASKS_NOW_STEP, CONTEXT_ASKS_STEP } from './steps/context-asks.js';
 import { choiceHeader, IDENTITY_STEP, isSetupCapability, presetOf, SETUP_CHOICES, TYPE_STEP } from './steps/core.js';
 import { EXISTING_NUMBERS_STEP, PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
 import { REACH_STEP } from './steps/reach.js';
@@ -121,6 +122,8 @@ function knownFields(registry: Registry): Map<string, PlanField> {
     answersStep(),
     answersRulesStep(),
     soundStep({}),
+    CONTEXT_ASKS_NOW_STEP,
+    CONTEXT_ASKS_STEP,
     RECORDING_STEP,
     REACH_STEP,
     PHONE_NUMBER_STEP,

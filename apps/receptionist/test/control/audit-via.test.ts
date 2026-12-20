@@ -305,6 +305,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       counts: { calls: 0, messages: 0, turns: 0, events: 0 },
       providerRecordings: 0,
       routeBindingsRemoved: 0,
+      contactProposalsRemoved: 0,
       secretsPurged: [],
       secretsKept: [],
       callsNotKept: [],
@@ -690,6 +691,18 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   'meetings.leave': {
     input: { slug: 'studio', id: 'meeting-1' },
     output: { id: 'meeting-1', state: 'ended', changed: true },
+  },
+  'meetings.mode': {
+    input: { slug: 'studio', id: 'meeting-1', mode: 'networking' },
+    output: { id: 'meeting-1', mode: 'networking', changed: true },
+  },
+  'meetings.intro.approve': {
+    input: { slug: 'studio', id: 'meeting-1' },
+    output: { id: 'meeting-1', posted: true },
+  },
+  'meetings.intro.decline': {
+    input: { slug: 'studio', id: 'meeting-1' },
+    output: { id: 'meeting-1', posted: false },
   },
   'meetings.chat.live': {
     input: {

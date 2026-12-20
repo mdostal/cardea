@@ -32,6 +32,8 @@ const NOT_SECRET: Record<string, readonly string[]> = {
   'where.receive': ['required_secrets'],
   // The label of a context item the pipeline sent with its list, never a credential.
   'dispatch.show': ['key'],
+  // The same context label, shown on the pre-call cheatsheet of a thread a dispatch started (PANT-2946).
+  'inbound.cheatsheet': ['key'],
 };
 const home = '/nonexistent/cardea-home' as HomePath;
 
