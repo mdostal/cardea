@@ -1,5 +1,5 @@
 import { WritableStream } from 'node:stream/web';
-import type { MediaSocket } from '../gemini-live/session.js';
+import type { LiveMedia } from '../gemini-live/runtime.js';
 import { linearToMulaw, mulaw8kToPcm16k } from '../phone-audio.js';
 
 /** Mono PCM in both directions. The RTC reader resamples before delivering 20 ms frames. */
@@ -49,7 +49,7 @@ export function rtcCaller(url: string, token: () => Promise<string>): JoinCaller
 
 /** Install the listener synchronously so heldMedia can flush before the room joins.
  * Bound the queue to two seconds, including frames waiting for captureFrame. */
-export async function phoneLeg(socket: MediaSocket, join: JoinCaller, signal: AbortSignal, fail: () => void) {
+export async function phoneLeg({socket, roomSound, streamId}: LiveMedia, join: JoinCaller, signal: AbortSignal, fail: () => void) {
   const queued: Buffer[] = [];
   let bytes = 0;
   let publish: Awaited<ReturnType<JoinCaller>> | undefined;
@@ -75,7 +75,8 @@ export async function phoneLeg(socket: MediaSocket, join: JoinCaller, signal: Ab
     if (signal.aborted) return;
     try {
       const frame = JSON.parse(text);
-      if (frame.event === 'stop') return socket.close(1000);
+      if (frame.streamId !== streamId) return socket.close(1008);
+      if (frame.event === 'stop') return fail();
       if (frame.event !== 'media' || frame.media?.track !== 'inbound') return;
       const payload = frame.media.payload;
       if (typeof payload !== 'string' || payload.length > 10668) return socket.close(1008);
@@ -89,13 +90,25 @@ export async function phoneLeg(socket: MediaSocket, join: JoinCaller, signal: Ab
       socket.close(1008);
     }
   });
+  function play(pcm: Int16Array) {
+    if (!socket.isOpen()) return;
+    const payload = Buffer.from(pcm.map(linearToMulaw)).toString('base64');
+    socket.send(JSON.stringify({ event: 'playAudio', media: { contentType: 'audio/x-mulaw', sampleRate: 8000, payload } }));
+  }
+  // Mix only on the carrier side. The worker must never hear the bed.
+  const mixer = await roomSound?.().catch(() => undefined);
+  signal.throwIfAborted();
+  if (mixer) {
+    signal.addEventListener('abort', () => {
+      mixer.stop();
+      // Drain the 40 ms D79 fade before stop closes a still-writable stream.
+      play(mixer.bed(320));
+    }, {once:true});
+  }
   const capture = await join(
     (pcm) => {
       if (signal.aborted || !socket.isOpen()) return;
-      const payload = Buffer.from(pcm.map(linearToMulaw)).toString('base64');
-      socket.send(
-        JSON.stringify({ event: 'playAudio', media: { contentType: 'audio/x-mulaw', sampleRate: 8000, payload } }),
-      );
+      play(!mixer ? pcm : pcm.some(Boolean) ? mixer.mix(pcm) : mixer.bed(pcm.length));
     },
     signal,
     fail,

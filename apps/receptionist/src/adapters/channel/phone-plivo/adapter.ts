@@ -170,7 +170,7 @@ async function connect(call: Call, socket: PublicSocket, streamId: string) {
   else call.fallback = live;
   const { sessionId } = live;
   // Raw runtimes say their own greeting. Gemini Live also needs speech for fixed lines and held calls.
-  if (raw && takesMedia(runtime)) runtime.bindMedia(sessionId, { socket: raw, streamId, speech: desk.speech });
+  if (raw && takesMedia(runtime)) runtime.bindMedia(sessionId, { socket: raw, streamId, speech: desk.speech, roomSound: wiring.roomSound });
   else if (bridge && !takesMedia(runtime)) runtime.bindSocket(sessionId, bridge.relay);
   // A voice that greets says the greeting itself, below, and the session times it there.
   const greets = !raw && call.speech.greets === true && Boolean(call.greeting);

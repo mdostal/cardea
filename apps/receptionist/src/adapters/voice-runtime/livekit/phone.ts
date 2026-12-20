@@ -123,7 +123,7 @@ export function liveKitPhone(hub: PhoneRooms, timers: VoiceTimers): LiveKitPhone
         if (!socket.isOpen()) stop();
         const [worker, startAudio] = await Promise.race([
           aborted,
-          Promise.all([ready, phoneLeg(socket, server.caller(room), signal, stop)]),
+          Promise.all([ready, phoneLeg(binding, server.caller(room), signal, stop)]),
         ]);
         signal.throwIfAborted();
         if (!worker.isOpen()) throw new Error('Voice worker left');

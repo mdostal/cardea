@@ -51,6 +51,7 @@ it('keeps early caller frames in order at 16 kHz and plays only agent audio back
     c.relay.raw(
       JSON.stringify({
         event: 'media',
+        streamId: 'stream',
         media: { track: 'inbound', payload: Buffer.alloc(160, byte).toString('base64') },
       }),
     );
