@@ -141,8 +141,7 @@ function envelope(list: Fixture[]): { threads: InboxThreadRow[]; untrusted: Untr
   return { threads: list.map((f) => f.row), untrusted };
 }
 
-function setup() {
-  const list = fixtures();
+function setup(list = fixtures()) {
   const { client, calls } = createFakeClient({
     ...defaultHandlers(),
     'inbound.report': () => ({
@@ -282,6 +281,19 @@ describe('the Inbox page', () => {
       id: 'rpl_client',
       text: 'Tuesday at 11 instead.',
     });
+  });
+
+  it('directs manual DM drafts to Waiting replies without offering to send', async () => {
+    const list = fixtures();
+    const row = list[0]?.row;
+    if (!row?.reply) throw new Error('Missing draft fixture');
+    row.connection = 'channel.dm-bridge';
+    row.reply.sent_from = 'manual';
+    setup(list);
+    await screen.findByText(/Copy the draft in Waiting replies/);
+    const dm = within(card('escalate_or_book'));
+    expect(dm.queryByRole('button', { name: 'Approve and send' })).toBeNull();
+    expect(dm.queryByText(GMAIL_SEND_LATER)).toBeNull();
   });
 
   it('a Gmail draft says approving here is not available yet and calls nothing', async () => {

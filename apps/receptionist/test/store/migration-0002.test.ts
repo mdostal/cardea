@@ -114,6 +114,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0035',
       '0036',
       '0037',
+      '0038',
       '0040',
       '0041',
     ]);
@@ -137,6 +138,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       'dispatch_outcomes',
       'dispatch_webhook',
       'dispatches',
+      'dm_receipts',
       'existing_numbers',
       'held_replies',
       'inbound_threads',

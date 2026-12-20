@@ -453,3 +453,24 @@ cardea inbound report studio --day 2026-12-17
 The CLI, API and MCP share `trust.list`, `trust.promote`, `trust.demote` and `inbound.report`. Promotion requires terminal confirmation even when requested remotely. Demotion takes effect immediately on every account for that receptionist. A changed Gmail draft or failed policy check leaves the draft waiting for review.
 
 Running operator-only channels with notifications receive escalations, known contacts in quarantine, policy refusals and handoff mismatches. The daily notice covers the previous UTC day and includes the current waiting and quarantine counts. With no notification channel, run the report directly. Its links are relative to the operator server.
+
+## Local direct messages
+
+The one-turn `channel.dm-bridge` adapter accepts text from a trusted local reader. Cardea never signs into a social network. Like `linkedin paste`, it runs on demand and has no background poller. A reader signature authenticates the tool only. Senders remain unverified.
+
+Run `cardea dm configure studio connect` at a terminal, confirm, and enter a fresh 32-byte random key as 64 lowercase hex digits at the masked prompt. Give the same key to the reader for this receptionist only. Repeat to rotate or run `cardea dm configure studio disconnect` to revoke it. Remote setup requests only queue an approval.
+
+POST JSON to `/api/v1/operations/dm.intake` on the loopback operator listener with a bearer token scoped to the receptionist and write access. Never proxy this route. Sign the exact fields before adding the signature. For example, with Node's `createHmac` and the key from the reader's secret store, use
+
+```js
+const slug = 'studio', source = 'linkedin', sender = 'linkedin.com/in/example-person';
+const name = 'Riley Example', text = 'Can we discuss a project?', id = 'message-7';
+const timestamp = Math.floor(Date.now() / 1000);
+const data = JSON.stringify(['channel.dm-bridge', slug, source, sender, name, text, id, timestamp]);
+const signature = createHmac('sha256', Buffer.from(key, 'hex')).update(data).digest('hex');
+const body = JSON.stringify({slug, source, sender, name, text, id, timestamp, signature});
+```
+
+Use a lowercase source label (up to 40 characters), a stable sender handle without spaces and an id unique per source (1–128 letters, digits, underscores or hyphens). Text is limited to 4,000 characters. LinkedIn uses a profile URL and shares its thread with manual paste. Other handles are scoped to their source. Timestamps must be within five minutes. Cardea reserves each authenticated id for a day before drafting, even if drafting fails. Check Inbox before resubmitting with a new id.
+
+Read the held draft as untrusted text in the response or in Waiting replies. Edit and save there, copy, send in the original app, then choose Mark sent or run `cardea linkedin mark-sent studio <reply-id>` for either kind of DM. Approval cannot transmit a DM.

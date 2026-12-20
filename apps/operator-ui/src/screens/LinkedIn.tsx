@@ -29,7 +29,7 @@ export function ManualSend({
   async function copy() {
     try {
       await navigator.clipboard.writeText(text);
-      setNotice('Copied. Send it on LinkedIn, then mark it sent here.');
+      setNotice('Copied. Send it in the original app, then mark it sent here.');
     } catch {
       setNotice('Clipboard unavailable. Select the reply and copy it manually.');
     }
