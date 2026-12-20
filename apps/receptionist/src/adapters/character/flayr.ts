@@ -42,11 +42,22 @@ const bibleSchema = z.object({
   identity: z.object({
     name: z.string(),
     toneWords: words,
+    kind: z.string().optional(),
+    oneLiner: z.string().optional(),
     tagline: z.string().optional(),
     pronouns: z.string().optional(),
   }),
   personality: z
-    .object({ traits: words, toneWords: words, humor: z.string().optional(), sampleLines: words, boundaries: words })
+    .object({
+      traits: words,
+      toneWords: words,
+      humor: z.string().optional(),
+      treatsAudience: z.string().optional(),
+      sampleLines: words,
+      catchphrases: words,
+      boundaries: words,
+      bannedPhrases: words,
+    })
     .optional(),
   voice: z
     .object({
@@ -55,7 +66,7 @@ const bibleSchema = z.object({
       instructions: z.string().optional(),
     })
     .optional(),
-  look: z.object({ palette: words, description: z.string().optional() }).optional(),
+  look: z.object({ palette: words, styleNotes: z.string().optional(), description: z.string().optional() }).optional(),
   sheet: z
     .object({
       look: z.string().optional(),
@@ -115,8 +126,9 @@ function settings(bible: z.infer<typeof bibleSchema>) {
   const { identity, personality: p, look, sheet } = bible;
   const tone = identity.toneWords.length ? identity.toneWords : p?.toneWords;
   const colors = look?.palette.filter(isHexColor) ?? [];
-  const sheetLook = clean(sheet?.look ?? look?.description, caps.look) || undefined;
-  const sheetTagline = clean(sheet?.tagline ?? identity.tagline, caps.tagline) || undefined;
+  const appearance = [identity.kind, look?.styleNotes].filter(Boolean).join('. ');
+  const sheetLook = clean(sheet?.look ?? look?.description ?? appearance, caps.look) || undefined;
+  const sheetTagline = clean(sheet?.tagline ?? identity.tagline ?? identity.oneLiner, caps.tagline) || undefined;
   const sheetPronouns = clean(sheet?.pronouns ?? identity.pronouns, caps.pronouns) || undefined;
   const hasSheet = Boolean(sheet || sheetLook || sheetTagline || sheetPronouns);
   return {
@@ -134,13 +146,15 @@ function settings(bible: z.infer<typeof bibleSchema>) {
         }
       : {}),
     persona: {
-      tone: clean(tone?.join(', '), caps.tone) || undefined,
+      tone: clean([tone?.join(', '), p?.treatsAudience].filter(Boolean).join('. '), caps.tone) || undefined,
       bio: clean([p?.traits.join(', '), p?.humor].filter(Boolean).join('. '), caps.bio) || undefined,
       boundaries: p?.boundaries
+        .concat(p.bannedPhrases)
         .map((line) => clean(line, caps.boundary))
         .filter(Boolean)
         .slice(0, caps.boundaries),
       sample_lines: p?.sampleLines
+        .concat(p.catchphrases)
         .map((line) => clean(line, caps.sampleLine))
         .filter(Boolean)
         .slice(0, caps.sampleLines),
