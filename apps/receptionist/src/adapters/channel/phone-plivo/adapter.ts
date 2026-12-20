@@ -14,6 +14,7 @@ import {
 import type { PublicHttpHandler, PublicSocket, PublicSocketHandler } from '../../../contracts/public-routes.js';
 import { whisperLine } from '../../../phone/connect-whisper.js';
 import { publicRoutePath } from '../../../public/route-grammar.js';
+import type { RoomSoundMixer } from '../../../room-sound/mixer.js';
 import type { CarrierSpeechRuntime } from '../../voice-runtime/carrier-speech/runtime.js';
 import { type GeminiLiveRuntime, takesMedia } from '../../voice-runtime/gemini-live/runtime.js';
 import type { PhoneTwilioWiring } from '../phone-twilio/descriptor.js';
@@ -40,6 +41,8 @@ export interface PlivoWiring extends Omit<PhoneTwilioWiring, 'runtime'> {
   /** Carrier speech through the Deepgram bridge, or a runtime that takes the raw stream (Gemini Live, PANT-2921). */
   runtime: CarrierSpeechRuntime | GeminiLiveRuntime;
   resolveLine(slug: string): Promise<object | undefined>;
+  /** The room sound of one call at the stream's 8 kHz (D79); undefined for none. */
+  roomSound?(): Promise<RoomSoundMixer | undefined>;
   /**
    * The receptionist's text-to-speech adapter, with its character's voice when one is installed, read
    * afresh for each call (PANT-2785). Without one, or when it gives no WAV, the channel's own voice speaks.
@@ -145,7 +148,11 @@ async function connect(call: Call, socket: PublicSocket, streamId: string) {
   const bridge = raw
     ? undefined
     : mediaBridge(socket, streamId, id, call.speech, wiring.interruptible, () => failed(call));
-  if (bridge) socket.onMessage(bridge.frame);
+  if (bridge) {
+    // A room sound that cannot be opened is no room sound, never a failed call.
+    void wiring.roomSound?.().then(bridge.roomSound, () => undefined);
+    socket.onMessage(bridge.frame);
+  }
   const caller = phoneContact({
     salt: await wiring.contactSalt(),
     from: call.from,

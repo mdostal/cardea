@@ -108,6 +108,7 @@ const mediaBase = {
 export const TextMeetingMediaSchema = z.object({
   ...mediaBase,
   kind: z.literal('text'),
+  pauseRoomSound: fn<(paused: boolean) => void>().optional(),
   onUtterance: fn<(cb: (utterance: MeetingUtterance) => void) => void>(),
   speak: fn<(text: string) => Promise<void>>(),
   interrupt: fn<() => void>(),

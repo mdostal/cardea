@@ -64,6 +64,9 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'context_asks.now': false,
       'reach.browser_voice': false,
       'reach.phone': false,
+      'room_sound.choice': 'none',
+      'room_sound.kinds': 'home,coffee_shop,traffic,music,office,call_centre',
+      'room_sound.level_dbfs': '-30',
       'character.mode': 'none',
     });
     expect(spy.calls[0]?.secrets.size).toBe(0);
@@ -264,6 +267,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'integrations.skip',
       'character.skip',
       'character.mode',
+      'room_sound.choice',
       'stack.recommended',
       'screening.fit_criteria',
       'screening.greeting',
