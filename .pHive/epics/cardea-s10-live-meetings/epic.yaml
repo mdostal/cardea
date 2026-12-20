@@ -30,6 +30,7 @@ tracks:
     - s10-attach-real-chrome
     - s10-meet-ears
     - s10-meet-chat-live
+    - s10-networking-mode
   S:
     name: Speech and calendar routing
     stories:
