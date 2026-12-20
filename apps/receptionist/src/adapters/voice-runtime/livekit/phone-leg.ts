@@ -49,7 +49,12 @@ export function rtcCaller(url: string, token: () => Promise<string>): JoinCaller
 
 /** Install the listener synchronously so heldMedia can flush before the room joins.
  * Bound the queue to two seconds, including frames waiting for captureFrame. */
-export async function phoneLeg({socket, roomSound, streamId}: LiveMedia, join: JoinCaller, signal: AbortSignal, fail: () => void) {
+export async function phoneLeg(
+  { socket, roomSound, streamId }: LiveMedia,
+  join: JoinCaller,
+  signal: AbortSignal,
+  fail: () => void,
+) {
   const queued: Buffer[] = [];
   let bytes = 0;
   let publish: Awaited<ReturnType<JoinCaller>> | undefined;
@@ -93,17 +98,23 @@ export async function phoneLeg({socket, roomSound, streamId}: LiveMedia, join: J
   function play(pcm: Int16Array) {
     if (!socket.isOpen()) return;
     const payload = Buffer.from(pcm.map(linearToMulaw)).toString('base64');
-    socket.send(JSON.stringify({ event: 'playAudio', media: { contentType: 'audio/x-mulaw', sampleRate: 8000, payload } }));
+    socket.send(
+      JSON.stringify({ event: 'playAudio', media: { contentType: 'audio/x-mulaw', sampleRate: 8000, payload } }),
+    );
   }
   // Mix only on the carrier side. The worker must never hear the bed.
   const mixer = await roomSound?.().catch(() => undefined);
   signal.throwIfAborted();
   if (mixer) {
-    signal.addEventListener('abort', () => {
-      mixer.stop();
-      // Drain the 40 ms D79 fade before stop closes a still-writable stream.
-      play(mixer.bed(320));
-    }, {once:true});
+    signal.addEventListener(
+      'abort',
+      () => {
+        mixer.stop();
+        // Drain the 40 ms D79 fade before stop closes a still-writable stream.
+        play(mixer.bed(320));
+      },
+      { once: true },
+    );
   }
   const capture = await join(
     (pcm) => {
