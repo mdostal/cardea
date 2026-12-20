@@ -183,6 +183,7 @@ const failedDecision = (): TriageDecision => ({
   notes: [TRIAGE_FAILED_NOTE],
   verified: false,
   seller: false,
+  networking: false,
   classifier: 'not_needed',
   mayDraft: false,
 });

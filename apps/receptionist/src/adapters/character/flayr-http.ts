@@ -70,7 +70,7 @@ export async function readFlayr(key: string, path: string): Promise<unknown> {
   }
 }
 
-export async function readAsset(raw: string) {
+export async function readAsset(raw: string, limit = CHARACTER_IMAGE_MAX_BYTES) {
   const url = new URL(raw);
   const host = url.hostname.replace(/^\[|\]$/g, '');
   if (
@@ -81,5 +81,5 @@ export async function readAsset(raw: string) {
     /(^|\.)(localhost|local)\.?$/i.test(host)
   )
     throw refused();
-  return flayrTransport.get(url, {}, CHARACTER_IMAGE_MAX_BYTES);
+  return flayrTransport.get(url, {}, limit);
 }

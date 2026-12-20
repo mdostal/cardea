@@ -61,7 +61,8 @@ const fieldOutput = z.strictObject({
   labels: z.strictObject({ yes: z.string(), no: z.string() }).optional(),
   /**
    * How each choice reads, in the order of `choices` (PANT-2740): a plain label, what it is for, and
-   * its cost and speed. `value` is the raw id, shown only under the technical names.
+   * its cost and speed. `value` is the raw id, shown only under the technical names. Planned options
+   * (PANT-3021) follow the built ones and are not in `choices`.
    */
   options: z
     .array(
@@ -70,6 +71,8 @@ const fieldOutput = z.strictObject({
         label: z.string(),
         about: z.string().optional(),
         note: z.string().optional(),
+        /** Set on an option that is planned and not built yet: after the built ones, never a choice. */
+        planned: z.strictObject({ ticket: z.string() }).optional(),
       }),
     )
     .optional(),

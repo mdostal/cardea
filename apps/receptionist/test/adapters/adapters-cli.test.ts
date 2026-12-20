@@ -9,7 +9,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { ADAPTERS } from '../../src/adapters/index.js';
 import { secretsLocal } from '../../src/adapters/secrets-local.js';
-import { APPLICATION_CAPABILITY_IDS, CAN_BE_CHOSEN, CAPABILITY_IDS, NOT_AVAILABLE } from '../../src/capabilities.js';
+import {
+  APPLICATION_CAPABILITY_IDS,
+  CAN_BE_CHOSEN,
+  CAPABILITY_IDS,
+  NOT_AVAILABLE,
+  PLANNED,
+} from '../../src/capabilities.js';
 import { chooseAdapter } from '../../src/core/adapters.js';
 import { createAdapterMechanism } from '../../src/core/main.js';
 import type { Logger } from '../../src/log/logger.js';
@@ -68,17 +74,22 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     const cli = adapterCli(await homeWith('studio'));
     const { capabilities, adapters } = await list(cli);
 
-    expect(capabilities).toHaveLength(19);
-    expect(capabilities).toEqual([...CAPABILITY_IDS]);
+    // The nineteen, then `host`: only planned so far (PANT-3021), so it has no id in the list above.
+    expect(capabilities).toHaveLength(20);
+    expect(capabilities).toEqual([...CAPABILITY_IDS, 'host']);
     // Every capability appears, and secrets and memory have defaults.
     for (const capability of capabilities) expect(rowsOf(adapters, capability).length, capability).toBeGreaterThan(0);
     expect(rowsOf(adapters, 'secrets')).toEqual([
       { capability: 'secrets', adapter: 'secrets.local', title: 'Local secrets', state: 'active', choose: null },
     ]);
     for (const row of adapters.filter((r) => r.capability !== 'secrets' && r.capability !== 'memory')) {
-      // Registered is choosable: only a capability with no adapter is called not available.
-      expect(row.state, `${row.capability} ${row.adapter}`).toBe(row.adapter === null ? NOT_AVAILABLE : CAN_BE_CHOSEN);
-      expect(row.choose === null, `${row.capability} ${row.adapter}`).toBe(row.adapter === null);
+      // Registered is choosable: only a capability with no adapter is called not available, and one
+      // that is planned and not built yet is called planned (PANT-3021), whatever the capability.
+      const expected = row.adapter === null ? NOT_AVAILABLE : row.state === PLANNED ? PLANNED : CAN_BE_CHOSEN;
+      expect(row.state, `${row.capability} ${row.adapter}`).toBe(expected);
+      expect(row.choose === null, `${row.capability} ${row.adapter}`).toBe(
+        row.adapter === null || row.state === PLANNED,
+      );
     }
     expect(adapters.filter((r) => r.state === NOT_AVAILABLE).map((r) => r.capability)).toEqual(['stt', 'email']);
     expect(Object.fromEntries(adapters.map((r) => [r.adapter, r.choose]))).toMatchObject({
@@ -116,7 +127,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     // Every adapter of the static list is shown under its own capability.
     expect(
       adapters
-        .filter((r) => r.adapter !== null)
+        .filter((r) => r.adapter !== null && r.state !== PLANNED)
         .map((r) => r.adapter)
         .sort(),
     ).toEqual(ADAPTERS.map((a) => a.id).sort());
@@ -127,16 +138,17 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     const plain = await cli.run('adapters', 'list');
     expect(plain.code).toBe(0);
     expect(plain.out).toMatch(
-      /^capabilities: secrets, memory, llm, stt, tts, channel, numbers, voice_runtime, calendar, booking, email, translation, room_sound, embeddings, notes_source, storage, character, outreach_check, contacts_sink$/m,
+      /^capabilities: secrets, memory, llm, stt, tts, channel, numbers, voice_runtime, calendar, booking, email, translation, room_sound, embeddings, notes_source, storage, character, outreach_check, contacts_sink, host$/m,
     );
-    expect(plain.out).toMatch(/^secrets\s+secrets\.local\s+Local secrets\s+active\s+-$/m);
-    expect(plain.out).toMatch(/^stt\s+-\s+-\s+not available in this version\s+-$/m);
-    expect(plain.out).toMatch(/^memory\s+memory\.builtin\s+Built-in memory\s+active\s+-$/m);
-    expect(plain.out).toMatch(/^llm\s+llm\.openai\s+.+\s+can be chosen\s+cardea settings wizard <slug> llm$/m);
+    expect(plain.out).toMatch(/^secrets\s+secrets\.local\s+Local secrets\s+active(\s+-)+$/m);
+    expect(plain.out).toMatch(/^stt\s+-\s+-\s+not available in this version(\s+-)+$/m);
+    expect(plain.out).toMatch(/^memory\s+memory\.builtin\s+Built-in memory\s+active(\s+-)+$/m);
+    expect(plain.out).toMatch(/^llm\s+llm\.openai\s+.+\s+can be chosen\s+cardea settings wizard <slug> llm(\s+-)+$/m);
 
     // With `secrets.local` alone, as the mechanism first shipped: every other capability has nothing.
     const only = await list(adapterCli(await homeWith('studio'), { adapters: [secretsLocal] }));
-    expect(only.adapters).toHaveLength(19);
+    // Planned entries are listed whatever the build holds (PANT-3021); they are no adapter of the build.
+    expect(only.adapters.filter((r) => r.state !== PLANNED)).toHaveLength(19);
     expect(only.adapters.filter((r) => r.state === NOT_AVAILABLE).map((r) => r.capability)).toEqual(
       CAPABILITY_IDS.filter((id) => id !== 'secrets'),
     );
@@ -156,8 +168,10 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     ]);
 
     const plain = await cli.run('adapters', 'list');
-    expect(plain.out).toMatch(/^toy\s+toy\.one\s+Toy toy\.one\s+alternative\s+cardea settings wizard <slug> toy$/m);
-    expect(plain.out).toMatch(/^toy\s+toy\.two\s+Toy toy\.two\s+active\s+-$/m);
+    expect(plain.out).toMatch(
+      /^toy\s+toy\.one\s+Toy toy\.one\s+alternative\s+cardea settings wizard <slug> toy(\s+-)*$/m,
+    );
+    expect(plain.out).toMatch(/^toy\s+toy\.two\s+Toy toy\.two\s+active(\s+-)+$/m);
 
     // The resolver hands out the active one only.
     const runtime = cli.mechanism.open(home);
@@ -216,7 +230,9 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       const rows = rowsOf(adapters, id);
       expect(rows.length, id).toBeGreaterThan(0);
       for (const row of rows)
-        expect(row.state, `${id} ${row.adapter}`).toBe(row.adapter === null ? NOT_AVAILABLE : CAN_BE_CHOSEN);
+        expect(row.state, `${id} ${row.adapter}`).toBe(
+          row.adapter === null ? NOT_AVAILABLE : row.state === PLANNED ? PLANNED : CAN_BE_CHOSEN,
+        );
     }
 
     // The registry refuses an adapter of an id that is not one of the twelve.
