@@ -260,7 +260,7 @@ export function WaitingReplies() {
                   />
 
                   <div className="actions">
-                    {detail.reply.channel_id === 'channel.linkedin-paste' ? (
+                    {['channel.linkedin-paste', 'channel.dm-bridge'].includes(detail.reply.channel_id) ? (
                       <ManualSend
                         key={detail.reply.id}
                         slug={slug}

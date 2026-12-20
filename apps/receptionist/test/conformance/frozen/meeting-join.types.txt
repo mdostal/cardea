@@ -26,6 +26,8 @@ onState: fn<(cb: (signal: MeetingStateSignal) => void) => void>(),
 
 close: fn<() => Promise<void>>(),
 
+pauseRoomSound: fn<(paused: boolean) => void>().optional(),
+
 onUtterance: fn<(cb: (utterance: MeetingUtterance) => void) => void>(),
 
 speak: fn<(text: string) => Promise<void>>(),
@@ -33,6 +35,8 @@ speak: fn<(text: string) => Promise<void>>(),
 interrupt: fn<() => void>(),
 
 onRoom: fn<(cb: (signal: MeetingRoomSignal) => void) => void>().optional(),
+
+sendChat: fn<(text: string) => Promise<void>>().optional(),
 
 attach: fn<(conversation: LiveConversation, contact: ContactRef) => Promise<void>>(),
 

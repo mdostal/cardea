@@ -138,15 +138,23 @@ describe('recording.state in the running service (UI.59)', () => {
     expect(kept).not.toContain('Second thing, off the record.');
   });
 
-  it('a start reaches only a live call of its own receptionist, and the CLI and public listener have none', async () => {
+  it('a start reaches only a live call of its own receptionist; the CLI reaches it through the service, the public listener never', async () => {
     const { p, call, input, id } = await talking();
     await p.confirmed('calls.recording.stop', input);
     const crossed = await p.confirmed('calls.recording.start', { slug: OTHER_SLUG, session_id: id });
     expect(crossed.status).toBe(400);
     expect(crossed.body.error.message).toMatch(/^not_live: /);
-    const shell = await p.h.run(['calls', 'recording-start', SLUG, id, '--yes']);
-    expect(shell.exitCode).toBe(1);
-    expect(shell.err).toContain('can only be started from the running Cardea service');
+    // The CLI is another process: it asks the running service, which holds the call (PANT-2787).
+    const elsewhere = await p.h.run(['calls', 'recording-start', OTHER_SLUG, id, '--yes']);
+    expect(elsewhere.exitCode).toBe(1);
+    expect(elsewhere.err).toMatch(/not_live: /);
+    const started = await p.h.run(['calls', 'recording-start', SLUG, id, '--yes']);
+    expect(started.err).toBe('');
+    expect(started.exitCode).toBe(0);
+    await until(async () => (await p.live())[0]?.recording_state === 'recording');
+    const stopped = await p.h.run(['calls', 'recording-stop', SLUG, id, '--yes']);
+    expect(stopped.err).toBe('');
+    expect(stopped.exitCode).toBe(0);
     const open = await fetch(`${p.publicUrl}/api/v1/operations/calls.recording.start`, {
       method: 'POST',
       headers: { authorization: `Bearer ${p.bearer}`, 'content-type': 'application/json' },

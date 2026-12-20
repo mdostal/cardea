@@ -68,4 +68,9 @@ export interface LlmAdapter {
    * ignored, because the next `generate` reports it.
    */
   warm?(signal: AbortSignal): Promise<void>;
+  /**
+   * The same adapter (provider, key and endpoint) with another model, for example the background brain
+   * of a two-speed conversation (PANT-2904). Absent where the adapter cannot change its model.
+   */
+  withModel?(model: string): LlmAdapter;
 }

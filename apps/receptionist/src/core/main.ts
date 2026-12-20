@@ -8,7 +8,7 @@ import {
   type Registry,
   type TtsAdapter,
 } from '@cardea/conversation';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { createHostedBots, type HostedBots } from '../adapters/channel/meet-hosted/bots.js';
 import { meetHostedDescriptor } from '../adapters/channel/meet-hosted/descriptor.js';
 import { PLIVO } from '../adapters/channel/phone-plivo/adapter.js';
@@ -28,6 +28,7 @@ import {
 import { LLM_KEY_SECRET } from '../adapters/llm/descriptor-common.js';
 import { mnemosyneSpacesHere } from '../adapters/memory/mnemosyne/index.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
+import { roomSoundClips } from '../adapters/room-sound/clips.js';
 import { googleSpeech } from '../adapters/tts/google.js';
 import { takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
 import { livekitRuntimeDescriptor } from '../adapters/voice-runtime/livekit/descriptor.js';
@@ -38,11 +39,14 @@ import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notic
 import { followCharacterState } from '../character/states.js';
 import { readInstalledCharacter } from '../character/store.js';
 import { meetingBotVoiceOf, withCharacterVoice, writeMeetingBotEnvFile } from '../character/voice.js';
+import { ROOM_SOUND_CAPABILITY, type RoomSoundAdapter, type RoomSoundBed } from '../contracts/room-sound.js';
 import { createApiPlugin } from '../control/api/plugin.js';
 import { createEventStream } from '../control/events-stream/index.js';
 import { allowedHostsFrom, registerGuards } from '../control/guards.js';
 import { createMcpHttpPlugin } from '../control/mcp/http.js';
 import { createOperatorUi } from '../control/ui/mount.js';
+import { withDispatch } from '../dispatch/open.js';
+import { startDispatchTicker } from '../dispatch/ticker.js';
 import { type ConversationEventBus, createEventBus } from '../events/bus.js';
 import { createLiveJournal, LIVE_JOURNAL_DEFAULTS, type LiveJournal } from '../events/journal.js';
 import { askService } from '../home/ask-service.js';
@@ -55,7 +59,9 @@ import type { InstallAuditKind } from '../log/audit.js';
 import { createLogger, type Logger } from '../log/logger.js';
 import { storedHostedWiring } from '../meetings/hosted.js';
 import { buildJoinerKinds, type JoinerKinds } from '../meetings/joiners.js';
+import { harvestLine } from '../meetings/networking/live.js';
 import type { MeetingRunnerClock } from '../meetings/runner.js';
+import { dispatchSettings } from '../operations/dispatch-settings.js';
 import { operations } from '../operations/index.js';
 import type {
   AdapterServices,
@@ -64,6 +70,9 @@ import type {
   UiAuditKind,
   WizardServices,
 } from '../operations/types.js';
+import { addressCheckMount } from '../operator-address/check.js';
+import { createOperatorHosts } from '../operator-address/hosts.js';
+import { createOperatorAddressService } from '../operator-address/service.js';
 import { meetingDialDoctorFindings } from '../phone/meeting-dial.js';
 import { createPhoneSetup } from '../phone/setup.js';
 import { phoneDoctorFindings } from '../phone/setup-state.js';
@@ -72,8 +81,10 @@ import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
 import { createRepliesService } from '../replies/service.js';
+import { writeWav } from '../room-sound/pcm.js';
 import { DEFAULT_STORAGE_ADAPTER, installStorageChoice, openInstalledRegistry } from '../settings/install.js';
-import { meetingsOf, repliesExpireDaysOf, sellersOf, textLimitsOf } from '../settings/schema.js';
+import { systemStoreSettings } from '../settings/operator-address.js';
+import { meetingsOf, repliesExpireDaysOf, roomSoundOf, sellersOf, textLimitsOf } from '../settings/schema.js';
 import {
   createSettingsChooser,
   createSettingsServices,
@@ -103,6 +114,7 @@ import {
 } from './adapters.js';
 import { agentChannelFindings, createAgentPeerServices, createAgentPeers } from './agent-peers.js';
 import { createBookingServices } from './booking.js';
+import { createCalendarBusy } from './calendar-busy.js';
 import { hasWaitingMemory, openCallerCards, startCardRetries } from './caller-cards.js';
 import { bookingNoticeFindings, createChannelsServices } from './channels-services.js';
 import { startComparisons } from './comparisons.js';
@@ -275,6 +287,12 @@ export function instanceServices(
   });
   // Where Cardea runs: this machine's user service, a move over SSH, the local model's check call.
   const where = createWhereServices({ open: mechanism.open, adapters: mechanism.registry, env, version });
+  // The trusted https address a phone reaches the operator listener on (D92).
+  const operatorAddress = createOperatorAddressService({
+    store: systemStoreSettings,
+    env,
+    onSignInUrl: (url) => process.stderr.write(`Sign in to Tailscale at ${url}\n`),
+  });
   return {
     ...coreServices,
     receptionistStatus,
@@ -284,9 +302,11 @@ export function instanceServices(
       open: mechanism.open,
       phone,
       where,
+      operatorAddress,
       mnemosyneSpaces: () => mnemosyneSpacesHere(env),
     }),
     where,
+    operatorAddress,
     async finishPhoneSetup(home, slug, by) {
       const outcome = await phone.finish(home, slug, by);
       if (outcome.state === 'none') return { ok: false, reason: outcome.lines.join(' ') };
@@ -345,6 +365,7 @@ export function instanceServices(
     }),
     meetingChat: createMeetingChatServices(),
     meetingContacts: meetingContacts(mechanism),
+    calendarBusy: createCalendarBusy({ open: (home) => mechanism.open(home) }),
     booking: createBookingServices({
       open: (home) => mechanism.open(home),
     }),
@@ -360,6 +381,13 @@ export function instanceServices(
         return answer === undefined ? undefined : answer.ok ? { ok: true } : answer;
       },
     }),
+    // A CLI process holds no mail connection: it asks the running service to draft what waits (PANT-2939).
+    dispatch: {
+      async nudge(home, slug) {
+        const answer = await askService(home, 'dispatch.work', { slug }, SEND_ANSWER_MS);
+        return answer?.ok === true;
+      },
+    },
     recordUiAudit,
     async doctor(home: HomePath, probeModel?: boolean): Promise<DoctorFinding[]> {
       const findings = await runDoctor({ home, env });
@@ -378,6 +406,8 @@ export function instanceServices(
         findings.push(...(await recordingDoctorFindings(home)));
         // A phone path whose number was never found, bought or bound cannot take a call.
         findings.push(...(await phoneDoctorFindings(home)));
+        // The operator address, and whether the nonce check still passes through it.
+        findings.push(...(await operatorAddress.doctor(home)));
         // Dialling into meetings needs the number and its carrier account; a note says which is missing.
         findings.push(
           ...(await meetingDialDoctorFindings(home, (slug, secret) =>
@@ -562,6 +592,15 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     kinds: mechanism.joinerKinds,
     warn: warnFor,
     ...(opts.meetingsClock === undefined ? {} : { clock: opts.meetingsClock }),
+    // Networking mode (PANT-2766): the intro ask and the follow-up packet go to the operator's channels.
+    notify: async (slug, text) => notices?.tell(slug, text),
+    async harvest(slug, id) {
+      const { added, incomplete } = await meetingContacts(mechanism).extract(home, slug, id, {
+        actor: 'system',
+        via: 'cli',
+      });
+      await notices?.tell(slug, harvestLine(slug, id, added, incomplete));
+    },
   });
   const baseServices = instanceServices(env, mechanism);
   const services: OperationServices = {
@@ -582,6 +621,19 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     ...(connected === undefined
       ? {}
       : {
+          // The running service holds the mail connections, so it prepares a dispatch's mail drafts (PANT-2939).
+          dispatch: {
+            mail: {
+              has: (slug, connection) => connected.get(slug)?.instance(connection)?.compose !== undefined,
+              async compose(slug, connection, message) {
+                const instance = connected.get(slug)?.instance(connection);
+                if (instance?.compose === undefined)
+                  throw new Error(`Channel ${connection} is not running for ${slug}.`);
+                const made = await instance.compose(message);
+                return { thread: made.thread, replyId: made.held };
+              },
+            },
+          },
           replies: createRepliesService({
             deliver: async (slug, reply, text) => {
               const instance = connected.get(slug)?.instance(reply.channelId);
@@ -716,9 +768,13 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       });
     }
     try {
+      // The stored operator address and a check in progress pass the host guard (D92).
+      const operatorHosts = createOperatorHosts(home, { readStored: systemStoreSettings.read });
+      await operatorHosts.refresh();
+      const extraHosts = (request: FastifyRequest) => operatorHosts.hosts(request);
       const controlPlugin = Object.assign(
         async (app: FastifyInstance) => {
-          registerGuards(app, { bindHost: config.operator.host, env });
+          registerGuards(app, { bindHost: config.operator.host, env, extraHosts });
           await app.register(createApiPlugin(operations, { home, services }));
           if (env.CARDEA_MCP_HTTP === '1') {
             await app.register(
@@ -726,7 +782,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
                 operations,
                 { home, services },
                 {
-                  policy: { bindHost: config.operator.host, allowedHosts: allowedHostsFrom(env) },
+                  policy: { bindHost: config.operator.host, allowedHosts: allowedHostsFrom(env), extraHosts },
                 },
               ),
             );
@@ -747,10 +803,12 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           home,
           env,
           bindHost: config.operator.host,
+          extraHosts,
           audit: (kind) => recordUiAudit(home, kind),
           ...(opts.uiDist === undefined ? {} : { dist: opts.uiDist }),
         }),
         events: streams,
+        addressCheck: addressCheckMount(home),
         ...(mount === undefined ? {} : { mount }),
       });
     } catch (error) {
@@ -847,6 +905,15 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       ),
     onError: (error) => logger.warn({ err: error }, 'nightly backup to the install storage adapter failed'),
   });
+  // Holds the drafts and follow-ups of dispatches that wait, and delivers outcomes to a webhook (PANT-2939).
+  const dispatches = startDispatchTicker({
+    receptionists: () => receptionists.filter((r) => r.state === 'ready').map((r) => r.slug),
+    work: (slug) =>
+      withDispatch(home, slug as Slug, { ...(services.dispatch ?? {}) }, dispatchSettings, async (engine) => {
+        await engine.work();
+      }),
+    log: logger,
+  });
   // What the last run did not finish: calls that cannot be searched yet, and card updates.
   const comparisons = startComparisons(
     mechanism,
@@ -880,7 +947,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         streams.dispose();
         live.close();
         nightly.stop();
-        await Promise.all([retention.stop(), cardRetries.stop(), comparisons.stop()]);
+        await Promise.all([retention.stop(), cardRetries.stop(), comparisons.stop(), dispatches.stop()]);
         await stopHooks();
         await Promise.all([listeners.operator.close(), listeners.public?.close()]);
         // Open test conversations are hung up and written like any other call.
@@ -1021,6 +1088,29 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     bySlug.set(slug, owners);
     return owners;
   };
+  /** The rate of the loop handed to the meeting page, which resamples it to its own. */
+  const MEET_ROOM_SOUND_RATE = 16000;
+  /**
+   * The room sound of one call or meeting of a receptionist (D79): its stored choice, played by the
+   * room sound adapter chosen for it, or by this build's own when none is. Undefined for none.
+   */
+  const roomSoundFor = async (
+    home: HomePath,
+    slug: string,
+    sampleRate: number,
+    runtime?: HomeRuntime,
+  ): Promise<RoomSoundBed | undefined> => {
+    try {
+      const { document } = await readReceptionistFile(home, slug as Slug, readSettings);
+      const settings = roomSoundOf(document);
+      if (settings.choice === 'none') return undefined;
+      const chosen = await runtime?.resolver.get(slug, ROOM_SOUND_CAPABILITY);
+      const adapter = chosen?.ok ? (chosen.instance as RoomSoundAdapter) : roomSoundClips;
+      return adapter.open({ home, settings, sampleRate });
+    } catch {
+      return undefined;
+    }
+  };
   const wirePhone = async (scope: Scope) => {
     const origin = made.get(scope);
     if (origin === undefined || stored === undefined) {
@@ -1050,6 +1140,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     if (!origin) throw new Error('Unknown Plivo scope');
     return {
       ...(await wirePhone(scope)),
+      roomSound: async () => (await roomSoundFor(origin.home, scope.id, 8000, origin.runtime))?.mixer,
       async resolveLine(target) {
         const row = (await origin.runtime.access.receptionists()).find((r) => r.slug === target && r.state === 'ready');
         if (!row || (await origin.runtime.choose(row.slug, 'channel'))?.adapterId !== PLIVO) return;
@@ -1107,6 +1198,17 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       const bus = made.get(scope)?.live?.bus;
       if (bus === undefined) return () => {};
       return followCharacterState(bus, scope.id, onState);
+    },
+    roomSound(scope) {
+      const origin = made.get(scope);
+      if (origin === undefined) return undefined;
+      return {
+        // Read at each join, so a change of setting holds from the next meeting on.
+        async resolve() {
+          const bed = await roomSoundFor(origin.home, scope.id, MEET_ROOM_SOUND_RATE, origin.runtime);
+          return bed === undefined ? undefined : writeWav(bed.mixer.loop(), MEET_ROOM_SOUND_RATE);
+        },
+      };
     },
   });
   const wired = new Map<AdapterDescriptor<string>, AdapterDescriptor<string>>([

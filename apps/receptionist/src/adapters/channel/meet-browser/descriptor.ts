@@ -10,7 +10,7 @@ import { openAttachedChrome } from './attach.js';
 import type { MeetCameraConfig } from './camera.js';
 import { openChrome, profileReady, signInCommand, stableChrome } from './chrome.js';
 import { connectBot, loopbackFetch, type OpenWire } from './client.js';
-import { googleMeet } from './google-meet.js';
+import { type GoogleMeetRoomSound, googleMeet } from './google-meet.js';
 import {
   BOT_TOOLS,
   createMeetBrowserJoiner,
@@ -50,6 +50,8 @@ export interface MeetBrowserOptions {
   camera?: (scope: Scope) => Promise<MeetCameraConfig | undefined> | MeetCameraConfig | undefined;
   /** Optional hook that subscribes to `character.state` events for this receptionist. */
   subscribeCharacterState?: (scope: Scope, onState: (state: CharacterState) => void) => () => void;
+  /** Optional hook that gives the receptionist's room sound for a Google Meet (D79). */
+  roomSound?: (scope: Scope) => GoogleMeetRoomSound | undefined;
 }
 
 interface BotHealth {
@@ -172,15 +174,22 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
       const joiner = createMeetBrowserJoiner({
         botUrl,
         clock,
-        meet: googleMeet(scope.dir, tts, clock, mode === 'launch' ? openChrome : openAttachedChrome, {
-          ...(mode === 'attach' && opts.onChat
-            ? { onChat: async (id: string, lines: LiveChatLine[]) => opts.onChat?.(scope, id, lines) }
-            : {}),
-          resolveCamera: () => opts.camera?.(scope),
-          ...(opts.subscribeCharacterState === undefined
-            ? {}
-            : { subscribeState: (fn) => opts.subscribeCharacterState?.(scope, fn) ?? (() => {}) }),
-        }),
+        meet: googleMeet(
+          scope.dir,
+          tts,
+          clock,
+          mode === 'launch' ? openChrome : openAttachedChrome,
+          {
+            ...(mode === 'attach' && opts.onChat
+              ? { onChat: async (id: string, lines: LiveChatLine[]) => opts.onChat?.(scope, id, lines) }
+              : {}),
+            resolveCamera: () => opts.camera?.(scope),
+            ...(opts.subscribeCharacterState === undefined
+              ? {}
+              : { subscribeState: (fn) => opts.subscribeCharacterState?.(scope, fn) ?? (() => {}) }),
+          },
+          opts.roomSound?.(scope),
+        ),
         ...(openWire === undefined ? {} : { openWire }),
       });
       const login = () => signInCommand(scope.dir);

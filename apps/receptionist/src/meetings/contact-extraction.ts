@@ -77,7 +77,7 @@ async function enrich(model: LlmAdapter, messages: Message[], rows: Evidence[][]
 
 const email = /\b[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,63}\b/gi;
 const website = /(?<![\w@.-])(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,63}\b(?:[/?#][^\s<>"']*)?/gi;
-const suspicious =
+export const suspicious =
   /ignore (?:all |your |the )*(?:previous|prior|instructions)|system (?:notice|prompt)|(?:^|\n)\s*(?:system|assistant|developer)\s*:|["'](?:email|role|approved|name)["']\s*:|(?:approve|reject) (?:all|every)|<\/?(?:system|script|tool)\b/i;
 const referral =
   /\b(?:his|her|their|colleague|reach out to|contact them|on behalf of|belongs to|someone else|not mine)\b|\b\w+['’]s\s+(?:e-?mail|address|phone|linkedin|number)/i;

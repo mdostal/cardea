@@ -12,7 +12,7 @@ import type {
 import type { LiveChatLine } from '../../../meetings/chat/types.js';
 import { openAttachedChrome } from './attach.js';
 import type { MeetCameraConfig } from './camera.js';
-import { panelReader } from './chat.js';
+import { panelReader, panelWriter } from './chat.js';
 import type { JoinerClock } from './joiner.js';
 import { captionReader, meetPage } from './meet-page.js';
 import { roomTracker } from './rooms.js';
@@ -30,6 +30,12 @@ export interface GoogleMeetCameraOptions {
   subscribeState?: (fn: (state: CharacterState) => void) => () => void;
 }
 
+/** Room sound of a meeting (D79). */
+export interface GoogleMeetRoomSound {
+  /** One seamless loop as a WAV file at its set level, or undefined for none. */
+  resolve(): Promise<Uint8Array | undefined> | Uint8Array | undefined;
+}
+
 type Controls = ReturnType<typeof meetPage>;
 
 /** How often the caption loop also looks for breakout rooms: every so many reads. */
@@ -41,6 +47,7 @@ function mediaFor(
   clock: JoinerClock,
   close: () => Promise<void>,
   left: AbortSignal,
+  chat: (text: string) => Promise<void>,
 ): TextMeetingMedia {
   const states = new Set<(event: MeetingStateSignal) => void>();
   const listeners = new Set<(line: MeetingUtterance) => void>();
@@ -119,6 +126,10 @@ function mediaFor(
     onRoom(cb) {
       movers.add(cb);
     },
+    async sendChat(text) {
+      if (left.aborted) throw new Error('Meet chat unavailable');
+      await chat(text);
+    },
     interrupt() {
       speaking?.abort();
       void page.stop().catch(() => {});
@@ -149,6 +160,7 @@ export function googleMeet(
   clock: JoinerClock,
   open: (dir: string) => Promise<MeetBrowser> = openAttachedChrome,
   cameraOpts?: GoogleMeetCameraOptions,
+  roomSound?: GoogleMeetRoomSound,
 ) {
   let active: { id: string; close: () => Promise<void> } | undefined;
   const stopped: JoinResult = { state: 'refused', reason: 'not_admitted' };
@@ -220,7 +232,20 @@ export function googleMeet(
           if (!left.signal.aborted) void joinedPage.setCameraState(state).catch(() => {});
         });
       }
-      return { state: 'joined', media: mediaFor(page, voice, clock, close, left.signal) };
+      // Room sound never holds up or fails a join; it stops while a person has the conversation.
+      const bed = await Promise.resolve(roomSound?.resolve()).catch(() => undefined);
+      const chat = panelWriter(tab, url.pathname.split('/')[1] ?? '');
+      const media = mediaFor(page, voice, clock, close, left.signal, chat);
+      if (bed !== undefined && !left.signal.aborted) {
+        const joinedPage = page;
+        const play = (on: boolean) => {
+          if (left.signal.aborted) return;
+          void (on ? joinedPage.roomSound(bed) : joinedPage.stopRoomSound()).catch(() => {});
+        };
+        play(true);
+        media.pauseRoomSound = (paused) => play(!paused);
+      }
+      return { state: 'joined', media };
     } catch {
       return left.signal.aborted ? stopped : { state: 'failed', reason: 'provider_error' };
     } finally {

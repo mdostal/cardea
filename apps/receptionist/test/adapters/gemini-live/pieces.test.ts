@@ -164,7 +164,7 @@ describe('the wire, over a real socket to the fake Live server', () => {
       expect(server.headers[0]?.['x-goog-api-key']).toBe('fake-key-not-real');
       expect(server.paths[0]).toContain('BidiGenerateContent');
       const setup = server.received[0]?.setup as Record<string, unknown> | undefined;
-      expect(setup).toBeDefined();
+      expect(setup).toMatchObject({ realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: 800 } } });
       expect(JSON.stringify(setup)).toContain('Puck');
       expect(server.received[1]).toEqual({
         clientContent: {
