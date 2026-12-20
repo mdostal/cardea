@@ -28,10 +28,17 @@ export const LOCAL_MODEL_ADAPTER = 'llm.openai-compatible';
 /** Where Ollama, the usual local server, answers on the machine Cardea runs on. */
 export const LOCAL_MODEL_ADDRESS = 'http://localhost:11434/v1';
 
+// What each place is, in words (PANT-2746, f20: nine of thirty simulated personas stopped to work out
+// whether their front-desk PC or office server was "this machine" or "a server of yours").
 export const PLACE_STEP: CoreWizardStep = {
   id: WHERE_PLACE_KEY,
   title: 'Where Cardea runs',
-  help: 'On a server of yours, Cardea is installed there and this receptionist is copied over without its keys.',
+  help: [
+    'This machine is the computer you are setting Cardea up on now, whether a laptop, a desk PC or',
+    'an office server. A server of yours is another computer you already log in to from here, such',
+    'as a rented server; Cardea is installed there and this receptionist is copied over without its',
+    'keys. Not sure? Keep this machine.',
+  ].join('\n'),
   fields: [
     {
       name: WHERE_PLACE_KEY,
@@ -46,14 +53,19 @@ export const PLACE_STEP: CoreWizardStep = {
   ],
 };
 
+// "Boot" in words, and what it means for calls (PANT-2746, f40, f12).
 export const BOOT_STEP: CoreWizardStep = {
   id: WHERE_BOOT_KEY,
-  title: 'Start at boot',
-  help: 'Install a user service so Cardea starts when this machine does. Nothing needs root.',
+  title: 'Start when the computer turns on',
+  help: [
+    'Cardea can start by itself each time this computer is turned on, so you never start it by hand.',
+    'It costs nothing and needs no administrator password. Either way, calls are answered only while',
+    'this computer is on and awake.',
+  ].join('\n'),
   fields: [
     {
       name: WHERE_BOOT_KEY,
-      label: 'Start Cardea at boot?',
+      label: 'Start Cardea when this computer turns on?',
       kind: 'boolean',
       required: true,
       default: false,
@@ -65,7 +77,7 @@ export const BOOT_STEP: CoreWizardStep = {
 export const SERVICE_STEP: CoreWizardStep = {
   id: WHERE_SERVICE_KEY,
   title: 'How it starts',
-  help: 'Either way Cardea starts by itself when this machine does. Not sure? Keep the first.',
+  help: 'Either way Cardea starts by itself when this computer does. Not sure? Keep the first; the second is only for people who already use containers.',
   fields: [
     {
       name: WHERE_SERVICE_KEY,

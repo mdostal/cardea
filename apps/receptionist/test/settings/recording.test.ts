@@ -212,6 +212,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('meetings', 'people.ts'),
       join('meetings', 'policy.ts'),
       join('meetings', 'rules.ts'),
+      // A dispatch reads the stored connections and how long a held reply waits (PANT-2939), handed to the engine.
+      join('operations', 'dispatch-settings.ts'),
       // The Inbox list reads the `channels` block and the response switches: where approving a draft sends it (PANT-2940).
       join('operations', 'ops', 'inbound.ts'),
       // Scenario validation uses the meeting fields only, before queuing the batch.

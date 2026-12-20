@@ -21,6 +21,7 @@ import { secretFieldOf, secretFields } from '../../wizard/secret-fields.js';
 import {
   APPLY_STEP_ID,
   BRAND_KEY,
+  CALENDAR_CAPABILITY,
   presetOf,
   REVIEW_STEP_ID,
   reviewLines,
@@ -113,10 +114,17 @@ const nextOutput = z.strictObject({
   /**
    * The protected values the plan asks for: whether one is held, and the command that sets it at a
    * terminal. `after_apply` is true while the receptionist does not exist yet: the value is set once
-   * it does, so the plan goes on without it.
+   * it does, so the plan goes on without it. `held_for_approval` marks a new receptionist's calendar
+   * link: the browser may send it with the setup, and it is kept secret until approved at the terminal.
    */
   protected_values: z.array(
-    z.strictObject({ field: z.string(), present: z.boolean(), after_apply: z.boolean(), command: z.string() }),
+    z.strictObject({
+      field: z.string(),
+      present: z.boolean(),
+      after_apply: z.boolean(),
+      command: z.string(),
+      held_for_approval: z.literal(true).optional(),
+    }),
   ),
   /** What apply will create or change, one line per answer; empty until every step is answered. */
   review: z.array(z.string()),
@@ -300,6 +308,9 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
           present,
           after_apply: !registered,
           command: secretCommand(slug, secret.capability),
+          ...(!registered && input.capability === undefined && secret.capability === CALENDAR_CAPABILITY
+            ? { held_for_approval: true as const }
+            : {}),
         });
         if (present || !registered) answers[field.name] = SECRET_PROVIDED;
       }

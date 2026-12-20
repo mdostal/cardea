@@ -40,6 +40,25 @@ const INIT = [
 ];
 
 describe('M5.46 wizard: answering', { timeout: 120_000 }, () => {
+  it('offers a second model with a selected provider and requires terminal review', async () => {
+    const h = setupHome();
+    const given = {
+      ...plainAnswers('studio'),
+      type: 'full',
+      'adapters.llm': 'llm.openai-compatible',
+      'llm.openai-compatible.baseUrl': 'http://127.0.0.1:9/v1',
+      'llm.openai-compatible.model': 'llama3.2',
+      'brain.model': 'strong',
+    };
+    const denied = await h.services.initInstance(h.home, { answers: given, by: { actor: 'operator', via: 'cli' } });
+    expect(denied).toMatchObject({ ok: false, reason: expect.stringContaining('brain.model') });
+    const accepted = await h.services.initInstance(h.home, {
+      answers: given,
+      by: { actor: 'operator', via: 'cli', confirmedVia: 'prompt' },
+    });
+    expect(accepted).toMatchObject({ ok: true });
+    expect((await h.settings('studio')).brain).toEqual({ model: 'strong' });
+  });
   it('answers step only when responding', () => {
     const registry = testRegistry();
     const full = presetOf({ type: 'full' });

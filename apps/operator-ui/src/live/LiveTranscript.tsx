@@ -6,7 +6,7 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../components/Button';
 import { UntrustedText } from '../components/UntrustedText';
-import type { Line, SpokenLine } from './reduce';
+import type { EventLine, Line, SpokenLine } from './reduce';
 import { TranslationLine } from './TranslationLine';
 import { eventLineText } from './text';
 
@@ -28,9 +28,18 @@ interface LineItemProps {
 
 function LineItemView({ line, showTranslation }: LineItemProps) {
   if (line.kind === 'event') {
+    const shown = line.question ?? line.answer;
     return (
       <li className="event-line" data-seq={line.seq} data-event={line.event}>
         {eventLineText(line)}
+        {shown ? (
+          <UntrustedText
+            text={shown.text}
+            source={line.answer ? 'brain' : 'assistant'}
+            truncated={shown.truncated}
+            inline
+          />
+        ) : null}
       </li>
     );
   }
@@ -77,6 +86,29 @@ function sameLine(a: LineItemProps, b: LineItemProps): boolean {
 }
 
 const LineItem = memo(LineItemView, sameLine);
+
+/** Retain ask order even if the second lookup completes first. */
+export function PendingThoughts({ lines }: { lines: readonly Line[] }) {
+  const pending = new Map<string, EventLine>();
+  for (const line of lines) {
+    if (line.kind !== 'event' || line.event !== 'thought' || !line.targetId) continue;
+    if (['told', 'given_up', 'dropped'].includes(line.code)) pending.delete(line.targetId);
+    else if (line.code === 'asked' || pending.has(line.targetId)) {
+      const question = line.question ?? pending.get(line.targetId)?.question;
+      pending.set(line.targetId, { ...line, ...(question ? { question } : {}) });
+    }
+  }
+  if (!pending.size) return null;
+  return (
+    <ol aria-label="Pending questions">
+      {Array.from(pending, ([id, line]) => (
+        <li key={id}>
+          {eventLineText(line)} {line.question && <UntrustedText {...line.question} inline />}
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 export function LiveTranscript({
   lines,

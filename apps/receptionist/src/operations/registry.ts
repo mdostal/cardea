@@ -30,6 +30,14 @@ export class OperationError extends Error {
 }
 
 /**
+ * The operation needs what only the running service holds (its live calls), and this process could not
+ * ask it. The parity test fails an operation that throws this on a surface it is exposed on (PANT-2787).
+ */
+export class ServiceOnlyError extends OperationError {
+  override name = 'ServiceOnlyError';
+}
+
+/**
  * A refusal whose message is fixed text: no input, no outside text and no secret in it. The operator
  * API returns the message of these and of no other failure.
  */

@@ -49,7 +49,12 @@ export function invitationsStep(kept?: InvitationsAsk): CoreWizardStep {
   return {
     id: INVITATIONS_STEP_ID,
     title: 'Which events are invitations',
-    help: 'An event that is not an invitation is dropped when the calendar is read: it is not stored, logged or shown.',
+    // Says these screens are about meetings, not calls, and keeps the choice short (PANT-2746, f23, f38).
+    help: [
+      'This and the next screens are about online meetings the receptionist joins from your calendar;',
+      'phone calls are not affected. Not sure? Keep the first choice. Events that are not invitations',
+      'are ignored: not stored, logged or shown.',
+    ].join('\n'),
     fields: [
       {
         name: INVITATIONS_SELECT_KEY,
@@ -67,7 +72,13 @@ export function inviteAddressStep(kept?: InvitationsAsk): CoreWizardStep {
   return {
     id: INVITE_ADDRESS_STEP_ID,
     title: 'The address people invite',
-    help: 'The email address you and others add to a meeting to have the receptionist come.',
+    // Which address, in words (PANT-2746, f31).
+    help: [
+      'The email address you add as a guest to a meeting when you want the receptionist to join it.',
+      'Use an address for the receptionist, not your own. If you have none yet, choose one you plan to use.',
+      'Cardea checks the guest list for this address. It does not create a mailbox. Invite that address only',
+      'to meetings you want the receptionist to join.',
+    ].join('\n'),
     fields: [
       {
         name: INVITE_ADDRESS_KEY,
@@ -91,9 +102,11 @@ export function openingLineStep(kept?: InvitationsAsk): CoreWizardStep {
     id: OPENING_LINE_STEP_ID,
     title: 'Opening line in meetings',
     help: [
-      'The first words the receptionist says when it joins a meeting (up to 300 characters; use {name} and {answers_for}).',
-      'What is being recorded is always said after this line.',
-      'Some places require saying up front that it is an AI (the EU since 2 August 2026, Regulation 2024/1689 Article 50); the choice is yours.',
+      // What to do, not the regulation (PANT-2746, f33, f38).
+      'The first words the receptionist says when it joins an online meeting; phone calls have their own greeting.',
+      'Not sure? Keep the standard line: it says the receptionist is an AI, which the law asks for in some',
+      'places, such as the EU. {name} and {answers_for} are filled in for you. What is being recorded is',
+      'always said after this line.',
     ].join('\n'),
     fields: [
       {

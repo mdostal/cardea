@@ -122,7 +122,7 @@ import {
 } from './steps/phone.js';
 import { LOCAL_VOICE_RULE, LOCAL_VOICE_RULE_VERSION } from './steps/reach.js';
 import { type RecordingChoice, recordingFromAnswers } from './steps/recording.js';
-import { screeningBlock } from './steps/screening.js';
+import { BRAIN_MODEL_KEY, screeningBlock } from './steps/screening.js';
 import { ALWAYS_OFFER_KEY, SOUND_KEY, soundIsDefault, soundOf } from './steps/sound.js';
 import { type StorageWizardChoice, storageFromAnswers } from './steps/storage.js';
 
@@ -160,8 +160,20 @@ export type ApplyResult =
       /** What is left to do about the phone path, when this run created a receptionist that answers a number. */
       phone?: PhoneIntent;
       characterWarning?: string;
+      /** The calendar a browser run chose: none of it was stored; it waits for a person's approval (D41). */
+      calendar?: HeldCalendar;
     }
   | { ok: false; reason: string };
+
+/**
+ * A calendar chosen away from the terminal (D41): what the run answered about it and the protected values
+ * it was given, by answers key. Nothing of it is stored by apply; it becomes one pending approval.
+ */
+export interface HeldCalendar {
+  adapter: string | null;
+  answers: Answers;
+  secrets: ReadonlyMap<string, Secret>;
+}
 
 /** One protected value this run stores: where it goes and the answers key it was asked under. */
 export interface PlannedSecret {
@@ -184,6 +196,8 @@ interface PlannedSetup {
   storage: StorageWizardChoice;
   /** The character imported once the receptionist exists: the bundled default or a local folder (PANT-2801). */
   characterImport?: CharacterImport;
+  /** Set when the calendar waits for a person's approval instead of being set up by this run. */
+  calendar?: HeldCalendar;
 }
 
 /** A failed run leaves the registry as it found it, audit included: its own rollback writes no row. */
@@ -204,6 +218,15 @@ function privateCalendarProblem(answers: Answers, by: Pick<SetupBy, 'via' | 'con
   if (!allowsPrivateCalendar(answers)) return undefined;
   if (by?.via === 'cli' && by.confirmedVia === 'prompt') return undefined;
   return 'a calendar address on this machine or a private network needs a person to confirm it in an interactive terminal.';
+}
+
+/** Whether an answers key is a calendar question: the choice, the chosen adapter's own fields, or invitations. */
+export function isCalendarKey(key: string, adapterId: string | undefined): boolean {
+  return (
+    key === adapterChoiceKey(CALENDAR_CAPABILITY) ||
+    key.startsWith('meetings.') ||
+    (adapterId !== undefined && key.startsWith(adapterFieldKey(adapterId, '')))
+  );
 }
 
 /** The protected values planned for one adapter, by the name it gave them. */
@@ -350,6 +373,14 @@ export function planSetup(
     if (recording === undefined) return refused('the recording question is not answered.');
   }
 
+  const modelAnswer = answers[BRAIN_MODEL_KEY];
+  const brainModel = typeof modelAnswer === 'string' ? modelAnswer.trim() : '';
+  const enableBrain = brainModel !== '' && brainModel !== 'off';
+  if (enableBrain && !(by?.via === 'cli' && by.confirmedVia === 'prompt')) {
+    return refused(
+      'A person must confirm brain.model at the terminal. Leave it blank and use cardea settings set afterwards.',
+    );
+  }
   let screening: Record<string, unknown>;
   try {
     screening = screeningBlock(answers, brand.data);
@@ -371,6 +402,15 @@ export function planSetup(
   const secrets: PlannedSecret[] = [];
   let needsPublicAddress = false;
   let numberAnswers: Answers | undefined;
+  // A calendar, and what counts as an invitation, are protected (D41): chosen away from the terminal they
+  // are checked here but not stored; they wait, link included, as one approval for a person at the terminal.
+  const calendarChoice = asked.has(adapterChoiceKey(CALENDAR_CAPABILITY))
+    ? answers[adapterChoiceKey(CALENDAR_CAPABILITY)]
+    : undefined;
+  const holdsCalendar =
+    by?.via !== 'cli' &&
+    ((calendarChoice !== undefined && calendarChoice !== NO_ADAPTER) || invitationsFrom(answers) !== undefined);
+  let calendar: HeldCalendar | undefined;
   for (const ask of preset.asks) {
     const registered = setupAdapters(registry, ask.capability);
     // A capability with no adapter in this build was not asked about; its preset value stands.
@@ -387,6 +427,11 @@ export function planSetup(
     const own = fields.filter((field) => field.name.startsWith(adapterFieldKey(adapter.id, '')));
     const setup = adapterSetup(adapter, slug.slug, own, input);
     if (!setup.ok) return setup;
+    if (ask.capability === CALENDAR_CAPABILITY && holdsCalendar) {
+      adapters[ask.capability] = null;
+      calendar = { adapter: adapter.id, answers: {}, secrets: new Map() };
+      continue;
+    }
     adapters[ask.capability] = setup.choice;
     secrets.push(...setup.secrets);
     if ((adapter.routes?.length ?? 0) > 0) needsPublicAddress = true;
@@ -426,7 +471,7 @@ export function planSetup(
   // A receptionist that joins meetings gets the default character unless the operator chose none
   // (PANT-2801). A character is imported at the terminal only (D41), like the Flayr one above.
   let characterImport: CharacterImport | undefined;
-  const characterMode = characterModeOf(answers, invitationsFrom(answers) !== undefined);
+  const characterMode = characterModeOf(answers, !holdsCalendar && invitationsFrom(answers) !== undefined);
   if (characterMode === CHARACTER_DEFAULT_MODE || characterMode === 'folder') {
     if (by?.via !== 'cli') {
       return refused(
@@ -475,12 +520,25 @@ export function planSetup(
     phone = intent.intent;
   }
 
-  const invitations = invitationsFrom(answers);
-  // What counts as an invitation is a protected setting, so it is never a remote client's to choose.
-  if (invitations !== undefined && by?.via !== 'cli') {
-    return refused(
-      `a calendar is set up at the terminal: leave it out here and run cardea settings wizard ${slug.slug} ${CALENDAR_CAPABILITY} afterwards.`,
-    );
+  const invitations = holdsCalendar ? undefined : invitationsFrom(answers);
+  if (holdsCalendar) {
+    const adapterId = calendar?.adapter ?? undefined;
+    const own = fields.filter((field) => isCalendarKey(field.name, adapterId));
+    calendar = {
+      adapter: calendar?.adapter ?? null,
+      // Only the marker of a protected value is an answer; the value itself waits apart, never in the request.
+      answers: Object.fromEntries(
+        own
+          .filter((field) => field.kind !== 'secret' && answers[field.name] !== undefined)
+          .map((field) => [field.name, answers[field.name] as Answers[string]]),
+      ),
+      secrets: new Map(
+        own.flatMap((field) => {
+          const value = field.kind === 'secret' ? input.secrets.get(field.name) : undefined;
+          return value !== undefined && answers[field.name] === SECRET_PROVIDED ? [[field.name, value] as const] : [];
+        }),
+      ),
+    };
   }
   const storage = storageFromAnswers(answers);
   return {
@@ -491,6 +549,7 @@ export function planSetup(
       blurb: blurb.data,
       type: type as TypeId,
       choices: {
+        ...(enableBrain ? { brainModel } : {}),
         booking: bookingChoice(answers),
         ...(recording ? { recording } : {}),
         adapters,
@@ -511,6 +570,7 @@ export function planSetup(
     storage,
     ...(phone === undefined ? {} : { phone }),
     ...(characterImport === undefined ? {} : { characterImport }),
+    ...(calendar === undefined ? {} : { calendar }),
   };
 }
 
@@ -540,6 +600,7 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
     return refused('Set up booking at the terminal.');
   const event = await checkBookingEvent(ctx.registry, input.answers, input.secrets, slug);
   if (!event.ok) return refused(event.reason);
+  // A held calendar is read when it is approved, never before: nothing of it is used until then.
   const tried = await tryCalendar(
     ctx.registry,
     planned.receptionist,
@@ -620,7 +681,11 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
             adapter: FLAYR,
             source: prepared.source,
           });
-          if (!result.ok) throw new Error('Invalid Flayr character.');
+          if (!result.ok) {
+            throw new Error(
+              `Invalid Flayr character: ${result.errors.map((e) => `${e.file}: ${e.message}`).join('; ')}`,
+            );
+          }
         } finally {
           await prepared.cleanup?.();
         }
@@ -656,6 +721,7 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
       existed,
       ...(characterWarning ? { characterWarning } : {}),
       ...(planned.phone === undefined ? {} : { phone: planned.phone }),
+      ...(planned.calendar === undefined ? {} : { calendar: planned.calendar }),
     };
   } catch (error) {
     // A kill is not a failure to clean up after: the process is gone. The next run removes what is left.

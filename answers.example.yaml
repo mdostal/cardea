@@ -13,6 +13,9 @@ slug: example-studio
 brand: "Example Studio"
 blurb: "Design consulting for example.com clients."
 type: incoming-calls
+# type: full (screens calls) or internal-call-centre (answers for a team). internal-call-centre also
+# asks where account records are kept; answer it with the memory, for example:
+# adapters.memory: memory.builtin
 
 # --- The model: llm.openai, llm.anthropic, llm.google or llm.openai-compatible ---
 # A local model server needs no API key; uncomment the OpenAI block below to use a hosted model.
@@ -23,8 +26,17 @@ llm.openai-compatible.model: llama3.2
 # llm.openai-compatible.model: other
 # llm.openai-compatible.model_other: "qwen2.5:7b"
 # adapters.llm: llm.openai
-# llm.openai.model: gpt-5.4-mini
+# llm.openai.model: gpt-6.1-terra
 # llm.openai.API_KEY_FILE: /run/secrets/example-model-key
+# Suggestions for the default profile, with the default model first.
+# For any other model, use "other" and model_other as above.
+#   llm.openai.model: gpt-6.1-terra, gpt-5.6-luna, gpt-6-luna
+#   llm.anthropic.model: claude-opus-5-5, claude-fable-5-2, claude-sonnet-5-5
+#   llm.google.model: gemini-3.6-flash, gemini-3.5-flash, gemini-3.7-flash, gemini-4-carbon, gemini-4-argon
+#   llm.openai-compatible.model: llama3.2, qwen2.5, mistral
+# adapters.llm: llm.google
+# llm.google.model: gemini-3.6-flash
+# llm.google.API_KEY_FILE: /run/secrets/example-model-key
 
 # --- How it is built: the technical pieces under the receptionist (docs/adapters.md#recommended-stack) ---
 # Left out, the recommended set is used. To choose pieces, name them in a block; the rest stay
