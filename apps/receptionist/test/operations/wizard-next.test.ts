@@ -135,6 +135,7 @@ describe('wizard.next (UI.74, UI.75)', () => {
         'forward.label': 'the owner',
         'persona.sound': 'casual',
         'persona.offers': '',
+        'context_asks.now': false,
         'recording.audio_default': false,
         'recording.announce': true,
       },

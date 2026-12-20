@@ -42,6 +42,7 @@ import {
   PRONUNCIATIONS_MAX,
   type PronunciationMap,
 } from '../speech/pronunciation.js';
+import { contextAsksBlock } from './context-asks.js';
 import { personaBlock } from './persona.js';
 
 export {
@@ -684,6 +685,8 @@ export const settingsDocument = z.strictObject({
    * purpose. Operator text below the fixed rules; protected keys (D41), since they change what callers hear.
    */
   persona: personaBlock.optional(),
+  /** The operator's lines a context-first ask is built from (PANT-2946, S13.8, G29). Protected (D41). */
+  context_asks: contextAsksBlock.optional(),
 });
 
 export type SettingsDocument = z.infer<typeof settingsDocument>;

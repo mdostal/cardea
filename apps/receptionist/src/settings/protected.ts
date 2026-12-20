@@ -19,6 +19,7 @@ export type ProtectedBlock =
   | 'speech'
   | 'manner'
   | 'persona'
+  | 'context_asks'
   | 'brain';
 
 const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.freeze({
@@ -84,6 +85,15 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'persona.examples.remove': 'persona',
   'persona.department': 'persona',
   'persona.purpose': 'persona',
+  // The operator's words a context-first ask is drafted from, the same as the standing offer (PANT-2946, G29).
+  'context_asks.opening': 'context_asks',
+  'context_asks.compensation': 'context_asks',
+  'context_asks.scope': 'context_asks',
+  'context_asks.role': 'context_asks',
+  'context_asks.general': 'context_asks',
+  'context_asks.async_video': 'context_asks',
+  'context_asks.screener_call': 'context_asks',
+  'context_asks.closing': 'context_asks',
   // Sends the conversation to a second model, with its own cost (PANT-2904): like choosing an adapter (D41).
   'brain.model': 'brain',
 });

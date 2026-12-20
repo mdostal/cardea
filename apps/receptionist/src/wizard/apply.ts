@@ -98,6 +98,7 @@ import {
   CHARACTER_MODE_KEY,
   characterModeOf,
 } from './steps/character.js';
+import { contextAskAnswerKey, contextAsksOfAnswers } from './steps/context-asks.js';
 import {
   BLURB_KEY,
   BRAND_KEY,
@@ -402,6 +403,16 @@ export function planSetup(
     );
   }
 
+  // Asking for context first (PANT-2946): no line stores nothing; any line is the protected `context_asks` block (D41),
+  // taken from the terminal only. Over the API and MCP, receptionist.add with one waits for a person's approval.
+  const contextAsks = contextAsksOfAnswers(answers);
+  if (!contextAsks.ok) return refused(contextAsks.reason);
+  if (Object.keys(contextAsks.asks).length > 0 && by?.via !== 'cli') {
+    return refused(
+      `the context-first ask lines are confirmed at the terminal: leave them out here and run cardea settings set ${slug.slug} ${contextAskAnswerKey('opening')} "<your line>" (and the other context_asks lines) afterwards.`,
+    );
+  }
+
   const adapters: Record<string, AdapterChoice | null> = {};
   const secrets: PlannedSecret[] = [];
   let needsPublicAddress = false;
@@ -569,6 +580,7 @@ export function planSetup(
               },
             }),
         ...(sound.choice.chattiness === undefined ? {} : { chattiness: sound.choice.chattiness }),
+        ...(Object.keys(contextAsks.asks).length === 0 ? {} : { contextAsks: contextAsks.asks }),
       },
     },
     secrets,

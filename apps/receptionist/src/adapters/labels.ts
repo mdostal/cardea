@@ -235,6 +235,11 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
       about: 'Cardea runs sealed off in its own container. Only if you already use Podman.',
     },
   },
+  'operator_address.provider': {
+    none: { label: 'This computer only', about: 'Keep access local.' },
+    tailscale: { label: 'Tailscale', about: 'Connect through your private network.' },
+    own_url: { label: 'My own private address', about: 'Use an HTTPS address on your network.' },
+  },
   'where.models': {
     hosted: {
       label: 'Online, from a model provider (recommended)',

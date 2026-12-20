@@ -81,6 +81,14 @@ import { parseSlug, type Slug } from '../store/slug.js';
 import { type Store, StoreOpenError } from '../store/sqlite.js';
 import type { SystemStore } from '../store/system-store.js';
 import { channelProblem } from './channels.js';
+import {
+  CONTEXT_ASK_KEYS,
+  CONTEXT_ASK_LINE_MAX,
+  type ContextAskKey,
+  type ContextAsks,
+  contextAsksOf,
+  parseContextAskLine,
+} from './context-asks.js';
 import { openInstalledRegistry, parseInstallSetting, readInstallDocument } from './install.js';
 import {
   PERSONA_CAPS,
@@ -290,6 +298,8 @@ export interface SeedChoices {
   /** How it sounds (PANT-3007): the `persona` keys and `chattiness` the wizard's sound step chose; left out, the defaults. */
   persona?: { fillers?: boolean; offers?: readonly { kind: OfferKind; text: string }[] };
   chattiness?: Chattiness;
+  /** Asking for context first (PANT-2946): the `context_asks` lines the wizard's step wrote; left out, none. */
+  contextAsks?: ContextAsks;
   /** Who chose, for the audit rows of these values. */
   by?: { actor: AuditActor; surface?: AuditSurface; osUser?: string; confirmedVia?: ConfirmedVia };
 }
@@ -373,6 +383,12 @@ function withChoices(
   if (choices.chattiness !== undefined) {
     document = { ...document, chattiness: choices.chattiness };
     rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'chattiness', to: choices.chattiness });
+  }
+  // Each line is named in its own audit row; the row holds none of the operator's words.
+  const asks = Object.entries(choices.contextAsks ?? {}).filter(([, line]) => line !== undefined && line !== '');
+  if (asks.length > 0) {
+    document = { ...document, context_asks: Object.fromEntries(asks) };
+    for (const [key] of asks) rows.push({ kind: SETTINGS_CHANGED, ...by, key: `context_asks.${key}` });
   }
   for (const [name, block] of Object.entries(choices.rules ?? {})) {
     if (!RULE_BLOCK_NAME.test(name) || name === 'version' || name === 'may_respond') continue;
@@ -672,6 +688,24 @@ const personaText = (field: 'department' | 'purpose', max: number): Settable<str
   read: (document) => personaOf(document)[field] ?? '',
   write: (document, value) => withPersona(document, { [field]: value === '' ? undefined : value }),
 });
+
+/** One context-ask line (PANT-2946, G29): empty or `none` clears it. */
+const contextAskLine = (key: ContextAskKey): Settable<string> => ({
+  allowed: `one line of at most ${CONTEXT_ASK_LINE_MAX} characters, or none to clear`,
+  parse: (value) => parseContextAskLine(value) ?? INVALID,
+  read: (document) => contextAsksOf(document)[key] ?? '',
+  write: (document, value) => {
+    const next: Record<string, unknown> = { ...document.context_asks, [key]: value === '' ? undefined : value };
+    for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
+    return { ...document, context_asks: next };
+  },
+});
+
+/** The context-ask lines as settings show lists them (PANT-2946). */
+function contextAskRows(document: SettingsDocument): SettingsView['settings'] {
+  const asks = contextAsksOf(document);
+  return CONTEXT_ASK_KEYS.map((key) => ({ setting: `context_asks.${key}`, value: asks[key] ?? 'none' }));
+}
 
 /** The persona block as settings show lists it (PANT-3003). */
 function personaRows(document: SettingsDocument): SettingsView['settings'] {
@@ -1256,6 +1290,8 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<PersonaSettings['examples']>,
   'persona.department': personaText('department', PERSONA_CAPS.department),
   'persona.purpose': personaText('purpose', PERSONA_CAPS.purpose),
+  // The context-first ask lines (PANT-2946, S13.8, G29). Protected like the standing offer (D41).
+  ...Object.fromEntries(CONTEXT_ASK_KEYS.map((key) => [`context_asks.${key}`, contextAskLine(key)])),
 });
 
 function roomSoundRows(document: SettingsDocument): SettingsView['settings'] {
@@ -1457,6 +1493,7 @@ function view(
     ...roomSoundRows(document),
     { setting: 'chattiness', value: chattinessShown(document, character) },
     ...personaRows(document),
+    ...contextAskRows(document),
     { setting: 'character.name', value: character ? character.manifest.name : 'none' },
     ...(character
       ? [{ setting: 'character.source', value: `${character.source.adapter} (${character.source.source})` }]
