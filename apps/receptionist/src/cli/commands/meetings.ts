@@ -21,6 +21,11 @@ import {
   meetingsChatListOperation,
   meetingsChatLiveOperation,
 } from '../../operations/ops/meetings-chat.js';
+import {
+  meetingsIntroApproveOperation,
+  meetingsIntroDeclineOperation,
+  meetingsModeOperation,
+} from '../../operations/ops/meetings-networking.js';
 import { meetingsSyncOperation } from '../../operations/ops/meetings-sync.js';
 
 const slug = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
@@ -61,6 +66,14 @@ export function registerCommands(program: Command): void {
     options: [{ flags: '--handed-over', field: 'handed_over', description: 'you are in the meeting yourself now' }],
   });
   registerOperationCommand(meetings, meetingsOpenOperation, { name: 'open', arguments: [slug, id] });
+  // Networking mode (PANT-2766).
+  registerOperationCommand(meetings, meetingsModeOperation, {
+    name: 'mode',
+    arguments: [slug, id, { name: 'mode', field: 'mode', description: 'networking or standard' }],
+  });
+  const intro = meetings.command('intro').description('Answer an intro waiting in a networking meeting.');
+  registerOperationCommand(intro, meetingsIntroApproveOperation, { name: 'approve', arguments: [slug, id] });
+  registerOperationCommand(intro, meetingsIntroDeclineOperation, { name: 'decline', arguments: [slug, id] });
   const joiners = meetings.command('joiners').description('Add and remove ways to join meetings by their link.');
   registerOperationCommand(joiners, meetingsJoinersAddOperation, {
     name: 'add',
