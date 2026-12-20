@@ -496,6 +496,8 @@ The channel binds each socket with `bindSocket(sessionId, socket)` and then call
 
 With `voice_runtime.livekit` selected on a Plivo line, `cardea start` uses the receptionist’s local server and worker. Cardea joins a separate room for each phone session, publishes the caller’s 8 kHz μ-law audio as 16 kHz mono PCM and sends the agent’s audio back as 8 kHz μ-law. The speech provider processes caller audio. This path uses the Plivo media stream without a SIP trunk. Twilio lines require `voice_runtime.carrier_speech`. The live Plivo check is pending.
 
+Cardea mixes the receptionist’s [room sound](room-sound.md) into outgoing Plivo audio after it leaves the LiveKit room. Silence carries the loop at the selected level. With `none`, the audio goes straight to μ-law encoding. On forward or hang-up Cardea stops the loop and sends the fade if the stream is still open. LiveKit meetings and the local talk page remain silent between utterances.
+
 **The worker sends** (`WorkerMessageSchema`; a message that does not match is dropped):
 
 | Message | When |
