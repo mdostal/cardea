@@ -14,7 +14,10 @@ import { freePort } from '../support/free-port.js';
 const repoRoot = resolve(fileURLToPath(new URL('../../../..', import.meta.url)));
 const cliEntry = join(repoRoot, 'apps/receptionist/dist/cli/main.js');
 const answersExample = join(repoRoot, 'answers.example.yaml');
-const conversationFixture = join(repoRoot, 'apps/receptionist/test/fixtures/conversations/fit-forward.convo.yaml');
+const conversationFixture = join(
+  repoRoot,
+  'apps/receptionist/test/fixtures/conversations/example-studio-forward.convo.yaml',
+);
 
 const tempDirs: string[] = [];
 
@@ -59,6 +62,9 @@ describe('install rehearsal (S11.01, S11.02, S11.03)', () => {
     const talkOut = runCli(['talk', 'example-studio', '--script', conversationFixture], env);
     expect(talkOut).toContain('receptionist:');
     expect(talkOut).toContain('Example Studio');
+    // The demo ends with the caller put through (PANT-3049), not with a message taken.
+    expect(talkOut).toContain('would forward to the owner');
+    expect(talkOut).not.toContain('message taken');
   });
 
   it('keeps README "Install in five minutes" in lockstep with scripts/install-rehearsal', () => {

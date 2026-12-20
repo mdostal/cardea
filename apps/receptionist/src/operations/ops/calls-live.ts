@@ -1,6 +1,6 @@
 // `calls.live.say`, `.take`, `.release`, `.forward` and `.end` (ui-takeover-ops, D26, D27, D41): the
 // operator steers one live call. They are thin: the rules are in src/takeover/, and the running service
-// holds the calls, so a process that runs none (every CLI command) says so.
+// holds the calls, so a process that runs none (the CLI, stdio MCP) sends the control to it (PANT-2787).
 //
 // - All five need `write`. They are per-call controls, not settings, so none is in the approval-required
 //   class; take, forward and end are confirmed instead.
@@ -9,9 +9,13 @@
 // - A line is input only: no output and no audit row repeats it.
 import { z } from 'zod';
 import { type TakeoverAccess, type TakeoverActor, TakeoverError } from '../../takeover/types.js';
-import { OperationError, RefusedOperationError } from '../registry.js';
+import { RefusedOperationError, ServiceOnlyError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
+import { inRunningService } from './in-service.js';
+
+const NO_CALLS =
+  'A live call can only be steered from the running Cardea service, which holds the live calls; this process runs none.';
 
 const sessionField = z
   .string()
@@ -24,11 +28,7 @@ async function steer<T>(
   slug: z.output<typeof slugField>,
   act: (takeover: TakeoverAccess, by: TakeoverActor) => Promise<T>,
 ): Promise<T> {
-  if (ctx.services.takeover === undefined) {
-    throw new OperationError(
-      'A live call can only be steered from the running Cardea service, which holds the live calls; this process runs none.',
-    );
-  }
+  if (ctx.services.takeover === undefined) throw new ServiceOnlyError(NO_CALLS);
   const by: TakeoverActor = {
     via: ctx.via,
     ...(ctx.tokenId === undefined ? {} : { tokenId: ctx.tokenId }),
@@ -59,7 +59,9 @@ export const callsLiveSayOperation: Operation<typeof sayInput, typeof sayOutput>
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
-  async handler(ctx, { slug, session_id, line }) {
+  async handler(ctx, input) {
+    if (ctx.services.takeover === undefined) return inRunningService(ctx, callsLiveSayOperation, input, NO_CALLS);
+    const { slug, session_id, line } = input;
     const result = await steer(ctx, slug, (takeover, by) => takeover.say(session_id, line, by));
     return { session_id, spoken: true, mode: result.mode };
   },
@@ -84,7 +86,9 @@ export const callsLiveTakeOperation: Operation<typeof takeInput, typeof modeOutp
       `Take live call ${session_id} of ${slug}? The receptionist stops answering until you release it.`,
     scriptable: true,
   },
-  async handler(ctx, { slug, session_id }) {
+  async handler(ctx, input) {
+    if (ctx.services.takeover === undefined) return inRunningService(ctx, callsLiveTakeOperation, input, NO_CALLS);
+    const { slug, session_id } = input;
     await steer(ctx, slug, (takeover, by) => takeover.take(session_id, by));
     return { session_id, mode: 'operator' };
   },
@@ -99,7 +103,9 @@ export const callsLiveReleaseOperation: Operation<typeof takeInput, typeof modeO
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
-  async handler(ctx, { slug, session_id }) {
+  async handler(ctx, input) {
+    if (ctx.services.takeover === undefined) return inRunningService(ctx, callsLiveReleaseOperation, input, NO_CALLS);
+    const { slug, session_id } = input;
     await steer(ctx, slug, (takeover, by) => takeover.release(session_id, by));
     return { session_id, mode: 'model' };
   },
@@ -137,7 +143,9 @@ export const callsLiveForwardOperation: Operation<typeof forwardInput, typeof fo
       }?`,
     scriptable: true,
   },
-  async handler(ctx, { slug, session_id, target_id }) {
+  async handler(ctx, input) {
+    if (ctx.services.takeover === undefined) return inRunningService(ctx, callsLiveForwardOperation, input, NO_CALLS);
+    const { slug, session_id, target_id } = input;
     const result = await steer(ctx, slug, (takeover, by) => takeover.forward(session_id, target_id, by));
     return { session_id, target_id: result.targetId, simulated: result.simulated };
   },
@@ -164,7 +172,9 @@ export const callsLiveEndOperation: Operation<typeof takeInput, typeof endOutput
     describe: ({ slug, session_id }) => `End live call ${session_id} of ${slug} now?`,
     scriptable: true,
   },
-  async handler(ctx, { slug, session_id }) {
+  async handler(ctx, input) {
+    if (ctx.services.takeover === undefined) return inRunningService(ctx, callsLiveEndOperation, input, NO_CALLS);
+    const { slug, session_id } = input;
     const result = await steer(ctx, slug, (takeover, by) => takeover.end(session_id, by));
     return { session_id, ended: true, changed: result.changed };
   },
