@@ -128,7 +128,11 @@ describe('PANT-2904 the brain through the receptionist', () => {
         const after = [{ summary: 'They called about a reprint.' }, { changes: [] }].find(
           (one) => req.schema.safeParse(one).success,
         );
-        const value = req.schema.parse(after ?? { ...decision, facts: {} });
+        // A turn also says whether the caller is pitching (the seller limits, PANT-2800): never here.
+        const decided = { ...decision, facts: {} };
+        const value = req.schema.parse(
+          after ?? (req.schema.safeParse(decided).success ? decided : { ...decided, pitch: false }),
+        );
         return { value, usage: { inputTokens: 1, outputTokens: 1 }, finishReason: 'stop', model: 'fast' };
       },
       withModel(model: string) {

@@ -405,6 +405,8 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
         const { decision } = vetted;
         if (why === undefined && (!decision.mayDraft || vetted.quarantinedThread))
           why = decision.held ? 'held' : 'quarantined';
+        // The context-first ask (PANT-2946): the operator's own lines are the draft, so the model takes no turn.
+        else if (why === undefined && vetted.ask !== undefined) why = 'context_ask';
         vetting.set(mail.ref, { vetted, routed: why !== 'spam', recorded: false });
       }
       // A reply to a thread a dispatch started is an outcome, whatever the connection does with it.
@@ -437,15 +439,23 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
         beginnings.delete(mail.ref);
         vetting.delete(mail.ref);
       }
-      if (why === undefined) await flush();
+      if (why === undefined || why === 'context_ask') await flush();
       await storage.set(seenKey, '1');
     }
     await storage.set(key, changes.checkpoint ?? profile.historyId);
   }
 
   /** The runner took a message into a session: publish a pending change of its thread's owner there. */
-  function taken(event: Extract<InboundEvent, { type: 'message' }>, sessionId: string) {
+  function taken(event: Extract<InboundEvent, { type: 'message' }>, sessionId: string, contactId: string) {
     if (mismatches.delete(event.messageRef)) ctx.mismatch?.(sessionId);
+    const ask = vetting.get(event.messageRef)?.vetted.ask;
+    if (ask !== undefined && observing.get(event.messageRef) === 'context_ask') {
+      // Held like a model reply would be: persisted now, written to Gmail by the flush after the hand-over.
+      const holding = hold({ sessionId, thread: event.thread, inReplyTo: event.messageRef, contactId, text: ask.text })
+        .catch(() => ctx.onError(new Error('The context-first ask could not be held')))
+        .finally(() => announcing.delete(holding));
+      announcing.add(holding);
+    }
     const routed = record(event.messageRef, sessionId);
     const work = threads.announce(event.thread.id).then(
       (change) => {

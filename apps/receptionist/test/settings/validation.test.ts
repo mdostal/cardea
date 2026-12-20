@@ -25,6 +25,8 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'meetings.trusted_organisers.add, meetings.trusted_organisers.remove, meetings.select, ' +
         'meetings.invite_address, meetings.operator_address, meetings.order, meetings.record_audio, meetings.listen, ' +
         'meetings.opening_line, meetings.display_name, meetings.ai_clients_may_join, meetings.say_title, ' +
+        'meetings.networking.intro_text, meetings.networking.intro_links.add, meetings.networking.intro_links.remove, ' +
+        'meetings.networking.intro_post, meetings.networking.chat_invites, ' +
         'meetings.dial_in.allowed_countries, meetings.dial_in.settle_seconds, meetings.sync_minutes, ' +
         'meetings.join_before_seconds, meetings.late_join_minutes, meetings.admit_wait_seconds, ' +
         'meetings.operator_wait_seconds, meetings.max_minutes, meetings.max_joins_per_day, meetings.max_concurrent_meetings, meetings.keep_days, ' +
@@ -32,7 +34,9 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'sellers.signs.add, sellers.signs.remove, sellers.standing_offer, sellers.keep_limit, ' +
         'speech.pronunciations.set, speech.pronunciations.remove, chattiness, ' +
         'persona.offers.add, persona.offers.remove, persona.fillers, persona.examples.add, persona.examples.remove, ' +
-        'persona.department, persona.purpose\n',
+        'persona.department, persona.purpose, ' +
+        'context_asks.opening, context_asks.compensation, context_asks.scope, context_asks.role, context_asks.general, ' +
+        'context_asks.async_video, context_asks.screener_call, context_asks.closing\n',
     );
     // The rules hash is shown, never set, and a key that is not shaped like one is not echoed.
     expect((await h.run(['settings', 'set', 'studio', 'safety.rules_hash', '0'])).err).toMatch(

@@ -25,6 +25,7 @@ import type { AuditActor, ConfirmedVia } from '../log/audit.js';
 import type { MeetingStateEntry, MeetingStoreState, MeetingTarget, StoredMeeting } from '../meetings/store.js';
 import type { SyncFailure } from '../meetings/sync-state.js';
 import type { HandWay } from '../meetings/ways.js';
+import type { OperatorAddressService } from '../operator-address/service.js';
 import type { Slug } from '../store/slug.js';
 import type { ReceptionistState } from '../store/system-store.js';
 import type { TakeoverAccess, TakeoverActor } from '../takeover/types.js';
@@ -531,6 +532,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   memoryMove?(home: HomePath, slug: Slug): Promise<MemoryMoveAccess>;
   /** Where Cardea runs: this machine's user service, a move to the operator's own server, the model check. Absent in a stub. */
   where?: WhereServices;
+  /** The trusted https address a phone reaches the operator listener on (D92). Absent in a stub. */
+  operatorAddress?: OperatorAddressService;
   /** Repairs what can be recomputed, per receptionist, and reports it (`doctor --fix`). Absent in a stub. */
   doctorFix?(home: HomePath): Promise<DoctorFinding[]>;
   /**
@@ -557,6 +560,18 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   /** The chats of a receptionist's meetings (PANT-2758); absent in a process built without them. */
   meetingChat?: MeetingChatServices;
   meetingContacts?: MeetingContactServices;
+  /**
+   * The busy times of one receptionist's calendar over a window (PANT-2946), read across the calendars the
+   * policy names. Resolves undefined when the receptionist has no calendar set up; rejects when it cannot
+   * be opened. Absent in a stub, where only the policy decides the cheatsheet's slots.
+   */
+  calendarBusy?(
+    home: HomePath,
+    slug: Slug,
+    calendars: readonly string[] | undefined,
+    window: { from: string; to: string },
+    signal: AbortSignal,
+  ): Promise<{ intervals: readonly { start: string; end: string }[]; complete: boolean } | undefined>;
   /** Booking requests and Cardea-made bookings; absent in a process built without them. */
   booking?: BookingServices;
   /** The install storage adapter's backups and the restic connection (PANT-2887). */
@@ -838,6 +853,16 @@ export interface JoinerSettings {
 /** What a meeting operation did, or why not in fixed text: no link, number, title or address. */
 export type MeetingActionResult = { ok: true; id: string; state: MeetingStoreState; changed: boolean } | Refused;
 
+/** The mode a meeting is attended in after `meetings.mode` (PANT-2766), or why it was not set. */
+export type MeetingModeResult =
+  { ok: true; id: string; mode: import('../meetings/networking/store.js').MeetingMode; changed: boolean } | Refused;
+
+/** The operator's answer to an intro waiting in a meeting (PANT-2766). */
+export type IntroAnswer = 'approve' | 'decline';
+
+/** What came of an answer: whether the intro was posted, or why nothing was done, in fixed text. */
+export type MeetingIntroResult = { ok: true; id: string; posted: boolean } | Refused;
+
 /** One look at a calendar: counts only, nothing of an event; or why there was none, in fixed text. */
 export type MeetingSyncResult =
   | {
@@ -881,6 +906,20 @@ export interface MeetingsServices {
     meeting: { id: string; handedOver: boolean },
     by: ChangeBy,
   ): Promise<MeetingActionResult>;
+  /** Attends one meeting in networking mode or the standard mode (PANT-2766). */
+  mode(
+    home: HomePath,
+    slug: Slug,
+    meeting: { id: string; mode: import('../meetings/networking/store.js').MeetingMode },
+    by: ChangeBy,
+  ): Promise<MeetingModeResult>;
+  /** Answers the intro waiting in a meeting the receptionist is in now; it needs the running service. */
+  intro(
+    home: HomePath,
+    slug: Slug,
+    meeting: { id: string; answer: IntroAnswer },
+    by: ChangeBy,
+  ): Promise<MeetingIntroResult>;
   /** Reads the receptionist's calendar now, or answers from a read of the last few seconds. */
   sync(home: HomePath, slug: Slug): Promise<MeetingSyncResult>;
   /** The secret fields of a link joiner's wizard step; empty for anything else. */

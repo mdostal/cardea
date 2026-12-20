@@ -23,6 +23,7 @@ import { registerCommands as registerMeetings } from './commands/meetings.js';
 import { registerCommands as registerMemoryServer } from './commands/memory-server.js';
 import { registerCommands as registerMessages } from './commands/messages.js';
 import { registerCommands as registerNumbers } from './commands/numbers.js';
+import { registerCommands as registerOperatorAddress } from './commands/operator-address.js';
 import { registerCommands as registerPolicy } from './commands/policy.js';
 import { registerCommands as registerQuarantine } from './commands/quarantine.js';
 import { registerCommands as registerReceptionist } from './commands/receptionist.js';
@@ -89,5 +90,6 @@ export function createProgram(runtime: CliRuntime): Command {
   registerPolicy(program);
   registerHandover(program);
   registerWhere(program);
+  registerOperatorAddress(program);
   return program;
 }
