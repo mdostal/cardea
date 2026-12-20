@@ -282,7 +282,11 @@ async function desk(variant: Variant, messages: Message[]) {
       prompts.push(JSON.stringify(req.input));
       const after = [{ summary: 'They wrote.' }, { changes: [] }].find((one) => req.schema.safeParse(one).success);
       const say = `Thank you. Book a time at ${CLIENTS_LINK} or ${INSIDERS_LINK}.`;
-      const value = req.schema.parse(after ?? ({ say, action: null, facts: {} } satisfies TurnDecision));
+      // A turn also says whether the sender is pitching (the seller limits, PANT-2800): never here.
+      const decided = { say, action: null, facts: {} } satisfies TurnDecision;
+      const value = req.schema.parse(
+        after ?? (req.schema.safeParse(decided).success ? decided : { ...decided, pitch: false }),
+      );
       return { value, usage: { inputTokens: 1, outputTokens: 1 }, finishReason: 'stop', model: 'test' };
     },
   };

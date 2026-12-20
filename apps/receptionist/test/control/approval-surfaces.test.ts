@@ -130,6 +130,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "copies caller cards and conversations to another memory adapter",
         },
         {
+          "operation": "operator_address.set",
+          "when": "always",
+        },
+        {
           "operation": "outreach.unmark",
           "when": "always",
         },
@@ -143,7 +147,7 @@ describe('R0.18 approval-required surfaces', () => {
         },
         {
           "operation": "receptionist.add",
-          "when": "persona.sound other than casual, or persona.offers given",
+          "when": "persona.sound other than casual, persona.offers given, or any context_asks line given",
         },
         {
           "operation": "receptionist.backup",

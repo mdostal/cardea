@@ -72,9 +72,9 @@ inline script.
 The install page explains installing for the device it runs on, and turns Chrome's and Edge's install
 offer into an "Install Cardea" button. Browsers install apps and allow notifications only in a secure
 context: loopback (`127.0.0.1`, `localhost`) qualifies, so a desktop browser on the same machine can
-install. **A phone on the network needs an https address of the operator's own** (a reverse proxy
-with a certificate, or a private tunnel) in front of the operator listener; Cardea has no certificate
-helper. Over plain http the page says so, shows no install button, and everything else works,
+install. For a phone, choose **Your phone** under **Where it runs** in setup.
+Use Tailscale or your own private HTTPS address with a certificate your phone trusts.
+Over plain http the page says so, shows no install button, and everything else works,
 including the in-page alert.
 
 The icons come from `.pHive/brand/logo/doorway-voice.svg` and `doorway-voice-on-dark.svg` through
@@ -173,11 +173,18 @@ page naming `npm run build --workspace @cardea/operator-ui`. The public listener
   `src/screens/Devices.tsx`) lists the signed-in browsers (`ui.sessions.list`) and signs any of them
   out after the exact confirmation text. At the terminal: `cardea ui sessions list` and
   `cardea ui sessions revoke <id>`.
-- **A phone on the network.** The operator listener is loopback by default. A phone needs an https
-  address of your own in front of it (a private tunnel or a reverse proxy), with that host name in
-  `CARDEA_UI_HOSTS`; never publish the operator listener to the internet. Plain http over the network
-  (`CARDEA_HOST=0.0.0.0`) works as a page but sends the token unencrypted, and the browser will not
-  install the app or show notifications there.
+- **A phone on the network.** The default is this computer only. To connect over Tailscale,
+  join the phone to the same tailnet and choose Tailscale in setup. Cardea finds the client
+  or downloads a verified Linux x64 or arm64 CLI. The Tailscale daemon must be running.
+  Follow the terminal sign-in link and enable HTTPS certificates. The machine name appears
+  in public certificate logs. Serve forwards only to the operator port. Keep Funnel off.
+  For your own HTTPS proxy, preserve the Host header and use only private DNS answers.
+  Cardea checks a one-time response through the address before accepting its host.
+  `CARDEA_UI_HOSTS` still adds extra trusted hosts. Never publish this listener to the internet.
+  Run `cardea operator-address show` for the address and `cardea doctor` to check it again.
+  Change it with `cardea operator-address set --provider tailscale`, `--provider own_url --url
+  https://desk.home.example` or `--provider none`. The API and MCP expose `operator_address.get`
+  and `operator_address.set`. Changes require approval at the terminal.
 - **What a signed-in browser may call.** The operations these screens use and nothing else, for the
   paired receptionists only; the list is `apps/receptionist/src/control/ui/browser-operations.ts` and
   [control-surfaces.md](control-surfaces.md#browser-sessions) explains it. A screen that needs another
