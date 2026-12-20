@@ -4,6 +4,7 @@
 // found is kept in `meta` until that transaction, so a run that stopped half way is finished by the next
 // one, even when the person's node, and with it their other numbers, is already gone.
 import type { MemoryCapability } from '@cardea/conversation';
+import { forgetGoneMeetingPeople } from '../contacts-outbox/meeting-forget.js';
 import { unprojectNode } from '../knowledge/projection.js';
 import { CONTACT_ERASED, writeAudit } from '../log/audit.js';
 import type { InstallMemoryStore } from '../store/install-memory-store.js';
@@ -143,6 +144,8 @@ export async function eraseFound(scope: DataScope, person: FoundPerson, by: Data
     }
     return counts;
   });
+  // The meetings the person organised took their review rows with them; their proposals follow.
+  await forgetGoneMeetingPeople(db as Store & { installMemory?: Store }, scope.receptionistId, scope.salt);
   const cleared = await clearWriteAheadLog(db);
 
   return {

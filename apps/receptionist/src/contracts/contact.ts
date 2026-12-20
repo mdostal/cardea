@@ -19,6 +19,7 @@ export type ContactIdKind =
   | 'telegram'
   | 'discord'
   | 'a2a'
+  | 'dm'
   | 'linkedin';
 
 /**

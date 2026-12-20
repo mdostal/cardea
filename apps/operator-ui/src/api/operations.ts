@@ -551,7 +551,7 @@ export interface InboxThreadRow {
     id: string;
     state: HeldReplyState;
     /** `cardea`: `replies.approve` sends it. `in_gmail`: the operator sends the draft from Gmail. */
-    sent_from: 'cardea' | 'in_gmail' | 'in_imap';
+    sent_from: 'cardea' | 'in_gmail' | 'in_imap' | 'manual';
     created_at: string;
     sent_at: string | null;
   } | null;
