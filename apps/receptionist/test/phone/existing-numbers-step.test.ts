@@ -24,7 +24,7 @@ describe('the existing numbers wizard step', () => {
     expect(existingNumbersFrom(`${OLD}, ${OTHER}; ${OLD}`)).toEqual({ ok: true, numbers: [OLD, OTHER] });
     expect(existingNumbersFrom('')).toEqual({ ok: true, numbers: [] });
     expect(existingNumbersFrom(`${OLD}, call me maybe`)).toEqual({ ok: false, bad: 'call me maybe' });
-    expect(EXISTING_NUMBERS_STEP.check?.({ [EXISTING_NUMBERS_KEY]: 'not a number' })).toMatch(/international form/);
+    expect(EXISTING_NUMBERS_STEP.check?.({ [EXISTING_NUMBERS_KEY]: 'not a number' })).toMatch(/is not a phone number/);
   });
 
   it("refuses the receptionist's own number as an old line", () => {

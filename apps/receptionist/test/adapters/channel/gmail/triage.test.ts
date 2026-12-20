@@ -8,6 +8,8 @@ import type { Message } from '../../../../src/adapters/channel/gmail/mail.js';
 import { contactStore, setContactLevel } from '../../../../src/handover/store.js';
 import { contactIdFor } from '../../../../src/knowledge/contact-id.js';
 import { recipientTier, storedContactLevels } from '../../../../src/policy/index.js';
+import { type FallbackOffer, policyFallbacks } from '../../../../src/policy/slots.js';
+import type { ContextAsks } from '../../../../src/settings/context-asks.js';
 import type { ReceptionistStore } from '../../../../src/store/receptionist-store.js';
 import type { Store } from '../../../../src/store/sqlite.js';
 import { setThreadOwner } from '../../../../src/threads/owners.js';
@@ -106,7 +108,14 @@ const only =
 
 const quiet = fakeClassifier({ subject_role: 'none', body_role: 'none', sender_kind: 'other' });
 
-function triageWith(opts: { domains?: ReturnType<typeof fakeDomains>; hours?: TriageWorkingHours } = {}) {
+function triageWith(
+  opts: {
+    domains?: ReturnType<typeof fakeDomains>;
+    hours?: TriageWorkingHours;
+    asks?: ContextAsks;
+    fallbacks?: FallbackOffer[];
+  } = {},
+) {
   const domains = opts.domains ?? fakeDomains(ESTABLISHED);
   const triage = createTriage({ domains, llm: quiet, freeMailDomains: [FREE_MAIL] });
   return {
@@ -118,6 +127,8 @@ function triageWith(opts: { domains?: ReturnType<typeof fakeDomains>; hours?: Tr
         connection,
         contacts: storedContactLevels(store),
         ...(opts.hours === undefined ? {} : { workingHours: () => opts.hours }),
+        ...(opts.asks === undefined ? {} : { contextAsks: () => opts.asks ?? {} }),
+        ...(opts.fallbacks === undefined ? {} : { fallbacks: () => opts.fallbacks }),
       }),
   };
 }
@@ -278,6 +289,53 @@ describe('PANT-2985 inbound triage on a Gmail connection', () => {
       storedContactLevels(r.store),
     );
     expect(tier.tier).toBe('outsiders');
+  });
+
+  it('PANT-2946: with context_asks written, the held draft is the operator lines and the policy fallbacks, and no model writes it', async ({
+    onTestFinished,
+  }) => {
+    const asks: ContextAsks = {
+      opening: 'Thanks for writing.',
+      general: 'Could you tell me what the work is and when it would start?',
+      async_video: 'A short recorded video is welcome too.',
+      screener_call: 'A short call with my screener is possible',
+    };
+    const t = triageWith({
+      domains: fakeDomains({ 'tallowmere.example': 3000 }),
+      asks,
+      fallbacks: policyFallbacks(examplePolicy(), Date.parse(RECEIVED)),
+    });
+    const r = await mailRig(only(stranger()), {}, undefined, { triage: t.make });
+    onTestFinished(() => r.close());
+    expect(r.errors).toEqual([]);
+    expect(r.ofType('triage.routed').map((e) => e.data)).toMatchObject([{ route: 'request_context_first' }]);
+    // The model takes no turn: the reply is the operator's own lines.
+    expect(r.model.requests).toHaveLength(0);
+    expect(r.ofType('channel.note').map((e) => e.data)).toEqual([{ note: 'observed', why: 'context_ask' }]);
+    expect(r.fake.writes).toEqual(['drafts']);
+    const raw = r.fake.drafts[0]?.raw ?? '';
+    const body = Buffer.from(raw.split('\r\n\r\n').slice(1).join(''), 'base64').toString();
+    expect(body.split('\r\n\r\n').slice(0, 4)).toEqual([
+      asks.opening,
+      asks.general,
+      asks.async_video,
+      `${asks.screener_call} (from Mon, Dec 21)`,
+    ]);
+    // Nothing about why it asked: no signal, no note, no route.
+    expect(body).not.toMatch(/request_context_first|missing_|signal|young|dmarc/i);
+    const held = await r.replies();
+    expect(held).toMatchObject([{ state: 'held', threadId: 'thread1' }]);
+  });
+
+  it('PANT-2946: with no context_asks written, the context-first reply is drafted by the model as before', async ({
+    onTestFinished,
+  }) => {
+    const t = triageWith({ domains: fakeDomains({ 'tallowmere.example': 3000 }), asks: {} });
+    const r = await mailRig(only(stranger()), {}, undefined, { triage: t.make });
+    onTestFinished(() => r.close());
+    expect(r.model.requests).toHaveLength(1);
+    expect(r.ofType('channel.note')).toEqual([]);
+    expect(r.fake.writes).toEqual(['drafts']);
   });
 
   it('a forged From (DMARC failing) of a stored contact is not verified and never reaches their tier', async ({

@@ -8,7 +8,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { type Browser, type BrowserContext, chromium, type Page } from 'playwright-core';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { installVoice, type MeetCameraBoot } from '../../../src/adapters/channel/meet-browser/meet-page.js';
 import type { FrameBudgetStats } from '../../../src/character/live-face/driver.js';
 import {
@@ -98,7 +98,8 @@ const FAKE_MEETING = `<!doctype html><html><body>
       canvas.height = 180;
       const ctx = canvas.getContext('2d');
       ctx.drawImage(tile, 0, 0, 320, 180);
-      return Array.from(ctx.getImageData(0, 0, 320, 180).data);
+      // Keep the typed array so Playwright transfers bytes instead of serializing 230,400 numbers.
+      return ctx.getImageData(0, 0, 320, 180).data;
     },
   };
 </script>
@@ -107,7 +108,7 @@ const FAKE_MEETING = `<!doctype html><html><body>
 interface Fake {
   join(): Promise<void>;
   ready(): boolean;
-  sample(): number[];
+  sample(): Uint8ClampedArray;
 }
 declare const window: {
   fake: Fake;
@@ -121,7 +122,7 @@ declare const window: {
 declare const HTMLCanvasElement: { prototype: { getContext(kind: string, ...rest: unknown[]): unknown } };
 
 /** How many pixels differ clearly between two frames, inside a box of the 320x180 sample. */
-function changed(a: readonly number[], b: readonly number[], box = { x0: 0, y0: 0, x1: 320, y1: 180 }): number {
+function changed(a: Uint8ClampedArray, b: Uint8ClampedArray, box = { x0: 0, y0: 0, x1: 320, y1: 180 }): number {
   let count = 0;
   for (let y = box.y0; y < box.y1; y++) {
     for (let x = box.x0; x < box.x1; x++) {
@@ -137,13 +138,14 @@ function changed(a: readonly number[], b: readonly number[], box = { x0: 0, y0: 
 }
 
 /** Pixels in the notice's colour (#fde68a) in the camera's top right, where the notice is drawn. */
-function noticePixels(frame: readonly number[]): number {
+function noticePixels(frame: Uint8ClampedArray): number {
   let count = 0;
   for (let y = 8; y < 20; y++) {
     for (let x = 160; x < 312; x++) {
       const i = (y * 320 + x) * 4;
       const [r = 0, g = 0, b = 0] = frame.slice(i, i + 3);
-      if (r > 200 && g > 170 && b < 190 && r - b > 50) count += 1;
+      // At quarter resolution, glyph edges blend with the dark banner. Count amber edges too.
+      if (r > 120 && g > 110 && b < 190 && r - b > 35) count += 1;
     }
   }
   return count;
@@ -165,7 +167,7 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** The live face as the service sends it: the test head, read and packed by the joiner's own code. */
 function payload(): LiveFacePayload {
-  const read = readFaceModel(faceModelBytes({ testModel: NOTICE, rings: 32, segments: 48 }));
+  const read = readFaceModel(faceModelBytes({ testModel: NOTICE }));
   if (!read.ok) throw new Error(read.reason);
   return faceModelPayload(read.model);
 }
@@ -183,11 +185,18 @@ describe.skipIf(CHROMIUM === undefined)('PANT-3170 live face on the Meet camera 
       executablePath: CHROMIUM,
       headless: true,
       // Software WebGL, so the test draws the same on a machine without a GPU.
-      args: ['--autoplay-policy=no-user-gesture-required', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+      args: [
+        '--disable-gpu',
+        '--autoplay-policy=no-user-gesture-required',
+        '--use-angle=swiftshader',
+        '--enable-unsafe-swiftshader',
+      ],
     });
   });
-  afterAll(async () => {
+  afterEach(async () => {
     for (const context of contexts.splice(0)) await context.close().catch(() => {});
+  });
+  afterAll(async () => {
     await browser?.close();
   });
 
@@ -233,7 +242,8 @@ describe.skipIf(CHROMIUM === undefined)('PANT-3170 live face on the Meet camera 
   };
 
   it('draws the model in place of the stills, says it is a test model, and moves its mouth with the voice', async () => {
-    const page = await meeting(live);
+    // Exercise motion even when software WebGL misses 15 fps. The next test forces a budget miss.
+    const page = await meeting({ ...live, budgetMs: 5_000 });
     await pause(300);
     const still = await sample(page);
     expect(noticePixels(still)).toBe(0);

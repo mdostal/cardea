@@ -375,3 +375,30 @@ async function requarantine(
   });
   return { ok: true, id, created: false };
 }
+
+/** One earlier thread from the same sender, for the pre-call cheatsheet (PANT-2946). */
+export interface EarlierThread {
+  receivedAt: string;
+  route: TriageRoute;
+  subject: string | null;
+}
+
+/**
+ * The sender's other threads, newest first, leaving out the one given. The address is compared without
+ * regard to case. Only the route, subject and date are returned: the cheatsheet shows no older bodies.
+ */
+export async function earlierThreadsFrom(
+  store: Store,
+  address: string,
+  except: { channelId: string; threadId: string },
+  limit = 5,
+): Promise<EarlierThread[]> {
+  if (address.trim() === '') return [];
+  const rows = await store.all<{ received_at: string; route: TriageRoute; subject: string | null }>(
+    `SELECT received_at, route, subject FROM inbound_threads
+     WHERE lower(sender_address) = lower(?) AND NOT (channel_id = ? AND thread_id = ?)
+     ORDER BY received_at DESC LIMIT ?`,
+    [address, except.channelId, except.threadId, limit],
+  );
+  return rows.map((row) => ({ receivedAt: row.received_at, route: row.route, subject: row.subject }));
+}

@@ -61,6 +61,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
       // How it sounds (PANT-3007): casual and human, with the offers built from what is on.
       'persona.sound': 'casual',
       'persona.offers': '',
+      'context_asks.now': false,
       'reach.browser_voice': false,
       'reach.phone': false,
       'character.mode': 'none',
@@ -269,6 +270,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'forward.label',
       'persona.sound',
       'persona.offers',
+      'context_asks.now',
       'recording.audio_default',
     ]);
     expect(spy.calls).toHaveLength(1);
