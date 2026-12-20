@@ -1,0 +1,40 @@
+id: s15-pause-resume
+epic: cardea-s15-calendar-assistants
+title: "Pause and resume a receptionist without removing it"
+status: pending
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: S15-W1
+action_id: S15-01
+ticket: TBD
+description: |
+  WHAT. A fourth registry state `paused` (migration in `store/migrations/registry/`, audit kinds `receptionist_paused` and `receptionist_resumed`). Operations `receptionist.pause` and `receptionist.resume` on CLI, API and MCP. Pausing drains like removal (refuse new, let calls end for the drain time, end the rest) and deletes nothing. While paused, enforced in code: no model turn on an inbound call, no meeting joined (auto-join skips it, `meetings.join` refused), no message channel reply or send, no outbound call, no dispatch item worked, no booking made, no a2a peer request answered. Reads, backup, restore and remove still work.
+  WHY. PANT-2554 ask 4: today the only way to stop a receptionist is to remove it.
+
+  IN SCOPE.
+  - Registry state, migration, audit kinds; `receptionist.list` and `status` show `paused` and since when.
+  - `paused.calls` setting: `reject` (default, busy, no audio from Cardea) or `forward` to the operator's forward target; no model involved.
+  - Polling channels stop; push channels acknowledge and store unread; on resume they are worked in order.
+  - Resume over API or MCP of a receptionist whose `may_respond` is true creates a pending approval (D41); from the terminal it runs with a confirmation.
+
+  OUT OF SCOPE. Roster screen (s15-roster-ui). Pausing at a set time (a schedule) is a later story.
+
+  SHARED RULES. Text from outside (callers, transcripts, calendar event text, persona output) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Never commit personal names, real addresses, real numbers or secrets (D60). Providers, keys and numbers come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- "S15.01 \u2014 Given a paused receptionist, When a call arrives on its number, Then no conversation turn runs and the carrier is answered busy (or forwarded when `paused.calls` is `forward`). Test: `apps/receptionist/test/lifecycle/pause-calls.test.ts`"
+- "S15.02 \u2014 Given a paused receptionist with an invitation due, When the meeting sync runs, Then it does not join and `meetings.join` for it is refused. Test: `apps/receptionist/test/lifecycle/pause-meetings.test.ts`"
+- "S15.03 \u2014 Given a paused receptionist, When it is resumed, Then its settings, memory, contacts and number binding are byte-for-byte what they were before the pause. Test: `apps/receptionist/test/lifecycle/pause-keeps-data.test.ts`"
+- "S15.04 \u2014 Given a paused receptionist whose `may_respond` is true, When an API or MCP client resumes it, Then only a pending approval is created. Test: `apps/receptionist/test/operations/resume-approval.test.ts`"
+- "S15.05 \u2014 Given a live call on a receptionist, When it is paused, Then the call may end within the drain time and no new call is answered meanwhile. Test: `apps/receptionist/test/lifecycle/pause-drain.test.ts`"
+context:
+  key_files:
+  - apps/receptionist/src/store/system-store.ts
+  - apps/receptionist/src/lifecycle/service-drain.ts
+  - apps/receptionist/src/operations/ops/lifecycle.ts
+  - apps/receptionist/src/phone/
+references:
+- .pHive/epics/cardea-s15-calendar-assistants/docs/plan.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D10, D27, D41, D49, D57, D58)

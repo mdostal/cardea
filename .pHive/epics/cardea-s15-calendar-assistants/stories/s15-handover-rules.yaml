@@ -1,0 +1,35 @@
+id: s15-handover-rules
+epic: cardea-s15-calendar-assistants
+title: "Pass a contact between receptionists only by the operator's rules"
+status: pending
+complexity: large
+methodology: bdd
+depends_on: []
+wave: S15-W1
+action_id: S15-04
+ticket: TBD
+description: |
+  WHAT. Install-level rules `{from, to, when, how}`: `when` is a closed set of conditions evaluated in code (verdict, intent category, booking tier, channel, contact level), `how` is `next_contact` in this story. What passes is an outcome record (call or thread id, verdict, intent category and confidence, booking reference, contact id), never the first receptionist's own memory, transcript text or a model-written summary. A handover with no matching rule is refused and recorded.
+  WHY. PANT-2554 ask 6, D10 as amended by D58. Named `receptionist handover` to keep it apart from `handover.in/out`, which is with an outside product.
+
+  IN SCOPE.
+  - Operations `receptionist.handover.rules.list`, `receptionist.handover.rules.set` (approval-required, D41), `receptionist.handover.show`.
+  - The next time the contact reaches the install, the `to` receptionist takes them and reads the outcome record; it reads the contact's install memory only through its own knowledge levels.
+
+  OUT OF SCOPE. Passing a live call now (`call_transfer`), a follow-up story if the operator wants it (plan Q4).
+
+  SHARED RULES. Text from outside (callers, transcripts, calendar event text, persona output) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Never commit personal names, real addresses, real numbers or secrets (D60). Providers, keys and numbers come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- "S15.11 \u2014 Given no rule from A to B, When A's screening ends with a client verdict, Then the next contact still goes to A and `receptionist_handover.refused` is recorded. Test: `apps/receptionist/test/handover/between-refused.test.ts`"
+- "S15.12 \u2014 Given a rule from A to B on verdict `APPROVE`, When the contact calls again, Then B takes the call and its model input holds the outcome record and none of A's memory entries or transcript text. Test: `apps/receptionist/test/handover/between-outcome-only.test.ts`"
+- "S15.13 \u2014 Given an API client, When it sets a handover rule, Then only a pending approval is created. Test: `apps/receptionist/test/operations/handover-rules-approval.test.ts`"
+context:
+  key_files:
+  - apps/receptionist/src/operations/ops/handover.ts
+  - apps/receptionist/src/handover/
+  - apps/receptionist/src/knowledge/
+references:
+- .pHive/epics/cardea-s15-calendar-assistants/docs/plan.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D10, D27, D41, D49, D57, D58)

@@ -1,0 +1,32 @@
+id: s15-templates-calendars
+epic: cardea-s15-calendar-assistants
+title: "Templates ask for calendars and set default grants"
+status: pending
+complexity: small
+methodology: bdd
+depends_on:
+- "s15-templates"
+- "s15-calendar-grants"
+wave: S15-W4
+action_id: S15-07
+ticket: TBD
+description: |
+  WHAT. The four templates gain their calendar questions and default grants (plan section 3, track B). Each default can be changed in the form; widening beyond the template's default is a pending approval over API and MCP.
+  WHY. PANT-2554 asks 1 and 3 together.
+
+  IN SCOPE.
+  - Template data, questions, defaults; tests per template.
+
+  OUT OF SCOPE. Nothing else.
+
+  SHARED RULES. Text from outside (callers, transcripts, calendar event text, persona output) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Never commit personal names, real addresses, real numbers or secrets (D60). Providers, keys and numbers come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- "S15.19 \u2014 Given `screens-strangers` with a public and a private connection, When it is created, Then it has `details`,`join`,`book` on the public one and `free_busy` only on the private one. Test: `apps/receptionist/test/settings/templates-grants.test.ts`"
+context:
+  key_files:
+  - apps/receptionist/src/settings/templates.ts
+references:
+- .pHive/epics/cardea-s15-calendar-assistants/docs/plan.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D10, D27, D41, D49, D57, D58)

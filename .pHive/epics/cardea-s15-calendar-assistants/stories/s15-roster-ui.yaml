@@ -1,0 +1,35 @@
+id: s15-roster-ui
+epic: cardea-s15-calendar-assistants
+title: "One operator UI screen for all receptionists"
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- "s15-pause-resume"
+- "s15-templates"
+wave: S15-W2
+action_id: S15-03
+ticket: TBD
+description: |
+  WHAT. A Receptionists screen in `apps/operator-ui`: every receptionist with persona name, brand, type or template, state, channels and their state, masked number and pending approvals. Actions: add from a template (the template's questions as a form), pause, resume (shown as a pending approval when it needs one), open settings. `receptionist.list` gains the fields it needs.
+  WHY. PANT-2554 ask 5.
+
+  IN SCOPE.
+  - Screen, navigation entry, phone layout as the other screens.
+  - The screen calls operations only (D27).
+
+  OUT OF SCOPE. Calendars and grants on the screen (s15-roster-calendars).
+
+  SHARED RULES. Text from outside (callers, transcripts, calendar event text, persona output) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Never commit personal names, real addresses, real numbers or secrets (D60). Providers, keys and numbers come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- "S15.09 \u2014 Given three receptionists, one paused, When the screen loads, Then each shows its state, channels and masked number from `receptionist.list`. Test: `apps/operator-ui/test/screens/receptionists.test.tsx`"
+- "S15.10 \u2014 Given the add form for `personal`, When it is submitted, Then `receptionist.add` is called with the template and the answers only. Test: `apps/operator-ui/test/screens/receptionists-add.test.tsx`"
+context:
+  key_files:
+  - apps/operator-ui/src/screens/
+  - apps/receptionist/src/operations/ops/receptionist.ts
+references:
+- .pHive/epics/cardea-s15-calendar-assistants/docs/plan.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D10, D27, D41, D49, D57, D58)
