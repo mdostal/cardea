@@ -5,7 +5,7 @@ source_draft: .pHive/epics/cardea-s15-calendar-assistants/docs/plan.md (commit 7
 base: origin/dev 5dd853d8
 generated: 2026-12-20
 reviewer: independent grill agent (no access to the planner's reasoning, only the draft and the code)
-unresolved_count: 3   # G6, G12 and Q-set wait on the operator; the rest are answered in the revised plan
+unresolved_count: 3   # G2 (Q6), G6 (Q1) and G12 (Q5) wait on the operator; the rest are answered in the revised plan
 ---
 
 # Grill record: cardea-s15-calendar-assistants, round 1
@@ -37,7 +37,7 @@ Summary: 14 findings. 4 blockers (G1, G3, G7, G9), 10 should-fix. Each row of se
 
 **G9. Pausing is not a registry flip (blocker).** Channels, meetings, dispatch ticker, voice hooks, comparisons, card retries and public routes take the `ready` list once at boot (`src/core/main.ts:716-718, 787, 847, 872, 883-886, 936-946`); Plivo `resolveLine` checks `ready` (`:1083`). After a restart a paused receptionist's routes are not mounted, so a carrier webhook finds no binding instead of a busy reject, and push channels cannot "store unread".
 
-**G10. The removal drain does not reuse as written (should-fix).** `receptionist.release` and live removal refuse unless the state is `removing`, and `finish` closes the files (`src/core/live-removal.ts:43-54,113-127`; `src/operations/ops/lifecycle.ts:217-221`). Twilio has a `draining` busy reject (`src/adapters/channel/phone-twilio/handlers.ts:966-968`); Plivo not checked.
+**G10. The removal drain does not reuse as written (should-fix).** `receptionist.release` and live removal refuse unless the state is `removing`, and `finish` closes the files (`src/core/live-removal.ts:43-54,113-127`; `src/operations/ops/lifecycle.ts:217-221`). Twilio has a `draining` busy reject (`src/adapters/channel/phone-twilio/handlers.ts:966-968`); the planner found Plivo has one too (`src/adapters/channel/phone-plivo/adapter.ts:135`).
 
 **G11. What pause forgets (should-fix).** `replies.approve` (`replies.ts:161`), `booking.approve`/`reschedule` (`booking.ts:105,214`), `dispatch.submit` (`dispatch.ts:136`) and its outcomes webhook, the a2a public agent card (`core/agent-peers.ts:74-75`), `talk.*`/`try.*`, meetings sync polling, the background brain, outbound follow-ups under `book`, retention over every receptionist (`core/main.ts:849-851`), tunnels (not verified).
 
@@ -53,17 +53,17 @@ Note: `meetings.auto_join` defaults to `anyone` (`src/settings/schema.ts:755`); 
 
 | Finding | Answer in the revised plan | Closes with |
 |---|---|---|
-| G1 | Table row added; `busy_calendars` folds into `free_busy` grants by migration in s15-calendar-scope | test S15.17 |
+| G1 | Table row added; `busy_calendars` folds into `free_busy` grants by migration in s15-calendar-scope | test S15.19 |
 | G2 | Recorded as a PANT-2553 planning input: the concierge account becomes one install connection; plan section 2 and Q6 | operator answer Q6 |
-| G3 | A grant on a shared connection carries a required filter (plus tag) applied in the scoped reader | test S15.16 |
-| G4 | `free_busy` exposes only `busy()`; the scoped reader type has no `list()` for it | test S15.14 (type-level) |
-| G5 | s15-calendar-scope lists every consumer; one leak test each | test S15.15 |
+| G3 | A grant on a shared connection carries a required filter (plus tag) applied in the scoped reader | test S15.18 |
+| G4 | `free_busy` exposes only `busy()`; the scoped reader type has no `list()` for it | test S15.16 (type-level) |
+| G5 | s15-calendar-scope lists every consumer; one leak test each | test S15.17 |
 | G6 | Q1 rewritten as a three-way choice | operator answer Q1 (open) |
-| G7 | A template that sets any protected key or chooses an adapter makes `receptionist.add` over API/MCP a pending approval | test S15.07 |
-| G8 | Templates reference default level ids only; "template" added to CONTEXT glossary | test S15.08 |
-| G9 | Pause story lists each subsystem with a live stop/start hook; paused routes stay mounted and answer busy; restart test | tests S15.01, S15.05 |
+| G7 | A template that sets any protected key or chooses an adapter makes `receptionist.add` over API/MCP a pending approval | test S15.09 |
+| G8 | Templates reference default level ids only; "template" added to CONTEXT glossary | test S15.10 |
+| G9 | Pause story lists each subsystem with a live stop/start hook; paused routes stay mounted and answer busy; restart test | tests S15.01, S15.06 |
 | G10 | Drain extracted into a helper that takes the target state; `finish` does not close files on pause | test S15.05 |
-| G11 | Pause story carries a stop/allow/queue table for every operation and job; retention keeps running (data rules still apply) | test S15.06 |
+| G11 | Pause story carries a stop/allow/queue table for every operation and job; retention keeps running (data rules still apply) | test S15.07 |
 | G12 | Pause over API/MCP runs but notifies the operator at once (D88); whether it should be a pending approval is Q5 | operator answer Q5 (open) |
 | G13 | Renamed: "pass" (`pass.rules.*`, `pass.show`), "pass record", audit `receptionist_pass_refused` | n/a (naming) |
 | G14 | Grants split into s15-calendar-scope and s15-calendar-grants; pause re-sized large; roster add extends the browser wizard; track A gets its own done-when | epic.yaml |

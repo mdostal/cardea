@@ -1,36 +1,35 @@
 id: s15-calendar-grants
 epic: cardea-s15-calendar-assistants
-title: "Give a calendar connection to receptionists, with what each may do"
+title: Calendar grant operations
 status: pending
-complexity: large
+complexity: medium
 methodology: bdd
 depends_on:
-- "PANT-2553 calendar connections"
+- s15-calendar-scope
 wave: S15-W3
-action_id: S15-05
+action_id: S15-06
 ticket: TBD
 description: |
-  WHAT. A grant ties one install calendar connection (from PANT-2553) to one receptionist with permissions `free_busy`, `details`, `join`, `book`. Enforced where the receptionist's calendar reader is built: a scoped reader over its granted connections only; with `free_busy` only, events carry times and status and no text, attendees, organiser or conference. `join` requires `details`. An ungranted connection does not exist for that receptionist anywhere (reader, free times, settings view, API output scoped to it).
+  WHAT. Operations `calendar.grants.list`, `calendar.grants.set`, `calendar.grants.revoke` on CLI, API and MCP over the grants of s15-calendar-scope.
   WHY. PANT-2554 ask 1.
 
   IN SCOPE.
-  - Operations `calendar.grants.list`, `.set`, `.revoke`; adding a grant or widening it is approval-required (D41).
-  - Migration: a receptionist's present `calendar` adapter becomes one connection and one grant with today's permissions; no-op on an empty home.
+  - Adding a grant or widening its permissions over API or MCP is approval-required (D41); narrowing and revoking run.
+  - A connection with no grant to a receptionist does not exist for it in API output scoped to it.
 
-  OUT OF SCOPE. Booking targets and ways in per calendar (s15-calendar-routing). The connections themselves (PANT-2553).
+  OUT OF SCOPE. Routing (s15-calendar-routing).
 
   SHARED RULES. Text from outside (callers, transcripts, calendar event text, persona output) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Never commit personal names, real addresses, real numbers or secrets (D60). Providers, keys and numbers come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
 
   PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
 acceptance_criteria:
-- "S15.14 \u2014 Given a `free_busy`-only grant, When the receptionist's reader lists the window, Then every event has empty text, no attendees, no organiser and no conference. Test: `apps/receptionist/test/calendar/grants-free-busy.test.ts`"
-- "S15.15 \u2014 Given a connection not granted to B, When any of B's operations, its meeting sync or its free times run, Then nothing from that connection appears. Test: `apps/receptionist/test/calendar/grants-isolation.test.ts`"
-- "S15.16 \u2014 Given a home with one receptionist on the `google` calendar adapter, When the migration runs, Then it gets one connection and a `details`+`join` grant and its meeting sync output is unchanged. Test: `apps/receptionist/test/store/migrate-calendar-grants.test.ts`"
+- 'S15.20 — Given an API or MCP client, When it adds a grant or widens one, Then only a pending approval is created; When it narrows or revokes, Then it runs and the reader changes at once. Test: `apps/receptionist/test/operations/calendar-grants.test.ts`'
+- 'S15.21 — Given a receptionist with no grant on a connection, When any operation scoped to it runs, Then the connection''s name and id appear nowhere in the output. Test: `apps/receptionist/test/operations/calendar-grants-hidden.test.ts`'
 context:
   key_files:
-  - apps/receptionist/src/contracts/calendar.ts
-  - apps/receptionist/src/adapters/calendar/
-  - apps/receptionist/src/settings/schema.ts
+  - apps/receptionist/src/operations/ops/
+  - apps/receptionist/src/settings/protected.ts
 references:
 - .pHive/epics/cardea-s15-calendar-assistants/docs/plan.md
-- docs/deep-dive/02-decisions-and-open-questions.md (D10, D27, D41, D49, D57, D58)
+- .pHive/epics/cardea-s15-calendar-assistants/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D10, D27, D41, D49, D57, D58, D61, D88)

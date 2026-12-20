@@ -1,7 +1,7 @@
 ---
 epic: cardea-s15-calendar-assistants
 ticket: PANT-2554
-status: planned (round 1 grill open; see grill-record.md)
+status: planned (round 1 grill answered in this revision; operator questions Q1-Q6 open; see grill-record.md)
 depends_on: PANT-2553 (several calendars, kept from double-booking) for track B only
 decisions: D10, D17, D27, D41, D49, D57, D58, D61, D69, D88
 generated: 2026-12-20
@@ -35,205 +35,177 @@ The six asks, numbered as on the ticket:
 
 ## 2. What is already there (checked on `dev` 5dd853d8)
 
+Paths are relative to `apps/receptionist/` unless they start with `apps/`.
+
 | Ask | Today | Where |
 |---|---|---|
 | Several receptionists | Yes: `receptionist.add`, `.list`, `.backup`, `.restore`, `.remove`, `.release` | `src/operations/ops/receptionist.ts`, `src/operations/ops/lifecycle.ts` |
-| Receptionist state | `ready`, `blocked`, `removing` only; no paused state | `src/store/system-store.ts:36` |
-| Stop taking calls before removal | A drain exists for removal: refuse new calls, let calls end, then cut | `src/lifecycle/service-drain.ts` |
-| Types | `incoming-calls`, `full`, `internal-call-centre` as code data (level + memory) | `src/settings/presets.ts`, `src/settings/schema.ts:65` |
-| Calendar | One `calendar` adapter per receptionist (`adapters.calendar`), read only by contract (no write method); adapters `google`, `caldav`, `ics-feed`, `calcom`, `calendly` | `src/contracts/calendar.ts`, `src/adapters/calendar/` |
-| Booking | Separate `booking` capability (Cal.com, Calendly, Google), `booking.mode` off/hold/book, hold by default (D61) | `src/contracts/booking.ts`, `src/settings/schema.ts:483-522` |
-| Ways into a meeting | `JOIN_KINDS` = dial_in, browser, hosted, per receptionist | `src/settings/schema.ts` (`JOIN_KINDS`) |
-| Shared invitation calendar | s10 plans one concierge account routing `account+<receptionist>@` invitations by plus tag | `.pHive/epics/cardea-s10-live-meetings/stories/s10-calendar-plus-tags.yaml`, `src/adapters/calendar/google/plus-tags.ts` |
-| Handover | Only with an outside product (`handover.in`, `handover.out`, `handover.show`); nothing between two receptionists of one install | `src/operations/ops/handover.ts` |
-| Operator UI | No roster screen; screens are per receptionist | `apps/operator-ui/src/screens/` |
+| Receptionist state | `ready`, `blocked`, `removing` only; no paused state | `src/store/system-store.ts:36`, `src/operations/ops/fields.ts:19` |
+| Who is running | Channels, meetings, dispatch ticker, voice hooks and public routes take the `ready` list once at boot | `src/core/main.ts:716-946`; Plivo `resolveLine` at `:1083` |
+| Stop taking calls before removal | A drain for removal, which requires state `removing` and closes the files; both phone adapters answer busy while draining | `src/core/live-removal.ts:43-54,113-127`, `src/adapters/channel/phone-twilio/handlers.ts:966-968`, `src/adapters/channel/phone-plivo/adapter.ts:135` |
+| Types | `incoming-calls`, `full`, `internal-call-centre` as code data (level + memory) | `src/settings/presets.ts` |
+| Protected settings | Knowledge levels, `meetings.auto_join`, trusted organisers, booking event type and more change only by approval over API/MCP | `src/settings/protected.ts` |
+| Knowledge levels | Default ids `public`, `role`, `receptionist`, `private`, renamable per install; no `internal` level | `src/knowledge/catalogue.ts:24-29` |
+| Calendar | One `calendar` adapter per receptionist, read only by contract (`list()`, `busy()`); adapters `google`, `caldav`, `ics-feed`, `calcom`, `calendly` | `src/contracts/calendar.ts`, `src/adapters/calendar/` |
+| Reading further calendars | Policy `busy_calendars`, "read-only half of D57": busy times from more calendars | `src/policy/schema.ts:162-166`, `src/core/receptionist-runtime.ts:636` |
+| Shared invitation calendar | One concierge Google account in install settings; invitations to `account+<receptionist>@` routed by plus tag | `src/settings/install.ts:54-60`, `src/adapters/calendar/google/plus-tags.ts` |
+| Booking | Separate `booking` capability (Cal.com, Calendly, Google), `booking.mode` off/hold/book, hold by default (D61); `booking.google` writes to the receptionist's secondary calendar in the concierge account | `src/contracts/booking.ts`, `src/adapters/booking/google/settings.ts:1-3` |
+| Ways into a meeting | `JOIN_KINDS` = dial_in, browser, hosted, per receptionist | `src/settings/schema.ts` |
+| Handover | Only with an outside product (`handover.in/out/show`), and `outcomes.*` for dispatch; nothing between two receptionists | `src/operations/ops/handover.ts`, `src/operations/ops/dispatch.ts:407,444` |
+| Operator UI | Browser wizard and per-receptionist screens; no roster screen | `apps/operator-ui/src/wizard/`, `apps/operator-ui/src/screens/` |
 
 Not there and owned by another epic: **install-level calendar connections** (any number, each with a
-name, an account and a colour) and the **write capability for Cardea's own blocks**. Both are asks 1
-and 2 of PANT-2553 (epic "several calendars, kept from double-booking"), which is not planned yet. This
-epic's calendar stories build on that, so they wait for it (track B). Everything else can start now
-(track A).
+name, an account and a colour) and the **write capability for Cardea's own blocks**, asks 1 and 2 of
+PANT-2553 ("several calendars, kept from double-booking"), not planned yet. The concierge account and
+`busy_calendars` above are early halves of the same idea; PANT-2553 should make the concierge account
+one connection (Q6). This epic's calendar stories wait for those connections (track B). The rest can
+start now (track A).
 
 ## 3. Shape of the work
-
-Two tracks. Track A needs nothing new from other epics. Track B needs PANT-2553's calendar
-connections to exist on `dev`.
 
 ```mermaid title="Story order"
 flowchart LR
   subgraph A[Track A: now]
     P[s15-pause-resume] --> R[s15-roster-ui]
     T[s15-templates] --> R
-    H[s15-handover-rules]
+    H[s15-pass-rules]
   end
   subgraph B[Track B: after PANT-2553 connections]
-    G[s15-calendar-grants] --> M[s15-calendar-routing]
+    S[s15-calendar-scope] --> G[s15-calendar-grants]
+    G --> M[s15-calendar-routing]
     G --> TC[s15-templates-calendars]
     T --> TC
     G --> RC[s15-roster-calendars]
     R --> RC
   end
-  X[(PANT-2553 connections)] --> G
+  X[(PANT-2553 connections)] --> S
 ```
 
 ### Track A
 
-**s15-pause-resume (ask 4).** A fourth registry state, `paused`, next to `ready`, `blocked` and
-`removing`, with a migration and audit kinds `receptionist_paused` / `receptionist_resumed`.
-Operations `receptionist.pause` and `receptionist.resume` on CLI, API and MCP (D27).
+**s15-pause-resume (ask 4, large).** A fourth registry state `paused` and operations
+`receptionist.pause` / `receptionist.resume` (D27). Pausing is not a registry flip (grill G9):
 
-- Pausing narrows what the install does, so it runs from any surface with a confirmation. Resuming a
-  receptionist whose `may_respond` is true gives answering back, so over the API and MCP it only
-  creates a pending approval (D41); from the terminal it runs with a confirmation.
-- Pausing reuses the removal drain: the service refuses new calls, lets calls in progress end for the
-  drain time, then ends what is left. Nothing is deleted.
-- While paused, in code and not in the prompt: no inbound call is answered by a model turn, no
-  meeting is joined (auto-join skips it, an explicit `meetings.join` is refused), no message channel
-  replies or sends, no dispatch item is worked, no booking is made. Its files, memory, contacts,
-  settings and number binding stay as they were. `backup`, `restore`, `remove` and every read
-  operation still work.
-- What a caller hears on a paused receptionist's number is a setting (`paused.calls`):
-  `reject` (default; the carrier answer is busy, no audio from Cardea) or `forward` to the
-  operator's forward target, if one is set. No model is involved in either. (Grill G3.)
-- Message channels stop polling while paused; mail stays in the mailbox and is read on resume.
-  Push channels (Slack events and other webhooks) are acknowledged and stored unread, and nothing
-  replies to them. (Grill G4.)
-- `receptionist.list` and `status` show `paused` and since when.
+- Every subsystem that takes the `ready` list once at boot gets a live stop/start hook: message
+  channels, meetings watcher and sync polling, dispatch ticker, voice hooks, comparisons, card
+  retries, background brain, outbound follow-ups, the a2a agent card. Paused routes stay mounted, so
+  after a restart a carrier webhook still finds the binding and is answered busy, never a model turn.
+- The removal drain becomes a helper that takes the target state; on pause it neither releases nor
+  closes files (G10).
+- A pause table in code, one row per operation and job (stop, allow, queue for resume), walked by a
+  test so a new operation without a row fails it (G11). Retention keeps running.
+- `paused.calls`: `reject` (default, busy, no audio) or `forward` to the operator. Polling channels
+  stop and read on resume; push channels are acknowledged and stored unread (Q2, Q3).
+- Resume over API/MCP of a receptionist that may respond is a pending approval (D41). Pause runs from
+  any surface and, from API/MCP, notifies the operator at once (D88, G12; Q5).
 
-**s15-templates (ask 3).** Four templates as code data, layered on the existing types rather than
-replacing them: a template names a type (and so a level and memory), plus the defaults of the
-settings it touches, plus the questions it must ask.
+**s15-templates (ask 3).** Four templates as code data next to the types: a template names a type,
+the defaults of the settings it touches, and the questions it asks.
 
 | Template | Type | Defaults it sets (each can be changed) | It asks |
 |---|---|---|---|
-| `screens-strangers` | `full` | public knowledge level only; `booking.mode` hold (D61); meetings `auto_join: trusted_organisers`; reply routes draft-only (D88) | name, brand, phone number or skip, which calendar it guards |
-| `internal` | `internal-call-centre` | internal knowledge levels; never on the public listener; auto-join `trusted_organisers` | name, memory adapter, which team addresses are trusted |
-| `personal` | `incoming-calls` | private level for operator talk only; takes a message; forwards known contacts | name, forward target |
+| `screens-strangers` | `full` | level `public` only; `booking.mode` hold (D61); `meetings.auto_join` trusted organisers; replies draft-only (D88) | name, brand, phone number or skip |
+| `internal` | `internal-call-centre` | levels `public` + `role`; never on the public listener; auto-join trusted organisers | name, memory adapter, trusted team addresses |
+| `personal` | `incoming-calls` | level `private` for operator talk only; takes a message; forwards known contacts | name, forward target |
 | `books-for-me` | `full` | booking adapter required; `booking.mode` hold until the operator turns it off (D61) | name, booking account, event types it may offer |
 
-- `cardea receptionist add --template <id>` asks only the template's questions in the terminal,
-  or reads them from an answers file (the wizard's answers grammar, `answers.example.yaml`). With no
-  template, `receptionist.add` works as today.
-- Operations `templates.list` and `templates.show` (read, all surfaces). Creating from a template
-  over the API or MCP is the same `receptionist.add` operation and keeps its existing scopes; any
-  protected setting a template would turn on (`may_respond` true, a responding level) is never set by
-  the template: it stays off and is turned on by a person in the terminal (D41, `presets.ts` already
-  does this for types).
-- The operator UI form is the same questions (s15-roster-ui).
-- Templates never hold names, addresses or numbers (D60); they live in
-  `src/settings/templates.ts` next to `presets.ts`.
+- Levels are referenced by default id and resolved against the install's catalogue (G8). "Template"
+  goes into the CONTEXT glossary, apart from "response template".
+- A template that sets any protected key or chooses an adapter makes `receptionist.add` over API/MCP a
+  pending approval (G7); `may_respond` stays off until a person turns it on in the terminal.
+- Templates hold no names, addresses or numbers (D60).
 
-**s15-roster-ui (ask 5, without calendars).** One operator UI screen, Receptionists: every
-receptionist of the install with its persona name, brand, type or template, state (ready, paused,
-blocked, removing), channels with their state, phone number (masked as elsewhere) and the count of
-pending approvals. Actions: add from a template (the s15-templates form), pause, resume (a pending
-approval when it needs one, shown as such), open its settings. `receptionist.list` gains the fields it
-needs; the screen calls operations only, like every other screen (D27).
+**s15-roster-ui (ask 5, without calendars).** A Receptionists screen: every receptionist with
+persona name, brand, type or template, state, channels, masked number and pending approvals. Add from
+a template (extends the existing browser wizard, G14), pause, resume (shown pending when it is),
+open settings. Operations only (D27).
 
-**s15-handover-rules (ask 6).** A receptionist may pass a contact to another receptionist of the
-same install only when an operator rule says so.
-
-- Rules live in install settings (one list, not per receptionist, so both sides see the same rule):
-  `{ from, to, when, how }`, where `when` is a closed set of conditions the code evaluates
-  (verdict, intent category, booking tier, channel, contact level) and never free text a model
-  matches, and `how` is `next_contact` (the next time this contact reaches the install, `to` takes
-  them) or `call_transfer` (a live call is passed now). Adding or widening a rule is
-  approval-required (D41).
-- What passes is an **outcome record**: the call or thread id, the verdict, the intent category with
-  its confidence, the booking reference if any, and the contact id. Never the first receptionist's
-  own memory, its transcript text or a model-written summary. The second receptionist reads the
-  contact's install memory only through its own knowledge levels, as it already would (D58).
-- `call_transfer` reuses the live channel: the second receptionist starts a fresh conversation on the
-  same call with its own persona and greeting; the first one's turn history is not given to it.
-  (Grill G7: confirm this is wanted for v1, or ship `next_contact` only.)
-- A handover with no matching rule is refused in code and recorded as `handover.refused`.
-- Operations `handover.rules.list`, `handover.rules.set` (approval-required), and the handover shows
-  in both receptionists' call records.
+**s15-pass-rules (ask 6).** Named "pass" so it does not clash with `handover.*` and `outcomes.*`
+(G13). A receptionist passes a contact to another of the same install only by an install-level rule
+`{ from, to, when, how }`, `when` a closed set the code evaluates (verdict, intent category, booking
+tier, channel, contact level). v1 `how` is `next_contact` only (Q4). What passes is a **pass record**
+(call or thread id, verdict, intent and confidence, booking reference, contact id), never the first
+receptionist's memory, transcript or a model summary; the second reads install memory only through
+its own levels (D58). No rule: refused in code, audited `receptionist_pass_refused`. `pass.rules.set`
+adding or widening is approval-required (D41).
 
 ### Track B (after PANT-2553 calendar connections)
 
-**s15-calendar-grants (ask 1).** A grant ties one install calendar connection to one receptionist
-with a set of permissions: `free_busy`, `details`, `join`, `book`.
+**s15-calendar-scope (ask 1, large).** One scoped reader per receptionist, built from its grants,
+used by every calendar consumer (meetings watcher, `status`, booking `allowSlots`, the busy read),
+each with a canary leak test (G5).
 
-- Enforced where the receptionist's calendar reader is built, not in the prompt: a receptionist
-  gets a scoped reader over exactly its granted connections. With `free_busy` only, every event
-  arrives with empty `text`, no `attendees`, no `organiser` and no `conference`; only times and
-  status. Without `details` the meeting join path cannot see a conference link, so `join` requires
-  `details`. `book` requires a booking target for that connection (see s15-calendar-routing).
-- A connection with no grant to a receptionist does not exist for it: not in its reader, not in its
-  free times, not in its settings view, not in API output scoped to it.
-- Operations `calendar.grants.list`, `calendar.grants.set`, `calendar.grants.revoke`. Adding a grant
-  or widening its permissions is approval-required (D41); narrowing and revoking are not.
-- Migration: a receptionist's present single `calendar` adapter becomes one connection plus one grant
-  with the permissions it has today (`details`, `join`; `book` only if it has a booking adapter), so
-  nothing changes for an existing install. The migration is a no-op on a home that has none.
+- `free_busy` exposes only `busy()`: bare intervals, no `list()`, so no uid (G4). `details` gives
+  `list()`. `join` needs `details`; `book` needs a booking target.
+- A grant on a shared connection (the concierge account) carries a required plus-tag filter applied
+  inside the reader, so alpha never sees beta's invitations (G3).
+- Migration: today's single `calendar` adapter becomes one connection plus one grant with today's
+  permissions, and `busy_calendars` folds into `free_busy` grants (G1). No-op on an empty home.
 
-**s15-calendar-routing (ask 2).** For a receptionist with several granted calendars:
+**s15-calendar-grants (ask 1).** `calendar.grants.list/set/revoke`. Adding or widening over API/MCP is
+approval-required (D41); narrowing and revoking run. An ungranted connection never appears in output
+scoped to the receptionist.
 
-- **Booking target by caller or meeting kind:** an ordered rule list per receptionist,
-  `{ when, connection }`, with the same closed `when` conditions as handover rules plus the meeting
-  kind (event type or length). First match wins; no match falls back to the receptionist's default
-  connection, which is required once it has more than one with `book`.
-- **Ways in per calendar:** each grant with `join` may set its own `join_kinds` order (a subset of
-  `JOIN_KINDS`), overriding the receptionist's default; for example browser for the work calendar,
-  dial-in for the personal one.
-- Free times: PANT-2553 ask 7 makes free times come from all calendars a receptionist is given. This
-  story only states which connections count: the ones granted with `free_busy` or `details`.
-- How "book into a calendar" is carried out depends on PANT-2553's write capability and on D49
-  (booking goes through Cal.com or Calendly). (Grill G1: decide whether `book` on a connection means
-  "the booking adapter's event type that lands on that calendar" or a direct write.)
+**s15-calendar-routing (ask 2).** Ordered booking rules `{ when, connection }` (the pass-rule
+conditions plus meeting kind), first match wins, a default required once several have `book`; a
+`join_kinds` order per `join` grant. How `book` is carried out waits on Q1; the story does not start
+before it is answered.
 
-**s15-templates-calendars.** The templates of s15-templates gain their calendar questions and
-default grants: `screens-strangers` gets `free_busy` on the private calendars and `details` + `join`
-+ `book` on its public one; `personal` gets `details` on the personal one; `internal` gets
-`free_busy` + `join` on the work one; `books-for-me` gets `free_busy` on every connection and `book`
-on the one it books into. Each default can be changed in the form.
+**s15-templates-calendars.** Templates gain calendar questions and default grants
+(`screens-strangers`: `free_busy` on private, `details`+`join`+`book` on public; `personal`: `details`
+on personal; `internal`: `free_busy`+`join` on work; `books-for-me`: `free_busy` everywhere, `book` on
+its target).
 
-**s15-roster-calendars.** The roster screen shows each receptionist's granted calendars (name and
-colour from the connection, permissions as chips) and changes grants from the screen, with the
-pending-approval behaviour of `calendar.grants.set`.
+**s15-roster-calendars.** The roster shows each receptionist's grants as chips and changes them, with
+the pending-approval behaviour of `calendar.grants.set`.
 
 ## 4. Done when
 
-A operator with three calendar connections (public, private, work) starts a `screens-strangers`
-receptionist from the template in one command, answering only the template's questions; it books
-strangers into the public calendar, reads only free or busy from the private one, and never sees a
-title, attendee or link from it (proved by a test on the scoped reader). A `personal` receptionist
-started from the UI form takes the operator's personal calls. The operator pauses the personal one
-from the roster screen: a call to its number is rejected with no model turn, an invitation to it is
-not joined, and on resume it works again with its data unchanged. A stranger the first receptionist
-screens as a client is passed to the second only because an operator rule says so, and the second
-gets the outcome record and nothing of the first one's memory.
+**Track A.** A `personal` receptionist is added from its template in one command with an answers
+file, and a second one from the roster form. The operator pauses it from the roster: a call to its
+number is busy with no model turn, also after a restart; an invitation is not joined; on resume its
+data is byte-for-byte unchanged and channels start without a restart. A contact passes from one
+receptionist to another only by an operator rule, carrying the pass record and none of the first
+one's memory (canary test).
+
+**Track B.** An operator with three connections (public, private, work) starts `screens-strangers`
+from the template; it books strangers into the public calendar, reads only `busy()` from the private
+one, and no canary title, attendee or link from it reaches any consumer. Two receptionists sharing the
+concierge connection never see each other's invitations.
 
 ## 5. Order and size
 
-| Story | Track | Needs | Size |
-|---|---|---|---|
-| s15-pause-resume | A | none | medium |
-| s15-templates | A | none | medium |
-| s15-roster-ui | A | pause-resume, templates | medium |
-| s15-handover-rules | A | none | large |
-| s15-calendar-grants | B | PANT-2553 connections | large |
-| s15-calendar-routing | B | calendar-grants | medium |
-| s15-templates-calendars | B | templates, calendar-grants | small |
-| s15-roster-calendars | B | roster-ui, calendar-grants | small |
+| Story | Track | Needs | Size | Criteria |
+|---|---|---|---|---|
+| s15-pause-resume | A | none | large | S15.01-07 |
+| s15-templates | A | none | medium | S15.08-10 |
+| s15-roster-ui | A | pause-resume, templates | medium | S15.11-12 |
+| s15-pass-rules | A | none | large | S15.13-15 |
+| s15-calendar-scope | B | PANT-2553 connections | large | S15.16-19 |
+| s15-calendar-grants | B | calendar-scope | medium | S15.20-21 |
+| s15-calendar-routing | B | calendar-grants, Q1 | medium | S15.22-23 |
+| s15-templates-calendars | B | templates, calendar-grants | small | S15.24 |
+| s15-roster-calendars | B | roster-ui, calendar-grants | small | S15.25 |
 
-The epic name takes `s15`; `s14` is left for PANT-2553, which this epic follows (D57: "planned as two
+The epic takes `s15`; `s14` is left for PANT-2553, which this epic follows (D57: "planned as two
 epics").
 
 ## 6. Questions for the operator
 
-These are the round 1 grill findings that need a decision rather than a test. Each has a
-recommendation; see `grill-record.md` for the evidence.
+Each has a recommendation; `grill-record.md` has the evidence. None is a locked decision until the
+operator answers (the next free decision number is D92).
 
-- **Q1 (G1).** Does `book` on a calendar mean "book through the booking adapter whose event type
-  lands on that calendar" (keeps D49) or a direct write of the event into that calendar (widens
-  PANT-2553's write capability beyond Cardea's own blocks)? Recommended: through the booking adapter.
-- **Q2 (G3).** What does a caller hear on a paused receptionist's number? Recommended: busy
-  (`reject`), with `forward` to the operator as a setting.
-- **Q3 (G4).** Mail and messages that arrive while paused: left unread and handled on resume
-  (recommended), or ignored for good?
-- **Q4 (G7).** Does handover in v1 include passing a live call, or only "the next time this contact
-  reaches the install"? Recommended: `next_contact` first, `call_transfer` as a second story.
-- **Q5 (G2).** Is resuming a receptionist that may respond approval-required over API and MCP?
-  Recommended: yes (D41 already protects turning `may_respond` on; resuming restores it).
+- **Q1 (G6).** How is "book into this calendar" carried out? (a) the booking adapter's event type that
+  lands on that calendar (keeps D49), (b) `booking.google`'s secondary calendar in the concierge
+  account, as today, or (c) a direct write through PANT-2553's write capability (widens it beyond
+  Cardea's own blocks). Recommended: (a), with (b) kept for installs without Cal.com or Calendly.
+- **Q2.** What does a caller hear on a paused receptionist's number? Recommended: busy (`reject`),
+  with `forward` to the operator as a setting.
+- **Q3.** Mail and messages that arrive while paused: handled on resume (recommended), or dropped?
+- **Q4.** Does passing a contact in v1 include a live call, or only "the next time this contact
+  reaches the install"? Recommended: `next_contact` only; live transfer as its own story later.
+- **Q5 (G12).** Over API and MCP: is resume (of a receptionist that may respond) a pending approval,
+  and is pause one too? Recommended: resume yes (D41); pause runs but notifies the operator at once,
+  since a misled AI client could otherwise silence the screener unnoticed.
+- **Q6 (G2).** Should PANT-2553 make the install's concierge account one of its calendar connections,
+  so there is a single owner of "a calendar account in this install"? Recommended: yes.
