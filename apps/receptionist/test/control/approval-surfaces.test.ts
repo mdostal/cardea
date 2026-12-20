@@ -130,6 +130,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "copies caller cards and conversations to another memory adapter",
         },
         {
+          "operation": "operator_address.set",
+          "when": "always",
+        },
+        {
           "operation": "outreach.unmark",
           "when": "always",
         },

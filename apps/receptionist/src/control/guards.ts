@@ -7,7 +7,7 @@
 // address the listener is bound to, the local address the request arrived on (for a listener bound
 // to every address, so a phone on the network can reach it by IP), and the names listed in
 // `CARDEA_UI_HOSTS` (a comma-separated list, for an https address or private tunnel in front of the
-// operator listener).
+// operator listener), and the host of the stored operator address (D92), which `CARDEA_UI_HOSTS` adds to.
 import { isIP } from 'node:net';
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { callerOf, onAuthFailed } from '../http/auth.js';
@@ -29,6 +29,8 @@ export interface OriginPolicy {
   bindHost: string;
   /** Extra host names the operator allowed (`CARDEA_ALLOWED_HOSTS` / `CARDEA_UI_HOSTS`). */
   allowedHosts?: readonly string[];
+  /** Host names allowed for this request beyond those: the stored operator address and a check in progress (D92). */
+  extraHosts?: (request: FastifyRequest) => readonly string[];
 }
 
 function parseCsv(value: string | undefined): string[] {
@@ -74,6 +76,7 @@ export function validatedHost(request: FastifyRequest, policy: OriginPolicy): st
     names.add(bracketed(local.replace(/^::ffff:/, '')).toLowerCase());
   }
   for (const h of policy.allowedHosts ?? []) names.add(h.toLowerCase());
+  for (const h of policy.extraHosts?.(request) ?? []) names.add(h.toLowerCase());
   return names.has(name) ? header.toLowerCase() : undefined;
 }
 
@@ -157,6 +160,8 @@ export interface GuardDeps {
   rateLimit?: number;
   /** Override failed-auth attempts/min per IP (default: 20). */
   failedAuthLimit?: number;
+  /** See `OriginPolicy.extraHosts`. */
+  extraHosts?: (request: FastifyRequest) => readonly string[];
   now?: () => number;
 }
 
@@ -177,6 +182,7 @@ export function registerGuards(app: FastifyInstance, deps: GuardDeps): void {
   const policy: OriginPolicy = {
     bindHost: deps.bindHost,
     allowedHosts: allowedHostsFrom(env),
+    ...(deps.extraHosts === undefined ? {} : { extraHosts: deps.extraHosts }),
   };
   const allowedOrigins = new Set(allowedOriginsFrom(env));
   const tokenLimiter = new TokenBucketLimiter(deps.rateLimit ?? apiRateLimitFrom(env), 60_000, deps.now);

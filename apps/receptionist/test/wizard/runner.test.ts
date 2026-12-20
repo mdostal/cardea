@@ -259,6 +259,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'where.place',
       'where.start_at_boot',
       'where.models',
+      'operator_address.provider',
       'adapters.memory',
       'integrations.skip',
       'character.skip',

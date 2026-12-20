@@ -69,6 +69,7 @@ import {
   numbersSearchOperation,
   tunnelStatusOperation,
 } from './ops/numbers.js';
+import { OPERATOR_ADDRESS_OPERATIONS } from './ops/operator-address.js';
 import { POLICY_OPERATIONS } from './ops/policy.js';
 import { receptionistAddOperation, receptionistListOperation } from './ops/receptionist.js';
 import { REPLIES_OPERATIONS } from './ops/replies.js';
@@ -196,6 +197,7 @@ export const ALL_OPERATIONS = [
   meetingsSyncOperation,
   ...HANDOVER_OPERATIONS,
   ...WHERE_OPERATIONS,
+  ...OPERATOR_ADDRESS_OPERATIONS,
 ] as const;
 
 export const operations = createOperationRegistry(ALL_OPERATIONS);
