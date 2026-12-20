@@ -1,4 +1,5 @@
 import { WritableStream } from 'node:stream/web';
+import * as rtc from '@livekit/rtc-node';
 import type { LiveMedia } from '../gemini-live/runtime.js';
 import { linearToMulaw, mulaw8kToPcm16k } from '../phone-audio.js';
 
@@ -11,8 +12,6 @@ export type JoinCaller = (
 
 export function rtcCaller(url: string, token: () => Promise<string>): JoinCaller {
   return async (agent, signal, disconnected) => {
-    // Load native bindings only when a phone call actually needs them.
-    const rtc = await import('@livekit/rtc-node');
     const jwt = await token();
     signal.throwIfAborted();
     const room = new rtc.Room();
