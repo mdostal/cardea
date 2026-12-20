@@ -20,7 +20,10 @@ import {
   type Phase,
   PRIORITIES,
   SIZES,
+  STARTS,
+  type Start,
   summarize,
+  TOUCH,
   type ViewportRun,
   type Walk,
 } from './ariadne-judge-lib.mjs';
@@ -195,6 +198,10 @@ function axeSource(): string {
   return readFileSync(join(ariadne, 'node_modules/axe-core/axe.min.js'), 'utf8');
 }
 
+/** The first wizard step's two required fields, as PANT-2702 named them (the name callers hear, then the slug). */
+const NAME_FIELD = 'Name callers hear';
+const SLUG_FIELD = 'Short name for commands';
+
 /** The screens a click opens on the same address, which a load of the address alone never shows. */
 /**
  * The quickest way on from a wizard step, as an operator in a hurry would press: Skip to review where there is one,
@@ -233,8 +240,8 @@ const OPENED: Array<{ name: string; phase: Phase; path: string; open(page: Page)
     phase: 'main',
     path: '/ui/settings/setup',
     async open(page) {
-      await page.getByLabel('Slug', { exact: true }).fill('front-desk');
-      await page.getByLabel('Brand', { exact: true }).fill('Front Desk');
+      await page.getByLabel(NAME_FIELD, { exact: true }).fill('Front Desk');
+      await page.getByLabel(SLUG_FIELD, { exact: true }).fill('front-desk');
       for (let i = 0; i < 40; i += 1) {
         if (await page.getByRole('button', { name: /^Create the receptionist/ }).count()) return;
         await (await onward(page)).click({ timeout: 10_000 });
@@ -361,6 +368,91 @@ async function bannerContrast(
 }
 
 /**
+ * The first press that opens a screen from the main navigation: its link, or on a phone, More when the screen is in
+ * More's sheet (PANT-2739); `inSheet` is the link in the sheet, pressed after More.
+ */
+async function navPress(page: Page, screen: string) {
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  const link = nav.getByRole('link', { name: new RegExp(`^${screen}\\b`) });
+  if (await link.count()) return { target: link.first(), press: `link "${screen}"`, inSheet: null };
+  return {
+    target: nav.getByRole('button', { name: 'More' }),
+    press: 'button "More"',
+    inSheet: page.getByRole('dialog', { name: 'More' }).getByRole('link', { name: new RegExp(`^${screen}\\b`) }),
+  };
+}
+
+/**
+ * Where each flow starts, at one size (PANT-2739): from the live panel, each flow's first press, its box, whether it
+ * is on screen (wholly inside the window, and a press at its centre lands on it) and whether it is at least TOUCH px
+ * each way. Nothing is pressed. The call's Take over is measured in the live phase, the screens in the main phase.
+ */
+async function measureStarts(
+  browser: Browser,
+  origin: string,
+  statePath: string,
+  size: string,
+  phase: Phase,
+): Promise<Start[]> {
+  const viewport = SIZES[size as keyof typeof SIZES];
+  const context = await browser.newContext({
+    storageState: statePath,
+    viewport,
+    hasTouch: size !== 'desktop',
+    reducedMotion: 'reduce',
+  });
+  const page = await context.newPage();
+  const starts: Start[] = [];
+  await page.goto(`${origin}/ui/live`);
+  await page.getByRole('navigation', { name: 'Main' }).waitFor();
+  await sleep(1500);
+  for (const start of STARTS.filter((item) => (phase === 'live') === Boolean(item.control))) {
+    let press = start.control ? `button "${start.control}"` : `link "${start.screen}"`;
+    try {
+      let target: ReturnType<Page['locator']>;
+      if (start.control) {
+        target = page.getByRole('region', { name: 'Call controls' }).getByRole('button', { name: start.control });
+        await target.waitFor({ timeout: 20_000 });
+      } else {
+        const first = await navPress(page, start.screen ?? '');
+        target = first.target;
+        press = first.press;
+      }
+      const box = await target.boundingBox();
+      if (!box) throw new Error('no box: not shown');
+      const inside =
+        box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height;
+      // A string runs in the page, so this file needs no DOM types. Off the window, elementFromPoint finds nothing.
+      const hit = (await page.evaluate(
+        `(() => { const el = document.elementFromPoint(${box.x + box.width / 2}, ${box.y + box.height / 2}); const c = el && el.closest('a, button'); return c ? c.textContent.trim() : null; })()`,
+      )) as string | null;
+      const name = start.control ?? (press.startsWith('button') ? 'More' : (start.screen ?? ''));
+      const lands = hit?.startsWith(name) === true;
+      const reason = !inside
+        ? `outside the ${viewport.width} × ${viewport.height} window`
+        : lands
+          ? null
+          : `a press at its centre lands on ${hit === null ? 'nothing' : `"${hit.slice(0, 40)}"`}`;
+      starts.push({
+        flow: start.flow,
+        size,
+        phase,
+        press,
+        box,
+        onScreen: inside && lands,
+        bigEnough: box.width >= TOUCH && box.height >= TOUCH,
+        reason,
+      });
+    } catch (error) {
+      const reason = (error as Error).message.split('\n')[0] ?? 'failed';
+      starts.push({ flow: start.flow, size, phase, press, box: null, onScreen: false, bigEnough: false, reason });
+    }
+  }
+  await context.close();
+  return starts;
+}
+
+/**
  * Finishing the wizard, walked by script, since Ariadne reaches only the wizard's first step (its replay repeats
  * the press that found a step but not what was typed before it, and the first step needs two answers). From the
  * live panel: Settings, Set up another receptionist, the two answers the first step needs, then on each step the
@@ -398,16 +490,16 @@ async function walkTheWizard(browser: Browser, origin: string, statePath: string
       await page.goto(`${origin}/ui/live`);
       await sleep(1500);
       routes.add('/ui/live');
-      await press(
-        page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings', exact: true }),
-        'link "Settings"',
-      );
+      // On a phone, Settings is in More's sheet (PANT-2739).
+      const settings = await navPress(page, 'Settings');
+      await press(settings.target, settings.press);
+      if (settings.inSheet) await press(settings.inSheet, 'link "Settings"');
       await press(
         page.getByRole('link', { name: 'Set up another receptionist' }),
         'link "Set up another receptionist"',
       );
-      await type('Slug', 'front-desk');
-      await type('Brand', 'Front Desk');
+      await type(NAME_FIELD, 'Front Desk');
+      await type(SLUG_FIELD, 'front-desk');
       for (let i = 0; i < 40 && reason === null; i += 1) {
         const create = page.getByRole('button', { name: /^Create the receptionist/ });
         if (await create.count()) {
@@ -582,6 +674,8 @@ it('maps and measures the operator UI', async () => {
   ].sort();
   say(`crawled and digested ${paths.length} addresses; checking contrast`);
   const checked = await contrast(browser, origin, statePath, paths, 'main');
+  const starts: Start[] = [];
+  for (const size of viewports) starts.push(...(await measureStarts(browser, origin, statePath, size, 'main')));
   const walks = await walkTheWizard(browser, origin, statePath);
   for (const walk of walks)
     say(`walked the wizard at ${walk.size}: ${walk.found ? `${walk.steps} steps` : `not finished, ${walk.reason}`}`);
@@ -594,6 +688,7 @@ it('maps and measures the operator UI', async () => {
     checked.push(...banner.results);
     say(`a call is live; checking and crawling the live panel at ${size}`);
     checked.push(...(await contrast(browser, origin, statePath, ['/ui/live'], 'live', [size])));
+    starts.push(...(await measureStarts(browser, origin, statePath, size, 'live')));
     const taken = await walkTheTakeOver(browser, origin, statePath, size);
     walks.push(taken);
     say(`took the call over at ${size} by script: ${taken.found ? `${taken.steps} steps` : `failed, ${taken.reason}`}`);
@@ -603,7 +698,7 @@ it('maps and measures the operator UI', async () => {
 
   const target = out || join(scratch, 'out');
   mkdirSync(target, { recursive: true });
-  for (const [name, text] of Object.entries(summarize(runs, checked, { origin, walks })))
+  for (const [name, text] of Object.entries(summarize(runs, checked, { origin, walks, starts })))
     writeFileSync(join(target, name), text);
   say(`wrote the map and the numbers to ${target}`);
 });
