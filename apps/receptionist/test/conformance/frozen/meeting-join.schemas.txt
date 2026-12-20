@@ -45,10 +45,12 @@
                     "type": "string",
                     "const": "text"
                   },
+                  "pauseRoomSound": {},
                   "onUtterance": {},
                   "speak": {},
                   "interrupt": {},
-                  "onRoom": {}
+                  "onRoom": {},
+                  "sendChat": {}
                 },
                 "required": [
                   "onState",
@@ -282,10 +284,12 @@
             "type": "string",
             "const": "text"
           },
+          "pauseRoomSound": {},
           "onUtterance": {},
           "speak": {},
           "interrupt": {},
-          "onRoom": {}
+          "onRoom": {},
+          "sendChat": {}
         },
         "required": [
           "onState",
@@ -382,10 +386,12 @@
         "type": "string",
         "const": "text"
       },
+      "pauseRoomSound": {},
       "onUtterance": {},
       "speak": {},
       "interrupt": {},
-      "onRoom": {}
+      "onRoom": {},
+      "sendChat": {}
     },
     "required": [
       "onState",

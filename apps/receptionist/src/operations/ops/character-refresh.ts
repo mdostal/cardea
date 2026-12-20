@@ -5,7 +5,7 @@ import { Secret, secretKey } from '@cardea/conversation';
 import { z } from 'zod';
 import { createFlayrAdapter, FLAYR, FLAYR_KEY, FLAYR_PICK } from '../../adapters/character/flayr.js';
 import { createLocalSecretBackend } from '../../adapters/secrets-local.js';
-import type { CharacterManifest, ValidatedImage } from '../../character/format.js';
+import type { CharacterManifest, ValidatedImage, ValidatedModel } from '../../character/format.js';
 import { importCharacterFromFolder, readInstalledCharacter } from '../../character/store.js';
 import { OperationError } from '../registry.js';
 import type { Operation, OperationContext, OperationServices } from '../types.js';
@@ -15,8 +15,13 @@ const input = z.strictObject({ slug: slugField });
 const output = z.strictObject({ receptionist: z.string(), changed: z.array(z.string()) });
 const digest = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest('hex');
 
-function snapshot(dir: string, manifest: CharacterManifest, images: ValidatedImage[]) {
-  return { ...manifest, images: images.map((image) => [image.path, digest(readFileSync(join(dir, image.path)))]) };
+function snapshot(dir: string, manifest: CharacterManifest, images: ValidatedImage[], models: ValidatedModel[]) {
+  return {
+    ...manifest,
+    images: images.map((image) => [image.path, digest(readFileSync(join(dir, image.path)))]),
+    // A model's id already hashes its path and bytes.
+    models: models.map((model) => [model.path, model.id]),
+  };
 }
 
 // CLI preview and invocation use separate contexts but share the terminal's services.
@@ -38,8 +43,8 @@ async function refresh(ctx: OperationContext, slug: string, apply: boolean) {
     const current = readInstalledCharacter(ctx.home, slug);
     if (current?.source.adapter !== FLAYR || current.source.source !== prepared.source)
       throw new OperationError('Installed character changed. Review again.');
-    const before = snapshot(current.dir, current.manifest, current.images);
-    const after = snapshot(prepared.folder, valid.manifest, valid.images);
+    const before = snapshot(current.dir, current.manifest, current.images, current.models);
+    const after = snapshot(prepared.folder, valid.manifest, valid.images, valid.models);
     const fingerprint = digest(JSON.stringify([ctx.home, slug, current.source, before, after]));
     const changed: string[] = [];
     const lines: string[] = [];
@@ -49,7 +54,9 @@ async function refresh(ctx: OperationContext, slug: string, apply: boolean) {
       lines.push(
         field === 'images'
           ? 'Image content changed'
-          : `${field}  ${JSON.stringify(before[field] ?? null)} → ${JSON.stringify(after[field] ?? null)}`,
+          : field === 'models'
+            ? '3D models changed'
+            : `${field}  ${JSON.stringify(before[field] ?? null)} → ${JSON.stringify(after[field] ?? null)}`,
       );
     }
     if (!apply) previews.set(ctx.services, fingerprint);

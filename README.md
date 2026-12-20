@@ -14,7 +14,7 @@ cardea() { npm run -s cardea -- "$@"; }
 cardea --version
 cardea setup --answers answers.example.yaml
 cardea doctor
-cardea talk example-studio --script apps/receptionist/test/fixtures/conversations/fit-forward.convo.yaml
+cardea talk example-studio --script apps/receptionist/test/fixtures/conversations/example-studio-forward.convo.yaml
 ```
 
 To set up your own receptionist, run `cardea setup` (or `cardea init`) without `--answers`. It asks one question at a time and, where it needs a key or a phone number, says where to get it. [`docs/first-receptionist.md`](docs/first-receptionist.md) walks through it.
@@ -500,7 +500,7 @@ cardea adapters check studio secrets   # <slug> <capability>: the doctor finding
 cardea doctor                          # includes the adapter findings and each install-default use
 ```
 
-- `adapters list` prints one row per adapter under its capability, with a state and the command that chooses it. `active` is what a new install uses (`secrets.local` and `memory.builtin`), `alternative` is one registered beside it, `can be chosen` is one that no receptionist uses until you choose it, and "not available in this version" means this build has no adapter for that capability (`stt` and `email`). What one receptionist uses is in `settings show`. `secrets` is always `secrets.local`; no command or setting changes that.
+- `adapters list` prints one row per adapter under its capability, with a state and the command that chooses it. `active` is what a new install uses (`secrets.local` and `memory.builtin`), `alternative` is one registered beside it, `can be chosen` is one that no receptionist uses until you choose it, and "not available in this version" means this build has no adapter for that capability (`stt` and `email`). `planned` is an adapter that is not built yet (the studied phone carriers and the servers to rent): it is listed after the built ones with its ticket, shown greyed in setup and the operator UI, and refused if an answers file or `settings adapter` names it (docs/adapters.md, "Planned adapters"). What one receptionist uses is in `settings show`. `secrets` is always `secrets.local`; no command or setting changes that.
 - `adapters show <adapter>` prints what the adapter declares: its settings fields, the names and purposes of the secrets it uses, its wizard steps and its doctor check. It never prints a value.
 - `adapters check <slug> <capability>` resolves the adapter that receptionist uses, runs its doctor and, when the adapter declares the name `PROBE`, sets it, reads it back and deletes it again. It writes nothing else; a `PROBE` value the receptionist already had in `secrets.env` is put back and an install default is left alone. A capability that receptionist has no adapter for is reported as "not set for this receptionist" with the command that sets it, and one this build has no adapter for as "not available in this version"; neither is an error. A failing finding exits non-zero and names the fix.
 - Adapter checks use no network. A doctor check that throws becomes a warning naming the adapter, and the others still run. Every finding is redacted before it is shown. A secret that a receptionist reads from the install default (the `_install` scope) because it has no value of its own is listed as a note, per adapter and name.

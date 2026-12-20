@@ -181,7 +181,7 @@ describe('the built cardea start on the test provider pack (PANT-2778)', () => {
 
     // The answers came from the stub model server, asked over the wire with a JSON-schema response format,
     // and the caller's words reached it.
-    expect(model.asked.length).toBeGreaterThan(0);
+    expect(model.asked[0]?.response_format?.json_schema?.schema.properties).toHaveProperty('pitch');
     expect(model.asked.every((req) => req.model === 'llama3.2' && req.response_format?.type === 'json_schema')).toBe(
       true,
     );

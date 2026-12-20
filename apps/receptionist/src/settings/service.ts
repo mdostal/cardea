@@ -10,6 +10,7 @@
 import { userInfo } from 'node:os';
 import type { Registry, ResolverChoice } from '@cardea/conversation';
 import { isSupportedCountry } from 'libphonenumber-js';
+import { plannedRefusal } from '../adapters/planned.js';
 import { SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
 import { claimFolder } from '../adapters/storage/fs-store.js';
 import {
@@ -61,6 +62,15 @@ import type {
   SettingsServices,
   SettingsView,
 } from '../operations/types.js';
+import {
+  parseRoomSoundKinds,
+  ROOM_SOUND_CHOICES,
+  ROOM_SOUND_KINDS,
+  ROOM_SOUND_LEVEL,
+  type RoomSoundChoice,
+  type RoomSoundKind,
+  type RoomSoundSettings,
+} from '../room-sound/kinds.js';
 import { MigrationError } from '../store/migrate.js';
 import {
   describeOpenFailure,
@@ -72,6 +82,14 @@ import { parseSlug, type Slug } from '../store/slug.js';
 import { type Store, StoreOpenError } from '../store/sqlite.js';
 import type { SystemStore } from '../store/system-store.js';
 import { channelProblem } from './channels.js';
+import {
+  CONTEXT_ASK_KEYS,
+  CONTEXT_ASK_LINE_MAX,
+  type ContextAskKey,
+  type ContextAsks,
+  contextAsksOf,
+  parseContextAskLine,
+} from './context-asks.js';
 import { openInstalledRegistry, parseInstallSetting, readInstallDocument } from './install.js';
 import {
   PERSONA_CAPS,
@@ -119,7 +137,11 @@ import {
   describeIssues,
   effectiveRepliesHold,
   elevationOf,
+  INTRO_LINKS_MAX,
+  INTRO_POST,
+  INTRO_TEXT_MAX,
   type InvitationsChoice,
+  isIntroLink,
   JOIN_KINDS,
   JOINERS_MAX,
   LEVELS,
@@ -149,6 +171,7 @@ import {
   recallOf,
   repliesExpireDaysOf,
   retentionOf,
+  roomSoundOf,
   SELLERS_KEEP_LIMIT,
   SELLERS_SIGN_MAX,
   SELLERS_SIGNS_MAX,
@@ -271,9 +294,13 @@ export interface SeedChoices {
    * own `version`. The audit row names the block and holds none of it.
    */
   rules?: Readonly<Record<string, Record<string, unknown>>>;
+  /** The answer to the room sound question (D79); only what differs from the defaults is stored. */
+  room_sound?: Partial<RoomSoundSettings>;
   /** How it sounds (PANT-3007): the `persona` keys and `chattiness` the wizard's sound step chose; left out, the defaults. */
   persona?: { fillers?: boolean; offers?: readonly { kind: OfferKind; text: string }[] };
   chattiness?: Chattiness;
+  /** Asking for context first (PANT-2946): the `context_asks` lines the wizard's step wrote; left out, none. */
+  contextAsks?: ContextAsks;
   /** Who chose, for the audit rows of these values. */
   by?: { actor: AuditActor; surface?: AuditSurface; osUser?: string; confirmedVia?: ConfirmedVia };
 }
@@ -358,10 +385,31 @@ function withChoices(
     document = { ...document, chattiness: choices.chattiness };
     rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'chattiness', to: choices.chattiness });
   }
+  // Each line is named in its own audit row; the row holds none of the operator's words.
+  const asks = Object.entries(choices.contextAsks ?? {}).filter(([, line]) => line !== undefined && line !== '');
+  if (asks.length > 0) {
+    document = { ...document, context_asks: Object.fromEntries(asks) };
+    for (const [key] of asks) rows.push({ kind: SETTINGS_CHANGED, ...by, key: `context_asks.${key}` });
+  }
   for (const [name, block] of Object.entries(choices.rules ?? {})) {
     if (!RULE_BLOCK_NAME.test(name) || name === 'version' || name === 'may_respond') continue;
     document = { ...document, response_rules: { ...document.response_rules, [name]: block } };
     rows.push({ kind: SETTINGS_CHANGED, ...by, key: `response_rules.${name}` });
+  }
+  const defaults = roomSoundOf(preset);
+  for (const field of ['choice', 'kinds', 'level_dbfs'] as const) {
+    const chosen = choices.room_sound?.[field];
+    if (chosen === undefined) continue;
+    const text = (value: RoomSoundSettings[typeof field]) => (Array.isArray(value) ? value.join(',') : String(value));
+    if (text(chosen) === text(defaults[field])) continue;
+    document = { ...document, room_sound: { ...document.room_sound, [field]: chosen } };
+    rows.push({
+      kind: SETTINGS_CHANGED,
+      ...by,
+      key: `room_sound.${field}`,
+      from: text(defaults[field]),
+      to: text(chosen),
+    });
   }
   return { document, rows };
 }
@@ -576,6 +624,19 @@ const meetingText = (key: 'opening_line' | 'display_name', max: number): Settabl
   },
 });
 
+/** Networking mode's intro (PANT-2766): one part of it changed, the rest kept. */
+const withNetworking = (
+  document: SettingsDocument,
+  change: Partial<MeetingSettings['networking']>,
+): SettingsDocument => {
+  const { networking, ...rest } = document.meetings ?? {};
+  const next = { ...networking, ...change };
+  if (change.intro_text === undefined && 'intro_text' in change) delete next.intro_text;
+  return { ...document, meetings: { ...rest, networking: { ...next, intro_links: [...(next.intro_links ?? [])] } } };
+};
+
+const introLinks = (document: SettingsDocument) => meetingsOf(document).networking.intro_links;
+
 /** A meeting key that holds a whole number within its limits. */
 const meetingNumber = (key: MeetingNumberKey): Settable<number> => ({
   allowed: meetingNumberAllowed(key),
@@ -628,6 +689,24 @@ const personaText = (field: 'department' | 'purpose', max: number): Settable<str
   read: (document) => personaOf(document)[field] ?? '',
   write: (document, value) => withPersona(document, { [field]: value === '' ? undefined : value }),
 });
+
+/** One context-ask line (PANT-2946, G29): empty or `none` clears it. */
+const contextAskLine = (key: ContextAskKey): Settable<string> => ({
+  allowed: `one line of at most ${CONTEXT_ASK_LINE_MAX} characters, or none to clear`,
+  parse: (value) => parseContextAskLine(value) ?? INVALID,
+  read: (document) => contextAsksOf(document)[key] ?? '',
+  write: (document, value) => {
+    const next: Record<string, unknown> = { ...document.context_asks, [key]: value === '' ? undefined : value };
+    for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
+    return { ...document, context_asks: next };
+  },
+});
+
+/** The context-ask lines as settings show lists them (PANT-2946). */
+function contextAskRows(document: SettingsDocument): SettingsView['settings'] {
+  const asks = contextAsksOf(document);
+  return CONTEXT_ASK_KEYS.map((key) => ({ setting: `context_asks.${key}`, value: asks[key] ?? 'none' }));
+}
 
 /** The persona block as settings show lists it (PANT-3003). */
 function personaRows(document: SettingsDocument): SettingsView['settings'] {
@@ -887,6 +966,57 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'meetings.ai_clients_may_join': meetingWord('ai_clients_may_join', 'true or false', bool),
   // The opening names this meeting's own invitation title (PANT-3003): who hears it is the meeting.
   'meetings.say_title': meetingWord('say_title', 'true or false', bool),
+  // Networking mode's intro (PANT-2766): operator text posted to a meeting chat, and whether it waits for the operator.
+  'meetings.networking.intro_text': {
+    allowed: `1 to ${INTRO_TEXT_MAX} characters on one line, or none`,
+    parse: (value) => {
+      const trimmed = value.trim();
+      if (trimmed === 'none') return null;
+      return trimmed.length >= 1 && trimmed.length <= INTRO_TEXT_MAX && SEGMENT.test(trimmed) ? trimmed : INVALID;
+    },
+    read: (document) => meetingsOf(document).networking.intro_text ?? null,
+    write: (document, value) => withNetworking(document, { intro_text: value ?? undefined }),
+  } satisfies Settable<string | null>,
+  'meetings.networking.intro_links.add': {
+    allowed: (document) =>
+      introLinks(document).length >= INTRO_LINKS_MAX
+        ? `added to fewer than ${INTRO_LINKS_MAX} intro links; remove one first`
+        : 'an https link',
+    parse: (value, document) => {
+      const links = introLinks(document);
+      const link = value.trim();
+      if (!isIntroLink(link)) return INVALID;
+      if (links.includes(link)) return links;
+      return links.length >= INTRO_LINKS_MAX ? INVALID : [...links, link];
+    },
+    read: introLinks,
+    write: (document, value) => withNetworking(document, { intro_links: [...value] }),
+  } satisfies Settable<readonly string[]>,
+  'meetings.networking.intro_links.remove': {
+    allowed: (document) =>
+      introLinks(document).length === 0
+        ? 'one of the intro links; there are none'
+        : 'one of the intro links; run cardea settings show',
+    parse: (value, document) => {
+      const links = introLinks(document);
+      const link = value.trim();
+      return links.includes(link) ? links.filter((one) => one !== link) : INVALID;
+    },
+    read: introLinks,
+    write: (document, value) => withNetworking(document, { intro_links: [...value] }),
+  } satisfies Settable<readonly string[]>,
+  'meetings.networking.intro_post': {
+    allowed: INTRO_POST.join(' or '),
+    parse: oneOf(INTRO_POST),
+    read: (document) => meetingsOf(document).networking.intro_post,
+    write: (document, value) => withNetworking(document, { intro_post: value }),
+  } satisfies Settable<MeetingSettings['networking']['intro_post']>,
+  'meetings.networking.chat_invites': {
+    allowed: 'true or false',
+    parse: (value) => (value === 'true' ? true : value === 'false' ? false : INVALID),
+    read: (document) => meetingsOf(document).networking.chat_invites,
+    write: (document, value) => withNetworking(document, { chat_invites: value }),
+  } satisfies Settable<boolean>,
   'meetings.dial_in.allowed_countries': {
     allowed: `own (the country of the receptionist's own number), or up to ${DIAL_IN_COUNTRIES_MAX} two-letter country codes separated by commas`,
     parse: (value) => {
@@ -1071,6 +1201,31 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => pronunciationsOf(document),
     write: (document, value) => ({ ...document, speech: { ...document.speech, pronunciations: { ...value } } }),
   } satisfies Settable<PronunciationMap>,
+  'room_sound.choice': {
+    allowed: ROOM_SOUND_CHOICES.join(', '),
+    parse: oneOf(ROOM_SOUND_CHOICES),
+    read: (document) => roomSoundOf(document).choice,
+    write: (document, value) => ({ ...document, room_sound: { ...document.room_sound, choice: value } }),
+  } satisfies Settable<RoomSoundChoice>,
+  'room_sound.kinds': {
+    allowed: `the kinds random picks from, comma-separated: ${ROOM_SOUND_KINDS.join(', ')}`,
+    parse: (value) => parseRoomSoundKinds(value) ?? INVALID,
+    read: (document) => roomSoundOf(document).kinds.join(','),
+    write: (document, value) => ({
+      ...document,
+      room_sound: { ...document.room_sound, kinds: value.split(',') as RoomSoundKind[] },
+    }),
+  } satisfies Settable<string>,
+  'room_sound.level_dbfs': {
+    allowed: `a whole number from ${ROOM_SOUND_LEVEL.min} to ${ROOM_SOUND_LEVEL.max} (dBFS; lower is quieter)`,
+    parse: (value) => {
+      if (!/^-\d+$/.test(value)) return INVALID;
+      const n = Number(value);
+      return n >= ROOM_SOUND_LEVEL.min && n <= ROOM_SOUND_LEVEL.max ? n : INVALID;
+    },
+    read: (document) => roomSoundOf(document).level_dbfs,
+    write: (document, value) => ({ ...document, room_sound: { ...document.room_sound, level_dbfs: value } }),
+  } satisfies Settable<number>,
   // Protected (PANT-2720): it changes the fixed rules text. Not set reads as null, so setting `normal` is stored and
   // then wins over the character's chattiness.
   chattiness: {
@@ -1136,7 +1291,18 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<PersonaSettings['examples']>,
   'persona.department': personaText('department', PERSONA_CAPS.department),
   'persona.purpose': personaText('purpose', PERSONA_CAPS.purpose),
+  // The context-first ask lines (PANT-2946, S13.8, G29). Protected like the standing offer (D41).
+  ...Object.fromEntries(CONTEXT_ASK_KEYS.map((key) => [`context_asks.${key}`, contextAskLine(key)])),
 });
+
+function roomSoundRows(document: SettingsDocument): SettingsView['settings'] {
+  const sound = roomSoundOf(document);
+  return [
+    { setting: 'room_sound.choice', value: sound.choice },
+    { setting: 'room_sound.kinds', value: sound.kinds.join(',') },
+    { setting: 'room_sound.level_dbfs', value: sound.level_dbfs },
+  ];
+}
 
 /** The chattiness a conversation runs with, and where it comes from when the receptionist sets none. */
 function chattinessShown(document: SettingsDocument, character: InstalledCharacter | null): string {
@@ -1206,6 +1372,10 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.display_name', value: meetings.display_name ?? 'default' },
     { setting: 'meetings.ai_clients_may_join', value: meetings.ai_clients_may_join },
     { setting: 'meetings.say_title', value: meetings.say_title },
+    { setting: 'meetings.networking.intro_text', value: meetings.networking.intro_text ?? 'none' },
+    { setting: 'meetings.networking.intro_links', value: list(meetings.networking.intro_links) },
+    { setting: 'meetings.networking.intro_post', value: meetings.networking.intro_post },
+    { setting: 'meetings.networking.chat_invites', value: meetings.networking.chat_invites },
   ];
 }
 
@@ -1321,8 +1491,10 @@ function view(
     ...bookingRows(document),
     ...sellersRows(document),
     ...speechRows(document),
+    ...roomSoundRows(document),
     { setting: 'chattiness', value: chattinessShown(document, character) },
     ...personaRows(document),
+    ...contextAskRows(document),
     { setting: 'character.name', value: character ? character.manifest.name : 'none' },
     ...(character
       ? [{ setting: 'character.source', value: `${character.source.adapter} (${character.source.source})` }]
@@ -1589,6 +1761,9 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         }
         let next: AdapterChoice | null = null;
         if (adapterId !== null) {
+          // Planned and not built yet: refused with its ticket, whatever the capability (PANT-3021).
+          const planned = plannedRefusal(adapterId);
+          if (planned !== undefined) throw new SettingsError(planned);
           const adapter = ADAPTER_ID.test(adapterId) ? registry.get(adapterId) : undefined;
           if (adapter === undefined || adapter.capability !== capability) {
             const named = ADAPTER_ID.test(adapterId) ? adapterId : 'that';

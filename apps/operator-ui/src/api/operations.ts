@@ -160,6 +160,8 @@ export interface WizardChoiceOption {
   label: string;
   about?: string;
   note?: string;
+  /** Set on an option that is planned and not built yet: greyed, never selectable, with the ticket that builds it. */
+  planned?: { ticket: string };
 }
 
 /** One piece of "How it is built" as `wizard.next` returns it: what it is set to and what is recommended. */
@@ -551,7 +553,7 @@ export interface InboxThreadRow {
     id: string;
     state: HeldReplyState;
     /** `cardea`: `replies.approve` sends it. `in_gmail`: the operator sends the draft from Gmail. */
-    sent_from: 'cardea' | 'in_gmail';
+    sent_from: 'cardea' | 'in_gmail' | 'manual';
     created_at: string;
     sent_at: string | null;
   } | null;

@@ -5,6 +5,7 @@
 // every change of one needs a person at the prompt, and no script, API or MCP call can give that.
 // No output holds a secret.
 import { z } from 'zod';
+import { plannedRefusal } from '../../adapters/planned.js';
 import { type Autonomy, autonomyConnectionOf, autonomyRank, parseAutonomy } from '../../channels/autonomy.js';
 import { catalogue, grants, levelSchema } from '../../knowledge/catalogue.js';
 import { isKeepPeriod, isRepliesHoldOff, type ProtectedBlock, protectedBlockOf } from '../../settings/protected.js';
@@ -116,6 +117,8 @@ const PROTECTED: Readonly<Record<ProtectedBlock, string>> = {
     'Change how much this receptionist chats with callers (brief, normal or chatty). It changes the fixed conversation rules, never what the receptionist may do; the rules hash changes.',
   persona:
     'Change how this receptionist answers when asked what it can do: what it offers, whether it says "uhh" now and then, the example tasks it names, or the department and purpose it gives. Callers hear this text; it never changes the fixed rules or what the receptionist may do.',
+  context_asks:
+    'Change the lines a context-first reply is drafted from: when a sender has not said what the work is, what it pays, or who they are, Cardea drafts a reply made only of these lines. Senders read this text.',
   brain:
     'Change which second model thinks in the background during conversations (or turn it off). The conversation then also goes to that model, at its own cost; it never changes the fixed rules or what the receptionist may do.',
 };
@@ -259,6 +262,8 @@ export const settingsAdapterOperation: Operation<typeof adapterInput, typeof cha
   slugArg: 'slug',
   scopes: ['admin'],
   mutates: true,
+  // Planned and not built yet: refused with its ticket before a prompt or an approval (PANT-3021).
+  refuse: ({ adapter }) => plannedRefusal(adapter),
   confirm: {
     // Whether an adapter is replaced is only known once the settings are read, so every choice is confirmed.
     required: () => true,

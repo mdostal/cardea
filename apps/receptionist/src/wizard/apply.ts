@@ -98,6 +98,7 @@ import {
   CHARACTER_MODE_KEY,
   characterModeOf,
 } from './steps/character.js';
+import { contextAskAnswerKey, contextAsksOfAnswers } from './steps/context-asks.js';
 import {
   BLURB_KEY,
   BRAND_KEY,
@@ -122,6 +123,7 @@ import {
 } from './steps/phone.js';
 import { LOCAL_VOICE_RULE, LOCAL_VOICE_RULE_VERSION } from './steps/reach.js';
 import { type RecordingChoice, recordingFromAnswers } from './steps/recording.js';
+import { roomSoundFromAnswers } from './steps/room-sound.js';
 import { BRAIN_MODEL_KEY, screeningBlock } from './steps/screening.js';
 import { ALWAYS_OFFER_KEY, SOUND_KEY, soundIsDefault, soundOf } from './steps/sound.js';
 import { type StorageWizardChoice, storageFromAnswers } from './steps/storage.js';
@@ -373,6 +375,9 @@ export function planSetup(
     if (recording === undefined) return refused('the recording question is not answered.');
   }
 
+  const roomSound = roomSoundFromAnswers(answers);
+  if (!roomSound.ok) return refused(roomSound.reason);
+
   const modelAnswer = answers[BRAIN_MODEL_KEY];
   const brainModel = typeof modelAnswer === 'string' ? modelAnswer.trim() : '';
   const enableBrain = brainModel !== '' && brainModel !== 'off';
@@ -395,6 +400,16 @@ export function planSetup(
   if (!soundIsDefault(answers) && by?.via !== 'cli') {
     return refused(
       `how it sounds is confirmed at the terminal: leave ${SOUND_KEY} and ${ALWAYS_OFFER_KEY} out here and run cardea settings set ${slug.slug} persona.fillers false (or chattiness, persona.offers.add) afterwards.`,
+    );
+  }
+
+  // Asking for context first (PANT-2946): no line stores nothing; any line is the protected `context_asks` block (D41),
+  // taken from the terminal only. Over the API and MCP, receptionist.add with one waits for a person's approval.
+  const contextAsks = contextAsksOfAnswers(answers);
+  if (!contextAsks.ok) return refused(contextAsks.reason);
+  if (Object.keys(contextAsks.asks).length > 0 && by?.via !== 'cli') {
+    return refused(
+      `the context-first ask lines are confirmed at the terminal: leave them out here and run cardea settings set ${slug.slug} ${contextAskAnswerKey('opening')} "<your line>" (and the other context_asks lines) afterwards.`,
     );
   }
 
@@ -555,6 +570,7 @@ export function planSetup(
         adapters,
         ...(invitations ? { invitations } : {}),
         rules,
+        room_sound: roomSound.choice,
         ...(sound.choice.fillers === undefined && sound.choice.offers.length === 0
           ? {}
           : {
@@ -564,6 +580,7 @@ export function planSetup(
               },
             }),
         ...(sound.choice.chattiness === undefined ? {} : { chattiness: sound.choice.chattiness }),
+        ...(Object.keys(contextAsks.asks).length === 0 ? {} : { contextAsks: contextAsks.asks }),
       },
     },
     secrets,

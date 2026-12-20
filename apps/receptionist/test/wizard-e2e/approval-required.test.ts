@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { operations } from '../../src/operations/index.js';
 import { isScriptable } from '../../src/operations/registry.js';
 import { apiClient, mcpClient } from '../support/control-clients.js';
+import { freePorts } from '../support/fake-livekit.js';
 import {
   CARRIER_SID,
   CARRIER_TOKEN,
@@ -36,7 +37,10 @@ const carrierChanges = (h: FakeInstall) => [...h.twilio.calls('incoming.create')
 describe('remote surfaces and the phone path (S1.126)', () => {
   it('remote clients cannot buy or bind', async () => {
     // A purchase that fails once leaves the phone path pending, with something left to buy.
-    install = fakeInstall({ twilio: { errors: { 'incoming.create': { status: 503 } } } });
+    install = fakeInstall({
+      env: { CARDEA_PORT: String(await freePorts(1)) },
+      twilio: { errors: { 'incoming.create': { status: 503 } } },
+    });
     const h = install;
     expect((await h.run(['init', '--answers', h.answersFile()])).err).toBe('');
     h.twilio.setError('incoming.create', undefined);
