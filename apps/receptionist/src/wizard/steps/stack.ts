@@ -22,6 +22,7 @@ import {
   stackPiece,
 } from '../../adapters/stack.js';
 import { GEMINI_LIVE_MODELS } from '../../adapters/voice-runtime/gemini-live/descriptor.js';
+import { EMBEDDINGS_CAPABILITY } from '../../contracts/embeddings.js';
 import { GEMINI_LIVE_RUNTIME, unsafePairReason, unsafeRuntimeReason } from '../../safety/model-runs.js';
 import { ADAPTER_ANSWERS } from '../adapter-answers.js';
 import { optionLabel } from '../options.js';
@@ -84,7 +85,9 @@ export function stackHeader(rows: readonly StackRow[]): CoreWizardStep {
     id: STACK_STEP_ID,
     title: STACK_TITLE,
     help: [
-      'The technical pieces under the receptionist. Press Enter to use the recommended set; choose each piece to swap one.',
+      // Says nobody needs to know the pieces, and no "Press Enter" in a browser (PANT-2746, f15).
+      'The technical parts under the receptionist, listed for those who want to know; you do not need to understand them.',
+      'Not sure? Keep the recommended set: it works as it is, and each line says what it costs. Choose each piece only to swap one you know.',
       ...rows.map((row) => `${rowLine(row)}${row.note === undefined ? '' : ` — ${row.note}`}`),
     ].join('\n'),
     fields: [
@@ -114,7 +117,12 @@ export function stackRows(answers: Answers, available: (capability: string) => r
       const base = {
         group: group.title,
         capability: piece.capability,
-        label: piece.label,
+        label:
+          piece.capability === VOICE_RUNTIME_CAPABILITY
+            ? 'Listening and speaking'
+            : piece.capability === EMBEDDINGS_CAPABILITY
+              ? 'Finding related notes'
+              : piece.label,
         recommended,
         recommendedLabel: named(recommended),
       };

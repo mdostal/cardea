@@ -66,7 +66,12 @@ export const SETUP_CHOICES = [
     id: 'where',
     title: 'Where it runs',
     capability: LLM_CAPABILITY,
-    help: 'Choose a hosted or local model and memory. Skip to use built-in memory without a model.',
+    // What a model is and what skipping costs (PANT-2746, f25, f32).
+    help: [
+      'Where Cardea runs, and the model: the AI the receptionist thinks and talks with, online or on',
+      'your own computer. Skip, and Cardea runs on this computer with its built-in memory but has no',
+      'model, so it cannot talk with callers until you choose one later.',
+    ].join('\n'),
   },
   {
     id: 'integrations',
@@ -197,7 +202,8 @@ export const IDENTITY_STEP: CoreWizardStep = {
   help: [
     'First the name callers hear, usually your business name.',
     'Then a short name for commands and folders, filled in from the name (for "Example Tax Desk", example-tax-desk); you can change it.',
-    'Last, if you like, one line on what the receptionist is for.',
+    'Last, if you like, one line on what the receptionist is for: a note kept with it so you can tell your',
+    'receptionists apart. Callers do not hear it.',
   ].join('\n'),
   fields: [
     { name: BRAND_KEY, label: 'Name callers hear', kind: 'text', required: true },
