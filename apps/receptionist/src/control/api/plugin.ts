@@ -163,6 +163,9 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
               if (caller.kind === 'ui' && holdsProtectedValue(op, bodyWithoutConfirm, deps.services.wizard?.registry)) {
                 return apiError(reply, 'invalid_input', NO_SECRETS_FROM_A_BROWSER);
               }
+              // A fixed refusal comes before an approval is created for what it refuses (PANT-3021).
+              const refused = op.refuse?.(bodyWithoutConfirm as never);
+              if (refused !== undefined) return apiError(reply, 'invalid_input', refused);
               const gated = await gateApprovalRequired({
                 op,
                 input: bodyWithoutConfirm,

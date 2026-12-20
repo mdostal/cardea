@@ -154,10 +154,14 @@ describe('PANT-2740: every wizard option by a plain label', () => {
   it('every choice of every step has a label that is not its raw id', () => {
     for (const step of STEPS) {
       for (const field of step.fields.filter((one) => one.kind === 'choice')) {
+        // The built options are the choices, in order; planned ones (PANT-3021) follow them and are no choice.
+        const built = (field.options ?? []).filter((option) => option.planned === undefined);
         expect(
-          field.options?.map((option) => option.value),
+          built.map((option) => option.value),
           field.name,
         ).toEqual(field.choices);
+        const planned = (field.options ?? []).map((option) => option.planned !== undefined);
+        expect(planned, `${field.name}: planned options come last`).toEqual([...planned].sort((a, b) => +a - +b));
         if (PROVIDER_NAMED_FIELD.test(field.name)) continue;
         for (const option of field.options ?? []) {
           expect(option.label, `${field.name}: ${option.value}`).not.toBe(option.value);
