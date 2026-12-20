@@ -20,7 +20,16 @@ export function rtcCaller(url: string, token: () => Promise<string>): JoinCaller
     room.on(rtc.RoomEvent.TrackSubscribed, (track, _publication, participant) => {
       if (!(track instanceof rtc.RemoteAudioTrack) || participant.kind !== rtc.ParticipantKind.AGENT) return;
       const stream = new rtc.AudioStream(track, { sampleRate: 8000, numChannels: 1, frameSizeMs: 20 });
-      void stream.pipeTo(new WritableStream({ write: (frame) => agent(frame.data) }), { signal }).catch(disconnected);
+      void stream
+        .pipeTo(
+          new WritableStream({
+            write(frame) {
+              if (frame) agent(frame.data);
+            },
+          }),
+          { signal },
+        )
+        .catch(disconnected);
     });
     await room.connect(url, jwt);
     if (signal.aborted) {
