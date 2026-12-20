@@ -165,7 +165,7 @@ This run is `first-receptionist-acceptance` in `docs/live-checks.yaml`, the ledg
 2. `cardea doctor` reports no failure. `cardea settings show <slug>` shows the model, the number and no key. *Scripted.*
 3. `cardea talk <slug>`: as a caller who fits, the conversation ends with `would forward to <label>`. Run it again as a caller who does not fit: it ends with `message taken (no fit)`.
 4. `cardea talk <slug> --voice` with a screening file (README, "Talk to it by voice"): hold both conversations by voice in the browser.
-5. `cardea start`, then call the number as a caller who fits: the operator's phone rings with the caller's number and the whisper, 1 is pressed, and the call is connected. Call again as a caller who does not fit: a message is taken. Call a third time as a fit caller and do not answer: the caller is asked for a message. *Scripted.* On Plivo the third call currently ends without a message (PANT-3090).
+5. `cardea start`, then call the number as a caller who fits: the operator's phone rings with the caller's number and the whisper, 1 is pressed, and the call is connected. Call again as a caller who does not fit: a message is taken. Call a third time as a fit caller and do not answer: the caller is asked for a message. *Scripted.*
 6. `cardea messages list <slug>` shows the messages with their summaries. *Scripted.*
 7. On a call with audio recording on, say "please stop recording" and confirm in `cardea calls list <slug>` that the call's recording state is `stopped`.
 8. Stop `cardea start`, start it again, and confirm with one more call that the number follows the new public address.

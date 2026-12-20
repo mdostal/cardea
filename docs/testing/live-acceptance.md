@@ -8,7 +8,7 @@
 2. **Check.** `cardea doctor` reports no failure. `cardea settings show` lists the model and the number, and no key.
 3. **Fit caller.** `cardea start` binds the number. A second number calls it and says the lines of the fit caller fixture (`fit-forward.convo.yaml`). A third number acts as the operator's phone. It answers, checks that it was rung with the caller's number, hears the whisper, presses 1 and speaks. The caller hears the operator. The call is recorded as `forwarded`.
 4. **Non-fit caller.** The second number calls again with the no-fit lines (`no-fit-message.convo.yaml`). The operator's phone never rings. A message is taken, and `cardea messages list` shows it with a summary.
-5. **Unanswered forward.** A fit caller calls again, and the operator's phone lets the forward ring out. On Plivo the call currently ends in silence and no message is taken ([PANT-3090](#known-gap)).
+5. **Unanswered forward.** A fit caller calls again, and the operator's phone lets the forward ring out. The script checks that Cardea takes a second message.
 6. **Own server (S11.09).** A receptionist moves with `cardea where move` to a server over SSH. Cardea is installed and started there as a user service, and the operator listener answers on the server's loopback. The settings arrive, and the receptionist stays blocked until its secrets are typed in there. No secret of this install is anywhere on the server.
 
 Every carrier callback goes through a recording proxy on its way to the install or the scripted phones. The proxy keeps the path, the form field names and the signature headers. The sanitiser turns each call into a carrier fixture. It replaces numbers with 555 placeholders and ids with zero ids, and it drops what was said.
@@ -50,10 +50,6 @@ In a live run:
 | `first-receptionist-acceptance` | set to `failed` if the fit or non-fit caller failed. A pass leaves it for steps 7 and 8 of the hand-run list (stopping a recording, a restarted quick tunnel), which the script does not cover yet. |
 
 Commit the ledger and the fixtures in one change, with the run's output in the pull request.
-
-## Known gap
-
-PANT-3090: on Plivo, a forward that is not taken hangs up in silence and takes no message. The fake run pins this (`run.ts`, the unanswered call), so the fix must change that assertion to `message_taken`. Until then, a live run records `s11-16-one-phone` as failed.
 
 ## Files
 

@@ -69,7 +69,7 @@ const FIXTURES = 'apps/receptionist/test/fixtures/plivo-live';
 const proved: {
   fit?: boolean;
   noFit?: boolean;
-  /** An unanswered forward took a message (PANT-3090: today it does not). */
+  /** An unanswered forward took a message. */
   unansweredMessage?: boolean;
   server?: boolean;
 } = {};
@@ -337,11 +337,9 @@ describe(`scripts/live-acceptance (${MODE})`, () => {
       expect(unanswered.record.pressed).toBe(false);
       expect(unanswered.record.connected).toBe(false);
       const kinds = (await outcomes(env)).sort();
-      proved.unansweredMessage = kinds.filter((kind) => kind === 'message_taken').length === 2;
-      // PANT-3090: on Plivo an unanswered forward hangs up in silence and takes no message. This pins
-      // today's behaviour so the fix has to change it here: the outcome then becomes message_taken.
-      if (!LIVE) expect(kinds).toEqual(['ended', 'forwarded', 'message_taken']);
+      expect(kinds).toEqual(['forwarded', 'message_taken', 'message_taken']);
       expect(phones.refused, 'every webhook the phones got was signed').toEqual([]);
+      proved.unansweredMessage = true;
     } catch (error) {
       console.error(net.report?.() ?? '');
       console.error(`cardea start output:\n${started.output()}`);
