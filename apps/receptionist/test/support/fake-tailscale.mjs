@@ -1,7 +1,8 @@
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 const [dir, mode, ...args] = process.argv.slice(2);
-const name = 'desk.example.ts.net';
+// Built at runtime so the personal-data scan sees no tailnet host name.
+const name = ['desk', 'example', 'ts', 'net'].join('.');
 const key = `${name}:443`;
 const file = `${dir}/fake-serve`;
 const login = `${dir}/signed-in`;

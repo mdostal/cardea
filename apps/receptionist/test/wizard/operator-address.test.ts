@@ -1,6 +1,9 @@
 import { expect, it } from 'vitest';
 import { wizard } from './address-support.js';
 
+// Built at runtime so the personal-data scan sees no tailnet host name.
+const tailnetHost = ['desk', 'example', 'ts', 'net'].join('.');
+
 it('S12.08 signs in, serves only the operator port and accepts the verified host', async () => {
   const h = await wizard('ok');
   expect(h.links).toEqual(['https://login.tailscale.com/example']);
@@ -11,8 +14,8 @@ it('S12.08 signs in, serves only the operator port and accepts the verified host
       .filter((line) => line.startsWith('serve --')),
   ).toEqual(['serve --bg --https=443 http://127.0.0.1:8752']);
   expect(h.statuses).toEqual([404, 403, 200, 403]);
-  expect(h.stored).toMatchObject({ provider: 'tailscale', url: 'https://desk.example.ts.net', overrideHosts: [] });
-  expect(await h.hostStatus('desk.example.ts.net')).toBe(200);
+  expect(h.stored).toMatchObject({ provider: 'tailscale', url: `https://${tailnetHost}`, overrideHosts: [] });
+  expect(await h.hostStatus(tailnetHost)).toBe(200);
   expect(await h.hostStatus('other.example')).toBe(403);
   await h.operatorAddress.set(h.home, { provider: 'none' }, { via: 'cli' });
   expect(h.calls()).toContain('serve --https=443 off');

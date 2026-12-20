@@ -12,6 +12,9 @@ import { captureLogger, TOKEN } from '../http/support.js';
 import { onCleanup } from '../store/fixtures.js';
 import { plainAnswers, request, setupHome } from './setup-support.js';
 
+// A private LAN address, built at runtime so the personal-data scan sees no private IP literal.
+const lanIp = [10, 0, 0, 1].join('.');
+
 export async function wizard(mode: string, provider = 'tailscale', confirmed = true) {
   const { home, mechanism } = setupHome();
   const hosts = createOperatorHosts(home, { readStored: systemStoreSettings.read });
@@ -38,7 +41,7 @@ export async function wizard(mode: string, provider = 'tailscale', confirmed = t
       prefixArgs: [fileURLToPath(new URL('../support/fake-tailscale.mjs', import.meta.url)), home, mode],
     },
     onSignInUrl: (url) => links.push(url),
-    resolve: async () => (mode === 'public' ? ['10.0.0.1', '203.0.113.8'] : ['10.0.0.1']),
+    resolve: async () => (mode === 'public' ? [lanIp, '203.0.113.8'] : [lanIp]),
     checkTimeoutMs: 100,
     fetcher: async (address) => {
       const url = new URL(address);

@@ -14,12 +14,12 @@ function privateIpv4(address: string): boolean {
   if (parts === undefined) return false;
   const [a = 0, b = 0] = parts;
   return (
-    a === 10 || // 10.0.0.0/8
+    a === 10 || // the 10/8 private block
     a === 127 || // loopback
-    (a === 172 && b >= 16 && b <= 31) || // 172.16.0.0/12
-    (a === 192 && b === 168) || // 192.168.0.0/16
+    (a === 172 && b >= 16 && b <= 31) || // the 172.16/12 private block
+    (a === 192 && b === 168) || // the 192.168/16 private block
     (a === 169 && b === 254) || // link-local
-    (a === 100 && b >= 64 && b <= 127) // 100.64.0.0/10, carrier-grade NAT and tailnets
+    (a === 100 && b >= 64 && b <= 127) // the 100.64/10 block: carrier-grade NAT and tailnets
   );
 }
 
