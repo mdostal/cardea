@@ -12,6 +12,7 @@ import { askService } from '../home/ask-service.js';
 import type { HomePath } from '../home/resolve.js';
 import { type CheckedJoiner, checkedJoiner } from '../meetings/joiner-check.js';
 import { type JoinerKinds, linkJoiner, usableWays } from '../meetings/joiners.js';
+import { createMeetingNetworkingStore, type MeetingMode } from '../meetings/networking/store.js';
 import {
   createMeetingStore,
   MEETING_STORE_STATES,
@@ -172,6 +173,9 @@ export async function joinerDoctorFindings(
 
 const NOT_A_JOINER = 'that is not a way to join a meeting by its link in this build; run cardea adapters list';
 
+/** The states in which a meeting's mode can be set: before it, and while it runs. */
+const MODE_STATES: readonly MeetingStoreState[] = ['held', 'scheduled', 'joining', 'in_meeting'];
+
 export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServices {
   const { registry, kinds } = deps;
   const now = deps.now ?? Date.now;
@@ -327,6 +331,38 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       const live = liveOf(home);
       if (live !== undefined) return live.leave(slug, meeting, by);
       return forwarded(home, 'meetings.leave', { slug, id: meeting.id, handed_over: meeting.handedOver });
+    },
+
+    async mode(home, slug, { id, mode }, by) {
+      try {
+        return await withReceptionistFile(home, slug, async (store) => {
+          const meeting = await found(createMeetingStore(store, now), slug, id);
+          if (!MODE_STATES.includes(meeting.state)) {
+            throw new MeetingRefusal(`Only a coming or running meeting has a mode; this one is ${meeting.state}.`);
+          }
+          return store.transaction(async (tx) => {
+            const networking = createMeetingNetworkingStore(tx, now);
+            const was: MeetingMode = await networking.mode(id);
+            if (was === mode) return { ok: true as const, id, mode, changed: false };
+            await networking.setMode(id, mode);
+            await auditMeeting(tx, store.receptionistId, `mode_${mode}`, id, by);
+            return { ok: true as const, id, mode, changed: true };
+          });
+        });
+      } catch (error) {
+        if (error instanceof MeetingRefusal) return { ok: false, reason: error.message };
+        throw error;
+      }
+    },
+
+    async intro(home, slug, meeting, by) {
+      const live = liveOf(home);
+      if (live !== undefined) return live.intro(slug, meeting, by);
+      const answer = await asked(home, `meetings.intro.${meeting.answer}`, { slug, id: meeting.id });
+      if (!answer.ok) return answer;
+      const { id, posted } = answer.data;
+      if (typeof id !== 'string' || typeof posted !== 'boolean') return UNKNOWN_ANSWER;
+      return { ok: true, id, posted };
     },
 
     async sync(home, slug) {

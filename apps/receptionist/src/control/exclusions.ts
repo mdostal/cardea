@@ -130,6 +130,22 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_mcp: 'Declining or dismissing a meeting is a person decision; an AI client stays out of it.',
   },
   {
+    name: 'meetings.intro.approve',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api: 'Not excluded there: the operator answers a waiting intro from the operator API and the CLI.',
+    why_not_mcp: "It posts into a meeting in the operator's name; that is the operator's word, never an AI client's.",
+  },
+  {
+    name: 'meetings.intro.decline',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api: 'Not excluded there: the operator answers a waiting intro from the operator API and the CLI.',
+    why_not_mcp: 'It answers an ask made of the operator; an AI client stays out of it.',
+  },
+  {
     name: 'meetings.leave',
     cli: true,
     api: true,

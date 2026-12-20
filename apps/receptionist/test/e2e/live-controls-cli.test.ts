@@ -61,19 +61,25 @@ describe('live-call controls from a separate cardea process (PANT-2787)', () => 
     const transport = loopbackTransport(`http://127.0.0.1:${publicPort}`);
     cleanups.push(() => transport.close());
     const carrier = new FakeCarrier({ transport, routeId });
-    // A failed control shows what the service logged and how the stored call ended, so the cause is in
-    // the test output.
+    // A failed control, or a live call that is gone, shows what the service logged and how the stored
+    // call ended, so the cause is in the test output.
     let callId = '';
-    const cardea = async (...args: string[]) => {
-      const run = await runCli([...args, '--json'], env);
+    const explain = async (what: string): Promise<string> => {
       let ended = '';
-      if (run.code !== 0 && callId !== '') {
+      if (callId !== '') {
         const shown = await runCli(['calls', 'show', SLUG, callId, '--json'], env);
         ended = `\n--- calls show ${callId} ---\n${shown.out}${shown.err}`;
       }
-      const where = `${args.join(' ')}${ended}\n--- cardea start ---\n${started.output()}`;
-      expect(run.err, where).toBe('');
-      expect(run.code, where).toBe(0);
+      return `${what}${ended}\n--- cardea start ---\n${started.output()}`;
+    };
+    const cardea = async (...args: string[]) => {
+      const run = await runCli([...args, '--json'], env);
+      if (run.code !== 0) {
+        const where = await explain(args.join(' '));
+        expect(run.err, where).toBe('');
+        expect(run.code, where).toBe(0);
+      }
+      expect(run.err, args.join(' ')).toBe('');
       return JSON.parse(run.out);
     };
 
@@ -84,22 +90,33 @@ describe('live-call controls from a separate cardea process (PANT-2787)', () => 
     relay.say('Hello, this is Riley Sample.');
     await waitFor(() => relay.texts().length > before, 20_000);
     await waitFor(() => carrierApi.twilio.calls('recording.start').length === 1, 20_000);
-    // The caller keeps talking, a new line each time: a call silent for 15 s ends by itself, and each
-    // control is a separate process, which can take 20 s on a loaded host. A line every 10 s stays under
-    // the silence limit, and in the test's 240 s it is at most 24 caller turns: under the call's limit of
-    // 30, however slow the controls are.
-    let lines = 0;
+    // The caller keeps talking until the end: a call silent for 15 s ends by itself (limit_silence), and
+    // each control is a separate process, which can take 20 s on a loaded host. A final line every 10 s
+    // left 5 s to spare, and a loaded host ate it (PANT-3160). So the caller is in the middle of one long
+    // sentence: the carrier reports unfinished speech every 2 s, which keeps the call from being silent
+    // without being a turn, so the turn limit is not reached however slow the controls are.
+    let words = 'And another detail for the studio';
     const talking = setInterval(() => {
-      if (relay.isOpen()) relay.say(`Another detail for the studio, number ${++lines}.`);
-    }, 10_000);
+      words += ', and one more';
+      if (relay.isOpen()) relay.say(words, { last: false });
+    }, 2_000);
     cleanups.push(() => clearInterval(talking));
 
     // A separate process sees the live call.
     type Row = { session_id: string; recording_state: string };
     const live = async (): Promise<Row[]> => (await cardea('calls', 'live', SLUG)).sessions;
-    const [row] = await live();
-    expect(row?.recording_state).toBe('recording');
-    const id = row?.session_id ?? '';
+    // The live call's row; when it is gone, the output says how the call ended.
+    const liveRow = async (): Promise<Row> => {
+      const rows = await live();
+      const row = rows.find((r) => callId === '' || r.session_id === callId);
+      if (row === undefined) {
+        throw new Error(await explain(`the live call is gone: calls live listed ${JSON.stringify(rows)}`));
+      }
+      return row;
+    };
+    const row = await liveRow();
+    expect(row.recording_state).toBe('recording');
+    const id = row.session_id;
     callId = id;
 
     // It stops the recording: the carrier is told, and the service holds the call as not recording.
@@ -109,7 +126,7 @@ describe('live-call controls from a separate cardea process (PANT-2787)', () => 
       changed: true,
     });
     expect(carrierApi.twilio.calls('recording.update').at(-1)?.data.Status).toBe('stopped');
-    expect((await live())[0]?.recording_state).toBe('stopped');
+    expect((await liveRow()).recording_state).toBe('stopped');
     expect((await cardea('calls', 'recording-stop', SLUG, id, '--yes')).changed).toBe(false);
 
     // A refusal from the service reaches the terminal in its own words, and changes nothing.
@@ -118,24 +135,26 @@ describe('live-call controls from a separate cardea process (PANT-2787)', () => 
     expect(refused.err).toMatch(/not_live: /);
     expect(relay.isOpen()).toBe(true);
 
-    // It ends the call. The caller talks until the end arrives: the `calls end` process can take longer to
-    // start than the silence limit.
+    // It ends the call. The caller is still talking when the end arrives: the `calls end` process can take
+    // longer to start than the silence limit.
+    if (!relay.isOpen()) throw new Error(await explain('the call ended before `calls end`'));
     expect(await cardea('calls', 'end', SLUG, id, '--yes')).toEqual({ session_id: id, ended: true, changed: true });
     clearInterval(talking);
     await waitFor(() => !relay.isOpen(), 10_000);
     await call.sessionEnded();
     expect(relay.handoff()).toMatchObject({ kind: 'end' });
 
-    // The stored call says the operator ended it.
+    // The stored call says the operator ended it. Each poll is a separate `cardea calls show` process, which
+    // can take 20 s or more on a loaded host (runCli allows 60 s), so the poll gets room for a slow one.
     await expect
       .poll(
         async () => {
           const shown = await runCli(['calls', 'show', SLUG, id, '--json'], env);
           return shown.code === 0 ? JSON.parse(shown.out).call.outcome : undefined;
         },
-        { timeout: 20_000 },
+        { timeout: 90_000, interval: 1_000 },
       )
       .toMatchObject({ kind: 'ended', why: 'operator_ended' });
     expect(await live()).toEqual([]);
-  }, 240_000);
+  }, 360_000);
 });
