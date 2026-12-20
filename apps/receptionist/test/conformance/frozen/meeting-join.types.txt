@@ -36,6 +36,8 @@ interrupt: fn<() => void>(),
 
 onRoom: fn<(cb: (signal: MeetingRoomSignal) => void) => void>().optional(),
 
+sendChat: fn<(text: string) => Promise<void>>().optional(),
+
 attach: fn<(conversation: LiveConversation, contact: ContactRef) => Promise<void>>(),
 
 speak: fn<(text: string, opts?: { last?: boolean }) => Promise<void>>().optional(),

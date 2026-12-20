@@ -53,6 +53,12 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'meetings.ai_clients_may_join': 'meetings',
   // Says this meeting's invitation title aloud in the opening (PANT-3003).
   'meetings.say_title': 'meetings',
+  // Networking mode's intro: operator text and links posted to a meeting chat, and whether it waits (PANT-2766).
+  'meetings.networking.intro_text': 'meetings',
+  'meetings.networking.intro_links.add': 'meetings',
+  'meetings.networking.intro_links.remove': 'meetings',
+  'meetings.networking.intro_post': 'meetings',
+  'meetings.networking.chat_invites': 'meetings',
   'booking.mode': 'booking_settings',
   'booking.hold_in_meetings': 'booking_settings',
   'booking.event_type': 'booking_settings',

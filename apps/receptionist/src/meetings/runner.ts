@@ -119,6 +119,11 @@ export interface MeetingRunnerDeps {
    * record is written as it ends. A conversation that ends by itself is recorded before this is called.
    */
   onLeaving?: (meetingId: string, reason: LeaveReason) => void;
+  /**
+   * Called once when a text way in is in the meeting and its first conversation began (networking mode's
+   * intro, PANT-2766). The media is shared: add listeners, never replace them.
+   */
+  onText?: (meetingId: string, media: TextMeetingMedia) => void;
 }
 
 /** Why the run is stopped from outside: the operator, the operator taking over, or the service draining. */
@@ -674,6 +679,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
               moves = moves.then(() => move(text, signal)).catch(() => void leave('room_failed'));
             });
           }
+          if (media.kind === 'text') deps.onText?.(meetingId, media);
         } else if (media.kind === 'runtime') {
           const ringOperator = async (targetId: string): Promise<void> => {
             startAsking(targetId);

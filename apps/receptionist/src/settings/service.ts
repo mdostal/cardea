@@ -128,7 +128,11 @@ import {
   describeIssues,
   effectiveRepliesHold,
   elevationOf,
+  INTRO_LINKS_MAX,
+  INTRO_POST,
+  INTRO_TEXT_MAX,
   type InvitationsChoice,
+  isIntroLink,
   JOIN_KINDS,
   JOINERS_MAX,
   LEVELS,
@@ -603,6 +607,19 @@ const meetingText = (key: 'opening_line' | 'display_name', max: number): Settabl
   },
 });
 
+/** Networking mode's intro (PANT-2766): one part of it changed, the rest kept. */
+const withNetworking = (
+  document: SettingsDocument,
+  change: Partial<MeetingSettings['networking']>,
+): SettingsDocument => {
+  const { networking, ...rest } = document.meetings ?? {};
+  const next = { ...networking, ...change };
+  if (change.intro_text === undefined && 'intro_text' in change) delete next.intro_text;
+  return { ...document, meetings: { ...rest, networking: { ...next, intro_links: [...(next.intro_links ?? [])] } } };
+};
+
+const introLinks = (document: SettingsDocument) => meetingsOf(document).networking.intro_links;
+
 /** A meeting key that holds a whole number within its limits. */
 const meetingNumber = (key: MeetingNumberKey): Settable<number> => ({
   allowed: meetingNumberAllowed(key),
@@ -914,6 +931,57 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'meetings.ai_clients_may_join': meetingWord('ai_clients_may_join', 'true or false', bool),
   // The opening names this meeting's own invitation title (PANT-3003): who hears it is the meeting.
   'meetings.say_title': meetingWord('say_title', 'true or false', bool),
+  // Networking mode's intro (PANT-2766): operator text posted to a meeting chat, and whether it waits for the operator.
+  'meetings.networking.intro_text': {
+    allowed: `1 to ${INTRO_TEXT_MAX} characters on one line, or none`,
+    parse: (value) => {
+      const trimmed = value.trim();
+      if (trimmed === 'none') return null;
+      return trimmed.length >= 1 && trimmed.length <= INTRO_TEXT_MAX && SEGMENT.test(trimmed) ? trimmed : INVALID;
+    },
+    read: (document) => meetingsOf(document).networking.intro_text ?? null,
+    write: (document, value) => withNetworking(document, { intro_text: value ?? undefined }),
+  } satisfies Settable<string | null>,
+  'meetings.networking.intro_links.add': {
+    allowed: (document) =>
+      introLinks(document).length >= INTRO_LINKS_MAX
+        ? `added to fewer than ${INTRO_LINKS_MAX} intro links; remove one first`
+        : 'an https link',
+    parse: (value, document) => {
+      const links = introLinks(document);
+      const link = value.trim();
+      if (!isIntroLink(link)) return INVALID;
+      if (links.includes(link)) return links;
+      return links.length >= INTRO_LINKS_MAX ? INVALID : [...links, link];
+    },
+    read: introLinks,
+    write: (document, value) => withNetworking(document, { intro_links: [...value] }),
+  } satisfies Settable<readonly string[]>,
+  'meetings.networking.intro_links.remove': {
+    allowed: (document) =>
+      introLinks(document).length === 0
+        ? 'one of the intro links; there are none'
+        : 'one of the intro links; run cardea settings show',
+    parse: (value, document) => {
+      const links = introLinks(document);
+      const link = value.trim();
+      return links.includes(link) ? links.filter((one) => one !== link) : INVALID;
+    },
+    read: introLinks,
+    write: (document, value) => withNetworking(document, { intro_links: [...value] }),
+  } satisfies Settable<readonly string[]>,
+  'meetings.networking.intro_post': {
+    allowed: INTRO_POST.join(' or '),
+    parse: oneOf(INTRO_POST),
+    read: (document) => meetingsOf(document).networking.intro_post,
+    write: (document, value) => withNetworking(document, { intro_post: value }),
+  } satisfies Settable<MeetingSettings['networking']['intro_post']>,
+  'meetings.networking.chat_invites': {
+    allowed: 'true or false',
+    parse: (value) => (value === 'true' ? true : value === 'false' ? false : INVALID),
+    read: (document) => meetingsOf(document).networking.chat_invites,
+    write: (document, value) => withNetworking(document, { chat_invites: value }),
+  } satisfies Settable<boolean>,
   'meetings.dial_in.allowed_countries': {
     allowed: `own (the country of the receptionist's own number), or up to ${DIAL_IN_COUNTRIES_MAX} two-letter country codes separated by commas`,
     parse: (value) => {
@@ -1267,6 +1335,10 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.display_name', value: meetings.display_name ?? 'default' },
     { setting: 'meetings.ai_clients_may_join', value: meetings.ai_clients_may_join },
     { setting: 'meetings.say_title', value: meetings.say_title },
+    { setting: 'meetings.networking.intro_text', value: meetings.networking.intro_text ?? 'none' },
+    { setting: 'meetings.networking.intro_links', value: list(meetings.networking.intro_links) },
+    { setting: 'meetings.networking.intro_post', value: meetings.networking.intro_post },
+    { setting: 'meetings.networking.chat_invites', value: meetings.networking.chat_invites },
   ];
 }
 
