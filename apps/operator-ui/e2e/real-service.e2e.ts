@@ -417,8 +417,10 @@ it('checks axe color-contrast across operator routes', { timeout: 300_000 }, asy
     await audit(path);
     expect(problems, path).toEqual([]);
   }
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-  await page.getByLabel('Pairing code').waitFor();
+  // The sign-in screen appearing is the proof that sign-out worked. Playwright's own wait for a
+  // navigation after the click is not needed and timed out on a loaded host (PANT-3208).
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click({ noWaitAfter: true });
+  await page.getByLabel('Pairing code').waitFor({ timeout: 30000 });
   await audit('sign-in');
   step(`axe color-contrast: ${paths.size} routes plus sign-in × 2 themes × 2 sizes`);
   expect(failures).toEqual([]);
