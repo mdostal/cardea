@@ -65,7 +65,7 @@ import {
   reachesByPhone,
 } from './steps/reach.js';
 import { MEETING_RECORDING_STEP, MEETING_RECORDING_UNSUPPORTED_NOTE, RECORDING_STEP } from './steps/recording.js';
-import { FORWARD_TARGET_STEP, SCREENING_STEP } from './steps/screening.js';
+import { FORWARD_TARGET_STEP, SCREENING_STEP, screeningWithBrain } from './steps/screening.js';
 import { soundStep } from './steps/sound.js';
 import {
   choiceConflict,
@@ -742,7 +742,11 @@ function resolve(
       coreStep(TYPE_STEP),
       ...choices,
       ...stackSection,
-      coreStep(SCREENING_STEP),
+      coreStep(
+        answers[adapterChoiceKey(LLM_CAPABILITY)] && answers[adapterChoiceKey(LLM_CAPABILITY)] !== NO_ADAPTER
+          ? screeningWithBrain()
+          : SCREENING_STEP,
+      ),
       coreStep(FORWARD_TARGET_STEP),
       // How it sounds (PANT-3007): defaulted, so Enter or a script that leaves it out keeps the defaults.
       coreStep(soundStep(answers)),

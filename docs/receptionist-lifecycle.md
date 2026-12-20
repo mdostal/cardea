@@ -77,6 +77,7 @@ cardea receptionist remove <slug> [--backup-to <dir>] [--drain-seconds <n>] [--n
 - The receptionist's database (knowledge, contacts, calls, transcripts, messages, settings)
 - Adapter files under `<home>/receptionists/<slug>/`
 - Route bindings in the instance registry
+- Contact proposals the receptionist made, in the contacts outbox in `<home>/install/memory.db`, whatever their state (waiting, sent, dropped or failed); they are deleted with `secure_delete` on, and the statement gives the count
 
 **What is NOT erased:**
 

@@ -1,3 +1,4 @@
+import { DISPATCH_OPERATIONS } from './ops/dispatch.js';
 import { INBOUND_OPERATIONS } from './ops/inbound.js';
 import { dmConfigure, dmIntake, linkedinMarkSentOperation, linkedinPasteOperation } from './ops/linkedin.js';
 import { outreachMark, outreachUnmark } from './ops/outreach.js';
@@ -187,6 +188,7 @@ export const ALL_OPERATIONS = [
   ...INBOUND_OPERATIONS,
   dmConfigure,
   dmIntake,
+  ...DISPATCH_OPERATIONS,
   linkedinPasteOperation,
   linkedinMarkSentOperation,
   meetingsSyncOperation,

@@ -86,6 +86,14 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "dispatch.submit",
+          "when": "always",
+        },
+        {
+          "operation": "dispatch.webhook.set",
+          "when": "always",
+        },
+        {
           "operation": "dm.configure",
           "when": "always",
         },

@@ -28,7 +28,12 @@ import { recordDeniedAudit } from '../audit.js';
 import { checkSurfaceConfirm, extendInputWithConfirm } from '../confirm.js';
 import { EXCLUSIONS } from '../exclusions.js';
 import { operationsForScopes } from '../guards.js';
-import { browserMayCall, holdsProtectedValue, NO_SECRETS_FROM_A_BROWSER } from '../ui/browser-operations.js';
+import {
+  browserMayCall,
+  heldCalendarLink,
+  holdsProtectedValue,
+  NO_SECRETS_FROM_A_BROWSER,
+} from '../ui/browser-operations.js';
 import { buildUntrustedEnvelope, envelopeResponseSchema } from '../untrusted.js';
 import { apiError } from './errors.js';
 import { registerOpenApi } from './openapi.js';
@@ -114,6 +119,11 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
               }
               const binding = tokenBindingFor(caller);
               const bound = bindOperations(ops, binding);
+              // A new receptionist's calendar link is the one protected value a browser may send (D41):
+              // it leaves the answers here and only waits with the calendar's pending approval.
+              const calendarLink =
+                caller.kind === 'ui' ? heldCalendarLink(op, request.body, deps.services.wizard?.registry) : undefined;
+              const held = calendarLink?.held;
               const ctx = createOperationContext({
                 ...deps,
                 via: 'api',
@@ -122,10 +132,11 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
                 ...(caller.kind === 'ui' || caller.kind === 'token'
                   ? { scopes: caller.scopes as readonly OperationScope[] }
                   : {}),
+                ...(held !== undefined && held.size > 0 ? { secrets: held } : {}),
               });
               // Strip surface confirm before approval gating so `approval_required` operations
               // always create a pending approval even when `confirm` is supplied (B6b.8).
-              const rawBody = request.body;
+              const rawBody = calendarLink?.input ?? request.body;
               const bodyWithoutConfirm =
                 rawBody !== null && typeof rawBody === 'object' && !Array.isArray(rawBody) && 'confirm' in rawBody
                   ? (() => {
@@ -158,6 +169,7 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
                 surface: 'api',
                 approvals,
                 check: { home: deps.home, services: deps.services },
+                ...(held !== undefined ? { held } : {}),
               });
               if (gated.gated) {
                 return (reply as FastifyReply).code(202).send(gated.payload);
