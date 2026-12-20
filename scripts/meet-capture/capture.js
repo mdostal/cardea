@@ -37,7 +37,7 @@
     'aria-description',
     'aria-valuetext',
   ]);
-  const NAME_ATTRS = new Set(['data-self-name', 'data-speaker-name', 'data-participant-name']);
+  const NAME_ATTRS = new Set(['data-self-name', 'data-speaker-name', 'data-participant-name', 'data-sender-name']);
   const KEEP_ATTRS = new Set([
     'class',
     'role',

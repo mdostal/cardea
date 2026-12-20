@@ -27,6 +27,7 @@ const FORBIDDEN = [
   ['data-uri', /\bdata:[a-z]+\//i],
   ['avatar-host', /googleusercontent|ggpht|gstatic|lh\d\.google/i],
   ['long-number', /\d{7,}/],
+  ['phone', /\d(?:[ ().#-]*\d){9,}/],
   ['opaque-id', /(?<![A-Za-z0-9_-])(?=[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{24,}(?![A-Za-z0-9_-])/],
 ];
 const CODE = /\b[a-z]{3}-[a-z]{4}-[a-z]{3}\b/g;
@@ -35,7 +36,7 @@ const STYLE = /\sstyle\s*=\s*"([^"]*)"/gi;
 const NAME_LABEL =
   /aria-label="(?:Admit|Deny entry to|Deny|Remove|Mute|Pin|Unpin|More options for|More actions for|View)\s+([^"]+?)(?:['’]s\b[^"]*)?"/g;
 const SPEAKER = /<[^>]*\b(?:class="[^"]*\bNWpY1d\b[^"]*"|data-speaker-name\b)[^>]*>([^<]*)</g;
-const NAME_ATTRIBUTE = /data-(?:self|speaker|participant)-name="([^"]*)"/g;
+const NAME_ATTRIBUTE = /data-(?:self|speaker|participant|sender)-name="([^"]*)"/g;
 
 /**
  * The findings for one fixture file: `{ line, rule }` (line 0 for the file as a whole). `dir` is the

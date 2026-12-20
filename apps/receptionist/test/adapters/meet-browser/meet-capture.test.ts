@@ -158,6 +158,7 @@ it('refuses the same page unscrubbed, and names every kind of leak', () => {
     'opaque-id',
     'meeting-code',
     'email',
+    'phone',
     'style',
     'name',
   ])
@@ -185,15 +186,15 @@ it('refuses the same page unscrubbed, and names every kind of leak', () => {
 });
 
 it('scrubs attribute-only names under Trusted Types enforcement', async () => {
-  const body = `<span data-speaker-name="${GUEST}"></span><div data-participant-name="${HOST}"></div>`;
+  const body = `<div data-sender-name="Marlow">Marlow</div><span data-speaker-name="${GUEST}"></span><div data-participant-name="${HOST}"></div>`;
   const page = await show(
     `<!doctype html><meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'"><title>${CODE}</title>${body}`,
   );
   await page.evaluate(CAPTURE);
   const html = await page.evaluate<string>(`window.cardeaCapture('participant-joined', {download:false}).html`);
   const where = { id: 'participant-joined', dir: 'recorded' };
-  for (const secret of [HOST, GUEST, CODE]) expect(html).not.toContain(secret);
+  for (const secret of [HOST, GUEST, CODE, 'Marlow']) expect(html).not.toContain(secret);
   expect(html).toContain('<title>Meet</title');
   expect(checkFixture(html, where)).toEqual([]);
-  expect(checkFixture(body, where).filter(({ rule }) => rule === 'name')).toHaveLength(2);
+  expect(checkFixture(body, where).filter(({ rule }) => rule === 'name')).toHaveLength(3);
 });
