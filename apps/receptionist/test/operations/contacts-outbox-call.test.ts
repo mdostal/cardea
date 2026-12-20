@@ -46,12 +46,14 @@ async function receptionist(options: { chosen?: boolean } = {}) {
       const after = [{ summary: `They asked for a demo. ${INJECTION}` }, { changes: [] }].find(
         (one) => req.schema.safeParse(one).success,
       );
+      const decided = {
+        say: 'I will pass that on.',
+        facts: {},
+        action: { type: 'take_message', message: message ?? { reason: 'a call' } },
+      };
+      // A turn also says whether the caller is pitching (the seller limits, PANT-2800): never here.
       const value = req.schema.parse(
-        after ?? {
-          say: 'I will pass that on.',
-          facts: {},
-          action: { type: 'take_message', message: message ?? { reason: 'a call' } },
-        },
+        after ?? (req.schema.safeParse(decided).success ? decided : { ...decided, pitch: false }),
       );
       return { value, usage: { inputTokens: 1, outputTokens: 1 }, finishReason: 'stop', model: 'test' };
     },

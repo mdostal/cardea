@@ -222,6 +222,8 @@ export function createOperationRegistry(ops: readonly AnyOperation[]): Operation
       const op = byName.get(name);
       if (op === undefined) throw new OperationError(`There is no operation ${JSON.stringify(name)}.`);
       const input = op.input.parse(raw);
+      const refused = op.refuse?.(input);
+      if (refused !== undefined) throw new RefusedOperationError(refused);
       if (op.confirm?.required(input) && opts.confirmed !== true) {
         throw new ConfirmationRequiredError(op.name, op.confirm.describe(input), isScriptable(op.confirm, input));
       }

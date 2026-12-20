@@ -6,8 +6,10 @@
 // Moving to a server is never done by the wizard itself: apply leaves a pending approval for
 // `where.move`, which a person approves at the terminal (D41).
 import type { Answers } from '@cardea/conversation';
+import { HOST_CAPABILITY } from '../../adapters/planned.js';
 import { sshHostProblem } from '../../where/host.js';
 import { SERVICE_KINDS } from '../../where/service.js';
+import { choiceOptions, plannedOptions } from '../options.js';
 import type { CoreWizardStep, PlanStep } from '../plan.js';
 
 export const WHERE_PLACE_KEY = 'where.place';
@@ -45,6 +47,8 @@ export const PLACE_STEP: CoreWizardStep = {
       required: true,
       choices: [...PLACES],
       default: THIS_MACHINE,
+      // The servers Cardea will rent for the operator follow, greyed until built (PANT-3021).
+      options: [...choiceOptions({ name: WHERE_PLACE_KEY, choices: PLACES }), ...plannedOptions(HOST_CAPABILITY)],
     },
   ],
 };

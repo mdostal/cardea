@@ -230,6 +230,24 @@ export function soundsLikeAgency(input: TriageInput): boolean {
   return AGENCY.test(`${input.subject ?? ''}\n${input.body}`.slice(0, 16000));
 }
 
+// --- Soft networking (PANT-2996) ---------------------------------------------------------------------
+
+const NETWORKING =
+  /\b(?:network(?:ing)?\s+(?:call|chat|intro)|(?:to|and|just)\s+network\b|(?:be|being)\s+(?:genuinely\s+)?useful|(?:stay|keep)\s+in\s+touch|on\s+(?:your|each\s+other'?s)\s+radar|(?:mutual|swap|trade|exchange)\s+referrals?|referrals?\s+(?:both\s+ways|partner(?:ship)?|swap)|send\s+(?:each\s+other\s+)?referrals|(?:get(?:ting)?|be(?:ing)?)\s+in\s+front\s+of\s+more|compare\s+notes|(?:like|love)\s+to\s+connect)\b/i;
+/** A direct ask to buy: a demo, a trial, a price. A soft-networking frame does not soften these. */
+const HARD_PITCH =
+  /\b(?:book\s+a\s+(?:quick\s+)?demo|schedule\s+a\s+(?:quick\s+)?demo|free\s+(?:trial|audit|consultation)|increase\s+your\s+(?:revenue|sales|leads)|(?:our|my)\s+(?:pricing|packages?|rates?)\b|discount|limited[- ]time\s+offer|sign\s+up\s+(?:today|now))\b/i;
+
+/**
+ * True when the sender frames the contact as networking or mutual referrals (be useful, stay in touch,
+ * swap referrals) and asks nobody to buy anything. A message with a direct ask to buy is a pitch even
+ * when it says "network".
+ */
+export function soundsLikeNetworking(input: TriageInput): boolean {
+  const text = `${input.subject ?? ''}\n${ownBody(input.body)}`.slice(0, 16000);
+  return NETWORKING.test(text) && !HARD_PITCH.test(text);
+}
+
 // --- Domain age and authentication -----------------------------------------------------------------
 
 /** Days between the domain's registration and `at`, or undefined when unknown. */

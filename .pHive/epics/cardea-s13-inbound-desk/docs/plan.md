@@ -117,6 +117,10 @@ Personal policy is imported from the operator's own file at run time; fixtures u
 
 Sending through SMTP; LinkedIn automation (the bridge only carries what another tool reads); CRM, funnel and campaign logic (D55, D87); GigRadar's own changes (gigradar#459).
 
+### S13.4 delivery boundary (PANT-2945)
+
+Use the one-turn paste adapter for signed posts and manual pastes. A dedicated terminal wizard sets or revokes a per-receptionist signing secret. Require a loopback peer, operator API authorization, a fresh signature covering the destination and all message fields, and an atomic replay check before drafting. A signed message still carries a claimed identity. Share normalized LinkedIn threads with paste, isolate other sources, respect quarantine and ownership, and prove Inbox visibility and manual-only delivery with fake providers. No public route or LinkedIn client.
+
 ### S13.14 implementation checks (PANT-2949)
 
 Keep D58's single install space. Within it, bind each receptionist and layer

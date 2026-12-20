@@ -71,7 +71,11 @@ export const CONTEXT_SIGNALS = [
   'young_domain',
   'auth_failed',
 ] as const;
-export const DEFLECT_SIGNALS = ['seller', 'agency'] as const;
+/**
+ * `networking` (PANT-2996): a vendor or peer who wants to be on the operator's radar or swap referrals
+ * and asks for no purchase. It files to the contacts sink; it is never handed to the pitch controller.
+ */
+export const DEFLECT_SIGNALS = ['seller', 'agency', 'networking'] as const;
 export const TRIAGE_SIGNALS = [...SCAM_SIGNALS, ...CONTEXT_SIGNALS, ...DEFLECT_SIGNALS] as const;
 export type ScamSignal = (typeof SCAM_SIGNALS)[number];
 export type TriageSignal = (typeof TRIAGE_SIGNALS)[number];
@@ -100,8 +104,13 @@ export interface TriageDecision {
   notes: readonly string[];
   /** G12: DMARC passed for the From domain and the address matches a stored contact identity. */
   verified: boolean;
-  /** Under rolodex_or_deflect: hand the conversation to the pitch controller (D62). */
+  /**
+   * Under rolodex_or_deflect: hand the conversation to the pitch controller (D62). False for a soft
+   * networker (PANT-2996), who is filed as a contact and wrapped up warmly instead of declined.
+   */
   seller: boolean;
+  /** Under rolodex_or_deflect: a soft networker to file as a contact with no calendar time (PANT-2996). */
+  networking: boolean;
   classifier: ClassifierUse;
   /** A quarantined message is never answered or booked; nothing else is drafted while held. */
   mayDraft: boolean;

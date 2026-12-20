@@ -89,7 +89,8 @@ async function receptionistOnGmail(dmarc: 'pass' | 'fail') {
     async generate<T>(req: LlmRequest<T>) {
       const after = [{ summary: 'They wrote.' }, { changes: [] }].find((one) => req.schema.safeParse(one).success);
       const say = `Book a time at ${CLIENTS_LINK} or ${INSIDERS_LINK}.`;
-      const value = req.schema.parse(after ?? ({ say, action: null, facts: {} } satisfies TurnDecision));
+      const decision: TurnDecision = { say, action: null, facts: {} };
+      const value = req.schema.parse(after ?? { ...decision, pitch: false });
       return { value, usage: { inputTokens: 1, outputTokens: 1 }, finishReason: 'stop', model: 'test' };
     },
   };

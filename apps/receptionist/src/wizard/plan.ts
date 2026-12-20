@@ -10,6 +10,7 @@ import { ADDRESS_STEP, ADDRESS_URL_STEP } from './steps/operator-address.js';
 
 import type { AdapterDescriptor, Answers, Registry, WizardField, WizardStep } from '@cardea/conversation';
 import { FLAYR } from '../adapters/character/flayr.js';
+import { plannedRefusal } from '../adapters/planned.js';
 import { STACK_ASK_ORDER, stackPiece } from '../adapters/stack.js';
 import { BOOKING_CAPABILITY } from '../capabilities.js';
 import { channelKindOf } from '../channels/kind.js';
@@ -21,7 +22,7 @@ import { ADAPTER_FIELD_DEFAULTS, ADAPTER_SILENT_FIELDS } from './adapter-default
 import { bookingStep } from './booking-event.js';
 import { choiceWords } from './choice-words.js';
 import { homeCountry } from './number-format.js';
-import { type ChoiceOption, choiceOptions, labelChoices, optionLabel } from './options.js';
+import { type ChoiceOption, choiceOptions, labelChoices, optionLabel, plannedOptions } from './options.js';
 import { ACCOUNTS_SECTION, type AccountsAsk, accountsStep } from './steps/accounts.js';
 import { ANSWERS_SECTION, type AnswersAsk, answeringEnabled, answersRulesStep, answersStep } from './steps/answers.js';
 import {
@@ -393,7 +394,8 @@ function choiceStep(
   // and speed; the ids are shown only on request (PANT-2740).
   const recommended = piece ? recommendedFor(ask.capability, context.answers) : null;
   const marked = recommended !== null && ids.includes(recommended) ? recommended : null;
-  field.options = choiceOptions(field, marked);
+  // The planned adapters of the capability follow the built ones, greyed and never a choice (PANT-3021).
+  field.options = [...choiceOptions(field, marked), ...plannedOptions(ask.capability)];
   const why = stackPiece(ask.capability)?.recommended === recommended ? stackPiece(ask.capability)?.why : undefined;
   const none = optionLabel(field.name, NO_ADAPTER);
   // A runtime whose safety run has not passed is listed as unsafe, with why, and refused when chosen (PANT-2922).
@@ -707,6 +709,11 @@ function resolve(
                   required: true,
                   choices: ['plivo', 'twilio'],
                   default: carrierDefault,
+                  // The carriers the study recommends and nobody has built yet follow, greyed (PANT-3021).
+                  options: [
+                    ...choiceOptions({ name: 'reach.carrier', choices: ['plivo', 'twilio'] }),
+                    ...plannedOptions(NUMBERS_CAPABILITY),
+                  ],
                 },
               ],
             }),
@@ -817,6 +824,13 @@ export function fieldProblem(field: PlanField, value: AnswerValue): string | und
       return typeof value === 'boolean' ? undefined : `${field.name} must be true or false.`;
     case 'choice': {
       const choices = field.choices ?? [];
+      // A planned option is named by its ticket, not by "must be one of" (PANT-3021).
+      const planned = field.options?.find(
+        (option) =>
+          option.planned !== undefined && (option.value === value || option.value.endsWith(`.${String(value)}`)),
+      );
+      if (planned !== undefined)
+        return `${field.name}: ${plannedRefusal(planned.value) ?? 'that choice is planned, not built yet.'}`;
       return typeof value === 'string' && choices.includes(value)
         ? undefined
         : `${field.name} must be one of: ${choices.join(', ')}.${otherHint(field.name, choices)}`;

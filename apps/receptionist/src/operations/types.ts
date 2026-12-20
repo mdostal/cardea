@@ -215,9 +215,11 @@ export interface AdapterListEntry {
    * `active` is the default in use, `alternative` is registered beside it, `choosable` is nobody's
    * default and can be chosen, `unavailable` cannot be used in this build.
    */
-  state: 'active' | 'alternative' | 'choosable' | 'unavailable';
-  /** The command that chooses it, with `<slug>` to fill in; null for the active one and where none does. */
+  state: 'active' | 'alternative' | 'choosable' | 'unavailable' | 'planned';
+  /** The command that chooses it, with `<slug>` to fill in; null for the active one, a planned one and where none does. */
   choose: string | null;
+  /** Set on a planned adapter (PANT-3021): the ticket that builds it, and one line on what it will do. */
+  planned?: { ticket: string; about: string };
 }
 
 export interface AdapterListing {
@@ -1055,6 +1057,12 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
   scopes: readonly OperationScope[];
   /** Explicit declaration of whether this operation mutates state; `true` requires `write` or `admin` scope. */
   mutates: boolean;
+  /**
+   * A fixed-text refusal, checked once the input parses and before anything is asked, approved or run
+   * (PANT-3021: an adapter that is planned and not built yet). It holds no input and no outside text:
+   * every surface, the API included, shows it, and no approval is created for what it refuses.
+   */
+  refuse?: (input: z.infer<I>) => string | undefined;
   confirm?: OperationConfirm<z.infer<I>>;
   setup?: OperationSetup;
   /**
