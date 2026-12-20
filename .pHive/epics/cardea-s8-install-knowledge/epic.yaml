@@ -44,4 +44,4 @@ grill:
     and changes need the terminal (S8.20 to S8.24).
 deferred:
 - Cloud bucket storage adapters
-- Choosing a receptionist for a known caller (outbound calls, dispatch) uses callers.keep_receptionist when built
+- Choosing a receptionist for a known caller (outbound calls, dispatch), with the setting callers.keep_receptionist added back when that is built (removed until then, PANT-2796)

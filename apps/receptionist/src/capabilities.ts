@@ -40,5 +40,8 @@ export const NOT_AVAILABLE = 'not available in this version';
 /** What `adapters list` says of an adapter that is nobody's default and can be chosen. */
 export const CAN_BE_CHOSEN = 'can be chosen';
 
+/** What `adapters list` says of an adapter that is planned and not built yet (PANT-3021). */
+export const PLANNED = 'planned';
+
 /** What `adapters check` says of a capability the receptionist has no adapter for, when the build has one. */
 export const NOT_SET = 'not set for this receptionist';

@@ -1,3 +1,4 @@
+import { DM } from '../adapters/channel/dm-bridge.js';
 import { LINKEDIN } from '../adapters/channel/linkedin-paste.js';
 // Held replies service (s6-replies-that-wait, D61): coordinates storing, listing, showing,
 // editing, approving (atomic single-send), dropping, and expiring held replies, plus notifying the
@@ -115,11 +116,11 @@ async function readConversationLines(store: Store, reply: StoredHeldReply): Prom
             t.text, c.started_at AS at
        FROM calls c JOIN call_turns t ON t.call_id = c.id
       WHERE c.recording_state != 'off' AND c.contact_id = ? AND c.channel_id = ?
-        AND (c.id = ? OR (? = ? AND c.id IN (
+        AND (c.id = ? OR (? IN (?,?) AND c.id IN (
           SELECT session_id FROM held_replies WHERE channel_id = ? AND thread_id = ?
         )))
       ORDER BY c.started_at, c.rowid, t.idx`,
-    [reply.contactId, reply.channelId, reply.sessionId, reply.channelId, LINKEDIN, LINKEDIN, reply.threadId],
+    [reply.contactId, reply.channelId, reply.sessionId, reply.channelId, LINKEDIN, DM, reply.channelId, reply.threadId],
   );
 }
 
@@ -153,7 +154,8 @@ export const GMAIL_DRAFT_REASON = 'Manage this draft in Gmail.';
  * the same answer, so it offers Approve exactly where `replies.approve` would send. This is the answer
  * from the channel alone; `replySentFrom` also reads the connection's autonomy mode (PANT-2940).
  */
-export function heldReplySentFrom(channelId: string): 'cardea' | 'in_gmail' {
+export function heldReplySentFrom(channelId: string): 'cardea' | 'in_gmail' | 'manual' {
+  if (channelId === DM || channelId === LINKEDIN) return 'manual';
   return isGmail(channelId) ? 'in_gmail' : 'cardea';
 }
 
@@ -204,7 +206,7 @@ export async function replySentFrom(
   slug: Slug,
   replyId: string,
   read: RepliesServiceDeps['mailConnections'],
-): Promise<'cardea' | 'in_gmail'> {
+): Promise<'cardea' | 'in_gmail' | 'manual'> {
   const check = await mailSendCheck(store, slug, replyId, read);
   if (check === undefined) {
     const reply = await getHeldReply(store, replyId);

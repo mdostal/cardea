@@ -71,6 +71,8 @@ export {
   OPERATOR_BLOCK_START,
   RULES_VERSION,
   SELLERS_RULES_SUFFIX,
+  SPEECH_RULES_SUFFIX,
+  speechRulesText,
 } from './rules-text.js';
 export { type ConfigSource, fileConfigSource } from './source.js';
 export { speechHold } from './speech-hold.js';

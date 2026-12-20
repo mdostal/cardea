@@ -121,6 +121,11 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     about:
       'Offers the people it meets to no contact book. Each contact’s level, the basic lists and handovers stay here.',
   },
+  'contacts_sink.rolodex': {
+    label: 'Rolodex',
+    about:
+      'Offers each person to your Rolodex for review, directly or through Pantheon. Nothing is added until you accept it there.',
+  },
   'calendar.ics-feed': {
     label: 'Private calendar link',
     about: 'A private link to your calendar that most calendar apps can give you. Read only; no sign-up.',
@@ -231,6 +236,11 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
       about: 'Cardea runs sealed off in its own container. Only if you already use Podman.',
     },
   },
+  'operator_address.provider': {
+    none: { label: 'This computer only', about: 'Keep access local.' },
+    tailscale: { label: 'Tailscale', about: 'Connect through your private network.' },
+    own_url: { label: 'My own private address', about: 'Use an HTTPS address on your network.' },
+  },
   'where.models': {
     hosted: {
       label: 'Online, from a model provider (recommended)',
@@ -256,11 +266,13 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     first_match: { label: 'The first number found', about: 'A script buys the first number its search finds.' },
   },
   'reach.carrier': {
+    // Deepgram named for what it is (PANT-2746, f22).
     plivo: {
       label: 'Plivo',
-      about: 'Often a lower price per minute and can share one number; speech needs a Deepgram key too.',
+      about:
+        'Often a lower price per minute and can share one number; also needs a key from Deepgram, a speech service.',
     },
-    twilio: { label: 'Twilio', about: 'Handles the speech itself; one account, nothing else to connect.' },
+    twilio: { label: 'Twilio', about: 'One account for the calls and the speech; nothing else to connect.' },
   },
   'meetings.select': {
     attendee: {
