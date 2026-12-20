@@ -4,6 +4,7 @@
 // apply, once, for exactly the number typed. A mistyped number buys nothing and creates nothing.
 import { afterEach, describe, expect, it } from 'vitest';
 import { collectAnswers } from '../../src/wizard/setup.js';
+import { freePorts } from '../support/fake-livekit.js';
 import {
   CARRIER_SID,
   CARRIER_TOKEN,
@@ -45,7 +46,7 @@ const typed = (confirm: string) => ({
 
 describe('choosing the number at the terminal', () => {
   it('the person picks from the carrier’s list and buys by typing the number back', async () => {
-    install = fakeInstall({ twilio: { accountType: 'Trial' } });
+    install = fakeInstall({ env: { CARDEA_PORT: String(await freePorts(1)) }, twilio: { accountType: 'Trial' } });
     const h = install;
     const prompter = scriptedPrompter(typed(PICKED));
     const init = await h.run(['init'], {

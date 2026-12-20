@@ -70,12 +70,12 @@ async function auditRows(home: HomePath, slug: string): Promise<Record<string, u
 }
 
 describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
-  it('lists all seventeen capabilities', async () => {
+  it('lists every capability', async () => {
     const cli = adapterCli(await homeWith('studio'));
     const { capabilities, adapters } = await list(cli);
 
-    // The eighteen, then `host`: only planned so far (PANT-3021), so it has no id in the list above.
-    expect(capabilities).toHaveLength(19);
+    // The nineteen, then `host`: only planned so far (PANT-3021), so it has no id in the list above.
+    expect(capabilities).toHaveLength(20);
     expect(capabilities).toEqual([...CAPABILITY_IDS, 'host']);
     // Every capability appears, and secrets and memory have defaults.
     for (const capability of capabilities) expect(rowsOf(adapters, capability).length, capability).toBeGreaterThan(0);
@@ -138,17 +138,17 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     const plain = await cli.run('adapters', 'list');
     expect(plain.code).toBe(0);
     expect(plain.out).toMatch(
-      /^capabilities: secrets, memory, llm, stt, tts, channel, numbers, voice_runtime, calendar, booking, email, translation, embeddings, notes_source, storage, character, outreach_check, contacts_sink, host$/m,
+      /^capabilities: secrets, memory, llm, stt, tts, channel, numbers, voice_runtime, calendar, booking, email, translation, room_sound, embeddings, notes_source, storage, character, outreach_check, contacts_sink, host$/m,
     );
     expect(plain.out).toMatch(/^secrets\s+secrets\.local\s+Local secrets\s+active(\s+-)+$/m);
     expect(plain.out).toMatch(/^stt\s+-\s+-\s+not available in this version(\s+-)+$/m);
     expect(plain.out).toMatch(/^memory\s+memory\.builtin\s+Built-in memory\s+active(\s+-)+$/m);
     expect(plain.out).toMatch(/^llm\s+llm\.openai\s+.+\s+can be chosen\s+cardea settings wizard <slug> llm(\s+-)+$/m);
 
-    // With `secrets.local` alone, as the mechanism first shipped: seventeen capabilities have nothing.
+    // With `secrets.local` alone, as the mechanism first shipped: every other capability has nothing.
     const only = await list(adapterCli(await homeWith('studio'), { adapters: [secretsLocal] }));
     // Planned entries are listed whatever the build holds (PANT-3021); they are no adapter of the build.
-    expect(only.adapters.filter((r) => r.state !== PLANNED)).toHaveLength(18);
+    expect(only.adapters.filter((r) => r.state !== PLANNED)).toHaveLength(19);
     expect(only.adapters.filter((r) => r.state === NOT_AVAILABLE).map((r) => r.capability)).toEqual(
       CAPABILITY_IDS.filter((id) => id !== 'secrets'),
     );
@@ -179,7 +179,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     expect(await runtime.resolver.get('studio', 'toy')).toMatchObject({ ok: true, adapterId: 'toy.two' });
   });
 
-  it('reserved capability ids are the agreed seventeen', async () => {
+  it('reserved capability ids are the agreed ones', async () => {
     expect([...APPLICATION_CAPABILITY_IDS]).toEqual([
       'channel',
       'numbers',
@@ -188,6 +188,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       'booking',
       'email',
       'translation',
+      'room_sound',
       'embeddings',
       'notes_source',
       'storage',
@@ -209,6 +210,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       'booking',
       'email',
       'translation',
+      'room_sound',
       'embeddings',
       'notes_source',
       'storage',
@@ -216,7 +218,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       'outreach_check',
       'contacts_sink',
     ]);
-    expect(new Set(CAPABILITY_IDS).size).toBe(18);
+    expect(new Set(CAPABILITY_IDS).size).toBe(19);
     expect(CAPABILITY_IDS).not.toContain('calls');
     expect(CAPABILITY_IDS).not.toContain('meetings');
     expect(Object.isFrozen(CAPABILITY_IDS)).toBe(true);

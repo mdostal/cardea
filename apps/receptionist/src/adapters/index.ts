@@ -38,6 +38,7 @@ import { circleback } from './notes-source/circleback.js';
 import { numbersPlivo } from './numbers/plivo/descriptor.js';
 import { numbersTwilioDescriptor } from './numbers/twilio/descriptor.js';
 import { bothOutreach, heyreach, instantly } from './outreach-check.js';
+import { roomSoundClipsDescriptor } from './room-sound/clips.js';
 import { secretsLocal } from './secrets-local.js';
 import { storageFolder } from './storage/folder.js';
 import { storageLocal } from './storage/local.js';
@@ -105,6 +106,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   livekitRuntimeDescriptor(),
   geminiLiveDescriptor,
   translationLlmDescriptor,
+  roomSoundClipsDescriptor,
   circleback,
   instantly,
   heyreach,

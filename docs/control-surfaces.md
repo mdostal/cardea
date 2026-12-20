@@ -326,6 +326,10 @@ The meetings of a receptionist ([meetings.md](meetings.md)). All twenty-one are 
 
 `settings.set` refuses the `meetings.joiners` key on every surface: only these operations write it.
 
+## Room sound
+
+`room_sound.show`, `room_sound.set` and `room_sound.add` are on all three surfaces. `room_sound.add` reads a file on the operator's machine and is approval-required. See [room-sound.md](room-sound.md).
+
 ## Character voices
 
 Hearing a voice before choosing it ([character-format.md](character-format.md#hearing-a-voice-before-choosing-it)). Both are on the CLI, the operator API and MCP; none is excluded.

@@ -58,6 +58,7 @@ describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
       'adapters.contacts_sink',
       'character.skip',
       'character.mode',
+      'room_sound.choice',
       'stack.recommended',
       'screening.fit_criteria',
       'screening.greeting',
