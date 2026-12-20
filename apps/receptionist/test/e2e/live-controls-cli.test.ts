@@ -144,16 +144,17 @@ describe('live-call controls from a separate cardea process (PANT-2787)', () => 
     await call.sessionEnded();
     expect(relay.handoff()).toMatchObject({ kind: 'end' });
 
-    // The stored call says the operator ended it.
+    // The stored call says the operator ended it. Each poll is a separate `cardea calls show` process, which
+    // can take 20 s or more on a loaded host (runCli allows 60 s), so the poll gets room for a slow one.
     await expect
       .poll(
         async () => {
           const shown = await runCli(['calls', 'show', SLUG, id, '--json'], env);
           return shown.code === 0 ? JSON.parse(shown.out).call.outcome : undefined;
         },
-        { timeout: 20_000 },
+        { timeout: 90_000, interval: 1_000 },
       )
       .toMatchObject({ kind: 'ended', why: 'operator_ended' });
     expect(await live()).toEqual([]);
-  }, 240_000);
+  }, 360_000);
 });
