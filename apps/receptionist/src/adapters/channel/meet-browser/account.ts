@@ -56,6 +56,7 @@ export async function driveAccount(page: Page, expected: string, password?: Pass
       'https://accounts.google.com/ServiceLogin?hl=en&continue=https%3A%2F%2Fmyaccount.google.com%2F%3Fhl%3Den',
       { waitUntil: 'domcontentloaded', timeout: 15000 },
     );
+    let credential: Secret | undefined;
     let selected = false;
     let submitted = false;
     const end = Date.now() + 30000;
@@ -65,7 +66,10 @@ export async function driveAccount(page: Page, expected: string, password?: Pass
       if (step === 'wrong') return unknown;
       if (step === 'captcha' || step === 'phone' || step === 'code' || step === 'verify')
         return { status: 'challenge', challenge: `challenge:${step}` };
-      if (step !== 'loading' && !password) return { status: 'signed_out' };
+      if (step !== 'loading' && !submitted && !credential) {
+        credential = await password?.();
+        if (!credential) return { status: 'signed_out' };
+      }
       if ((step === 'identifier' || step === 'chooser') && !selected && !submitted) {
         selected = true;
         const entered = await page.evaluate(
@@ -92,9 +96,10 @@ export async function driveAccount(page: Page, expected: string, password?: Pass
       if (step === 'password' && !submitted) {
         // Protocol debugging can log driver arguments. Never send credentials in this mode.
         if (process.env.DEBUG || process.env.PWDEBUG) return unknown;
-        const secret = await password?.();
+        const secret = credential;
         if (!secret) return { status: 'signed_out' };
         submitted = true;
+        credential = undefined;
         // Recheck the origin and account in the same synchronous task as the write.
         await page.evaluate(
           ({ expected, value }) => {

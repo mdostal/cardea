@@ -43,6 +43,22 @@ describe('meetings.joiners (J3.34)', () => {
     );
     expect((await h.run(['meetings', 'joiners', 'sign_in', SLUG, '--yes'])).exitCode).toBe(1);
   });
+  it('stores the receptionist password only at terminal approval and keeps it out of settings, replies and doctor', async () => {
+    h = await meetingsHome({ realJoiners: true });
+    const input = { slug: SLUG, adapter: 'channel.meet-browser', settings: { google_account: 'desk@example.invalid' } };
+    const pending = await h.api('meetings.joiners.add', input);
+    expect(pending.status).toBe(202);
+    const approval = await h.run(['approve', pending.body.data.pending_approval.id], {
+      ...person,
+      ask: async (question: string) => (question.includes('"approve"') ? 'approve' : ''),
+    });
+    expect(approval.err).toBe('');
+    expect(keysHeld(h)).toBe(1);
+    const status = await h.api('meetings.joiners.status', { slug: SLUG });
+    const doctor = await h.run(['doctor']);
+    expect(doctor.out + doctor.err).toContain('Google Meet sign-in: unknown');
+    expect(JSON.stringify([approval, await joiners(h), status.body, doctor])).not.toContain(TYPED_KEY);
+  });
   it('joiners are added only through an approval', async () => {
     h = await meetingsHome();
     const input = { slug: SLUG, adapter: LINK_JOINER, settings: { region: 'eu' } };

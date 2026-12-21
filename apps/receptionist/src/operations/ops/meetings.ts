@@ -310,7 +310,7 @@ export const meetingsJoinersAddOperation: Operation<typeof addInput, typeof join
   confirm: {
     required: () => true,
     describe: ({ slug, adapter, settings }) =>
-      `Let ${slug} join meetings through ${adapter}${settings?.google_account ? ` as ${z.email().parse(settings.google_account)}` : ''}, which then hears what is said in them. What it needs, you start or type next, at this terminal.`,
+      `Let ${slug} join meetings through ${adapter}${z.email().safeParse(settings?.google_account).success ? ` as ${settings?.google_account}` : ''}, which then hears what is said in them. What it needs, you start or type next, at this terminal.`,
     scriptable: false,
   },
   terminalSecrets: ({ adapter, settings }, services) =>

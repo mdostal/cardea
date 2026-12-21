@@ -2,6 +2,7 @@ import { Secret } from '@cardea/conversation';
 import { chromium } from 'playwright-core';
 import { expect, it, vi } from 'vitest';
 import { profileAccount } from '../../src/adapters/channel/meet-browser/account.js';
+import { findChromium } from './meet-browser/chromium.js';
 
 const email = 'desk@example.invalid';
 const canary = 'canary-never-in-a-result';
@@ -20,7 +21,7 @@ const fixtures = {
 };
 
 it('runs the driver against reduced account pages, caches only the same identity and never returns page data', async () => {
-  const binary = process.env.CARDEA_TEST_CHROMIUM;
+  const binary = findChromium();
   const browser = await chromium.launch({
     headless: true,
     args: ['--disable-gpu'],
