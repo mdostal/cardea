@@ -43,7 +43,7 @@ export function createHearingMonitor(deps: { now(): number; lostAfterMs?: number
   };
 
   return {
-    sample({ captionsOn, othersSpeaking }) {
+    sample({ captionsOn, othersSpeaking, othersCaptioned }) {
       const now = deps.now();
       const step = lastLook === undefined ? 0 : Math.min(Math.max(now - lastLook, 0), LOOK_MAX_MS);
       lastLook = now;
@@ -57,6 +57,8 @@ export function createHearingMonitor(deps: { now(): number; lostAfterMs?: number
           return { kind: 'restored' };
         }
       }
+      // Words still coming through: heard, whatever the speaking tiles say.
+      if (captionsOn && othersCaptioned === true) return restore();
       if (othersSpeaking) unheardMs += step;
       if (lost !== undefined) return undefined;
       if (offSince !== undefined && now - offSince >= lostAfterMs) {
@@ -64,7 +66,8 @@ export function createHearingMonitor(deps: { now(): number; lostAfterMs?: number
         return { kind: 'lost', cause: lost };
       }
       if (unheardMs >= lostAfterMs) {
-        lost = 'speech_not_captioned';
+        // With the captions off, that is why nothing came through.
+        lost = offSince === undefined ? 'speech_not_captioned' : 'captions_off';
         return { kind: 'lost', cause: lost };
       }
       return undefined;

@@ -106,6 +106,8 @@ export type MeetingRoomSignal = { kind: 'moving' } | { kind: 'moved'; room: numb
 export interface MeetingHearingSample {
   captionsOn: boolean;
   othersSpeaking: boolean;
+  /** Somebody else's words moved on the captions in this look (a long speech is heard before it ends). */
+  othersCaptioned?: boolean;
 }
 
 const mediaBase = {

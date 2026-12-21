@@ -61,6 +61,8 @@ function mediaFor(
   const rooms = roomTracker();
   let reads = 0;
   let captioning = false;
+  /** Somebody else's caption rows as last seen, to tell words still coming through. */
+  let theirs = new Map<number, string>();
   let people: number | undefined;
   let speaking: AbortController | undefined;
   let timer: unknown;
@@ -107,7 +109,15 @@ function mediaFor(
       }
       if (!left.aborted && !rooms.moving()) {
         const { captionsOn, othersSpeaking } = sample;
-        for (const cb of ears) cb({ captionsOn, othersSpeaking });
+        const seen = new Map<number, string>();
+        let othersCaptioned = false;
+        for (const { id, speaker, text } of sample.captions) {
+          if (!text || !speaker || /^you(?:\s*\(.*\))?$/i.test(speaker)) continue;
+          seen.set(id, text);
+          if (theirs.get(id) !== text && !echo.isEcho(text)) othersCaptioned = true;
+        }
+        theirs = seen;
+        for (const cb of ears) cb({ captionsOn, othersSpeaking, othersCaptioned });
         // Somebody turned the captions off: turned on again now and then, never waited for here.
         if (!captionsOn && !captioning && reads % CAPTIONS_EVERY === 0) {
           captioning = true;
