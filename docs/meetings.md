@@ -182,7 +182,7 @@ These lines live in code (`apps/receptionist/src/meetings/behaviour/lines.ts`). 
 | You take over, and hand back | "A person from *Example Studio* is speaking through me now." and "This is *Robin Desk*, the AI assistant, again." |
 | Before it leaves | "This is *Robin Desk*, the AI assistant. I am leaving the meeting now. Goodbye." |
 
-**People who come later are told, too.** Where the way in reports that somebody joined, the announcement is said again at that moment. A phone line reports nobody, so there it is said again when the receptionist is first spoken to (unless that is within a minute of the opening) and every 15 minutes. Somebody who dials in between two of these may have spoken before they heard it.
+**People who come later are told, too.** When a join is reported, the receptionist welcomes the new arrivals together and repeats the notice about what it keeps. It waits at least ten seconds between announcements. Set `meetings.greet_arrivals` to `false` to skip the welcome and keep the notice. In Google Meet a visible participant list can reveal a swap even when the count stays the same. With only a count, swaps are invisible. A phone line reports nobody, so there it is said again when the receptionist is first spoken to (unless that is within a minute of the opening) and every 15 minutes. Somebody who dials in between two of these may have spoken before they heard it.
 
 ### When it answers
 

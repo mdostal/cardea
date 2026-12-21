@@ -264,3 +264,32 @@ it('leaves and says why when the room it was sent to never comes', async () => {
     await m.win.happyDOM.close();
   }
 });
+
+// PANT-2806 uses the same tab and runner as room moves, with no admission prompt.
+it.each(['participant-joined', 'participant-swapped'])('welcomes %s once with the notice', async (state) => {
+  const participants = (name: string) =>
+    readFileSync(new URL(`../../fixtures/meet/synthetic/${name}.html`, import.meta.url), 'utf8').replace(
+      'uGOf1d',
+      'changed-class',
+    );
+  const m = meeting();
+  try {
+    await settle();
+    m.show(participants('participants-before'));
+    await m.pass(2000);
+    m.show(participants(state));
+    await m.pass(7000);
+    const welcomes = () => m.spoken.filter((line) => line.startsWith('Welcome'));
+    expect(welcomes()).toEqual([]);
+    await m.pass(2000);
+    expect(welcomes()).toEqual([expect.stringContaining('Say "stop recording"')]);
+    m.show(participants(state));
+    await m.pass(12000);
+    expect(welcomes()).toHaveLength(1);
+    expect(JSON.stringify([m.rig.events, m.rig.logs, m.spoken])).not.toContain('Example Guest');
+  } finally {
+    await m.run.leave('operator');
+    await m.joiner.dispose();
+    await m.win.happyDOM.close();
+  }
+});
