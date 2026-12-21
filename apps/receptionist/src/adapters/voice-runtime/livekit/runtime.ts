@@ -1,7 +1,7 @@
 // The LiveKit voice runtime (s1-livekit-runtime). LiveKit Agents does the
 // speech-to-text, voice activity detection and text-to-speech in its worker;
 // the engine is the only brain (the worker's LLM node calls back over the
-// link). Local only for now: no phone leg, so no warm transfer, and no audio
+// link). No warm transfer, and no audio
 // is recorded (transcript only).
 import type { TerminateOptions } from '@cardea/conversation';
 import { RoomServiceClient } from 'livekit-server-sdk';
@@ -18,6 +18,7 @@ export const LIVEKIT_CAPABILITIES: RuntimeCapabilities = Object.freeze({
   textOnlyTurns: false,
   // The worker can say a line at any time (the link's `say` message), but nothing here drives it yet.
   operatorSpeech: false,
+  speechToSpeech: false,
 });
 
 /** How long `terminate` waits for the server to delete the room; past it the call returns anyway. */
@@ -29,9 +30,12 @@ export interface RoomControl {
 }
 
 export interface LiveKitRuntimeDeps {
+  phone?: boolean;
   rooms: RoomControl;
   timers: VoiceTimers;
   labelOf?(targetId: string): string | undefined;
+  /** How long a turn runs before the caller hears the wait line; default `WAIT_LINE_AFTER_MS`. */
+  waitLineAfterMs?: number;
   log?: VoiceLog;
 }
 
@@ -110,9 +114,11 @@ export function createLiveKitRuntime(deps: LiveKitRuntimeDeps): LiveKitRuntime {
       pending.delete(sessionId);
       const session = createVoiceSession(bound.link, conversation, {
         contact,
+        phone: deps.phone,
         timers: deps.timers,
         onEvent,
         labelOf: deps.labelOf,
+        waitLineAfterMs: deps.waitLineAfterMs,
         log: deps.log,
       });
       sessions.set(sessionId, { session, room: bound.room, link: bound.link });

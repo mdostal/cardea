@@ -5,6 +5,7 @@
 // carrier itself is the fake carrier over loopback. No test here reaches a network.
 //
 // Every number is fictional and every credential is a sentinel a scan can look for.
+
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { Socket } from 'node:net';
 import { join } from 'node:path';
@@ -28,6 +29,7 @@ import { scriptedLlm } from '../../src/channels/scripted.js';
 import { createProgram } from '../../src/cli/program.js';
 import { type CliSeams, cliOpenTalk, cliStartService, cliWiring } from '../../src/cli/services.js';
 import type { StartedService } from '../../src/core/main.js';
+import type { MemoryProbe } from '../../src/core/seat-memory.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { createLogger } from '../../src/log/logger.js';
 import type { JoinerKinds } from '../../src/meetings/joiners.js';
@@ -40,6 +42,7 @@ import { TEST_AUTH_TOKEN, TEST_PUBLIC_URL } from './fake-carrier.js';
 import { fakeProvider } from './fake-tunnel-seams.js';
 import { createFakeTwilioHttp, type FakeTwilioHttp, type FakeTwilioOptions, SENTINEL_SID } from './fake-twilio-http.js';
 import { freePort } from './free-port.js';
+import { testHomeRoot } from './test-home.js';
 
 /** The model key sentinel; it must appear in the secrets file and nowhere else. */
 export const MODEL_KEY = 'SENTINEL-MODEL-KEY-0000000000000000';
@@ -192,6 +195,8 @@ export interface FakeInstallOptions {
   joinerKinds?: JoinerKinds;
   /** The clock the service's meetings run on. */
   meetingsClock?: MeetingRunnerClock;
+  /** The memory of the machine the service's meetings are joined on. */
+  memory?: MemoryProbe;
   /** How often the service looks for a change of its text channels; two seconds when not given. */
   channelsPollMs?: number;
   /** How the calendar adapters reach their fake servers. */
@@ -199,9 +204,10 @@ export interface FakeInstallOptions {
 }
 
 export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
+  // First, so a missing root throws before anything is installed or written (PANT-3004).
+  const root = testHomeRoot();
   const outbound: string[] = [];
   const unguard = guardNetwork(outbound);
-  const root = process.env.CARDEA_HOME ?? '';
   const home = join(root, 'instance') as HomePath;
   const scratch = join(root, 'operator-files');
   mkdirSync(scratch, { recursive: true, mode: 0o700 });
@@ -246,6 +252,7 @@ export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
     adapters,
     ...(opts.joinerKinds === undefined ? {} : { joinerKinds: opts.joinerKinds }),
     ...(opts.meetingsClock === undefined ? {} : { meetingsClock: opts.meetingsClock }),
+    ...(opts.memory === undefined ? {} : { memory: opts.memory }),
     ...(opts.channelsPollMs === undefined ? {} : { channelsPollMs: opts.channelsPollMs }),
     hooks: [phoneStartHook({ cloudflared: async () => tunnel.provider })],
     listen: {

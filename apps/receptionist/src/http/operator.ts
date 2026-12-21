@@ -36,6 +36,12 @@ export interface OperatorServerOptions {
    */
   ui?: OperatorUiMount;
   /**
+   * The operator address check (D92): the route that answers a one-time nonce to the address being
+   * checked. Only with `api`, and never on the public listener, so an address that reaches anything
+   * but this listener fails the check.
+   */
+  addressCheck?: OperatorRouteMount;
+  /**
    * The conversation event stream (`GET /api/v1/events/stream`), mounted only together with `api`.
    * `authorize` defaults to the tokens of this listener: the operator token, token records and browser
    * sessions, each with the scopes and receptionists of its record.
@@ -47,6 +53,12 @@ export interface OperatorServerOptions {
 export interface OpenRoute {
   url: string;
   reason: string;
+}
+
+/** Routes the composition root adds to the operator listener, with those of them that need no token. */
+export interface OperatorRouteMount {
+  openRoutes: readonly OpenRoute[];
+  register(app: FastifyInstance): void;
 }
 
 export interface OperatorUiMount {
@@ -108,6 +120,11 @@ export function createOperatorServer(opts: OperatorServerOptions): FastifyInstan
     for (const method of [route.method].flat()) inventory.push({ method, url: route.url });
   });
 
+  // Also cover authentication failures and unknown API routes.
+  server.addHook('onSend', async (request, reply, payload) => {
+    if (request.url.startsWith('/api/')) reply.header('cache-control', 'no-store');
+    return payload;
+  });
   server.setNotFoundHandler((_request, reply) => notFound(reply));
   server.setErrorHandler((error, request, reply) => {
     const status = (error as { statusCode?: number }).statusCode;
@@ -125,7 +142,8 @@ export function createOperatorServer(opts: OperatorServerOptions): FastifyInstan
   });
 
   const ui = opts.api === undefined ? undefined : opts.ui;
-  const open = [...OPEN_ROUTES, ...(ui?.openRoutes ?? [])];
+  const addressCheck = opts.api === undefined ? undefined : opts.addressCheck;
+  const open = [...OPEN_ROUTES, ...(ui?.openRoutes ?? []), ...(addressCheck?.openRoutes ?? [])];
   openLists.set(server, open);
   registerHealthRoute(server, opts.version);
   if (opts.api !== undefined) {
@@ -152,5 +170,6 @@ export function createOperatorServer(opts: OperatorServerOptions): FastifyInstan
     }
   }
   ui?.register(server);
+  addressCheck?.register(server);
   return server;
 }

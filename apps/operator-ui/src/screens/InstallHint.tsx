@@ -1,4 +1,4 @@
-// How to install Cardea on this device, and the call alert switch. Installing and notifications
+// How to add the Cardea app on this device, and the call alert switch. Installing and notifications
 // need a secure context: loopback counts, a phone on the network needs an https address of the
 // operator's own. Over plain http the page says so and offers no install button; the app still works
 // as a page with the in-page alert.
@@ -83,7 +83,7 @@ function HowTo() {
     <>
       {offer ? (
         <p>
-          <Button onClick={() => install(offer)}>Install Cardea</Button>
+          <Button onClick={() => install(offer)}>Add the Cardea app</Button>
         </p>
       ) : null}
       <ul>
@@ -106,7 +106,7 @@ export function InstallHint() {
       ) : (
         <>
           <p>
-            Installing Cardea and call notifications need an https address. On this computer, open Cardea at its
+            Adding the Cardea app and call notifications need an https address. On this computer, open Cardea at its
             loopback address (127.0.0.1 or localhost). On a phone, put an https address of your own in front of the
             operator listener.
           </p>

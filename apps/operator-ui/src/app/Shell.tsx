@@ -1,5 +1,6 @@
 // The frame around every screen. Narrow (360 to 420 px, the design width): one column, the bottom
-// navigation. From 900 px: two panes, the navigation on the left and the screen on the right.
+// navigation: the screens where the daily flows start, and More for the rest (PANT-2739). From 900 px: two
+// panes, every screen in the navigation on the left and the screen on the right.
 // The top bar holds the mark, the receptionist switcher, the install and devices links, "Pop out"
 // and "Sign out"; the call alert banner sits above every screen.
 import { type ComponentType, useEffect, useState } from 'react';
@@ -13,6 +14,7 @@ import { CallAlerts } from '../notify/CallAlerts';
 import { DEVICES_PATH, Devices } from '../screens/Devices';
 import { INSTALL_PATH, InstallHint } from '../screens/InstallHint';
 import { InstallCard } from './InstallCard';
+import { MoreItem } from './MoreSheet';
 import { useMediaQuery, WIDE } from './media';
 import { PendingNotice } from './PendingNotice';
 import { HOME, routes } from './routes';
@@ -21,6 +23,10 @@ import { useUnread } from './unread';
 
 export const POPOUT_NAME = 'cardea-live';
 export const POPOUT_FEATURES = 'popup,width=400,height=720';
+
+/** On a phone: the bottom bar, and what More opens. */
+const bar = routes.filter((route) => route.bar);
+const more = routes.filter((route) => !route.bar);
 
 /** The messages link carries the unread count. */
 const BADGED = '/messages';
@@ -126,9 +132,10 @@ export function Shell() {
   const nav = (
     <nav aria-label="Main">
       <ul className="nav">
-        {routes.map((route) => (
+        {(wide ? routes : bar).map((route) => (
           <NavItem key={route.path} path={route.path} pattern={route.pattern} label={route.label} badge={route.badge} />
         ))}
+        {wide ? null : <MoreItem items={more} />}
       </ul>
     </nav>
   );

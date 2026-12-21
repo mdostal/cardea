@@ -1,0 +1,74 @@
+# Where it runs
+
+Cardea runs on the machine where you set it up. The setup wizard asks where it should run and what runs its model, and `cardea where` changes both later. Every command below is also an operation on the operator API and the MCP server (see [control-surfaces.md](control-surfaces.md)).
+
+## This machine (the default)
+
+Press Enter at "Where Cardea runs" (`this-machine`) and it stays here. "Start Cardea at boot?" defaults to no: you run `cardea start` yourself. Answer yes and the next question picks the service; setup writes it and starts it:
+
+- **systemd** (the default): `$HOME/.config/systemd/user/cardea.service`, running this machine's Node and Cardea.
+- **Podman**: a Quadlet file, `$HOME/.config/containers/systemd/cardea.container`, running an image built from this checkout's `Dockerfile`. The container is read-only, drops every capability and publishes the operator port on 127.0.0.1 only.
+
+```sh
+cardea where service install --kind systemd     # or --kind podman
+cardea status                                   # the receptionists, then service: {"kind":"systemd","enabled":true,...}
+cardea where show                               # the same, on its own
+cardea where service remove                     # stops it and removes the file
+```
+
+Both are user services: nothing needs root. A user service starts at boot only when your user "lingers"; when it does not, setup says so and names the one command that turns it on (`sudo loginctl enable-linger "$(id -un)"`). On a machine with no systemd user manager the receptionist is still created, and setup names the reason and the command to try again.
+
+Over the API or MCP, setup does not install a service: it returns the command for a person to run at the terminal.
+
+## Your own server
+
+Answer `own-server` and give the SSH host you already use (`server.example.org` or `user@server.example.org`). Setup creates the receptionist here and leaves a **pending approval** to move it; nothing reaches the server until you approve it at the terminal:
+
+```sh
+cardea where move <slug> --host <host>          # asks for terminal approval, or:
+cardea approve <id>                             # the approval setup left
+```
+
+The move:
+
+1. Connects with `ssh -o BatchMode=yes`, so the host must be one you reach without a password prompt and with a known host key.
+2. Checks the server for Node 24.15 or newer with npm, or Podman, and for a systemd user manager. If none fits, it stops and says what it found.
+3. Copies this checkout of Cardea and builds it there (`npm ci` and the build, or `podman build`), under `$HOME/.local/share/cardea` on the server.
+4. Copies the receptionist's settings and data as a backup **without secrets**, and restores it there (`cardea where receive`, run on the server). No key, token or password crosses: the restored receptionist stays blocked until you enter its secrets on the server.
+5. Installs and starts the user service on the server, and waits for its health check.
+
+It then prints the operator listener's address on the server (127.0.0.1:8752 there; it is never opened to the network), how to reach it through an SSH tunnel, and each secret to enter:
+
+```sh
+ssh -N -L 18752:127.0.0.1:8752 <host>             # then open http://127.0.0.1:18752/ui/
+ssh -t <host> .local/share/cardea/bin/cardea settings wizard <slug> <capability>
+ssh -t <host> .local/share/cardea/bin/cardea doctor
+```
+
+The copy on this machine is not changed or removed; remove it with `cardea receptionist remove <slug>` once the server copy is ready. A request to move over the API or MCP only creates the pending approval (D41).
+
+How much memory a server needs for the meetings it joins, and what happens when one more would not fit: [install-server.md](install-server.md).
+
+## What runs the model
+
+At "Where the model runs", `hosted` (the default) uses a model provider's API with your key. `local` points the model at an OpenAI-compatible endpoint, by default `http://localhost:11434/v1`, and needs no key. Setup then makes one short check call and times it:
+
+```sh
+cardea where model check <slug>                 # ok, slow, failed, or hosted (not timed)
+```
+
+A live call needs the model's first words quickly. When the timed call takes longer than 1500 ms, setup, this check and `cardea start` (for each receptionist that answers calls) warn that callers would hear long pauses, and suggest a smaller model, a faster machine or a hosted model for calls. A local model runs on this machine; Cardea never signs you up for a hosted one.
+
+## Rent a server for me (PANT-3022)
+
+Choose **Rent a server for me**, then OVH US and a US region. Setup shows the VPS-2 monthly catalog quote and leaves a pending request. Run `cardea approve <id>` at the terminal. Check the amount, region and destination receptionist before approving. Enter the OVH US OAuth access token at the hidden prompt only. Use an account allowed to order and manage VPS services. The token is used for that operation only.
+
+The order uses the preferred payment method. A changed monthly rate or mismatched checkout total stops the purchase. If checkout is interrupted, check orders at OVH before trying again. Keep the order number. A delayed deployment or failed SSH connection does not cancel a paid server. Inspect it with `cardea host inspect <service>`. Once SSH works, retry just `cardea where move <slug> --host debian@<service>`.
+
+Run `cardea host release <service>` and approve at the terminal to request termination. Leave the email token blank on the first request. Repeat with the confirmation token OVH emails the administrator to confirm termination. Check the effective date with OVH.
+
+Acceptance uses a fake catalog, checkout, order details and termination API with the own-server SSH test host. Check refusal, price drift, terminal approval, and pending-only API and MCP requests. Live ordering waits for home call and meeting checks. PANT-2886 owns Caddy on 443 and WireGuard access. Keep the operator listener on loopback until then.
+
+For the first login Cardea runs `ssh-copy-id` with the public key `id_ed25519.pub` in your SSH directory. Compare the SSH fingerprint against the server console before accepting it, then enter the initial Debian password at the SSH prompt. The next SSH session requires that known host key and installs Podman with sudo and enables user services at boot. Cardea then runs the same move as for your own server. No provider token goes to the VPS.
+
+To request a new quote outside setup run `cardea host quote --region US-EAST-VA` (or `US-WEST-OR`). Use its exact price in `cardea host rent <slug> --region US-EAST-VA --monthly-usd <amount>`. Each pending rental approval can attempt checkout once. If it fails, check the OVH order list before creating a fresh request.

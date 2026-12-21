@@ -40,7 +40,7 @@ export function InstallCard() {
 
   return (
     <section className="card install-card" aria-labelledby="install-card-title" data-device={device}>
-      <h2 id="install-card-title">{phone ? 'Put Cardea on this phone' : 'Install Cardea on this computer'}</h2>
+      <h2 id="install-card-title">Add the Cardea app</h2>
       {secure ? (
         <>
           <p>Cardea opens in a window of its own, straight from this install. No app store is involved.</p>
@@ -60,7 +60,7 @@ export function InstallCard() {
         </p>
       )}
       <div className="actions">
-        {secure && offer ? <Button onClick={() => install(offer)}>Install Cardea</Button> : null}
+        {secure && offer ? <Button onClick={() => install(offer)}>Add the Cardea app</Button> : null}
         <Link href={INSTALL_PATH}>All the steps</Link>
         <Button variant="secondary" onClick={notNow}>
           Not now

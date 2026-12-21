@@ -1,0 +1,147 @@
+# The ledger of live checks (PANT-2782).
+#
+# A behaviour counts as working only when a scripted run proves it end to end against the real
+# provider, platform or device. Every criterion that needs such a run is listed here with its state.
+# Automated tests against fakes never move a check to passed.
+#
+#   status     passed, failed or not_run
+#   date       the day of the run (YYYY-MM-DD); required unless not_run
+#   evidence   where the run is recorded (pull request, script output in the repository); required
+#              unless not_run
+#   claims     words in release notes that promise this behaviour. While the check has not passed,
+#              any paragraph or list item of the release notes that uses one of them must also say
+#              "not proven live", or `npm run docs-check` fails (scripts/live-checks.mjs).
+#
+# A run is recorded by the change that adds it: the status, the date and the evidence in one commit,
+# with the script output in the pull request. `npm run release:gate` reads this file.
+version: 1
+checks:
+  - id: first-receptionist-acceptance
+    title: The first receptionist against real providers
+    criterion: >-
+      A clean home goes through the wizard with a real model and carrier, buys a number, and real calls
+      are put through, take a message, stop recording on request and follow a restarted quick tunnel.
+    where: docs/first-receptionist.md (The acceptance run)
+    tickets: [PANT-2298, PANT-2788]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - phone call
+      - phone calls
+      - phone number
+      - answers calls
+      - buy a number
+      - buys a number
+      - quick tunnel
+      - stop recording
+      - takes a message
+      - take a message
+      - takes messages
+
+  - id: s11-09-own-server
+    title: Move to the operator's own server (S11.09, live part)
+    criterion: >-
+      After terminal approval Cardea installs and starts on a reachable SSH host, transfers settings
+      without exposing secrets in clear text and prints the operator listener address.
+    where: .pHive/epics/cardea-s11-install-and-launch/stories/s11-where-it-runs.yaml (S11.09)
+    tickets: [PANT-2699, PANT-2788]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - own server
+      - own-server
+      - another machine
+      - over ssh
+      - your server
+
+  - id: s11-16-one-phone
+    title: Existing numbers to one phone, forward and whisper (S11.16)
+    criterion: >-
+      A call to a forwarded existing number reaches the screener, a fit caller is whispered and connected
+      to the operator's phone with the caller ID kept, and an unanswered forward takes a message.
+    where: .pHive/epics/cardea-s11-install-and-launch/stories/s11-one-phone.yaml (S11.16)
+    tickets: [PANT-2700, PANT-2788]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - forward
+      - forwards
+      - forwarding
+      - whisper
+      - whispers
+      - one phone
+      - existing number
+      - existing numbers
+      - port your
+
+  - id: meeting-live-check
+    title: The receptionist in a real meeting, on repository code
+    criterion: >-
+      The meet adapter in this repository joins a real meeting with a second participant, speaks and
+      hears, announces itself before answering, ignores dial-in prompts and leaves on request. Record
+      announcement timing and verify refusal or timeout when a host declines a bot. Use no scratch
+      bridge or approval bypass. Follow docs/meetings.md for ten turns with three remote speakers,
+      including overlap and a rapid handoff. Record all ten correct speaker labels, median reply
+      latency under 1200 ms and maximum interruption delay at most 300 ms in PR #229. Check that
+      side speech leaves addressed-only replies playing.
+    where: docs/first-meeting.md (The live check)
+    tickets: [PANT-2803, PANT-2684]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - meeting
+      - meetings
+      - google meet
+      - joins calls
+
+  - id: plivo-callbacks
+    title: Plivo callbacks on a live call
+    criterion: >-
+      The Plivo callback parameter names, the caller ID on the connected leg and finding the A-leg are
+      checked on a live Plivo call and recorded as carrier fixtures.
+    where: PR #241 (the parameter names come from Plivo's documentation only)
+    tickets: [PANT-2700, PANT-2788]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - plivo
+
+  - id: pwa-on-a-phone
+    title: The operator app installed on a phone
+    criterion: >-
+      On a real Android phone over adb, on the operator's tailnet, the Cardea app is added from the
+      operator address the wizard set (D92), signs in with a code from `cardea ui pair`, receives a push
+      through the real push service with only a kind and an id and opens the right screen, and an
+      unopened handover push falls back to taking a message.
+    where: .pHive/epics/cardea-s12-app/stories/s12-phone-path-e2e.yaml (S12.15)
+    tickets: [PANT-2705, PANT-2809, PANT-3089]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - pwa
+      - install the app
+      - on your phone
+      - on a phone
+      - push notification
+      - push notifications
+      - cardea app
+      - home screen
+  - id: host-rent-ovh
+    title: Rent a VPS at OVH US
+    criterion: >-
+      Verify the monthly quote, approve one order, install over SSH, inspect the server
+      and confirm its release with OVH.
+    where: docs/where-it-runs.md (Rent a server for me)
+    tickets: [PANT-3022]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - rent a server
+      - OVH US

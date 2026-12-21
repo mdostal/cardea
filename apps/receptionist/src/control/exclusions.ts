@@ -14,6 +14,14 @@ const WRITTEN_BY_ANYONE =
 
 export const EXCLUSIONS: readonly SurfaceExclusion[] = [
   {
+    name: 'dm.intake',
+    cli: false,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api: 'Only a signed local HTTP post has a loopback peer. Use linkedin paste for manual entry.',
+    why_not_mcp: 'Only local readers post signed messages. No model may impersonate a reader.',
+  },
+  {
     name: 'init',
     cli: true,
     api: false,
@@ -68,6 +76,18 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_mcp:
       'An LLM or MCP client must never approve its own pending safety-critical change; approval requires a human at a TTY (D41).',
   },
+  // PANT-3005: a flag of the `talk` command (itself a COMMAND_EXCLUSIONS entry), not an operation; no operation
+  // input takes it, so nothing over the network can raise a caller from a claim to vouched.
+  {
+    name: 'talk --vouched',
+    cli: true,
+    api: false,
+    mcp: false,
+    why_not_cli_or_api:
+      "Vouches for a typed caller's identity, which opens that caller's memory card; only the operator at the terminal may, as for an approval (D41), never an HTTP request.",
+    why_not_mcp:
+      "A model client must never claim a verified identity for a caller: it could be misled by caller text into reading or writing someone's memory (D38).",
+  },
   {
     name: 'calls.live.say',
     cli: true,
@@ -116,6 +136,22 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     mcp: false,
     why_not_cli_or_api: 'Not excluded there: the operator declines a meeting from the operator API and the CLI.',
     why_not_mcp: 'Declining or dismissing a meeting is a person decision; an AI client stays out of it.',
+  },
+  {
+    name: 'meetings.intro.approve',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api: 'Not excluded there: the operator answers a waiting intro from the operator API and the CLI.',
+    why_not_mcp: "It posts into a meeting in the operator's name; that is the operator's word, never an AI client's.",
+  },
+  {
+    name: 'meetings.intro.decline',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api: 'Not excluded there: the operator answers a waiting intro from the operator API and the CLI.',
+    why_not_mcp: 'It answers an ask made of the operator; an AI client stays out of it.',
   },
   {
     name: 'meetings.leave',

@@ -211,7 +211,7 @@ describe('Mnemosyne wizard suggestion and memory.move', () => {
     const memStepDefault = withoutMnemosyne.steps.find((s) => s.id === 'adapters.memory');
     expect(memStepDefault?.fields[0]?.choices?.[0]).toBe('memory.builtin');
 
-    const withMnemosyne = buildWizardPlan(registry, preset, {}, undefined, { mnemosyneRunning: true });
+    const withMnemosyne = buildWizardPlan(registry, preset, {}, undefined, { mnemosyneSpaces: true });
     const memStepRunning = withMnemosyne.steps.find((s) => s.id === 'adapters.memory');
     expect(memStepRunning?.fields[0]?.choices?.[0]).toBe(MEMORY_MNEMOSYNE_ID);
   });

@@ -1,4 +1,4 @@
-// S1.111: the LiveKit framework stays in three files of the voice runtime and the page assets.
+// S1.111: the LiveKit framework stays in four files of the voice runtime and the page assets.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
@@ -10,7 +10,7 @@ const appSrc = fileURLToPath(new URL('../../src', import.meta.url));
 const livekitDir = ['adapters', 'voice-runtime', 'livekit'];
 
 /** The application files allowed to import a LiveKit package (the page assets live outside `src`). */
-const ALLOWED = ['runtime.ts', 'token.ts', 'worker.ts'].map((file) => [...livekitDir, file].join(sep));
+const ALLOWED = ['phone-leg.ts', 'runtime.ts', 'token.ts', 'worker.ts'].map((file) => [...livekitDir, file].join(sep));
 
 const isLiveKit = (specifier: string) => specifier.startsWith('@livekit/') || specifier.startsWith('livekit-');
 

@@ -8,6 +8,7 @@
 // and dark. Keep that folder outside the repository.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import axe from 'axe-core';
 import { type Browser, type BrowserContextOptions, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { pairingCode } from '../../receptionist/test/support/browser-session.js';
@@ -26,7 +27,10 @@ const problems: string[] = [];
 const step = (text: string) => process.stdout.write(`  - ${text}\n`);
 
 beforeAll(async () => {
-  browser = await chromium.launch({ executablePath: process.env.CARDEA_UI_E2E_CHROMIUM || undefined });
+  browser = await chromium.launch({
+    args: ['--disable-gpu'],
+    executablePath: process.env.CARDEA_UI_E2E_CHROMIUM || undefined,
+  });
   phone = await livePhone();
 });
 afterAll(async () => {
@@ -49,6 +53,7 @@ async function signIn(options: BrowserContextOptions): Promise<Page> {
   page.on('response', (response) => {
     // 409 asks for a confirmation and 400 is a refused control; nothing else may fail.
     if (response.status() >= 400 && ![400, 409].includes(response.status())) {
+      step(`HTTP ${response.status()} ${new URL(response.url()).pathname}`);
       problems.push(`${response.status()} ${new URL(response.url()).pathname}`);
     }
   });
@@ -62,6 +67,14 @@ async function signIn(options: BrowserContextOptions): Promise<Page> {
 const controls = (page: Page) => page.getByRole('region', { name: 'Call controls' });
 const press = (page: Page, name: string) => controls(page).getByRole('button', { name, exact: true });
 const line = (page: Page, text: string) => page.getByRole('log').getByText(text);
+
+/** Opens a screen from the navigation: its link in the bottom bar, or More and then the link in the sheet (PANT-2739). */
+async function openScreen(page: Page, name: string): Promise<void> {
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  if (await nav.getByRole('link', { name }).count()) return nav.getByRole('link', { name }).tap();
+  await nav.getByRole('button', { name: 'More' }).tap();
+  await page.getByRole('dialog', { name: 'More' }).getByRole('link', { name }).tap();
+}
 
 async function shoot(page: Page, name: string): Promise<void> {
   if (!shots) return;
@@ -207,7 +220,7 @@ it('a paired browser watches, takes over, speaks, releases, puts through and end
     ['Approvals', 'approvals.list'],
   ] as const) {
     const answered = page.waitForResponse((r) => r.url().endsWith(`/operations/${request}`));
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name }).tap();
+    await openScreen(page, name);
     expect((await answered).status(), name).toBe(200);
     await page.getByRole('heading', { level: 1, name }).waitFor();
   }
@@ -215,7 +228,7 @@ it('a paired browser watches, takes over, speaks, releases, puts through and end
     ['Settings', 'Set up another receptionist', 'wizard.next'],
     ['Settings', 'Devices', 'ui.sessions.list'],
   ] as const) {
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: screen }).tap();
+    await openScreen(page, screen);
     const answered = page.waitForResponse((r) => r.url().endsWith(`/operations/${request}`));
     await page.getByRole('main').getByRole('link', { name }).tap();
     expect((await answered).status(), name).toBe(200);
@@ -232,7 +245,7 @@ it('a paired browser watches, takes over, speaks, releases, puts through and end
       action: { type: 'forward', targetId: 'operator' },
     },
   ]);
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Talk' }).tap();
+  await openScreen(page, 'Talk');
   await page.getByRole('button', { name: 'Start', exact: true }).tap();
   const said = page.getByLabel('What you say');
   await said.waitFor();
@@ -268,4 +281,163 @@ it('a channel that cannot speak a typed line explains the controls that are off'
   } finally {
     await server.close();
   }
+});
+
+// Ariadne counts navigation and button presses, including the final Create affordance.
+// Stop at review: applying a number purchase or handling carrier credentials is out of scope.
+for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE })) {
+  for (const path of ['all-skip', 'phone']) {
+    it(`walks ${path} setup on ${size} in at most ten presses plus recording consent`, async () => {
+      const page = await signIn({ viewport });
+      page.setDefaultTimeout(15000);
+      const presses: string[] = [];
+      const press = async (role: 'link' | 'button' | 'radio', name: string) => {
+        presses.push(name);
+        expect(presses.length, presses.join(' → ')).toBeLessThanOrEqual(10);
+        await page.getByRole(role, { name, exact: role !== 'radio' }).click();
+      };
+      if (size === 'phone') await press('button', 'More');
+      else await press('link', 'Settings');
+      await press('link', 'Set up another receptionist');
+      await page.getByLabel('Short name for commands', { exact: true }).fill('front-desk');
+      await page.getByLabel('Name callers hear', { exact: true }).fill('Front Desk');
+      if (path === 'phone') {
+        await press('button', 'Next');
+        await page.getByRole('heading', { name: 'What kind of receptionist' }).waitFor();
+        await press('button', 'Next');
+        await press('button', 'Set up now');
+        await press('radio', 'yes, set up a phone number');
+        await press('button', 'Skip to review');
+        await press('radio', 'Buy a new number');
+      }
+      await press('button', 'Skip to review');
+      // Skip to review stops at the call recording choice, which has no default (PANT-2808).
+      await page.getByRole('heading', { name: 'Call recording' }).waitFor();
+      const reminder = await page.locator('.step-help').innerText();
+      expect(reminder).toContain('Consent: some places require that callers agree to a recording');
+      expect(reminder).toContain('Retention: transcripts stay on this machine');
+      await page.getByRole('button', { name: 'Next', exact: true }).click();
+      const create = page.getByRole('button', { name: 'Create the receptionist' });
+      await create.waitFor();
+      expect(await create.isEnabled()).toBe(true);
+      presses.push('Create');
+      expect(presses.length, presses.join(' → ')).toBeLessThanOrEqual(10);
+      const review = await page.getByRole('list', { name: 'Changes' }).innerText();
+      if (path === 'phone') {
+        expect(review).toContain('Answer a phone number: yes, set up a phone number');
+        expect(review).toContain('Number: Buy a new number');
+        expect(review).not.toMatch(/reach\.phone|number_choice|search_and_buy/);
+      } else {
+        for (const [choice, capability] of [
+          ['Phone provider', 'numbers'],
+          ['Where it runs', 'llm'],
+          ['Integrations', 'calendar'],
+          ['Character', 'character'],
+        ]) {
+          expect(review).toContain(
+            `${choice}\nSkipped for now. To set it up later, in the terminal: cardea settings wizard front-desk ${capability}`,
+          );
+        }
+      }
+      step(`${path} on ${size}: ${presses.length} presses plus recording consent to Create`);
+      await page.context().close();
+    });
+  }
+}
+
+it('checks Chromium PWA installability', async () => {
+  const page = await signIn({ viewport: PHONE });
+  const session = await page.context().newCDPSession(page);
+  await page.waitForFunction(
+    async () => (await navigator.serviceWorker.getRegistration())?.active?.state === 'activated',
+    undefined,
+    { timeout: 10000 },
+  );
+  const manifest = await session.send('Page.getAppManifest');
+  expect(manifest.errors).toEqual([]);
+  expect(JSON.parse(manifest.data ?? '{}')).toMatchObject({ start_url: '/ui/', scope: '/ui/', display: 'standalone' });
+  expect((await session.send('Page.getInstallabilityErrors')).installabilityErrors).toEqual([]);
+  step('Chromium reports no installability errors and the worker is active');
+  await page.context().close();
+});
+
+// Discover routes from the built shell, including every capability linked from Settings.
+it('checks axe color-contrast across operator routes', { timeout: 300_000 }, async () => {
+  const page = await signIn({ viewport: DESKTOP, reducedMotion: 'reduce', bypassCSP: true });
+  page.setDefaultTimeout(15000);
+  const links = async (selector: string) =>
+    page.locator(selector).evaluateAll((nodes) => nodes.map((n) => (n as HTMLAnchorElement).pathname));
+  const paths = new Set(await links('nav[aria-label="Main"] a, .shell-actions a'));
+  expect(paths.size).toBeGreaterThanOrEqual(15);
+  const origin = new URL(phone.operatorUrl).origin;
+  const failures: string[] = [];
+  const card = await phone.api('contacts.card.set', {
+    slug: SLUG,
+    email: 'caller@example.com',
+    kind: 'other',
+    name: 'note',
+    value: 'Morning calls',
+  });
+  expect(card.status).toBe(200);
+  paths.add(`/ui/contacts/${encodeURIComponent(card.body.data.contact_id)}`);
+
+  await page.evaluate(axe.source);
+  async function audit(path: string) {
+    for (const viewport of [DESKTOP, PHONE]) {
+      await page.setViewportSize(viewport);
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme });
+        const result = await page.evaluate(async () => {
+          const injected = (window as Window & { axe?: typeof axe }).axe;
+          if (!injected) throw new Error('axe did not load');
+          const report = await injected.run(document, {
+            runOnly: ['color-contrast'],
+          });
+          return {
+            passes: report.passes.length,
+            errors: report.violations.flatMap((v) => v.nodes.map((n) => n.target.join(' '))),
+          };
+        });
+        if (!result.passes || result.errors.length)
+          failures.push(`${path} ${viewport.width} ${colorScheme} ${result.errors.join(', ')}`);
+      }
+    }
+  }
+
+  for (const path of paths) {
+    expect(path).toMatch(/^\/ui\//);
+    // Navigate within the paired shell as Wouter does. Reloading the whole app for
+    // each subpage repeats the shell reads and can exhaust the token's rate limit.
+    const heading = page.locator('main h1');
+    const previous = await heading.innerText();
+    await page.evaluate((target) => history.pushState(null, '', target), path);
+    await expect.poll(() => heading.innerText(), { timeout: 15000, message: path }).not.toBe(previous);
+    expect(new URL(page.url()).pathname).toBe(path);
+    if (path === '/ui/settings') {
+      await page.locator('[data-capability]').first().waitFor();
+      for (const sub of await links('main a')) paths.add(sub);
+    }
+    if (path === '/ui/calls') {
+      const detail = page.locator('.call-row a').first();
+      await detail.waitFor();
+      paths.add(new URL((await detail.getAttribute('href')) ?? '', origin).pathname);
+    }
+    if (path.startsWith('/ui/settings/')) await page.locator('#step-title, #review-title').waitFor();
+    await page
+      .getByText(/^Loading/)
+      .first()
+      .waitFor({ state: 'hidden' });
+    if (path.startsWith('/ui/contacts/')) await page.getByRole('region', { name: 'Card lines' }).waitFor();
+    if (path.startsWith('/ui/calls/')) await page.locator('.call-detail').waitFor();
+    await audit(path);
+    expect(problems, path).toEqual([]);
+  }
+  // The sign-in screen appearing is the proof that sign-out worked. Playwright's own wait for a
+  // navigation after the click is not needed and timed out on a loaded host (PANT-3208).
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click({ noWaitAfter: true });
+  await page.getByLabel('Pairing code').waitFor({ timeout: 30000 });
+  await audit('sign-in');
+  step(`axe color-contrast: ${paths.size} routes plus sign-in × 2 themes × 2 sizes`);
+  expect(failures).toEqual([]);
+  await page.context().close();
 });

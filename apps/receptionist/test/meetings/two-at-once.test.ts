@@ -201,7 +201,8 @@ describe('S10.16: two receptionists in two overlapping meetings at once', () => 
     await Promise.all([syncAlpha.run(), syncBeta.run()]);
 
     const published: { scopeId: string; meetingId: string; state: string }[] = [];
-    const events: Pick<ConversationEventBus, 'publishMeeting'> = {
+    const events: Pick<ConversationEventBus, 'publishMeeting' | 'subscribe'> = {
+      subscribe: () => () => {},
       publishMeeting(e) {
         if (e.type === 'meeting.state') {
           published.push({ scopeId: e.scopeId, meetingId: e.meetingId, state: e.data.state });

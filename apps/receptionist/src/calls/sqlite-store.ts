@@ -28,6 +28,7 @@ import type {
   StoredMessage,
   StoredTurn,
 } from './records.js';
+import { listUsage } from './usage.js';
 
 /** What the call host knows about a call besides its outcome; gathered in memory while it runs. */
 export interface CallFacts {
@@ -295,6 +296,7 @@ interface CallRow {
   more_audio_recording_ids: string | null;
   meeting_id: string | null;
   leave_reason: LeaveReason | null;
+  caller_assurance: 'claimed' | 'carrier_attested' | 'verified';
   message_id: string | null;
 }
 
@@ -321,7 +323,7 @@ const MESSAGE_COLUMNS =
 const CALL_SELECT = `select c.id, c.contact_id, c.started_at, c.ended_at, c.channel_id, c.runtime_id, c.model_id,
   c.rules_hash, c.outcome_json, c.counters_json, c.recording_state, c.transcript_stopped_at_turn, c.summary,
   c.memory_note, c.recording_mode, c.audio_recording_id, c.more_audio_recording_ids,
-  c.meeting_id, c.leave_reason,
+  c.meeting_id, c.leave_reason, c.caller_assurance,
   (select m.id from messages m where m.call_id = c.id limit 1) as message_id from calls c`;
 
 const toStoredMessage = (row: MessageRow): StoredMessage => ({
@@ -359,6 +361,7 @@ const toStoredCall = (row: CallRow): StoredCall => ({
   messageId: row.message_id,
   meetingId: row.meeting_id,
   leaveReason: row.leave_reason,
+  callerAssurance: row.caller_assurance,
 });
 
 const toMessageRecord = (m: StoredMessage): MessageRecord => ({
@@ -425,6 +428,7 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
         turns: turns.map(({ speaker, ...turn }) => (speaker === null ? turn : { ...turn, speaker })),
       };
     },
+    listUsage: ({ limit }) => listUsage(store, limit),
     async listEvents(callId, afterSeq, limit) {
       const row = await store.get<{ id: string }>('select id from calls where id = ?', [callId]);
       if (row === undefined) return undefined;

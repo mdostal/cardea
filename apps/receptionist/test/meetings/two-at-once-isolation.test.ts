@@ -211,7 +211,8 @@ describe('S10.17: concurrent meeting knowledge-level isolation (D10, D58)', () =
       },
     });
 
-    const bus: Pick<ConversationEventBus, 'publishMeeting'> = {
+    const bus: Pick<ConversationEventBus, 'publishMeeting' | 'subscribe'> = {
+      subscribe: () => () => {},
       publishMeeting(e) {
         return { ...e, seq: 1, at: new Date().toISOString() };
       },

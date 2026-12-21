@@ -113,3 +113,34 @@ describe('scripts/gate-summary', () => {
     expect(git(work, 'status', '--porcelain')).toBe('');
   });
 });
+
+describe('browser and container prerequisites', () => {
+  it.each([
+    ['ui:e2e', '0', false],
+    ['container-check', '0', true],
+    ['container-check', '1', false],
+  ] as const)('reports skipped %s with CARDEA_REQUIRE_CONTAINER=%s', (missing, required, passes) => {
+    const { root, work } = setup({ file: 'dev.txt', content: 'from dev\n' });
+    // Exercise both shell scripts, replacing only npm so verify cannot recursively run this test.
+    const npm = join(root, 'npm');
+    writeFileSync(npm, '#!/bin/sh\nif [ "$CARDEA_VERIFY_STEP" = "$MISSING" ]; then exit 77; fi\n');
+    chmodSync(npm, 0o755);
+    const result = spawnSync('bash', [script], {
+      cwd: work,
+      encoding: 'utf8',
+      env: {
+        ...gitEnv,
+        PATH: `${root}:${process.env.PATH}`,
+        GATE_VERIFY: fileURLToPath(new URL('../../scripts/verify', import.meta.url)),
+        MISSING: missing,
+        CARDEA_REQUIRE_CONTAINER: required,
+      },
+    });
+    expect(result.status, result.stderr).toBe(passes ? 0 : 1);
+    expect(result.stderr).toContain(`verify: ${missing} SKIP`);
+    expect(result.stdout).toContain(`| ${missing} (${passes ? 'optional' : 'required'}) | SKIP |`);
+    expect(result.stdout.includes('GATE-PASS')).toBe(passes);
+    expect(result.stderr.includes('VERIFY OK')).toBe(passes);
+    if (missing === 'ui:e2e') expect(result.stdout).toContain('| ui:e2e:service (required) | SKIP |');
+  });
+});

@@ -1,3 +1,4 @@
+import type { ConversationEventBus } from '../events/bus.js';
 import type { ConversationEvent, SessionRef } from '../events/types.js';
 import type { CharacterState } from './format.js';
 
@@ -95,4 +96,18 @@ export function characterPublisher(holdMs: number, publish: (ref: SessionRef, st
       if (!display.timer) show(cue);
     }
   };
+}
+
+/**
+ * Follows one receptionist's `character.state` events: the stream the operator's live panel shows, and
+ * the one the meeting camera draws (PANT-2801). Returns the unsubscribe function.
+ */
+export function followCharacterState(
+  bus: Pick<ConversationEventBus, 'subscribe'>,
+  scopeId: string,
+  onState: (state: CharacterState) => void,
+): () => void {
+  return bus.subscribe({ scopeId }, (event) => {
+    if (event.type === 'character.state') onState(event.data.state);
+  });
 }

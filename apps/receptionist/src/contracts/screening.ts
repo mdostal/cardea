@@ -20,6 +20,44 @@ export const CHATTINESS = ['brief', 'normal', 'chatty'] as const;
 export type Chattiness = (typeof CHATTINESS)[number];
 export const CHATTINESS_DEFAULT: Chattiness = 'normal';
 
+/**
+ * What a receptionist can offer when it is asked what it can do (PANT-3003), each tied to what it needs: an offer
+ * whose kind is not on in this conversation is never shown to the model.
+ * - `knowledge`: it answers questions from its knowledge (answering is on);
+ * - `message`: it takes a message (always);
+ * - `transfer`: it puts the caller through (a forward target, and forwarding allowed here);
+ * - `booking`: it finds a time (booking is on for this conversation);
+ * - `partner_fit`: it sees whether there is a fit to work together (fit criteria are set).
+ */
+export const OFFER_KINDS = ['knowledge', 'message', 'transfer', 'booking', 'partner_fit'] as const;
+export type OfferKind = (typeof OFFER_KINDS)[number];
+
+/** One thing the receptionist can offer, in the operator's words (`persona.offers`) or the shipped default. */
+export interface DeskOffer {
+  kind: OfferKind;
+  text: string;
+}
+
+/**
+ * How the receptionist answers "what can you do" (PANT-3003), from the operator's `persona.*` settings. Operator
+ * text: it goes in the operator block, below the fixed rules, and never changes them.
+ */
+export interface FrontDesk {
+  /**
+   * What it can offer. As loaded, the operator's list (empty: the defaults apply); the host narrows it to what is on
+   * in the conversation, defaults filled in, before the rules are built.
+   */
+  offers: readonly DeskOffer[];
+  /** Example tasks for an internal receptionist, already limited to the knowledge levels it reads (D58). */
+  examples: readonly string[];
+  /** `persona.fillers` for this conversation: always false on a typed channel. */
+  fillers: boolean;
+  /** `persona.department`, for example "the concierge department". */
+  department?: string;
+  /** `persona.purpose`: what it is there for, in the operator's words. */
+  purpose?: string;
+}
+
 /** Optional character persona imported from a character folder (operator settings only, D65). */
 export interface CharacterPersonaConfig {
   role?: string;
@@ -29,6 +67,12 @@ export interface CharacterPersonaConfig {
   boundaries?: readonly string[];
   /** The character's manner: how much it chats. Used only while the receptionist sets none of its own. */
   chattiness?: Chattiness;
+  /** Live-agent manner notes (PANT-2871): how it greets, says no, hands over or takes a message. Style only. */
+  greeting?: string;
+  decline?: string;
+  handoff?: string;
+  /** The character's own answer to a sincere "are you a person?"; always says it is automated. */
+  automated_line?: string;
 }
 
 /** Default pitch signs from the LinkedIn/Gmail channels study table (D62, s6-pitch-or-chance). */
@@ -72,6 +116,8 @@ export interface ScreeningConfig {
   sellers?: SellersConfig;
   /** The receptionist's own `chattiness` setting; absent uses the character's, else `normal`. */
   chattiness?: Chattiness;
+  /** How it answers "what can you do" (`persona.*`, PANT-3003). Absent: the defaults, no fillers. */
+  desk?: FrontDesk;
 }
 
 /** The chattiness a conversation runs with: the receptionist's own, else the character's, else `normal`. */
@@ -83,7 +129,10 @@ export function chattinessOf(config: Pick<ScreeningConfig, 'chattiness' | 'chara
 export interface ScreeningPolicy {
   /** Built only through a `RulesProvider`, from shipped code and operator settings. */
   rules(): TrustedRules;
-  /** Forward only when every required question is answered and the target id is configured; otherwise take_message. */
+  /**
+   * Forward only when every required question is answered and the target id is configured; otherwise
+   * take_message. In a meeting it may withhold an action (`null`), and the conversation goes on.
+   */
   gate: ActionGate;
   openingLine(mode: 'screen' | 'message_only'): string;
 }

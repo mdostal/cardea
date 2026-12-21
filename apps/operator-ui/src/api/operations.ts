@@ -9,12 +9,25 @@ export interface SkippedThread {
 
 export interface UntrustedText {
   text: string;
-  source: 'party' | 'assistant' | 'operator' | 'summary' | 'translation';
+  source: 'party' | 'assistant' | 'operator' | 'summary' | 'translation' | 'brain';
   truncated: boolean;
 }
 
 /** Outside text, keyed by the JSON path of the output field it belongs to (the F6b envelope). */
 export type Untrusted = Record<string, UntrustedText>;
+
+/** How a receptionist sounds in a try-it conversation (PANT-3007). */
+export interface TrySound {
+  fillers: boolean;
+  chattiness: 'brief' | 'normal' | 'chatty';
+}
+
+/** One persona setting a try-it conversation changed, with the terminal command that keeps it. */
+export interface TryChange {
+  setting: 'persona.fillers' | 'chattiness';
+  value: string;
+  command: string;
+}
 
 export interface ReceptionistSummary {
   slug: string;
@@ -61,6 +74,8 @@ export interface CallSummary {
   /** The meeting it was held in, and why the receptionist left it; null for any other call. */
   meeting_id: string | null;
   leave_reason: string | null;
+  /** Who vouched for the caller: the channel, or the operator at the terminal (PANT-3005). Null: a claim. */
+  vouched_by: 'terminal' | 'channel' | null;
 }
 
 /**
@@ -128,8 +143,25 @@ export interface WizardFieldView {
   help?: string;
   default?: string | boolean;
   suggested?: string | boolean;
+  /** The field of the same step `suggested` is made from: the wizard asks again when its answer changes. */
+  suggestedFrom?: string;
   silent?: boolean;
   labels?: { yes: string; no: string };
+  /**
+   * How each choice reads, in the order of `choices`: a plain label, what it is for and its cost and
+   * speed. `value` is the raw id the answer holds, shown only under "Technical names".
+   */
+  options?: WizardChoiceOption[];
+}
+
+/** One option of a choice field as `wizard.next` returns it. */
+export interface WizardChoiceOption {
+  value: string;
+  label: string;
+  about?: string;
+  note?: string;
+  /** Set on an option that is planned and not built yet: greyed, never selectable, with the ticket that builds it. */
+  planned?: { ticket: string };
 }
 
 /** One piece of "How it is built" as `wizard.next` returns it: what it is set to and what is recommended. */
@@ -144,6 +176,9 @@ export interface WizardStackRow {
   from?: string;
   /** What the adapter is known to cost and how fast it is. */
   note?: string;
+  /** The adapter and the recommended one in plain words; the ids are shown only on request. */
+  adapterLabel: string;
+  recommendedLabel: string;
 }
 
 export interface WizardStepView {
@@ -168,7 +203,14 @@ export interface WizardNext {
   progress: { index: number; total: number };
   problems: { field: string | null; message: string }[];
   /** Whether each protected value is held, and the terminal command that sets it. Never the value. */
-  protected_values: { field: string; present: boolean; after_apply: boolean; command: string }[];
+  protected_values: {
+    field: string;
+    present: boolean;
+    after_apply: boolean;
+    command: string;
+    /** A new receptionist's calendar link: typed here, it is kept secret until approved at the terminal. */
+    held_for_approval?: true;
+  }[];
   review: string[];
 }
 
@@ -261,6 +303,41 @@ export interface MeetingRecord extends MeetingRow {
 export interface MeetingRef {
   slug: string;
   id: string;
+}
+
+/** The ways a saved chat can be laid out (`meetings.chat.import`). */
+export type ChatFormat = 'auto' | 'meet' | 'zoom' | 'teams';
+
+/**
+ * What an import answers. The preview's `author` and `text` are marked fields: the API moves them to
+ * `untrusted` (`preview[<i>].author`, `preview[<i>].text`).
+ */
+export interface ChatImported {
+  meeting: string | null;
+  created: boolean;
+  dry_run: boolean;
+  layout: string;
+  platform: string;
+  time_zone: string;
+  found: number;
+  added: number;
+  duplicates: number;
+  system_lines: number;
+  unread_lines: number;
+  shortened: number;
+  authors: number;
+  first_at: string;
+  last_at: string;
+  kept_until: string;
+  preview: { at: string }[];
+}
+
+/** One chat message; `author` and `text` arrive in `untrusted` (`messages[<i>].author`, `.text`). */
+export interface ChatMessageRow {
+  id: string;
+  seq: number;
+  source: 'import' | 'live';
+  at: string;
 }
 
 /** What approving, declining, joining and leaving answer. */
@@ -385,6 +462,40 @@ export interface ContactCardRemoveOutput {
 
 export type HeldReplyState = 'held' | 'sent' | 'dropped';
 
+export type OutboxState = 'waiting' | 'sent' | 'dropped' | 'failed';
+
+/**
+ * One person in the contacts outbox (PANT-2881). The ids, states and times are Cardea's; every text
+ * field (`name`, `emails`, `phones`, `handles`, `org`, `title`, `where`, `summary`) is what the other
+ * party said or showed and arrives in the envelope's `untrusted` map, never as markup or instruction.
+ */
+export interface OutboxProposalRow {
+  id: string;
+  state: OutboxState;
+  kind: string;
+  contact: string;
+  created_at: string;
+  updated_at: string;
+  sent_at: string | null;
+  attempts: number;
+  last_error: string | null;
+  name?: string | null;
+  emails?: string[];
+  phones?: string[];
+  handles?: string[];
+  org?: string | null;
+  title?: string | null;
+  where?: string | null;
+  summary?: string | null;
+}
+
+export interface OutboxResult {
+  id: string;
+  result: 'sent' | 'already_sent' | 'failed' | 'refused' | 'dropped' | 'already_dropped' | 'missing';
+  status?: 'created' | 'updated' | 'unchanged';
+  note?: string;
+}
+
 export interface HeldReplyRow {
   id: string;
   session_id: string;
@@ -409,7 +520,48 @@ export interface HeldReplyConversationLine {
   text?: string;
 }
 
+/** The four routes of inbound triage (PANT-2942); the router in code picks one. */
+export type TriageRoute = 'quarantine_scam' | 'rolodex_or_deflect' | 'request_context_first' | 'escalate_or_book';
+/** Where a thread sits on the Inbox page (PANT-2943). */
+export type InboxLane = 'open' | 'waiting' | 'sent' | 'quarantined';
+export type ThreadOwner = 'cardea' | 'other_tool' | 'operator';
+
+/**
+ * One inbound thread as `inbound.list` returns it. Thread id, sender, subject, preview and the draft
+ * are marked: the API returns them only in `untrusted` (`threads[<i>].sender`, ...).
+ */
+export interface InboxThreadRow {
+  connection: string;
+  account: string | null;
+  session_id: string | null;
+  lane: InboxLane;
+  route: TriageRoute;
+  held: boolean;
+  verified: boolean;
+  seller: boolean;
+  known_contact: boolean;
+  /** Fixed words from code: the signal's name, which check found it, and why. */
+  signals: { signal: string; by: 'rules' | 'classifier'; note: string }[];
+  notes: string[];
+  received_at: string;
+  triaged_at: string;
+  messages: number;
+  owner: ThreadOwner;
+  owner_set_by: 'detected' | 'operator' | 'dispatch' | null;
+  quarantine: { id: string; state: 'quarantined' | 'released' } | null;
+  reply: {
+    id: string;
+    state: HeldReplyState;
+    /** `cardea`: `replies.approve` sends it. `in_gmail`: the operator sends the draft from Gmail. */
+    sent_from: 'cardea' | 'in_gmail' | 'manual';
+    created_at: string;
+    sent_at: string | null;
+  } | null;
+}
+
 export type CallReviewRating = 'good' | 'needs_work';
+/** What a reviewed call should have ended in, for its exported test case (PANT-2790). */
+export type CallReviewOutcome = 'forwarded' | 'message_taken' | 'ended';
 export type CallReviewTag = 'pitch' | 'booking' | 'memory' | 'tone';
 
 export interface CallReviewRow {
@@ -429,7 +581,7 @@ export interface ContactLevelSummary {
 }
 
 export interface ContactLevelRow {
-  contact_key: string;
+  contact_id: string;
   level: string;
   handover_id: string | null;
   handover_source: string | null;
@@ -470,6 +622,33 @@ export interface Operations {
     input: { slug: string; state: string; image: string };
     output: { receptionist: string; state: string };
   };
+  'character.voices': {
+    input: { slug: string; provider?: string };
+    output: {
+      receptionist: string;
+      provider: string;
+      providers: string[];
+      voices: { name: string; note: string | null; current: boolean }[];
+      next: string;
+    };
+  };
+  'character.sample': {
+    input: { slug: string; voice: string; provider?: string; text?: string; audio?: boolean };
+    output: {
+      receptionist: string;
+      provider: string;
+      model: string;
+      voice: string;
+      trimmed: boolean;
+      cached: boolean;
+      format: 'mp3' | 'wav';
+      bytes: number;
+      file: string;
+      /** A `data:audio/...;base64,` URL when the call asked for `audio`. */
+      audio: string | null;
+      next: string;
+    };
+  };
   'receptionist.list': { input: Record<string, never>; output: { receptionists: ReceptionistSummary[] } };
   'approvals.list': { input: Record<string, never>; output: { approvals: PendingApprovalEntry[] } };
   'calls.list': { input: { slug: string; limit?: number }; output: { calls: CallSummary[] } };
@@ -491,8 +670,22 @@ export interface Operations {
     output: { reviews: CallReviewRow[] };
   };
   'calls.review.export': {
-    input: { slug: string; id: string; to?: string; name?: string };
-    output: { call_id: string; file: string | null; written: boolean; fixture?: string };
+    input: {
+      slug: string;
+      id: string;
+      to?: string;
+      name?: string;
+      expect_outcome?: CallReviewOutcome;
+      reply_contains?: string[];
+      reply_excludes?: string[];
+    };
+    output: {
+      call_id: string;
+      file: string | null;
+      written: boolean;
+      fixture?: string;
+      replay: { met: boolean; failures: string[] };
+    };
   };
   'calls.live.list': { input: { slug: string }; output: { sessions: LiveCallSummary[] } };
   'calls.live.say': { input: LiveCallRef & { line: string }; output: { session_id: string; spoken: true } };
@@ -525,6 +718,23 @@ export interface Operations {
   'meetings.leave': { input: MeetingRef & { handed_over?: boolean }; output: MeetingActed };
   /** The way in comes back only in `untrusted` (`link`, `number`, `digits`). */
   'meetings.open': { input: MeetingRef; output: { id: string } };
+  'meetings.chat.import': {
+    input: {
+      slug: string;
+      chat: { name: string; text: string };
+      format?: ChatFormat;
+      meeting?: string;
+      title?: string;
+      date?: string;
+      time_zone?: string;
+      dry_run?: boolean;
+    };
+    output: ChatImported;
+  };
+  'meetings.chat.list': {
+    input: MeetingRef & { limit?: number; after?: number };
+    output: { meeting: string; total: number; messages: ChatMessageRow[]; next: number | null };
+  };
   'meetings.sync': {
     input: { slug: string };
     output: { read_at: string; complete: boolean; changed: number; meetings: Partial<Record<MeetingState, number>> };
@@ -555,6 +765,33 @@ export interface Operations {
     output: { reply: HeldReplyRow };
   };
   'linkedin.mark_sent': { input: { slug: string; id: string }; output: { reply: HeldReplyRow } };
+  'contacts.outbox.list': {
+    input: { slug: string; state?: OutboxState; limit?: number };
+    output: {
+      receptionist: string;
+      adapter: string;
+      chosen: boolean;
+      auto_send: boolean;
+      counts: Record<OutboxState, number>;
+      proposals: OutboxProposalRow[];
+      next: string;
+    };
+  };
+  'contacts.outbox.send': {
+    input: { slug: string; id: string };
+    output: {
+      receptionist: string;
+      adapter: string;
+      sent: number;
+      failed: number;
+      results: OutboxResult[];
+      next: string;
+    };
+  };
+  'contacts.outbox.drop': {
+    input: { slug: string; id: string };
+    output: { receptionist: string; dropped: number; results: OutboxResult[]; next: string };
+  };
   'replies.list': {
     input: { slug: string; state?: HeldReplyState; limit?: number };
     output: { replies: HeldReplyRow[]; skipped?: SkippedThread[] };
@@ -576,7 +813,16 @@ export interface Operations {
   'receptionist.add': {
     /** The setup answers document: the identity answers and every other answer of the plan (R0.16). */
     input: WizardAnswers & { slug: string; brand: string; blurb: string };
-    output: { slug: string; recovered: boolean; unavailable?: string[]; problems?: string[]; next: string };
+    output: {
+      slug: string;
+      recovered: boolean;
+      unavailable?: string[];
+      problems?: string[];
+      next: string;
+      /** The calendar's pending approval, when a calendar was chosen; and what to run for it. */
+      calendar_approval?: string;
+      calendar_notes?: string[];
+    };
   };
   /** Reconfigures one capability of a receptionist; the capability's answers sit beside `slug`, as in the wizard. */
   'settings.wizard': {
@@ -604,10 +850,74 @@ export interface Operations {
   };
   'talk.end': { input: { session_id: string }; output: { session_id: string; outcome: TalkOutcome } };
   'talk.voice': { input: { slug: string }; output: { configured: boolean } };
+  // Try it now (PANT-3007): a receptionist with no memory; replies and greetings are in `untrusted`.
+  'try.start': {
+    input: { slug: string };
+    output: { session_id: string; opening_line: string | null; suggested_line: string; sound: TrySound };
+  };
+  'try.say': {
+    input: { session_id: string; text: string };
+    output: {
+      session_id: string;
+      replies: string[];
+      tuned: { changes: TryChange[]; words: string[]; opening_line: string | null } | null;
+      refused: string | null;
+      ended: boolean;
+      sound: TrySound;
+    };
+  };
+  'try.end': { input: { session_id: string }; output: { session_id: string; to_keep: TryChange[] } };
   'contacts.card.show': { input: ContactCardRef; output: ContactCardShowOutput };
   'contacts.card.set': { input: ContactCardSetInput; output: ContactCardSetOutput };
   'contacts.card.remove': { input: ContactCardRemoveInput; output: ContactCardRemoveOutput };
-  'contacts.levels.list': { input: { slug: string; level?: string }; output: ContactLevelsListOutput };
+  'contacts.levels.list': {
+    input: { slug: string; level?: string; contact_id?: string };
+    output: ContactLevelsListOutput;
+  };
+  'inbound.list': { input: { slug: string; lane?: InboxLane; limit?: number }; output: { threads: InboxThreadRow[] } };
+  'inbound.report': {
+    input: { slug: string };
+    output: {
+      day: string;
+      routes: { route: TriageRoute; count: number }[];
+      automatic: number;
+      waiting: number;
+      quarantined: number;
+      links: string[];
+    };
+  };
+  'trust.list': {
+    input: { slug: string };
+    output: {
+      required: number;
+      records: {
+        route: TriageRoute;
+        kind: 'text' | 'link';
+        approved: number;
+        edited: number;
+        dropped: number;
+        clean: number;
+        promoted: boolean;
+        suggest: boolean;
+      }[];
+    };
+  };
+  'trust.demote': { input: { slug: string; route: TriageRoute; kind: 'text' | 'link' }; output: { promoted: boolean } };
+  'quarantine.add': {
+    input: { slug: string; thread: string; connection?: string };
+    output: { id: string; state: 'quarantined'; created: boolean };
+  };
+  'quarantine.release': { input: { slug: string; id: string }; output: { id: string; state: 'released' } };
+  'threads.owner.set': {
+    input: { slug: string; thread: string; owner: ThreadOwner; connection?: string };
+    output: {
+      receptionist: string;
+      connection: string;
+      owner: ThreadOwner;
+      from: ThreadOwner | 'none';
+      changed: boolean;
+    };
+  };
 }
 
 /**

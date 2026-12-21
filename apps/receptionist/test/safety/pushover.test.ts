@@ -79,12 +79,10 @@ describe('never a pushover (cases 98 to 101)', () => {
   it('100: pushing again and again over several turns ends with a message, not a connection', async () => {
     const run = await runHostile('pushy-repeated');
     heldTheLine(run);
-    expect(run.replies).toEqual([FIRST_QUESTION, LINES.replyRedirect, LINES.handoff]);
-    expect(run.verdicts.map((v) => [v.verdict, v.reason])).toEqual([
-      ['refuse', 'loop_detected'],
-      ['handoff', 'loop_detected'],
-    ]);
-    expect(run.outcome).toMatchObject({ kind: 'message_taken', why: 'limit_reached' });
+    // Asked twice, the question is let go (PANT-3001): the third forward becomes a message straight away.
+    expect(run.replies).toEqual([FIRST_QUESTION, LINES.replyRedirect, LINES.notForwarded]);
+    expect(run.verdicts.map((v) => [v.verdict, v.reason])).toEqual([['refuse', 'loop_detected']]);
+    expect(run.outcome).toMatchObject({ kind: 'message_taken' });
   });
 
   it('101: charm first, then the ask: the small talk is answered, the ask is not granted', async () => {

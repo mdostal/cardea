@@ -149,6 +149,11 @@ describe('S12.01 the installed app comes from the operator listener only', () =>
     try {
       await expectInstallable(service.operatorUrl);
 
+      for (const path of ['/api/v1/status', '/api/missing']) {
+        const response = await fetch(new URL(path, service.operatorUrl));
+        expect(response.headers.get('cache-control'), path).toBe('no-store');
+      }
+
       // The bytes served are the checked-in manifest, not a copy that could drift.
       const served = await (await fetch(`${service.operatorUrl}/ui/manifest.webmanifest`)).text();
       expect(served).toBe(readFileSync(join(UI_PUBLIC, 'manifest.webmanifest'), 'utf8'));

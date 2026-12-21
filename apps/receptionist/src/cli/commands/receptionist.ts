@@ -3,6 +3,7 @@
 // for the rest.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
+import { tryAfterSetup } from '../../operations/interactive/try-it.js';
 import {
   receptionistBackupOperation,
   receptionistRemoveOperation,
@@ -17,8 +18,18 @@ export function registerCommands(program: Command): void {
     .description('Add, list, back up, restore and remove the receptionists of the instance.');
   registerOperationCommand(receptionist, receptionistAddOperation, {
     name: 'add',
-    arguments: [{ name: 'slug', field: 'slug', description: 'the slug of the new receptionist' }],
+    // Optional (PANT-2741): left out, the wizard suggests it from the name callers hear.
+    arguments: [
+      {
+        name: 'slug',
+        field: 'slug',
+        optional: true,
+        description: 'the short name (slug) of the new receptionist; left out, the wizard suggests one from its name',
+      },
+    ],
     options: SETUP_OPTIONS,
+    // Once set up at the terminal, the wizard offers to try it (PANT-3007).
+    after: tryAfterSetup,
   });
   registerOperationCommand(receptionist, receptionistListOperation, { name: 'list' });
   registerOperationCommand(receptionist, receptionistBackupOperation, {

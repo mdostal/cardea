@@ -55,7 +55,7 @@ export const STACK_GROUPS: readonly StackGroup[] = Object.freeze([
         capability: 'tts',
         label: 'Text to speech',
         recommended: null,
-        why: 'The voice runtime speaks the replies itself.',
+        why: 'The voice runtime speaks the replies itself; on a Plivo line a voice set here speaks them instead.',
       },
     ],
   },
@@ -67,7 +67,7 @@ export const STACK_GROUPS: readonly StackGroup[] = Object.freeze([
         capability: 'llm',
         label: 'Conversation model',
         recommended: 'llm.google',
-        why: 'Gemini Flash: fast, and the lowest cost per call of the hosted models.',
+        why: 'Gemini Flash is fast and has the lowest cost per call of the hosted models.',
       },
     ],
   },
@@ -142,8 +142,10 @@ export function recommendedAdapter(capability: string, answersPhone: boolean): s
 export const ADAPTER_NOTES: Readonly<Record<string, string>> = Object.freeze({
   'voice_runtime.carrier_speech':
     'Cost: billed by the carrier per call-minute. Speed: quickest to set up; the carrier does the speech.',
+  'voice_runtime.gemini_live':
+    'Cost: Google bills Live audio per minute; a three-minute call is a few cents. Speed: low delay; Plivo lines only, and Google hears the callers.',
   'voice_runtime.livekit':
-    'Cost: speech billed per minute by its provider. Speed: low delay; runs a local server on this machine (browser voice only in this version).',
+    'Cost: speech billed per minute by its provider. Speed: low delay; runs a local server on this machine (browser voice and Plivo).',
   'llm.google': 'Cost: lowest per call of the hosted models. Speed: fast.',
   'llm.openai': 'Cost: low per call with the mini model. Speed: fast.',
   'llm.anthropic': 'Cost: higher per call. Speed: fast with the smallest model.',
@@ -152,7 +154,7 @@ export const ADAPTER_NOTES: Readonly<Record<string, string>> = Object.freeze({
   'tts.openai': 'Cost: billed per character spoken.',
   'tts.google': 'Cost: billed per character spoken.',
   'memory.builtin': 'Cost: none; runs inside Cardea.',
-  'memory.mcp': 'Cost: whatever your memory server costs. Speed: one call to it per lookup.',
+  'memory.mcp': 'Cost: whatever your memory program costs. Speed: one call to it per lookup.',
   'memory.mnemosyne': 'Cost: none beyond your Mnemosyne server. Speed: one call to it per lookup.',
   'embeddings.google': 'Cost: billed per text embedded.',
   'embeddings.openai': 'Cost: billed per text embedded.',
@@ -174,10 +176,17 @@ export interface StackConflict {
 
 export const STACK_CONFLICTS: readonly StackConflict[] = Object.freeze([
   {
+    adapter: 'voice_runtime.gemini_live',
+    capability: 'channel',
+    with: ['channel.phone-twilio'],
+    reason:
+      'Gemini Live answers Plivo phone lines only in this version; a Twilio number needs carrier speech (voice_runtime.carrier_speech).',
+  },
+  {
     adapter: 'voice_runtime.livekit',
     capability: 'channel',
-    with: ['channel.phone-twilio', 'channel.phone-plivo'],
+    with: ['channel.phone-twilio'],
     reason:
-      'LiveKit voice runs only on the browser voice page on this machine in this version; a phone number needs carrier speech (voice_runtime.carrier_speech).',
+      'LiveKit voice supports the browser and Plivo. On Twilio, a phone number needs carrier speech (voice_runtime.carrier_speech).',
   },
 ]);

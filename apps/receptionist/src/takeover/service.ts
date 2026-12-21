@@ -46,7 +46,23 @@ export interface OperatorOutput {
    * one closes it in place of the operator's own closing line (j3-meeting-screening).
    */
   readonly meeting?: { readonly taken: string; readonly released: string; readonly leaving: string };
+  /**
+   * Told when an operator takes the call and when it goes back (PANT-2921): a speech-to-speech runtime
+   * closes its model's session on `take`, so nothing reaches the model, and opens a new one on `release`.
+   */
+  take?(sessionId: string): Promise<void>;
+  release?(sessionId: string): Promise<void>;
 }
+
+/** A runtime whose model must be closed while an operator holds the call. */
+interface HeldRuntime {
+  take(sessionId: string): Promise<void>;
+  release(sessionId: string): Promise<void>;
+}
+
+const holdsModel = (runtime: object): runtime is HeldRuntime =>
+  typeof (runtime as Partial<HeldRuntime>).take === 'function' &&
+  typeof (runtime as Partial<HeldRuntime>).release === 'function';
 
 /** The output of a call on a voice runtime; `channel` is the live channel the call came in on, once it is open. */
 export function callOutput(
@@ -64,6 +80,12 @@ export function callOutput(
       if (forwardNow === undefined) throw new Error('the channel of this call cannot put it through');
       await forwardNow(sessionId, targetId, opts);
     },
+    ...(holdsModel(runtime)
+      ? {
+          take: (sessionId: string) => runtime.take(sessionId),
+          release: (sessionId: string) => runtime.release(sessionId),
+        }
+      : {}),
   };
 }
 
@@ -261,6 +283,7 @@ export function createTakeoverService(deps: TakeoverServiceDeps): TakeoverServic
         if (clock.now() - state.activeAt < TAKEOVER_IDLE_MS) return arm(state);
         await tell(state, output.meeting?.released);
         state.mode = 'model';
+        await output.release?.(sessionId);
         publish(state, 'release', undefined);
         await audited(sessionId, 'release', undefined);
       }).catch((error) => {
@@ -366,6 +389,7 @@ export function createTakeoverService(deps: TakeoverServiceDeps): TakeoverServic
         state.activeAt = clock.now();
         await state.conversation.abortReply();
         if (!steerable(state)) throw new TakeoverError('not_live');
+        await output.take?.(sessionId);
         await tell(state, output.meeting?.taken);
         state.activeAt = clock.now();
         arm(state);
@@ -378,6 +402,7 @@ export function createTakeoverService(deps: TakeoverServiceDeps): TakeoverServic
         if (state.mode !== 'operator') throw new TakeoverError('not_taken');
         await tell(state, output.meeting?.released);
         state.mode = 'model';
+        await output.release?.(sessionId);
         disarm(state);
         publish(state, 'release', by);
         await audited(sessionId, 'release', by);

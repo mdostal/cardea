@@ -45,9 +45,13 @@
                     "type": "string",
                     "const": "text"
                   },
+                  "pauseRoomSound": {},
                   "onUtterance": {},
+                  "listen": {},
                   "speak": {},
-                  "interrupt": {}
+                  "interrupt": {},
+                  "onRoom": {},
+                  "sendChat": {}
                 },
                 "required": [
                   "onState",
@@ -169,10 +173,35 @@
       "not_admitted",
       "cancelled",
       "drain",
+      "room_failed",
       "removed",
       "ended",
       "lost"
     ]
+  },
+  "MeetingAudioMetricSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "fallback": {
+        "type": "string",
+        "enum": [
+          "capture_failed",
+          "no_audio",
+          "stt_failed",
+          "stt_unavailable"
+        ]
+      },
+      "replyMs": {
+        "type": "number",
+        "minimum": 0
+      },
+      "bargeMs": {
+        "type": "number",
+        "minimum": 0
+      }
+    },
+    "additionalProperties": false
   },
   "MeetingEndSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -280,9 +309,13 @@
             "type": "string",
             "const": "text"
           },
+          "pauseRoomSound": {},
           "onUtterance": {},
+          "listen": {},
           "speak": {},
-          "interrupt": {}
+          "interrupt": {},
+          "onRoom": {},
+          "sendChat": {}
         },
         "required": [
           "onState",
@@ -379,9 +412,13 @@
         "type": "string",
         "const": "text"
       },
+      "pauseRoomSound": {},
       "onUtterance": {},
+      "listen": {},
       "speak": {},
-      "interrupt": {}
+      "interrupt": {},
+      "onRoom": {},
+      "sendChat": {}
     },
     "required": [
       "onState",

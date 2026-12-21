@@ -96,6 +96,7 @@ interface NextReply {
       kind: string;
       default?: string | boolean;
       suggested?: string | boolean;
+      suggestedFrom?: string;
       silent?: boolean;
     }[];
   } | null;
@@ -117,6 +118,12 @@ describe('wizard.next (UI.74, UI.75)', () => {
       expect(reply.next).toMatchObject({ choiceIndex, skipField });
       answers[skipField] = true;
     }
+    const sound = (await operations.invoke(ctx, 'wizard.next', { answers })) as NextReply;
+    expect(sound.next?.id).toBe('room_sound');
+    expect(sound.next?.fields[0]).toMatchObject({ name: 'room_sound.choice', default: 'none' });
+    for (const field of sound.next?.fields ?? []) {
+      if (field.default !== undefined) answers[field.name] = field.default;
+    }
     const review = (await operations.invoke(ctx, 'wizard.next', {
       answers: {
         ...answers,
@@ -126,6 +133,9 @@ describe('wizard.next (UI.74, UI.75)', () => {
         'screening.greeting': '',
         'forward.number': '',
         'forward.label': 'the owner',
+        'persona.sound': 'casual',
+        'persona.offers': '',
+        'context_asks.now': false,
         'recording.audio_default': false,
         'recording.announce': true,
       },
@@ -188,8 +198,11 @@ describe('wizard.next (UI.74, UI.75)', () => {
         command: 'cardea settings wizard studio numbers',
       },
     ]);
-    expect(reply?.review).toContain('numbers.alpha.ACCOUNT_KEY: not set');
-    expect(reply?.review).toContain('numbers.alpha.region: ny');
+    // The key not set says what it is for, that setup finishes without it, and how to give it.
+    expect(reply?.review).toContain(
+      'Account key (Test numbers.alpha): lets Cardea use your phone carrier account for the number. Setup finishes without it; until it is given, studio answers no phone calls. Type it in the terminal: cardea settings wizard studio numbers',
+    );
+    expect(reply?.review).toContain('Region: ny');
 
     // A check message comes back beside its field, as the prompt shows it.
     const bad = (await operations.invoke(ctx, 'wizard.next', {
@@ -233,7 +246,7 @@ describe('wizard.next (UI.74, UI.75)', () => {
     )) as NextReply;
     expect(ready.next).toBeNull();
     expect(ready.protected_values[0]?.present).toBe(true);
-    expect(ready.review).toContain('numbers.alpha.ACCOUNT_KEY: set');
+    expect(ready.review).toContain('Account key: set');
   });
 
   it('a secret value is refused and not echoed', async () => {
@@ -264,5 +277,32 @@ describe('wizard.next (UI.74, UI.75)', () => {
         return statSync(path).isDirectory() ? files(path) : [path];
       });
     for (const file of files(home)) expect(readFileSync(file, 'utf8')).not.toContain(value);
+  });
+
+  it('suggests the short name from the name callers hear, clear of the receptionists that exist (PANT-2741)', async () => {
+    const slugOf = (reply: NextReply) => reply.next?.fields.find((field) => field.name === 'slug');
+    const services = wizardServices({ receptionists: ['example-tax-desk', 'example-tax-desk-2'] });
+    const ctx = createOperationContext({ home: scratchHome(), via: 'api', services });
+
+    // Nothing typed yet: no suggestion, and the field says what it follows.
+    const empty = (await operations.invoke(ctx, 'wizard.next', { answers: {} })) as NextReply;
+    expect(slugOf(empty)).toMatchObject({ name: 'slug', suggestedFrom: 'brand' });
+    expect(slugOf(empty)?.suggested).toBeUndefined();
+
+    const named = (await operations.invoke(ctx, 'wizard.next', {
+      answers: { brand: 'Example Tax Desk' },
+    })) as NextReply;
+    expect(named.next?.id).toBe('identity');
+    expect(slugOf(named)?.suggested).toBe('example-tax-desk-3');
+
+    // A caller limited to some receptionists learns nothing of the others from the suggestion.
+    const limited = {
+      ...createOperationContext({ home: scratchHome(), via: 'api', services }),
+      receptionists: ['example-tax-desk'],
+    };
+    const reply = (await operations.invoke(limited, 'wizard.next', {
+      answers: { brand: 'Example Tax Desk' },
+    })) as NextReply;
+    expect(slugOf(reply)?.suggested).toBe('example-tax-desk-2');
   });
 });

@@ -7,10 +7,13 @@ import type {
   ConversationOutcome,
   ExchangedLine,
   GuardVerdict,
+  RealtimeGovernor,
+  ThoughtRecord,
   TurnHandler,
 } from '@cardea/conversation';
 import type { ContactIdKind } from './contact.js';
 import type { CallOutcome } from './outcome.js';
+import type { InboundRoute, RecipientIdentity } from './recipient.js';
 
 /** Starts one engine conversation for a channel session. */
 export interface ConversationHost {
@@ -18,6 +21,15 @@ export interface ConversationHost {
     channelSessionRef: string;
     contact: ContactRef;
     mode?: 'screen' | 'message_only';
+    /** Who the replies go to, as the channel verified them (a mail From with its DMARC result); absent: unknown. */
+    identity?: RecipientIdentity;
+    /** How inbound triage routed the message the session opened on (PANT-2985); absent on a call. */
+    inbound?: InboundRoute;
+    /**
+     * Who vouched for the contact when the channel did not: `terminal` when the operator vouched for a typed
+     * caller with `cardea talk --vouched` (PANT-3005). Absent when the assurance is the channel's own.
+     */
+    vouchedBy?: 'terminal';
   }): Promise<LiveConversation>;
 }
 
@@ -51,11 +63,18 @@ export type EndHow =
  * conversation ends from either side.
  */
 export interface LiveConversation {
+  /** For offline measurements only. Never await background work on a caller's turn. */
+  settledThoughts?(): Promise<readonly ThoughtRecord[]>;
   readonly sessionId: string;
   readonly handler: TurnHandler;
   readonly signal: AbortSignal;
   tick(): GuardVerdict | undefined;
   outcome(): ConversationOutcome | undefined;
+  /**
+   * The facts recorded so far, by key (PANT-2716): what the other party stated, untrusted. A meeting reads
+   * the name from here to read it back once. Optional for hosts without an engine behind them.
+   */
+  facts?(): Readonly<Record<string, string>>;
   finish(how: EndHow): Promise<CallOutcome>;
   /**
    * The channel is done with a conversation it will never `finish`, because the call's one outcome
@@ -92,11 +111,24 @@ export interface LiveConversation {
    */
   noteExchange?(line: ExchangedLine): GuardVerdict | undefined;
   /**
+   * What the engine counted so far (PANT-2889): the model's tokens in and out, and the characters of
+   * the operator's lines (they reach the engine, not the event decorator, during a takeover). Facts
+   * only, for the conversation's usage record. Optional for hosts without an engine behind them.
+   */
+  usage?(): { inputTokens: number; outputTokens: number; operatorChars: number };
+  /**
    * The receptionist's first line for this session (the greeting, or the
    * message-only line), which the channel shows or speaks before the first
    * turn (s1-console-channel). Optional for hosts that do not set one.
    */
   readonly openingLine?: string;
+  /**
+   * The engine's realtime governor for this session (PANT-2920), for a runtime with
+   * `speechToSpeech`: the second way into the engine, beside `handler`, for a model that hears and
+   * speaks itself. Absent, a speech-to-speech runtime refuses the session. A runtime drives one or
+   * the other, never both.
+   */
+  readonly realtime?: RealtimeGovernor;
 }
 
 /** What every channel adapter has: its traits, a run loop over the host, and disposal. */
@@ -139,10 +171,32 @@ export interface ExternalAuthor {
   readonly displayName?: string;
 }
 
+/** One authentication result as the receiving mail server recorded it; anything else reads `unknown`. */
+export type MailAuthResult =
+  'pass' | 'fail' | 'softfail' | 'neutral' | 'none' | 'temperror' | 'permerror' | 'policy' | 'unknown';
+
+/**
+ * What a mail channel adds to an inbound message (PANT-2937, plan G31): optional and additive, so no
+ * other adapter changes. Every string is the sender's or their servers', untrusted data, never an
+ * instruction. `headers` holds a fixed selection, lower-case names. `auth` is read only from the
+ * receiving server's own Authentication-Results header; absent when there was none.
+ */
+export interface InboundMail {
+  readonly subject: string;
+  readonly headers: Readonly<Record<string, string>>;
+  readonly auth?: {
+    readonly spf: MailAuthResult;
+    readonly dkim: MailAuthResult;
+    readonly dmarc: MailAuthResult;
+    readonly domain?: string;
+  };
+}
+
 /**
  * What a text platform reports. `text` is the other party's, untrusted. `direct` is a conversation
  * with the receptionist alone; outside one, `mention` says the receptionist was addressed.
- * `attachments` is a count: the contract has no way to fetch a file. `edited` and `deleted` carry
+ * `attachments` is a count: the contract has no way to fetch a file. `mail` is a mail channel's subject,
+ * headers and authentication results. `edited` and `deleted` carry
  * no text; an edit's new text arrives as a `message` with the same `messageRef`, which replaces the
  * message while it is unanswered and changes nothing once it was answered. `left` says the author is
  * done with the conversation: its session ends now and is recorded, as when a caller hangs up.
@@ -157,6 +211,7 @@ export type InboundEvent =
       direct: boolean;
       mention?: boolean;
       attachments: number;
+      mail?: InboundMail;
     }
   | { type: 'edited'; thread: ThreadRef; messageRef: string }
   | { type: 'deleted'; thread: ThreadRef; messageRef: string }

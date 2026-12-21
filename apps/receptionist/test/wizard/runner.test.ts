@@ -5,7 +5,15 @@ import { Secret } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { AnswersFileError, loadAnswersFile } from '../../src/wizard/answers.js';
 import { runWizard } from '../../src/wizard/runner.js';
-import { applySpy, forbiddenPrompter, IDENTITY, scriptedPrompter, testRegistry } from './support.js';
+import {
+  applySpy,
+  forbiddenPrompter,
+  IDENTITY,
+  scriptedPrompter,
+  testAdapter,
+  testRegistry,
+  WHERE_DEFAULTS,
+} from './support.js';
 
 /** A stand-in for a protected value; it is not a real key of anything. */
 const FAKE_VALUE = 'placeholder-account-value-0001';
@@ -36,6 +44,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
       type: 'incoming-calls',
       'phone.skip': false,
       'where.skip': false,
+      ...WHERE_DEFAULTS,
       'integrations.skip': false,
       'character.skip': false,
       'stack.recommended': true,
@@ -49,8 +58,15 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'screening.greeting': '',
       'forward.number': '',
       'forward.label': 'the owner',
+      // How it sounds (PANT-3007): casual and human, with the offers built from what is on.
+      'persona.sound': 'casual',
+      'persona.offers': '',
+      'context_asks.now': false,
       'reach.browser_voice': false,
       'reach.phone': false,
+      'room_sound.choice': 'none',
+      'room_sound.kinds': 'home,coffee_shop,traffic,music,office,call_centre',
+      'room_sound.level_dbfs': '-30',
       'character.mode': 'none',
     });
     expect(spy.calls[0]?.secrets.size).toBe(0);
@@ -69,7 +85,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
     });
     expect(result).toEqual({
       ok: false,
-      reason: 'Setup stopped at identity: brand has no answer (Brand). Nothing was created.',
+      reason: 'Setup stopped at identity: brand has no answer (Name callers hear). Nothing was created.',
     });
     expect(spy.calls).toEqual([]);
 
@@ -165,6 +181,56 @@ describe('R0.16 wizard runner (B6.2)', () => {
     expect(JSON.stringify(spy.calls[0])).not.toContain(FAKE_VALUE);
   });
 
+  it('a carrier key may be given later in a scripted run; any other key may not (PANT-2743)', async () => {
+    const chosen = { ...IDENTITY, ...RECORD, 'adapters.numbers': 'numbers.alpha', 'numbers.alpha.plan': 'national' };
+    const spy = applySpy();
+    const later = await runWizard({
+      registry: testRegistry(),
+      scripted: true,
+      answers: { ...chosen, 'numbers.alpha.ACCOUNT_KEY': '[later]' },
+      apply: spy.apply,
+    });
+    expect(later.ok).toBe(true);
+    expect(spy.calls[0]?.answers['numbers.alpha.ACCOUNT_KEY']).toBe('[later]');
+    expect(spy.calls[0]?.secrets.size).toBe(0);
+
+    // A memory key is not the carrier's: it cannot wait, and the marker is refused like any inline value.
+    const keyed = testAdapter('memory.keyed', [
+      {
+        id: 'space',
+        title: 'Keyed memory',
+        fields: [{ name: 'SPACE_KEY', label: 'Space key', kind: 'secret', required: true }],
+      },
+    ]);
+    const refused = await runWizard({
+      registry: testRegistry([keyed]),
+      scripted: true,
+      answers: { ...IDENTITY, ...RECORD, 'adapters.memory': 'memory.keyed', 'memory.keyed.SPACE_KEY': '[later]' },
+      apply: spy.apply,
+    });
+    expect(refused.ok ? '' : refused.reason).toContain('memory.keyed.SPACE_KEY is a protected value');
+    expect(spy.calls).toHaveLength(1);
+  });
+
+  it('a carrier key left empty at the prompt is given later with the command named; the review says so (PANT-2743)', async () => {
+    const spy = applySpy();
+    const prompter = scriptedPrompter({
+      ...IDENTITY,
+      'adapters.numbers': 'numbers.alpha',
+      'numbers.alpha.plan': 'national',
+    });
+    const result = await runWizard({ registry: testRegistry(), scripted: false, prompter, apply: spy.apply });
+    expect(result.ok).toBe(true);
+    expect(prompter.asked).toContain('numbers.alpha.ACCOUNT_KEY.later');
+    expect(prompter.shown).toContain('To give it later, run at this terminal: cardea settings wizard studio numbers');
+    expect(prompter.shown).toContain(
+      'Account key (Test numbers.alpha): lets Cardea use your phone carrier account for the number. Setup finishes without it; until it is given, studio answers no phone calls. Type it in the terminal: cardea settings wizard studio numbers',
+    );
+    expect(prompter.shown).toContain('Then finish the phone: cardea settings wizard studio phone');
+    expect(spy.calls[0]?.answers['numbers.alpha.ACCOUNT_KEY']).toBe('[later]');
+    expect(spy.calls[0]?.secrets.size).toBe(0);
+  });
+
   it('an interactive run: three answers, Enter through the rest, a protected value typed unseen', async () => {
     const spy = applySpy();
     const prompter = scriptedPrompter({
@@ -187,21 +253,29 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'blurb',
       'type',
       'phone.skip',
-      'reach.browser_voice',
       'reach.phone',
+      'reach.browser_voice',
       'adapters.numbers',
       'numbers.alpha.ACCOUNT_KEY',
       'numbers.alpha.plan',
       'where.skip',
+      'where.place',
+      'where.start_at_boot',
+      'where.models',
+      'operator_address.provider',
       'adapters.memory',
       'integrations.skip',
       'character.skip',
       'character.mode',
+      'room_sound.choice',
       'stack.recommended',
       'screening.fit_criteria',
       'screening.greeting',
       'forward.number',
       'forward.label',
+      'persona.sound',
+      'persona.offers',
+      'context_asks.now',
       'recording.audio_default',
     ]);
     expect(spy.calls).toHaveLength(1);
@@ -214,8 +288,8 @@ describe('R0.16 wizard runner (B6.2)', () => {
     });
     expect(spy.calls[0]?.secrets.get('numbers.alpha.ACCOUNT_KEY')?.reveal()).toBe(FAKE_VALUE);
     // The review page lists what was answered and says only that the protected value is set.
-    expect(prompter.shown).toContain('brand: Example Studio');
-    expect(prompter.shown).toContain('numbers.alpha.ACCOUNT_KEY: set');
+    expect(prompter.shown).toContain('Name callers hear: Example Studio');
+    expect(prompter.shown).toContain('Account key: set');
     expect(prompter.shown).toContain('llm: not available in this version');
     expect(prompter.shown.join('\n')).not.toContain(FAKE_VALUE);
     expect(prompter.shown.join('\n')).not.toContain('handed-in-beforehand');

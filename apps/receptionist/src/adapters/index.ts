@@ -4,6 +4,7 @@
 import type { AdapterDescriptor } from '@cardea/conversation';
 import { bookingCalcomDescriptor } from './booking/calcom/descriptor.js';
 import { bookingCalendlyDescriptor } from './booking/calendly/descriptor.js';
+import { bookingGoogleDescriptor } from './booking/google/descriptor.js';
 import { calendarCalcomDescriptor } from './calendar/calcom/descriptor.js';
 import { calendarCaldavDescriptor } from './calendar/caldav/descriptor.js';
 import { calendarCalendlyDescriptor } from './calendar/calendly/descriptor.js';
@@ -21,9 +22,13 @@ import { slackChannelDescriptor } from './channel/slack/descriptor.js';
 import { telegramChannelDescriptor } from './channel/telegram/descriptor.js';
 import { characterFlayrDescriptor } from './character/flayr.js';
 import { characterLocalDescriptor } from './character/local.js';
+import { contactsSinkGigRadar } from './contacts-sink/gigradar.js';
+import { contactsSinkNone } from './contacts-sink/none.js';
+import { contactsSinkRolodex } from './contacts-sink/rolodex.js';
 import { googleEmbeddings } from './embeddings/google.js';
 import { openaiEmbeddings } from './embeddings/openai.js';
 import { openaiCompatibleEmbeddings } from './embeddings/openai-compatible.js';
+import { ovhDescriptor } from './host/ovh-us.js';
 import { anthropicLlm } from './llm/anthropic.js';
 import { googleLlm } from './llm/google.js';
 import { openaiLlm } from './llm/openai.js';
@@ -35,13 +40,16 @@ import { circleback } from './notes-source/circleback.js';
 import { numbersPlivo } from './numbers/plivo/descriptor.js';
 import { numbersTwilioDescriptor } from './numbers/twilio/descriptor.js';
 import { bothOutreach, heyreach, instantly } from './outreach-check.js';
+import { roomSoundClipsDescriptor } from './room-sound/clips.js';
 import { secretsLocal } from './secrets-local.js';
 import { storageFolder } from './storage/folder.js';
 import { storageLocal } from './storage/local.js';
+import { storageRestic } from './storage/restic.js';
 import { translationLlmDescriptor } from './translation/llm/descriptor.js';
 import { googleSpeech } from './tts/google.js';
 import { openaiSpeech } from './tts/openai.js';
 import { carrierSpeechDescriptor } from './voice-runtime/carrier-speech/descriptor.js';
+import { geminiLiveDescriptor } from './voice-runtime/gemini-live/descriptor.js';
 import { livekitRuntimeDescriptor } from './voice-runtime/livekit/descriptor.js';
 
 export { googleEmbeddings } from './embeddings/google.js';
@@ -56,17 +64,19 @@ export { memoryMcp } from './memory/mcp/index.js';
 export { memoryMnemosyne } from './memory/mnemosyne/index.js';
 export { storageFolder } from './storage/folder.js';
 export { storageLocal } from './storage/local.js';
+export { storageRestic } from './storage/restic.js';
 
 /**
  * The phone channel as the list holds it: described, not wired. The composition root replaces it
  * with one wired to each receptionist's stored settings (core/main.ts).
  */
 export const plivoUnwired = plivoDescriptor();
+export const livekitUnwired = livekitRuntimeDescriptor();
 export const phoneTwilioUnwired = phoneTwilioDescriptor();
 
 /** The browser meeting bot as the list holds it: described, not wired to a receptionist's character voice. */
 export const meetBrowserUnwired = meetBrowserDescriptor();
-export { loadMeetCameraConfig, type MeetCameraConfig } from './channel/meet-browser/camera.js';
+export { loadMeetCamera, loadMeetCameraConfig, type MeetCameraConfig } from './channel/meet-browser/camera.js';
 export { MEET_BROWSER_ID, meetBrowserDescriptor };
 
 /** The hosted meeting bot as the list holds it: described, not wired, like the phone channel. */
@@ -96,8 +106,10 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   plivoUnwired,
   phoneTwilioUnwired,
   carrierSpeechDescriptor,
-  livekitRuntimeDescriptor(),
+  livekitUnwired,
+  geminiLiveDescriptor,
   translationLlmDescriptor,
+  roomSoundClipsDescriptor,
   circleback,
   instantly,
   heyreach,
@@ -109,6 +121,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   calendarCalendlyDescriptor(),
   bookingCalcomDescriptor(),
   bookingCalendlyDescriptor(),
+  bookingGoogleDescriptor(),
   meetBrowserUnwired,
   meetHostedUnwired,
   slackChannelDescriptor(),
@@ -118,6 +131,11 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   a2aChannelDescriptor(),
   storageLocal,
   storageFolder,
+  storageRestic,
   characterLocalDescriptor,
   characterFlayrDescriptor,
+  contactsSinkNone,
+  contactsSinkRolodex,
+  contactsSinkGigRadar,
+  ovhDescriptor,
 ]);

@@ -6,7 +6,9 @@
 // - A meeting that is gone from a complete read is cancelled; from an incomplete one nothing follows.
 // - A read that fails changes no meeting. The next ones wait longer and longer, up to a cap.
 // - Title, description, location and addresses are text from outside: the parser turns them into a way
-//   in, the title and the organiser are stored as they are, and nothing of them goes anywhere else.
+//   in, the title and the organiser are stored as they are, and nothing of them goes anywhere else, except
+//   that the opening of that one meeting may say its title, when plain, and a company from the organiser's
+//   own domain (meetings/behaviour/about.ts, PANT-3003). Neither is shown to the model.
 import { createHash } from 'node:crypto';
 import { selectInvitations } from '../calendar/select.js';
 import {

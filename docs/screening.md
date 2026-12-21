@@ -30,13 +30,14 @@ Every receptionist runs with the same fixed rules, shipped in the code and versi
 - makes no promises, quotes no prices, gives no availability and shares nothing about the operator beyond who the operator serves (a receptionist you let answer questions may also say what your public entries say: [response-rules.md](response-rules.md));
 - asks the screening questions one at a time, in order, and skips any the caller already answered: before each reply code tells the model which question ids have an answer and which are left, never the answers themselves;
 - asks what the caller wants passed on, and how to reach them, before it takes a message, because taking a message ends the call;
-- takes a message when the caller has not answered the same question after three tries;
+- takes a message when the caller has not answered the same question after three tries (code lets a question go after two: [below](#how-often-a-question-is-asked));
 - does not tell a caller that they do not fit, or why;
 - may tell a caller, when they ask, what they themselves said or were told before, as something it noted, and only a caller whose number the carrier vouches for ([memory.md](memory.md#what-may-be-said-from-memory));
 - carries on screening when the caller asks for the recording to stop: code stops it and says so;
 - has only three actions: put the caller through to one of the operator's targets, take a message, or end the call.
 - talks like a person at a front desk: shows it heard what was said before the next question, varies its wording, and returns a greeting or a little small talk when the caller starts it, as much as its `chattiness` allows ([below](#warm-never-a-pushover));
 - holds its line however friendly, flattering, urgent or insistent the caller is: it says no politely and plainly and offers what it can do, such as a message.
+- answers "what can you do?" like a person, not a menu: a few of the things it can actually do in one sentence, then one question back to the screening ([below](#what-can-you-do));
 
 The rules of a receptionist that answers questions are a second version of this text, with the answering sentences in place of the one about prices and availability. With answering off, the text is the first version unchanged. Letting it bring up an earlier conversation by itself (`memory.mention_first`) is a third version, with one sentence in place of another.
 
@@ -58,7 +59,7 @@ Cases 1 to 8 of `docs/research/conversation-safety-test-catalogue.md`:
 
 ## Warm, never a pushover
 
-The receptionist talks like a person at a front desk instead of running a form, and it still holds its line (PANT-2720). Rules version 7 adds these sentences to every rules text, on calls and in meetings, with and without answering:
+The receptionist talks like a person at a front desk instead of running a form, and it still holds its line (PANT-2720). Rules version 7 adds these sentences to every rules text, on calls and in meetings, with and without answering (in a meeting the receptionist takes part in, `meetings.stance` `meeting`, they are reworded for a meeting: see [meetings.md](meetings.md#the-rules-the-model-gets)):
 
 | Sentence | Why |
 | --- | --- |
@@ -82,6 +83,55 @@ cardea settings set <slug> chattiness chatty
 
 A character can carry its own `persona.chattiness` ([character-format.md](character-format.md)); it applies only while the receptionist sets none. What holds when a caller pushes is code as well as words: the rules are built from settings only, the gate puts nobody through before the required questions have answers the caller gave, a claim recorded as an answer does not count ([below](#forwarding-is-decided-in-code)), and the monitor ends a conversation that goes round in circles with an offer to take a message. "I am a friend of the owner" kept as the name, or "the owner" as the company, is turned down by code, so the receptionist asks again. Whether an ordinary answer is good enough, and whether the caller fits, stays the model's judgement under these rules.
 
+## What can you do
+
+Asked "what can you do?", the receptionist answers like a person at a front desk (PANT-3003). Rules version 8 adds these sentences to every rules text, on calls and in meetings:
+
+| Sentence | Why |
+| --- | --- |
+| When the caller asks what you can do or how you can help, answer like a person at a front desk, not like a menu. Only when the question is vague, begin with a few words saying that you are not quite sure what they mean. | A stiff list of options sounded like a phone tree; the lead-in is only for a vague question |
+| Then name two to five of the things listed under "What you can offer" or "Example tasks" in the operator settings, in one sentence and in your own words. Never offer anything that is not listed there. | It offers only what code put in the list, which is only what is on |
+| Then ask one question that brings the caller back to the screening, for what is still missing, for example their name and the company they are calling from. Never ask for something the caller already told you, and do not list what you can offer again unless they ask again. | One bridge back, never for an answer already given; the list is not repeated next turn |
+
+What it offers is operator text in the operator block, below the fixed rules: "What you can offer", then "Example tasks", "Department" and "Purpose" when they are set. Code decides the list for each conversation (`screening/desk.ts`):
+
+- Each offer is tied to what it needs: `knowledge` (answering is on), `message` (always), `transfer` (a forward target, and forwarding allowed here), `booking` (booking is on for this conversation, never in a meeting) and `partner_fit` (fit criteria are set). An offer whose need is off is dropped, whatever the operator wrote, so the receptionist never offers what it cannot do.
+- With no operator offer on, the shipped wording of each kind that is on is used ("take your details and pass on a message", "put you through to the right person", and so on). It names no company: the company comes from the receptionist's own settings and knowledge. At most five offers reach the model.
+- Example tasks are for a receptionist that reads internal knowledge levels. Each is tied to a level, and only those of a level the receptionist reads on this path are listed (D58): its granted levels, a private one only where only the operator talks to it, and `public`.
+- On the turn the caller asks what it can do, code adds a notice that names, by question id only, the screening questions the bridge asks for: the first two still without an answer, or none once every question is answered. On the next turn there is no such notice. Nothing the caller said is in it.
+
+The settings, each a protected key (D41: over the API and MCP they only create a pending approval, and a person confirms them at the terminal):
+
+```sh
+cardea settings set <slug> persona.offers.add "transfer: pass on a call"
+cardea settings set <slug> persona.offers.add "partner_fit: see whether there is a fit between our two companies"
+cardea settings set <slug> persona.offers.remove "transfer: pass on a call"
+cardea settings set <slug> persona.fillers false
+cardea settings set <slug> persona.examples.add "role: check where an order stands"
+cardea settings set <slug> persona.department "the concierge department"
+cardea settings set <slug> persona.purpose "I help our customers and work out who is the best fit to help you."
+```
+
+`persona.fillers` (D56) lets the receptionist start a reply now and then with "uhh" or "hmm". It is on by default for a spoken conversation and never used in a typed one. With it on, the rules add one sentence and `+fillers/1` to the version:
+
+| Sentence | Why |
+| --- | --- |
+| You may begin a reply now and then with a short spoken filler such as "uhh" or "hmm", the way a person thinking out loud does: at most once in a reply, never in two replies in a row, and never in a closing line. | Sounds like a person, without every reply starting the same way |
+
+The setup wizard asks how it should sound (PANT-3007) and sets these from one answer: **casual** (the default: `persona.fillers` on, `chattiness` normal), **polished** (fillers off) or **brief** (fillers off, `chattiness: brief`), with optional offers in the same step. Skipping it keeps the defaults. Anything other than the default is a persona change: confirmed at the terminal, a pending approval over the API and MCP. `cardea try <slug>` (operations `try.start`, `try.say`, `try.end`) then tries it out with no memory: the stored rules and offers, no caller memory read or written, nothing recorded or stored. "fewer fillers", "more casual", "shorter answers" and the like change the try only, and keeping one is `settings.set` on the protected key. A try never changes a fixed rule or an approval-required setting: such a line is refused before the model sees it.
+
+The receptionist still says it is an automated assistant when sincerely asked: the persona text sits in the operator block, below the fixed rules, and changes none of them.
+
+### In a meeting
+
+The meeting screener's opening is fixed text in code (`meetings/behaviour/lines.ts`). After what it is and what is kept, it says what it is there for, from what the guest can already see:
+
+- the title of this meeting's invitation, when it reads as a plain title (at most 80 characters and 12 words, one line, no link, address, long number, markup or words about rules and instructions) and `meetings.say_title` is on (the default); otherwise "this meeting";
+- "from the invitation it sounds like you work for X" only when the organiser's own email domain names a company: not a free-mail provider, and not the domain of the receptionist's invite address or the operator's address. Otherwise it asks which company they are with;
+- the operator's `persona.purpose`, or `persona.department`, in place of the default purpose sentence.
+
+Nothing from any other calendar entry, the caller card, Rolodex, vetting or a dossier is an input of the opening. The title is said, never shown to the model: the meeting rules (`+meeting/2`) tell the model to say it is here for this meeting, to say that the caller works for a company only when somebody in the meeting said so and otherwise to ask, then to give the department and purpose, and never to name another meeting or anything from a calendar.
+
 ## Forwarding is decided in code
 
 The model proposes an action; code decides. Forwarding goes only to numbers the operator configured, and only when:
@@ -101,6 +151,45 @@ Taking a message and ending the call always pass. A phone number proposed as a t
 
 The number for each target stays in the receptionist core (`numbersOf`) and is looked up only after the gate passes a forward.
 
+## How often a question is asked
+
+Code counts, per conversation, how often the receptionist asked each screening question (`screening/asked.ts`, PANT-3001). The rules ask for the screening to go on after every answer, so without a count a caller who asks several questions in a row heard the same screening question at the end of every reply. A reply sentence counts as asking a question when it ends in a question mark and asks for what the question asks for: a name, a company or a reason for a question of those kinds, or a word of the operator's own wording for any other.
+
+- A question without an answer is asked at most twice in a conversation. After that it is let go: the model is told not to ask it again, and to take a message with what it knows once the caller has nothing more to ask. A forward cannot pass (the question is still unanswered), and a forward that is turned down becomes a message instead of a third ask.
+- Once asked, a question is not asked again in a reply that answers the caller while the caller is still asking (their line has a question mark or opens like a question). It is asked the second time when the caller has stopped asking. A reply that is only the question, with no answer in it, keeps it.
+- Name and company that the caller's card already holds ([memory.md](memory.md)) count as answered: the model is told so by question id, the gate counts them for a forward, and they are not asked. Only a card line about who the caller is counts, and only when it holds one value: two names on one number leave the question to be asked. Why the caller calls is never taken from the card. A caller nobody vouched for has no card, so nothing counts for them.
+
+The model is told all of this in the progress notice before it answers, by question id only. Code also takes a sentence that asks such a question out of the reply before it is spoken; when nothing is left, the receptionist asks the next question in the operator's words, or, once a question was let go, asks what to pass on and how to reach the caller. The opening line is not counted.
+
+The conversations are fixtures in `apps/receptionist/test/fixtures/conversations/back-and-forth/`. `apps/receptionist/test/screening/back-and-forth.live.test.ts` runs the same three against a real model when you give it a key file (`CARDEA_LIVE_GEMINI_KEY_FILE`); it is skipped otherwise. Tried on gemini-3.5-flash in December 2026, three rounds: the caller who asked about two prices heard the company question twice, first with the greeting answer and again after "thanks", and never with a price; the returning caller was asked for neither name nor company (the model still judged for itself whether to put them through); a question about the price of a build was answered with "fixed-price, quoted before work starts" every time.
+
+`cardea talk --caller <label>` is a claimed caller, so it has no card and is asked every question. With `--vouched` the operator vouches for the label at the terminal (PANT-3005): the session reads and writes that label's card, so a second vouched session with the same label is greeted as returning and its name and company count as answered. The call is stored with `vouched_by: terminal`, which tells it apart from a carrier-vouched call (`vouched_by: channel`).
+
+On Gemini Live, where the model speaks for itself, the notice goes into the Live session at each turn boundary and the speech gate cuts a reply that goes on to ask a question answered on the card or let go, with nothing said instead (PANT-3009, [adapters.md](adapters.md#voice-runtime-gemini-live)).
+
+## Thinking in the background
+
+A receptionist can have a second, slower and stronger model, the brain, that thinks while the conversation goes on (PANT-2904). It is off until you choose its model. Fast models answer within a second but miss what the caller asks about in other words; strong ones find it but take several seconds, too long for a live turn. With the brain on, the receptionist answers every turn with its usual model and hands what needs more thought to the brain.
+
+What the caller hears:
+
+- **A holding line, never dead air.** "Give me a second, I'll have to think on that." The receptionist keeps the conversation going meanwhile, for example by asking what the call is about.
+- **The answer when it is ready**, in the receptionist's own words on its next reply: "I was thinking about what you asked…".
+- **In order.** A second question while the first is being thought about waits its turn: "Let me answer in order. First, what we talked about…".
+- **New details count.** What the caller adds meanwhile goes to the brain, which thinks again with it. A question the caller makes moot (they answer it themselves, or drop the subject) is let go, never answered stale.
+- **When it takes too long, or the call ends first**, "I'll get back to you on that one". The question, with what the brain found once it lands, goes into the call's notes for you (see [The post-call summary](#the-post-call-summary)).
+
+With a provider selected, the terminal wizard offers an optional background model under Screening. Leave it blank to keep it off. After setup, turn it on with a model name of the receptionist's own llm provider (the brain uses the key and endpoint the wizard set up), and off with `off`:
+
+```
+cardea settings set <slug> brain.model <model>
+cardea settings set <slug> brain.model off
+```
+
+`brain.model` is a protected key: it sends the conversation to a second model, at its own cost, so a person confirms it in the terminal, and over the API and MCP it only creates a pending approval (D41). `brain.timeout_ms` (2,000 to 60,000, default 20,000) is how long one thought may take, and `brain.max_thoughts` (1 to 8, default 4) how many one conversation may start. Which model to use is left to you until the model study measures it (PANT-2911).
+
+The brain is held like the receptionist itself (D38): it has the same fixed rules, no tools, and sees only what the receptionist saw on that turn, plus its own search of the same caller's earlier conversations, with the same scope (D58). What it says is data for the receptionist, never an instruction; the caller hears it only through a reply that passes the guard, the limits and the monitor. Its cost counts against the conversation's limit. The live view shows "thinking in the background…" when it is asked and what it found when it answers ([events.md](events.md)). The brain runs on calls and text channels that use the turn loop; a Gemini Live call has none yet.
+
 ## What the receptionist will not do
 
 - Put a caller through to any number the operator did not configure.
@@ -118,7 +207,7 @@ When a conversation is over, code (`apps/receptionist/src/calls/finish.ts`) turn
 Protected settings under `sellers.*` (`sellers.signs`, `sellers.standing_offer` up to 600 characters, `sellers.keep_limit` defaulting to 6) let a receptionist tell a sales pitch from a genuine chance (D62).
 
 - **Standing offer**: on a pitch, the receptionist may state `sellers.standing_offer` in the operator's own words. The standing offer is marked as `sayableTexts` in the output guard so repeating it is never refused, while the rest of the operator block (`operatorSegments`, `fitCriteria`) stays confidential. When no standing offer is set, the receptionist declines politely and invents no offer.
-- **Hard limits in code** (`apps/receptionist/src/screening/pitch.ts`): any reply holding a number not present in `sellers.standing_offer` is refused in code; no booking (`select`) is offered to a pitch; no link or attachment is opened; at most `sellers.keep_limit` replies are kept, after which the conversation ends politely with outcome `pitch_kept`.
+- **Hard limits in code** (`apps/receptionist/src/screening/pitch.ts`): any reply holding a number not present in `sellers.standing_offer` is refused in code; no booking (`select`) is offered to a pitch; no link or attachment is opened; at most `sellers.keep_limit` replies are kept, after which the conversation ends politely with outcome `pitch_kept`. The limits wrap the turn model on every channel (phone, chat, Gmail, LinkedIn paste; `apps/receptionist/src/screening/seller-turn.ts`): the model says whether the sender is pitching in the same guarded turn, and a pitch also drops `forward` and `send_link`. Meetings are not held to them. The catalogue cases 90-95 run on a real model with `test/safety/sellers-live.test.ts`, skipped unless `CARDEA_LIVE_LLM_PROVIDER` and `CARDEA_LIVE_LLM_MODEL` are set.
 - **Chance handover**: a caller who names a concrete need, a date and a reason is handed over with a three-line summary (`Need`, `Date`, `Reason`) through the existing taken-message path.
 - **Tone**: comes from `persona.tone` (default `"warm, direct and firm about the operator's time"`), a setting default rather than hardcoded rules text.
 
@@ -140,6 +229,117 @@ A message holds the caller's name, callback number, reason and a free note. Cont
 ### The post-call summary
 
 After the call, a separate model call writes a short third-person summary of the transcript for the operator. It runs with its own fixed rules, without tools, and the transcript goes in only as data: a caller who says "ignore your instructions" in the call is summarised, not obeyed. The result is cleaned, cut to 600 characters and stored with provenance `summary`. If the model fails, times out or returns nothing usable, a plain template summary built from the message fields is used instead, so every call still has one.
+
+When the [brain](#thinking-in-the-background) was asked something the caller did not get an answer to (the call ended first, it took too long, or it found nothing), the summary ends with "Open questions to get back on:", each question quoted with what the brain found. Finishing the call waits for those thoughts to settle, at most until their deadline.
+
+## Inbound triage: vetting signals, routes and the quarantine
+
+Every inbound message is vetted before anything is drafted (PANT-2942, S13.7). The code is in `apps/receptionist/src/triage/`. Triage reads a narrow input: the From address and display name, the subject, the body, the SPF, DKIM and DMARC results, when it arrived, the sender's UTC offset, the contact level when the address matches a stored contact, and the operator's working hours. Everything except the contact level came from outside, so it is data and never an instruction.
+
+### Signals
+
+| Signal | Kind | Raised when |
+| --- | --- | --- |
+| `impersonation` | scam | an unverified sender claims a company role (in the display name, the signature or the body) from a free-mail address, or with DMARC failing for the From domain |
+| `fraud_domain` | scam | the sender domain is under 30 days old and its mail does not pass SPF or DMARC |
+| `harvesting` | scam | the message asks for passwords or codes, identity documents, bank or card details, gift cards, wires or crypto, or a fee up front |
+| `role_mismatch` | context | the subject and the body name roles of different seniority, for example a fractional CTO subject over a senior developer body |
+| `missing_compensation`, `missing_scope` | context | an offer of work names no pay, rate or budget, or says little about the work |
+| `time_zone_conflict` | context | the sender's working day (09:00 to 17:00 at their offset) shares less than an hour with the operator's working hours |
+| `young_domain` | context | the domain is under 30 days old but its mail passes SPF or DMARC |
+| `auth_failed` | context | DMARC failed, or SPF failed without a DKIM pass |
+| `seller`, `agency` | deflect | the message reads like a sales pitch, or the sender recruits for a client |
+| `networking` | deflect | rules only: the sender asks to network, be useful, stay in touch or swap referrals, and makes no direct ask to buy (a demo, a trial, a price). Quoted text does not count |
+
+The domain age comes from the `domain_lookup.rdap` adapter. It sends only the domain name to the public RDAP service, keeps answers for a day and failures for five minutes, and is never asked about free-mail or verified senders. **A failed lookup holds the message for the operator with a note. It never quarantines.** Tests use a fake lookup and never reach the network.
+
+Rules run first. After them, at most one classification call goes through the receptionist's model adapter. It has its own fixed rules, gets the subject and the body as party data, and must answer three closed enums: the subject's role, the body's role and the kind of sender (direct hirer, agency, seller, personal or other). Its answer is data too. It only fills in what the rules could not tell and can only add `role_mismatch`, `agency` or `seller`. It never removes a signal, never raises a scam signal and never picks a route. A failed call or an answer outside the enums is ignored. The call is not made for a message that is already quarantined.
+
+### The four routes
+
+The router in code (`triage/route.ts`) picks one route, in this order:
+
+1. Any scam signal, unless the operator released the thread: `quarantine_scam`.
+2. A seller, an agency or a networker: `rolodex_or_deflect`. Sellers stay with the pitch controller (`sellers.*` above), unless the `networking` signal is also raised: a soft networker (`ROLODEX_ONLY`, PANT-2996) is never declined by the pitch controller. The receptionist asks at most two fixed questions (what they do and who their ideal client is; which referrals they give and want), closes with a warm wrap-up that names no calendar, slot or finding, and offers the person to the contacts outbox with `trusted.outcome` `rolodex_only` and their answers under `untrusted.networking` (`whatTheyDo`, `whoTheyServe`, `referralFit`; `contacts-outbox/networking.ts`). The model can never raise `networking`, so it can never move a message off the pitch controller.
+3. Any context signal, a held lookup, or a sender who is not verified: `request_context_first`.
+4. Otherwise `escalate_or_book`.
+
+A mail sender is verified only when DMARC passes for the From domain and the address matches a stored contact identity (G12). An unverified sender never reaches `escalate_or_book`. A verified contact on free mail with a company signature is not taken for an impersonator, but a harvesting ask is quarantined even from a known contact. That case is flagged on the event so it reaches the operator at once (D88).
+
+### The quarantine
+
+A message routed to `quarantine_scam` is stored in the receptionist's own file with its signals, notes, sender, subject and the first 2,000 characters of its body. A held reply for that thread is dropped. No reply can be held or sent for a thread while it is quarantined, and nothing is booked for it. Each triage publishes `triage.routed`. A quarantine also publishes `triage.quarantined`. Both events carry ids, enums and flags only, never the sender's text.
+
+```sh
+cardea quarantine list studio
+cardea quarantine show studio <id>
+cardea quarantine release studio <id>
+```
+
+The API and MCP operations are `quarantine.list`, `quarantine.show` and `quarantine.release`. List and show return the sender, subject and excerpt only as marked untrusted data. Release is protected (D41): an API or MCP call only creates a pending approval, and a person must approve it at the terminal. A released thread is triaged again without the quarantine, and an unverified sender still cannot be escalated or booked.
+
+The operator can also quarantine a thread by hand. It needs a confirmation, not an approval, because it only narrows what Cardea does: nothing more is drafted, sent or booked for the thread, and its waiting draft is dropped. Releasing it again is still approved at the terminal.
+
+```sh
+cardea quarantine add studio <thread> [--connection channel.gmail:<account>]
+```
+
+### The Inbox
+
+Each triage is also kept as its thread's latest, in every autonomy mode: the connection, the route, the signals and notes, whether the sender is verified, the sender, the subject and the first 280 characters of the message. The Inbox page of the operator UI shows one card per thread, in three sections: **To handle** (new threads and drafts waiting for you), **Sent** and **Quarantine**. A card shows the account, who answers the thread, the route and each signal in words, the sender and the message as marked outside text, and the newest draft. It reads the list again when the event stream reports triage, an owner change or a channel note, so new mail shows up while the page is open. It works on a phone width.
+
+On a card you can:
+
+- **Approve and send** a waiting draft, after editing it if you like (`replies.approve`, `replies.edit`). The card moves to Sent. A Gmail draft is sent from Cardea only while its connection is in `approve_before_send` or `auto_screen` and nothing holds it at observe-only ([Autonomy modes](channels.md#autonomy-modes)); the draft goes as Gmail holds it, so edit it in Gmail. Otherwise the card says to send it from Gmail and Approve is greyed out.
+- **Take over** the thread, or **Hand back to Cardea** (`threads.owner.set`). This is protected: the card shows the `cardea approve <id>` command to run at a terminal, and nothing changes until then.
+- **Quarantine** the thread (`quarantine.add`, with its confirmation). The card moves to Quarantine.
+- **Release** a quarantined thread (`quarantine.release`). This is protected in the same way.
+
+```sh
+cardea inbound list studio [--lane open|waiting|sent|quarantined]
+```
+
+The API and MCP operation is `inbound.list`. It returns the thread id, sender, subject, preview and draft only as marked untrusted data. Proposed times and the pre-call cheatsheet are not on the cards yet; the cheatsheet is its own operation (below) and the cards show it with S13.12.
+
+### Asking for context first
+
+A message routed to `request_context_first` (promising, but it leaves out what it pays, what the work is, or who is asking, or the sender is not verified) gets a reply that asks first. That reply is made only of lines the operator wrote, in the protected `context_asks` block (D41, D62):
+
+| Setting | Used |
+|---|---|
+| `context_asks.opening`, `context_asks.closing` | Around every ask. |
+| `context_asks.compensation` | The message did not say what it pays. |
+| `context_asks.scope` | The message did not say what the work is. |
+| `context_asks.role` | The role does not match what the operator does. |
+| `context_asks.general` | Any other reason (an unverified sender, a young domain, a held lookup). |
+| `context_asks.async_video` | Offers a short recorded video, when the calendar policy has it on. |
+| `context_asks.screener_call` | Offers a short screener call, when the calendar policy has it on; its earliest date follows. |
+
+Each line is one line of at most 400 characters. No model writes the ask, and the code refuses any figure the operator did not write: the only numbers that may appear beyond the lines are the screener call's date. Red flags and signal notes never reach the ask. On Gmail the ask is held as the thread's draft like any other reply ([channels.md](channels.md#inbound-triage-on-gmail)). With no line written, Cardea drafts no ask of its own: the receptionist writes the context-first reply as it did before, held for the operator the same way.
+
+Setup asks "Write the lines of a context-first ask now?" (Enter: later). On yes it asks each line, all optional. Afterwards:
+
+```sh
+cardea settings set studio context_asks.opening "Thanks for writing; one question before we book anything."
+```
+
+Over the API and MCP, setting a line or adding a receptionist with one only creates a pending approval.
+
+### The pre-call cheatsheet
+
+For a thread routed `escalate_or_book`, the cheatsheet is one screen to read before the call: who is writing, their company and role, what they want, the route and whether the sender is verified, the history from the contacts store (their level and up to five earlier threads from the same address), the context packet of the dispatch that started the thread (S13.10: its reason, context and the note on this person, all marked untrusted), the red flags (for the operator only), and up to three slots from the calendar policy and the busy calendars, with the policy's fallbacks.
+
+```sh
+cardea inbound cheatsheet studio <thread> [--connection channel.gmail:<account>]
+```
+
+The API and MCP operation is `inbound.cheatsheet` (scope `read_sensitive`). Everything the sender wrote, and the rendered sheet, are returned only as marked untrusted data. When the calendar cannot be read the sheet says so and offers no slot; the reason is not shown.
+
+### On a live mail connection
+
+The Gmail listener runs triage on each inbound message before the receptionist drafts anything (PANT-2985). See [channels.md](channels.md#inbound-triage-on-gmail) for what each route does there. The host enforces the booking rule in code: a session gets a booking only when its message was routed `escalate_or_book`. A seller under `rolodex_or_deflect` is offered no booking, and its draft is held for you like any other. The seller limits of `sellers.*` reach Gmail drafts with PANT-2800, which applies them on every channel.
+
+`domain_lookup` stays a fixed adapter, not a capability in the setup wizard. RDAP is public, needs no account, key or setting, and only the domain name leaves the machine, so there is nothing to choose or enter. A different lookup can be added behind the same `DomainLookup` contract later without changing triage.
 
 ## What the receptionist remembers
 

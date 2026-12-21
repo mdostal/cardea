@@ -4,7 +4,8 @@
 // environment. The public address is the install setting, the contact salt and the screening rules
 // are the receptionist's own, the speech runtime is the one its settings name, and the recording
 // default is its stored choice.
-import { type ConversationLimits, firstNumberLimits, type Registry } from '@cardea/conversation';
+import { type ConversationLimits, firstNumberLimits, type Registry, type TtsAdapter } from '@cardea/conversation';
+import { PLIVO } from '../adapters/channel/phone-plivo/adapter.js';
 import { PHONE_TWILIO_ID, type PhoneTwilioChannel } from '../adapters/channel/phone-twilio/adapter.js';
 import type { PhoneTwilioWiring } from '../adapters/channel/phone-twilio/descriptor.js';
 import type { PhoneCallReports } from '../adapters/channel/phone-twilio/handlers.js';
@@ -15,6 +16,13 @@ import {
   type CarrierSpeechRuntime,
 } from '../adapters/voice-runtime/carrier-speech/runtime.js';
 import type { RelayTimers } from '../adapters/voice-runtime/carrier-speech/session.js';
+import { GeminiLiveSettingsSchema } from '../adapters/voice-runtime/gemini-live/descriptor.js';
+import { GEMINI_LIVE_RUNTIME_ID, type GeminiLiveRuntime } from '../adapters/voice-runtime/gemini-live/runtime.js';
+import { ttsLineSpeaker } from '../adapters/voice-runtime/gemini-live/tts-lines.js';
+import { chooseLiveVoice } from '../adapters/voice-runtime/gemini-live/voices.js';
+import type { LiveKitPhone } from '../adapters/voice-runtime/livekit/phone.js';
+import { LIVEKIT_RUNTIME_ID } from '../adapters/voice-runtime/livekit/runtime.js';
+import { readInstalledCharacter } from '../character/store.js';
 import type { HomeRuntime } from '../core/adapters.js';
 import type { LiveSide } from '../core/live-side.js';
 import {
@@ -22,7 +30,7 @@ import {
   type ReceptionistRuntime,
   type StoredSettingsAccess,
 } from '../core/receptionist-runtime.js';
-import { type ConversationEventBus, forwardReports, runtimeEventSink } from '../events/index.js';
+import { type ConversationEventBus, forwardReports, runtimeEventSink, type SpeechAdapters } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
 import type { Logger } from '../log/logger.js';
 import type { CallRecorder } from '../recording/host.js';
@@ -97,22 +105,89 @@ export async function storedRecorder(
   return account === undefined ? undefined : createTwilioRecorder(account);
 }
 
+/** A phone channel's wiring: carrier speech, or on a Plivo line a runtime that takes the raw stream. */
+export type StoredPhoneWiring = Omit<PhoneTwilioWiring, 'runtime'> & {
+  runtime: CarrierSpeechRuntime | GeminiLiveRuntime | LiveKitPhone;
+};
+
+/** The receptionist's TTS voice for Live's fixed lines, when it has one that gives WAV. */
+async function storedLineSpeaker(deps: Pick<StoredPhoneDeps, 'slug' | 'runtime'>) {
+  try {
+    const tts = await deps.runtime.resolver.get(deps.slug, 'tts');
+    if (!tts.ok) return undefined;
+    const adapter = tts.instance as TtsAdapter;
+    return adapter.formats.includes('wav') ? ttsLineSpeaker(adapter) : undefined;
+  } catch {
+    return undefined; // The channel's own speech speaks the lines then.
+  }
+}
+
 /**
- * Everything one receptionist's phone channel needs besides its own settings and its own secret,
- * with the conversation host it runs on. Fails, naming the fix, when the receptionist's settings
- * do not name the carrier-speech runtime.
+ * Who listens and who speaks on a phone call, for its usage record (PANT-2889). Twilio's carrier speech
+ * does both on the carrier. On a Plivo line Deepgram listens through the channel, and the receptionist's
+ * TTS voice speaks when it gives WAV, otherwise the channel's Deepgram voice; Gemini Live hears the
+ * caller itself and leaves only its fixed lines to that voice. Asked per call, as the channel chooses
+ * its voice per call. The LiveKit worker handles both speech directions itself.
  */
-export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<PhoneTwilioWiring> {
-  const { home, slug, runtime, registry } = deps;
-  const channelId = (await runtime.choose(slug, 'channel'))?.adapterId ?? PHONE_TWILIO_ID;
+export async function phoneSpeechAdapters(
+  deps: { slug: Slug; runtime: Pick<HomeRuntime, 'resolver'> },
+  channelId: string,
+  runtimeId: string,
+): Promise<SpeechAdapters> {
+  if (channelId === PHONE_TWILIO_ID) return { stt: channelId, tts: channelId };
+  if (runtimeId === LIVEKIT_RUNTIME_ID) return { stt: runtimeId, tts: runtimeId };
+  let tts = channelId;
+  try {
+    const voice = await deps.runtime.resolver.get(deps.slug, 'tts');
+    if (voice.ok && (voice.instance as TtsAdapter).formats.includes('wav')) tts = voice.adapterId;
+  } catch {
+    // The channel's own speech speaks then.
+  }
+  return runtimeId === GEMINI_LIVE_RUNTIME_ID ? { tts } : { stt: channelId, tts };
+}
+
+export async function storedPhoneRuntime(runtime: Pick<HomeRuntime, 'resolver'>, slug: Slug, channelId: string) {
   const voice = await runtime.resolver.get(slug, 'voice_runtime');
-  if (!voice.ok || voice.adapterId !== CARRIER_SPEECH_RUNTIME_ID) {
+  const isLive = voice.ok && voice.adapterId === GEMINI_LIVE_RUNTIME_ID;
+  const isKit = voice.ok && voice.adapterId === LIVEKIT_RUNTIME_ID;
+  const raw = isKit || isLive;
+  if (raw && channelId !== PLIVO) {
+    throw new Error(
+      `${voice.adapterId} answers Plivo lines only in this version; for ${channelId} run cardea settings adapter ${slug} voice_runtime ${CARRIER_SPEECH_RUNTIME_ID}.`,
+    );
+  }
+  if (!voice.ok || (!raw && voice.adapterId !== CARRIER_SPEECH_RUNTIME_ID)) {
     throw new Error(
       `${PHONE_TWILIO_ID}: phone calls need the ${CARRIER_SPEECH_RUNTIME_ID} runtime; run cardea settings adapter ${slug} voice_runtime ${CARRIER_SPEECH_RUNTIME_ID}.`,
     );
   }
-  const speechRuntime = voice.instance as CarrierSpeechRuntime;
-  const speech = CarrierSpeechSettingsSchema.parse((await runtime.choose(slug, 'voice_runtime'))?.settings ?? {});
+  const speechRuntime = voice.instance as StoredPhoneWiring['runtime'];
+  return { speechRuntime, raw, isLive };
+}
+
+/**
+ * Everything one receptionist's phone channel needs besides its own settings and its own secret,
+ * with the conversation host it runs on. Fails, naming the fix, when the receptionist's settings
+ * name no runtime that answers its line: carrier speech, or Gemini Live or LiveKit on a Plivo line.
+ */
+export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPhoneWiring> {
+  const { home, slug, runtime, registry } = deps;
+  const channelId = (await runtime.choose(slug, 'channel'))?.adapterId ?? PHONE_TWILIO_ID;
+  const { speechRuntime, raw, isLive } = await storedPhoneRuntime(runtime, slug, channelId);
+  const runtimeSettings = (await runtime.choose(slug, 'voice_runtime'))?.settings ?? {};
+  // Live speaks the greeting itself, in the TTS voice (PANT-2921): the carrier says nothing first.
+  const speech = raw
+    ? { greetingMode: 'silent' as const, interruptible: true }
+    : CarrierSpeechSettingsSchema.parse(runtimeSettings);
+  if (isLive) {
+    const live = speechRuntime as GeminiLiveRuntime;
+    const settings = GeminiLiveSettingsSchema.parse(runtimeSettings);
+    const speak = await storedLineSpeaker({ slug, runtime });
+    live.useVoice({
+      live: chooseLiveVoice(settings.voice, readInstalledCharacter(home, slug)?.manifest.voice),
+      ...(speak === undefined ? {} : { speak }),
+    });
+  }
 
   const warn = (error: unknown, message: string): void => {
     deps.log?.warn({ err: error, receptionist: slug }, message);
@@ -145,13 +220,15 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<PhoneTwi
     settings: deps.settings,
     path: {
       channelId,
-      runtimeId: CARRIER_SPEECH_RUNTIME_ID,
+      runtimeId: speechRuntime.runtimeId,
       runtimeAudioRecording: channelId === PHONE_TWILIO_ID && speechRuntime.capabilities.audioRecording,
       // A call that came back from a forward nobody answered opens with its own line.
       opening: async (line, mode) => {
         if (mode === 'message_only') return forwardFailedLine(await receptionist.screening());
-        return speech.greetingMode === 'welcome' ? line : undefined;
+        return raw || speech.greetingMode === 'welcome' ? line : undefined;
       },
+      ...(isLive ? { realtime: { costMapping: (speechRuntime as GeminiLiveRuntime).costMapping } } : {}),
+      speech: () => phoneSpeechAdapters({ slug, runtime }, channelId, speechRuntime.runtimeId),
     },
     ...(recorder === undefined ? {} : { recorder }),
     limits: deps.limits ?? firstNumberLimits,

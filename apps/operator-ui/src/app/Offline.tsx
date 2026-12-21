@@ -29,7 +29,10 @@ export function OfflineScreen({ host, onRetry, busy = false }: OfflineScreenProp
       </p>
       <p>
         Calls, messages and approvals are never kept on this device, so there is nothing to show until the install
-        answers. On a phone, join the network the install is on, or use the https address you set up for it.
+        answers.{' '}
+        {/^(localhost|127\.0\.0\.1|\[::1\])(:|$)/.test(host)
+          ? 'This address works on this machine only. On a phone, use the private HTTPS address from setup.'
+          : 'Reconnect to the private network for this address.'}
       </p>
       <p className="small muted">It tries again by itself every few seconds.</p>
       <Button onClick={onRetry} disabled={busy}>

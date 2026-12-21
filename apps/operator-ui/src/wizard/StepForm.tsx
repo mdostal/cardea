@@ -1,5 +1,5 @@
 // One wizard step on one screen: its title and help, one Field per field it asks, a SecretHandOff
-// for each `secret` field, the problems `wizard.next` reported beside their fields, and Back and
+// for each `secret` field (a HeldSecret for a new receptionist's calendar link), the problems `wizard.next` reported beside their fields, and Back and
 // Next. A `silent` field is not shown; it keeps its default, as at the terminal. Nothing here checks
 // an answer: the plan's own rules, through `wizard.next`, are the only validation. A choice's two
 // buttons read its skip field's own labels; "How it is built" lists its pieces, each marked when it
@@ -9,6 +9,8 @@ import type { WizardAnswers, WizardNext, WizardStepView } from '../api/operation
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 import { Field } from './Field';
+import { HeldSecret } from './HeldSecret';
+import { waitsForProtectedValue } from './protected-values';
 import { SecretHandOff } from './SecretHandOff';
 import { StackList } from './StackList';
 
@@ -19,8 +21,13 @@ export interface StepFormProps {
   /** The problems to show: those `wizard.next` reported for this step after its Next. */
   problems: WizardNext['problems'];
   protectedValues: WizardNext['protected_values'];
+  /** The values typed for protected fields held for approval; never part of `answers`. */
+  heldValues?: Readonly<Record<string, string>>;
+  onHeldChange?(name: string, value: string): void;
   refresh(): void;
   onNext(skip?: boolean): void;
+  /** Answers this step and the rest as Next would, with their starting answers, up to the review. */
+  onReview?: () => void;
   onBack?: () => void;
   busy?: boolean;
 }
@@ -31,8 +38,11 @@ export function StepForm({
   onChange,
   problems,
   protectedValues,
+  heldValues = {},
+  onHeldChange,
   refresh,
   onNext,
+  onReview,
   onBack,
   busy = false,
 }: StepFormProps) {
@@ -43,11 +53,7 @@ export function StepForm({
       .join(' ') || undefined;
   const stepProblems = problems.filter((problem) => problem.field === null);
   // A required protected value has to be held (or wait for apply) before the step can go on.
-  const secretMissing = step.fields.some((field) => {
-    if (field.kind !== 'secret' || !field.required) return false;
-    const held = protectedValues.find((value) => value.field === field.name);
-    return held === undefined || !(held.present || held.after_apply);
-  });
+  const secretMissing = waitsForProtectedValue(step, { protected_values: protectedValues });
 
   // The skip field's labels name the two buttons ("Skip for now" / "Set up now", "Use the recommended
   // set" / "Choose each piece"); a field without them keeps the usual names.
@@ -70,14 +76,18 @@ export function StepForm({
       {step.fields.map((field) => {
         if (field.silent || field.name === step.skipField) return null;
         if (field.kind === 'secret') {
-          return (
-            <SecretHandOff
-              key={field.name}
-              field={field}
-              held={protectedValues.find((value) => value.field === field.name)}
-              refresh={refresh}
-            />
-          );
+          const held = protectedValues.find((value) => value.field === field.name);
+          if (held?.held_for_approval && onHeldChange) {
+            return (
+              <HeldSecret
+                key={field.name}
+                field={field}
+                value={heldValues[field.name] ?? ''}
+                onChange={(value) => onHeldChange(field.name, value)}
+              />
+            );
+          }
+          return <SecretHandOff key={field.name} field={field} held={held} refresh={refresh} />;
         }
         return (
           <Field
@@ -105,6 +115,11 @@ export function StepForm({
         {step.skipField ? (
           <Button variant="secondary" disabled={busy} onClick={() => onNext(true)}>
             {skipText}
+          </Button>
+        ) : null}
+        {onReview ? (
+          <Button variant="secondary" disabled={busy || secretMissing} onClick={onReview}>
+            Skip to review
           </Button>
         ) : null}
         <Button type="submit" disabled={busy || secretMissing}>

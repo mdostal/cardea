@@ -18,12 +18,19 @@ it('S11.05 creates a ready console-only receptionist and reviews every deferral'
   expect(result.err).toBe('');
   expect(result.code).toBe(0);
   expect(prompter.asked.slice(4, 8)).toEqual(['phone.skip', 'where.skip', 'integrations.skip', 'character.skip']);
-  expect(prompter.shown.filter((line) => line.startsWith('Skipped '))).toEqual([
-    'Skipped Phone provider — cardea settings wizard studio numbers',
-    'Skipped Where it runs — cardea settings wizard studio llm',
-    'Skipped Integrations — cardea settings wizard studio calendar',
-    'Skipped Character — cardea settings wizard studio character',
-  ]);
+  // Each skipped choice, under its own heading, with the command that sets it up later.
+  const shown = prompter.shown;
+  for (const [title, capability] of [
+    ['Phone provider', 'numbers'],
+    ['Where it runs', 'llm'],
+    ['Integrations', 'calendar'],
+    ['Character', 'character'],
+  ]) {
+    const skipped = `Skipped for now. To set it up later, in the terminal: cardea settings wizard studio ${capability}`;
+    expect(shown).toContain(skipped);
+    expect(shown[shown.lastIndexOf(skipped) - 1]).toBe(title);
+  }
+  expect(shown.filter((line) => line.startsWith('Skipped for now.'))).toHaveLength(4);
   expect(await h.rows()).toMatchObject([{ slug: 'studio', state: 'ready' }]);
   const adapters = (await h.settings('studio')).adapters as Record<string, unknown>;
   expect(Object.entries(adapters).filter(([, v]) => v !== null)).toEqual([

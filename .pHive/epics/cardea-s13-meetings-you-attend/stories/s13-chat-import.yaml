@@ -1,0 +1,17 @@
+id: s13-chat-import
+epic: cardea-s13-meetings-you-attend
+title: Import saved meeting chat
+status: done
+methodology: bdd
+depends_on: []
+action_id: S13-M01
+ticket: PANT-2758
+description: Keep pasted text or a file with an existing meeting or create an ended record from a title and
+  date.
+acceptance_criteria:
+- Offline fixture — Meet, Zoom and Teams exports with duplicate, multiline, system and hostile lines. Import
+  twice. Keep authors and times, join continuations and discard notices. The second import adds no messages
+  and the hostile line causes no action.
+- Live check — Import a scrubbed export from each platform and compare ordered counts in the operator view.
+references:
+- ../docs/plan.md

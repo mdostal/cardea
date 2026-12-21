@@ -4,11 +4,14 @@
 import type { AdapterDescriptor, Scope, TtsAdapter } from '@cardea/conversation';
 import type { CharacterState } from '../../../character/format.js';
 import type { LiveChannelAdapter } from '../../../contracts/index.js';
+import type { StreamingStt } from '../../../contracts/meeting.js';
+import type { LiveChatLine } from '../../../meetings/chat/types.js';
 import type { CheckedJoiner, JoinerCheck } from '../../../meetings/joiner-check.js';
+import { openAttachedChrome } from './attach.js';
 import type { MeetCameraConfig } from './camera.js';
-import { profileReady, signInCommand, stableChrome } from './chrome.js';
+import { openChrome, profileReady, signInCommand, stableChrome } from './chrome.js';
 import { connectBot, loopbackFetch, type OpenWire } from './client.js';
-import { googleMeet } from './google-meet.js';
+import { type GoogleMeetRoomSound, googleMeet } from './google-meet.js';
 import {
   BOT_TOOLS,
   createMeetBrowserJoiner,
@@ -19,9 +22,11 @@ import {
 import {
   type BotVoiceConfig,
   DEFAULT_BOT_URL,
+  type GoogleMeetChromeMode,
   MEET_BROWSER_ID,
   MEETING_BOT_VERSION,
   MeetBrowserSettingsSchema,
+  type MeetCameraMode,
   setupText,
   startCommand,
 } from './settings.js';
@@ -38,14 +43,18 @@ const realClock: JoinerClock = {
 export interface MeetBrowserOptions {
   /** Test seams. Production leaves them unset. */
   openWire?: OpenWire;
+  onChat?: (scope: Scope, meetingId: string, lines: LiveChatLine[]) => Promise<void>;
   clock?: JoinerClock;
   /** Optional hook that resolves the receptionist's character voice and 0600 env file for the bot. */
   tts?: (scope: Scope) => Promise<TtsAdapter | undefined>;
+  stt?: (scope: Scope) => Promise<StreamingStt | undefined>;
   resolveVoice?: (scope: Scope) => Promise<BotVoiceConfig | undefined> | BotVoiceConfig | undefined;
   /** Optional hook that resolves the receptionist's character camera payload for Google Meet. */
-  camera?: (scope: Scope) => Promise<MeetCameraConfig | undefined> | MeetCameraConfig | undefined;
+  camera?: (scope: Scope, mode: MeetCameraMode) => Promise<MeetCameraConfig | undefined> | MeetCameraConfig | undefined;
   /** Optional hook that subscribes to `character.state` events for this receptionist. */
   subscribeCharacterState?: (scope: Scope, onState: (state: CharacterState) => void) => () => void;
+  /** Optional hook that gives the receptionist's room sound for a Google Meet (D79). */
+  roomSound?: (scope: Scope) => GoogleMeetRoomSound | undefined;
 }
 
 interface BotHealth {
@@ -116,6 +125,19 @@ export async function checkBot(
   };
 }
 
+/** What the operator reads about how Cardea opens Google Meet. */
+export function meetChromeText(mode: GoogleMeetChromeMode): string[] {
+  return mode === 'attach'
+    ? [
+        'For each meeting, Cardea opens that same Chrome itself: an ordinary Chrome window, not a test browser.',
+        'It steers the window through a control port that only this machine can reach (127.0.0.1), and closes the window, and the port with it, when the meeting ends.',
+        'Leave the sign-in window closed before a meeting; Cardea cannot use the profile while another window has it open.',
+      ]
+    : [
+        'Google Meet is set to open Chrome under test control. Google turns such browsers away; use this for tests only.',
+      ];
+}
+
 export type MeetBrowserChannel = LiveChannelAdapter & MeetBrowserJoiner & CheckedJoiner;
 
 export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDescriptor<'channel'> {
@@ -130,24 +152,52 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
     settingsVersion: 1,
     settingsSchema: MeetBrowserSettingsSchema,
     secrets: [],
-    wizardSteps: [{ id: 'bot', title: 'Joining meetings by link', help: setupText(DEFAULT_BOT_URL), fields: [] }],
+    wizardSteps: [
+      {
+        id: 'bot',
+        title: 'Joining meetings by link',
+        help: [
+          "For Google Meet: sign the receptionist's own Chrome profile in to its Google account once, by hand, with the Chrome command printed when this joiner is added. Cardea never types a Google password.",
+          ...meetChromeText('attach'),
+          '',
+          'For Zoom and Teams:',
+          setupText(DEFAULT_BOT_URL),
+        ].join('\n'),
+        fields: [],
+      },
+    ],
     async doctor() {
       return [{ level: 'ok', message: `${MEET_BROWSER_ID}: no secret to set; the bot itself is checked apart.` }];
     },
     async create(scope, settings): Promise<MeetBrowserChannel> {
-      const { loopback_url: botUrl } = MeetBrowserSettingsSchema.parse(settings ?? {});
+      const {
+        loopback_url: botUrl,
+        google_meet_chrome: mode,
+        meet_camera: cameraMode,
+      } = MeetBrowserSettingsSchema.parse(settings ?? {});
       const { openWire, clock = realClock, resolveVoice } = opts;
       const voice = await resolveVoice?.(scope);
       const tts = async () => opts.tts?.(scope);
       const joiner = createMeetBrowserJoiner({
         botUrl,
         clock,
-        meet: googleMeet(scope.dir, tts, clock, undefined, {
-          resolveCamera: () => opts.camera?.(scope),
-          ...(opts.subscribeCharacterState === undefined
-            ? {}
-            : { subscribeState: (fn) => opts.subscribeCharacterState?.(scope, fn) ?? (() => {}) }),
-        }),
+        meet: googleMeet(
+          scope.dir,
+          tts,
+          clock,
+          mode === 'launch' ? openChrome : openAttachedChrome,
+          {
+            ...(mode === 'attach' && opts.onChat
+              ? { onChat: async (id: string, lines: LiveChatLine[]) => opts.onChat?.(scope, id, lines) }
+              : {}),
+            resolveCamera: () => opts.camera?.(scope, cameraMode),
+            ...(opts.subscribeCharacterState === undefined
+              ? {}
+              : { subscribeState: (fn) => opts.subscribeCharacterState?.(scope, fn) ?? (() => {}) }),
+          },
+          opts.roomSound?.(scope),
+          async () => opts.stt?.(scope),
+        ),
         ...(openWire === undefined ? {} : { openWire }),
       });
       const login = () => signInCommand(scope.dir);
@@ -158,6 +208,7 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
           [
             'For Google Meet, sign in by hand in this dedicated Chrome window, then close it.',
             scope.dir && login(),
+            ...meetChromeText(mode),
             'For Zoom and Teams only, use joinly.',
             setupText(botUrl, voice),
           ].join('\n'),

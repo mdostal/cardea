@@ -7,7 +7,7 @@
 // alone serves it; the Host, Origin and JSON guards run first (control/guards.ts); the token's record
 // is read again on every request; the operation's scopes must be in the session's `read`,
 // `read_sensitive` and `write`; and only the paired receptionists are reached.
-import type { Registry } from '@cardea/conversation';
+import { type Registry, Secret } from '@cardea/conversation';
 import type { AnyOperation } from '../../operations/types.js';
 import { secretFieldOf, secretFields } from '../../wizard/secret-fields.js';
 
@@ -22,6 +22,10 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // The shell: the receptionist switcher, the approvals badge and screen, and the devices page.
   'character.gallery': 'run',
   'character.place': 'request',
+  // Hearing a voice on the character screen (PANT-2918): a sample spends the operator's own speech
+  // credits on one capped line and changes no setting.
+  'character.voices': 'run',
+  'character.sample': 'run',
   'receptionist.list': 'run',
   'approvals.list': 'run',
   'ui.sessions.list': 'run',
@@ -56,6 +60,9 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'meetings.leave': 'run',
   'meetings.open': 'run',
   'meetings.sync': 'run',
+  // A saved meeting chat, imported as data and read back as text (PANT-2758).
+  'meetings.chat.import': 'run',
+  'meetings.chat.list': 'run',
   // Booking requests beside held meetings on the Meetings screen.
   'booking.list': 'run',
   'booking.approve': 'run',
@@ -66,11 +73,24 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // Waiting replies screen (s6-replies-that-wait).
   'linkedin.paste': 'run',
   'linkedin.mark_sent': 'run',
+  // The Contacts outbox screen (PANT-2881): sending only asks, the terminal approves; dropping sends nothing.
+  'contacts.outbox.list': 'run',
+  'contacts.outbox.send': 'request',
+  'contacts.outbox.drop': 'run',
   'replies.list': 'run',
   'replies.show': 'run',
   'replies.approve': 'run',
   'replies.edit': 'run',
   'replies.drop': 'run',
+  // The Inbox page (PANT-2943): triage cards. Quarantining by hand only narrows what Cardea does;
+  // releasing a quarantine and handing a thread to another owner wait for the terminal (D41).
+  'inbound.list': 'run',
+  'inbound.report': 'run',
+  'trust.list': 'run',
+  'trust.demote': 'run',
+  'quarantine.add': 'run',
+  'quarantine.release': 'request',
+  'threads.owner.set': 'request',
   // No screen offers it: the settings show the command. A browser that asks gets a pending approval.
   'meetings.joiners.add': 'request',
   // Settings and the setup wizard. A protected setting in `settings.set` becomes a pending approval.
@@ -86,6 +106,11 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'talk.say': 'run',
   'talk.end': 'run',
   'talk.voice': 'run',
+  // "Try it now" after the setup wizard (PANT-3007): a typed try with no memory. Tuning it changes
+  // nothing stored; keeping a change is `settings.set`, which for these keys is a pending approval.
+  'try.start': 'run',
+  'try.say': 'run',
+  'try.end': 'run',
   // The contact card page.
   'contacts.card.show': 'run',
   'contacts.card.set': 'run',
@@ -116,4 +141,34 @@ export function holdsProtectedValue(op: AnyOperation, input: unknown, registry: 
   if (registry === undefined) return true;
   const fields = secretFields(registry);
   return Object.keys(input).some((key) => secretFieldOf(fields, key) !== undefined);
+}
+
+/**
+ * A new receptionist's calendar link, typed in the browser (D41): the one protected value a browser
+ * may send. It is taken out of the answers and waits with the calendar's pending approval; nothing
+ * of it is used, stored in the clear or shown until a person approves that at the terminal.
+ * `undefined` when the call holds any other protected value, a file reference, or is no new
+ * receptionist: those are refused as before.
+ */
+export function heldCalendarLink(
+  op: AnyOperation,
+  input: unknown,
+  registry: Registry | undefined,
+): { input: Record<string, unknown>; held: ReadonlyMap<string, Secret> } | undefined {
+  if (op.setup?.wizard !== 'add' || registry === undefined) return undefined;
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) return undefined;
+  const fields = secretFields(registry);
+  const rest: Record<string, unknown> = {};
+  const held = new Map<string, Secret>();
+  for (const [key, value] of Object.entries(input)) {
+    const field = secretFieldOf(fields, key);
+    if (field === undefined) {
+      rest[key] = value;
+      continue;
+    }
+    if (field.capability !== 'calendar' || fields.get(key) === undefined) return undefined;
+    if (typeof value !== 'string') return undefined;
+    if (value.trim() !== '') held.set(key, Secret.of(value.trim()));
+  }
+  return { input: rest, held };
 }

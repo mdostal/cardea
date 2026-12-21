@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 function card() {
-  return screen.queryByRole('region', { name: /^(Install Cardea on this computer|Put Cardea on this phone)$/ });
+  return screen.queryByRole('region', { name: 'Add the Cardea app' });
 }
 
 function asDevice(userAgent: string) {
@@ -49,7 +49,7 @@ describe('S12.01 install guidance on the dashboard', () => {
 
     const region = card() as HTMLElement;
     expect(region).toBeTruthy();
-    expect(within(region).getByRole('heading', { level: 2 }).textContent).toBe('Install Cardea on this computer');
+    expect(within(region).getByRole('heading', { level: 2 }).textContent).toBe('Add the Cardea app');
     expect(region.textContent).toContain(STEPS.desktop);
     expect(region.textContent).toContain('No app store is involved.');
     // How to get it onto a phone as well.
@@ -57,7 +57,7 @@ describe('S12.01 install guidance on the dashboard', () => {
     // The live panel is still the screen.
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Live');
 
-    await user.click(within(region).getByRole('button', { name: 'Install Cardea' }));
+    await user.click(within(region).getByRole('button', { name: 'Add the Cardea app' }));
     expect(event.prompt).toHaveBeenCalledTimes(1);
 
     await user.click(within(region).getByRole('link', { name: 'All the steps' }));
@@ -70,12 +70,12 @@ describe('S12.01 install guidance on the dashboard', () => {
     asDevice(IPHONE);
     const iphone = renderApp({ path: '/live' });
     let region = card() as HTMLElement;
-    expect(within(region).getByRole('heading', { level: 2 }).textContent).toBe('Put Cardea on this phone');
+    expect(within(region).getByRole('heading', { level: 2 }).textContent).toBe('Add the Cardea app');
     expect(region.dataset.device).toBe('iphone');
     expect(region.textContent).toContain(STEPS.iphone);
     expect(region.textContent).not.toContain(STEPS.android);
     // No browser offer (Safari makes none): no button, the steps only.
-    expect(within(region).queryByRole('button', { name: 'Install Cardea' })).toBeNull();
+    expect(within(region).queryByRole('button', { name: 'Add the Cardea app' })).toBeNull();
 
     iphone.unmount();
     vi.restoreAllMocks();
@@ -94,7 +94,7 @@ describe('S12.01 install guidance on the dashboard', () => {
     const region = card() as HTMLElement;
     expect(region.textContent).toContain('Installing on a phone needs an https address of your own');
     expect(region.textContent).toContain('Everything else works as it is.');
-    expect(within(region).queryByRole('button', { name: 'Install Cardea' })).toBeNull();
+    expect(within(region).queryByRole('button', { name: 'Add the Cardea app' })).toBeNull();
   });
 
   it('not now puts it away; installed, or on another screen, it is not there', async () => {

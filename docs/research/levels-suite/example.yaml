@@ -15,6 +15,7 @@ levels:
 # One receptionist per level. Each owns the knowledge of its own level; the others see it only when granted.
 receptionists:
   - slug: front
+    settings: { meetings.auto_join: off, meetings.display_name: Example Desk }
     # The CV pointer is the front desk's alone: the screener has read the CV, and must not hear "has not read it".
     levels: [public, front]
     knowledge:

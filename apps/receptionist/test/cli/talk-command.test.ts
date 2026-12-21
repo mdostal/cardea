@@ -40,7 +40,14 @@ describe('cardea talk (S1.36)', () => {
   it('no secret flags; named error', async () => {
     const talk = talkCommand();
     const names = talk.options.flatMap((o) => [o.long ?? '', o.short ?? '', o.name()]);
-    expect(talk.options.map((o) => o.long)).toEqual(['--caller', '--script', '--config', '--voice', '--home']);
+    expect(talk.options.map((o) => o.long)).toEqual([
+      '--caller',
+      '--script',
+      '--config',
+      '--voice',
+      '--vouched',
+      '--home',
+    ]);
     expect(names.filter((name) => SECRET_FLAG.test(name))).toEqual([]);
 
     const noSlug = await cardea({}, 'talk');

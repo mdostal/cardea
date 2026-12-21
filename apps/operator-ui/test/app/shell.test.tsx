@@ -7,8 +7,10 @@ import { renderApp } from '../support/render';
 
 const LABELS = [
   'Live',
+  'Inbox',
   'Calls',
   'Contacts',
+  'Contacts outbox',
   'Levels',
   'Messages',
   'Waiting replies',
@@ -36,8 +38,9 @@ describe('UI.24 shell layout', () => {
     const children = [...shell.children].map((child) => child.tagName.toLowerCase());
     expect(children).toEqual(['header', 'main', 'nav']);
     expect(screen.queryByRole('complementary')).toBeNull();
-    const narrowLinks = navLinks();
-    expect(narrowLinks.map(([label]) => label)).toEqual(LABELS);
+    // On a phone the bar holds where the daily flows start, and More the rest (PANT-2739, test/app/phone-nav).
+    expect(navLinks().map(([label]) => label)).toEqual(['Live', 'Messages', 'Meetings', 'Approvals']);
+    expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'More' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Live' }).getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Live');
     narrow.unmount();
@@ -48,7 +51,8 @@ describe('UI.24 shell layout', () => {
     expect(wideShell.classList.contains('wide')).toBe(true);
     expect([...wideShell.children].map((child) => child.tagName.toLowerCase())).toEqual(['header', 'aside', 'main']);
     expect(within(screen.getByRole('complementary')).getByRole('navigation', { name: 'Main' })).toBeTruthy();
-    expect(navLinks()).toEqual(narrowLinks);
+    expect(navLinks()).toEqual(routes.map((route) => [route.label, route.path]));
+    expect(navLinks().map(([label]) => label)).toEqual(LABELS);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Calls');
   });
 
@@ -58,6 +62,8 @@ describe('UI.24 shell layout', () => {
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Live'));
     expect(location.history.at(-1)).toBe('/live');
     for (const route of routes) {
+      // On a phone a screen outside the bar is in More's sheet.
+      if (!route.bar) await user.click(screen.getByRole('button', { name: 'More' }));
       await user.click(screen.getByRole('link', { name: route.label }));
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(route.label);
     }

@@ -11,6 +11,7 @@ import {
   type HistoryMessage,
   type LlmAdapter,
   type NoToolsMarker,
+  type ThoughtRecord,
   type TrustedRules,
 } from '@cardea/conversation';
 import { z } from 'zod';
@@ -103,4 +104,37 @@ export async function summarise(deps: SummaryDeps, input: SummaryInput): Promise
   } catch {
     return fallback();
   }
+}
+
+/** The most characters the open questions of a call take of its summary. */
+export const FOLLOW_UPS_MAX_CHARS = 300;
+
+/**
+ * The summary with the questions the caller did not get an answer to (PANT-2904): what the brain was
+ * asked, and what it found when it found something. Both are untrusted text, quoted, and the whole
+ * stays within `SUMMARY_MAX_CHARS`.
+ */
+export function withFollowUps(summary: string, followUps: readonly ThoughtRecord[]): string {
+  if (followUps.length === 0) return summary;
+  const prefix = 'Open questions to get back on: ';
+  const items = followUps.map((thought) => {
+    const asked = cleanText(thought.question, 120) ?? '';
+    const found =
+      thought.status === 'answered' && thought.found === true && thought.answer !== undefined
+        ? `found: "${cleanText(thought.answer, 160) ?? ''}"`
+        : 'no answer found';
+    return `"${asked}" (${found})`;
+  });
+  // Reserve space for every question when the full entries would crowd out later ones.
+  const full = `${prefix + items.join('; ')}.`;
+  const limit = Math.floor((FOLLOW_UPS_MAX_CHARS - prefix.length - 2 * items.length) / items.length);
+  const compact = (thought: ThoughtRecord) => {
+    const half = Math.floor((limit - 3) / 2);
+    const answer = thought.status === 'answered' && thought.found ? thought.answer : 'unknown';
+    return [cleanText(thought.question, half), cleanText(answer, half)].join(' — ');
+  };
+  const open = full.length <= FOLLOW_UPS_MAX_CHARS ? full : `${prefix + followUps.map(compact).join('; ')}.`;
+  const room = SUMMARY_MAX_CHARS - open.length - 1;
+  const head = room > 0 ? (cleanText(summary, room) ?? '') : '';
+  return head === '' ? open : `${head} ${open}`;
 }

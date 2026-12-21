@@ -19,6 +19,7 @@ import { registerCommands as registerDoctor } from '../../src/cli/commands/docto
 import { registerCommands as registerKnowledge } from '../../src/cli/commands/knowledge.js';
 import { registerCommands as registerMeetings } from '../../src/cli/commands/meetings.js';
 import { registerCommands as registerMessages } from '../../src/cli/commands/messages.js';
+import { registerCommands as registerUsage } from '../../src/cli/commands/usage.js';
 import { QUOTED_HEADER } from '../../src/cli/output.js';
 import { createApiPlugin } from '../../src/control/api/plugin.js';
 import { registerBearerAuth } from '../../src/http/auth.js';
@@ -177,6 +178,14 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
     expect(programFindings(program, [])).toEqual([]);
   });
 
+  it('usage wraps its operation', () => {
+    const program = new Command('cardea');
+    registerUsage(program);
+    const wrapped = Object.fromEntries(leaves(program).map(({ path, command }) => [path, operationOf(command)]));
+    expect(wrapped).toEqual({ 'usage list': 'usage.list' });
+    expect(programFindings(program, [])).toEqual([]);
+  });
+
   it('channels wrap operations', () => {
     const program = new Command('cardea');
     registerChannels(program);
@@ -203,8 +212,19 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'meetings join': 'meetings.join',
       'meetings leave': 'meetings.leave',
       'meetings open': 'meetings.open',
+      'meetings mode': 'meetings.mode',
+      'meetings intro approve': 'meetings.intro.approve',
+      'meetings intro decline': 'meetings.intro.decline',
       'meetings joiners add': 'meetings.joiners.add',
       'meetings joiners remove': 'meetings.joiners.remove',
+      'meetings chat import': 'meetings.chat.import',
+      'meetings chat list': 'meetings.chat.list',
+      'meetings chat live': 'meetings.chat.live',
+      'meetings contacts extract': 'meetings.contacts.extract',
+      'meetings contacts list': 'meetings.contacts.list',
+      'meetings contacts approve': 'meetings.contacts.approve',
+      'meetings contacts reject': 'meetings.contacts.reject',
+      'meetings contacts edit': 'meetings.contacts.edit',
     });
     expect(programFindings(program, [])).toEqual([]);
   });
@@ -250,6 +270,11 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'contacts identities list': 'contacts.identities.list',
       'contacts identities link': 'contacts.identities.link',
       'contacts identities unlink': 'contacts.identities.unlink',
+      'contacts outbox list': 'contacts.outbox.list',
+      'contacts outbox send': 'contacts.outbox.send',
+      'contacts outbox drop': 'contacts.outbox.drop',
+      'contacts sink show': 'contacts.sink.show',
+      'contacts sink propose': 'contacts.sink.propose',
     });
     expect(programFindings(program, [])).toEqual([]);
     expect(COMMAND_EXCLUSIONS.filter((e) => /^(knowledge|contacts)\b/.test(e.command))).toEqual([]);

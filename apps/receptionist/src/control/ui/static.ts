@@ -17,7 +17,7 @@ export const UI_PREFIX = '/ui/';
 export const UI_SHELL_ROUTES = ['/ui', '/ui/', '/ui/*'] as const;
 
 export const UI_CSP =
-  "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; " +
+  "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; media-src 'self' data:; " +
   "frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
 export const UI_HEADERS: Readonly<Record<string, string>> = {
