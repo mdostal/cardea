@@ -68,6 +68,17 @@ export const untrustedContactSchema = z.strictObject({
   intro: z
     .strictObject({ introducedBy: text(200).optional(), to: text(200).optional(), where: text(500).optional() })
     .optional(),
+  /**
+   * A soft networker's own account of their work (PANT-2996, `ROLODEX_ONLY`): what they do, who they
+   * serve and what referrals they give or want. Their words, never Cardea's judgement of the fit.
+   */
+  networking: z
+    .strictObject({
+      whatTheyDo: text(500).optional(),
+      whoTheyServe: text(500).optional(),
+      referralFit: text(500).optional(),
+    })
+    .optional(),
 });
 export type UntrustedContact = z.infer<typeof untrustedContactSchema>;
 

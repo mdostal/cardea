@@ -18,6 +18,7 @@ import {
   JoinRefusalSchema,
   type LeaveReason,
   LeaveReasonSchema,
+  MeetingAudioMetricSchema,
   POLICY_REASONS,
   type PolicyReason,
 } from '../contracts/meeting.js';
@@ -25,11 +26,21 @@ import { OUTBOUND_SURFACES } from '../policy/leak-guard.js';
 import { BOOKING_TIERS } from '../policy/schema.js';
 import { HELD_WHY, SCAM_SIGNALS, TRIAGE_ROUTES, TRIAGE_SIGNALS } from '../triage/types.js';
 
+/**
+ * What a conversation's usage is counted against (PANT-2889): the carrier (or meeting service) it was
+ * connected on, the speech it listened to (STT) and spoke (TTS), and the model that answered.
+ */
+export const USAGE_CAPABILITIES = ['carrier', 'stt', 'tts', 'model'] as const;
+export type UsageCapability = (typeof USAGE_CAPABILITIES)[number];
+/** The unit of one usage amount: milliseconds connected or listened, characters spoken, tokens in or out. */
+export const USAGE_UNITS = ['ms', 'chars', 'input_tokens', 'output_tokens'] as const;
+export type UsageUnit = (typeof USAGE_UNITS)[number];
+
 /** The longest untrusted text an event carries, in characters (code points). */
 export const UNTRUSTED_TEXT_MAX = 2000;
 
 /** Where a piece of untrusted text came from. */
-export const UNTRUSTED_SOURCES = ['party', 'assistant', 'operator', 'summary', 'translation'] as const;
+export const UNTRUSTED_SOURCES = ['party', 'assistant', 'operator', 'summary', 'translation', 'brain'] as const;
 export type UntrustedSource = (typeof UNTRUSTED_SOURCES)[number];
 
 /** Free text from outside, marked as data. */
@@ -129,6 +140,8 @@ export const OBSERVE_REASONS = [
   'drafting',
   'quarantined',
   'held',
+  // PANT-2946: the reply is the operator's context-first ask, held as a draft; the model takes no turn.
+  'context_ask',
 ] as const;
 export type ObserveReasonNote = (typeof OBSERVE_REASONS)[number];
 
@@ -308,6 +321,20 @@ export const EVENT_SCHEMAS = {
     }),
     untrusted: untrusted({}),
   },
+  'thought.changed': {
+    // The background brain (PANT-2904): a thought was asked, got a detail, was answered or failed, or
+    // left the backlog (told, dropped, given up). Its question is the front model's words and its
+    // answer the brain's: untrusted, under `untrusted`.
+    data: z.strictObject({
+      thoughtId: eventId(),
+      change: z.enum(['asked', 'added', 'answered', 'failed', 'told', 'dropped', 'given_up']),
+      status: z.enum(['thinking', 'answered', 'failed']),
+      found: z.boolean().optional(),
+      failure: z.enum(['timeout', 'model']).optional(),
+      ms: count().optional(),
+    }),
+    untrusted: untrusted({ question: untrustedSchema('assistant'), answer: untrustedSchema('brain') }),
+  },
   'memory.skipped': {
     // A turn was answered without a search of the caller's earlier conversations (m6-recall).
     data: z.strictObject({ reason: z.enum(['late', 'failed']) }),
@@ -356,6 +383,21 @@ export const EVENT_SCHEMAS = {
       quarantineId: eventId(),
       signals: z.array(z.enum(SCAM_SIGNALS)),
       knownContact: z.boolean(),
+    }),
+    untrusted: untrusted({}),
+  },
+  'usage.recorded': {
+    // What the conversation used, by adapter (PANT-2889, D8): facts only, never a price or a plan.
+    // Published once, just before `session.ended` of a conversation that is finished and recorded.
+    data: z.strictObject({
+      items: z.array(
+        z.strictObject({
+          capability: z.enum(USAGE_CAPABILITIES),
+          adapterId: eventId(),
+          unit: z.enum(USAGE_UNITS),
+          amount: count(),
+        }),
+      ),
     }),
     untrusted: untrusted({}),
   },
@@ -474,7 +516,11 @@ export function dataSchemaFindings(schema: z.ZodType, path = 'data'): string[] {
 // or missed meeting is never shown as a call that never ends. `data` holds the state, the joiner's
 // adapter id and a reason enum: never a title, an organiser, a link or dial-in digits.
 
-/** The states a meeting run reports. `waiting` and `operator_asked` are events only, never stored. */
+/**
+ * The states a meeting run reports. `waiting`, `operator_asked`, `changing_room` and `in_room` are events
+ * only, never stored. `in_room` carries `room`: 0 for the main room, else the breakout room's number in
+ * the order it was entered (never the platform's name of it).
+ */
 export const MEETING_STATES = [
   'held',
   'scheduled',
@@ -484,6 +530,8 @@ export const MEETING_STATES = [
   'waiting',
   'in_meeting',
   'operator_asked',
+  'changing_room',
+  'in_room',
   'left',
   'failed',
 ] as const;
@@ -505,8 +553,10 @@ export const MEETING_STATE_REASONS = [
 export const MEETING_STATE_SCHEMAS = {
   data: z.strictObject({
     state: z.enum(MEETING_STATES),
+    audio: MeetingAudioMetricSchema.optional(),
     joinerId: eventId().optional(),
     reason: z.enum(MEETING_STATE_REASONS).optional(),
+    room: z.number().int().min(0).max(999).optional(),
   }),
   untrusted: untrusted({}),
 };

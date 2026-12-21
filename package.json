@@ -24,8 +24,10 @@
     "acceptance:new-operator": "bash scripts/new-operator",
     "acceptance:personas": "node --import tsx scripts/research/persona-sim/replay.mjs",
     "acceptance:callers": "vitest run --maxWorkers=1 --disableConsoleIntercept apps/receptionist/test/e2e/test-pack-start.test.ts -t acceptance:callers",
+    "acceptance:inbound": "vitest run --maxWorkers=1 --disableConsoleIntercept apps/receptionist/test/e2e/inbound-desk.test.ts -t acceptance:inbound",
     "scan": "node scripts/scan.mjs",
     "safety:live": "vitest run --project application test/safety-run/live.test.ts",
+    "safety:live-gemini": "vitest run --maxWorkers=2 --project application test/safety/live-cases.test.ts && vitest run --maxWorkers=2 --project application test/safety-run/live-gemini.test.ts",
     "docs-check": "node scripts/docs-check.mjs",
     "smoke": "scripts/smoke",
     "container:check": "scripts/container-check",
@@ -36,7 +38,8 @@
     "hooks:install": "git config core.hooksPath scripts/hooks",
     "cardea": "node apps/receptionist/dist/cli/main.js",
     "ui:e2e": "npm run ui:e2e -w @cardea/operator-ui",
-    "test-caller": "tsx apps/receptionist/test/support/test-caller.ts"
+    "test-caller": "tsx apps/receptionist/test/support/test-caller.ts",
+    "model-study": "tsx apps/receptionist/scripts/research/model-study/cli.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

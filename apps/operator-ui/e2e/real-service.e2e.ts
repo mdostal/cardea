@@ -68,6 +68,14 @@ const controls = (page: Page) => page.getByRole('region', { name: 'Call controls
 const press = (page: Page, name: string) => controls(page).getByRole('button', { name, exact: true });
 const line = (page: Page, text: string) => page.getByRole('log').getByText(text);
 
+/** Opens a screen from the navigation: its link in the bottom bar, or More and then the link in the sheet (PANT-2739). */
+async function openScreen(page: Page, name: string): Promise<void> {
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  if (await nav.getByRole('link', { name }).count()) return nav.getByRole('link', { name }).tap();
+  await nav.getByRole('button', { name: 'More' }).tap();
+  await page.getByRole('dialog', { name: 'More' }).getByRole('link', { name }).tap();
+}
+
 async function shoot(page: Page, name: string): Promise<void> {
   if (!shots) return;
   mkdirSync(shots, { recursive: true });
@@ -212,7 +220,7 @@ it('a paired browser watches, takes over, speaks, releases, puts through and end
     ['Approvals', 'approvals.list'],
   ] as const) {
     const answered = page.waitForResponse((r) => r.url().endsWith(`/operations/${request}`));
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name }).tap();
+    await openScreen(page, name);
     expect((await answered).status(), name).toBe(200);
     await page.getByRole('heading', { level: 1, name }).waitFor();
   }
@@ -220,7 +228,7 @@ it('a paired browser watches, takes over, speaks, releases, puts through and end
     ['Settings', 'Set up another receptionist', 'wizard.next'],
     ['Settings', 'Devices', 'ui.sessions.list'],
   ] as const) {
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: screen }).tap();
+    await openScreen(page, screen);
     const answered = page.waitForResponse((r) => r.url().endsWith(`/operations/${request}`));
     await page.getByRole('main').getByRole('link', { name }).tap();
     expect((await answered).status(), name).toBe(200);
@@ -237,7 +245,7 @@ it('a paired browser watches, takes over, speaks, releases, puts through and end
       action: { type: 'forward', targetId: 'operator' },
     },
   ]);
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Talk' }).tap();
+  await openScreen(page, 'Talk');
   await page.getByRole('button', { name: 'Start', exact: true }).tap();
   const said = page.getByLabel('What you say');
   await said.waitFor();
@@ -288,7 +296,8 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
         expect(presses.length, presses.join(' → ')).toBeLessThanOrEqual(10);
         await page.getByRole(role, { name, exact: role !== 'radio' }).click();
       };
-      await press('link', 'Settings');
+      if (size === 'phone') await press('button', 'More');
+      else await press('link', 'Settings');
       await press('link', 'Set up another receptionist');
       await page.getByLabel('Short name for commands', { exact: true }).fill('front-desk');
       await page.getByLabel('Name callers hear', { exact: true }).fill('Front Desk');
@@ -421,8 +430,10 @@ it('checks axe color-contrast across operator routes', { timeout: 300_000 }, asy
     await audit(path);
     expect(problems, path).toEqual([]);
   }
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-  await page.getByLabel('Pairing code').waitFor();
+  // The sign-in screen appearing is the proof that sign-out worked. Playwright's own wait for a
+  // navigation after the click is not needed and timed out on a loaded host (PANT-3208).
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click({ noWaitAfter: true });
+  await page.getByLabel('Pairing code').waitFor({ timeout: 30000 });
   await audit('sign-in');
   step(`axe color-contrast: ${paths.size} routes plus sign-in × 2 themes × 2 sizes`);
   expect(failures).toEqual([]);

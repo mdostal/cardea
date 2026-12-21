@@ -96,6 +96,9 @@ npm run acceptance:new-operator
 step acceptance-callers
 npm run acceptance:callers
 
+step acceptance-inbound
+npm run acceptance:inbound
+
 check ui:e2e required npm run ui:e2e -w @cardea/operator-ui
 if (( missing )); then
   report ui:e2e:service SKIP required

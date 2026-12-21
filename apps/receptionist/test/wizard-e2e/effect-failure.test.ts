@@ -3,6 +3,7 @@
 // finishes it, and running that command completes the setup. However often it is run, one number
 // is bought.
 import { afterEach, describe, expect, it } from 'vitest';
+import { freePorts } from '../support/fake-livekit.js';
 import { type FakeInstall, fakeInstall, SLUG } from '../support/fake-providers.js';
 
 let install: FakeInstall | undefined;
@@ -15,7 +16,10 @@ const RETRY = `cardea settings wizard ${SLUG} phone`;
 
 describe('a failed phone effect (S1.123)', () => {
   it('purchase failure is retryable and never double-buys', async () => {
-    install = fakeInstall({ twilio: { errors: { 'incoming.create': { status: 503 } } } });
+    install = fakeInstall({
+      env: { CARDEA_PORT: String(await freePorts(1)) },
+      twilio: { errors: { 'incoming.create': { status: 503 } } },
+    });
     const h = install;
 
     const init = await h.run(['init', '--answers', h.answersFile(), '--json']);

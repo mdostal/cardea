@@ -20,6 +20,7 @@ import {
   type RealtimeGovernorConfig,
   type RealtimeVerdict,
   type ReplyEvent,
+  type ThoughtRecord,
   type Turn,
 } from '@cardea/conversation';
 import type { CallOutcome, ConversationHost, EndHow, LiveConversation } from '../contracts/index.js';
@@ -70,6 +71,15 @@ const asGuardVerdict = (verdict: RealtimeVerdict): GuardVerdict | undefined =>
     ? { verdict: verdict.verdict, reason: verdict.reason }
     : undefined;
 
+/** The engine's counts that make up a conversation's usage (PANT-2889). */
+const usageOf = (view: Pick<RealtimeGovernor, 'state'>, operatorChars: number) => {
+  const { inputTokens, outputTokens } = view.state().counters;
+  return { inputTokens, outputTokens, operatorChars };
+};
+
+/** The characters of an operator's line among the lines exchanged while a person answers. */
+const operatorCharsOf = (line: ExchangedLine): number => ('said' in line ? line.said.length : 0);
+
 /** The card and the note of the last call reach the model under the name the fixed rules give them. */
 const MEMORY_LABELS = Object.freeze({ [CARD_KEY]: ABOUT_CALLER, [LAST_CALL_KEY]: ABOUT_CALLER });
 
@@ -89,6 +99,20 @@ export async function readVisibleCard(
     (shared ? await memory.get(CARD_KEY, { contact }) : undefined);
   const parsed = readCard(rawCard) ?? { v: 1, lines: [] };
   return !shared && opts.receptionistId !== undefined ? filterCardByReceptionist(parsed, opts.receptionistId) : parsed;
+}
+
+/**
+ * What finishing waits for (PANT-2904): the brain's thoughts, only when the call had some. None can
+ * start once the conversation is over, so a call without a brain, or whose brain was never asked,
+ * finishes exactly as it did before there was one: no wait, no timer, no extra step.
+ */
+export function thoughtsToSettle(view: {
+  thoughts?(): readonly ThoughtRecord[];
+  settled?(): Promise<readonly ThoughtRecord[]>;
+}): { thoughts?: () => Promise<readonly ThoughtRecord[]> } {
+  const { settled } = view;
+  if (settled === undefined || (view.thoughts?.().length ?? 0) === 0) return {};
+  return { thoughts: () => settled() };
 }
 
 export function createCallHost(deps: CallHostDeps): ConversationHost {
@@ -122,7 +146,10 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
   const finishWith = (
     how: EndHow,
     session: { sessionId: string; contact: ContactRef },
-    view: Pick<RealtimeGovernor, 'outcome' | 'state' | 'end'>,
+    view: Pick<RealtimeGovernor, 'outcome' | 'state' | 'end'> & {
+      thoughts?(): readonly ThoughtRecord[];
+      settled?(): Promise<readonly ThoughtRecord[]>;
+    },
   ): Promise<CallOutcome> => {
     if (!view.outcome() && how.by === 'caller_hung_up') view.end('caller_ended');
     return finishCall(
@@ -139,6 +166,8 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
         state: () => view.state(),
         // A live channel that took a message after its forward failed hands it over here.
         messageAfterForward: () => (how.by === 'forward_result' ? how.messageAfter : undefined),
+        // The brain's thoughts the caller did not get an answer to (PANT-2904), once each has settled.
+        ...thoughtsToSettle(view),
       },
       how,
     );
@@ -174,6 +203,7 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
     );
     const governor = realtime.wrap?.(built) ?? built;
     let finished: Promise<CallOutcome> | undefined;
+    let operatorChars = 0;
     // The handler takes the caller's turns while an operator holds the call (Live is closed then):
     // they count for the limits and the monitor, and no model is called.
     const handler = (turn: Turn): AsyncIterable<ReplyEvent> => {
@@ -190,14 +220,17 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
       // The runtime tells the governor what was heard of an interrupted reply.
       noteInterrupted: () => {},
       noteActivity: () => void governor.observe({ type: 'activity' }),
-      noteExchange: (line: ExchangedLine) =>
-        asGuardVerdict(
+      noteExchange: (line: ExchangedLine) => {
+        operatorChars += operatorCharsOf(line);
+        return asGuardVerdict(
           'said' in line
             ? governor.observe({ type: 'said', line: line.said })
             : governor.observe({ type: 'heard', turn: line.party }),
-        ),
+        );
+      },
       realtime: governor,
       realtimeInstructions: realtime.instructions,
+      usage: () => usageOf(governor, operatorChars),
       finish(how: EndHow) {
         finished ??= finishWith(how, { sessionId: governor.sessionId, contact: init.contact }, governor);
         return finished;
@@ -213,15 +246,22 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
         { sessionId: deps.newSessionId(), contact: init.contact },
       );
       let finished: Promise<CallOutcome> | undefined;
+      let operatorChars = 0;
       return Object.freeze({
         sessionId: conversation.sessionId,
         handler: conversation.handler,
+        settledThoughts: conversation.settled,
         signal: conversation.signal,
         tick: () => conversation.tick(),
         outcome: () => conversation.outcome(),
+        facts: () => conversation.state().facts,
         noteInterrupted: (heardText: string) => conversation.noteInterrupted(heardText),
         noteActivity: () => conversation.noteActivity(),
-        noteExchange: (line: ExchangedLine) => conversation.noteExchange(line),
+        noteExchange: (line: ExchangedLine) => {
+          operatorChars += operatorCharsOf(line);
+          return conversation.noteExchange(line);
+        },
+        usage: () => usageOf(conversation, operatorChars),
         finish(how: EndHow) {
           finished ??= finishWith(how, { sessionId: conversation.sessionId, contact: init.contact }, conversation);
           return finished;

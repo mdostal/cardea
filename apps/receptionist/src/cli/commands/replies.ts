@@ -1,7 +1,7 @@
 // `cardea replies ...`: thin wrappers over the held replies operations (s6-replies-that-wait, D27).
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
-import { linkedinMarkSentOperation, linkedinPasteOperation } from '../../operations/ops/linkedin.js';
+import { dmConfigure, linkedinMarkSentOperation, linkedinPasteOperation } from '../../operations/ops/linkedin.js';
 import { outreachMark, outreachUnmark } from '../../operations/ops/outreach.js';
 import {
   repliesApproveOperation,
@@ -41,6 +41,10 @@ export function registerCommands(program: Command): void {
       { name: 'owner', field: 'owner', description: 'cardea, other_tool or operator' },
     ],
     options: [connection],
+  });
+  registerOperationCommand(program.command('dm').description('Local direct messages.'), dmConfigure, {
+    name: 'configure',
+    arguments: [slug, { name: 'mode', field: 'mode', description: 'connect or disconnect' }],
   });
   const linkedin = program.command('linkedin').description('Draft replies for manual sending on LinkedIn.');
   registerOperationCommand(linkedin, linkedinPasteOperation, {
