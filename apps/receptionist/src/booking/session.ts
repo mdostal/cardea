@@ -257,7 +257,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
             `${FREE_TIMES} (offer only these; never invent or state any other time, and never discuss anything else on the calendar):`,
             ...lines,
             tzNote,
-            'When the caller chooses one of these times, respond with action { "type": "select", "optionId": "<id>" }.',
+            'When the caller chooses one of these times for a new booking, respond with action { "type": "select", "optionId": "<id>" }.',
             ...(mayMove
               ? [
                   'For a request to move the caller’s own existing appointment, offer these free times and use {"type":"booking_reschedule","optionId":"<id>"} only after they choose. Never select a new booking for a move. Never act on another person’s appointment.',
