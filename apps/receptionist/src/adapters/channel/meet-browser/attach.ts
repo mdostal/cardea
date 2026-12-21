@@ -8,7 +8,7 @@
 // - The debugging port is chosen by Chrome and bound to a loopback address; any other address is refused
 //   before Chrome starts, and Cardea only ever connects to the loopback address it asked for.
 // - The port lives as long as the meeting: closing quits that Chrome, which closes the port.
-// - The profile is signed in by the operator by hand. Cardea never types a password.
+// - D102: only the hidden sign-in driver may enter a scoped password. Never copy a profile.
 // - Chrome draws on the service's hidden display (display.ts), never on the operator's desktop unless the
 //   operator chose `desktop` at the terminal. It starts with an environment written out in full (that
 //   display's DISPLAY and an allowlist), on X11, muted, with the profile's own password store and no
@@ -20,7 +20,7 @@ import { isIP } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type Browser, type BrowserContext, chromium, type Page } from 'playwright-core';
-import { chromeForScope, profileOf, profileReady } from './chrome.js';
+import { chromeForScope, profileOf } from './chrome.js';
 import type { DisplayHold } from './display.js';
 
 export const DEBUG_ADDRESS = '127.0.0.1';
@@ -204,8 +204,9 @@ export async function attachChrome(dir: string, opts: AttachOptions): Promise<At
   const address = opts.address ?? DEBUG_ADDRESS;
   let child: ChildProcess | undefined;
   let endpoint = readEndpoint(dir);
-  if (opts.ownedOnly && endpoint && (await answers(address, endpoint))) throw new ProfileInUseError();
-  if (!endpoint || !(await answers(address, endpoint))) {
+  if (endpoint && (await answers(address, endpoint))) {
+    if (opts.ownedOnly) throw new ProfileInUseError();
+  } else {
     // A file left by a Chrome that is gone names a port somebody else may have now.
     rmSync(join(profileOf(dir), PORT_FILE), { force: true });
     // The environment is the display's, in full: nothing of the service's is inherited.
@@ -278,12 +279,13 @@ export async function attachChrome(dir: string, opts: AttachOptions): Promise<At
   };
 }
 
-/** Attach mode as Cardea uses it: Google Chrome Stable on a profile the operator signed in, on the display. */
+/** Attach mode as Cardea uses it: Google Chrome Stable on the dedicated profile, on the display. */
 export async function openAttachedChrome(dir: string, display: DisplayHold): Promise<AttachedChrome> {
   const binary = chromeForScope(dir);
-  if (!binary || !profileReady(dir) || process.env.CARDEA_TEST === '1') throw new Error('Meet profile unavailable');
-  const { env } = await display.acquire();
-  return attachChrome(dir, { binary, env });
+  if (!binary || process.env.CARDEA_TEST === '1') throw new Error('Meet profile unavailable');
+  const { env, adapter } = await display.acquire();
+  if (adapter === 'desktop') throw new Error('A hidden display is required for account sign-in');
+  return attachChrome(dir, { binary, env, ownedOnly: true });
 }
 
 /**

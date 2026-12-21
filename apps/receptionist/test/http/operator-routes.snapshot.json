@@ -110,6 +110,8 @@
   { "method": "POST", "url": "/api/v1/operations/meetings.join" },
   { "method": "POST", "url": "/api/v1/operations/meetings.joiners.add" },
   { "method": "POST", "url": "/api/v1/operations/meetings.joiners.remove" },
+  { "method": "POST", "url": "/api/v1/operations/meetings.joiners.sign_in" },
+  { "method": "POST", "url": "/api/v1/operations/meetings.joiners.status" },
   { "method": "POST", "url": "/api/v1/operations/meetings.leave" },
   { "method": "POST", "url": "/api/v1/operations/meetings.list" },
   { "method": "POST", "url": "/api/v1/operations/meetings.mode" },

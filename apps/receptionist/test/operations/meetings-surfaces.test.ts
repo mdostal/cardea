@@ -30,6 +30,8 @@ const PLAN = [
   ['meetings.open', 'read', 'read_sensitive', false, ONE],
   ['meetings.joiners.add', 'approval_required', 'admin', true, JOINER],
   ['meetings.joiners.remove', 'confirmed', 'admin', true, JOINER],
+  ['meetings.joiners.status', 'read', 'read', true, { slug: 'studio' }],
+  ['meetings.joiners.sign_in', 'approval_required', 'admin', true, { slug: 'studio' }],
   ['meetings.chat.import', 'confirmed', 'write', true, CHAT],
   ['meetings.chat.list', 'read', 'read', true, ONE],
   ['meetings.chat.live', 'plain', 'write', true, ONE],
@@ -82,7 +84,12 @@ describe('meetings operations (J3.38)', () => {
       server.operations.map((op) => op.name).filter((name) => name.startsWith('meetings.'));
     try {
       expect(names(full)).toEqual(PLAN.filter(([, , , onMcp]) => onMcp).map(([name]) => name));
-      expect(names(reading)).toEqual(['meetings.list', 'meetings.show', 'meetings.chat.list']);
+      expect(names(reading)).toEqual([
+        'meetings.list',
+        'meetings.show',
+        'meetings.joiners.status',
+        'meetings.chat.list',
+      ]);
     } finally {
       await full.close();
       await reading.close();

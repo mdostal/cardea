@@ -1,5 +1,4 @@
-// The `channel.meet-browser` descriptor (j3-browser-join): one optional setting, no secret (the bot has
-// none to ask for), and the step that says what to start. It is added with `meetings.joiners.add` and
+// The `channel.meet-browser` descriptor (j3-browser-join): an optional scoped Google credential, and the step that says what to start. It is added with `meetings.joiners.add` and
 // never chosen as the receptionist's phone channel.
 import type { AdapterDescriptor, Scope, TtsAdapter } from '@cardea/conversation';
 import type { CharacterState } from '../../../character/format.js';
@@ -7,9 +6,10 @@ import type { LiveChannelAdapter } from '../../../contracts/index.js';
 import type { StreamingStt } from '../../../contracts/meeting.js';
 import type { LiveChatLine } from '../../../meetings/chat/types.js';
 import type { CheckedJoiner, JoinerCheck } from '../../../meetings/joiner-check.js';
+import { profileAccount } from './account.js';
 import { openAttachedChrome, proveDisplay } from './attach.js';
 import type { MeetCameraConfig } from './camera.js';
-import { chromeForScope, openChrome, profileReady, signInCommand } from './chrome.js';
+import { chromeForScope, openChrome, profileReady } from './chrome.js';
 import { connectBot, loopbackFetch, type OpenWire } from './client.js';
 import {
   DISPLAY_ADAPTERS,
@@ -206,27 +206,47 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
     firstParty: false,
     settingsVersion: 1,
     settingsSchema: MeetBrowserSettingsSchema,
-    secrets: [],
+    secrets: [
+      {
+        name: 'GOOGLE_PASSWORD',
+        purpose: 'Sign in the dedicated Google profile (joiner.google_password).',
+        required: false,
+        receptionistOnly: true,
+      },
+    ],
     wizardSteps: [
       {
         id: 'bot',
         title: 'Joining meetings by link',
         help: [
-          "For Google Meet: sign the receptionist's own Chrome profile in to its Google account once, by hand, with the Chrome command printed when this joiner is added. Cardea never types a Google password.",
+          'For Meet set google_account and bind joiner.google_password for hidden sign-in.',
           ...meetChromeText('attach'),
           '',
           'For Zoom and Teams:',
           setupText(DEFAULT_BOT_URL),
         ].join('\n'),
-        fields: [],
+        fields: [
+          {
+            name: 'GOOGLE_PASSWORD',
+            kind: 'secret',
+            label: 'joiner.google_password (optional, leave blank for an injected secret)',
+            required: false,
+          },
+        ],
       },
       DISPLAY_STEP,
     ],
     async doctor() {
-      return [{ level: 'ok', message: `${MEET_BROWSER_ID}: no secret to set; the bot itself is checked apart.` }];
+      return [
+        {
+          level: 'ok',
+          message: `${MEET_BROWSER_ID}: Google sign-in is checked per profile; the bot itself is checked apart.`,
+        },
+      ];
     },
     async create(scope, settings): Promise<MeetBrowserChannel> {
       const {
+        google_account: account,
         loopback_url: botUrl,
         google_meet_chrome: mode,
         meet_camera: cameraMode,
@@ -241,6 +261,12 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
       const display: DisplayHold = (opts.holdDisplay ?? holdDisplay)({ choice, existingOk, env });
       const voice = await resolveVoice?.(scope);
       const tts = async () => opts.tts?.(scope);
+      const accountStatus = profileAccount(
+        scope.dir,
+        mode === 'attach' && choice !== 'desktop' ? account : undefined,
+        () => openAttachedChrome(scope.dir, display),
+        () => scope.secrets.get('GOOGLE_PASSWORD'),
+      );
       const joiner = createMeetBrowserJoiner({
         botUrl,
         clock,
@@ -260,12 +286,14 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
           },
           opts.roomSound?.(scope),
           async () => opts.stt?.(scope),
+          async (browser) => (await accountStatus(true, browser)).status === 'signed_in',
         ),
         ...(openWire === undefined ? {} : { openWire }),
       });
-      const login = () => signInCommand(scope.dir);
+      const login = () => `cardea meetings joiners sign_in ${scope.id}`;
       return {
         ...joiner,
+        accountStatus,
         async dispose() {
           try {
             await joiner.dispose();
@@ -276,13 +304,14 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
         traits: Object.freeze({ kind: 'live', features: Object.freeze(['can_join_meeting'] as const) }),
         setup: () =>
           [
-            'For Google Meet, sign in by hand in this dedicated Chrome window, then close it.',
+            'For Meet, approve sign-in after adding the browser joiner.',
             scope.dir && login(),
             ...meetChromeText(mode),
             'For Zoom and Teams only, use joinly.',
             setupText(botUrl, voice),
           ].join('\n'),
         async check(depth) {
+          if (account && mode === 'attach' && choice !== 'desktop' && depth !== 'reachable') return { ok: true };
           const ready = scope.dir && profileReady(scope.dir);
           const chrome = scope.dir && chromeForScope(scope.dir);
           if (ready && chrome && mode === 'attach') {
@@ -320,7 +349,7 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
           if (bot.ok || !scope.dir) return bot;
           return {
             ...bot,
-            fix: `For Google Meet, set up TTS and run this on a desktop, sign in and close Chrome: ${login()} For Zoom or Teams: ${bot.fix}`,
+            fix: `For Google Meet, set up TTS and approve hidden sign-in: ${login()} For Zoom or Teams: ${bot.fix}`,
           };
         },
         run: () => Promise.reject(new Error(ONLY_MEETINGS)),

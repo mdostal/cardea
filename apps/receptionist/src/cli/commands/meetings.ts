@@ -5,6 +5,8 @@ import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import { approve, editContact, extract, list, reject } from '../../operations/ops/meeting-contacts.js';
 import {
+  joinerSignIn,
+  joinerStatus,
   meetingsAdmitOperation,
   meetingsApproveOperation,
   meetingsDeclineOperation,
@@ -99,6 +101,8 @@ export function registerCommands(program: Command): void {
   });
   registerOperationCommand(joiners, meetingsJoinersRemoveOperation, { name: 'remove', arguments: [slug, adapter] });
 
+  registerOperationCommand(joiners, joinerStatus, { name: 'status', arguments: [slug] });
+  registerOperationCommand(joiners, joinerSignIn, { name: 'sign_in', arguments: [slug] });
   const chat = meetings.command('chat').description('Import a saved meeting chat, and read the chat of a meeting.');
   registerOperationCommand(chat, meetingsChatImportOperation, {
     name: 'import',

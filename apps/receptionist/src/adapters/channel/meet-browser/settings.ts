@@ -49,6 +49,7 @@ export type MeetCameraMode = (typeof MEET_CAMERA_MODES)[number];
 
 export const MeetBrowserSettingsSchema = z.strictObject({
   /** Where the bot listens. The name says the rule, because a refusal names the setting only. */
+  google_account: z.email().toLowerCase().optional(),
   loopback_url: z
     .string()
     .max(100)

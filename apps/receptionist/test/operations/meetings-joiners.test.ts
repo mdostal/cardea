@@ -30,6 +30,35 @@ const joiners = async (home: MeetingsHome, name = SLUG) => {
 const keysHeld = (home: MeetingsHome) => readSecretsEnv(home.home).split(TYPED_KEY).length - 1;
 
 describe('meetings.joiners (J3.34)', () => {
+  it('reads status on all surfaces and requires human approval for sign-in', async () => {
+    h = await meetingsHome({ realJoiners: true });
+    const input = { slug: SLUG };
+    expect((await h.api('meetings.joiners.status', input)).body.data.status).toBe('unknown');
+    expect((await h.mcp.callTool('meetings.joiners.status', input)).content[0]?.text).toContain('unknown');
+    expect((await h.run(['meetings', 'joiners', 'status', SLUG])).out).toContain('unknown');
+    const pending = await h.api('meetings.joiners.sign_in', input);
+    expect(pending.status).toBe(202);
+    expect((await h.mcp.callTool('meetings.joiners.sign_in', input)).content[0]?.text).toContain(
+      pending.body.data.pending_approval.id,
+    );
+    expect((await h.run(['meetings', 'joiners', 'sign_in', SLUG, '--yes'])).exitCode).toBe(1);
+  });
+  it('stores the receptionist password only at terminal approval and keeps it out of settings, replies and doctor', async () => {
+    h = await meetingsHome({ realJoiners: true });
+    const input = { slug: SLUG, adapter: 'channel.meet-browser', settings: { google_account: 'desk@example.invalid' } };
+    const pending = await h.api('meetings.joiners.add', input);
+    expect(pending.status).toBe(202);
+    const approval = await h.run(['approve', pending.body.data.pending_approval.id], {
+      ...person,
+      ask: async (question: string) => (question.includes('"approve"') ? 'approve' : ''),
+    });
+    expect(approval.err).toBe('');
+    expect(keysHeld(h)).toBe(1);
+    const status = await h.api('meetings.joiners.status', { slug: SLUG });
+    const doctor = await h.run(['doctor']);
+    expect(doctor.out + doctor.err).toContain('Google Meet sign-in: unknown');
+    expect(JSON.stringify([approval, await joiners(h), status.body, doctor])).not.toContain(TYPED_KEY);
+  });
   it('joiners are added only through an approval', async () => {
     h = await meetingsHome();
     const input = { slug: SLUG, adapter: LINK_JOINER, settings: { region: 'eu' } };

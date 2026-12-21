@@ -155,9 +155,22 @@ export async function joinerDoctorFindings(
           findings.push({ level: 'warn', message: `${slug}: the meeting joiner ${id} is not in this version`, fix });
           continue;
         }
-        const checked = await withJoinerCheck(runtime, { slug, adapter, settings }, (joiner) =>
-          joiner.check('reachable'),
-        );
+        const checked = await withJoinerCheck(runtime, { slug, adapter, settings }, async (joiner) => {
+          if (joiner.accountStatus) {
+            const state = await joiner.accountStatus(false);
+            const message = `${slug} Google Meet sign-in: ${state.challenge ?? state.status}`;
+            findings.push(
+              state.status === 'signed_in'
+                ? { level: 'ok', message }
+                : {
+                    level: 'warn',
+                    message,
+                    fix: `Check google_account and run cardea meetings joiners sign_in ${slug}.`,
+                  },
+            );
+          }
+          return joiner.check('reachable');
+        });
         if (checked === undefined) continue;
         findings.push(
           checked.ok
@@ -382,6 +395,20 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       return { ok: true, readAt, complete, counts: meetings, changed };
     },
 
+    async account(home, slug, signIn) {
+      const { document } = await withReceptionistFile(home, slug, readSettings);
+      const entry = meetingsOf(document).joiners.find((item) => item.id === MEET_BROWSER_ID);
+      const adapter = linkJoiner(registry, kinds, MEET_BROWSER_ID);
+      if (entry && adapter) {
+        const result = await withRuntime(home, (runtime) =>
+          withJoinerCheck(runtime, { slug, adapter, settings: entry.settings }, async (joiner) =>
+            joiner.accountStatus?.(signIn),
+          ),
+        );
+        if (result) return result;
+      }
+      return { status: 'unknown', checked_at: new Date().toISOString() };
+    },
     secretFields: (adapter) => terminalSecretFields(linkJoiner(registry, kinds, adapter)),
 
     async joinerSetup(home, { slug, adapter, settings }) {
