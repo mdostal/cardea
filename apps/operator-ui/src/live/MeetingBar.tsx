@@ -133,7 +133,7 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
         { ...ref, name, deny },
         {
           confirm: ask({
-            title: action + ' this guest?',
+            title: `${action} this guest?`,
             detail: 'Display names are supplied by guests and do not prove identity.',
             action,
           }),

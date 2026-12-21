@@ -89,7 +89,7 @@ export interface LiveMeetings {
   /** Reads one receptionist's calendar now; `stopped` when this service does not watch it. */
   sync(slug: Slug): Promise<SyncOutcome>;
   join(slug: Slug, wanted: HandJoin, by: ChangeBy): Promise<MeetingActionResult>;
-  admit(slug: Slug, decision: GuestDecision): Promise<MeetingActionResult>;
+  admit(slug: Slug, decision: GuestDecision, by: ChangeBy): Promise<MeetingActionResult>;
   leave(slug: Slug, meeting: { id: string; handedOver: boolean }, by: ChangeBy): Promise<MeetingActionResult>;
   /** Answers the intro waiting in a meeting `slug` is in now (PANT-2766). */
   intro(slug: Slug, meeting: { id: string; answer: IntroAnswer }, by: ChangeBy): Promise<MeetingIntroResult>;
@@ -716,7 +716,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       }
     },
 
-    async admit(slug, decision) {
+    async admit(slug, decision, by) {
       const active = [...runs].filter(
         ([id, held]) => held.slug === slug && !held.leaving && (!decision.id || id === decision.id),
       );
@@ -726,6 +726,13 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       const [id, held] = match;
       if (!(await held.guests.decide(decision)))
         return { ok: false, reason: 'No unique matching knock or host controls unavailable. Check the live meeting.' };
+      await auditMeeting(
+        held.store,
+        held.store.receptionistId,
+        decision.expect ? 'expect' : decision.deny ? 'deny' : 'admit',
+        id,
+        by,
+      );
       return { ok: true, id, state: 'in_meeting', changed: true };
     },
     async leave(slug, { id, handedOver }, by) {

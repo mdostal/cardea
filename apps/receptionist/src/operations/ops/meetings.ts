@@ -286,7 +286,7 @@ export const meetingsAdmitOperation: Operation<typeof guestInput, typeof actionO
     scriptable: true,
   },
   async handler(ctx, { slug, ...decision }) {
-    return acted(await meetingsOf(ctx).admit(ctx.home, slug, decision));
+    return acted(await meetingsOf(ctx).admit(ctx.home, slug, decision, changedBy(ctx)));
   },
 };
 

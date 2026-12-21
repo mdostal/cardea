@@ -95,3 +95,29 @@ describe('J3.115 a meeting on the live panel', () => {
     expect(screen.queryByText('Meeting')).toBeNull();
   });
 });
+
+it.each(['Admit', 'Deny'])('renders a knock as text and confirms %s for this meeting', async (action) => {
+  const server = meetingsServer([meeting('m-1', -1, { state: 'in_meeting' })]);
+  const { services } = panel(server);
+  const name = '<img src=x>';
+  const knock = {
+    ...meetingState('m-1', 'in_meeting'),
+    type: 'meeting.knock',
+    data: { waiting: true },
+    untrusted: { name: { text: name, source: 'party' as const, truncated: false } },
+  };
+  push(services, [meetingState('m-1', 'in_meeting'), knock]);
+  expect(await within(bar()).findByText(name)).toBeTruthy();
+  expect(bar().querySelector('img')).toBeNull();
+  await userEvent.click(within(bar()).getByRole('button', { name: action }));
+  const dialog = await screen.findByRole('alertdialog');
+  expect(actions(server)).toEqual([]);
+  await userEvent.click(within(dialog).getByRole('button', { name: action }));
+  await waitFor(() =>
+    expect(actions(server)).toMatchObject([
+      { name: 'meetings.admit', input: { id: 'm-1', name, deny: action === 'Deny' } },
+    ]),
+  );
+  push(services, [{ ...knock, seq: knock.seq + 5, data: { waiting: false } }]);
+  expect(within(bar()).queryByText(name)).toBeNull();
+});

@@ -1,5 +1,5 @@
 interface Button {
-  ariaLabel: string | null;
+  getAttribute(name: string): string | null;
   disabled: boolean;
   closest(selector: string): unknown;
   checkVisibility(options: { visibilityProperty: boolean }): boolean;
@@ -27,12 +27,13 @@ export function knockDialog({
   const buttons = Array.from(document.querySelectorAll('[role="dialog"] button[aria-label]')).filter(
     (b) => visible(b) && !b.disabled,
   );
-  const names = buttons.flatMap((b) =>
-    b.ariaLabel?.startsWith('Admit ') && b.ariaLabel !== 'Admit all' ? [b.ariaLabel.slice(6)] : [],
-  );
+  const names = buttons.flatMap((b) => {
+    const label = b.getAttribute('aria-label');
+    return label?.startsWith('Admit ') && label !== 'Admit all' ? [label.slice(6)] : [];
+  });
   if (!action) return names;
   const label = (action.deny ? 'Deny ' : 'Admit ') + action.name;
-  const targets = buttons.filter((b) => b.ariaLabel === label);
+  const targets = buttons.filter((b) => b.getAttribute('aria-label') === label);
   if (names.filter((n) => n === action.name).length !== 1 || targets.length !== 1) return null;
   targets[0]?.click();
   return [];

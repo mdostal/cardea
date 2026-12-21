@@ -328,9 +328,9 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       return forwarded(home, 'meetings.join', { slug, way_in: wanted.text, confirm });
     },
 
-    async admit(home, slug, decision) {
+    async admit(home, slug, decision, by) {
       const live = liveOf(home);
-      if (live) return live.admit(slug, decision);
+      if (live) return live.admit(slug, decision, by);
       return forwarded(home, 'meetings.admit', { slug, ...decision, confirm: guestConfirmation(slug, decision) });
     },
     async leave(home, slug, meeting, by) {

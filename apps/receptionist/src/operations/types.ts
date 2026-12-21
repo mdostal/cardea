@@ -907,6 +907,7 @@ export interface MeetingsServices {
     home: HomePath,
     slug: Slug,
     decision: import('../meetings/admission.js').GuestDecision,
+    by: ChangeBy,
   ): Promise<MeetingActionResult>;
   leave(
     home: HomePath,
