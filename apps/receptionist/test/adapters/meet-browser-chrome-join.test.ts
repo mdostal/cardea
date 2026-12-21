@@ -12,7 +12,7 @@ const target = {
   link: 'https://meet.google.com/abc-defg-hij?authuser=1',
   displayName: 'Example Desk',
 };
-function harness(label: string, hold = false, opts: { guest?: boolean } = {}) {
+function harness(label: string, hold = false, opts: { guest?: boolean; authenticate?: () => Promise<boolean> } = {}) {
   const clock = meetingClock();
   const clicks: string[] = [];
   const filled: string[] = [];
@@ -79,7 +79,7 @@ function harness(label: string, hold = false, opts: { guest?: boolean } = {}) {
     },
   };
   const open = vi.fn(async () => ({ close, newPage: async () => page }) as unknown as BrowserContext);
-  const meet = googleMeet('/desk', async () => voice, clock, open, { onChat });
+  const meet = googleMeet('/desk', async () => voice, clock, open, { onChat }, undefined, undefined, opts.authenticate);
   const joiner = createMeetBrowserJoiner({ botUrl: 'http://127.0.0.1:8765', clock, meet });
   return { onChat, hostile, page, clock, joiner, clicks, filled, spoken, audio, close, open };
 }
@@ -133,6 +133,24 @@ it('caps the wait at five minutes and refuses foreign links before opening Chrom
   h.clock.elapse(1);
   expect(await result).toEqual({ state: 'refused', reason: 'not_admitted' });
   expect(h.close).toHaveBeenCalledTimes(1);
+});
+
+it.each([false, true])('checks the profile exactly once before opening Meet (verified=%s)', async (verified) => {
+  const authenticate = vi.fn(async () => verified);
+  const h = harness('Join now', false, { authenticate });
+  const result = await h.joiner.join({
+    meetingId: MEETING_ID,
+    target,
+    signal: new AbortController().signal,
+    onWaiting: vi.fn(),
+  });
+  expect(authenticate).toHaveBeenCalledTimes(1);
+  if (verified) expect(h.page.goto).toHaveBeenCalledOnce();
+  else {
+    expect(result).toEqual({ state: 'refused', reason: 'sign_in_required' });
+    expect(h.page.goto).not.toHaveBeenCalled();
+  }
+  await h.joiner.dispose();
 });
 
 it('asks for human sign-in instead of joining as a guest or following a redirect', async () => {

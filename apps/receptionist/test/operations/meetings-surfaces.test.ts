@@ -83,7 +83,12 @@ describe('meetings operations (J3.38)', () => {
       server.operations.map((op) => op.name).filter((name) => name.startsWith('meetings.'));
     try {
       expect(names(full)).toEqual(PLAN.filter(([, , , onMcp]) => onMcp).map(([name]) => name));
-      expect(names(reading)).toEqual(['meetings.list', 'meetings.show', 'meetings.chat.list']);
+      expect(names(reading)).toEqual([
+        'meetings.list',
+        'meetings.show',
+        'meetings.joiners.status',
+        'meetings.chat.list',
+      ]);
     } finally {
       await full.close();
       await reading.close();

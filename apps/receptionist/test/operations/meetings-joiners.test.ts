@@ -30,6 +30,19 @@ const joiners = async (home: MeetingsHome, name = SLUG) => {
 const keysHeld = (home: MeetingsHome) => readSecretsEnv(home.home).split(TYPED_KEY).length - 1;
 
 describe('meetings.joiners (J3.34)', () => {
+  it('reads status on all surfaces and requires human approval for sign-in', async () => {
+    h = await meetingsHome({ realJoiners: true });
+    const input = { slug: SLUG };
+    expect((await h.api('meetings.joiners.status', input)).body.data.status).toBe('unknown');
+    expect((await h.mcp.callTool('meetings.joiners.status', input)).content[0]?.text).toContain('unknown');
+    expect((await h.run(['meetings', 'joiners', 'status', SLUG])).out).toContain('unknown');
+    const pending = await h.api('meetings.joiners.sign_in', input);
+    expect(pending.status).toBe(202);
+    expect((await h.mcp.callTool('meetings.joiners.sign_in', input)).content[0]?.text).toContain(
+      pending.body.data.pending_approval.id,
+    );
+    expect((await h.run(['meetings', 'joiners', 'sign_in', SLUG, '--yes'])).exitCode).toBe(1);
+  });
   it('joiners are added only through an approval', async () => {
     h = await meetingsHome();
     const input = { slug: SLUG, adapter: LINK_JOINER, settings: { region: 'eu' } };
