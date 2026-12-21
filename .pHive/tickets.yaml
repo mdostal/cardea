@@ -248,3 +248,9 @@ tickets:
   PANT-2757:
     kind: plan
     why: "Planned epic s13 (meetings you attend), mapped eleven meeting stories to fixtures and live checks, recorded D97 to D101; planning only."
+  PANT-2810:
+    kind: decision
+    why: "Recorded four grill decisions and narrowed D42 in docs/deep-dive/02-decisions-and-open-questions.md; docs only."
+  PANT-3167:
+    kind: test
+    why: "scripts/research/ariadne-judge.e2e.ts waits for the wizard's suggested short name; research test only."
