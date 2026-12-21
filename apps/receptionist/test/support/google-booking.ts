@@ -13,7 +13,7 @@ import { CLIENT_ID, type FakeGoogle } from './fake-google-calendar.js';
 /** The concierge account the receptionists share (D69). */
 export const CONCIERGE = 'concierge@example.com';
 /** The secondary calendar Google made for one receptionist. */
-export const bookingCalendarOf = (slug: string): string => `cardea-${slug}-0001@group.calendar.google.com`;
+export const bookingCalendarOf = (slug: string): string => `cardea-${slug}-0001@group.calendar.example.com`;
 
 /** The adapter of `slug`, its calendar added to the fake; `account` null stores none. */
 export async function googleBooking(

@@ -130,8 +130,8 @@ describe('two receptionists on one account (T4)', () => {
           receptionist: slug,
           booked: new Set([booked]),
         }).map(({ uid }) => uid);
-      expect(own('alpha', a.bookingId)).toEqual([`${a.bookingId}@google.com`]);
-      expect(own('beta', b.bookingId)).toEqual([`${b.bookingId}@google.com`]);
+      expect(own('alpha', a.bookingId)).toEqual([`${a.bookingId}@calendar.example.com`]);
+      expect(own('beta', b.bookingId)).toEqual([`${b.bookingId}@calendar.example.com`]);
       // The bare account would have taken both: that is why it is never the invited address.
       expect(selectInvitations(shared, { select: 'attendee', inviteAddress: CONCIERGE })).toEqual([]);
       // Beta's marked copy is no meeting of alpha's, even read through beta's calendar.
@@ -187,8 +187,8 @@ describe('the sync over two calendars (PANT-3220)', () => {
       const outcome = await rig.read();
       expect(outcome).toMatchObject({ ok: true, complete: true, changed: 2 });
       const stored = await rig.all();
-      expect(stored.map(({ eventUid }) => eventUid).sort()).toEqual(['booked1@google.com', 'invited-1@example.com']);
-      expect(stored.find(({ eventUid }) => eventUid === 'booked1@google.com')).toMatchObject({
+      expect(stored.map(({ eventUid }) => eventUid).sort()).toEqual(['booked1@calendar.example.com', 'invited-1@example.com']);
+      expect(stored.find(({ eventUid }) => eventUid === 'booked1@calendar.example.com')).toMatchObject({
         state: 'scheduled',
         platform: 'google_meet',
         wayIn: 'link',
@@ -202,11 +202,11 @@ describe('the sync over two calendars (PANT-3220)', () => {
   it('one calendar named by both adapters is read once', async () => {
     let booked = 0;
     const calendar: CalendarReader = {
-      source: 'google:same@group.calendar.google.com',
+      source: 'google:same@group.calendar.example.com',
       list: async () => ({ events: [], complete: true, skipped: 0 }),
     };
     const reader = withBookedEvents(calendar, {
-      eventsSource: 'google:same@group.calendar.google.com',
+      eventsSource: 'google:same@group.calendar.example.com',
       listEvents: async () => {
         booked += 1;
         return { events: [], complete: true, skipped: 0 };
@@ -235,7 +235,7 @@ describe('the sync over two calendars (PANT-3220)', () => {
   });
 
   it('the marked copy wins over the plain one', () => {
-    const base = eventOf(googleEvent('same@google.com', '2027-03-02T13:00:00Z'));
+    const base = eventOf(googleEvent('same@calendar.example.com', '2027-03-02T13:00:00Z'));
     if (base === undefined || base === 'skipped') throw new Error('unreadable');
     const marked = { ...base, booked: { receptionist: 'studio', event: 'same' } };
     expect(mergeEvents([base], [marked])).toEqual([marked]);

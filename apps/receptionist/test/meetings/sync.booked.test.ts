@@ -16,7 +16,7 @@ const GUEST = 'guest@example.com';
 /** An event this receptionist booked: only its guest is invited, and it carries the mark. */
 const booked = (n: number, mark: Partial<NonNullable<CalendarEvent['booked']>> = {}, start = START) =>
   invite(start + n * 60 * MINUTE, {
-    uid: `booked${n}@google.com`,
+    uid: `booked${n}@calendar.example.com`,
     attendees: [{ address: GUEST }],
     booked: { receptionist: SLUG, event: `booked${n}`, booking: `bk_${n}`, ...mark },
   });
@@ -48,12 +48,12 @@ describe('selectInvitations keeps what was booked here (PANT-3220)', () => {
       receptionist: SLUG,
       booked: store,
     });
-    expect(kept.map(({ uid }) => uid)).toEqual(['booked1@google.com', 'invited-5@example.com']);
+    expect(kept.map(({ uid }) => uid)).toEqual(['booked1@calendar.example.com', 'invited-5@example.com']);
   });
 
   it('keeps it with no address to look for, where nothing else is an invitation', () => {
     const kept = selectInvitations(events, { select: 'attendee', receptionist: SLUG, booked: store });
-    expect(kept.map(({ uid }) => uid)).toEqual(['booked1@google.com']);
+    expect(kept.map(({ uid }) => uid)).toEqual(['booked1@calendar.example.com']);
   });
 
   it('the mark alone is no invitation', () => {
@@ -88,14 +88,14 @@ describe('the sync joins what was booked here (PANT-3220)', () => {
     ];
     expect(await rig.read()).toMatchObject({ ok: true, counts: { scheduled: 1 }, changed: 1 });
     const stored = await rig.all();
-    expect(stored.map(({ eventUid }) => eventUid)).toEqual(['booked1@google.com']);
+    expect(stored.map(({ eventUid }) => eventUid)).toEqual(['booked1@calendar.example.com']);
     // What is not booked here is dropped unread: no row, no event, nothing of its text anywhere.
     expect(JSON.stringify([stored, rig.events])).not.toContain('MARKER-PRIVATE');
     expect(rig.events).toHaveLength(1);
 
     rig.at(60 + 29.5);
     await rig.look();
-    expect(rig.joins.map(({ eventUid }) => eventUid)).toEqual(['booked1@google.com']);
+    expect(rig.joins.map(({ eventUid }) => eventUid)).toEqual(['booked1@calendar.example.com']);
   });
 
   it('without the receptionist or its booking store, a marked event is not taken', async () => {

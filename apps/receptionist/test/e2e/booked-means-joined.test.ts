@@ -91,7 +91,7 @@ it('a meeting the receptionist booked is queued to join after one sync tick', { 
   const meetings = await h.withStore((store) => store.list(10));
   expect(meetings).toHaveLength(1);
   expect(meetings[0]).toMatchObject({
-    eventUid: 'booked1@google.com',
+    eventUid: 'booked1@calendar.example.com',
     state: 'scheduled',
     platform: 'google_meet',
     wayIn: 'link',

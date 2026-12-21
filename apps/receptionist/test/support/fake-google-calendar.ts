@@ -134,7 +134,7 @@ export async function fakeGoogle(items: GoogleItem[] = []): Promise<FakeGoogle> 
     const event: GoogleItem = {
       kind: 'calendar#event',
       id: `booked${booked}`,
-      iCalUID: `booked${booked}@google.com`,
+      iCalUID: `booked${booked}@calendar.example.com`,
       status: 'confirmed',
       sequence: 0,
       organizer: { email: calendar, self: true },
