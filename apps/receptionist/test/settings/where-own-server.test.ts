@@ -243,6 +243,7 @@ describe('PANT-3022 host rental', () => {
     const id = notes?.match(/cardea approve (\S+)/)?.[1] ?? '';
     expect(id).not.toBe('');
     expect((await h.cli(['host', 'rent', 'studio', '--monthly-usd', '10.00', '--yes'])).code).not.toBe(0);
+    expect((await h.cli(['host', 'rent', 'missing', '--monthly-usd', '10.00'])).code).not.toBe(0);
     expect(ovh.calls).toHaveLength(1);
     expect(commands).toHaveLength(0);
     expect(remote.host.calls).toHaveLength(0);

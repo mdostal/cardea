@@ -81,6 +81,9 @@ export const hostRent: Operation<typeof rentInput, typeof rentOutput> = {
     const adapter = provider(ctx);
     const where = ctx.services.where;
     if (!where) throw new OperationError('The SSH installer is unavailable.');
+    const rows = await ctx.services.listReceptionists(ctx.home);
+    if (!rows.some((row) => row.slug === input.slug && row.state !== 'removing'))
+      throw new OperationError('Choose an existing receptionist before renting.');
     // Claim before spending. A concurrent approval or lost checkout response must never buy twice.
     if (ctx.approvalId) {
       const marker = join(ctx.home, `host-order-${encodeURIComponent(ctx.approvalId)}`);

@@ -134,6 +134,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'character       -               -',
         'outreach_check  -               -',
         'contacts_sink   -               -',
+        'host            -               -',
         '',
       ].join('\n'),
     );
@@ -161,6 +162,13 @@ describe('R0.15 settings: show (B5.8)', () => {
     };
     const mechanism = createAdapterMechanism({ env: {}, adapters: [...ADAPTERS, withCredentialField] });
     const service = createSettingsServices({ registry: mechanism.registry });
+    expect(
+      await service.setAdapter(
+        h.home,
+        { slug: slug('studio'), capability: 'host', adapter: 'host.ovh-us', settings: {} },
+        CLI,
+      ),
+    ).toMatchObject({ ok: false, reason: expect.stringContaining('install') });
     const set = await service.setAdapter(
       h.home,
       {
