@@ -95,6 +95,8 @@ export function mediaFor(
   /** One look for breakout rooms; a room's name stays in the tracker. */
   async function lookForRooms() {
     const step = rooms.step(await page.rooms().catch(() => undefined), clock.now());
+    // Stop forwarding before accepting a move. The new session listens after its disclosure.
+    if (stt && step.signals.some((signal) => signal.kind === 'moving')) ears.pause();
     if (step.act && !left.aborted) await page.rooms(step.act).catch(() => undefined);
     for (const signal of step.signals) {
       if (signal.kind === 'moved') {

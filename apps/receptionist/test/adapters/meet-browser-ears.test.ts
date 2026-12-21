@@ -125,3 +125,25 @@ it('uses a matching queued caption for an unmapped voice without guessing the ne
   expect(heard.mock.calls.map(([line]) => line.speaker)).toEqual(['Guest A', 'Participant']);
   ears.close();
 });
+
+it('discards pending captions and late finals across a breakout room move', () => {
+  const deliver = vi.fn();
+  const disable = vi.fn();
+  const ears = meetingEars(meetingClock(), deliver, vi.fn(), vi.fn(), disable);
+  const open = vi.fn((final: (text: string) => void) => ({ push: vi.fn(), close: () => final('old room') }));
+  const packet = { id: 1, at: 100, audio: Buffer.from(new Int16Array(512).fill(1500).buffer).toString('base64') };
+  ears.start(open);
+  ears.frame(packet);
+  ears.captions([{ text: 'old room', speaker: 'Guest A' }]);
+  ears.pause();
+  expect(disable).toHaveBeenCalledOnce();
+  ears.frame(packet);
+  expect(open).toHaveBeenCalledOnce();
+  ears.start(open);
+  ears.frame(packet);
+  open.mock.calls[0]?.[0]('late');
+  open.mock.calls[1]?.[0]('new room');
+  ears.failed();
+  expect(deliver).toHaveBeenCalledOnce();
+  expect(deliver).toHaveBeenCalledWith(expect.objectContaining({ text: 'new room', speaker: 'Participant' }));
+});

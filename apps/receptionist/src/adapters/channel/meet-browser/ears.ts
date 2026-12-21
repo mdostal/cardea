@@ -82,8 +82,9 @@ export function meetingEars(
   function clear() {
     open = undefined;
     finals.length = 0;
-    for (const receiver of receivers.values()) receiver.stream.close();
+    const retired = [...receivers.values()];
     receivers.clear();
+    for (const receiver of retired) receiver.stream.close();
   }
   function fallback(fallback: NonNullable<MeetingAudioMetric['fallback']>) {
     if (closed || !open) return;
@@ -168,6 +169,12 @@ export function meetingEars(
     }
   }
   return {
+    pause() {
+      clear();
+      waiting.length = 0;
+      lastVoice = -Infinity;
+      disable();
+    },
     start(stt: StreamingStt) {
       if (closed) return;
       open = stt;
