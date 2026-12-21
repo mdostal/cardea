@@ -56,7 +56,7 @@ it.runIf(binary)('answers a scripted second step on real hidden Chrome with only
     const chrome = await attachChrome(String(process.env.CARDEA_HOME), {
       binary: String(binary),
       env,
-      requireFresh: true,
+      ownedOnly: true,
       extraArgs: ['--disable-gpu', '--no-sandbox'],
     });
     try {

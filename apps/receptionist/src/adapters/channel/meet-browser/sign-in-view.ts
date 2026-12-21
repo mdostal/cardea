@@ -85,6 +85,8 @@ export async function castSignIn(page: Page, close: () => Promise<void>): Promis
 }
 
 export async function openSignInView(dir: string): Promise<SignInView> {
+  // Protocol tracing can record both screencast frames and typed secrets.
+  if (process.env.DEBUG || process.env.PWDEBUG) throw new Error('Disable protocol tracing before sign-in');
   const binary = stableChrome();
   if (!binary) throw new Error('Chrome unavailable');
   const profile = profileOf(dir);
@@ -101,7 +103,7 @@ export async function openSignInView(dir: string): Promise<SignInView> {
   }
   try {
     const { env } = await display.acquire();
-    chrome = await attachChrome(dir, { binary, env, requireFresh: true });
+    chrome = await attachChrome(dir, { binary, env, ownedOnly: true });
     const page = await chrome.newPage();
     await page.goto('https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Faccounts.google.com%2F', {
       waitUntil: 'domcontentloaded',
