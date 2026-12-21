@@ -4,6 +4,12 @@ export interface MeetingUtterance {
   kind?: 'speech' | 'chat';
 }
 
+export interface MeetingHearingSample {
+  captionsOn: boolean;
+  othersSpeaking: boolean;
+  othersCaptioned?: boolean;
+}
+
 export interface JoinRequest {
   meetingId: string;
   target: MeetingJoinTarget;
@@ -37,6 +43,8 @@ interrupt: fn<() => void>(),
 onRoom: fn<(cb: (signal: MeetingRoomSignal) => void) => void>().optional(),
 
 sendChat: fn<(text: string) => Promise<void>>().optional(),
+
+onHearing: fn<(cb: (sample: MeetingHearingSample) => void) => void>().optional(),
 
 attach: fn<(conversation: LiveConversation, contact: ContactRef) => Promise<void>>(),
 

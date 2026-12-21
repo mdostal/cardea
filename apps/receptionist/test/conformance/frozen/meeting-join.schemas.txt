@@ -50,7 +50,8 @@
                   "speak": {},
                   "interrupt": {},
                   "onRoom": {},
-                  "sendChat": {}
+                  "sendChat": {},
+                  "onHearing": {}
                 },
                 "required": [
                   "onState",
@@ -289,7 +290,8 @@
           "speak": {},
           "interrupt": {},
           "onRoom": {},
-          "sendChat": {}
+          "sendChat": {},
+          "onHearing": {}
         },
         "required": [
           "onState",
@@ -391,7 +393,8 @@
       "speak": {},
       "interrupt": {},
       "onRoom": {},
-      "sendChat": {}
+      "sendChat": {},
+      "onHearing": {}
     },
     "required": [
       "onState",
