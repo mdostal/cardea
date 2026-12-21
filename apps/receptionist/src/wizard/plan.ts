@@ -26,12 +26,13 @@ import { type ChoiceOption, choiceOptions, labelChoices, optionLabel, plannedOpt
 import { ACCOUNTS_SECTION, type AccountsAsk, accountsStep } from './steps/accounts.js';
 import { ANSWERS_SECTION, type AnswersAsk, answeringEnabled, answersRulesStep, answersStep } from './steps/answers.js';
 import {
-  asksForAddress,
   CALENDAR_POLICY_NOTE,
+  hasAddressStep,
   type InvitationsAsk,
   invitationsStep,
   inviteAddressStep,
   openingLineStep,
+  proposedInviteAddress,
 } from './steps/calendar.js';
 import {
   CHARACTER_FOLDER_STEP,
@@ -624,7 +625,10 @@ function resolve(
     if (ask.capability === CALENDAR_CAPABILITY) {
       hasCalendar = true;
       group.adapterSteps.push(coreStep(invitationsStep(preset.invitations)));
-      if (asksForAddress(answers)) group.adapterSteps.push(coreStep(inviteAddressStep(preset.invitations)));
+      if (hasAddressStep(answers)) {
+        const proposed = proposedInviteAddress(answers, preset.invitations);
+        group.adapterSteps.push(coreStep(inviteAddressStep(preset.invitations, proposed)));
+      }
       group.adapterSteps.push(coreStep(openingLineStep(preset.invitations)));
     }
     if ((chosen.routes?.length ?? 0) > 0) needsPublicAddress = true;
