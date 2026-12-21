@@ -219,7 +219,10 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
       let inside: MeetingMedia | undefined;
 
       let currentState: MeetingState = 'joining';
-      const publish = (state: MeetingState, extra: Pick<MeetingLogEntry, 'joinerId' | 'reason' | 'audio' | 'room'> = {}) => {
+      const publish = (
+        state: MeetingState,
+        extra: Pick<MeetingLogEntry, 'joinerId' | 'reason' | 'audio' | 'room'> = {},
+      ) => {
         currentState = state;
         const data = {
           state,
