@@ -1,6 +1,6 @@
 name: cardea-s13-meetings-you-attend
 title: Meetings you attend
-status: planned
+status: in_progress   # five stories already shipped under S2 and S10; the rest are pending (reconciled 2026-12-21, PANT-2783)
 target_codebase: .
 methodology: bdd
 depends_on_epic: cardea-s10-live-meetings

@@ -245,3 +245,6 @@ tickets:
   PANT-3200:
     kind: test
     why: "apps/receptionist/test/e2e/test-pack-start.test.ts gives the operator test-caller command more time on a loaded gate host; test only."
+  PANT-2757:
+    kind: plan
+    why: "Planned epic s13 (meetings you attend), mapped eleven meeting stories to fixtures and live checks, recorded D97 to D101; planning only."
