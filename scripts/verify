@@ -55,6 +55,15 @@ if ! node_ok; then
   exit 1
 fi
 
+# Check real-page evidence before installing dependencies or loading any DOM.
+# Ordinary runs also check all fixture files in npm run scan.
+if [[ ${CARDEA_MEET_REQUIRE_RECORDED:-0} == 1 ]]; then
+  step meet-recordings
+  unset CARDEA_MEET_FIXTURE_ROOT
+  node scripts/meet-fixtures.mjs check
+  node scripts/meet-fixtures.mjs status --require-recorded
+fi
+
 step install
 npm ci --ignore-scripts
 

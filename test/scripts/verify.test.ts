@@ -30,11 +30,17 @@ const STEPS = [
   'run release:dry-run',
 ];
 
-function runVerify(failOn?: string) {
+function runVerify(failOn?: string, strictMeet = false) {
   const dir = mkdtempSync(join(tmpdir(), 'cardea-verify-'));
   mkdirSync(join(dir, 'scripts'));
   mkdirSync(join(dir, 'bin'));
   copyFileSync(script, join(dir, 'scripts/verify'));
+  if (strictMeet) {
+    writeFileSync(
+      join(dir, 'scripts/meet-fixtures.mjs'),
+      "console.log(process.argv.slice(2).join(' ')); if (process.argv[2] === 'status') process.exit(1);",
+    );
+  }
   const log = join(dir, 'npm.log');
   writeFileSync(log, '');
   const fake = (name: string, body: string) => {
@@ -48,6 +54,7 @@ function runVerify(failOn?: string) {
     encoding: 'utf8',
     env: {
       ...process.env,
+      CARDEA_MEET_REQUIRE_RECORDED: strictMeet ? '1' : '0',
       PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
       VERIFY_LOG: log,
       VERIFY_FAIL: failOn ?? '',
@@ -58,6 +65,13 @@ function runVerify(failOn?: string) {
 }
 
 describe('scripts/verify', () => {
+  it('checks privacy and stops before install when required recordings are missing', () => {
+    const { status, stdout, calls } = runVerify(undefined, true);
+    expect(status).toBe(1);
+    expect(stdout).toContain('check\nstatus --require-recorded');
+    expect(calls).toEqual([]);
+  });
+
   it('runs every step in order and ends with VERIFY OK <commit> <date>', () => {
     const { status, stdout, calls } = runVerify();
     expect(status).toBe(0);
