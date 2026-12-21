@@ -46,6 +46,8 @@ export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<str
       model: EMBEDDINGS_MODEL_SUGGESTIONS['openai-compatible'].default,
       [EMBEDDINGS_REUSE_FIELD]: false,
     }),
+    'numbers.signalwire': Object.freeze({ country: 'US' }),
+    'channel.phone-signalwire': Object.freeze({ codec: 'PCMU@8000h' }),
     'numbers.plivo': Object.freeze({ country: 'US' }),
     'channel.phone-plivo': Object.freeze({ same_account_as_number: true }),
     'numbers.twilio': Object.freeze({ country: 'US' }),

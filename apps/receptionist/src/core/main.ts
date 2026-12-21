@@ -13,6 +13,7 @@ import { createHostedBots, type HostedBots } from '../adapters/channel/meet-host
 import { meetHostedDescriptor } from '../adapters/channel/meet-hosted/descriptor.js';
 import { PLIVO } from '../adapters/channel/phone-plivo/adapter.js';
 import { plivoDescriptor } from '../adapters/channel/phone-plivo/descriptor.js';
+import { signalWireDescriptor } from '../adapters/channel/phone-signalwire/descriptor.js';
 import { phoneTwilioDescriptor } from '../adapters/channel/phone-twilio/descriptor.js';
 import { type CallOwners, createCallOwners } from '../adapters/channel/phone-twilio/owners.js';
 import {
@@ -24,6 +25,7 @@ import {
   meetHostedUnwired,
   phoneTwilioUnwired,
   plivoUnwired,
+  signalWireUnwired,
 } from '../adapters/index.js';
 import { LLM_KEY_SECRET } from '../adapters/llm/descriptor-common.js';
 import { mnemosyneSpacesHere } from '../adapters/memory/mnemosyne/index.js';
@@ -1257,6 +1259,23 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   });
   const wired = new Map<AdapterDescriptor<string>, AdapterDescriptor<string>>([
     [phoneTwilioUnwired, wiredPhone],
+    [
+      signalWireUnwired,
+      signalWireDescriptor(async (scope) => {
+        const origin = made.get(scope);
+        if (!origin) throw new Error('Unknown SignalWire scope');
+        return {
+          ...(await wirePhone(scope)),
+          async resolveLine() {
+            return undefined;
+          },
+          async tts() {
+            const resolved = await origin.runtime.resolver.get(scope.id, 'tts');
+            return resolved.ok ? (resolved.instance as TtsAdapter) : undefined;
+          },
+        };
+      }),
+    ],
     [plivoUnwired, wiredPlivo],
     [
       livekitUnwired,
