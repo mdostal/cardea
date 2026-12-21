@@ -7,14 +7,12 @@
 // A word from somebody else that came through, or captions back on after they were off, is hearing again.
 // Each change is told once: `lost`, then `restored`, then `lost` again only after a new stretch.
 import type { MeetingHearingSample } from '../contracts/meeting.js';
+import type { HearingCause } from '../events/types.js';
 
 /** How long it may be deaf before it says so (`lostAfterMs`'s default). */
 export const HEARING_LOST_MS = 20_000;
 /** A gap between two looks longer than this counts as this much: a stalled tab is not speech heard. */
 const LOOK_MAX_MS = 2_000;
-
-/** Why it is deaf: the reason of a `hearing_lost` meeting state. */
-export type HearingCause = 'captions_off' | 'speech_not_captioned';
 
 export type HearingChange = { kind: 'lost'; cause: HearingCause } | { kind: 'restored' };
 

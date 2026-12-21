@@ -493,7 +493,9 @@ export function dataSchemaFindings(schema: z.ZodType, path = 'data'): string[] {
 /**
  * The states a meeting run reports. `waiting`, `operator_asked`, `changing_room` and `in_room` are events
  * only, never stored. `in_room` carries `room`: 0 for the main room, else the breakout room's number in
- * the order it was entered (never the platform's name of it).
+ * the order it was entered (never the platform's name of it). `hearing_lost` (with the reason
+ * `captions_off` or `speech_not_captioned`) and `hearing_restored` are events only too (PANT-2804): it is
+ * in the meeting, and cannot hear it, or can again.
  */
 export const MEETING_STATES = [
   'held',
@@ -506,10 +508,16 @@ export const MEETING_STATES = [
   'operator_asked',
   'changing_room',
   'in_room',
+  'hearing_lost',
+  'hearing_restored',
   'left',
   'failed',
 ] as const;
 export type MeetingState = (typeof MEETING_STATES)[number];
+
+/** Why the receptionist cannot hear a meeting (`hearing_lost`). */
+export const HEARING_CAUSES = ['captions_off', 'speech_not_captioned'] as const;
+export type HearingCause = (typeof HEARING_CAUSES)[number];
 
 /**
  * Every reason a meeting state can carry: the refusals, failures and leave reasons of plan section 4.1,
@@ -521,6 +529,7 @@ export const MEETING_STATE_REASONS = [
     ...JoinFailureSchema.options,
     ...LeaveReasonSchema.options,
     ...POLICY_REASONS,
+    ...HEARING_CAUSES,
   ]),
 ] as [string, ...string[]];
 
@@ -535,7 +544,7 @@ export const MEETING_STATE_SCHEMAS = {
 };
 
 export type MeetingStateData = z.infer<typeof MEETING_STATE_SCHEMAS.data> & {
-  reason?: JoinRefusal | JoinFailure | LeaveReason | PolicyReason;
+  reason?: JoinRefusal | JoinFailure | LeaveReason | PolicyReason | HearingCause;
 };
 
 /** A meeting state before the bus numbers and stamps it. */
