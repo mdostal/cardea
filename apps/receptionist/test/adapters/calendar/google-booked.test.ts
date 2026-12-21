@@ -187,7 +187,10 @@ describe('the sync over two calendars (PANT-3220)', () => {
       const outcome = await rig.read();
       expect(outcome).toMatchObject({ ok: true, complete: true, changed: 2 });
       const stored = await rig.all();
-      expect(stored.map(({ eventUid }) => eventUid).sort()).toEqual(['booked1@calendar.example.com', 'invited-1@example.com']);
+      expect(stored.map(({ eventUid }) => eventUid).sort()).toEqual([
+        'booked1@calendar.example.com',
+        'invited-1@example.com',
+      ]);
       expect(stored.find(({ eventUid }) => eventUid === 'booked1@calendar.example.com')).toMatchObject({
         state: 'scheduled',
         platform: 'google_meet',
