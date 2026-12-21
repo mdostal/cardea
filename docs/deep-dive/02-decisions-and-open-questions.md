@@ -175,7 +175,7 @@ D82 belongs to PANT-2919. D83 to D85 remain reserved. See D97 to D101 for meetin
 
 97. **D95 — Hold meeting bookings for approval (LOCKED 2026-12-20, PANT-2810).** Apply the phone default in meetings. Draft the booking and hold it for operator approval. Until approval, create no calendar event and send no invitation.
 
-98. **D96 — Join Google Meet through a Chrome extension (LOCKED 2026-12-20, PANT-2810).** The operator signs in once in a normal Chrome profile. A small Cardea extension uses that session to join Meet. Replace the Playwright launcher for live joins. Start Chrome without automation or test flags.
+98. **D96 — Join Google Meet through a Chrome extension (LOCKED 2026-12-20, PANT-2810).** The operator signs in once in a normal Chrome profile. A small Cardea extension uses that session to join Meet. For live joins, the extension supersedes both the Playwright launcher and the DevTools attachment added in PANT-2851. Start Chrome without automation or test flags.
 
 99. **D97 — Local capture is a separate way into a meeting (PANT-2757, planned).** The operator can take notes from their machine without adding a participant. Start with Linux and PipeWire. D51 still applies to every track. Require operator confirmation and tell everyone being recorded before starting. A prepared notice is insufficient. Stop on objection. Treat removal as an objection and never switch to listening locally to get around it. Offer chat and private voice notes that exclude room audio.
 
