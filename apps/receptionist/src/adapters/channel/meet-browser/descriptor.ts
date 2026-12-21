@@ -4,6 +4,7 @@
 import type { AdapterDescriptor, Scope, TtsAdapter } from '@cardea/conversation';
 import type { CharacterState } from '../../../character/format.js';
 import type { LiveChannelAdapter } from '../../../contracts/index.js';
+import type { StreamingStt } from '../../../contracts/meeting.js';
 import type { LiveChatLine } from '../../../meetings/chat/types.js';
 import type { CheckedJoiner, JoinerCheck } from '../../../meetings/joiner-check.js';
 import { openAttachedChrome } from './attach.js';
@@ -46,6 +47,7 @@ export interface MeetBrowserOptions {
   clock?: JoinerClock;
   /** Optional hook that resolves the receptionist's character voice and 0600 env file for the bot. */
   tts?: (scope: Scope) => Promise<TtsAdapter | undefined>;
+  stt?: (scope: Scope) => Promise<StreamingStt | undefined>;
   resolveVoice?: (scope: Scope) => Promise<BotVoiceConfig | undefined> | BotVoiceConfig | undefined;
   /** Optional hook that resolves the receptionist's character camera payload for Google Meet. */
   camera?: (scope: Scope, mode: MeetCameraMode) => Promise<MeetCameraConfig | undefined> | MeetCameraConfig | undefined;
@@ -194,6 +196,7 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
               : { subscribeState: (fn) => opts.subscribeCharacterState?.(scope, fn) ?? (() => {}) }),
           },
           opts.roomSound?.(scope),
+          async () => opts.stt?.(scope),
         ),
         ...(openWire === undefined ? {} : { openWire }),
       });

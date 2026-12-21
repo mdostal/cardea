@@ -14,6 +14,7 @@ import {
   FILLERS_RULES_SUFFIX,
   fixedRulesText,
   MEETING_RULES_SUFFIX,
+  MEETING_STANCE_RULES_SUFFIX,
   MENTION_FIRST_RULES_SUFFIX,
   operatorBlockText,
   RULES_VERSION,
@@ -83,11 +84,20 @@ export function createAnsweringRulesProvider(
   return provide(config, answeringVersion(answering), answering);
 }
 
-/** The rules in a meeting, with or without answering questions: a text and a version of their own. */
+/** How the receptionist is in a meeting (`meetings.stance`): taking part, or screening it as a call. */
+export type MeetingStance = 'meeting' | 'screen';
+
+/**
+ * The rules in a meeting, with or without answering questions: a text and a version of their own. With the
+ * stance `meeting` (PANT-2716) it takes part in the meeting; with `screen` it screens it as a call.
+ */
 export function createMeetingRulesProvider(
   config: ScreeningConfig,
   answering?: AnsweringRules,
+  stance: MeetingStance = 'screen',
 ): ScreeningRulesProvider {
   const version = answering === undefined ? RULES_VERSION : answeringVersion(answering, 'meeting');
-  return provide(config, `${version}${MEETING_RULES_SUFFIX}`, answering, 'meeting');
+  return stance === 'meeting'
+    ? provide(config, `${version}${MEETING_STANCE_RULES_SUFFIX}`, answering, 'meeting_stance')
+    : provide(config, `${version}${MEETING_RULES_SUFFIX}`, answering, 'meeting');
 }
