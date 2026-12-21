@@ -95,3 +95,34 @@ describe('J3.115 a meeting on the live panel', () => {
     expect(screen.queryByText('Meeting')).toBeNull();
   });
 });
+
+describe('PANT-2804 a meeting the receptionist cannot hear', () => {
+  it('raises a banner on hearing_lost, keeps it over other states, and drops it on hearing_restored', async () => {
+    const server = meetingsServer([meeting('m-1', -1, { state: 'in_meeting', platform: 'google_meet' })]);
+    const { services } = panel(server);
+    push(services, [meetingState('m-1', 'in_meeting')]);
+    expect(within(bar()).queryByRole('alert')).toBeNull();
+
+    push(services, [meetingState('m-1', 'hearing_lost', { reason: 'speech_not_captioned' })]);
+    const banner = within(bar()).getByRole('alert');
+    expect(banner.textContent).toBe(
+      'Cannot hear the meeting: somebody is speaking but none of their words reach it. Open the meeting to check its captions and sound.',
+    );
+    // The state stays what it was: the banner is told on top of it.
+    expect(bar().dataset.state).toBe('in_meeting');
+
+    push(services, [meetingState('m-1', 'operator_asked')]);
+    expect(bar().textContent).toContain('Asking you to come');
+    expect(within(bar()).getByRole('alert')).toBeTruthy();
+
+    push(services, [meetingState('m-1', 'hearing_restored')]);
+    expect(within(bar()).queryByRole('alert')).toBeNull();
+    expect(bar().textContent).toContain('Asking you to come');
+
+    push(services, [meetingState('m-1', 'hearing_lost', { reason: 'captions_off' })]);
+    expect(within(bar()).getByRole('alert').textContent).toContain('the captions are off');
+    push(services, [meetingState('m-1', 'changing_room')]);
+    expect(within(bar()).queryByRole('alert')).toBeNull();
+  });
+
+});
