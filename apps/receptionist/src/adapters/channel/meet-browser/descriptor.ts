@@ -25,6 +25,7 @@ import {
   MEET_BROWSER_ID,
   MEETING_BOT_VERSION,
   MeetBrowserSettingsSchema,
+  type MeetCameraMode,
   setupText,
   startCommand,
 } from './settings.js';
@@ -47,7 +48,7 @@ export interface MeetBrowserOptions {
   tts?: (scope: Scope) => Promise<TtsAdapter | undefined>;
   resolveVoice?: (scope: Scope) => Promise<BotVoiceConfig | undefined> | BotVoiceConfig | undefined;
   /** Optional hook that resolves the receptionist's character camera payload for Google Meet. */
-  camera?: (scope: Scope) => Promise<MeetCameraConfig | undefined> | MeetCameraConfig | undefined;
+  camera?: (scope: Scope, mode: MeetCameraMode) => Promise<MeetCameraConfig | undefined> | MeetCameraConfig | undefined;
   /** Optional hook that subscribes to `character.state` events for this receptionist. */
   subscribeCharacterState?: (scope: Scope, onState: (state: CharacterState) => void) => () => void;
   /** Optional hook that gives the receptionist's room sound for a Google Meet (D79). */
@@ -167,7 +168,11 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
       return [{ level: 'ok', message: `${MEET_BROWSER_ID}: no secret to set; the bot itself is checked apart.` }];
     },
     async create(scope, settings): Promise<MeetBrowserChannel> {
-      const { loopback_url: botUrl, google_meet_chrome: mode } = MeetBrowserSettingsSchema.parse(settings ?? {});
+      const {
+        loopback_url: botUrl,
+        google_meet_chrome: mode,
+        meet_camera: cameraMode,
+      } = MeetBrowserSettingsSchema.parse(settings ?? {});
       const { openWire, clock = realClock, resolveVoice } = opts;
       const voice = await resolveVoice?.(scope);
       const tts = async () => opts.tts?.(scope);
@@ -183,7 +188,7 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
             ...(mode === 'attach' && opts.onChat
               ? { onChat: async (id: string, lines: LiveChatLine[]) => opts.onChat?.(scope, id, lines) }
               : {}),
-            resolveCamera: () => opts.camera?.(scope),
+            resolveCamera: () => opts.camera?.(scope, cameraMode),
             ...(opts.subscribeCharacterState === undefined
               ? {}
               : { subscribeState: (fn) => opts.subscribeCharacterState?.(scope, fn) ?? (() => {}) }),
