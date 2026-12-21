@@ -4,6 +4,7 @@ import type { CharacterState } from '../../../character/format.js';
 import type {
   JoinRequest,
   JoinResult,
+  MeetingHearingSample,
   MeetingRoomSignal,
   MeetingStateSignal,
   MeetingUtterance,
@@ -40,6 +41,8 @@ type Controls = ReturnType<typeof meetPage>;
 
 /** How often the caption loop also looks for breakout rooms: every so many reads. */
 const ROOMS_EVERY = 5;
+/** How often, in reads, captions found off are turned on again (PANT-2804). */
+const CAPTIONS_EVERY = 25;
 
 function mediaFor(
   page: Controls,
@@ -52,10 +55,12 @@ function mediaFor(
   const states = new Set<(event: MeetingStateSignal) => void>();
   const listeners = new Set<(line: MeetingUtterance) => void>();
   const movers = new Set<(signal: MeetingRoomSignal) => void>();
+  const ears = new Set<(sample: MeetingHearingSample) => void>();
   let read = captionReader();
   const echo = createEchoGuard(clock.now);
   const rooms = roomTracker();
   let reads = 0;
+  let captioning = false;
   let people: number | undefined;
   let speaking: AbortController | undefined;
   let timer: unknown;
@@ -100,6 +105,20 @@ function mediaFor(
       for (const line of read(sample.captions, clock.now())) {
         if (!echo.isEcho(line.text)) for (const cb of listeners) cb(line);
       }
+      if (!left.aborted && !rooms.moving()) {
+        const { captionsOn, othersSpeaking } = sample;
+        for (const cb of ears) cb({ captionsOn, othersSpeaking });
+        // Somebody turned the captions off: turned on again now and then, never waited for here.
+        if (!captionsOn && !captioning && reads % CAPTIONS_EVERY === 0) {
+          captioning = true;
+          void page
+            .ensureCaptions()
+            .catch(() => {})
+            .finally(() => {
+              captioning = false;
+            });
+        }
+      }
       if (!left.aborted) timer = clock.setTimeout(poll, 200);
     } catch {
       emit('lost');
@@ -125,6 +144,9 @@ function mediaFor(
     },
     onRoom(cb) {
       movers.add(cb);
+    },
+    onHearing(cb) {
+      ears.add(cb);
     },
     async sendChat(text) {
       if (left.aborted) throw new Error('Meet chat unavailable');

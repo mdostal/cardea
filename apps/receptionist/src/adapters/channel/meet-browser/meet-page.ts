@@ -436,7 +436,17 @@ export function snapshot() {
     };
   });
   const count = document.querySelector('.uGOf1d')?.textContent?.trim();
-  return { captions, count: count ? Number(count) : undefined };
+  // Whether it can hear (PANT-2804): captions are on when their region shows, or the button offers to
+  // turn them off; somebody else is speaking when a tile other than its own says so.
+  const labelled = (re: RegExp) =>
+    Array.from(document.querySelectorAll('button')).some((b) => re.test(b.getAttribute('aria-label') ?? ''));
+  const captionsOn =
+    document.querySelector('[role="region"][aria-label="Captions"], [data-captions-region]') !== null ||
+    labelled(/^turn off captions/i);
+  const othersSpeaking = Array.from(document.querySelectorAll('[data-participant-id][data-speaking="true"]')).some(
+    (tile) => tile.getAttribute('data-self') !== 'true',
+  );
+  return { captions, count: count ? Number(count) : undefined, captionsOn, othersSpeaking };
 }
 
 export function captionReader() {

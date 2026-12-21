@@ -28,13 +28,22 @@ const SPEAKER_MAX = 120;
 
 const words = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
+/**
+ * The words of a caption that may be missing from a line and still make it that line's echo: a
+ * pronunciation hint respells a name for the voice, and the captions write down what they heard, never
+ * what was written (PANT-2804). One word in four, of a caption of six words or more.
+ */
+export function echoMisses(captionWords: number): number {
+  return captionWords >= 6 ? Math.floor(captionWords / 4) : 0;
+}
+
 /** What the receptionist is saying or has just said. */
 export function createEchoGuard(now: () => number) {
-  let lines: { words: string; endedAt?: number }[] = [];
+  let lines: { words: Set<string>; endedAt?: number }[] = [];
   return {
     /** The receptionist begins a line; the returned function says it stopped. */
     begin(text: string): () => void {
-      const line: { words: string; endedAt?: number } = { words: ` ${words(text).join(' ')} ` };
+      const line: { words: Set<string>; endedAt?: number } = { words: new Set(words(text)) };
       lines.push(line);
       return () => {
         line.endedAt = now();
@@ -44,7 +53,8 @@ export function createEchoGuard(now: () => number) {
       lines = lines.filter(({ endedAt }) => endedAt === undefined || now() - endedAt <= ECHO_MS);
       const said = words(text);
       if (said.length < ECHO_WORDS) return false;
-      return lines.some((line) => line.words.includes(` ${said.join(' ')} `));
+      const allowed = echoMisses(said.length);
+      return lines.some((line) => said.filter((word) => !line.words.has(word)).length <= allowed);
     },
   };
 }
