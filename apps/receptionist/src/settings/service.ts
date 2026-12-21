@@ -10,7 +10,7 @@
 import { userInfo } from 'node:os';
 import type { Registry, ResolverChoice } from '@cardea/conversation';
 import { isSupportedCountry } from 'libphonenumber-js';
-import { plannedRefusal } from '../adapters/planned.js';
+import { HOST_CAPABILITY, plannedRefusal } from '../adapters/planned.js';
 import { SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
 import { claimFolder } from '../adapters/storage/fs-store.js';
 import {
@@ -1390,6 +1390,7 @@ export function settingsProblem(document: SettingsDocument, registry: Registry):
   for (const [capability, choice] of Object.entries(document.adapters)) {
     if (!registry.capabilities.includes(capability)) return `unknown capability ${capability}`;
     if (choice === null) continue;
+    if (capability === HOST_CAPABILITY) return 'Choose a server for the install under Where it runs.';
     const adapter = registry.get(choice.id);
     if (adapter === undefined) return `unknown adapter ${choice.id}`;
     if (adapter.capability !== capability) return `${choice.id} is not a ${capability} adapter`;
@@ -1767,6 +1768,8 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
           // Planned and not built yet: refused with its ticket, whatever the capability (PANT-3021).
           const planned = plannedRefusal(adapterId);
           if (planned !== undefined) throw new SettingsError(planned);
+          if (capability === HOST_CAPABILITY)
+            throw new SettingsError('Choose a server for the install under Where it runs.');
           const adapter = ADAPTER_ID.test(adapterId) ? registry.get(adapterId) : undefined;
           if (adapter === undefined || adapter.capability !== capability) {
             const named = ADAPTER_ID.test(adapterId) ? adapterId : 'that';

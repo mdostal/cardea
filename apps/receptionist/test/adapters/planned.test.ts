@@ -37,7 +37,6 @@ const TICKETS: Readonly<Record<string, string>> = {
   'numbers.sip-trunk': 'PANT-3025',
   'numbers.bandwidth': 'PANT-3026',
   'numbers.sinch': 'PANT-3027',
-  'host.ovh-us': 'PANT-3022',
   'host.netcup': 'PANT-3028',
   'host.ionos': 'PANT-3029',
   'host.contabo': 'PANT-3030',
@@ -77,7 +76,7 @@ describe('PANT-3021: the planned list', () => {
       'Bandwidth',
       'Sinch',
     ]);
-    expect(plannedFor(HOST_CAPABILITY)).toHaveLength(7);
+    expect(plannedFor(HOST_CAPABILITY)).toHaveLength(6);
   });
 
   it('a planned entry has no factory, and a planned id that is also built fails', () => {
@@ -128,7 +127,10 @@ describe('PANT-3021: adapters list shows them on the CLI, API and MCP', () => {
       adapters: ListRow[];
     };
     expect(host.capabilities).toEqual(['host']);
-    expect(host.adapters.map((row) => row.adapter)).toEqual(plannedFor('host').map((entry) => entry.id));
+    expect(host.adapters.map((row) => row.adapter)).toEqual([
+      'host.ovh-us',
+      ...plannedFor('host').map((entry) => entry.id),
+    ]);
 
     // In words, the state and the ticket are on the line.
     const words = await cli.run('adapters', 'list', '--capability', 'numbers');
@@ -260,7 +262,7 @@ describe('PANT-3021: choosing a planned id is refused with its ticket', () => {
       ['adapters.numbers', 'numbers.signalwire', 'PANT-3023'],
       ['reach.carrier', 'telnyx', 'PANT-3024'],
       ['reach.carrier', 'numbers.sinch', 'PANT-3027'],
-      ['where.place', 'host.ovh-us', 'PANT-3022'],
+      ['where.provider', 'host.netcup', 'PANT-3028'],
     ] as const) {
       const spy = applySpy();
       const result = await runWizard({
@@ -331,12 +333,12 @@ describe('PANT-3021: the wizard lists them after the built choices', () => {
   });
 
   it('"Where it runs": this machine and your server, then the servers to rent', () => {
-    const plan = buildWizardPlan(registry, presetOf({}), { 'where.skip': false });
-    const field = plan.steps.find((step) => step.id === 'where.place')?.fields[0] as PlanField;
-    expect(field.choices).toEqual(['this-machine', 'own-server']);
+    const plan = buildWizardPlan(registry, presetOf({}), { 'where.skip': false, 'where.place': 'rent-server' });
+    const place = plan.steps.find((step) => step.id === 'where.place')?.fields[0];
+    expect(place?.choices).toEqual(['this-machine', 'own-server', 'rent-server']);
+    const field = plan.steps.find((step) => step.id === 'where.provider')?.fields[0] as PlanField;
+    expect(field.choices).toEqual(['host.ovh-us']);
     expect((field.options ?? []).map((option) => option.label)).toEqual([
-      'This machine',
-      'A server of yours',
       'OVH (United States)',
       'Netcup',
       'IONOS',
@@ -346,7 +348,7 @@ describe('PANT-3021: the wizard lists them after the built choices', () => {
       'DigitalOcean',
     ]);
     expect(fieldProblem(field, 'host.vultr')).toContain('PANT-3032');
-    expect(fieldProblem(field, 'own-server')).toBeUndefined();
+    expect(fieldProblem(field, 'host.ovh-us')).toBeUndefined();
   });
 
   it('at the terminal they are listed unnumbered, and typing one is refused with its ticket', async () => {

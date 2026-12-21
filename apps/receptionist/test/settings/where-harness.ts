@@ -32,7 +32,14 @@ export interface WhereHome extends ReturnType<typeof setupHome> {
   cli(argv: string[]): Promise<{ out: string; err: string; code: number }>;
 }
 
-export function whereHome(opts: { local?: FakeHost; remote?: FakeHost; deps?: Partial<WhereDeps> } = {}): WhereHome {
+export function whereHome(
+  opts: {
+    askSecret?: NonNullable<CliRuntime['askSecret']>;
+    local?: FakeHost;
+    remote?: FakeHost;
+    deps?: Partial<WhereDeps>;
+  } = {},
+): WhereHome {
   const h = setupHome();
   const local = opts.local ?? fakeHost({ tar: true });
   const remote = opts.remote ?? fakeHost({ where: SERVER });
@@ -81,6 +88,7 @@ export function whereHome(opts: { local?: FakeHost; remote?: FakeHost; deps?: Pa
           code = value;
         },
         ...person,
+        ...(opts.askSecret ? { askSecret: opts.askSecret } : {}),
       });
       await program.parseAsync(argv, { from: 'user' });
       return { out: out.join(''), err: err.join(''), code };

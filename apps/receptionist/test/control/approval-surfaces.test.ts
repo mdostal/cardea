@@ -98,6 +98,18 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "host.inspect",
+          "when": "always",
+        },
+        {
+          "operation": "host.release",
+          "when": "always",
+        },
+        {
+          "operation": "host.rent",
+          "when": "always",
+        },
+        {
           "operation": "knowledge.add",
           "when": "public=true or level assigned",
         },
