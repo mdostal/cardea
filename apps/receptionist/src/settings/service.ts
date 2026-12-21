@@ -373,10 +373,14 @@ export function withChoices(
   for (const changed of invites.changed) rows.push({ kind: SETTINGS_CHANGED, ...by, ...changed });
   const setup = choices.scripted;
   if (setup) {
-    for (const block of ['meetings', 'booking'] as const) {
-      if (!setup[block]) continue;
-      document = { ...document, [block]: { ...document[block], ...setup[block] } };
-      for (const key of Object.keys(setup[block])) rows.push({ kind: SETTINGS_CHANGED, ...by, key: `${block}.${key}` });
+    if (setup.meetings) {
+      document = { ...document, meetings: { ...document.meetings, ...setup.meetings } };
+      for (const key of Object.keys(setup.meetings))
+        rows.push({ kind: SETTINGS_CHANGED, ...by, key: `meetings.${key}` });
+    }
+    if (setup.booking) {
+      document = { ...document, booking: { ...document.booking, ...setup.booking } };
+      for (const key of Object.keys(setup.booking)) rows.push({ kind: SETTINGS_CHANGED, ...by, key: `booking.${key}` });
     }
     if (setup.level !== undefined) {
       document = { ...document, level: setup.level };
