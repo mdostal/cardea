@@ -55,7 +55,7 @@ export const STACK_GROUPS: readonly StackGroup[] = Object.freeze([
         capability: 'tts',
         label: 'Text to speech',
         recommended: null,
-        why: 'The voice runtime speaks the replies itself.',
+        why: 'The voice runtime speaks the replies itself; on a Plivo line a voice set here speaks them instead.',
       },
     ],
   },
@@ -142,6 +142,8 @@ export function recommendedAdapter(capability: string, answersPhone: boolean): s
 export const ADAPTER_NOTES: Readonly<Record<string, string>> = Object.freeze({
   'voice_runtime.carrier_speech':
     'Cost: billed by the carrier per call-minute. Speed: quickest to set up; the carrier does the speech.',
+  'voice_runtime.gemini_live':
+    'Cost: Google bills Live audio per minute; a three-minute call is a few cents. Speed: low delay; Plivo lines only, and Google hears the callers.',
   'voice_runtime.livekit':
     'Cost: speech billed per minute by its provider. Speed: low delay; runs a local server on this machine (browser voice only in this version).',
   'llm.google': 'Cost: lowest per call of the hosted models. Speed: fast.',
@@ -173,6 +175,13 @@ export interface StackConflict {
 }
 
 export const STACK_CONFLICTS: readonly StackConflict[] = Object.freeze([
+  {
+    adapter: 'voice_runtime.gemini_live',
+    capability: 'channel',
+    with: ['channel.phone-twilio'],
+    reason:
+      'Gemini Live answers Plivo phone lines only in this version; a Twilio number needs carrier speech (voice_runtime.carrier_speech).',
+  },
   {
     adapter: 'voice_runtime.livekit',
     capability: 'channel',

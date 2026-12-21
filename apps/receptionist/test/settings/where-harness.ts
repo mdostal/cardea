@@ -2,6 +2,7 @@
 // over the test registry, with the `where` services built on fake hosts (test/support/fake-host.ts):
 // one plays this machine's service manager, one the operator's server behind SSH. A person at the
 // terminal approves. Nothing reaches systemd, Podman, SSH or a network.
+
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createProgram } from '../../src/cli/program.js';
@@ -12,6 +13,7 @@ import type { OperationServices } from '../../src/operations/types.js';
 import { createWhereServices, type WhereDeps } from '../../src/where/services.js';
 import { createSetupServices } from '../../src/wizard/setup.js';
 import { type FakeHost, fakeHost } from '../support/fake-host.js';
+import { testHomeRoot } from '../support/test-home.js';
 import { OS_USER, setupHome } from '../wizard/setup-support.js';
 
 /** The SSH host the tests move to: a reserved example name, never a real host. */
@@ -86,7 +88,7 @@ export function whereHome(opts: { local?: FakeHost; remote?: FakeHost; deps?: Pa
 
 /** A folder in the test's scratch space that plays the server's own disk. */
 export function serverDisk(name: string): HomePath {
-  const dir = join(process.env.CARDEA_HOME ?? '', name);
+  const dir = join(testHomeRoot(), name);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   return dir as HomePath;
 }

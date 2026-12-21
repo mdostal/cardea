@@ -111,7 +111,7 @@ describe('D4.23: meetings.opening_line and meetings.display_name', () => {
         clock: fakeClock(),
         store: { record: async () => {} },
         host,
-        events: { publishMeeting: (() => ({})) as never },
+        events: { subscribe: () => () => {}, publishMeeting: (() => ({})) as never },
       });
 
       const run = runner.start({

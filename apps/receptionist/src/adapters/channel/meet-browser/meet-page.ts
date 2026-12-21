@@ -3,10 +3,21 @@ import { CHARACTER_DEFAULT_BACKGROUND, type CharacterState } from '../../../char
 import type { JoinRefusal, MeetingUtterance } from '../../../contracts/meeting.js';
 import type { MeetCameraConfig } from './camera.js';
 import { installReceivers, toggleCapture } from './remote-audio.js';
+import { readRooms } from './rooms.js';
 
 // These globals exist only inside the serialized page callbacks. Keep the server's Node types intact.
+interface PageAudioBuffer {
+  numberOfChannels: number;
+  getChannelData(channel: number): Float32Array;
+}
+interface RoomGain {
+  gain: { value: number };
+  connect(destination: unknown): void;
+  disconnect(): void;
+}
 interface AudioSource {
-  buffer: unknown;
+  buffer: PageAudioBuffer;
+  loop?: boolean;
   connect(destination: unknown): void;
   start(): void;
   stop(): void;
@@ -51,9 +62,10 @@ interface PageImage {
 declare const AudioContext: new () => {
   createMediaStreamDestination(): { stream: PageStream };
   createBufferSource(): AudioSource;
+  createGain(): RoomGain;
   createAnalyser?(): PageAnalyser;
   resume(): Promise<void>;
-  decodeAudioData(data: ArrayBuffer): Promise<unknown>;
+  decodeAudioData(data: ArrayBuffer): Promise<PageAudioBuffer>;
 };
 declare const MediaStream: (new (tracks?: unknown[]) => PageStream) | undefined;
 declare const Image: (new () => PageImage) | undefined;
@@ -293,12 +305,41 @@ export function installVoice(camera?: MeetCameraConfig & { displayName?: string 
     throw new DOMException('No camera', 'NotFoundError');
   };
 
+  // Bound the sum for every loop position, even for an imported clip with isolated loud peaks.
+  // Measure after decoding/resampling. Only the room gain changes, never the voice or mouth signal.
+  const peak = (buffer: PageAudioBuffer) => {
+    let max = 0;
+    for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+      const samples = buffer.getChannelData(channel);
+      for (const sample of samples) max = Math.max(max, Math.abs(sample));
+    }
+    return max;
+  };
+  let room: { source: AudioSource; volume: RoomGain; peak: number } | undefined;
+  const limitRoom = () => {
+    if (!room?.peak) return;
+    const headroom = current ? Math.max(0, 1 - peak(current.buffer)) : 1;
+    room.volume.gain.value = Math.min(1, headroom / room.peak);
+  };
   const stop = () => {
     generation++;
     const playing = !!current;
     current?.stop();
     current = undefined;
+    limitRoom();
     return playing ? performance.now() : undefined;
+  };
+  // Room sound (D79): one looping source into the same output as the voice, never into the analyser
+  // (the character's mouth moves with the voice only). The clip arrives at its set, low level.
+  let roomGeneration = 0;
+  const stopRoomSound = () => {
+    roomGeneration++;
+    try {
+      room?.source.stop();
+      room?.source.disconnect();
+      room?.volume.disconnect();
+    } catch {}
+    room = undefined;
   };
   const stopCamera = () => {
     if (cameraTimer !== undefined) {
@@ -310,6 +351,24 @@ export function installVoice(camera?: MeetCameraConfig & { displayName?: string 
   Object.assign(window, {
     cardeaVoice: {
       stop,
+      stopRoomSound,
+      async roomSound(encoded: string) {
+        stopRoomSound();
+        const token = roomGeneration;
+        await context.resume();
+        const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+        const buffer = await context.decodeAudioData(bytes.buffer);
+        if (token !== roomGeneration) return;
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        const volume = context.createGain();
+        source.connect(volume);
+        volume.connect(output);
+        room = { source, volume, peak: peak(buffer) };
+        limitRoom();
+        source.start();
+      },
       async play(encoded: string) {
         stop();
         const token = generation;
@@ -322,11 +381,15 @@ export function installVoice(camera?: MeetCameraConfig & { displayName?: string 
         source.connect(output);
         if (analyser) source.connect(analyser);
         current = source;
+        limitRoom();
         return new Promise<number>((resolve) => {
           const started = performance.now();
           source.onended = () => {
             source.disconnect();
-            if (current === source) current = undefined;
+            if (current === source) {
+              current = undefined;
+              limitRoom();
+            }
             resolve(started);
           };
           source.start();
@@ -349,7 +412,12 @@ export function installVoice(camera?: MeetCameraConfig & { displayName?: string 
 
 interface MeetWindow {
   top: MeetWindow;
-  cardeaVoice: { play(encoded: string): Promise<number | undefined>; stop(): number | undefined };
+  cardeaVoice: {
+    play(encoded: string): Promise<number | undefined>;
+    stop(): number | undefined;
+    roomSound(encoded: string): Promise<void>;
+    stopRoomSound(): void;
+  };
   cardeaCamera?: { setState(state: string): void; state(): string; stop(): void };
   captionIds?: WeakMap<CaptionElement, number>;
   lastId?: number;
@@ -411,6 +479,14 @@ export function meetPage(page: Page, capture = false) {
   let admitted = false;
   let receive: ((packet: unknown) => void) | undefined;
   let installed = false;
+  /** Captions are per call: on after joining, and again in every room. */
+  const ensureCaptions = async () => {
+    await captions
+      .or(button(/^turn off captions/i))
+      .first()
+      .waitFor({ timeout: 10000 });
+    if (await captions.isVisible()) await captions.click({ timeout: 3000 });
+  };
   return {
     async enter(
       url: string,
@@ -453,16 +529,15 @@ export function meetPage(page: Page, capture = false) {
       if (await signIn.isVisible()) return 'sign_in_required';
       admitted = true;
       if (await muted.isVisible()) await muted.click({ timeout: 3000 });
-      await captions
-        .or(button(/^turn off captions/i))
-        .first()
-        .waitFor({ timeout: 10000 });
-      if (await captions.isVisible()) await captions.click({ timeout: 3000 });
+      await ensureCaptions();
     },
     async capture(cb?: (packet: unknown) => void) {
       receive = cb;
       return installed && page.evaluate(toggleCapture, !!cb);
     },
+    ensureCaptions,
+    /** What the tab shows about breakout rooms; with `act`, presses that prompt's button. */
+    rooms: (act?: 'join' | 'return') => page.evaluate(readRooms, act ?? ''),
     async read() {
       if (!(await hangup.isVisible())) return undefined;
       return page.evaluate(snapshot);
@@ -470,9 +545,14 @@ export function meetPage(page: Page, capture = false) {
     play: (audio: Uint8Array) =>
       page.evaluate((data) => window.cardeaVoice.play(data), Buffer.from(audio).toString('base64')),
     stop: () => page.evaluate(() => window.cardeaVoice.stop()),
+    /** Starts the room sound: `wav` is one seamless loop at its level, played until stopped. */
+    roomSound: (wav: Uint8Array) =>
+      page.evaluate((data) => window.cardeaVoice.roomSound(data), Buffer.from(wav).toString('base64')),
+    stopRoomSound: () => page.evaluate(() => window.cardeaVoice.stopRoomSound()),
     setCameraState: (state: CharacterState) => page.evaluate((next) => window.cardeaCamera?.setState(next), state),
     async leave() {
       if (admitted && new URL(page.url()).origin === 'https://meet.google.com') {
+        await page.evaluate(() => window.cardeaVoice?.stopRoomSound()).catch(() => {});
         await page.evaluate(() => window.cardeaCamera?.stop()).catch(() => {});
         if (await hangup.isVisible()) await hangup.click({ timeout: 2000 });
       }

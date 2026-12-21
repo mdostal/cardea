@@ -10,6 +10,7 @@ import { openSystemStore } from '../../store/system-store.js';
 import {
   type AnswerValue,
   adapterChoiceKey,
+  adapterTitles,
   buildWizardPlan,
   type PlanField,
   type PlanStep,
@@ -20,6 +21,7 @@ import { secretFieldOf, secretFields } from '../../wizard/secret-fields.js';
 import {
   APPLY_STEP_ID,
   BRAND_KEY,
+  CALENDAR_CAPABILITY,
   presetOf,
   REVIEW_STEP_ID,
   reviewLines,
@@ -59,7 +61,8 @@ const fieldOutput = z.strictObject({
   labels: z.strictObject({ yes: z.string(), no: z.string() }).optional(),
   /**
    * How each choice reads, in the order of `choices` (PANT-2740): a plain label, what it is for, and
-   * its cost and speed. `value` is the raw id, shown only under the technical names.
+   * its cost and speed. `value` is the raw id, shown only under the technical names. Planned options
+   * (PANT-3021) follow the built ones and are not in `choices`.
    */
   options: z
     .array(
@@ -68,6 +71,8 @@ const fieldOutput = z.strictObject({
         label: z.string(),
         about: z.string().optional(),
         note: z.string().optional(),
+        /** Set on an option that is planned and not built yet: after the built ones, never a choice. */
+        planned: z.strictObject({ ticket: z.string() }).optional(),
       }),
     )
     .optional(),
@@ -109,10 +114,17 @@ const nextOutput = z.strictObject({
   /**
    * The protected values the plan asks for: whether one is held, and the command that sets it at a
    * terminal. `after_apply` is true while the receptionist does not exist yet: the value is set once
-   * it does, so the plan goes on without it.
+   * it does, so the plan goes on without it. `held_for_approval` marks a new receptionist's calendar
+   * link: the browser may send it with the setup, and it is kept secret until approved at the terminal.
    */
   protected_values: z.array(
-    z.strictObject({ field: z.string(), present: z.boolean(), after_apply: z.boolean(), command: z.string() }),
+    z.strictObject({
+      field: z.string(),
+      present: z.boolean(),
+      after_apply: z.boolean(),
+      command: z.string(),
+      held_for_approval: z.literal(true).optional(),
+    }),
   ),
   /** What apply will create or change, one line per answer; empty until every step is answered. */
   review: z.array(z.string()),
@@ -215,7 +227,8 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
   scopes: ['read'],
   mutates: false,
   async handler(ctx, input): Promise<NextOutput> {
-    const { registry, secretPresent } = wizardServices(ctx);
+    const wizard = wizardServices(ctx);
+    const { registry, secretPresent } = wizard;
     const secrets = secretFields(registry);
 
     const answeredSlug = typeof input.answers.slug === 'string' ? parseSlug(input.answers.slug) : undefined;
@@ -257,7 +270,11 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
     const registered = row !== undefined;
     // The suggested short name avoids the receptionists that exist; a limited caller's suggestion
     // only avoids those it may reach, so it learns nothing of the others.
-    const options = { takenSlugs: await reachableSlugs(ctx, answers) };
+    // memory.mnemosyne is offered only where a Mnemosyne server with install spaces answers (PANT-2794).
+    const options = {
+      takenSlugs: await reachableSlugs(ctx, answers),
+      mnemosyneSpaces: (await wizard.mnemosyneSpaces?.()) === true,
+    };
 
     // Which protected values the plan asks for and whether each is held. The plan only grows as
     // answers are added, so settle it until no new protected field appears.
@@ -291,6 +308,9 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
           present,
           after_apply: !registered,
           command: secretCommand(slug, secret.capability),
+          ...(!registered && input.capability === undefined && secret.capability === CALENDAR_CAPABILITY
+            ? { held_for_approval: true as const }
+            : {}),
         });
         if (present || !registered) answers[field.name] = SECRET_PROVIDED;
       }
@@ -302,14 +322,19 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
     const next =
       input.capability === undefined
         ? plan.next
-        : (steps.find((step) => stepProblems(registry, preset, step.id, answers).length > 0) ?? null);
+        : (steps.find((step) => stepProblems(registry, preset, step.id, answers, undefined, options).length > 0) ??
+          null);
     // An adapter chosen silently during setup must be editable when opened directly from settings.
     if (input.capability && next?.id === adapterChoiceKey(input.capability)) {
       for (const field of next.fields) delete field.silent;
     }
     const index = next === null ? steps.length : steps.findIndex((step) => step.id === next.id);
     const problems =
-      next === null ? [] : stepProblems(registry, preset, next.id, answers).map((problem) => attribute(next, problem));
+      next === null
+        ? []
+        : stepProblems(registry, preset, next.id, answers, undefined, options).map((problem) =>
+            attribute(next, problem),
+          );
     const asked = new Set(steps.flatMap((step) => step.fields.map((field) => field.name)));
 
     return {
@@ -323,8 +348,9 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
       progress: { index, total: steps.length },
       problems,
       protected_values: [...held.values()].filter((value) => asked.has(value.field)),
-      // The terminal's own review page; a value still to be typed after apply reads "not set".
-      review: next === null ? reviewLines(steps, { ...answers, ...pendingAfterApply(held) }) : [],
+      // The terminal's own review page; a key still to be typed after apply is listed with the command that gives it.
+      review:
+        next === null ? reviewLines(steps, { ...answers, ...pendingAfterApply(held) }, adapterTitles(registry)) : [],
     };
   },
 };

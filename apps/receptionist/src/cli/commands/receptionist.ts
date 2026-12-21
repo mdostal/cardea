@@ -3,6 +3,7 @@
 // for the rest.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
+import { tryAfterSetup } from '../../operations/interactive/try-it.js';
 import {
   receptionistBackupOperation,
   receptionistRemoveOperation,
@@ -27,6 +28,8 @@ export function registerCommands(program: Command): void {
       },
     ],
     options: SETUP_OPTIONS,
+    // Once set up at the terminal, the wizard offers to try it (PANT-3007).
+    after: tryAfterSetup,
   });
   registerOperationCommand(receptionist, receptionistListOperation, { name: 'list' });
   registerOperationCommand(receptionist, receptionistBackupOperation, {

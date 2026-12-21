@@ -1,4 +1,11 @@
 import { z } from 'zod';
+import {
+  DMARC_RESULTS,
+  type DmarcResult,
+  type InboundMail,
+  type MailAuthResult,
+  type RecipientIdentity,
+} from '../../../contracts/index.js';
 import type { MailSettings } from './settings.js';
 
 const headers = z.array(z.object({ name: z.string(), value: z.string() }));
@@ -19,7 +26,17 @@ const part: z.ZodType<Part> = z.lazy(() =>
   }),
 );
 export const id = z.string().regex(/^[a-zA-Z0-9_-]{1,200}$/);
-export const message = z.object({ id, threadId: id, labelIds: z.array(z.string()).default([]), payload: part });
+export const message = z.object({
+  id,
+  threadId: id,
+  labelIds: z.array(z.string()).default([]),
+  /** When Gmail received it, in milliseconds since the epoch. */
+  internalDate: z
+    .string()
+    .regex(/^\d{1,16}$/)
+    .optional(),
+  payload: part,
+});
 export type Message = z.infer<typeof message>;
 
 export function header(p: Part, name: string) {
@@ -48,17 +65,95 @@ function plain(p: Part): string {
   );
 }
 
-export function candidate(messages: Message[], address: string, s: MailSettings) {
-  const last = messages.at(-1);
-  if (
-    !last ||
-    !last.labelIds.includes(s.label) ||
-    messages.some((m) => m.labelIds.some((l) => ['SENT', 'DRAFT', 'SPAM', 'TRASH'].includes(l)))
-  )
-    return;
-  const p = last.payload;
+/** The From address of a message, lower case: the one in angle brackets, or the whole header. */
+export function senderOf(p: Part): string {
   const from = header(p, 'from');
-  const sender = (/^[^<>,\r\n]*<([^<>]+)>$/.exec(from)?.[1] ?? from).toLowerCase();
+  return (from.match(/^[^<>,\r\n]*<([^<>]+)>$/)?.[1] ?? from).toLowerCase();
+}
+
+/** Why a message is read and kept in its session but never drafted for (PANT-2937). */
+export type ObserveReason = 'operator' | 'other_tool' | 'spam' | 'drafting';
+
+/** The headers a mail message carries on its `mail` metadata, lower-case; nothing else is kept. */
+export const MAIL_HEADERS = [
+  'from',
+  'to',
+  'cc',
+  'reply-to',
+  'date',
+  'message-id',
+  'in-reply-to',
+  'return-path',
+  'list-id',
+  'list-unsubscribe',
+  'precedence',
+  'auto-submitted',
+] as const;
+const HEADER_MAX = 998;
+const RESULTS: readonly MailAuthResult[] = [
+  'pass',
+  'fail',
+  'softfail',
+  'neutral',
+  'none',
+  'temperror',
+  'permerror',
+  'policy',
+];
+const oneLine = (value: string) => value.replace(/[\p{C}]+/gu, ' ').slice(0, HEADER_MAX);
+
+/**
+ * The receiving server's results: only the topmost Authentication-Results header, and only when its
+ * authserv-id is `server`. A sender can write that header too, lower down; those are never read.
+ */
+export function authResults(p: Part, server: string): InboundMail['auth'] {
+  const top = p.headers?.find((h) => h.name.toLowerCase() === 'authentication-results');
+  if (!top) return undefined;
+  const [authserv, ...clauses] = top.value.replace(/\([^()]*\)/g, ' ').split(';');
+  if (authserv?.trim().split(/\s+/)[0]?.toLowerCase() !== server) return undefined;
+  const found: Partial<Record<'spf' | 'dkim' | 'dmarc', MailAuthResult>> = {};
+  let domain: string | undefined;
+  for (const clause of clauses) {
+    const m = /^\s*(spf|dkim|dmarc)\s*=\s*([a-z]+)/i.exec(clause);
+    if (!m) continue;
+    const method = m[1]?.toLowerCase() as 'spf' | 'dkim' | 'dmarc';
+    const result = (m[2]?.toLowerCase() ?? '') as MailAuthResult;
+    // Several DKIM signatures: one that passes is enough, as receivers read them.
+    if (found[method] === undefined || (method === 'dkim' && result === 'pass'))
+      found[method] = RESULTS.includes(result) ? result : 'unknown';
+    if (method === 'dmarc') domain = /header\.from=([a-z0-9.-]{1,253})/i.exec(clause)?.[1]?.toLowerCase();
+  }
+  return {
+    spf: found.spf ?? 'none',
+    dkim: found.dkim ?? 'none',
+    dmarc: found.dmarc ?? 'none',
+    ...(domain === undefined ? {} : { domain }),
+  };
+}
+
+/** The `mail` metadata of one message: subject, the selected headers, the authentication results. */
+export function metadata(p: Part, s: Pick<MailSettings, 'auth_server'>): InboundMail {
+  const headers: Record<string, string> = {};
+  for (const name of MAIL_HEADERS) {
+    const value = header(p, name);
+    if (value) headers[name] = oneLine(value);
+  }
+  const auth = authResults(p, s.auth_server);
+  return { subject: oneLine(header(p, 'subject')), headers, ...(auth === undefined ? {} : { auth }) };
+}
+
+/**
+ * How one thread reads now (PANT-2937): its last message when that is new inbound mail, and whether
+ * it may only be observed. `ours(parent)` says whether Cardea drafted the reply to that message, so a
+ * sent draft of Cardea's is not taken for the operator's. Undefined: nothing to read at all.
+ */
+export function inspect(messages: Message[], address: string, s: MailSettings, ours: (parent: string) => boolean) {
+  const last = messages.at(-1);
+  if (!last || messages.some((m) => m.labelIds.includes('TRASH'))) return;
+  const spam = last.labelIds.includes('SPAM');
+  if (!spam && !last.labelIds.includes(s.label)) return;
+  const p = last.payload;
+  const sender = senderOf(p);
   const parent = header(p, 'message-id');
   const subject = header(p, 'subject');
   if (
@@ -73,9 +168,29 @@ export function candidate(messages: Message[], address: string, s: MailSettings)
     return;
   const text = plain(p);
   if (!text) return;
-  return { sender, parent, subject, text, thread: last.threadId, ref: last.id };
+  const sent = messages.filter((m) => m !== last && m.labelIds.includes('SENT'));
+  const operatorSent = sent.some((m) => !ours(header(m.payload, 'in-reply-to')));
+  const observe: ObserveReason | undefined = spam
+    ? 'spam'
+    : messages.some((m) => m.labelIds.includes('DRAFT'))
+      ? 'drafting'
+      : undefined;
+  const at = Number(last.internalDate);
+  const receivedAt = Number.isFinite(at) && at > 0 ? new Date(at).toISOString() : undefined;
+  const mail = {
+    sender,
+    parent,
+    subject,
+    text,
+    thread: last.threadId,
+    ref: last.id,
+    meta: metadata(p, s),
+    ...(receivedAt === undefined ? {} : { receivedAt }),
+  };
+  return { mail, observe, operatorSent, cardeaSent: sent.length > 0 && !operatorSent };
 }
-export type Mail = NonNullable<ReturnType<typeof candidate>>;
+
+export type Mail = NonNullable<ReturnType<typeof inspect>>['mail'];
 
 export function draft(mail: Mail, address: string, text: string) {
   const raw = [
@@ -94,4 +209,72 @@ export function draft(mail: Mail, address: string, text: string) {
       ?.join('\r\n') ?? '',
   ].join('\r\n');
   return { message: { threadId: mail.thread, raw: Buffer.from(raw).toString('base64url') } };
+}
+
+/** A header value that is one line, and ASCII or encoded as the mail standard says (RFC 2047). */
+function headerValue(value: string): string {
+  const line = value.replace(/[\p{C}\s]+/gu, ' ').trim();
+  return /^[\x20-\x7e]*$/.test(line) ? line : `=?UTF-8?B?${Buffer.from(line).toString('base64')}?=`;
+}
+
+/**
+ * A new mail as a draft (PANT-2939): to one person, with a subject, in a thread of its own or, for a
+ * follow-up, in `thread`. It carries no In-Reply-To: nothing is being answered.
+ */
+export function compose(to: string, address: string, subject: string, text: string, thread?: string) {
+  const raw = [
+    'From: ' + z.email().parse(address),
+    'To: ' + z.email().parse(to),
+    'Subject: ' + headerValue(subject),
+    'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset=UTF-8',
+    'Content-Transfer-Encoding: base64',
+    '',
+    Buffer.from(text.replace(/\r?\n/g, '\r\n'))
+      .toString('base64')
+      .match(/.{1,76}/g)
+      ?.join('\r\n') ?? '',
+  ].join('\r\n');
+  return {
+    message: { ...(thread === undefined ? {} : { threadId: thread }), raw: Buffer.from(raw).toString('base64url') },
+  };
+}
+
+/** Every text part of a message, plain and HTML, as one text: what a check of outgoing mail reads. */
+function everyText(p: Part): string[] {
+  if (p.filename || p.body?.attachmentId || /^attachment/i.test(header(p, 'content-disposition'))) return [];
+  if (p.mimeType.startsWith('multipart/')) return (p.parts ?? []).flatMap(everyText);
+  if (!p.mimeType.startsWith('text/') || !p.body?.data) return [];
+  return [Buffer.from(p.body.data, 'base64url').toString('utf8').replaceAll('\r', '')];
+}
+
+const ADDRESS = /[^\s<>,;:"'()[\]]+@[^\s<>,;:"'()[\]]+/g;
+
+/**
+ * A draft as it will leave (PANT-2940): all of its text, quoted parts and signature included, and
+ * every address it goes to. Gmail holds the draft, and the operator may have changed both.
+ */
+export function outgoing(p: Part): { text: string; recipients: string[] } {
+  const recipients = ['to', 'cc', 'bcc'].flatMap((name) =>
+    (header(p, name).match(ADDRESS) ?? []).map((a) => a.toLowerCase()),
+  );
+  return { text: everyText(p).join('\n'), recipients: [...new Set(recipients)] };
+}
+
+/**
+ * Who a reply to this message goes to, for the calendar policy's booking tier (PANT-2938, PANT-2985):
+ * the From address with the receiving server's DMARC result and the domain it was evaluated for. A
+ * message without a result of the receiving server's is never verified.
+ */
+export function mailIdentity(sender: string, meta: InboundMail): RecipientIdentity {
+  const auth = meta.auth;
+  if (auth === undefined) return { kind: 'mail', address: sender };
+  const dmarc: DmarcResult = (DMARC_RESULTS as readonly string[]).includes(auth.dmarc)
+    ? (auth.dmarc as DmarcResult)
+    : 'unknown';
+  return {
+    kind: 'mail',
+    address: sender,
+    authentication: { dmarc, ...(auth.domain === undefined ? {} : { dmarcDomain: auth.domain }) },
+  };
 }

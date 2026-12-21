@@ -18,6 +18,10 @@ it('S10.06 stops active playback before transcription, keeps the interrupting tu
   const media = mediaFor(
     {
       enter: vi.fn(),
+      rooms: vi.fn(),
+      ensureCaptions: vi.fn(),
+      roomSound: vi.fn(),
+      stopRoomSound: vi.fn(),
       setCameraState: vi.fn(),
       leave: vi.fn(),
       read: vi.fn(),
@@ -42,6 +46,7 @@ it('S10.06 stops active playback before transcription, keeps the interrupting tu
     clock,
     async () => left.abort(),
     left.signal,
+    vi.fn(),
     (cb) => {
       final = cb;
       return { push: vi.fn(), close: vi.fn() };

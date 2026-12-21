@@ -5,12 +5,13 @@ import type { AdapterDescriptor, Scope, TtsAdapter } from '@cardea/conversation'
 import type { CharacterState } from '../../../character/format.js';
 import type { LiveChannelAdapter } from '../../../contracts/index.js';
 import type { StreamingStt } from '../../../contracts/meeting.js';
+import type { LiveChatLine } from '../../../meetings/chat/types.js';
 import type { CheckedJoiner, JoinerCheck } from '../../../meetings/joiner-check.js';
 import { openAttachedChrome } from './attach.js';
 import type { MeetCameraConfig } from './camera.js';
 import { openChrome, profileReady, signInCommand, stableChrome } from './chrome.js';
 import { connectBot, loopbackFetch, type OpenWire } from './client.js';
-import { googleMeet } from './google-meet.js';
+import { type GoogleMeetRoomSound, googleMeet } from './google-meet.js';
 import {
   BOT_TOOLS,
   createMeetBrowserJoiner,
@@ -41,6 +42,7 @@ const realClock: JoinerClock = {
 export interface MeetBrowserOptions {
   /** Test seams. Production leaves them unset. */
   openWire?: OpenWire;
+  onChat?: (scope: Scope, meetingId: string, lines: LiveChatLine[]) => Promise<void>;
   clock?: JoinerClock;
   /** Optional hook that resolves the receptionist's character voice and 0600 env file for the bot. */
   tts?: (scope: Scope) => Promise<TtsAdapter | undefined>;
@@ -50,6 +52,8 @@ export interface MeetBrowserOptions {
   camera?: (scope: Scope) => Promise<MeetCameraConfig | undefined> | MeetCameraConfig | undefined;
   /** Optional hook that subscribes to `character.state` events for this receptionist. */
   subscribeCharacterState?: (scope: Scope, onState: (state: CharacterState) => void) => () => void;
+  /** Optional hook that gives the receptionist's room sound for a Google Meet (D79). */
+  roomSound?: (scope: Scope) => GoogleMeetRoomSound | undefined;
 }
 
 interface BotHealth {
@@ -178,11 +182,15 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
           clock,
           mode === 'launch' ? openChrome : openAttachedChrome,
           {
+            ...(mode === 'attach' && opts.onChat
+              ? { onChat: async (id: string, lines: LiveChatLine[]) => opts.onChat?.(scope, id, lines) }
+              : {}),
             resolveCamera: () => opts.camera?.(scope),
             ...(opts.subscribeCharacterState === undefined
               ? {}
               : { subscribeState: (fn) => opts.subscribeCharacterState?.(scope, fn) ?? (() => {}) }),
           },
+          opts.roomSound?.(scope),
           async () => opts.stt?.(scope),
         ),
         ...(openWire === undefined ? {} : { openWire }),

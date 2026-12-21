@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { isAddressed, namesReceptionist } from '../../src/meetings/behaviour/addressed.js';
 import { meetingPurposeLine } from '../../src/meetings/behaviour/lines.js';
-import { type BehaviourHome, behaviourHome, NAMES, talk } from './behaviour-rig.js';
+import { type BehaviourHome, behaviourHome, INVITED, talk } from './behaviour-rig.js';
 import { MINUTE } from './store-rig.js';
 
 let h: BehaviourHome | undefined;
@@ -54,7 +54,7 @@ describe('listening only (J3.81)', () => {
       ],
     });
     await h.arrive();
-    expect(h.spoken()[0]).toContain(meetingPurposeLine(NAMES, false));
+    expect(h.spoken()[0]).toContain(meetingPurposeLine(INVITED, false));
     expect(h.spoken()[0]).not.toContain('Who is here');
 
     for (const line of [

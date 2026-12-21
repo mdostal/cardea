@@ -68,17 +68,18 @@ export async function fakeCarrierServer(
 export interface ChatRequest {
   model: string;
   messages: { role: string; content: unknown }[];
-  response_format?: { type: string };
+  response_format?: { type: string; json_schema?: { schema: { properties?: Record<string, unknown> } } };
   max_tokens?: number;
 }
 
 /**
- * An OpenAI-compatible model server: a request with a JSON-schema response format gets the next scripted
- * answer, serialised; a plain one (the adapter's warm-up) gets "ok" and takes nothing from the script.
+ * In scripted mode only conversation turns count toward asked and consume replies.
+ * Summaries and contact updates may arrive after the next script is loaded.
+ * A custom responder still sees every structured request.
  */
-export async function stubModelServer(): Promise<
-  LoopbackServer & { asked: ChatRequest[]; warmed: number; script(answers: readonly unknown[]): void }
-> {
+export async function stubModelServer(
+  answer?: (request: ChatRequest) => unknown,
+): Promise<LoopbackServer & { asked: ChatRequest[]; warmed: number; script(answers: readonly unknown[]): void }> {
   const asked: ChatRequest[] = [];
   let queue: unknown[] = [];
   let warmed = 0;
@@ -88,14 +89,24 @@ export async function stubModelServer(): Promise<
       return sendJson(res, 404, { error: { message: 'not found' } });
     }
     const body = JSON.parse(await readBody(req)) as ChatRequest;
+    const fields = body.response_format?.json_schema?.schema.properties;
     let content: string;
     if (body.response_format === undefined) {
       warmed += 1;
       content = 'ok';
+    } else if (!answer && fields?.summary !== undefined) {
+      content = JSON.stringify({ summary: 'The caller spoke with the receptionist.' });
+    } else if (!answer && fields?.changes !== undefined) {
+      content = JSON.stringify({ changes: [] });
     } else {
       asked.push(body);
-      if (queue.length === 0) return sendJson(res, 503, { error: { message: 'the script has no more answers' } });
-      content = JSON.stringify(queue.shift());
+      if (!answer && queue.length === 0)
+        return sendJson(res, 503, { error: { message: 'the script has no more answers' } });
+      const reply = answer ? answer(body) : queue.shift();
+      // Ordinary scripted callers are not sellers. Explicit pitch decisions take precedence.
+      content = JSON.stringify(
+        fields?.pitch !== undefined && reply !== null && typeof reply === 'object' ? { pitch: false, ...reply } : reply,
+      );
     }
     id += 1;
     sendJson(res, 200, {

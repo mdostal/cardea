@@ -18,6 +18,7 @@ export const LIVEKIT_CAPABILITIES: RuntimeCapabilities = Object.freeze({
   textOnlyTurns: false,
   // The worker can say a line at any time (the link's `say` message), but nothing here drives it yet.
   operatorSpeech: false,
+  speechToSpeech: false,
 });
 
 /** How long `terminate` waits for the server to delete the room; past it the call returns anyway. */

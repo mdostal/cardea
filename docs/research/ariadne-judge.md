@@ -83,7 +83,7 @@ Ariadne itself was not changed (out of scope); each gap below is for its own boa
 6. **On the phone-size live crawl, presses inside the modal Take over sheet time out** (5 s each, Cancel included). At the same size, with touch, a Playwright press on the same buttons works, and nothing covers them. Desktop is fine.
 7. **A screen's share of presses (`maxActionsPerState`) is cut in page order.** Links at the end of a long screen are never followed. This is how the Settings problem in section 3 showed up, as "not reachable". The judge maps the 55 per-setting edit buttons (`^change `) so the links fit.
 8. **A list in the config replaces Ariadne's default instead of adding to it.** To add one action pattern, the judge repeats all of Ariadne's defaults (`ACTION_PATTERNS` in `scripts/research/ariadne-judge-lib.mjs`).
-9. **Visibility does not account for content scrolled out of a container.** At 390 px the bottom navigation is 725 px wide, and Ariadne reports all twelve links "visible" (section 8).
+9. **Visibility does not account for content scrolled out of a container.** At 390 px the bottom navigation was 725 px wide, and Ariadne reported all twelve links "visible" (section 8). Since PANT-2739 the judge measures each flow's first press itself (section 10).
 10. **A control whose name changes after the page loads stops a replay.** For example, "Messages" becomes "Messages, 1 unread" when the count arrives. The judge leaves the navigation out of the screen signature.
 
 Ariadne allows one crawl per lock by design (its decision D4), so the judge gives each size and phase its own `ARIADNE_LOCK` to crawl both sizes side by side.
@@ -101,7 +101,7 @@ What it may do: read every screen, type invented values, and take over the inven
 
 ## 8. Found and not fixed here
 
-- **On a phone, five screens are off the edge of the navigation bar.** At 390 px the bottom bar is a single row 725 px wide that scrolls sideways, with nothing to show there is more. Meetings, Talk, Character, Settings and Approvals start beyond the edge, and LinkedIn is cut. Three of the five flows begin with one of those links: Approvals, Meetings and Settings. Steps do not count the sideways scroll. The CSS comment above `.nav` still says "Seven screens"; there are twelve. A second row, or a More menu, is a layout change to the shell and belongs in its own story.
+- **On a phone, five screens were off the edge of the navigation bar. Fixed by PANT-2739 (section 10).** At 390 px the bottom bar was a single row 725 px wide that scrolled sideways, with nothing to show there was more. Meetings, Talk, Character, Settings and Approvals started beyond the edge, and LinkedIn was cut. Three of the five flows begin with one of those links: Approvals, Meetings and Settings. Steps did not count the sideways scroll.
 - **Settings is the heaviest screen**: 91 to 92 controls and about 980 words at both sizes, one "Change" button per setting. Ariadne does not mark it heavy, but grouping or folding the settings would help.
 - **New meeting cannot pick an event type.** Create meeting is refused with "Give an event type, or set booking.event_type first." until `booking.event_type` is set at the terminal (a protected setting). The judge sets it while seeding.
 
@@ -114,5 +114,26 @@ What it may do: read every screen, type invented values, and take over the inven
   - `contrast.json`
   - `walks.json` (the scripted flows)
 - `docs/research/ariadne/before/`: the same summary, measures, contrast and walks from the before run, without the maps.
+- `docs/research/ariadne/phone-nav/before/` and `phone-nav/after/`: the summary, `starts.json` (where each flow starts) and the walks from the two PANT-2739 runs (section 10).
+
+## 10. The phone navigation (PANT-2739)
+
+Below 900 px the bottom bar now holds Live, Messages, Meetings and Approvals, the screens where four of the five flows start. Its fifth item, More, opens a sheet with the other eight screens (`docs/operator-ui.md`, Shell). From 900 px nothing changed.
+
+Ariadne counts a control scrolled out of the bar as visible (gap 9), so the judge now measures each flow's first press from the live panel itself, at both sizes. It records the press (a link, or More on a phone), its box, and whether the whole control is inside the window with a press at its centre landing on it. It also checks the control is at least 44 px each way. The table heads `summary.md`, and the numbers are in `starts.json`. Both runs used the same judge on the same `dev`. The only difference is that the before run did not have the navigation change.
+
+| Flow | First press at 390 × 844, before | On screen | After | On screen |
+| --- | --- | --- | --- | --- |
+| Finish the wizard | link "Settings" at x 572 | no | button "More" at x 339, 51 × 44 | yes |
+| Approve a pending change | link "Approvals" at x 627 | no | link "Approvals" at x 229, 111 × 44 | yes |
+| Take over a live call | button "Take over" at x 25 | yes | the same | yes |
+| Read a message | link "Messages" at x 167 | yes | link "Messages" at x 44, 110 × 44 | yes |
+| Book a meeting | link "Meetings" at x 416 | no | link "Meetings" at x 154, 74 × 44 | yes |
+
+- **Flows that start off the screen: 3 of 10 before, 0 of 10 after.** At desktop size every first press was and is on screen.
+- **Steps are unchanged except finishing the wizard on a phone, 4 → 5.** Settings is in More's sheet, so the walk presses More and then Settings. The four before did not count the sideways scroll needed to find Settings. Every other flow and size has the same steps, clicks, typing and screens before and after.
+- **Ariadne's phone crawl reaches all 33 addresses, the same as before.** Screens outside the bar are reached through the More sheet, which Ariadne records as the dialog "More". With a sheet state for each screen, the crawl reached its budget of 110 states (59 before). On the phone, each screen now has fewer branches, because it holds fewer navigation links: 12 against 25 for approving, 14 against 27 for reading, and 21 against 41 for booking.
+- **Contrast: 152 screen checks in each run, no failures.**
+- The judge's wizard walk and its typing use the first step's field names from PANT-2702 ("Name callers hear", "Short name for commands"). With the old names ("Slug", "Brand"), the walk stopped at the first field.
 
 A map lists each screen with its id, address, headings, dialogs, depth and number of controls, and the actions between screens. Actions found on nearly every screen (the navigation, Sign out, Pop out) are listed once under `everywhere`, with the number of screens they were found on. Addresses are relative; nothing in the files comes from outside the test install, and every name, number and address in them is invented. No screenshots are kept.

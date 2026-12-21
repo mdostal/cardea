@@ -1,7 +1,8 @@
 // The protected settings (B5.24, B5.27): every key `settings set` accepts of the reserved recording
 // and safety blocks, `notices.include_summary` and `identity.self_pairing` (channels plan 4.9) and the meeting keys that widen
 // what an invitation can do, what it can cost or who hears the meeting (meetings plan 4.6), and `chattiness`, which
-// changes the fixed rules text (PANT-2720). Only a person confirming at the CLI prompt changes one, whatever the
+// changes the fixed rules text (PANT-2720), and the `persona.*` keys, whose text callers hear when they ask what
+// the receptionist can do (PANT-3003). Only a person confirming at the CLI prompt changes one, whatever the
 // value; no script, `--yes`, API or MCP call can. The `settings.set` operation asks for that
 // confirmation and the settings service refuses a change made without it.
 
@@ -16,7 +17,10 @@ export type ProtectedBlock =
   | 'booking_settings'
   | 'sellers'
   | 'speech'
-  | 'manner';
+  | 'manner'
+  | 'persona'
+  | 'context_asks'
+  | 'brain';
 
 const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.freeze({
   'recording.audio_default': 'recording',
@@ -48,7 +52,16 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'meetings.opening_line': 'meetings',
   'meetings.display_name': 'meetings',
   'meetings.ai_clients_may_join': 'meetings',
+  // Says this meeting's invitation title aloud in the opening (PANT-3003).
+  'meetings.say_title': 'meetings',
+  // Networking mode's intro: operator text and links posted to a meeting chat, and whether it waits (PANT-2766).
+  'meetings.networking.intro_text': 'meetings',
+  'meetings.networking.intro_links.add': 'meetings',
+  'meetings.networking.intro_links.remove': 'meetings',
+  'meetings.networking.intro_post': 'meetings',
+  'meetings.networking.chat_invites': 'meetings',
   'booking.mode': 'booking_settings',
+  'booking.hold_in_meetings': 'booking_settings',
   'booking.event_type': 'booking_settings',
   'booking.days_ahead': 'booking_settings',
   'booking.daily_limit': 'booking_settings',
@@ -64,6 +77,25 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'speech.pronunciations.remove': 'speech',
   // Picks the small-talk line of the fixed rules text, so the rules hash changes (D41, PANT-2720).
   chattiness: 'manner',
+  // What it offers, its fillers, its example tasks, department and purpose: operator text callers hear (PANT-3003).
+  'persona.offers.add': 'persona',
+  'persona.offers.remove': 'persona',
+  'persona.fillers': 'persona',
+  'persona.examples.add': 'persona',
+  'persona.examples.remove': 'persona',
+  'persona.department': 'persona',
+  'persona.purpose': 'persona',
+  // The operator's words a context-first ask is drafted from, the same as the standing offer (PANT-2946, G29).
+  'context_asks.opening': 'context_asks',
+  'context_asks.compensation': 'context_asks',
+  'context_asks.scope': 'context_asks',
+  'context_asks.role': 'context_asks',
+  'context_asks.general': 'context_asks',
+  'context_asks.async_video': 'context_asks',
+  'context_asks.screener_call': 'context_asks',
+  'context_asks.closing': 'context_asks',
+  // Sends the conversation to a second model, with its own cost (PANT-2904): like choosing an adapter (D41).
+  'brain.model': 'brain',
 });
 
 /** The protected block `key` changes, or undefined for any other key, settable or not. */

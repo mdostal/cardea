@@ -3,6 +3,7 @@
 // which stays in the shell's history and shows in the list of processes.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
+import { approve, editContact, extract, list, reject } from '../../operations/ops/meeting-contacts.js';
 import {
   meetingsApproveOperation,
   meetingsDeclineOperation,
@@ -18,7 +19,13 @@ import {
   CHAT_FILE_MAX_BYTES,
   meetingsChatImportOperation,
   meetingsChatListOperation,
+  meetingsChatLiveOperation,
 } from '../../operations/ops/meetings-chat.js';
+import {
+  meetingsIntroApproveOperation,
+  meetingsIntroDeclineOperation,
+  meetingsModeOperation,
+} from '../../operations/ops/meetings-networking.js';
 import { meetingsSyncOperation } from '../../operations/ops/meetings-sync.js';
 
 const slug = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
@@ -59,6 +66,14 @@ export function registerCommands(program: Command): void {
     options: [{ flags: '--handed-over', field: 'handed_over', description: 'you are in the meeting yourself now' }],
   });
   registerOperationCommand(meetings, meetingsOpenOperation, { name: 'open', arguments: [slug, id] });
+  // Networking mode (PANT-2766).
+  registerOperationCommand(meetings, meetingsModeOperation, {
+    name: 'mode',
+    arguments: [slug, id, { name: 'mode', field: 'mode', description: 'networking or standard' }],
+  });
+  const intro = meetings.command('intro').description('Answer an intro waiting in a networking meeting.');
+  registerOperationCommand(intro, meetingsIntroApproveOperation, { name: 'approve', arguments: [slug, id] });
+  registerOperationCommand(intro, meetingsIntroDeclineOperation, { name: 'decline', arguments: [slug, id] });
   const joiners = meetings.command('joiners').description('Add and remove ways to join meetings by their link.');
   registerOperationCommand(joiners, meetingsJoinersAddOperation, {
     name: 'add',
@@ -112,6 +127,18 @@ export function registerCommands(program: Command): void {
       },
     ],
   });
+  registerOperationCommand(chat, meetingsChatLiveOperation, {
+    name: 'live',
+    arguments: [slug, id],
+    options: [
+      {
+        flags: '--panel <file>',
+        field: 'panel',
+        description: 'JSON file containing the room code and observed messages',
+        read: 'json-file',
+      },
+    ],
+  });
   registerOperationCommand(chat, meetingsChatListOperation, {
     name: 'list',
     arguments: [slug, id],
@@ -119,5 +146,20 @@ export function registerCommands(program: Command): void {
       { flags: '--limit <n>', field: 'limit', description: 'at most this many messages (default 500)', parse: Number },
       { flags: '--after <seq>', field: 'after', description: 'start after this message number', parse: Number },
     ],
+  });
+  const contacts = meetings.command('contacts').description('Extract and review held meeting contacts.');
+  const contact = { name: 'contact', field: 'contact', description: 'contact row id' } as const;
+  registerOperationCommand(contacts, extract, { name: 'extract', arguments: [slug, id] });
+  registerOperationCommand(contacts, list, {
+    name: 'list',
+    arguments: [slug, id],
+    options: [{ flags: '--offset <n>', field: 'offset', description: 'skip this many rows', parse: Number }],
+  });
+  registerOperationCommand(contacts, approve, { name: 'approve', arguments: [slug, id, contact] });
+  registerOperationCommand(contacts, reject, { name: 'reject', arguments: [slug, id, contact] });
+  registerOperationCommand(contacts, editContact, {
+    name: 'edit',
+    arguments: [slug, id, contact, { name: 'field', field: 'field', description: 'field to correct' }],
+    options: [{ flags: '--from <file>', field: 'value', description: 'file holding the corrected text', read: 'text' }],
   });
 }

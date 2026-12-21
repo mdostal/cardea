@@ -14,11 +14,12 @@ import {
 const appSrc = fileURLToPath(new URL('../../src', import.meta.url));
 const repoRoot = fileURLToPath(new URL('../../../..', import.meta.url));
 
-/** The application files allowed to import the AI SDK: embeddings, models, and speech (D33). */
+/** The application files allowed to import the AI SDK: embeddings, models, speech, and Gemini Live's wire (D33, PANT-2921). */
 const WRAPPERS = [
   ['adapters', 'embeddings', 'ai-sdk.ts'].join(sep),
   ['adapters', 'llm', 'ai-sdk.ts'].join(sep),
   ['adapters', 'tts', 'ai-sdk-speech.ts'].join(sep),
+  ['adapters', 'voice-runtime', 'gemini-live', 'wire.ts'].join(sep),
 ];
 
 const isSdk = (specifier: string) =>

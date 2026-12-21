@@ -1,5 +1,6 @@
 // S8.31 — Given `storage.folder`, When the conformance suite runs, Then it passes.
 // Also runs the same suite against `storage.local` so every built-in storage adapter is verified.
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -38,7 +39,7 @@ storageConformance(
     id: storageFolder.id,
     create: async () => {
       const dir = freshDir('cardea-storage-folder-');
-      const scope = { ...testScope('_install', storageFolder.id), dir: freshDir('cardea-storage-scope-') };
+      const scope = { ...testScope(randomUUID(), storageFolder.id), dir: freshDir('cardea-storage-scope-') };
       return storageFolder.create(scope, { path: dir });
     },
   },

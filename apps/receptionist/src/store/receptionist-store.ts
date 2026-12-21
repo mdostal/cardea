@@ -10,6 +10,7 @@ import { CONTACT_SALT_KEY } from './contact-salt.js';
 import { type InstallMemoryStore, openInstallMemoryStore } from './install-memory-store.js';
 import { MigrationError, migrate } from './migrate.js';
 import { migrateContactIds } from './migrate-contact-ids.js';
+import { migrateContactLevels } from './migrate-contact-levels.js';
 import { migrateToInstallMemory } from './migrate-install-memory.js';
 import { containedReceptionistDir, type HomePath, parseSlug, type ReceptionistDir, type Slug } from './slug.js';
 import { openStore, openStoreForReading, type Store, StoreOpenError } from './sqlite.js';
@@ -134,6 +135,7 @@ export async function openReceptionistStore(
     }
     const targetInstallMemory = opts.installMemory ?? ownedInstallMemory;
     if (targetInstallMemory !== undefined) {
+      await migrateContactLevels(store, targetInstallMemory, row.id, registry.contactSalt);
       await migrateToInstallMemory({ store, installMemory: targetInstallMemory, receptionistId: row.id });
     }
   } catch (error) {

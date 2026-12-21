@@ -178,21 +178,39 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'agent-peers.ts'),
       // Booking reads the `booking` block (event type, time zone, meet_link, create_mode; PANT-2718).
       join('core', 'booking.ts'),
+      // Reads `adapters.contacts_sink` and `contacts_sink.auto_send`, to offer a finished call's person (PANT-2881).
+      join('core', 'call-contacts.ts'),
       join('core', 'caller-cards.ts'),
       join('core', 'channels-services.ts'),
       join('core', 'connected-channels.ts'),
       join('core', 'connected-side.ts'),
+      // Reads the `adapters` block only, to tell a chosen contact book from none.
+      join('core', 'contacts-sink.ts'),
       join('core', 'data-handling.ts'),
       join('core', 'doctor.ts'),
+      // Inbound triage reads the `context_asks` lines for the context-first ask (PANT-2946).
+      join('core', 'inbound-triage.ts'),
       join('core', 'init.ts'),
+      // The install storage choice (PANT-2887): `storage_adapter` and the restic repository, install settings only.
+      join('core', 'install-storage.ts'),
       join('core', 'main.ts'),
+      // Extraction reads only the channel number to interpret national phone numbers.
+      join('core', 'meeting-contacts.ts'),
+      // A meeting's people wait in the outbox only when a contact book is chosen (adapters.contacts_sink).
+      join('core', 'meeting-outbox.ts'),
       join('core', 'meetings-access.ts'),
       join('core', 'meetings-chat.ts'),
       join('core', 'meetings-live.ts'),
       join('core', 'meetings-watch.ts'),
       join('core', 'meetings.ts'),
       join('core', 'outreach.ts'),
+      // Reads `callers.shared_memory` only, to resolve a contact's links across receptionists (PANT-2796).
+      join('core', 'pairing-side.ts'),
       join('core', 'receptionist-runtime.ts'),
+      // Connecting off-site backups writes the install storage settings (PANT-2887).
+      join('core', 'storage-services.ts'),
+      // A try-it conversation reads how it sounds now: `persona.fillers` and `chattiness` (PANT-3007).
+      join('core', 'stored-try.ts'),
       join('lifecycle', 'backup-restore.ts'),
       join('lifecycle', 'remove.ts'),
       join('meetings', 'hosted.ts'),
@@ -200,6 +218,12 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('meetings', 'people.ts'),
       join('meetings', 'policy.ts'),
       join('meetings', 'rules.ts'),
+      // A dispatch reads the stored connections and how long a held reply waits (PANT-2939), handed to the engine.
+      join('operations', 'dispatch-settings.ts'),
+      // The Inbox list reads the `channels` block and the response switches: where approving a draft sends it (PANT-2940).
+      join('operations', 'ops', 'inbound.ts'),
+      // Scenario validation uses the meeting fields only, before queuing the batch.
+      join('operations', 'ops', 'scenario.ts'),
       join('operations', 'ops', 'settings.ts'),
       join('phone', 'meeting-dial.ts'),
       join('phone', 'start-hook.ts'),
@@ -209,8 +233,12 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('wizard', 'calendar-read.ts'),
       join('wizard', 'setup.ts'),
       join('wizard', 'steps', 'calendar.ts'),
+      // The wizard step that writes the `context_asks` lines (PANT-2946, D16).
+      join('wizard', 'steps', 'context-asks.ts'),
       join('wizard', 'steps', 'core.ts'),
       join('wizard', 'steps', 'screening.ts'),
+      // How it sounds reads the persona caps and the offer format (PANT-3007).
+      join('wizard', 'steps', 'sound.ts'),
       join('wizard', 'steps', 'storage.ts'),
     ]);
     const opImports = collectModuleReferences(parseFile(resolve(appSrc, 'operations', 'ops', 'settings.ts')))

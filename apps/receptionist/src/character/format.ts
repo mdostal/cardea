@@ -8,6 +8,7 @@ import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
 import { CHATTINESS } from '../contracts/screening.js';
 import { SCREENING_CAPS, stripControl } from '../screening/config.js';
+import { AUTOMATED_LINE_RULE, saysAutomated } from './automated-line.js';
 
 /** Current version of the character folder format. */
 export const CHARACTER_FORMAT_VERSION = 1;
@@ -88,6 +89,11 @@ export const CHARACTER_CAPS = Object.freeze({
   tagline: 160,
   pronouns: 40,
   wikiTitle: 120,
+  /** Live-agent manner notes from Flayr's pack (PANT-2871): greeting, decline, handoff. */
+  mannerNote: 500,
+  automatedLine: 300,
+  licenceHolder: 120,
+  consentRef: 200,
 });
 
 const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
@@ -150,6 +156,24 @@ export const CharacterPersonaSchema = z.strictObject({
     .optional(),
   /** The character's manner: how much it chats (PANT-2720). The receptionist's own `chattiness` wins. */
   chattiness: z.enum(CHATTINESS, { error: () => 'chattiness must be brief, normal or chatty' }).optional(),
+  /** Live-agent manner notes (PANT-2871): style only, rendered as operator text below the fixed rules. */
+  greeting: operatorText(CHARACTER_CAPS.mannerNote).optional(),
+  decline: operatorText(CHARACTER_CAPS.mannerNote).optional(),
+  handoff: operatorText(CHARACTER_CAPS.mannerNote).optional(),
+  /** The answer to a sincere "are you a person?"; refused unless it says it is automated (D52). */
+  automated_line: operatorText(CHARACTER_CAPS.automatedLine).refine(saysAutomated, AUTOMATED_LINE_RULE).optional(),
+});
+
+/** Who holds the rights to the character and whether it may be used as a live agent (PANT-2894). */
+export const CharacterLicenceSchema = z.strictObject({
+  holder: operatorText(CHARACTER_CAPS.licenceHolder),
+  live_agent_use: z.boolean({ error: () => 'live_agent_use must be true or false' }),
+});
+
+/** Whether the character is a real person's likeness, and the reference to that person's consent (PANT-2894). */
+export const CharacterLikenessSchema = z.strictObject({
+  real_person: z.boolean({ error: () => 'real_person must be true or false' }),
+  consent_ref: operatorText(CHARACTER_CAPS.consentRef).optional(),
 });
 
 export const CharacterSheetSchema = z.strictObject({
@@ -160,6 +184,8 @@ export const CharacterSheetSchema = z.strictObject({
   look: operatorText(CHARACTER_CAPS.look).optional(),
   tagline: operatorText(CHARACTER_CAPS.tagline).optional(),
   pronouns: operatorText(CHARACTER_CAPS.pronouns).optional(),
+  licence: CharacterLicenceSchema.optional(),
+  likeness: CharacterLikenessSchema.optional(),
 });
 
 export const CharacterWikiPageSchema = z.strictObject({
@@ -240,6 +266,8 @@ export type CharacterPersona = z.infer<typeof CharacterPersonaSchema>;
 export type CharacterVoice = z.infer<typeof CharacterVoiceSchema>;
 export type CharacterPalette = z.infer<typeof CharacterPaletteSchema>;
 export type CharacterSheet = z.infer<typeof CharacterSheetSchema>;
+export type CharacterLicence = z.infer<typeof CharacterLicenceSchema>;
+export type CharacterLikeness = z.infer<typeof CharacterLikenessSchema>;
 export type CharacterWikiPage = z.infer<typeof CharacterWikiPageSchema>;
 export type CharacterLayers = z.infer<typeof CharacterLayersSchema>;
 export type CharacterModelEntry = z.infer<typeof CharacterModelEntrySchema>;
@@ -296,6 +324,28 @@ export type CharacterValidationResult =
       ok: false;
       errors: CharacterValidationIssue[];
     };
+
+/**
+ * Reasons a valid character may not be placed on a receptionist (PANT-2894): a real person's likeness
+ * without `consent_ref`, or a licence that does not allow live-agent use. Empty when it may be placed.
+ */
+export function placementRefusals(manifest: CharacterManifest): CharacterValidationIssue[] {
+  const refusals: CharacterValidationIssue[] = [];
+  const { likeness, licence } = manifest.sheet ?? {};
+  if (likeness?.real_person && !likeness.consent_ref) {
+    refusals.push({
+      file: 'character.yaml:sheet.likeness.consent_ref',
+      message: "a real person's likeness needs consent_ref before it can be placed on a receptionist",
+    });
+  }
+  if (licence && !licence.live_agent_use) {
+    refusals.push({
+      file: 'character.yaml:sheet.licence.live_agent_use',
+      message: 'the licence does not allow live-agent use, so it cannot be placed on a receptionist',
+    });
+  }
+  return refusals;
+}
 
 /** Returns true if `value` is a `#rgb` or `#rrggbb` hex colour rather than an image path. */
 export function isHexColor(value: string): boolean {

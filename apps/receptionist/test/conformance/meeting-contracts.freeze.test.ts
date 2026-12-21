@@ -59,15 +59,17 @@ describe('the contracts of the meetings epic (J3.122)', () => {
       .sort((a, b) => (a.name < b.name ? -1 : 1));
     await expect(text(shape)).toMatchFileSnapshot(frozen('meetings-operations.txt'));
 
-    // Off MCP are declining, leaving and opening (D52).
+    // Off MCP are declining, answering an intro (PANT-2766), leaving and opening (D52).
     const kept = EXCLUSIONS.filter(({ name }) => name.startsWith('meetings.'));
     expect(kept.map(({ name, cli, api, mcp }) => ({ name, cli, api, mcp }))).toEqual(
-      ['meetings.decline', 'meetings.leave', 'meetings.open'].map((name) => ({
-        name,
-        cli: true,
-        api: true,
-        mcp: false,
-      })),
+      ['meetings.decline', 'meetings.intro.approve', 'meetings.intro.decline', 'meetings.leave', 'meetings.open'].map(
+        (name) => ({
+          name,
+          cli: true,
+          api: true,
+          mcp: false,
+        }),
+      ),
     );
     expect(ours.filter(({ surfaces }) => !surfaces.cli || !surfaces.api)).toEqual([]);
     expect(

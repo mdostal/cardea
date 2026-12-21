@@ -26,6 +26,7 @@
 // adopted when it is complete and removed when it still holds `setup.pending`, both only after the
 // adoption checks pass. An adopted receptionist is what the dead run built: this run reports it as
 // recovered and writes none of its own settings or protected values.
+
 import { resolve } from 'node:path';
 import {
   type AdapterDescriptor,
@@ -70,6 +71,7 @@ import {
 import { osUserName } from '../settings/service.js';
 import { parseSlug, type Slug } from '../store/slug.js';
 import { ADAPTER_ANSWERS } from './adapter-answers.js';
+import { bookingChoice, checkBookingEvent } from './booking-event.js';
 import { allowsPrivateCalendar, readCalendarOnce } from './calendar-read.js';
 import {
   adapterChoiceKey,
@@ -96,11 +98,13 @@ import {
   CHARACTER_MODE_KEY,
   characterModeOf,
 } from './steps/character.js';
+import { contextAskAnswerKey, contextAsksOfAnswers } from './steps/context-asks.js';
 import {
   BLURB_KEY,
   BRAND_KEY,
   CALENDAR_CAPABILITY,
   keysLeftForLater,
+  LLM_CAPABILITY,
   MEMORY_CAPABILITY,
   NUMBERS_CAPABILITY,
   presetOf,
@@ -108,6 +112,7 @@ import {
   SLUG_KEY,
   TYPE_KEY,
   TYPE_PRESETS,
+  VOICE_RUNTIME_CAPABILITY,
 } from './steps/core.js';
 import {
   NUMBER_CHOICE_FIELD,
@@ -118,7 +123,9 @@ import {
 } from './steps/phone.js';
 import { LOCAL_VOICE_RULE, LOCAL_VOICE_RULE_VERSION } from './steps/reach.js';
 import { type RecordingChoice, recordingFromAnswers } from './steps/recording.js';
-import { screeningBlock } from './steps/screening.js';
+import { roomSoundFromAnswers } from './steps/room-sound.js';
+import { BRAIN_MODEL_KEY, screeningBlock } from './steps/screening.js';
+import { ALWAYS_OFFER_KEY, SOUND_KEY, soundIsDefault, soundOf } from './steps/sound.js';
 import { type StorageWizardChoice, storageFromAnswers } from './steps/storage.js';
 
 /** The places apply can fail after the create path's own: tests inject a fault or a kill at one. */
@@ -154,8 +161,21 @@ export type ApplyResult =
       recovered?: readonly InitItem[];
       /** What is left to do about the phone path, when this run created a receptionist that answers a number. */
       phone?: PhoneIntent;
+      characterWarning?: string;
+      /** The calendar a browser run chose: none of it was stored; it waits for a person's approval (D41). */
+      calendar?: HeldCalendar;
     }
   | { ok: false; reason: string };
+
+/**
+ * A calendar chosen away from the terminal (D41): what the run answered about it and the protected values
+ * it was given, by answers key. Nothing of it is stored by apply; it becomes one pending approval.
+ */
+export interface HeldCalendar {
+  adapter: string | null;
+  answers: Answers;
+  secrets: ReadonlyMap<string, Secret>;
+}
 
 /** One protected value this run stores: where it goes and the answers key it was asked under. */
 export interface PlannedSecret {
@@ -178,6 +198,8 @@ interface PlannedSetup {
   storage: StorageWizardChoice;
   /** The character imported once the receptionist exists: the bundled default or a local folder (PANT-2801). */
   characterImport?: CharacterImport;
+  /** Set when the calendar waits for a person's approval instead of being set up by this run. */
+  calendar?: HeldCalendar;
 }
 
 /** A failed run leaves the registry as it found it, audit included: its own rollback writes no row. */
@@ -198,6 +220,15 @@ function privateCalendarProblem(answers: Answers, by: Pick<SetupBy, 'via' | 'con
   if (!allowsPrivateCalendar(answers)) return undefined;
   if (by?.via === 'cli' && by.confirmedVia === 'prompt') return undefined;
   return 'a calendar address on this machine or a private network needs a person to confirm it in an interactive terminal.';
+}
+
+/** Whether an answers key is a calendar question: the choice, the chosen adapter's own fields, or invitations. */
+export function isCalendarKey(key: string, adapterId: string | undefined): boolean {
+  return (
+    key === adapterChoiceKey(CALENDAR_CAPABILITY) ||
+    key.startsWith('meetings.') ||
+    (adapterId !== undefined && key.startsWith(adapterFieldKey(adapterId, '')))
+  );
 }
 
 /** The protected values planned for one adapter, by the name it gave them. */
@@ -304,6 +335,11 @@ function adapterSetup(
   return { ok: true, choice: { id: adapter.id, settings: parsed.data as Record<string, unknown> }, secrets };
 }
 
+/** Plans with the choices the run offered: `memory.mnemosyne` only where its probe found spaces (PANT-2794). */
+function spacesOption(input: WizardApplyInput): { mnemosyneSpaces?: boolean } {
+  return input.mnemosyneSpaces === undefined ? {} : { mnemosyneSpaces: input.mnemosyneSpaces };
+}
+
 /**
  * Works out, from complete answers, what to create. Pure: nothing is read or written. An answer that
  * is not a question of the plan, an incomplete plan or anything that cannot be stored is refused here.
@@ -315,7 +351,7 @@ export function planSetup(
 ): ({ ok: true } & PlannedSetup) | { ok: false; reason: string } {
   const { answers } = input;
   const preset = presetOf(answers);
-  const plan = buildWizardPlan(registry, preset, answers);
+  const plan = buildWizardPlan(registry, preset, answers, undefined, spacesOption(input));
   if (plan.next !== null) return refused(`the step ${plan.next.id} is not answered.`);
   const fields = plan.steps.flatMap((step) => step.fields);
   const asked = new Set(fields.map((field) => field.name));
@@ -339,6 +375,17 @@ export function planSetup(
     if (recording === undefined) return refused('the recording question is not answered.');
   }
 
+  const roomSound = roomSoundFromAnswers(answers);
+  if (!roomSound.ok) return refused(roomSound.reason);
+
+  const modelAnswer = answers[BRAIN_MODEL_KEY];
+  const brainModel = typeof modelAnswer === 'string' ? modelAnswer.trim() : '';
+  const enableBrain = brainModel !== '' && brainModel !== 'off';
+  if (enableBrain && !(by?.via === 'cli' && by.confirmedVia === 'prompt')) {
+    return refused(
+      'A person must confirm brain.model at the terminal. Leave it blank and use cardea settings set afterwards.',
+    );
+  }
   let screening: Record<string, unknown>;
   try {
     screening = screeningBlock(answers, brand.data);
@@ -346,10 +393,39 @@ export function planSetup(
     return refused(`the screening answers are not usable: ${text(error)}.`);
   }
 
+  // How it sounds (PANT-3007): the defaults store nothing; any other answer is a protected persona change (D41),
+  // taken from the terminal only. Over the API and MCP, receptionist.add with one waits for a person's approval.
+  const sound = soundOf(answers);
+  if (!sound.ok) return refused(sound.reason);
+  if (!soundIsDefault(answers) && by?.via !== 'cli') {
+    return refused(
+      `how it sounds is confirmed at the terminal: leave ${SOUND_KEY} and ${ALWAYS_OFFER_KEY} out here and run cardea settings set ${slug.slug} persona.fillers false (or chattiness, persona.offers.add) afterwards.`,
+    );
+  }
+
+  // Asking for context first (PANT-2946): no line stores nothing; any line is the protected `context_asks` block (D41),
+  // taken from the terminal only. Over the API and MCP, receptionist.add with one waits for a person's approval.
+  const contextAsks = contextAsksOfAnswers(answers);
+  if (!contextAsks.ok) return refused(contextAsks.reason);
+  if (Object.keys(contextAsks.asks).length > 0 && by?.via !== 'cli') {
+    return refused(
+      `the context-first ask lines are confirmed at the terminal: leave them out here and run cardea settings set ${slug.slug} ${contextAskAnswerKey('opening')} "<your line>" (and the other context_asks lines) afterwards.`,
+    );
+  }
+
   const adapters: Record<string, AdapterChoice | null> = {};
   const secrets: PlannedSecret[] = [];
   let needsPublicAddress = false;
   let numberAnswers: Answers | undefined;
+  // A calendar, and what counts as an invitation, are protected (D41): chosen away from the terminal they
+  // are checked here but not stored; they wait, link included, as one approval for a person at the terminal.
+  const calendarChoice = asked.has(adapterChoiceKey(CALENDAR_CAPABILITY))
+    ? answers[adapterChoiceKey(CALENDAR_CAPABILITY)]
+    : undefined;
+  const holdsCalendar =
+    by?.via !== 'cli' &&
+    ((calendarChoice !== undefined && calendarChoice !== NO_ADAPTER) || invitationsFrom(answers) !== undefined);
+  let calendar: HeldCalendar | undefined;
   for (const ask of preset.asks) {
     const registered = setupAdapters(registry, ask.capability);
     // A capability with no adapter in this build was not asked about; its preset value stands.
@@ -366,6 +442,11 @@ export function planSetup(
     const own = fields.filter((field) => field.name.startsWith(adapterFieldKey(adapter.id, '')));
     const setup = adapterSetup(adapter, slug.slug, own, input);
     if (!setup.ok) return setup;
+    if (ask.capability === CALENDAR_CAPABILITY && holdsCalendar) {
+      adapters[ask.capability] = null;
+      calendar = { adapter: adapter.id, answers: {}, secrets: new Map() };
+      continue;
+    }
     adapters[ask.capability] = setup.choice;
     secrets.push(...setup.secrets);
     if ((adapter.routes?.length ?? 0) > 0) needsPublicAddress = true;
@@ -405,7 +486,7 @@ export function planSetup(
   // A receptionist that joins meetings gets the default character unless the operator chose none
   // (PANT-2801). A character is imported at the terminal only (D41), like the Flayr one above.
   let characterImport: CharacterImport | undefined;
-  const characterMode = characterModeOf(answers, invitationsFrom(answers) !== undefined);
+  const characterMode = characterModeOf(answers, !holdsCalendar && invitationsFrom(answers) !== undefined);
   if (characterMode === CHARACTER_DEFAULT_MODE || characterMode === 'folder') {
     if (by?.via !== 'cli') {
       return refused(
@@ -454,12 +535,25 @@ export function planSetup(
     phone = intent.intent;
   }
 
-  const invitations = invitationsFrom(answers);
-  // What counts as an invitation is a protected setting, so it is never a remote client's to choose.
-  if (invitations !== undefined && by?.via !== 'cli') {
-    return refused(
-      `a calendar is set up at the terminal: leave it out here and run cardea settings wizard ${slug.slug} ${CALENDAR_CAPABILITY} afterwards.`,
-    );
+  const invitations = holdsCalendar ? undefined : invitationsFrom(answers);
+  if (holdsCalendar) {
+    const adapterId = calendar?.adapter ?? undefined;
+    const own = fields.filter((field) => isCalendarKey(field.name, adapterId));
+    calendar = {
+      adapter: calendar?.adapter ?? null,
+      // Only the marker of a protected value is an answer; the value itself waits apart, never in the request.
+      answers: Object.fromEntries(
+        own
+          .filter((field) => field.kind !== 'secret' && answers[field.name] !== undefined)
+          .map((field) => [field.name, answers[field.name] as Answers[string]]),
+      ),
+      secrets: new Map(
+        own.flatMap((field) => {
+          const value = field.kind === 'secret' ? input.secrets.get(field.name) : undefined;
+          return value !== undefined && answers[field.name] === SECRET_PROVIDED ? [[field.name, value] as const] : [];
+        }),
+      ),
+    };
   }
   const storage = storageFromAnswers(answers);
   return {
@@ -469,12 +563,31 @@ export function planSetup(
       brand: brand.data,
       blurb: blurb.data,
       type: type as TypeId,
-      choices: { ...(recording ? { recording } : {}), adapters, ...(invitations ? { invitations } : {}), rules },
+      choices: {
+        ...(enableBrain ? { brainModel } : {}),
+        booking: bookingChoice(answers),
+        ...(recording ? { recording } : {}),
+        adapters,
+        ...(invitations ? { invitations } : {}),
+        rules,
+        room_sound: roomSound.choice,
+        ...(sound.choice.fillers === undefined && sound.choice.offers.length === 0
+          ? {}
+          : {
+              persona: {
+                ...(sound.choice.fillers === undefined ? {} : { fillers: sound.choice.fillers }),
+                ...(sound.choice.offers.length === 0 ? {} : { offers: sound.choice.offers }),
+              },
+            }),
+        ...(sound.choice.chattiness === undefined ? {} : { chattiness: sound.choice.chattiness }),
+        ...(Object.keys(contextAsks.asks).length === 0 ? {} : { contextAsks: contextAsks.asks }),
+      },
     },
     secrets,
     storage,
     ...(phone === undefined ? {} : { phone }),
     ...(characterImport === undefined ? {} : { characterImport }),
+    ...(calendar === undefined ? {} : { calendar }),
   };
 }
 
@@ -500,6 +613,11 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
     return out;
   };
 
+  if (input.answers['adapters.booking'] && ctx.by.via !== 'cli' && input.answers['booking.event_type'] !== undefined)
+    return refused('Set up booking at the terminal.');
+  const event = await checkBookingEvent(ctx.registry, input.answers, input.secrets, slug);
+  if (!event.ok) return refused(event.reason);
+  // A held calendar is read when it is approved, never before: nothing of it is used until then.
   const tried = await tryCalendar(
     ctx.registry,
     planned.receptionist,
@@ -523,6 +641,7 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
     const before = new Map<PlannedSecret, string | undefined>();
     for (const secret of planned.secrets) before.set(secret, await backend.read(secret.key));
 
+    let characterWarning: string | undefined;
     stage = 'creating the receptionist';
     const receptionist: ReceptionistInput = {
       ...planned.receptionist,
@@ -574,11 +693,16 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
           [FLAYR_PICK]: input.answers[adapterFieldKey(FLAYR, FLAYR_PICK)],
         });
         try {
+          characterWarning = prepared.warning;
           const result = importCharacterFromFolder(home, slug, prepared.folder, {
             adapter: FLAYR,
             source: prepared.source,
           });
-          if (!result.ok) throw new Error('Invalid Flayr character.');
+          if (!result.ok) {
+            throw new Error(
+              `Invalid Flayr character: ${result.errors.map((e) => `${e.file}: ${e.message}`).join('; ')}`,
+            );
+          }
         } finally {
           await prepared.cleanup?.();
         }
@@ -607,7 +731,15 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
       osUser: (ctx.osUser ?? osUserName)(),
     });
 
-    return { ok: true, slug, created, existed, ...(planned.phone === undefined ? {} : { phone: planned.phone }) };
+    return {
+      ok: true,
+      slug,
+      created,
+      existed,
+      ...(characterWarning ? { characterWarning } : {}),
+      ...(planned.phone === undefined ? {} : { phone: planned.phone }),
+      ...(planned.calendar === undefined ? {} : { calendar: planned.calendar }),
+    };
   } catch (error) {
     // A kill is not a failure to clean up after: the process is gone. The next run removes what is left.
     if (error instanceof ProcessKilled) throw error;
@@ -689,6 +821,8 @@ export function capabilityScope(
   );
   const invitations = capability === CALENDAR_CAPABILITY ? { invitations: { ...meetingsOf(document), canRecord } } : {};
   // The other adapters in use, so a choice that cannot run beside one of them is refused.
+  const llm = document.adapters[LLM_CAPABILITY];
+  const model = llm?.settings?.model;
   const inUse = Object.fromEntries(
     Object.entries(document.adapters).map(([name, choice]) => [name, choice === null ? null : choice.id]),
   );
@@ -700,6 +834,9 @@ export function capabilityScope(
         asks: [keep === undefined ? rest : { ...rest, default: keep }],
         ...invitations,
         current: inUse,
+        ...(capability === VOICE_RUNTIME_CAPABILITY && llm && typeof model === 'string'
+          ? { storedModel: { [`${llm.id}.model`]: model } }
+          : {}),
       },
       capability,
     },
@@ -745,7 +882,7 @@ export function planCapability(
   | { ok: false; reason: string } {
   const { answers } = input;
   const { capability, preset } = scope;
-  const plan = buildWizardPlan(registry, preset, answers, capability);
+  const plan = buildWizardPlan(registry, preset, answers, capability, spacesOption(input));
   if (plan.next !== null) return refused(`the step ${plan.next.id} is not answered.`);
   const fields = plan.steps.flatMap((step) => step.fields);
   const asked = new Set(fields.map((field) => field.name));

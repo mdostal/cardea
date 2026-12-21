@@ -1,0 +1,111 @@
+# Persona findings that blocked a persona (D76, PANT-2782).
+#
+# D76: "the worst findings are fixed before release". Worst means a finding behind which at least one
+# simulated persona was blocked (`blockers` > 0 in first/findings.json). Every such finding is listed
+# here, and `npm run release:gate` (scripts/release-gate.mjs) checks that the list matches
+# first/findings.json, then fails the release while one is open and not accepted by the operator.
+#
+#   status     open or fixed
+#   fixed_by   for fixed: the ticket and the test that shows the fix
+#   accepted   for an open finding the operator ships with: who (the operator), the date and where they
+#              said so. Only the operator writes this field; an agent never fills it in.
+#   summary    this repository's own words for the finding; the persona text stays in findings.json.
+version: 1
+source: docs/research/persona-sim/first/findings.json
+findings:
+  - id: f04
+    personas: 15
+    blocked: 13
+    summary: Installing needs a terminal, Node and git; non-technical operators stop at the install section.
+    status: open
+    accepted: null
+  - id: f14
+    personas: 10
+    blocked: 1
+    summary: Fear of unexpected charges on the number and carrier screens.
+    status: open
+    accepted: null
+  - id: f29
+    personas: 7
+    blocked: 3
+    summary: The review shows required keys as not set without saying when and how they are typed.
+    status: open
+    accepted: null
+  - id: f47
+    personas: 4
+    blocked: 3
+    summary: The Google Calendar step needs a Google Cloud client instead of a sign-in.
+    status: open
+    accepted: null
+  - id: f48
+    personas: 4
+    blocked: 1
+    summary: Developer terms on the Google Calendar client screen.
+    status: open
+    accepted: null
+  - id: f57
+    personas: 3
+    blocked: 2
+    summary: The Google Calendar client id is refused with an unclear message.
+    status: open
+    accepted: null
+  - id: f58
+    personas: 3
+    blocked: 1
+    summary: Skipping where it runs leaves the conversation model unset in the review.
+    status: open
+    accepted: null
+  - id: f77
+    personas: 2
+    blocked: 1
+    summary: The review shows the calendar as none after another calendar was asked for.
+    status: open
+    accepted: null
+  - id: f78
+    personas: 2
+    blocked: 1
+    summary: The Google Calendar client secret needs a terminal command.
+    status: open
+    accepted: null
+  - id: f114
+    personas: 1
+    blocked: 1
+    summary: Browser voice testing is missing from the review.
+    status: open
+    accepted: null
+  - id: f115
+    personas: 1
+    blocked: 1
+    summary: The terminal wizard would not go on without the Twilio auth token.
+    status: fixed
+    fixed_by:
+      ticket: PANT-2743
+      test: apps/receptionist/test/wizard-e2e/key-later.test.ts
+    accepted: null
+  - id: f116
+    personas: 1
+    blocked: 1
+    summary: The review shows the character as none after a character was set up.
+    status: open
+    accepted: null
+  - id: f117
+    personas: 1
+    blocked: 1
+    summary: The review shows missing keys with no way to enter them.
+    status: open
+    accepted: null
+  - id: f118
+    personas: 1
+    blocked: 1
+    summary: The terminal wizard looped on the required account id and auth token.
+    status: fixed
+    fixed_by:
+      ticket: PANT-2743
+      test: apps/receptionist/test/wizard-e2e/key-later.test.ts
+    accepted: null
+  - id: f119
+    personas: 1
+    blocked: 1
+    summary: The Google Cloud console setup keeps refusing the client id format.
+    status: open
+    accepted: null

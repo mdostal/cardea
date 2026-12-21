@@ -80,7 +80,7 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
     expect(init.out).toContain('created: home, registry, operator token, receptionist');
     expect(init.out).toContain('problems: none');
     // The review page says only that the values are set.
-    expect(prompter.shown).toEqual(expect.arrayContaining([`${ACCOUNT_KEY}: set`, `${SIGNING_KEY}: set`]));
+    expect(prompter.shown).toEqual(expect.arrayContaining(['Account key: set', 'Signing key: set']));
 
     // A caller with no terminal: the operation's service, the value handed over beside the answers.
     const add = await h.services.createReceptionist(
@@ -322,8 +322,14 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
         'screening.greeting': '',
         'forward.number': '',
         'forward.label': 'the owner',
+        'persona.sound': 'casual',
+        'persona.offers': '',
+        'context_asks.now': false,
         'reach.browser_voice': false,
         'reach.phone': false,
+        'room_sound.choice': 'none',
+        'room_sound.kinds': 'home',
+        'room_sound.level_dbfs': '-30',
         'character.mode': 'none',
       },
       secrets: new Map([['numbers.alpha.ACCOUNT_KEY', Secret.of(HANDED)]]),
@@ -367,7 +373,7 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
     expect(run.err).toBe('');
     expect(run.code).toBe(0);
     expect(prompter.asked).toEqual(['adapters.memory', MEMORY_KEY, 'memory.other.collection']);
-    expect(prompter.shown).toContain(`${MEMORY_KEY}: set`);
+    expect(prompter.shown).toContain('Access key: set');
     expect(prompter.shown.join('\n')).not.toMatch(/numbers|recording|brand/);
 
     // Only the memory choice changed; the numbers adapter, its settings and the rest stand.

@@ -1,7 +1,8 @@
 // A mailbox owns its drafts. Give the adapter only the two transitions for its own channel.
 import type { HeldReplyDraft } from '../channels/text/runner.js';
 import type { Store } from '../store/sqlite.js';
-import { holdReply } from './store.js';
+import { claimHeldReplyForSend, holdReply, markHeldReplySent, releaseHeldReplyClaim } from './store.js';
+import { maySend } from './trust.js';
 
 export function mailboxReplies(store: Store, channelId: string, expireDays: number) {
   return {
@@ -26,14 +27,32 @@ export function mailboxReplies(store: Store, channelId: string, expireDays: numb
       }
       return held.reply.id;
     },
-    async finish(id: string, sent: boolean) {
+    async automatic(
+      id: string,
+      send: (expected: string, stillAllowed: () => Promise<boolean>) => Promise<{ text: string }>,
+    ) {
+      const allowed = () => maySend(store, id, channelId);
+      if (!(await allowed())) return false;
+      const claim = await claimHeldReplyForSend(store, id);
+      if (!claim.ok) return false;
+      let sent: { text: string };
+      try {
+        sent = await send(claim.reply.draftText, allowed);
+      } catch {
+        await releaseHeldReplyClaim(store, id);
+        return false;
+      }
+      await markHeldReplySent(store, id, sent.text, new Date(), true);
+      return true;
+    },
+    async finish(id: string, sent: boolean, text?: string) {
       const now = new Date().toISOString();
       // The operator may have rewritten the draft. Never claim the generated text was sent.
       await store.run(
         sent
-          ? "UPDATE held_replies SET state='sent', sent_at=?,updated_at=? WHERE channel_id=? AND id=? AND state='held'"
+          ? "UPDATE held_replies SET state='sent', sent_text=?, sent_at=?,updated_at=? WHERE channel_id=? AND id=? AND state='held'"
           : "UPDATE held_replies SET state='dropped', dropped_at=?,updated_at=?,drop_reason='gmail' WHERE channel_id=? AND id=? AND state='held'",
-        [now, now, channelId, id],
+        sent ? [text ?? null, now, now, channelId, id] : [now, now, channelId, id],
       );
     },
   };

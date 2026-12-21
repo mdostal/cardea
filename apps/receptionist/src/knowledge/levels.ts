@@ -127,6 +127,21 @@ export function levelSearchFor(scope: ReceptionistStore, audience: Audience): Le
   };
 }
 
+/**
+ * The ids of the knowledge levels this receptionist reads on a path (D58), for what it may name of them, such as
+ * its example tasks (PANT-3003): `public`, and each level it is granted that the audience may hear, by the same
+ * rule as `levelSearchFor` (a private level only where only the operator talks to it).
+ */
+export async function readableLevelIds(scope: ReceptionistStore, audience: Audience): Promise<ReadonlySet<string>> {
+  const ids = (await grantedLevels(scope)) ?? [];
+  const levels = scope.install ? catalogue((await scope.install.installSettings()).knowledge_levels) : [];
+  const readable = new Set<string>(['public']);
+  for (const level of levels) {
+    if (ids.includes(level.id) && (level.kind !== 'private' || audience === 'operator_only')) readable.add(level.id);
+  }
+  return readable;
+}
+
 // The conversation dependency graph cannot reach the settings service or any operator operation.
 export async function grantedLevels(scope: Store): Promise<string[] | undefined> {
   const row = await scope.get<{ document: string }>('select document from settings where singleton=1');

@@ -5,7 +5,9 @@
 // adapter of its own.
 //
 // The draft answers live in this component's memory only: never in localStorage, sessionStorage, a
-// cookie or the address. A protected value is never an answer here (SecretHandOff). Applying runs the
+// cookie or the address. A protected value is never an answer here (SecretHandOff); a new
+// receptionist's calendar link is typed apart from the answers (HeldSecret), is never sent to
+// `wizard.next`, and goes only with `receptionist.add`, which holds it for approval. Applying runs the
 // existing operations: `receptionist.add` with the whole answers document for a new receptionist
 // (one transactional apply, so a retry never adds it twice), `settings.wizard` for one capability.
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -13,9 +15,11 @@ import type { CallResult, Confirm } from '../api/client';
 import type { WizardAnswers, WizardNext, WizardStepView } from '../api/operations';
 import { useServices } from '../app/services';
 import { StatusLine } from '../components/StatusLine';
+import { HELD_NOTE } from './HeldSecret';
 import { waitsForProtectedValue } from './protected-values';
 import { Review } from './Review';
 import { StepForm } from './StepForm';
+import { TryIt } from './TryIt';
 
 export interface WizardProps {
   /** The receptionist being reconfigured; left out to set up a new one. */
@@ -61,6 +65,8 @@ const text = (value: string | boolean | undefined) => (typeof value === 'string'
 export function Wizard({ slug, capability }: WizardProps) {
   const { client } = useServices();
   const [answers, setAnswers] = useState<WizardAnswers>({});
+  /** Calendar links typed for a new receptionist, by field: in memory only, never in `answers`. */
+  const [heldValues, setHeldValues] = useState<Record<string, string>>({});
   const [plan, setPlan] = useState<WizardNext | null>(null);
   /** The step on screen, or null for the review once the plan is complete. */
   const [shown, setShown] = useState<WizardStepView | null>(null);
@@ -252,14 +258,34 @@ export function Wizard({ slug, capability }: WizardProps) {
     setShown(previous.step);
   };
 
+  /** The calendar links to send with the setup: typed, and still asked for by the plan. */
+  const heldToSend = Object.fromEntries(
+    (plan?.protected_values ?? [])
+      .filter((value) => value.held_for_approval && (heldValues[value.field] ?? '').trim() !== '')
+      .map((value) => [value.field, heldValues[value.field] ?? '']),
+  );
+
   const apply = async (confirm: Confirm): Promise<CallResult<{ next?: string }>> => {
     if (slug && capability) return client.call('settings.wizard', { ...answers, slug, capability }, { confirm });
-    return client.call(
+    const result = await client.call(
       'receptionist.add',
-      { ...answers, slug: text(answers.slug), brand: text(answers.brand), blurb: text(answers.blurb) },
+      {
+        ...answers,
+        ...heldToSend,
+        slug: text(answers.slug),
+        brand: text(answers.brand),
+        blurb: text(answers.blurb),
+      },
       { confirm },
     );
+    // The calendar's pending approval is part of what comes next.
+    if (result.kind !== 'done' || !result.data.calendar_notes?.length) return result;
+    return { ...result, data: { ...result.data, next: [result.data.next, ...result.data.calendar_notes].join(' ') } };
   };
+  const reviewLines = [
+    ...(plan?.review ?? []),
+    ...Object.keys(heldToSend).map((field) => `${field}: ${HELD_NOTE.toLowerCase()} at the terminal`),
+  ];
 
   const all = plan?.steps ?? [];
   const choices = all.filter((step) => step.skipField);
@@ -302,6 +328,8 @@ export function Wizard({ slug, capability }: WizardProps) {
           onChange={change}
           problems={problems}
           protectedValues={plan.protected_values}
+          heldValues={heldValues}
+          onHeldChange={(name, value) => setHeldValues((current) => ({ ...current, [name]: value }))}
           refresh={refresh}
           onNext={next}
           onReview={toReview}
@@ -311,11 +339,13 @@ export function Wizard({ slug, capability }: WizardProps) {
       ) : null}
       {plan && shown === null ? (
         <Review
-          lines={plan.review}
+          lines={reviewLines}
           unavailable={plan.unavailable}
           label={slug ? 'Apply' : 'Create the receptionist'}
           apply={apply}
           onBack={history.length > 0 ? back : undefined}
+          // A new receptionist can be tried at once (PANT-3007); skipping it is not starting it.
+          {...(slug ? {} : { afterApplied: <TryIt slug={text(answers.slug)} /> })}
         />
       ) : null}
     </section>

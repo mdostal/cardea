@@ -21,7 +21,9 @@ const seams = pack.seams;
 
 const { setPrivateUmask } = await import('../home/guards.js');
 const { startMcpStdio } = await import('../control/mcp/stdio.js');
-const { cliWiring, cliStartService, cliStartMemoryServer, cliOpenTalk } = await import('./services.js');
+const { cliWiring, cliStartService, cliStartMemoryServer, cliOpenVoice, cliOpenTalk, cliOpenTry } = await import(
+  './services.js'
+);
 const { operations } = await import('../operations/index.js');
 const { createProgram } = await import('./program.js');
 const { askAtTerminal, createPrompter } = await import('./prompt.js');
@@ -29,8 +31,17 @@ const { askAtTerminal, createPrompter } = await import('./prompt.js');
 // Before anything is created: every file and directory Cardea makes is private.
 setPrivateUmask();
 
+const voiceEnabled = !pack.on || seams.voice !== undefined;
 const start = cliStartService(process.env, {
   ...seams,
+  ...(voiceEnabled
+    ? {
+        voice: {
+          ...seams.voice,
+          announce: (slug, link) => process.stdout.write(`Local voice for ${slug} (open once): ${link}\n`),
+        },
+      }
+    : {}),
   loadMeetingSpeech: () => import('../core/meeting-speech.js'),
 });
 const { services, collect } = cliWiring(process.env, seams);
@@ -66,7 +77,10 @@ const program = createProgram({
     return 0;
   },
   startMemoryServer: cliStartMemoryServer,
+  ...(voiceEnabled ? { openVoice: cliOpenVoice(process.env, seams) } : {}),
   openTalk: cliOpenTalk(process.env, seams),
+  openTry: cliOpenTry(process.env, seams),
+  ...(voiceEnabled ? { openTryVoice: cliOpenVoice(process.env, seams, true) } : {}),
   env: process.env,
   isTerminal: process.stdout.isTTY === true && process.stdin.isTTY === true,
   ask: askAtTerminal,

@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';
 import { extendUiSession } from '../../home/token.js';
+import { contextAsksAreEmpty } from '../../wizard/steps/context-asks.js';
+import { soundIsDefault } from '../../wizard/steps/sound.js';
 import { ForbiddenOperationError, OperationError } from '../registry.js';
 import { mayReach, type Operation } from '../types.js';
 import { blurbField, brandField, receptionistStateField, slugField } from './fields.js';
@@ -24,6 +26,14 @@ export const receptionistAddOperation: Operation<typeof addInput, typeof addOutp
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['write'],
   mutates: true,
+  // How it sounds is a persona change (PANT-3007, D41): over the API and MCP, an answer other than the default
+  // waits for a person's approval at the terminal; the defaults store nothing and go straight through.
+  // So are the context-first ask lines (PANT-2946): any context_asks line given waits for that approval too.
+  approvalRequiredWhen: (answers) => {
+    const given = plainSetup.answers(answers);
+    return !soundIsDefault(given) || !contextAsksAreEmpty(given);
+  },
+  approvalRequiredWhenLabel: 'persona.sound other than casual, persona.offers given, or any context_asks line given',
   setup: { ...plainSetup, wizard: 'add' },
   async handler(ctx, answers) {
     if (ctx.receptionists !== undefined) {

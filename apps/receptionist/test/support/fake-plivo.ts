@@ -1,0 +1,78 @@
+// The Plivo side of a call test (PANT-2785, moved out of `wizard-e2e/plivo.test.ts`): a stand-in for
+// Plivo's REST API behind the global `fetch`, the signed headers of its media socket, and the answers
+// of a Plivo setup. Fake numbers in the 555 range only; nothing reaches the network.
+import { createHmac, randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import { vi } from 'vitest';
+import { TEST_PUBLIC_URL } from './fake-carrier.js';
+import { CARRIER_TOKEN, type fakeInstall, NO_PHONE } from './fake-providers.js';
+
+/** The number the fake Plivo account sells, without its plus. */
+export const PLIVO_NUMBER = '14155550103';
+
+/** The V3 signature headers Plivo sends when it opens the media socket at `path`. */
+export function wsHeaders(path: string) {
+  return {
+    'x-plivo-signature-v3-nonce': 'socket',
+    'x-plivo-signature-v3': createHmac('sha256', CARRIER_TOKEN)
+      .update(`${TEST_PUBLIC_URL.replace('https:', 'wss:')}${path}.socket`)
+      .digest('base64'),
+  };
+}
+
+/** Stubs `fetch` with Plivo's account, number and application API. `loseResponse` loses the purchase's answer. */
+export function carrier(loseResponse = false) {
+  const number = PLIVO_NUMBER;
+  let purchased = false;
+  let app: Record<string, string> = {};
+  let attached = false;
+  const calls: string[] = [];
+  const dials: Record<string, string>[] = [];
+  const localFetch = globalThis.fetch;
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (new URL(url).hostname === '127.0.0.1') return localFetch(url, init);
+    const path = new URL(url).pathname.split('/').slice(4).join('/');
+    calls.push(`${init.method} ${path}`);
+    const body = JSON.parse(String(init.body ?? '{}'));
+    if (path === 'Call/') {
+      const request_uuid = randomUUID();
+      dials.push({ ...body, request_uuid });
+      return Response.json({ request_uuid });
+    }
+    if (!path) return Response.json({ account_type: 'standard' });
+    if (path === 'PhoneNumber/')
+      return Response.json({ objects: [{ number, voice_enabled: true, monthly_rental_rate: '0.50' }] });
+    if (path === 'Number/') return Response.json({ objects: purchased ? [{ number }] : [] });
+    if (path === `PhoneNumber/${number}/`) {
+      purchased = true;
+      if (loseResponse) throw new Error(CARRIER_TOKEN);
+      return Response.json({ status: 'fulfilled' });
+    }
+    if (path === `Number/${number}/`) {
+      if (body.app_id === '123') attached = true;
+      return Response.json({ application: attached ? '/v1/Account/account/Application/123/' : null });
+    }
+    if (path === 'Application/' || path === 'Application/123/') {
+      if (init.method === 'POST') app = { ...app, ...body };
+      return Response.json({ ...app, app_id: '123' });
+    }
+    throw new Error('Unexpected request');
+  });
+  return { calls, dials, application: () => app, attached: () => attached };
+}
+
+/** The answers file of a Plivo setup on the fake install, greeting with "Welcome to our studio." */
+export function plivoAnswers(h: ReturnType<typeof fakeInstall>) {
+  return h.answersFile({
+    ...NO_PHONE,
+    'reach.phone': true,
+    'reach.carrier': 'plivo',
+    'numbers.plivo.AUTH_ID_FILE': join(h.scratch, 'carrier.sid'),
+    'numbers.plivo.AUTH_TOKEN_FILE': join(h.scratch, 'carrier.token'),
+    'numbers.plivo.number_choice': 'search_and_buy',
+    'channel.phone-plivo.DEEPGRAM_API_KEY_FILE': join(h.scratch, 'speech.key'),
+    'phone.buy': 'first_match',
+    'public_address.provider': 'cloudflared',
+    'screening.greeting': 'Welcome to our studio.',
+  });
+}

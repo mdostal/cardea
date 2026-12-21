@@ -36,6 +36,8 @@ This page describes how a change gets from a branch into `dev` (decisions D11, D
 
 - On merge, the Pantheon gate pulls the branch, runs the registered gate steps against the current `dev` and writes the gate summary into the pull request.
 - A reviewer agent posts a verdict. The Pantheon review closer merges, with a merge commit, only after an approved verdict and a passing, current gate block (base equal to the current `origin/dev`, head equal to the pull request head).
+- A current gate block is the gate result. The reviewer reviews the diff and gives its verdict without running the full `scripts/verify` again; it may run the tests of the files the pull request touches. A full run on a busy reviewer host times out on load and proves nothing about the change.
+- When the block is missing or stale (its base is not the current `origin/dev`, or its head is not the pull request head), the reviewer posts `GATE-RERUN-NEEDED: gate block stale` and the gate lane refreshes it. A stale block is not a reason to send the change back.
 - The operator never merges. Authors never merge their own pull requests.
 
 ## No GitHub Actions and no GitHub-side enforcement
@@ -84,3 +86,10 @@ Some things are checked by hand and recorded in the pull request where a story a
 - The diff holds no personal data, real names, client domains, host paths or secrets (`npm run scan` checks the files; read the diff as well).
 - No `.github/workflows` directory exists.
 - Fresh-clone standalone walkthrough (no Pantheon services): from a fresh clone with `TMPDIR` and `CARDEA_HOME` set outside the repository, run `npm ci`, `npm run verify`, `cardea init`, `cardea receptionist add`, and `cardea start` (see [Timed read-through](#timed-read-through) above for the README timed read-through procedure).
+
+## Live checks and the release gate
+
+Some behaviour can only be proven against real providers: a phone call, a meeting, a phone installing the app. `docs/live-checks.yaml` lists each such check with its status (`passed`, `failed` or `not_run`), the date it was run and where the evidence is. A behaviour counts as working only when a scripted test proves it end to end; a check stays `not_run` until someone runs it live and records the evidence.
+
+- `npm run docs-check` fails when release notes (`CHANGELOG.md`, `RELEASE_NOTES.md` or `docs/release-notes/*.md`) promise a behaviour whose check has not passed, unless the same item says "not proven live".
+- `npm run release:gate` (also run by `scripts/release-dry-run`) checks the ledger and `docs/research/persona-sim/blockers.yaml`, the persona findings that blocked a persona. On a release version (no `-dev` part, or with `--release`) it fails while one of those findings is open and not accepted by the operator, or while release notes are missing or overclaim. On a `-dev` version it lists what would block a release and passes. Only the operator fills in `accepted`.
