@@ -72,6 +72,10 @@ npm run build
 step test
 npm run test:verify
 
+# The real-Chrome Meet test on Cardea's hidden display (PANT-3218): after the desktop boundary test passes,
+# with one worker. Skipped (77) with the reason where there is no browser or no display program.
+check hidden-chrome optional npm run test:hidden-chrome
+
 step scan
 npm run scan
 

@@ -291,23 +291,41 @@ A settings change during a meeting does not disturb it: the meeting stays with t
 
 ## Joining by link with a browser bot
 
-The browser joiner opens Google Meet in a visible window of Google Chrome Stable on the receptionist's desktop. Zoom and Teams use the separate [joinly](https://github.com/joinly-ai/joinly) container (MIT).
+The browser joiner opens Google Meet in an ordinary Google Chrome Stable on a hidden display that Cardea starts for itself, so nothing appears on your screen (see [The display](#the-display)). Zoom and Teams use the separate [joinly](https://github.com/joinly-ai/joinly) container (MIT).
 
 ### Google Meet in Chrome
 
-1. Install `google-chrome-stable` on the Linux desktop that runs Cardea. Start Cardea as the desktop user with access to its display. Configure the receptionist's voice with `cardea settings wizard studio tts`. Use English Meet controls and captions.
+1. Install `google-chrome-stable` on the Linux machine that runs Cardea, and a hidden display program: `gamescope` on a machine with a GPU, or `Xvfb` anywhere (servers included). `cardea doctor` says which one is missing and how to install it. Configure the receptionist's voice with `cardea settings wizard studio tts`. Use English Meet controls and captions.
 2. Run `cardea meetings joiners add studio channel.meet-browser` and confirm in the terminal. Run the printed Chrome command in another terminal. Sign in to the dedicated receptionist account by hand, verify the account shown in Meet, then quit that Chrome window. Return to setup and press Enter. Skip Docker for Meet. API and MCP requests for the joiner still need terminal approval.
 3. To renew an expired sign-in, quit that receptionist's browser and repeat the command below with your actual home and slug. Sign-in is a local human action outside the API and MCP (D27). Never give Cardea a Google password. Keep this profile private and use it only for this receptionist. Cardea excludes it from receptionist backups. After restoring, sign in again.
 
 ```bash
-google-chrome-stable --user-data-dir="$CARDEA_HOME/receptionists/studio/adapters/channel.meet-browser/chrome" https://meet.google.com/
+google-chrome-stable --user-data-dir="$CARDEA_HOME/receptionists/studio/adapters/channel.meet-browser/chrome" --password-store=basic https://meet.google.com/
 ```
 
-Run `cardea doctor` to check local prerequisites. A profile on disk does not prove its session is current. A working joinly service can also pass the browser joiner check. For a live check, use `cardea meetings join` with an open Meet link and watch the account in the window. The signed-in account supplies the displayed name. Give it an AI assistant label.
+The sign-in window is the one Chrome window you see: you open it yourself, on your own screen. `--password-store=basic` keeps the sign-in in the profile itself, which is where the Chrome on the hidden display reads it; it cannot reach your desktop's keyring. A profile signed in before PANT-3218 without that switch needs signing in again.
 
-For each meeting Cardea opens that receptionist's Chrome itself: an ordinary Google Chrome Stable window on the signed-in profile, started without any test or automation switch (no `--enable-automation`, no headless mode, no test build, no `--no-sandbox`). It steers the window through a debugging port that Chrome picks and binds to `127.0.0.1`; any other address is refused before Chrome starts. Leaving the meeting quits that Chrome, which closes the port. If Chrome with that profile is already running with such a port, Cardea attaches to it instead of starting another, and closes it the same way. Close the sign-in window before a meeting: Cardea cannot use the profile while a window it did not start holds it. While the debugging port is open, Chrome tells pages that it is remote-controlled (`navigator.webdriver`), so a meeting service can still notice it. Cardea does not hide that.
+Run `cardea doctor` to check local prerequisites. It proves the display by starting Chrome on it, on a throwaway profile that it deletes again; it installs and changes nothing. A profile on disk does not prove its session is current. A working joinly service can also pass the browser joiner check. For a live check, use `cardea meetings join` with an open Meet link and watch the meeting from another device. The signed-in account supplies the displayed name. Give it an AI assistant label.
 
-The joiner setting `google_meet_chrome` says how Meet is opened: `attach` (the default, above) or `launch`, which starts Chrome under test control through Playwright. Google turns `launch` away; it is kept for tests. Choose it with `--settings <file>` and `{"google_meet_chrome": "launch"}`.
+For each meeting Cardea opens that receptionist's Chrome itself, on the hidden display: an ordinary Google Chrome Stable window on the signed-in profile, started without any test or automation switch (no `--enable-automation`, no headless mode, no test build, no `--no-sandbox`). It steers the window through a debugging port that Chrome picks and binds to `127.0.0.1`; any other address is refused before Chrome starts. Leaving the meeting quits that Chrome, which closes the port. If Chrome with that profile is already running with such a port, Cardea attaches to it instead of starting another, and closes it the same way. Close the sign-in window before a meeting: Cardea cannot use the profile while a window it did not start holds it. While the debugging port is open, Chrome tells pages that it is remote-controlled (`navigator.webdriver`), so a meeting service can still notice it. Cardea does not hide that.
+
+The joiner setting `google_meet_chrome` says how Meet is opened: `attach` (the default, above) or `launch`, which starts Chrome under test control through Playwright. Google turns `launch` away; it is kept for tests, and it never gets a display: the hidden display is for attach mode only. Choose it with `--settings <file>` and `{"google_meet_chrome": "launch"}`.
+
+### The display
+
+Chrome needs a display to draw on. A hidden display is not headless mode: it is the same ordinary Chrome, drawing where nobody looks. Cardea starts one hidden display for the whole service at the first Google Meet join, shares it between every receptionist's Chrome profile, starts it again if it stopped, and stops it when the service stops. The joiner setting `display` chooses where Chrome draws:
+
+| `display` | What it is |
+|---|---|
+| `auto` (the default) | `gamescope-headless` where the machine has a Vulkan device (`/dev/dri/renderD*`), else `xvfb`, else `existing` when `display_existing_ok` is true. Never `desktop`. |
+| `gamescope-headless` | `gamescope --backend headless -W 1280 -H 800`, with a private `XDG_RUNTIME_DIR` (mode 0700). |
+| `xvfb` | `Xvfb :N -screen 0 1280x800x24 -nolisten tcp` on a free display number. |
+| `existing` | The `DISPLAY` the service was started with, as on a server image. Only with `display_existing_ok: true`, because on a desktop that is your screen. |
+| `desktop` | Your own desktop: Chrome's window shows on your screen. Only as an explicit choice, made at the terminal. |
+
+Changing the display goes through `cardea meetings joiners add` and so needs your approval at the terminal. `desktop` is refused over the API and MCP even after approval: request it at the terminal. For example `--settings <file>` with `{"display": "xvfb"}`.
+
+Nothing of your desktop reaches that Chrome. It starts with an environment built from an allowlist (`PATH`, `HOME`, `LANG`, `TZ`, `TMPDIR`) and the display's own `DISPLAY`: no `WAYLAND_DISPLAY`, `XAUTHORITY`, D-Bus session, PulseAudio or PipeWire address, and not your `XDG_RUNTIME_DIR`. It runs on X11 with `--mute-audio` (the meeting's sound is read from its tracks, never played on your speakers), `--password-store=basic` (no keyring prompt), `--disable-notifications`, `--no-first-run` and `--no-default-browser-check`. The display programs get the same allowlist.
 
 It clicks **Join now** or **Ask to join** and waits at most five minutes, less if `meetings.admit_wait_seconds` is shorter. An expired session may show `sign_in_required`. If the controls or captions are unavailable, check the window, language and account. Meet page changes can break the selectors.
 
