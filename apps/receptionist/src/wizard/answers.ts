@@ -31,9 +31,11 @@ import {
 import { answersRulesStep, answersStep } from './steps/answers.js';
 import { CONTEXT_ASKS_NOW_STEP, CONTEXT_ASKS_STEP } from './steps/context-asks.js';
 import { choiceHeader, IDENTITY_STEP, isSetupCapability, presetOf, SETUP_CHOICES, TYPE_STEP } from './steps/core.js';
+import { ADDRESS_STEP, ADDRESS_URL_STEP } from './steps/operator-address.js';
 import { EXISTING_NUMBERS_STEP, PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
 import { REACH_STEP } from './steps/reach.js';
 import { RECORDING_STEP } from './steps/recording.js';
+import { ROOM_SOUND_STEP } from './steps/room-sound.js';
 import { FORWARD_TARGET_STEP, SCREENING_STEP } from './steps/screening.js';
 import { soundStep } from './steps/sound.js';
 import { normalizeStackAnswers, STACK_KEY, STACK_RECOMMENDED_KEY, STORAGE_PIECE, stackHeader } from './steps/stack.js';
@@ -125,10 +127,13 @@ function knownFields(registry: Registry): Map<string, PlanField> {
     CONTEXT_ASKS_NOW_STEP,
     CONTEXT_ASKS_STEP,
     RECORDING_STEP,
+    ROOM_SOUND_STEP,
     REACH_STEP,
     PHONE_NUMBER_STEP,
     EXISTING_NUMBERS_STEP,
     PUBLIC_ADDRESS_STEP,
+    ADDRESS_STEP,
+    ADDRESS_URL_STEP,
   ]) {
     for (const field of step.fields) fields.set(field.name, field);
   }

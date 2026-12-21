@@ -618,6 +618,21 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       notes: [],
     },
   },
+  'room_sound.set': {
+    input: { slug: 'studio', choice: 'office' },
+    output: {
+      receptionist: 'studio',
+      choice: 'office',
+      kinds: 'home',
+      level_dbfs: -30,
+      changed: ['room_sound.choice'],
+      next: 'cardea room_sound show studio',
+    },
+  },
+  'room_sound.add': {
+    input: { file: 'room.wav', kind: 'home' },
+    output: { kind: 'home', name: 'room.wav', seconds: 3, replaced: false, next: 'cardea room_sound show' },
+  },
   'retention.run': {
     input: { slug: 'studio' },
     output: {
@@ -783,6 +798,20 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
         link_expires_at: null,
       },
     },
+  },
+  'dm.configure': { input: { slug: 'studio', mode: 'connect' }, output: { enabled: true } },
+  'dm.intake': {
+    input: {
+      slug: 'studio',
+      source: 'reader',
+      sender: 'example',
+      name: 'Example',
+      text: 'Hello',
+      id: 'one',
+      timestamp: 1,
+      signature: 'a'.repeat(64),
+    },
+    output: { reply: LINKEDIN_DRAFT },
   },
   'linkedin.paste': {
     input: { slug: 'studio', profile: 'linkedin.com/in/example-person', name: 'Riley Example', text: 'Hello' },
@@ -1136,6 +1165,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio' },
     output: { receptionist: 'studio', removed: true, next: 'cardea settings show studio' },
   },
+  'operator_address.set': { input: { provider: 'none' }, output: { provider: 'none', url: null, lines: [] } },
   'where.service.install': {
     input: { kind: 'systemd' },
     output: {

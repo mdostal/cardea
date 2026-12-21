@@ -30,6 +30,13 @@ import {
 } from '../contracts/screening.js';
 import { grants } from '../knowledge/catalogue.js';
 import {
+  ROOM_SOUND_CHOICES,
+  ROOM_SOUND_DEFAULTS,
+  ROOM_SOUND_KINDS,
+  ROOM_SOUND_LEVEL,
+  type RoomSoundSettings,
+} from '../room-sound/kinds.js';
+import {
   PRONUNCIATION_SPOKEN_MAX,
   PRONUNCIATION_TERM_MAX,
   PRONUNCIATIONS_MAX,
@@ -360,6 +367,11 @@ export const JOIN_KINDS = ['dial_in', 'browser', 'hosted'] as const;
 export type JoinKind = (typeof JOIN_KINDS)[number];
 /** What is a turn in a meeting: everything said, or only what is said to the receptionist. */
 export const MEETING_LISTEN = ['conversation', 'addressed'] as const;
+/**
+ * How the receptionist takes part in a meeting (PANT-2716): `meeting` answers the room and keeps notes, asking
+ * for a name at most once; `screen` runs the screening of a call. Calls always screen.
+ */
+export const MEETING_STANCE = ['meeting', 'screen'] as const;
 
 export const TRUSTED_ORGANISERS_MAX = 100;
 export const JOINERS_MAX = 8;
@@ -387,6 +399,8 @@ export const MEETING_NUMBERS = {
   max_joins_per_day: { default: 8, min: 1, max: 50 },
   max_concurrent_meetings: { default: 1, min: 1, max: 10 },
   keep_days: { default: 30, min: 1, max: RETENTION_DAYS_MAX },
+  /** How long nothing may be heard while people are there before it says it cannot hear anyone; 0 never. */
+  deaf_notice_seconds: { default: 90, min: 0, max: 600 },
 } as const;
 export type MeetingNumberKey = keyof typeof MEETING_NUMBERS;
 
@@ -446,6 +460,7 @@ const meetings = z.strictObject({
     .optional(),
   record_audio: flag('meetings.record_audio').optional(),
   listen: meetingChoice('listen', MEETING_LISTEN),
+  stance: meetingChoice('stance', MEETING_STANCE),
   dial_in: z
     .strictObject({
       allowed_countries: z
@@ -465,6 +480,7 @@ const meetings = z.strictObject({
   max_joins_per_day: meetingNumber('max_joins_per_day'),
   max_concurrent_meetings: meetingNumber('max_concurrent_meetings'),
   keep_days: meetingNumber('keep_days'),
+  deaf_notice_seconds: meetingNumber('deaf_notice_seconds'),
   opening_line: z
     .string()
     .min(1, `meetings.opening_line must be 1 to ${MEETING_OPENING_LINE_MAX} characters on one line`)
@@ -614,6 +630,24 @@ const speech = z.strictObject({
     .optional(),
 });
 
+/** The quiet room sound under the receptionist's voice (D79). Each field is optional (`roomSoundOf`). */
+const roomSound = z.strictObject({
+  choice: z.enum(ROOM_SOUND_CHOICES).optional(),
+  /** The kinds `random` picks from, one per call. */
+  kinds: z
+    .array(z.enum(ROOM_SOUND_KINDS))
+    .min(1, 'room_sound.kinds must name at least one kind')
+    .max(ROOM_SOUND_KINDS.length)
+    .refine((kinds) => new Set(kinds).size === kinds.length, 'room_sound.kinds must not repeat a kind')
+    .optional(),
+  level_dbfs: z
+    .number()
+    .int()
+    .min(ROOM_SOUND_LEVEL.min, `room_sound.level_dbfs must be ${ROOM_SOUND_LEVEL.min} to ${ROOM_SOUND_LEVEL.max}`)
+    .max(ROOM_SOUND_LEVEL.max, `room_sound.level_dbfs must be ${ROOM_SOUND_LEVEL.min} to ${ROOM_SOUND_LEVEL.max}`)
+    .optional(),
+});
+
 export const settingsDocument = z.strictObject({
   settings_version: z.literal(SETTINGS_VERSION),
   type: z.enum(TYPE_IDS),
@@ -649,6 +683,7 @@ export const settingsDocument = z.strictObject({
   replies: replies.optional(),
   sellers: sellers.optional(),
   speech: speech.optional(),
+  room_sound: roomSound.optional(),
   /**
    * How much the receptionist chats (PANT-2720): `brief`, `normal` or `chatty`. Absent: the character's, else
    * `normal`. A protected key, since it changes the fixed rules text (D41).
@@ -750,6 +785,8 @@ export interface MeetingSettings {
   order: readonly JoinKind[];
   record_audio: boolean;
   listen: (typeof MEETING_LISTEN)[number];
+  /** `meeting` (the default) takes part in the meeting; `screen` screens it as a call. */
+  stance: (typeof MEETING_STANCE)[number];
   dial_in: {
     /** Empty means the country of the receptionist's own number and no other, never any country. */
     allowed_countries: readonly string[];
@@ -764,6 +801,8 @@ export interface MeetingSettings {
   max_joins_per_day: number;
   max_concurrent_meetings: number;
   keep_days: number;
+  /** Seconds of hearing nothing while people are there before it says so; 0 never says it. */
+  deaf_notice_seconds: number;
   /** Operator's own first words in a meeting, up to 300 characters; undefined uses the default fixed line. */
   opening_line?: string;
   /** Name the receptionist joins meetings under; undefined uses `<receptionist name> (AI assistant)`. */
@@ -808,6 +847,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     order: stored.order ?? JOIN_KINDS,
     record_audio: stored.record_audio ?? false,
     listen: stored.listen ?? 'conversation',
+    stance: stored.stance ?? 'meeting',
     dial_in: {
       allowed_countries: stored.dial_in?.allowed_countries ?? [],
       settle_seconds: stored.dial_in?.settle_seconds ?? MEETING_NUMBERS['dial_in.settle_seconds'].default,
@@ -821,6 +861,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     max_joins_per_day: number('max_joins_per_day'),
     max_concurrent_meetings: number('max_concurrent_meetings'),
     keep_days: number('keep_days'),
+    deaf_notice_seconds: number('deaf_notice_seconds'),
     ...(stored.opening_line === undefined ? {} : { opening_line: stored.opening_line }),
     ...(stored.display_name === undefined ? {} : { display_name: stored.display_name }),
     ai_clients_may_join: stored.ai_clients_may_join ?? true,
@@ -892,6 +933,16 @@ export function sellersOf(document: { sellers?: z.infer<typeof sellers> }): Sell
 /** The operator-configured pronunciation hints of a document, or an empty map when none are set. */
 export function pronunciationsOf(document: { speech?: z.infer<typeof speech> }): PronunciationMap {
   return document.speech?.pronunciations ?? {};
+}
+
+/** The room sound of a document with the defaults filled in: none, every kind ticked, the low level. */
+export function roomSoundOf(document: { room_sound?: z.infer<typeof roomSound> }): RoomSoundSettings {
+  const stored = document.room_sound ?? {};
+  return {
+    choice: stored.choice ?? ROOM_SOUND_DEFAULTS.choice,
+    kinds: [...(stored.kinds ?? ROOM_SOUND_DEFAULTS.kinds)],
+    level_dbfs: stored.level_dbfs ?? ROOM_SOUND_DEFAULTS.level_dbfs,
+  };
 }
 
 /** The problems of a rejected document: the key each one is at and the rule, never a value. */

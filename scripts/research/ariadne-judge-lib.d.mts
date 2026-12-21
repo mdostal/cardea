@@ -36,6 +36,23 @@ export interface Walk {
   path: string[];
 }
 
+/** The first press of a flow from the live panel at one size (PANT-2739). */
+export interface Start {
+  flow: string;
+  size: string;
+  phase: Phase;
+  /** What is pressed first, as Ariadne names an action: `link "Approvals"`, `button "More"`. */
+  press: string;
+  box: { x: number; y: number; width: number; height: number } | null;
+  /** The whole control is inside the window and a press at its centre lands on it. */
+  onScreen: boolean;
+  /** At least TOUCH px wide and high. */
+  bigEnough: boolean;
+  reason: string | null;
+}
+
+export const STARTS: ReadonlyArray<{ flow: string; screen?: string; control?: string }>;
+export const TOUCH: number;
 export const READ_OPERATIONS: readonly string[];
 export const ACTION_PATTERNS: readonly string[];
 export const LIVE_OPERATIONS: readonly string[];
@@ -50,5 +67,5 @@ export function liveCrawlConfig(input: { origin: string; statePath: string }): R
 export function summarize(
   runs: ViewportRun[],
   contrast: ContrastResult[],
-  opts: { origin: string; walks?: Walk[] },
+  opts: { origin: string; walks?: Walk[]; starts?: Start[] },
 ): Record<string, string>;

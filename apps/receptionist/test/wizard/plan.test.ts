@@ -41,10 +41,12 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'where.place',
       'where.start_at_boot',
       'where.models',
+      'operator_address.provider',
       'adapters.memory',
       'choice.integrations',
       'choice.character',
       'character',
+      'room_sound',
       'choice.stack',
       'storage_destination',
       'screening',
@@ -72,11 +74,13 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'where.place',
       'where.start_at_boot',
       'where.models',
+      'operator_address.provider',
       'adapters.memory',
       'memory.builtin.info',
       'choice.integrations',
       'choice.character',
       'character',
+      'room_sound',
       'choice.stack',
       'storage_destination',
       'screening',
@@ -116,15 +120,22 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     const boot = { ...place, 'where.start_at_boot': false };
     expect(walk(boot)).toBe('where.models');
     const models = { ...boot, 'where.models': 'hosted' };
-    expect(walk(models)).toBe('adapters.memory');
-    const memory = { ...models, 'adapters.memory': 'memory.builtin' };
+    expect(walk(models)).toBe('operator_address.provider');
+    const memory = { ...models, 'operator_address.provider': 'none', 'adapters.memory': 'memory.builtin' };
     expect(walk(memory)).toBe('choice.integrations');
     const integrations = { ...memory, 'integrations.skip': false };
     expect(walk(integrations)).toBe('choice.character');
     const character = { ...integrations, 'character.skip': false, 'character.mode': 'none' };
-    expect(walk(character)).toBe('choice.stack');
+    expect(walk(character)).toBe('room_sound');
+    const sound = {
+      ...character,
+      'room_sound.choice': 'none',
+      'room_sound.kinds': 'home',
+      'room_sound.level_dbfs': '-30',
+    };
+    expect(walk(sound)).toBe('choice.stack');
     // How it is built: Enter takes the recommended set, and the storage it recommends is filled in silently.
-    const stack = { ...character, 'stack.recommended': true };
+    const stack = { ...sound, 'stack.recommended': true };
     expect(walk(stack)).toBe('storage_destination');
     const storage = { ...stack, 'storage.adapter': 'storage.local' };
     expect(walk(storage)).toBe('screening');

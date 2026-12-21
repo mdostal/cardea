@@ -5,6 +5,7 @@
 // every change of one needs a person at the prompt, and no script, API or MCP call can give that.
 // No output holds a secret.
 import { z } from 'zod';
+import { plannedRefusal } from '../../adapters/planned.js';
 import { type Autonomy, autonomyConnectionOf, autonomyRank, parseAutonomy } from '../../channels/autonomy.js';
 import { catalogue, grants, levelSchema } from '../../knowledge/catalogue.js';
 import { isKeepPeriod, isRepliesHoldOff, type ProtectedBlock, protectedBlockOf } from '../../settings/protected.js';
@@ -106,7 +107,7 @@ const PROTECTED: Readonly<Record<ProtectedBlock, string>> = {
   remembered:
     'Change whether the receptionist may bring up the last conversation before the caller does. Whoever calls from a shared number would hear it.',
   meetings:
-    'Change which meetings this receptionist joins, the ways it joins them, what they may cost, whether their audio is recorded, or whether its opening names the meeting.',
+    'Change which meetings this receptionist joins, the ways it joins them, what they may cost, whether their audio is recorded, which fixed rules it follows, or whether its opening names the meeting.',
   booking_settings:
     'Change whether this receptionist offers times and books appointments on its own, which event type it books, or its booking limits.',
   sellers:
@@ -191,7 +192,7 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
     isRepliesHoldOff(key, value) ||
     (autonomyConnectionOf(key) === undefined ? false : autonomyRaised(slug, key, value, check)),
   approvalRequiredWhenLabel:
-    'response_rules.may_respond=true | level=responding | contacts_sink.auto_send=true | recording.* | safety.* | notices.* | replies.hold=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day,say_title} | sellers.* | speech.* | chattiness | persona.* | autonomy.<connection>=<a more autonomous mode>',
+    'response_rules.may_respond=true | level=responding | contacts_sink.auto_send=true | recording.* | safety.* | notices.* | replies.hold=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day,stance,say_title} | sellers.* | speech.* | chattiness | persona.* | autonomy.<connection>=<a more autonomous mode>',
   confirm: {
     required: ({ key, value }) =>
       RAISES[key]?.value === value ||
@@ -261,6 +262,8 @@ export const settingsAdapterOperation: Operation<typeof adapterInput, typeof cha
   slugArg: 'slug',
   scopes: ['admin'],
   mutates: true,
+  // Planned and not built yet: refused with its ticket before a prompt or an approval (PANT-3021).
+  refuse: ({ adapter }) => plannedRefusal(adapter),
   confirm: {
     // Whether an adapter is replaced is only known once the settings are read, so every choice is confirmed.
     required: () => true,

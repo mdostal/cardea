@@ -23,10 +23,12 @@ import { registerCommands as registerMeetings } from './commands/meetings.js';
 import { registerCommands as registerMemoryServer } from './commands/memory-server.js';
 import { registerCommands as registerMessages } from './commands/messages.js';
 import { registerCommands as registerNumbers } from './commands/numbers.js';
+import { registerCommands as registerOperatorAddress } from './commands/operator-address.js';
 import { registerCommands as registerPolicy } from './commands/policy.js';
 import { registerCommands as registerQuarantine } from './commands/quarantine.js';
 import { registerCommands as registerReceptionist } from './commands/receptionist.js';
 import { registerCommands as registerReplies } from './commands/replies.js';
+import { registerCommands as registerRoomSound } from './commands/room-sound.js';
 import { registerCommands as registerSettings } from './commands/settings.js';
 import { registerCommands as registerStart } from './commands/start.js';
 import { registerCommands as registerStatus } from './commands/status.js';
@@ -35,6 +37,7 @@ import { registerCommands as registerTalk } from './commands/talk.js';
 import { registerCommands as registerToken } from './commands/token.js';
 import { registerCommands as registerTry } from './commands/try.js';
 import { registerCommands as registerUi } from './commands/ui.js';
+import { registerCommands as registerUsage } from './commands/usage.js';
 import { registerCommands as registerWhere } from './commands/where.js';
 import { registerCommands as registerWizard } from './commands/wizard.js';
 
@@ -76,6 +79,7 @@ export function createProgram(runtime: CliRuntime): Command {
   registerContacts(program);
   registerCalls(program);
   registerMeetings(program);
+  registerUsage(program);
   registerDataHandling(program);
   registerTalk(program);
   registerTry(program);
@@ -86,8 +90,10 @@ export function createProgram(runtime: CliRuntime): Command {
   registerDevPhone(program);
   registerBooking(program);
   registerCharacter(program);
+  registerRoomSound(program);
   registerPolicy(program);
   registerHandover(program);
   registerWhere(program);
+  registerOperatorAddress(program);
   return program;
 }

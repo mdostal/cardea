@@ -10,6 +10,7 @@
 import { userInfo } from 'node:os';
 import type { Registry, ResolverChoice } from '@cardea/conversation';
 import { isSupportedCountry } from 'libphonenumber-js';
+import { plannedRefusal } from '../adapters/planned.js';
 import { SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
 import { claimFolder } from '../adapters/storage/fs-store.js';
 import {
@@ -61,6 +62,15 @@ import type {
   SettingsServices,
   SettingsView,
 } from '../operations/types.js';
+import {
+  parseRoomSoundKinds,
+  ROOM_SOUND_CHOICES,
+  ROOM_SOUND_KINDS,
+  ROOM_SOUND_LEVEL,
+  type RoomSoundChoice,
+  type RoomSoundKind,
+  type RoomSoundSettings,
+} from '../room-sound/kinds.js';
 import { MigrationError } from '../store/migrate.js';
 import {
   describeOpenFailure,
@@ -141,6 +151,7 @@ import {
   MEETING_NUMBERS,
   MEETING_OPENING_LINE_MAX,
   MEETING_SELECT,
+  MEETING_STANCE,
   type MeetingNumberKey,
   type MeetingSettings,
   meetingNumberAllowed,
@@ -161,6 +172,7 @@ import {
   recallOf,
   repliesExpireDaysOf,
   retentionOf,
+  roomSoundOf,
   SELLERS_KEEP_LIMIT,
   SELLERS_SIGN_MAX,
   SELLERS_SIGNS_MAX,
@@ -283,6 +295,8 @@ export interface SeedChoices {
    * own `version`. The audit row names the block and holds none of it.
    */
   rules?: Readonly<Record<string, Record<string, unknown>>>;
+  /** The answer to the room sound question (D79); only what differs from the defaults is stored. */
+  room_sound?: Partial<RoomSoundSettings>;
   /** How it sounds (PANT-3007): the `persona` keys and `chattiness` the wizard's sound step chose; left out, the defaults. */
   persona?: { fillers?: boolean; offers?: readonly { kind: OfferKind; text: string }[] };
   chattiness?: Chattiness;
@@ -382,6 +396,21 @@ function withChoices(
     if (!RULE_BLOCK_NAME.test(name) || name === 'version' || name === 'may_respond') continue;
     document = { ...document, response_rules: { ...document.response_rules, [name]: block } };
     rows.push({ kind: SETTINGS_CHANGED, ...by, key: `response_rules.${name}` });
+  }
+  const defaults = roomSoundOf(preset);
+  for (const field of ['choice', 'kinds', 'level_dbfs'] as const) {
+    const chosen = choices.room_sound?.[field];
+    if (chosen === undefined) continue;
+    const text = (value: RoomSoundSettings[typeof field]) => (Array.isArray(value) ? value.join(',') : String(value));
+    if (text(chosen) === text(defaults[field])) continue;
+    document = { ...document, room_sound: { ...document.room_sound, [field]: chosen } };
+    rows.push({
+      kind: SETTINGS_CHANGED,
+      ...by,
+      key: `room_sound.${field}`,
+      from: text(defaults[field]),
+      to: text(chosen),
+    });
   }
   return { document, rows };
 }
@@ -569,7 +598,7 @@ const meetingAddress = (key: 'invite_address' | 'operator_address'): Settable<st
 
 /** A meeting key that holds one of a closed set of words, or a flag. */
 const meetingWord = <
-  K extends 'auto_join' | 'select' | 'listen' | 'record_audio' | 'ai_clients_may_join' | 'say_title',
+  K extends 'auto_join' | 'select' | 'listen' | 'stance' | 'record_audio' | 'ai_clients_may_join' | 'say_title',
 >(
   key: K,
   allowed: string,
@@ -933,6 +962,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<MeetingSettings['order']>,
   'meetings.record_audio': meetingWord('record_audio', 'true or false', bool),
   'meetings.listen': meetingWord('listen', MEETING_LISTEN.join(' or '), oneOf(MEETING_LISTEN)),
+  'meetings.stance': meetingWord('stance', MEETING_STANCE.join(' or '), oneOf(MEETING_STANCE)),
   'meetings.opening_line': meetingText('opening_line', MEETING_OPENING_LINE_MAX),
   'meetings.display_name': meetingText('display_name', MEETING_DISPLAY_NAME_MAX),
   'meetings.ai_clients_may_join': meetingWord('ai_clients_may_join', 'true or false', bool),
@@ -1173,6 +1203,31 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => pronunciationsOf(document),
     write: (document, value) => ({ ...document, speech: { ...document.speech, pronunciations: { ...value } } }),
   } satisfies Settable<PronunciationMap>,
+  'room_sound.choice': {
+    allowed: ROOM_SOUND_CHOICES.join(', '),
+    parse: oneOf(ROOM_SOUND_CHOICES),
+    read: (document) => roomSoundOf(document).choice,
+    write: (document, value) => ({ ...document, room_sound: { ...document.room_sound, choice: value } }),
+  } satisfies Settable<RoomSoundChoice>,
+  'room_sound.kinds': {
+    allowed: `the kinds random picks from, comma-separated: ${ROOM_SOUND_KINDS.join(', ')}`,
+    parse: (value) => parseRoomSoundKinds(value) ?? INVALID,
+    read: (document) => roomSoundOf(document).kinds.join(','),
+    write: (document, value) => ({
+      ...document,
+      room_sound: { ...document.room_sound, kinds: value.split(',') as RoomSoundKind[] },
+    }),
+  } satisfies Settable<string>,
+  'room_sound.level_dbfs': {
+    allowed: `a whole number from ${ROOM_SOUND_LEVEL.min} to ${ROOM_SOUND_LEVEL.max} (dBFS; lower is quieter)`,
+    parse: (value) => {
+      if (!/^-\d+$/.test(value)) return INVALID;
+      const n = Number(value);
+      return n >= ROOM_SOUND_LEVEL.min && n <= ROOM_SOUND_LEVEL.max ? n : INVALID;
+    },
+    read: (document) => roomSoundOf(document).level_dbfs,
+    write: (document, value) => ({ ...document, room_sound: { ...document.room_sound, level_dbfs: value } }),
+  } satisfies Settable<number>,
   // Protected (PANT-2720): it changes the fixed rules text. Not set reads as null, so setting `normal` is stored and
   // then wins over the character's chattiness.
   chattiness: {
@@ -1242,6 +1297,15 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   ...Object.fromEntries(CONTEXT_ASK_KEYS.map((key) => [`context_asks.${key}`, contextAskLine(key)])),
 });
 
+function roomSoundRows(document: SettingsDocument): SettingsView['settings'] {
+  const sound = roomSoundOf(document);
+  return [
+    { setting: 'room_sound.choice', value: sound.choice },
+    { setting: 'room_sound.kinds', value: sound.kinds.join(',') },
+    { setting: 'room_sound.level_dbfs', value: sound.level_dbfs },
+  ];
+}
+
 /** The chattiness a conversation runs with, and where it comes from when the receptionist sets none. */
 function chattinessShown(document: SettingsDocument, character: InstalledCharacter | null): string {
   const own = chattinessSettingOf(document);
@@ -1298,6 +1362,7 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.order', value: list(meetings.order) },
     { setting: 'meetings.record_audio', value: meetings.record_audio },
     { setting: 'meetings.listen', value: meetings.listen },
+    { setting: 'meetings.stance', value: meetings.stance },
     {
       setting: 'meetings.dial_in.allowed_countries',
       value: dial_in.allowed_countries.length === 0 ? 'own' : list(dial_in.allowed_countries),
@@ -1429,6 +1494,7 @@ function view(
     ...bookingRows(document),
     ...sellersRows(document),
     ...speechRows(document),
+    ...roomSoundRows(document),
     { setting: 'chattiness', value: chattinessShown(document, character) },
     ...personaRows(document),
     ...contextAskRows(document),
@@ -1698,6 +1764,9 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         }
         let next: AdapterChoice | null = null;
         if (adapterId !== null) {
+          // Planned and not built yet: refused with its ticket, whatever the capability (PANT-3021).
+          const planned = plannedRefusal(adapterId);
+          if (planned !== undefined) throw new SettingsError(planned);
           const adapter = ADAPTER_ID.test(adapterId) ? registry.get(adapterId) : undefined;
           if (adapter === undefined || adapter.capability !== capability) {
             const named = ADAPTER_ID.test(adapterId) ? adapterId : 'that';

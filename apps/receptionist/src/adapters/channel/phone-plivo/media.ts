@@ -2,6 +2,8 @@
 // and translate only at this edge. No caller audio or provider errors go to logs.
 import WebSocket from 'ws';
 import type { PublicSocket } from '../../../contracts/public-routes.js';
+import type { RoomSoundMixer } from '../../../room-sound/mixer.js';
+import { muLawDecode, muLawEncode } from '../../../room-sound/pcm.js';
 import { socketUrl } from '../../../testing/socket-url.js';
 import type { RelaySocket } from '../../voice-runtime/carrier-speech/session.js';
 
@@ -89,6 +91,15 @@ export function deepgram(key: string): Speech {
   };
 }
 
+/** Room sound between utterances goes out in pieces this long, and at most `BED_LEAD_MS` ahead of the clock. */
+const BED_CHUNK_MS = 100;
+const BED_LEAD_MS = 200;
+
+/**
+ * `bed` is the call's room sound (D79), or undefined for none: it is mixed under each spoken line,
+ * sent alone between lines a little ahead of the clock (so a reply never waits behind it), and
+ * faded out when the stream closes, which is also when a call is handed to a person.
+ */
 export function mediaBridge(
   socket: PublicSocket,
   streamId: string,
@@ -98,7 +109,45 @@ export function mediaBridge(
   /** Speech recognition or synthesis failed and the stream is closing: the channel speaks for it (PANT-2780). */
   onSpeechFailure: () => void = () => {},
 ) {
+  let bed: RoomSoundMixer | undefined;
+  let bedTimer: ReturnType<typeof setInterval> | undefined;
   const controller = new AbortController();
+  const sendAudio = (bytes: Buffer) =>
+    socket.send(
+      JSON.stringify({
+        event: 'playAudio',
+        media: { contentType: 'audio/x-mulaw', sampleRate: 8000, payload: bytes.toString('base64') },
+      }),
+    );
+  /** True while a spoken line (with the bed under it) is playing at the carrier. */
+  let speaking = false;
+  /** The clock time up to which bed-only audio has been sent. */
+  let bedUntil = 0;
+  const pump = () => {
+    if (bed === undefined || bed.stopped || speaking || !socket.isOpen()) return;
+    const now = Date.now();
+    if (bedUntil < now) bedUntil = now;
+    while (bedUntil < now + BED_LEAD_MS) {
+      sendAudio(muLawEncode(bed.bed(BED_CHUNK_MS * 8)));
+      bedUntil += BED_CHUNK_MS;
+    }
+  };
+  let ended = false;
+  /** Starts the bed; the room sound may be handed over after the bridge is made, never after it ended. */
+  const startBed = (mixer: RoomSoundMixer | undefined) => {
+    if (mixer === undefined || ended || bedTimer !== undefined) return;
+    bed = mixer;
+    bedTimer = setInterval(pump, BED_CHUNK_MS / 2);
+    bedTimer.unref();
+  };
+  /** Fades the bed out; with `fade`, the last piece is sent so the sound does not cut off. */
+  const stopBed = (fade: boolean) => {
+    ended = true;
+    if (bedTimer !== undefined) clearInterval(bedTimer);
+    if (bed === undefined || bed.stopped) return;
+    bed.stop();
+    if (fade && socket.isOpen()) sendAudio(muLawEncode(bed.bed(BED_CHUNK_MS * 8)));
+  };
   // Audio may arrive before host.begin has finished loading receptionist state.
   const pending: string[] = [];
   let deliver: (frame: string) => void = (frame) => {
@@ -131,22 +180,14 @@ export function mediaBridge(
       .then(async () => {
         if (!live()) return;
         // A part a barge-in dropped, or a call that ended, is not a speech failure.
-        const bytes = await audio.catch((error: unknown) => {
+        const spoken = await audio.catch((error: unknown) => {
           if (live()) throw error;
           return undefined;
         });
-        if (!bytes || !live()) return;
-        for (let i = 0; i < bytes.length; i += 8000)
-          socket.send(
-            JSON.stringify({
-              event: 'playAudio',
-              media: {
-                contentType: 'audio/x-mulaw',
-                sampleRate: 8000,
-                payload: bytes.subarray(i, i + 8000).toString('base64'),
-              },
-            }),
-          );
+        if (!spoken || !live()) return;
+        speaking = true;
+        const bytes = bed === undefined || bed.stopped ? spoken : muLawEncode(bed.mix(muLawDecode(spoken)));
+        for (let i = 0; i < bytes.length; i += 8000) sendAudio(bytes.subarray(i, i + 8000));
         // Delay the stream close (and subsequent Redirect) until the closing line has played.
         await new Promise<void>((resolve) => {
           const timer = setTimeout(() => completed?.(), Math.ceil(bytes.length / 8) + 2000);
@@ -159,7 +200,11 @@ export function mediaBridge(
         });
         if (turn === generation) queued--;
       })
-      .catch(fail);
+      .catch(fail)
+      .finally(() => {
+        speaking = false;
+        bedUntil = 0;
+      });
   };
   const listener = speech.listen((voicePrompt, last) => {
     if (closing) return;
@@ -175,6 +220,7 @@ export function mediaBridge(
     deliver(JSON.stringify({ type: 'prompt', voicePrompt, last }));
   }, fail);
   socket.onClose(() => {
+    stopBed(false);
     controller.abort();
     listener.close();
     completed?.();
@@ -195,12 +241,14 @@ export function mediaBridge(
     close(code) {
       closing = true;
       void playback.then(() => {
+        stopBed(true);
         if (socket.isOpen()) socket.close(code);
       });
     },
   };
   return {
     relay,
+    roomSound: startBed,
     frame(text: string) {
       try {
         const frame = JSON.parse(text);

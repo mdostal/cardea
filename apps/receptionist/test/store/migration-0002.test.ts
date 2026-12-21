@@ -114,6 +114,9 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0035',
       '0036',
       '0037',
+      '0038',
+      '0039',
+      '0040',
       '0041',
     ]);
     expect(await tables(store)).toEqual([
@@ -125,6 +128,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       'call_events',
       'call_reviews',
       'call_turns',
+      'call_usage',
       'calls',
       'card_updates',
       'contact_links',
@@ -136,6 +140,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       'dispatch_outcomes',
       'dispatch_webhook',
       'dispatches',
+      'dm_receipts',
       'existing_numbers',
       'held_replies',
       'inbound_threads',

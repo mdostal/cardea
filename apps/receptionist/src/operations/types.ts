@@ -25,6 +25,7 @@ import type { AuditActor, ConfirmedVia } from '../log/audit.js';
 import type { MeetingStateEntry, MeetingStoreState, MeetingTarget, StoredMeeting } from '../meetings/store.js';
 import type { SyncFailure } from '../meetings/sync-state.js';
 import type { HandWay } from '../meetings/ways.js';
+import type { OperatorAddressService } from '../operator-address/service.js';
 import type { Slug } from '../store/slug.js';
 import type { ReceptionistState } from '../store/system-store.js';
 import type { TakeoverAccess, TakeoverActor } from '../takeover/types.js';
@@ -214,9 +215,11 @@ export interface AdapterListEntry {
    * `active` is the default in use, `alternative` is registered beside it, `choosable` is nobody's
    * default and can be chosen, `unavailable` cannot be used in this build.
    */
-  state: 'active' | 'alternative' | 'choosable' | 'unavailable';
-  /** The command that chooses it, with `<slug>` to fill in; null for the active one and where none does. */
+  state: 'active' | 'alternative' | 'choosable' | 'unavailable' | 'planned';
+  /** The command that chooses it, with `<slug>` to fill in; null for the active one, a planned one and where none does. */
   choose: string | null;
+  /** Set on a planned adapter (PANT-3021): the ticket that builds it, and one line on what it will do. */
+  planned?: { ticket: string; about: string };
 }
 
 export interface AdapterListing {
@@ -531,6 +534,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   memoryMove?(home: HomePath, slug: Slug): Promise<MemoryMoveAccess>;
   /** Where Cardea runs: this machine's user service, a move to the operator's own server, the model check. Absent in a stub. */
   where?: WhereServices;
+  /** The trusted https address a phone reaches the operator listener on (D92). Absent in a stub. */
+  operatorAddress?: OperatorAddressService;
   /** Repairs what can be recomputed, per receptionist, and reports it (`doctor --fix`). Absent in a stub. */
   doctorFix?(home: HomePath): Promise<DoctorFinding[]>;
   /**
@@ -587,6 +592,7 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
  * service to work them.
  */
 export interface DispatchServices {
+  dial?: import('../dispatch/service.js').Dial;
   /** Prepares mail drafts on the connections this process holds; only the running service has it. */
   mail?: import('../dispatch/drivers.js').MailComposer;
   /** Asks the running service of this home to work the receptionist's dispatches now; false: none runs. */
@@ -1052,6 +1058,12 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
   scopes: readonly OperationScope[];
   /** Explicit declaration of whether this operation mutates state; `true` requires `write` or `admin` scope. */
   mutates: boolean;
+  /**
+   * A fixed-text refusal, checked once the input parses and before anything is asked, approved or run
+   * (PANT-3021: an adapter that is planned and not built yet). It holds no input and no outside text:
+   * every surface, the API included, shows it, and no approval is created for what it refuses.
+   */
+  refuse?: (input: z.infer<I>) => string | undefined;
   confirm?: OperationConfirm<z.infer<I>>;
   setup?: OperationSetup;
   /**
