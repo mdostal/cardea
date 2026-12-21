@@ -2,10 +2,14 @@ import type { DoctorFinding, ResolverChoice } from '@cardea/conversation';
 import { BOOKING_GOOGLE_ID, BookingGoogleSettingsSchema } from '../adapters/booking/google/settings.js';
 import { googlePreflight } from '../adapters/calendar/google/preflight.js';
 import { CALENDAR_GOOGLE_ID, GoogleCalendarSettingsSchema } from '../adapters/calendar/google/settings.js';
-import { proveDisplay } from '../adapters/channel/meet-browser/attach.js';
-import { stableChrome } from '../adapters/channel/meet-browser/chrome.js';
-import { createDisplay, type DisplayChoice } from '../adapters/channel/meet-browser/display.js';
-import { MEET_BROWSER_ID, MeetBrowserSettingsSchema } from '../adapters/channel/meet-browser/settings.js';
+import {
+  createDisplay,
+  type DisplayChoice,
+  MEET_BROWSER_ID,
+  MeetBrowserSettingsSchema,
+  proveDisplay,
+  stableChrome,
+} from '../adapters/index.js';
 import { LLM_KEY_SECRET } from '../adapters/llm/descriptor-common.js';
 import { GeminiLiveSettingsSchema, liveVoiceOf } from '../adapters/voice-runtime/gemini-live/descriptor.js';
 import { probeTurn } from '../adapters/voice-runtime/gemini-live/probe.js';

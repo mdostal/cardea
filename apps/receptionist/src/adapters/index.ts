@@ -144,3 +144,9 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   contactsSinkGigRadar,
   ovhDescriptor,
 ]);
+
+export { proveDisplay } from './channel/meet-browser/attach.js';
+export { stableChrome } from './channel/meet-browser/chrome.js';
+export { createDisplay, type DisplayChoice } from './channel/meet-browser/display.js';
+export { installChrome } from './channel/meet-browser/install.js';
+export { MeetBrowserSettingsSchema } from './channel/meet-browser/settings.js';

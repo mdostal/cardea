@@ -9,7 +9,6 @@ import {
   type TtsAdapter,
 } from '@cardea/conversation';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { installChrome } from '../adapters/channel/meet-browser/install.js';
 import { createHostedBots, type HostedBots } from '../adapters/channel/meet-hosted/bots.js';
 import { meetHostedDescriptor } from '../adapters/channel/meet-hosted/descriptor.js';
 import { PLIVO } from '../adapters/channel/phone-plivo/adapter.js';
@@ -19,6 +18,7 @@ import { phoneTwilioDescriptor } from '../adapters/channel/phone-twilio/descript
 import { type CallOwners, createCallOwners } from '../adapters/channel/phone-twilio/owners.js';
 import {
   ADAPTERS,
+  installChrome,
   livekitUnwired,
   loadMeetCamera,
   meetBrowserDescriptor,
