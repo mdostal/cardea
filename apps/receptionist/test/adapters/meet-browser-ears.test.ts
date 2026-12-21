@@ -171,3 +171,23 @@ it('discards pending captions and late finals across a breakout room move', () =
   expect(deliver).toHaveBeenCalledOnce();
   expect(deliver).toHaveBeenCalledWith(expect.objectContaining({ text: 'new room', speaker: 'Participant' }));
 });
+
+it('reports 20 seconds of audio without words only once until hearing returns', () => {
+  const clock = meetingClock();
+  const report = vi.fn();
+  const ears = meetingEars(clock, vi.fn(), vi.fn(), report, vi.fn());
+  let transcript!: (s: string) => void;
+  ears.start((final) => {
+    transcript = final;
+    return { push: vi.fn(), close: vi.fn() };
+  });
+  const audio = Buffer.from(new Int16Array(512).fill(1400).buffer).toString('base64');
+  for (let i = 0; i < 23; i++) {
+    ears.frame({ id: 1, at: clock.now(), audio });
+    if (i < 20) expect(report).not.toHaveBeenCalled();
+    clock.elapse(1000);
+  }
+  expect(report.mock.calls).toEqual([[{ fallback: 'no_utterance' }]]);
+  transcript('Here');
+  ears.close();
+});
