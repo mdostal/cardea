@@ -205,6 +205,7 @@ export function googleMeet(
   cameraOpts?: GoogleMeetCameraOptions,
   roomSound?: GoogleMeetRoomSound,
   resolveStt?: () => Promise<StreamingStt | undefined>,
+  authenticated?: (browser: MeetBrowser) => Promise<boolean>,
 ) {
   let active: { id: string; close: () => Promise<void> } | undefined;
   const stopped: JoinResult = { state: 'refused', reason: 'not_admitted' };
@@ -252,6 +253,7 @@ export function googleMeet(
         await browser.close();
         return stopped;
       }
+      if (authenticated && !(await authenticated(browser))) return { state: 'refused', reason: 'sign_in_required' };
       const stt = await resolveStt?.().catch(() => undefined);
       if (left.signal.aborted) return stopped;
       const tab = await browser.newPage();

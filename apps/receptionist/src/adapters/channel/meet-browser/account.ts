@@ -34,7 +34,10 @@ export function inspectAccount(expected: string) {
 
 export async function driveAccount(page: Page, expected: string, password?: Password): Promise<Result> {
   try {
-    await page.goto('https://myaccount.google.com/?hl=en', { waitUntil: 'domcontentloaded', timeout: 15000 });
+    await page.goto(
+      'https://accounts.google.com/ServiceLogin?hl=en&continue=https%3A%2F%2Fmyaccount.google.com%2F%3Fhl%3Den',
+      { waitUntil: 'domcontentloaded', timeout: 15000 },
+    );
     let selected = false;
     let submitted = false;
     const end = Date.now() + 30000;
@@ -121,7 +124,8 @@ export function profileAccount(
         try {
           result = await driveAccount(tab, account, signIn ? password : undefined);
         } finally {
-          await tab.close();
+          if (current) await tab.goto('about:blank');
+          else await tab.close();
         }
       }
     } catch {

@@ -20,7 +20,7 @@ import { isIP } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type Browser, type BrowserContext, chromium, type Page } from 'playwright-core';
-import { profileOf, profileReady, stableChrome } from './chrome.js';
+import { profileOf, stableChrome } from './chrome.js';
 import type { DisplayHold } from './display.js';
 
 export const DEBUG_ADDRESS = '127.0.0.1';
@@ -55,6 +55,7 @@ export function isLoopbackAddress(address: string): boolean {
 export interface AttachOptions {
   /** The Chrome program. Production uses `google-chrome-stable` from PATH. */
   binary: string;
+  ownedOnly?: boolean;
   /** Where the debugging port listens. Loopback only. */
   address?: string;
   /**
@@ -203,6 +204,7 @@ export async function attachChrome(dir: string, opts: AttachOptions): Promise<At
   const address = opts.address ?? DEBUG_ADDRESS;
   let child: ChildProcess | undefined;
   let endpoint = readEndpoint(dir);
+  if (opts.ownedOnly && endpoint && (await answers(address, endpoint))) throw new ProfileInUseError();
   if (!endpoint || !(await answers(address, endpoint))) {
     // A file left by a Chrome that is gone names a port somebody else may have now.
     rmSync(join(profileOf(dir), PORT_FILE), { force: true });
@@ -276,12 +278,13 @@ export async function attachChrome(dir: string, opts: AttachOptions): Promise<At
   };
 }
 
-/** Attach mode as Cardea uses it: Google Chrome Stable on a profile the operator signed in, on the display. */
+/** Attach mode as Cardea uses it: Google Chrome Stable on the dedicated profile, on the display. */
 export async function openAttachedChrome(dir: string, display: DisplayHold): Promise<AttachedChrome> {
   const binary = stableChrome();
-  if (!binary || !profileReady(dir) || process.env.CARDEA_TEST === '1') throw new Error('Meet profile unavailable');
-  const { env } = await display.acquire();
-  return attachChrome(dir, { binary, env });
+  if (!binary || process.env.CARDEA_TEST === '1') throw new Error('Meet profile unavailable');
+  const { env, adapter } = await display.acquire();
+  if (adapter === 'desktop') throw new Error('A hidden display is required for account sign-in');
+  return attachChrome(dir, { binary, env, ownedOnly: true });
 }
 
 /**
