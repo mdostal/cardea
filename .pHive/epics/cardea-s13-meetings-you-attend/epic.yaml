@@ -1,0 +1,44 @@
+name: cardea-s13-meetings-you-attend
+title: Meetings you attend
+status: planned
+target_codebase: .
+methodology: bdd
+depends_on_epic: cardea-s10-live-meetings
+ticket: PANT-2757
+decisions:
+- D27
+- D41
+- D42
+- D51
+- D81
+- D97
+- D98
+- D99
+- D100
+- D101
+done_when: The operator can take disclosed notes without a bot, follow a mixer across rooms, review sourced
+  contacts and drafts and host a meeting with controlled admission. Each story has offline and live evidence.
+tracks:
+  C:
+    name: Chat and contacts
+    stories:
+    - s13-chat-import
+    - s13-live-chat
+    - s13-review-contacts
+    - s13-contacts-sink
+  L:
+    name: Local capture and recovery
+    stories:
+    - s13-local-capture
+    - s13-fallback
+    - s13-recovery
+  M:
+    name: Mixer and follow-up
+    stories:
+    - s13-breakouts
+    - s13-networking
+    - s13-follow-up
+  H:
+    name: Hosting
+    stories:
+    - s13-hosting
