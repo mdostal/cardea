@@ -2,6 +2,7 @@
 // checks these means against the individual answers, independently of the model study.
 export const MEMORY_RULES = 'cardea-screening-rules/8';
 export const MEMORY_SCORES: Readonly<Record<string, { own: number; other: number }>> = {
+  'claude-fable-5-2': { own: 41, other: 36 },
   'claude-haiku-5-5': { own: 38, other: 7 },
   'claude-opus-5-5': { own: 40, other: 37 },
   'claude-sonnet-5-5': { own: 38, other: 26 },
