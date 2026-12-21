@@ -1,6 +1,7 @@
-import type { TtsAdapter } from '@cardea/conversation';
-import type { BrowserContext } from 'playwright-core';
+import { Secret, type TtsAdapter } from '@cardea/conversation';
+import type { BrowserContext, Page } from 'playwright-core';
 import { afterEach, expect, it, vi } from 'vitest';
+import { inspectAccount, profileAccount } from '../../src/adapters/channel/meet-browser/account.js';
 import { readPanel } from '../../src/adapters/channel/meet-browser/chat.js';
 import { googleMeet } from '../../src/adapters/channel/meet-browser/google-meet.js';
 import { createMeetBrowserJoiner } from '../../src/adapters/channel/meet-browser/joiner.js';
@@ -134,6 +135,42 @@ it('caps the wait at five minutes and refuses foreign links before opening Chrom
   expect(await result).toEqual({ state: 'refused', reason: 'not_admitted' });
   expect(h.close).toHaveBeenCalledTimes(1);
 });
+
+it.each(['success', 'code', 'error'])(
+  'signs in once on join and keeps the driver secret private (%s)',
+  async (outcome) => {
+    const canary = 'password-canary-driver-only';
+    const resolve = vi.fn(async () => Secret.of(canary));
+    let submitted = 0;
+    const accountPage = {
+      url: () => 'https://accounts.google.com/',
+      goto: async () => {},
+      locator: () => ({ count: async () => 0 }),
+      waitForTimeout: async () => {},
+      async evaluate(fn: unknown, input: unknown) {
+        if (fn === inspectAccount) return submitted ? outcome : 'password';
+        if ((input as { value: string }).value === canary) submitted++;
+        if (outcome === 'error') throw new Error(canary);
+      },
+    } as unknown as Page;
+    const browser = { newPage: async () => accountPage, close: async () => {} };
+    const check = profileAccount('join', 'desk@example.invalid', async () => browser, resolve);
+    const h = harness('Join now', false, {
+      authenticate: async () => (await check(true, browser)).status === 'signed_in',
+    });
+    const rig = meetingRig([{ id: 'channel.meet-browser', joiner: h.joiner }]);
+    const run = rig.runner.start({ meetingId: MEETING_ID, source: { eventUid: 'example' }, target });
+    await settle();
+    expect(resolve).toHaveBeenCalledOnce();
+    expect(submitted).toBe(1);
+    if (outcome === 'success') {
+      expect(h.page.goto).toHaveBeenCalledOnce();
+      await run.leave('handed_over');
+    } else expect(h.page.goto).not.toHaveBeenCalled();
+    await h.joiner.dispose();
+    expect(JSON.stringify([rig.logs, rig.events, h.spoken, h.page.goto.mock.calls])).not.toContain(canary);
+  },
+);
 
 it.each([false, true])('checks the profile exactly once before opening Meet (verified=%s)', async (verified) => {
   const authenticate = vi.fn(async () => verified);

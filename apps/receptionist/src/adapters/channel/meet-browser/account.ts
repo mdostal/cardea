@@ -30,7 +30,7 @@ export function inspectAccount(expected: string) {
     Array.from(document.querySelectorAll(selector)).filter((el) => el.getClientRects().length);
   if (location.origin === 'https://myaccount.google.com') {
     const label = visible('[aria-label*="Google Account"]')[0]?.getAttribute('aria-label') ?? '';
-    return label.toLowerCase().includes(`(${expected})`) ? 'success' : label ? 'wrong' : 'loading';
+    return label.trim().toLowerCase().endsWith(`(${expected})`) ? 'success' : label ? 'wrong' : 'loading';
   }
   if (location.origin !== 'https://accounts.google.com') return 'wrong';
   // biome-ignore lint/performance/useDomNodeTextContent: hidden challenge instructions do not count.
@@ -94,6 +94,7 @@ export async function driveAccount(page: Page, expected: string, password?: Pass
         if (!entered) return unknown;
       }
       if (step === 'password' && !submitted) {
+        if (new URL(page.url()).origin !== 'https://accounts.google.com') return unknown;
         // Protocol debugging can log driver arguments. Never send credentials in this mode.
         if (process.env.DEBUG || process.env.PWDEBUG) return unknown;
         const secret = credential;
