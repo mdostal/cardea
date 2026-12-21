@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { SignInView } from '../../adapters/channel/meet-browser/sign-in-view.js';
+import type { SignInView } from '../../adapters/index.js';
 import type { HomePath } from '../../home/resolve.js';
 import { callerOf } from '../../http/auth.js';
 import { isSameOrigin, type OriginPolicy } from '../guards.js';

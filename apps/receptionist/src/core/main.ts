@@ -9,7 +9,6 @@ import {
   type TtsAdapter,
 } from '@cardea/conversation';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { openSignInView } from '../adapters/channel/meet-browser/sign-in-view.js';
 import { createHostedBots, type HostedBots } from '../adapters/channel/meet-hosted/bots.js';
 import { meetHostedDescriptor } from '../adapters/channel/meet-hosted/descriptor.js';
 import { PLIVO } from '../adapters/channel/phone-plivo/adapter.js';
@@ -24,6 +23,7 @@ import {
   meetBrowserDescriptor,
   meetBrowserUnwired,
   meetHostedUnwired,
+  openSignInView,
   phoneTwilioUnwired,
   plivoUnwired,
   signalWireUnwired,

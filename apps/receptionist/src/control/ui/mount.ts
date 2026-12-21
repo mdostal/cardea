@@ -2,7 +2,7 @@
 // exchange, and the `ui` token resolver. Built by the composition root
 // (core/main.ts) and handed to createOperatorServer, so `http/` imports nothing from here.
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import type { SignInView } from '../../adapters/channel/meet-browser/sign-in-view.js';
+import type { SignInView } from '../../adapters/index.js';
 import type { HomePath } from '../../home/resolve.js';
 import { createUiSessionReader } from '../../home/token.js';
 import type { OpenRoute, OperatorUiMount } from '../../http/operator.js';
