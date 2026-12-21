@@ -56,6 +56,7 @@ function mediaFor(
   const echo = createEchoGuard(clock.now);
   const rooms = roomTracker();
   let reads = 0;
+  let roster: Set<string> | undefined;
   let people: number | undefined;
   let speaking: AbortController | undefined;
   let timer: unknown;
@@ -74,6 +75,7 @@ function mediaFor(
         // Another call: what was on screen belongs to the room it left, and captions are off again.
         read = captionReader();
         people = undefined;
+        roster = undefined;
         await page.ensureCaptions().catch(() => {});
       }
       moved(signal);
@@ -92,11 +94,14 @@ function mediaFor(
         timer = clock.setTimeout(poll, 200);
         return;
       }
-      if (sample.count && sample.count !== people) {
-        if (sample.count === 1) emit('alone');
-        else if (people !== undefined && sample.count > people) emit('participant_joined');
-        people = sample.count;
-      }
+      // A departure can mask an arrival. Compare consecutive lists, baseline after a
+      // missing panel, and keep the headcount fallback for tabs without a roster.
+      const previous = roster;
+      const arrival = previous && sample.roster?.some((key) => !previous.has(key));
+      roster = sample.roster && new Set(sample.roster);
+      if (sample.count === 1 && people !== 1) emit('alone');
+      else if (arrival || (sample.count && people !== undefined && sample.count > people)) emit('participant_joined');
+      if (sample.count) people = sample.count;
       for (const line of read(sample.captions, clock.now())) {
         if (!echo.isEcho(line.text)) for (const cb of listeners) cb(line);
       }

@@ -74,6 +74,7 @@ declare const navigator: {
 declare const location: { origin: string };
 declare const window: MeetWindow;
 interface CaptionElement {
+  getAttribute(name: string): string | null;
   textContent: string | null;
   querySelector(selector: string): CaptionElement | null;
 }
@@ -419,7 +420,7 @@ interface MeetWindow {
   lastId?: number;
 }
 
-// Read only caption rows, never chat, notices or arbitrary live regions.
+// Only caption rows become speech. Roster keys stay in the browser adapter.
 export function snapshot() {
   const state = window;
   state.captionIds ??= new WeakMap();
@@ -436,7 +437,16 @@ export function snapshot() {
     };
   });
   const count = document.querySelector('.uGOf1d')?.textContent?.trim();
-  return { captions, count: count ? Number(count) : undefined };
+  const rows = document.querySelectorAll('[role="list"][aria-label="Participants"] [role="listitem"]');
+  const roster = Array.from(rows, (row) =>
+    (row.getAttribute('data-participant-id') || row.getAttribute('aria-label') || '').trim().slice(0, 256),
+  );
+  const complete = roster.length > 0 && roster.every(Boolean);
+  return {
+    captions,
+    count: Number(count) || (complete ? roster.length : undefined),
+    roster: complete ? roster : undefined,
+  };
 }
 
 export function captionReader() {
