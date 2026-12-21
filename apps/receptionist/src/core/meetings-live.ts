@@ -391,6 +391,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       names,
       clock,
       listen: settings.listen,
+      greetArrivals: settings.greet_arrivals,
       kept: () => held?.recording.kept(id),
       ...(expected?.otherAttendees === undefined ? {} : { otherAttendees: expected.otherAttendees }),
       operatorAttends: expected?.operatorAttends === true,

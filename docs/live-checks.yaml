@@ -83,9 +83,11 @@ checks:
       The meet adapter in this repository joins a real meeting with a second participant, speaks and
       hears, announces itself before answering, ignores dial-in prompts and leaves on request. Record
       announcement timing and verify refusal or timeout when a host declines a bot. Use no scratch
-      bridge or approval bypass.
+      bridge or approval bypass. Have a second account enter without knocking after the opening.
+      Check for one welcome with the recording notice within 12 seconds, then repeat with
+      meetings.greet_arrivals off and check for the notice alone.
     where: docs/first-meeting.md (The live check)
-    tickets: [PANT-2803]
+    tickets: [PANT-2803, PANT-2806]
     status: not_run
     date: null
     evidence: null

@@ -37,6 +37,7 @@ const SPEECH_MS_PER_CHAR = 65;
 export interface MeetingBehaviourDeps {
   names: MeetingNames;
   clock: { now(): number };
+  greetArrivals?: boolean;
   /** `meetings.listen`. */
   listen: 'conversation' | 'addressed';
   /** How many people besides the receptionist the invitation names; undefined when nobody knows. */
@@ -159,7 +160,10 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     dueAnnouncement() {
       const since = clock.now() - announcedAt;
       const due = reportsParticipants ? somebodyCame && since >= REPEAT_GAP_MS : since >= REPEAT_EVERY_MS;
-      return due ? again() : undefined;
+      if (!due) return undefined;
+      const notice = again();
+      if (!reportsParticipants || deps.greetArrivals === false) return notice;
+      return `Welcome to everyone who just joined. ${notice}`;
     },
   };
 }
