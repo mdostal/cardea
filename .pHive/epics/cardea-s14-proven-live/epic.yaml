@@ -35,7 +35,7 @@ stories:
   depends_on: []
 - id: s14-02-joiner-sign-in
   ticket: PANT-3219
-  title: Joiner sign-in by a person (Cardea never types the password) + sign-in status checked before every join
+  title: Joiner sign-in with a bound secret and a status check before every join
   depends_on:
   - s14-01-hidden-seat
 - id: s14-03-booked-means-joined
@@ -88,6 +88,6 @@ stories:
   - s14-01-hidden-seat
 operator_decisions:
   OD1: hidden display for Meet (default yes)
-  OD2: sign-in by a person, Cardea never types the password (default)
+  OD2: approved hidden sign-in via secret reference, stop on challenge (PANT-3219)
   OD3: tester = receptionist account in a second profile (default)
   OD4: 'release gate: claim needs a 7-day pass, else "not proven live" (default)'

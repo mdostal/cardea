@@ -1,7 +1,7 @@
 # S14 Proven live: design discussion
 
 > Sections 4 and 6 record the original proposal and risks. For implementation use the story files and
-> the resolutions in §8, including human sign-in, a signed-in tester and the release claim rule.
+> the resolutions in §8, including approved hidden sign-in, a signed-in tester and the release claim rule.
 
 
 Epic ticket: PANT-3217. Status: planned on 20 Dec 2026, after a failed live test call.
@@ -55,20 +55,8 @@ Tests: unit tests for adapter choice and environment. A **hidden real-Chrome** t
 
 ### 4.2 Joiner sign-in as an operation (S14-02)
 
-`meetings.joiners.sign_in <slug>`:
-
-1. opens the seat's Chrome on Google's sign-in page;
-2. fills the account address and the password from the receptionist's secret store, entered once through the wizard at a terminal (D41);
-3. confirms the result on `myaccount.google.com`.
-
-When Google shows a second step (code, prompt on a phone, captcha), the operation:
-
-- stops;
-- reports the kind of step;
-- puts a screenshot in the operator live view;
-- waits for the operator to finish it there, or to run `cardea meetings joiners sign-in --by-hand` (forwarding of clicks and keys from the live view is S14-02b, out of scope here).
-
-`meetings.joiners.status` reports, per joiner: `signed_in`, `signed_out`, `challenge` or `unknown`, and when it was last checked. A join first checks the status and refuses early with `sign_in_required`; it never knocks as a guest by mistake.
+See OD2 and the S14-02 story for the approved flow. Check the expected account before every join.
+Report a challenge immediately. Only the operator can start the separate S14-02b view.
 
 ### 4.3 Booked means joined (S14-03)
 
@@ -182,12 +170,12 @@ New evidence gathered while resolving them (20 Dec, scratch probes on dragon):
 **OD1: Hidden display for Meet.** This amends the 15 Dec direction "no headless or virtual display" (`attach.ts:1-11`, `docs/meetings.md:298-308`).
 - The 15 Dec failures were anonymous or test-build browsers. The 20 Dec probe was a signed-in account on Chrome Stable, and it joined.
 - The operator asked on 20 Dec for nothing on screen and for a path that deploys to a server.
-- **Default:** a hidden display (gamescope headless, else Xvfb) running ordinary Chrome Stable in attach mode, with no automation switches. Every other attach-mode rule stays.
+- **Default:** a hidden display (gamescope headless, else Xvfb) running ordinary Chrome Stable in attach mode, with no automation switches. OD2 also changes the sign-in rule.
 
-**OD2: Who signs the joiner in.** The rule "Cardea never types a Google password" stays.
-- **Default:** sign-in is a person's action. The operator runs `cardea meetings joiners sign-in <slug>`, which opens that Chrome visibly on their own screen because they asked, or in the operator UI's remote view on a server (S14-02b). The signed-in profile is then reused on the hidden display.
-- **Alternative (needs a new D-number):** Cardea types the password from the install secret store, with a terminal approval for each sign-in (the D78 pattern).
-- For the 20 Dec test install, the operator's agent signed the profile in outside Cardea, with the Portunus password tagged for agent tooling. Cardea's code never saw it.
+**OD2. The operator decided on 20 Dec to use a bound credential (PANT-3219 revision 2).**
+- The approval-required operation runs on the hidden display. The install secret store or Portunus supplies the secret at runtime. Only the browser driver handles the value.
+- Each session belongs to one profile. The operator reported that copying a session signed both profiles out. Sign the tester in independently.
+- Stop on a challenge. Keep account images and secrets out of stored events. The S14-02 implementation records the decision and updates the attach-mode rule and meeting guide.
 
 **OD3: The live check's tester.** Anonymous guests are refused, so the tester must be a signed-in Google account.
 - **Default:** the tester is the receptionist's own account in a second profile (Meet allows one account on two devices), joining by link with no knock.
@@ -203,7 +191,7 @@ New evidence gathered while resolving them (20 Dec, scratch probes on dragon):
 - **V3. Event names.** Use the existing `turn.heard` and `reply.spoken`. Hearing health extends #229's `meeting.state.data.audio.fallback` with `no_utterance` (S14-04) rather than adding a new event type.
 - **V4. Gate and ledger.** The gate is `scripts/release-gate.mjs` (PANT-2782). S14-07 adds `commit` and `measurements` fields to the ledger schema validated by `scripts/live-checks.mjs`.
 - **V5. Token.** The page-side token was a probe only. The design is Node-side Gemini Live over a page binding; the page holds no key and no token.
-- **H1, T5. Server sign-in and challenges.** A sign-in challenge is finished by a person in a visible window they opened (OD2). The remote sign-in view for servers is S14-02b, a new ticket. Screenshots of account pages never go into stored events.
+- **H1, T5. Server sign-in and challenges.** The operation stops on a challenge (OD2). The remote sign-in view for servers is S14-02b, a new ticket. Screenshots of account pages never go into stored events.
 - **H2.** Resolved by OD3.
 - **H3. Admitting.** New story **S14-09 host admits expected guests**:
   - a confirmed operation;
@@ -235,7 +223,7 @@ New evidence gathered while resolving them (20 Dec, scratch probes on dragon):
   - D50 limits and dismissals still apply.
   - The booking calendar is read through a new `listEvents` capability on the booking adapter, not by reaching into its grant.
 - **T6. One profile, one meeting.** The meet-browser joiner takes one meeting at a time per receptionist, documented and enforced. The shown name is the account's name; per-persona display names are a later ticket.
-- **C1.** Resolved by OD2: no password in Cardea by default.
+- **C1.** OD2 requires a secret reference and a canary test for disclosure.
 - **C2. Scripted setup.**
   - The summary lists every protected key with its old and new value.
   - Secret values are never read from the file; they are typed at the prompt one by one.
@@ -243,7 +231,7 @@ New evidence gathered while resolving them (20 Dec, scratch probes on dragon):
   - Over the API, one pending approval lists all of this, and `cardea approve` re-shows it at the terminal.
 - **C3. Surfaces.**
   - `meetings.joiners.status`, `doctor --meetings`: read, all surfaces.
-  - `meetings.joiners.sign_in`: CLI only, with a written exclusion (a person's local action, D27).
+  - `meetings.joiners.sign_in`: approval_required, with parity tests.
   - `setup.apply`: approval_required, all surfaces.
   - `check live meeting`: CLI only, with a written exclusion (it books real meetings).
   - `setup chrome`: confirmed, CLI and API.
@@ -251,5 +239,5 @@ New evidence gathered while resolving them (20 Dec, scratch probes on dragon):
 - **C5. Fixtures.**
   - Store reduced fixtures (structure, roles and the class or attribute hooks the code uses), not raw Google markup.
   - A `scripts/verify` check fails on anything that looks like an address, a meeting code, a profile picture URL or a name not on an allowlist.
-- **P1.** Raised as OD1 and OD2 above, with full context. Both keep the written rules except "no virtual display".
+- **P1.** Raised as OD1 and OD2 above, with full context. S14-01 and S14-02 update the display and credential rules respectively.
 - **P2.** Resolved by OD4.
