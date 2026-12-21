@@ -96,7 +96,7 @@ export async function calendarDoctorFindings(home: HomePath): Promise<DoctorFind
  * Runs `use` on the check of one joiner, created for this and let go of afterwards; undefined when the
  * joiner has no check or does not take these settings, which the settings service refuses by itself.
  */
-async function withJoinerCheck<T>(
+export async function withJoinerCheck<T>(
   runtime: HomeRuntime,
   { slug, adapter, settings }: { slug: string; adapter: AdapterDescriptor<string>; settings: unknown },
   use: (joiner: CheckedJoiner) => Promise<T>,

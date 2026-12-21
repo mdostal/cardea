@@ -9,7 +9,7 @@ import type { LiveChatLine } from '../../../meetings/chat/types.js';
 import type { CheckedJoiner, JoinerCheck } from '../../../meetings/joiner-check.js';
 import { openAttachedChrome, proveDisplay } from './attach.js';
 import type { MeetCameraConfig } from './camera.js';
-import { openChrome, profileReady, signInCommand, stableChrome } from './chrome.js';
+import { chromeForScope, openChrome, profileReady, signInCommand } from './chrome.js';
 import { connectBot, loopbackFetch, type OpenWire } from './client.js';
 import {
   DISPLAY_ADAPTERS,
@@ -284,7 +284,7 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
           ].join('\n'),
         async check(depth) {
           const ready = scope.dir && profileReady(scope.dir);
-          const chrome = stableChrome();
+          const chrome = scope.dir && chromeForScope(scope.dir);
           if (ready && chrome && mode === 'attach') {
             // Google Meet is set up here. The display is proved by starting Chrome on it, not by finding
             // a program: a throwaway profile, closed again. Nothing is installed or changed.

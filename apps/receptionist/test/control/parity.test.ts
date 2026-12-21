@@ -56,7 +56,8 @@ function collectCliLeaves(command: Command, path: string[] = []): Array<{ path: 
   if (command.commands.length === 0) {
     return path.length === 0 ? [] : [{ path: path.join(' '), command }];
   }
-  return command.commands.flatMap((sub) => collectCliLeaves(sub, [...path, sub.name()]));
+  const children = command.commands.flatMap((sub) => collectCliLeaves(sub, [...path, sub.name()]));
+  return operationOf(command) ? [{ path: path.join(' '), command }, ...children] : children;
 }
 
 function buildStubProgram(): Command {

@@ -20,7 +20,7 @@ import { isIP } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type Browser, type BrowserContext, chromium, type Page } from 'playwright-core';
-import { profileOf, profileReady, stableChrome } from './chrome.js';
+import { chromeForScope, profileOf, profileReady } from './chrome.js';
 import type { DisplayHold } from './display.js';
 
 export const DEBUG_ADDRESS = '127.0.0.1';
@@ -280,7 +280,7 @@ export async function attachChrome(dir: string, opts: AttachOptions): Promise<At
 
 /** Attach mode as Cardea uses it: Google Chrome Stable on a profile the operator signed in, on the display. */
 export async function openAttachedChrome(dir: string, display: DisplayHold): Promise<AttachedChrome> {
-  const binary = stableChrome();
+  const binary = chromeForScope(dir);
   if (!binary || !profileReady(dir) || process.env.CARDEA_TEST === '1') throw new Error('Meet profile unavailable');
   const { env } = await display.acquire();
   return attachChrome(dir, { binary, env });
