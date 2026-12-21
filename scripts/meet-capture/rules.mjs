@@ -4,12 +4,15 @@
 // denylist when one is set; this check adds what is specific to a recorded page: no code, no media, no
 // URL (avatars are URLs), no meeting code, no phone number or long id, and only placeholder names
 // where the page marks a name.
+
 import { readFileSync } from 'node:fs';
+import policy from './capture.js';
 
 const table = JSON.parse(readFileSync(new URL('./states.json', import.meta.url), 'utf8'));
 
 export const STATES = table.states;
 export const FIXTURE_IDS = STATES.flatMap((state) => state.fixtures);
+if (JSON.stringify(policy.states) !== JSON.stringify(FIXTURE_IDS)) throw new Error('Capture states out of sync');
 export const FIXTURE_DIR = 'apps/receptionist/test/fixtures/meet';
 export const PROVENANCES = ['recorded', 'synthetic'];
 
@@ -30,7 +33,7 @@ const FORBIDDEN = [
   ['phone', /\d(?:[ ().#-]*\d){9,}/],
   ['opaque-id', /(?<![A-Za-z0-9_-])(?=[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{24,}(?![A-Za-z0-9_-])/],
 ];
-const CODE = /\b[a-z]{3}-[a-z]{4}-[a-z]{3}\b/g;
+const CODE = /\b[a-z]{3}-[a-z]{4}-[a-z]{3}\b/gi;
 const EMAIL = /[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)/g;
 const STYLE = /\sstyle\s*=\s*"([^"]*)"/gi;
 const NAME_LABEL =
@@ -58,12 +61,18 @@ export function checkFixture(text, { id, dir }) {
     if (!PROVENANCES.includes(meta.provenance) || meta.provenance !== dir) add(1, 'header-provenance');
     if (meta.provenance === 'recorded' && !/^\d{4}-\d{2}-\d{2}$/.test(meta.captured ?? '')) add(1, 'header-captured');
   }
+  const expected =
+    dir === 'recorded'
+      ? { state: id, provenance: dir, captured: meta?.captured, tool: 2 }
+      : { state: id, provenance: dir, note: 'hand-written from the selectors meet-page.ts assumes; not a recording' };
+  if (!header || header[1] !== JSON.stringify(expected) || !policy.reduced(text.slice(header[0].length)))
+    add(1, 'reduced-format');
   const lines = text.split(/\r?\n/);
   lines.forEach((line, index) => {
     const at = index + 1;
     for (const [rule, pattern] of FORBIDDEN) if (pattern.test(line)) add(at, rule);
-    for (const match of line.matchAll(CODE)) if (match[0] !== table.placeholderCode) add(at, 'meeting-code');
-    for (const match of line.matchAll(EMAIL)) if (!/^example\.(?:com|org)$/i.test(match[1])) add(at, 'email');
+    if (line.match(CODE)) add(at, 'meeting-code');
+    if (line.match(EMAIL)) add(at, 'email');
     for (const match of line.matchAll(STYLE)) {
       if (!/^(?:display:none|visibility:hidden)$/.test(match[1])) add(at, 'style');
     }

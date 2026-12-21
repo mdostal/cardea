@@ -35,6 +35,7 @@ const LIVE = `<!doctype html>
 <script>window.secret = '${OPAQUE}';</script>
 </head>
 <body data-meeting-code="${CODE}">
+<div class="privateHook" data-extra="privateHook">Unlisted Name</div>
 <div data-self-name="${HOST}" data-participant-id="spaces/${OPAQUE}/devices/42">
   <img src="${AVATAR}" alt="${HOST}">
   <a href="https://meet.google.com/${CODE}?authuser=1">${ADDRESS}</a>
@@ -106,7 +107,7 @@ it('captures a live-looking Meet page into a fixture with nothing personal in it
             cardeaCapture(
               state: string,
               options: { names: Record<string, string> },
-            ): { html: string; counts: Record<string, number>; review: string[] };
+            ): { html: string; counts: Record<string, number> };
           }
         ).cardeaCapture(state as string, { names: { [host as string]: 'Example Host' } }),
       ['guests-waiting', HOST],
@@ -117,6 +118,7 @@ it('captures a live-looking Meet page into a fixture with nothing personal in it
   await download.saveAs(file);
   const html = readFileSync(file, 'utf8');
   expect(html).toBe(result.html);
+  expect(html).not.toMatch(/privateHook|Unlisted Name|@|\b[a-z]{3}-[a-z]{4}-[a-z]{3}\b/i);
 
   // Nothing personal is left, and the tool counted what it replaced.
   for (const secret of PRIVATE) expect(html, secret).not.toContain(secret);
@@ -125,7 +127,7 @@ it('captures a live-looking Meet page into a fixture with nothing personal in it
   expect(result.counts.phones).toBeGreaterThanOrEqual(1);
   expect(html).toContain('aria-label="Admit Example Person"');
   expect(html).toMatch(
-    /^<!-- cardea-meet-fixture \{"state":"guests-waiting","provenance":"recorded","captured":"\d{4}-\d{2}-\d{2}","tool":1\} -->\n/,
+    /^<!-- cardea-meet-fixture \{"state":"guests-waiting","provenance":"recorded","captured":"\d{4}-\d{2}-\d{2}","tool":2\} -->\n/,
   );
   expect(checkFixture(html, { id: 'guests-waiting', dir: 'recorded' })).toEqual([]);
 
@@ -147,7 +149,7 @@ it('captures a live-looking Meet page into a fixture with nothing personal in it
 
 it('refuses the same page unscrubbed, and names every kind of leak', () => {
   const header =
-    '<!-- cardea-meet-fixture {"state":"guests-waiting","provenance":"recorded","captured":"2026-01-01","tool":1} -->\n';
+    '<!-- cardea-meet-fixture {"state":"guests-waiting","provenance":"recorded","captured":"2026-01-01","tool":2} -->\n';
   const rules = new Set(checkFixture(header + LIVE, { id: 'guests-waiting', dir: 'recorded' }).map(({ rule }) => rule));
   for (const rule of [
     'code',
@@ -197,4 +199,33 @@ it('scrubs attribute-only names under Trusted Types enforcement', async () => {
   expect(html).toContain('<title>Meet</title');
   expect(checkFixture(html, where)).toEqual([]);
   expect(checkFixture(body, where).filter(({ rule }) => rule === 'name')).toHaveLength(3);
+});
+
+it('rejects free text and unexpected attributes even outside marked name fields', () => {
+  const header =
+    '<!-- cardea-meet-fixture {"state":"join-now","provenance":"recorded","captured":"2026-01-01","tool":2} -->\n';
+  const where = { id: 'join-now', dir: 'recorded' };
+  expect(checkFixture(header + '<button>Join now</button>', where)).toEqual([]);
+  for (const leak of [
+    HOST,
+    'marlow',
+    ADDRESS,
+    ADDRESS.replace('@', '&#64;'),
+    CODE.toUpperCase(),
+    AVATAR,
+    '<span aria-label="Marlow"></span>',
+    '<div data-extra="Marlow"></div>',
+    '<!-- Marlow -->',
+  ]) {
+    expect(checkFixture(header + '<div>' + leak + '</div>', where).length).toBeGreaterThan(0);
+  }
+});
+
+it('loses both caption rows when the selector hooks disappear', async () => {
+  const page = await show(LIVE);
+  expect((await reading(page)).sample.captions).toHaveLength(2);
+  await page.evaluate(() => {
+    for (const row of document.querySelectorAll('.nMcdL')) row.className = 'changed';
+  });
+  expect((await reading(page)).sample.captions).toEqual([]);
 });

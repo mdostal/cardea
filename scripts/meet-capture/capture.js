@@ -1,57 +1,137 @@
-// Meet page capture-and-scrub (PANT-2802). A page script, not a module.
-//
-// The operator pastes this file into the DevTools console of their own, real, signed-in Chrome tab
-// while Meet shows the state to record, then runs for example
-//
-//   cardeaCapture('captions-two-speakers', { names: { 'Real Name': 'Example Person' } })
-//
-// It never drives the page and sends nothing anywhere: it reads the DOM once, scrubs a copy and
-// downloads `<fixture>.html`. `node scripts/meet-fixtures.mjs import <file>` then checks the file again
-// and puts it under apps/receptionist/test/fixtures/meet/recorded/. Never run it from a headless,
-// Playwright or other test browser that holds a Google session.
-//
-// What the scrub does:
-//   - keeps the structure the selectors read: tags, classes, roles, aria and data attribute names, text;
-//   - records what was visible: an element that had no box, or was hidden, gets an inline
-//     `display:none` / `visibility:hidden`, because the stylesheets are not kept;
-//   - drops scripts, styles, frames, media, images' sources and every URL (avatars included);
-//   - replaces the names given in `names`, the names it can find itself (the signed-in account,
-//     "Admit <name>" buttons, caption speakers), addresses, phone numbers and the meeting code;
-//   - replaces every id-like attribute value with `id-N` (the same value gets the same N).
-// It reports what it could not judge: capitalised phrases left in the text, for the operator to read
-// before committing.
+// PANT-2802. Run only in the receptionist's hidden Chrome seat.
+// The browser and the offline gate share a closed vocabulary. Unknown page
+// content is discarded in memory. Unknown content in a file fails the gate.
 (() => {
-  const TOOL_VERSION = 1;
+  const TOOL_VERSION = 2;
+  const phrases = new Set([
+    '2',
+    '2 guests waiting',
+    '3',
+    'Admit',
+    'Admit Example Guest',
+    'Admit Example Visitor',
+    'Admit all',
+    'Allow microphone and camera',
+    'Ask to join',
+    'CC',
+    'Call controls',
+    'Call options',
+    'Camera not found',
+    'Captions',
+    'Captions and translation',
+    'Chat with everyone',
+    'Continue without mic and camera',
+    'Continue without microphone and camera',
+    'Do you want people to see and hear you in the meeting?',
+    'Example Guest',
+    'Example Person',
+    'Hello, Example Host, is this the right call?',
+    'Hello, this is the desk.',
+    'Here is the agenda.',
+    'In-call messages',
+    'Join',
+    'Join breakout room',
+    'Join now',
+    'Join now without camera',
+    'Later',
+    'Leave',
+    'Leave call',
+    'Meet',
+    'Microphone problem',
+    'Microphone problem. Show more info',
+    'Microphone: Permission needed',
+    'More options',
+    'Other ways to join',
+    'Participants',
+    'People',
+    'Ready to join?',
+    'Return to home screen',
+    'Send a message',
+    'Settings',
+    'Shall we look at the plan?',
+    'Show more info about microphone permission',
+    'Someone in the call denied your request to join',
+    'Thanks, got it.',
+    'The host ended the call for everyone',
+    'The meeting has ended',
+    'Turn off camera',
+    'Turn off captions',
+    'Turn off microphone',
+    'Turn on captions',
+    'Turn on microphone',
+    'View all',
+    'Yes, I have ten minutes.',
+    'You',
+    "You can't join this call",
+    "You've been invited to join a breakout room",
+    "You've been removed from the meeting",
+  ]);
+  const tags = new Set(
+    'html head meta title body main aside h1 h2 div span button textarea input section ul li p label'.split(' '),
+  );
+  const classes = new Set(['NWpY1d', 'nMcdL', 'uGOf1d', 'ygicle']);
+  const roles = new Set(
+    'alert button dialog list listitem menu menuitem region status toolbar textbox switch'.split(' '),
+  );
+  const label = (value) =>
+    phrases.has(value) ||
+    PLACEHOLDER.test(value) ||
+    /^(?:Admit |Deny entry to )Example (?:Desk|Person|Guest|Visitor|Host)$/.test(value) ||
+    /^\d{1,3}(?: guests? waiting)?$/.test(value);
+
+  function allowed(name, value) {
+    switch (name) {
+      case 'lang':
+        return value === 'en';
+      case 'charset':
+        return value === 'utf-8';
+      case 'role':
+        return roles.has(value);
+      case 'aria-label':
+        return label(value);
+      case 'class':
+        return value.split(' ').every((token) => classes.has(token));
+      case 'style':
+        return ['display:none', 'visibility:hidden'].includes(value);
+      case 'disabled':
+      case 'hidden':
+      case 'data-caption-id':
+      case 'data-caption-text':
+        return value === '';
+      case 'aria-disabled':
+      case 'aria-hidden':
+      case 'aria-pressed':
+        return /^(true|false)$/.test(value);
+      default:
+        return NAME_ATTRS.has(name) && (!value || PLACEHOLDER.test(value));
+    }
+  }
+
+  // Accept only the small HTML dialect emitted below. No entities, comments,
+  // arbitrary attributes or free text, even in hidden elements.
+  function reduced(body) {
+    const tokens = /<!doctype html>|<\/?([a-z0-9]+)((?:\s+[a-z-]+(?:="[^"<>]*")?)*)\s*>|[^<]+/gy;
+    let end = 0;
+    for (const [token, tag, attrs] of body.matchAll(tokens)) {
+      end += token.length;
+      if (token === '<!doctype html>') continue;
+      if (!tag) {
+        if (token.trim() && !label(token.trim())) return false;
+        continue;
+      }
+      if (!tags.has(tag)) return false;
+      for (const [, key, value] of attrs.matchAll(/\s+([a-z-]+)(?:="([^"]*)")?/g))
+        if (!allowed(key, value ?? '')) return false;
+    }
+    return end === body.length;
+  }
   const CODE = /\b[a-z]{3}-[a-z]{4}-[a-z]{3}\b/g;
   const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
   const LINK = /\b(?:[a-z][a-z0-9+.-]*:)?\/\/[^\s'"<>)]+/gi;
   const PHONE = /\+?\d[\d\s().#-]{6,}\d#?/g;
   const DROP =
     'script,style,link,noscript,iframe,object,embed,video,audio,canvas,source,track,template,base,meta,picture>source';
-  const TEXT_ATTRS = new Set([
-    'aria-label',
-    'title',
-    'alt',
-    'placeholder',
-    'data-tooltip',
-    'aria-description',
-    'aria-valuetext',
-  ]);
   const NAME_ATTRS = new Set(['data-self-name', 'data-speaker-name', 'data-participant-name', 'data-sender-name']);
-  const KEEP_ATTRS = new Set([
-    'class',
-    'role',
-    'type',
-    'jsname',
-    'lang',
-    'dir',
-    'tabindex',
-    'disabled',
-    'hidden',
-    'colspan',
-    'rowspan',
-  ]);
-  const SAFE_VALUE = /^(?:true|false|-?\d{1,5}|[a-z][a-z_-]{0,23})$/i;
   const PLACEHOLDER = /^(?:You|Example (?:Desk|Person|Guest|Visitor|Host))$/;
   const SPARE = ['Example Person', 'Example Guest', 'Example Visitor', 'Example Host'];
   const NAME_LABEL =
@@ -101,7 +181,7 @@
     for (const el of live.querySelectorAll('.NWpY1d, [data-speaker-name=""]')) learn(el.textContent);
     for (const el of live.querySelectorAll('[aria-label]')) learn(NAME_LABEL.exec(el.getAttribute('aria-label'))?.[1]);
     const ordered = [...names].sort((a, b) => b[0].length - a[0].length);
-    const counts = { names: 0, emails: 0, links: 0, phones: 0, codes: 0, ids: 0, removed: 0 };
+    const counts = { names: 0, emails: 0, links: 0, phones: 0, codes: 0, removed: 0 };
     const clean = (text) => {
       let out = text;
       for (const [from, to] of ordered) {
@@ -112,7 +192,7 @@
       }
       out = out.replace(EMAIL, () => {
         counts.emails += 1;
-        return 'person@example.com';
+        return '';
       });
       out = out.replace(LINK, () => {
         counts.links += 1;
@@ -120,7 +200,7 @@
       });
       out = out.replace(CODE, () => {
         counts.codes += 1;
-        return 'abc-defg-hij';
+        return '';
       });
       out = out.replace(PHONE, () => {
         counts.phones += 1;
@@ -136,60 +216,32 @@
     }
     for (const svg of copy.querySelectorAll('svg')) svg.replaceChildren();
 
-    // 4. Attributes.
-    const ids = new Map();
-    const idFor = (value) => {
-      if (!ids.has(value)) ids.set(value, `id-${ids.size + 1}`);
-      counts.ids++;
-      return ids.get(value);
-    };
+    // Unwrap unknown containers without preserving arbitrary Google attributes.
     for (const el of [copy, ...copy.querySelectorAll('*')]) {
+      if (!tags.has(el.localName)) {
+        el.replaceWith(...el.childNodes);
+        continue;
+      }
       for (const { name, value } of [...el.attributes]) {
-        if (name === 'style') continue;
-        if (
-          name.startsWith('on') ||
-          [
-            'src',
-            'srcset',
-            'href',
-            'action',
-            'poster',
-            'jsdata',
-            'jsaction',
-            'jscontroller',
-            'jsmodel',
-            'jsshadow',
-            'jslog',
-            'nonce',
-            'ping',
-            'content',
-            'xlink:href',
-            'background',
-          ].includes(name)
-        ) {
-          el.removeAttribute(name);
-        } else if (TEXT_ATTRS.has(name) || NAME_ATTRS.has(name)) {
-          el.setAttribute(name, clean(value));
-        } else if (KEEP_ATTRS.has(name) || value === '') {
-          // kept as it is
-        } else if (clean(value) !== value) {
-          // A name, address, link, number or the meeting code inside any other attribute.
-          el.setAttribute(name, clean(value));
-        } else if (SAFE_VALUE.test(value)) {
-          // kept as it is
-        } else if (name === 'value') {
-          el.setAttribute(name, '');
-        } else {
-          el.setAttribute(name, value.split(/\s+/).filter(Boolean).map(idFor).join(' '));
-        }
+        let next = value;
+        if (name === 'class')
+          next = value
+            .split(/\s+/)
+            .filter((c) => classes.has(c))
+            .join(' ');
+        if (name === 'aria-label' || NAME_ATTRS.has(name)) next = clean(value).trim();
+        if (name === 'data-caption-id' || name === 'data-caption-text') next = '';
+        if (allowed(name, next)) el.setAttribute(name, next);
+        else el.removeAttribute(name);
       }
     }
-
-    // 5. Text.
-    const walker = doc.createTreeWalker(copy, 4 /* NodeFilter.SHOW_TEXT */);
+    const walker = doc.createTreeWalker(copy, 4);
     const texts = [];
     while (walker.nextNode()) texts.push(walker.currentNode);
-    for (const node of texts) node.nodeValue = clean(node.nodeValue);
+    for (const node of texts) {
+      const text = clean(node.nodeValue).trim();
+      node.nodeValue = label(text) ? text : '';
+    }
     const comments = doc.createTreeWalker(copy, 128 /* NodeFilter.SHOW_COMMENT */);
     const dead = [];
     while (comments.nextNode()) dead.push(comments.currentNode);
@@ -205,13 +257,6 @@
       head.replaceChildren(charset, title);
     }
 
-    // What is left for a person to read: capitalised phrases that might be names.
-    const review = new Set();
-    const shown = `${copy.textContent} ${[...copy.querySelectorAll('[aria-label]')].map((el) => el.getAttribute('aria-label')).join(' ')}`;
-    for (const match of shown.matchAll(/\b[A-Z][\p{L}'’-]+(?:\s+[A-Z][\p{L}'’-]+){1,3}\b/gu)) {
-      if (!PLACEHOLDER.test(match[0])) review.add(match[0]);
-    }
-
     const header = {
       state,
       provenance: 'recorded',
@@ -220,12 +265,31 @@
     };
     // A line break inside each tag (before `>`), so the file has short lines and no text node changes.
     const html = `<!-- cardea-meet-fixture ${JSON.stringify(header)} -->\n<!doctype html>\n${copy.outerHTML.replace(/></g, '\n><')}\n`;
-    return { html, counts, review: [...review].sort() };
+    if (!reduced(html.slice(html.indexOf('\n') + 1))) throw new Error('Capture outside reduced format');
+    return { html, counts };
   }
 
+  const states = [
+    'join-now',
+    'join-now-without-camera',
+    'ask-to-join',
+    'request-denied',
+    'continue-without-mic-and-camera',
+    'mic-permission-needed',
+    'microphone-problem',
+    'captions-two-speakers',
+    'captions-menu',
+    'participants-before',
+    'participant-joined',
+    'participant-swapped',
+    'guests-waiting',
+    'chat-panel',
+    'breakout-prompt',
+    'removed',
+    'call-ended',
+  ];
   function capture(state, options = {}) {
-    if (!/^[a-z][a-z0-9-]{1,60}$/.test(String(state)))
-      throw new Error('cardeaCapture: give the fixture id, e.g. "join-now"');
+    if (!states.includes(state)) throw new Error('cardeaCapture: give the fixture id, e.g. "join-now"');
     const result = scrub(document, state, options);
     if (options.download !== false) {
       const link = document.createElement('a');
@@ -235,10 +299,9 @@
       setTimeout(() => URL.revokeObjectURL(link.href), 10000);
     }
     console.log(`cardeaCapture ${state}: ${result.html.length} bytes`, result.counts);
-    console.log('Read these before committing; add any real name to `names` and capture again:', result.review);
     return result;
   }
 
-  window.cardeaCapture = capture;
-  window.cardeaScrub = scrub;
+  if (typeof window === 'undefined') module.exports = { reduced, states };
+  else window.cardeaCapture = capture;
 })();

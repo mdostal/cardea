@@ -12,8 +12,10 @@ prints how many states have a recording.
 
 ## Recording a state
 
-Use your own, ordinary Chrome with your own session. Never run this from a headless, Playwright or
-other test browser that holds a Google session.
+Use the receptionist's signed-in Chrome on the Cardea-owned hidden display (PANT-3218).
+Never open a visible window or copy a login into the offline fixture browser. A person signs
+in through the supported seat flow. Stop if that seat is unavailable. Use consenting test
+participants only. Discard earlier capture kits, whose output included free text.
 
 1. Bring Meet to the state to record. `states.json` lists the 14 states, the fixture ids each one
    needs and how to reach it. Most need a second participant; some need a second account.
@@ -27,8 +29,11 @@ other test browser that holds a Google session.
    The placeholders allowed are `You`, `Example Desk`, `Example Person`, `Example Guest`,
    `Example Visitor` and `Example Host`. The tool also finds the signed-in name, caption speakers
    and "Admit <name>" labels by itself.
-4. Read the `review` list it prints: capitalised phrases left in the text that it could not judge.
-   If one is a name, run it again with that name in `names`.
+4. Check the reduced file locally. Only the fixed UI vocabulary and scripted lines survive.
+   For two speakers use Example Person saying “Shall we look at the plan?” and Example Guest
+   saying “Yes, I have ten minutes.” Map the same person consistently across participant changes.
+   If a needed control disappears, review its generic label or hook for the allowlist in
+   `capture.js` and recapture. Never add personal strings or hand-edit a recording.
 5. The browser downloads `<id>.html`. Import it, from the folder it was saved in or by its path:
 
    ```sh
@@ -42,8 +47,7 @@ The script reads the page once and downloads a file. It clicks nothing and sends
 ## What the scrub removes
 
 Scripts, styles, frames, media, every URL (avatars included), inline handlers, the names above,
-addresses, phone numbers and the meeting code (in text and in attributes). Id-like attribute values
-become `id-N`. Elements that were hidden or had no box get an inline `display:none` or
+addresses, phone numbers and the meeting code (in text and in attributes). Unknown text, class names and attributes are discarded. Elements that were hidden or had no box get an inline `display:none` or
 `visibility:hidden`, because the stylesheets are not kept.
 
 `scripts/meet-fixtures.mjs check` (part of `npm run scan`, so part of `scripts/verify`) checks
@@ -68,7 +72,7 @@ and fail with an install hint when there is none.
 ## Capture acceptance
 
 Use a controlled test meeting with consenting participants and scripted, non-sensitive
-speech and chat. The tool preserves free text. Review the downloaded HTML locally before
+speech and chat. Review the downloaded HTML locally before
 sharing it. Never upload a raw page, a Chrome profile or session credentials.
 
 For PANT-2802, check capture in Chromium with Trusted Types enforced and reject residual
