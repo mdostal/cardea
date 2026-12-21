@@ -70,6 +70,11 @@ export interface LiveConversation {
   readonly signal: AbortSignal;
   tick(): GuardVerdict | undefined;
   outcome(): ConversationOutcome | undefined;
+  /**
+   * The facts recorded so far, by key (PANT-2716): what the other party stated, untrusted. A meeting reads
+   * the name from here to read it back once. Optional for hosts without an engine behind them.
+   */
+  facts?(): Readonly<Record<string, string>>;
   finish(how: EndHow): Promise<CallOutcome>;
   /**
    * The channel is done with a conversation it will never `finish`, because the call's one outcome
