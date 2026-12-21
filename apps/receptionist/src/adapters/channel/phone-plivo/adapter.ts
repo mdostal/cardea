@@ -17,6 +17,7 @@ import { publicRoutePath } from '../../../public/route-grammar.js';
 import type { RoomSoundMixer } from '../../../room-sound/mixer.js';
 import type { CarrierSpeechRuntime } from '../../voice-runtime/carrier-speech/runtime.js';
 import { type GeminiLiveRuntime, takesMedia } from '../../voice-runtime/gemini-live/runtime.js';
+import type { LiveKitPhone } from '../../voice-runtime/livekit/phone.js';
 import type { PhoneTwilioWiring } from '../phone-twilio/descriptor.js';
 import { FORWARD_TEST_LINE, phoneContact } from '../phone-twilio/handlers.js';
 import { heldMedia } from './live-media.js';
@@ -38,8 +39,8 @@ export const settingsSchema = z.strictObject({
 });
 type Settings = z.infer<typeof settingsSchema>;
 export interface PlivoWiring extends Omit<PhoneTwilioWiring, 'runtime'> {
-  /** Carrier speech through the Deepgram bridge, or a runtime that takes the raw stream (Gemini Live, PANT-2921). */
-  runtime: CarrierSpeechRuntime | GeminiLiveRuntime;
+  /** Carrier speech through the Deepgram bridge, or a runtime that takes the raw stream (Gemini Live or LiveKit). */
+  runtime: CarrierSpeechRuntime | GeminiLiveRuntime | LiveKitPhone;
   outbound?(event: import('../../../dispatch/call-event.js').CallEvent): Promise<string | undefined>;
   resolveLine(slug: string): Promise<object | undefined>;
   /** The room sound of one call at the stream's 8 kHz (D79); undefined for none. */
@@ -143,7 +144,7 @@ async function connect(call: Call, socket: PublicSocket, streamId: string) {
   const { wiring, host } = desk;
   if (!host) throw new Error('No host');
   const { runtime } = wiring;
-  // A speech-to-speech runtime takes the raw stream itself; carrier speech goes through the bridge, with
+  // Gemini Live or LiveKit takes the raw stream itself; carrier speech goes through the bridge, with
   // the call's own voice (PANT-2785).
   const raw = takesMedia(runtime) ? heldMedia(socket) : undefined;
   const bridge = raw
@@ -169,8 +170,9 @@ async function connect(call: Call, socket: PublicSocket, streamId: string) {
   if (mode === 'screen') call.live = live;
   else call.fallback = live;
   const { sessionId } = live;
-  // Live keeps the channel's own speech for its fixed lines and a held call; it says its own greeting.
-  if (raw && takesMedia(runtime)) runtime.bindMedia(sessionId, { socket: raw, streamId, speech: desk.speech });
+  // Raw runtimes say their own greeting. Gemini Live also needs speech for fixed lines and held calls.
+  if (raw && takesMedia(runtime))
+    runtime.bindMedia(sessionId, { socket: raw, streamId, speech: desk.speech, roomSound: wiring.roomSound });
   else if (bridge && !takesMedia(runtime)) runtime.bindSocket(sessionId, bridge.relay);
   // A voice that greets says the greeting itself, below, and the session times it there.
   const greets = !raw && call.speech.greets === true && Boolean(call.greeting);

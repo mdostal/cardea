@@ -14,6 +14,7 @@ import type { StartHook, BaseStartHookContext as StartHookContext } from '../../
 
 /** One receptionist with local voice configured, opened by the composition root. */
 export interface VoiceReceptionist {
+  phone?: LocalVoiceOptions['phone'];
   slug: string;
   host: ConversationHost;
   salt: string;
@@ -51,6 +52,7 @@ export function livekitStartHook(opts: LiveKitStartHookOptions): StartHook {
         for (const [i, r] of receptionists.entries()) {
           const voice = await startLocalVoice({
             slug: r.slug,
+            phone: r.phone,
             host: r.host,
             salt: r.salt,
             settings: r.settings,

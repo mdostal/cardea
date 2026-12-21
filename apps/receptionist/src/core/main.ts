@@ -17,6 +17,7 @@ import { phoneTwilioDescriptor } from '../adapters/channel/phone-twilio/descript
 import { type CallOwners, createCallOwners } from '../adapters/channel/phone-twilio/owners.js';
 import {
   ADAPTERS,
+  livekitUnwired,
   loadMeetCamera,
   meetBrowserDescriptor,
   meetBrowserUnwired,
@@ -32,6 +33,7 @@ import { roomSoundClips } from '../adapters/room-sound/clips.js';
 import { googleSpeech } from '../adapters/tts/google.js';
 import { takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
 import { livekitRuntimeDescriptor, SPEECH_KEY_SECRET } from '../adapters/voice-runtime/livekit/descriptor.js';
+import { phoneRooms } from '../adapters/voice-runtime/livekit/phone.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { respondingOf } from '../channels/autonomy.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
@@ -1157,7 +1159,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   const wiredPhone = phoneTwilioDescriptor(async (scope) => {
     const wiring = await wirePhone(scope);
     // Stored wiring refuses a raw-stream runtime off the Plivo path; this says so to the type checker too.
-    if (takesMedia(wiring.runtime)) throw new Error(`${phoneTwilioUnwired.id}: Gemini Live answers Plivo lines only`);
+    if (takesMedia(wiring.runtime)) throw new Error(`${phoneTwilioUnwired.id}: this runtime answers Plivo lines only`);
     return { ...wiring, runtime: wiring.runtime };
   });
   const wiredPlivo = plivoDescriptor(async (scope) => {
@@ -1256,6 +1258,15 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   const wired = new Map<AdapterDescriptor<string>, AdapterDescriptor<string>>([
     [phoneTwilioUnwired, wiredPhone],
     [plivoUnwired, wiredPlivo],
+    [
+      livekitUnwired,
+      livekitRuntimeDescriptor({
+        phoneFor(scope) {
+          const origin = made.get(scope);
+          return origin ? phoneRooms(origin.runtime, scope.id) : undefined;
+        },
+      }),
+    ],
     [meetBrowserUnwired, wiredBrowser],
     [meetHostedUnwired, wiredHosted],
   ]);

@@ -2,7 +2,7 @@
 // line, refusals, function lines and an operator's lines are said word for word by the TTS adapter in
 // the voice of the same name as the Live voice, then played on the phone as 8 kHz mu-law.
 import type { TtsAdapter } from '@cardea/conversation';
-import { pcmToMulaw8k, wavPcm } from './audio.js';
+import { pcmToMulaw8k, wavPcm } from '../phone-audio.js';
 
 /** How long one line may take to be spoken, retries included. */
 export const LINE_SPEECH_TIMEOUT_MS = 10_000;
