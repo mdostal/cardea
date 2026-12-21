@@ -20,6 +20,7 @@ import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
+import { hasBrowserJoiner } from '../meetings/text';
 import { isTerminalOnly, terminalCommands } from '../settings/meetings';
 import { groupOf, isProtected, PROTECTED_NOTE } from '../settings/protected';
 import { APPROVALS_PATH, WAITING } from '../wizard/Review';
@@ -234,9 +235,7 @@ function ReceptionistSettings({ slug }: { slug: string }) {
           </ul>
         </section>
       ))}
-      {settings.settings.some(
-        (row) => row.setting === 'meetings.joiners' && String(row.value).includes('channel.meet-browser'),
-      ) ? (
+      {settings.settings.some((row) => row.setting === 'meetings.joiners' && hasBrowserJoiner(String(row.value))) ? (
         <JoinerSignIn key={slug} slug={slug} />
       ) : null}
       <section className="card settings-group" aria-label="adapters" data-group="adapters">

@@ -90,10 +90,13 @@ export const WAYS: Record<string, string> = {
   none: 'no way in',
 };
 
+const BROWSER_JOINER = 'channel.meet-browser';
+export const hasBrowserJoiner = (value: string) => value.split(', ').includes(BROWSER_JOINER);
+
 /** The kinds of joiner, by the adapter that is one. An adapter that is not listed is shown by its id. */
 const JOINERS: Record<string, string> = {
   'channel.phone-twilio': 'dial-in',
-  'channel.meet-browser': 'browser',
+  [BROWSER_JOINER]: 'browser',
   'channel.meet-hosted': 'hosted bot',
 };
 
