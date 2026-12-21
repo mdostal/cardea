@@ -17,7 +17,7 @@ import { phoneTwilioDescriptor } from '../adapters/channel/phone-twilio/descript
 import { type CallOwners, createCallOwners } from '../adapters/channel/phone-twilio/owners.js';
 import {
   ADAPTERS,
-  loadMeetCameraConfig,
+  loadMeetCamera,
   meetBrowserDescriptor,
   meetBrowserUnwired,
   meetHostedUnwired,
@@ -35,6 +35,7 @@ import { livekitRuntimeDescriptor, SPEECH_KEY_SECRET } from '../adapters/voice-r
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { respondingOf } from '../channels/autonomy.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
+import { LIVE_FACE_ID } from '../character/live-face/index.js';
 import { followCharacterState } from '../character/states.js';
 import { readInstalledCharacter } from '../character/store.js';
 import { meetingBotVoiceOf, withCharacterVoice, writeMeetingBotEnvFile } from '../character/voice.js';
@@ -1219,10 +1220,12 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       const envFile = writeMeetingBotEnvFile(home, scope.id, apiKey);
       return { ...spec, envFile };
     },
-    camera(scope) {
+    camera(scope, mode) {
       const origin = made.get(scope);
       if (origin === undefined) return undefined;
-      return loadMeetCameraConfig(origin.home, scope.id);
+      return loadMeetCamera(origin.home, scope.id, mode, (reason) =>
+        opts.logger?.warn({ receptionist: scope.id, reason }, `${LIVE_FACE_ID}: the camera stays on stills`),
+      );
     },
     async onChat(scope, id, lines) {
       const origin = made.get(scope);
