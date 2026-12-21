@@ -474,6 +474,7 @@ export function meetPage(page: Page) {
   const allow = button(/^allow microphone(?: and camera)?$/i);
   const problem = button(/^(microphone problem|show more info about microphone permission)/i);
   const recoverMic = async () => {
+    await live.or(muted).or(problem).or(allow).first().waitFor({ timeout: 3000 });
     if (await live.isVisible()) return;
     const recovering = (await problem.isVisible()) || (await allow.isVisible());
     if (recovering) {
@@ -539,9 +540,8 @@ export function meetPage(page: Page) {
       await join.click({ timeout: 5000 });
       if (/ask to join/i.test(knock)) waiting();
       await hangup.or(denied).or(signIn).first().waitFor({ timeout: 300000 });
-      if (await denied.isVisible()) return 'not_admitted';
-      if (await signIn.isVisible()) return 'sign_in_required';
-      admitted = true;
+      admitted = await hangup.isVisible();
+      if (!admitted) return (await signIn.isVisible()) ? 'sign_in_required' : 'not_admitted';
       await recoverMic();
       await ensureCaptions();
     },
@@ -553,6 +553,7 @@ export function meetPage(page: Page) {
         const heading = (name: RegExp) => page.getByRole('heading', { name }).first().isVisible();
         if (await heading(/^you(?:.ve| have| were) (?:been )?removed from the meeting$/i)) return 'removed' as const;
         if (await heading(/^the meeting has ended$/i)) return 'ended' as const;
+        if (await page.getByRole('dialog').first().isVisible()) return 'overlay' as const;
         return 'lost' as const;
       }
       return page.evaluate(snapshot);

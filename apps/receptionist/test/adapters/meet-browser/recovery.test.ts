@@ -120,8 +120,13 @@ describe.skipIf(!executablePath)('PANT-2805 synthetic Meet pages in Chromium', (
       expect(await page.getByRole('button', { name: 'Turn off microphone' }).isVisible()).toBe(true);
       if (room === 'captions-menu')
         expect(await page.getByRole('menuitem', { name: 'Turn off captions' }).isVisible()).toBe(true);
-      const leave = page.getByRole('button', { name: 'Leave call' });
-      await leave.evaluate((el) => el.setAttribute('hidden', ''));
+      await page.evaluate(`document.querySelector('[aria-label="Leave call"]').hidden = true`);
+      if (exit === 'lost') {
+        await page.setContent('<div role="dialog">Meeting settings</div>');
+        await page.waitForTimeout(3500);
+        expect(rig.store.latest(MEETING_ID)?.state).toBe('in_meeting');
+        await page.setContent('<main></main>');
+      }
       await page.waitForTimeout(850);
       expect(rig.store.latest(MEETING_ID)?.state).toBe('in_meeting');
       if (exit !== 'lost') {

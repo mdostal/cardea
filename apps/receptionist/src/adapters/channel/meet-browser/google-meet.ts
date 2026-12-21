@@ -87,13 +87,17 @@ function mediaFor(
       reads += 1;
       if (movers.size > 0 && (rooms.moving() || reads % ROOMS_EVERY === 0)) await lookForRooms();
       if (left.aborted) return;
-      const sample = await page.read();
+      const sample = await page.read().catch(() => 'lost' as const);
       if (left.aborted) return;
       if (typeof sample === 'string') {
         // Require a stable exit heading. Give unrecognised overlays longer to clear.
-        misses = rooms.moving() ? 0 : sample === missing ? misses + 1 : 1;
-        missing = sample;
-        if (misses >= (sample === 'lost' ? 15 : 3)) return emit(sample);
+        if (rooms.moving() || sample === 'overlay') {
+          misses = 0;
+        } else {
+          misses = sample === missing ? misses + 1 : 1;
+          missing = sample;
+          if (misses >= (sample === 'lost' ? 15 : 3)) return emit(sample);
+        }
         timer = clock.setTimeout(poll, 200);
         return;
       }
