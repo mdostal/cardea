@@ -121,7 +121,7 @@ export function liveKitPhone(hub: PhoneRooms, timers: VoiceTimers): LiveKitPhone
           });
         });
         if (!socket.isOpen()) stop();
-        const [worker, startAudio] = await Promise.race([
+        const [worker, publishCallerFrames] = await Promise.race([
           aborted,
           Promise.all([ready, phoneLeg(binding, server.caller(room), signal, stop)]),
         ]);
@@ -131,7 +131,7 @@ export function liveKitPhone(hub: PhoneRooms, timers: VoiceTimers): LiveKitPhone
         await runtime.attach(input);
         const voice = runtime.session(id);
         if (!voice) throw new Error('Voice session ended');
-        startAudio();
+        publishCallerFrames();
         if (conversation.openingLine) voice.greet(conversation.openingLine);
         let forwarding = false;
         const done = voice.done.then(async (end) => {
