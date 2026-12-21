@@ -87,6 +87,8 @@ export interface MeetingLogEntry {
 }
 
 export interface MeetingRunnerDeps {
+  duplex?(): Promise<NonNullable<TextSessionDeps['duplex']>>;
+  onRuntimeEvent?(sessionId: string, event: import('../contracts/index.js').RuntimeEvent): void;
   /** The receptionist (the bus scope). */
   scopeId: string;
   /** The receptionist's own name, from its configuration. */
@@ -522,9 +524,17 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
 
         let stopWaiting: () => void = () => {};
         /** One room's conversation over the text way in. */
+        let duplex: TextSessionDeps['duplex'];
         const openText = (text: TextMeetingMedia, conversation: LiveConversation): TextSession =>
           startTextSession({
             media: text,
+            duplex,
+            onEvent: (event) => deps.onRuntimeEvent?.(conversation.sessionId, event),
+            held: () => deps.holds?.(conversation.sessionId) ?? false,
+            heard: () => {
+              heard = true;
+              quietSince = deps.clock.now();
+            },
             mayInterrupt: behaviour.mayInterrupt,
             onAudio: (audio) => publish(currentState, { joinerId: entry.id, audio }),
             conversation,
@@ -552,6 +562,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           });
         try {
           if (stopper.signal.aborted) throw new Error('stopped before the conversation began');
+          if (media.kind === 'text' && media.pcm) duplex = await deps.duplex?.();
           const first = await begin('screen');
           live = first;
           if (media.kind === 'text') session = openText(media, first);

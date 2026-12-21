@@ -52,7 +52,25 @@ export interface TextSessionForward {
   message(): Promise<LiveConversation | undefined>;
 }
 
+export type MeetingDuplex = (input: {
+  pcm: import('../contracts/meeting.js').MeetingPcm;
+  media: TextMeetingMedia;
+  conversation: LiveConversation;
+  contact: ContactRef;
+  signal: AbortSignal;
+  mayInterrupt(text?: string, speaker?: string): boolean;
+  report(metric: MeetingAudioMetric): void;
+  onEvent(event: import('../contracts/index.js').RuntimeEvent): void;
+  heard(): void;
+  held(): boolean;
+  failed(): void;
+}) => Promise<void>;
+
 export interface TextSessionDeps {
+  duplex?: MeetingDuplex;
+  heard?(): void;
+  held?(): boolean;
+  onEvent?(event: import('../contracts/index.js').RuntimeEvent): void;
   media: TextMeetingMedia;
   mayInterrupt?(text?: string, speaker?: string): boolean;
   onAudio?(metric: MeetingAudioMetric): void;
@@ -154,6 +172,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
     deps.onSpeech?.(current.sessionId, 'caller');
     current.noteActivity?.();
     if (interruptible(text, utterance.speaker)) media.interrupt();
+    if (current.realtime) return;
     queue.push({
       text,
       speechEnd: utterance.speechEnd,
@@ -183,7 +202,21 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
       markAnnounced();
     }
     if (!stopper.signal.aborted && held === conversation) {
-      media.listen?.(interruptible, (metric) => deps.onAudio?.(metric));
+      if (held.realtime && deps.duplex && media.pcm) {
+        await deps.duplex({
+          pcm: media.pcm(),
+          media,
+          conversation: held,
+          contact,
+          signal: stopper.signal,
+          mayInterrupt: deps.mayInterrupt ?? (() => true),
+          report: (metric) => deps.onAudio?.(metric),
+          heard: () => deps.heard?.(),
+          held: () => deps.held?.() ?? false,
+          onEvent: (event) => deps.onEvent?.(event),
+          failed: () => stopper.abort(),
+        });
+      } else media.listen?.(interruptible, (metric) => deps.onAudio?.(metric));
     }
     const timer = timers.setInterval(() => {
       held.tick();
@@ -233,6 +266,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
 
   async function loop(): Promise<void> {
     await converse();
+    if (conversation.realtime) stopper.abort();
     const action = conversation.outcome()?.action;
     if (deps.forward === undefined || action?.type !== 'forward' || stopper.signal.aborted) return;
     endEvent = false;

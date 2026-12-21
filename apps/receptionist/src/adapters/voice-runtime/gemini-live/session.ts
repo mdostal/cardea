@@ -55,7 +55,7 @@ export interface MediaSocket {
 /** One connection to Live: text frames both ways. */
 /** Node-side meeting transport. Audio is mono PCM16 at 16 kHz in and 24 kHz out. */
 export interface PcmMedia extends Pick<MediaSocket, 'onClose' | 'close' | 'isOpen'> {
-  onInput(audio: (pcm: Buffer) => void, interrupt: () => void): void;
+  onInput(audio: (pcm: Buffer) => void, interrupt: () => void, addressed: (text: string) => void): void;
   play(pcm: Buffer): void;
   clear(): void;
   synthesize(text: string, signal: AbortSignal): Promise<Buffer>;
@@ -935,7 +935,12 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
     else if (callerBuffer.length < CALLER_BUFFER_FRAMES) callerBuffer.push(bytes);
   };
 
-  if ('onInput' in media) media.onInput(onCallerAudio, onInterrupted);
+  if ('onInput' in media)
+    media.onInput(onCallerAudio, onInterrupted, (text) => {
+      if (ended || taken) return;
+      heardPending = { itemId: 'caption', text };
+      if (commitHeard()) sendLive(() => JSON.stringify({ realtimeInput: { text } }));
+    });
   else
     media.onMessage((text) => {
       let frame: {
