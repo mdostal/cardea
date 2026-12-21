@@ -18,6 +18,12 @@ interface Node {
   connect(target: unknown): void;
   disconnect(): void;
 }
+declare const Audio: new () => {
+  muted: boolean;
+  srcObject: Stream | null;
+  play(): Promise<void>;
+  pause(): void;
+};
 declare const document: { querySelectorAll(selector: string): ArrayLike<Tile> };
 declare const location: { origin: string };
 declare const MediaStream: new (tracks: Track[]) => Stream;
@@ -50,14 +56,14 @@ declare const window: {
 export function installReceivers() {
   if (location.origin !== 'https://meet.google.com' || window !== window.top || !window.RTCPeerConnection) return;
   const context = new AudioContext({ sampleRate: 24000 });
-  const tracks = new Map<Track, () => void>();
+  const tracks = new Map<Track, { start(): void; cleanup(): void }>();
   let enabled = false;
   let failed = false;
   let serial = 0;
   const stop = () => {
     enabled = false;
     failed = true;
-    for (const cleanup of tracks.values()) cleanup();
+    for (const receiver of tracks.values()) receiver.cleanup();
     void context.close().catch(() => {});
   };
   const fail = () => {
@@ -69,6 +75,7 @@ export function installReceivers() {
     enabled = true;
     if (failed) return fail();
     void context.resume().catch(fail);
+    for (const receiver of tracks.values()) receiver.start();
   };
 
   function speaker(track: Track, streams: Stream[]) {
@@ -96,7 +103,19 @@ export function installReceivers() {
   function tap(track: Track, streams: Stream[]) {
     if (failed || track.kind !== 'audio' || tracks.has(track)) return;
     const id = ++serial;
-    const source = context.createMediaStreamSource(new MediaStream([track]));
+    const stream = new MediaStream([track]);
+    const source = context.createMediaStreamSource(stream);
+    // Chromium can receive RTP while delivering only zeroes to Web Audio until a media
+    // element plays the track. Keep one muted sink per receiver, independent of Meet's tiles.
+    const sink = new Audio();
+    sink.muted = true;
+    const start = () => {
+      if (sink.srcObject) return;
+      sink.srcObject = stream;
+      void sink.play().catch(() => {
+        if (tracks.has(track)) fail();
+      });
+    };
     // A silent output keeps the graph pulled without feeding the captured audio back into Meet.
     const processor = context.createScriptProcessor(512, 1, 1);
     source.connect(processor);
@@ -126,11 +145,14 @@ export function installReceivers() {
       }
     };
     const cleanup = () => {
+      if (!tracks.delete(track)) return;
+      sink.pause();
+      sink.srcObject = null;
       source.disconnect();
       processor.disconnect();
-      tracks.delete(track);
     };
-    tracks.set(track, cleanup);
+    tracks.set(track, { start, cleanup });
+    if (enabled) start();
     track.addEventListener('ended', () => {
       cleanup();
       if (enabled) void window.cardeaFrame({ id, ended: true }).catch(fail);
