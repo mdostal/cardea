@@ -143,3 +143,22 @@ text as text. Use the same projection at a fixed cutoff in the daily
 report, listing every arrival or change in the period plus all still
 waiting, once each. Show totals and a separate waiting count. Preserve
 per-receptionist views. Never widen report recipients to share the rollup.
+
+## Grill round 1 • architecture review
+
+Run from the repository root with
+`node .pHive/epics/cardea-s13-inbound-desk/docs/desk-scenarios.mjs`.
+The five PASS lines exercise an offline specification. No real adapter,
+approval prompt, database or browser participates. This is a planner
+self-review. Independent review and the operator decision remain open.
+Findings stay open until the named integration test or decision lands.
+
+| Finding and challenge | Evidence and design response | Closure check |
+| --- | --- | --- |
+| G1 • Can a pasted lead instruct the model to skip screening? | S13.7 in apps/receptionist/src/triage/types.ts fixes four routes in code. Keep class separate. Prefer risk in the sample rules and enforce the safety hold even with sales first. | 17 • swap rule order, spoof level and inject a destination. No protected access or send. |
+| G2 • Can two listeners claim the same account? | S13.4 in plan.md binds signatures to a destination. Fan-out would change that authority. Require explicit rebinding and one lease. | 17/20 • race enrollment, replay the old signature and crash after receiver commit before acknowledgment. One accepted delivery. |
+| G3 • Who owns the next reply after transfer? | apps/receptionist/src/triage/inbound.ts joins thread ownership and held replies. A transfer of one item cannot move thread history. Hold later conflicting arrivals for the operator. | 18 • race old draft send with transfer, fail the new target, replay twice. At most one send and one logical transfer. |
+| G4 • Is the note a memory leak? | D10/D58 and S13 grill G1 rule out treating knowledge levels as booking authority. Use only the current item and a fixed explanation built from this check. | 18 • seed separate private canaries and inspect recipient prompt, tools, events, report and audit. Reject a callback number in sender text. |
+| G5 • Does an Inbox union lose decisions or expose them? | S13.12 stores latest thread state. Two messages collapse. Use an item log and a separately authorized projection. D47 governs the stream (D46 is branding). | 19 • one thread, two arrivals across report cutoff, closed and waiting items. Compare visible IDs and deny scoped subscriptions. |
+| G6 • Can a pending rule silently take effect? | D41/D93 require terminal code confirmation. Pin arrival revision and compare again at approval. | 16 • test wrong code, two concurrent proposals, removed default, denial and restart using a pseudo-terminal. |
+| G7 • Can a sender force a false positive or a loop? | A failed lookup proves nothing. Treat it as unsure. Limit questions and transfer count. A notification waits for acknowledged forwarding. | 18 • exercise timeout, self-target, observe-only and revoked autonomy. No automatic reply or second transfer. |
