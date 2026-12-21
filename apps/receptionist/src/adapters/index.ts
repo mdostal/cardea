@@ -86,6 +86,7 @@ export const meetHostedUnwired = meetHostedDescriptor();
  * is always in use; the others are used by a receptionist once they are chosen for it in setup or
  * settings. `memory.builtin` comes from the engine and keeps its records in the receptionist's own file.
  */
+import { ovhDescriptor } from './host/ovh-us.js';
 export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   secretsLocal,
   memoryBuiltin,
@@ -136,4 +137,5 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   contactsSinkNone,
   contactsSinkRolodex,
   contactsSinkGigRadar,
+  ovhDescriptor,
 ]);
