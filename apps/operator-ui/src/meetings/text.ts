@@ -22,6 +22,9 @@ export const STATES: Record<string, string> = {
   changing_room: 'Moving to another room',
   in_room: 'In a room of the meeting',
   left: 'Left the meeting',
+  // Told by events only, and shown as a banner over the state, never in its place (PANT-2804).
+  hearing_lost: 'Cannot hear the meeting',
+  hearing_restored: 'Can hear the meeting again',
 };
 
 export const REASONS: Record<string, string> = {
@@ -55,6 +58,9 @@ export const REASONS: Record<string, string> = {
   ended: 'the meeting ended',
   lost: 'the connection was lost',
   room_failed: 'it was sent to another room and did not get there',
+  // why it cannot hear the meeting
+  captions_off: 'the captions are off, so nothing anybody says reaches it',
+  speech_not_captioned: 'somebody is speaking but none of their words reach it',
   // a meeting made to hold a chat the operator imported
   imported: 'its chat was imported',
 };
