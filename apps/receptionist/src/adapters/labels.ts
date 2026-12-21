@@ -125,6 +125,10 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     about:
       'Offers the people it meets to no contact book. Each contact’s level, the basic lists and handovers stay here.',
   },
+  'contacts_sink.gigradar': {
+    label: 'Rolodex with GigRadar',
+    about: 'Offers people to Rolodex and records approved meeting opportunities in GigRadar.',
+  },
   'contacts_sink.rolodex': {
     label: 'Rolodex',
     about:
