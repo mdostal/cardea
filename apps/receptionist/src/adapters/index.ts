@@ -38,6 +38,7 @@ import { circleback } from './notes-source/circleback.js';
 import { numbersPlivo } from './numbers/plivo/descriptor.js';
 import { numbersTwilioDescriptor } from './numbers/twilio/descriptor.js';
 import { bothOutreach, heyreach, instantly } from './outreach-check.js';
+import { roomSoundClipsDescriptor } from './room-sound/clips.js';
 import { secretsLocal } from './secrets-local.js';
 import { storageFolder } from './storage/folder.js';
 import { storageLocal } from './storage/local.js';
@@ -72,7 +73,7 @@ export const phoneTwilioUnwired = phoneTwilioDescriptor();
 
 /** The browser meeting bot as the list holds it: described, not wired to a receptionist's character voice. */
 export const meetBrowserUnwired = meetBrowserDescriptor();
-export { loadMeetCameraConfig, type MeetCameraConfig } from './channel/meet-browser/camera.js';
+export { loadMeetCamera, loadMeetCameraConfig, type MeetCameraConfig } from './channel/meet-browser/camera.js';
 export { MEET_BROWSER_ID, meetBrowserDescriptor };
 
 /** The hosted meeting bot as the list holds it: described, not wired, like the phone channel. */
@@ -105,6 +106,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   livekitRuntimeDescriptor(),
   geminiLiveDescriptor,
   translationLlmDescriptor,
+  roomSoundClipsDescriptor,
   circleback,
   instantly,
   heyreach,

@@ -618,6 +618,21 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       notes: [],
     },
   },
+  'room_sound.set': {
+    input: { slug: 'studio', choice: 'office' },
+    output: {
+      receptionist: 'studio',
+      choice: 'office',
+      kinds: 'home',
+      level_dbfs: -30,
+      changed: ['room_sound.choice'],
+      next: 'cardea room_sound show studio',
+    },
+  },
+  'room_sound.add': {
+    input: { file: 'room.wav', kind: 'home' },
+    output: { kind: 'home', name: 'room.wav', seconds: 3, replaced: false, next: 'cardea room_sound show' },
+  },
   'retention.run': {
     input: { slug: 'studio' },
     output: {

@@ -96,6 +96,10 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Voice in a browser on this machine',
     about: 'Talk to the receptionist in a browser to try it out. Runs a voice program on this machine.',
   },
+  'room_sound.clips': {
+    label: 'Background sound clips',
+    about: 'Plays a short clip on repeat behind the receptionist’s voice on calls and in meetings.',
+  },
   'translation.llm': {
     label: 'Translate with your conversation model',
     about: 'Uses the model you already chose; no other account. Off unless you choose it.',
@@ -290,6 +294,16 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
       about: 'Vouches for the calling number, not for who holds the phone.',
     },
     verified: { label: 'The caller is verified', about: 'Only callers who proved who they are.' },
+  },
+  'room_sound.choice': {
+    none: { label: 'No room sound', about: 'Keep the background silent.' },
+    home: { label: 'At home', about: 'A fan and a computer hum in the background.' },
+    coffee_shop: { label: 'Quiet coffee shop', about: 'People talk softly and cups clink now and then.' },
+    traffic: { label: 'Light traffic', about: 'Cars pass outside a closed window.' },
+    music: { label: 'Soft music', about: 'Slow chords and a few bell notes play very quietly.' },
+    office: { label: 'Quiet office', about: 'A few people chat and type nearby.' },
+    call_centre: { label: 'Busy call centre', about: 'Many voices overlap in the background.' },
+    random: { label: 'Pick at random', about: 'Choose one of the sounds you selected for each call or meeting.' },
   },
   'character.mode': {
     none: { label: 'No character', about: 'A plain, neutral manner. You can add one later.' },

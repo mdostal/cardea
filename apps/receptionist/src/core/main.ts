@@ -17,7 +17,7 @@ import { phoneTwilioDescriptor } from '../adapters/channel/phone-twilio/descript
 import { type CallOwners, createCallOwners } from '../adapters/channel/phone-twilio/owners.js';
 import {
   ADAPTERS,
-  loadMeetCameraConfig,
+  loadMeetCamera,
   meetBrowserDescriptor,
   meetBrowserUnwired,
   meetHostedUnwired,
@@ -26,20 +26,25 @@ import {
 } from '../adapters/index.js';
 import { LLM_KEY_SECRET } from '../adapters/llm/descriptor-common.js';
 import { mnemosyneSpacesHere } from '../adapters/memory/mnemosyne/index.js';
+import type { PlivoNumbers } from '../adapters/numbers/plivo/adapter.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
+import { roomSoundClips } from '../adapters/room-sound/clips.js';
 import { googleSpeech } from '../adapters/tts/google.js';
 import { takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { respondingOf } from '../channels/autonomy.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
+import { LIVE_FACE_ID } from '../character/live-face/index.js';
 import { followCharacterState } from '../character/states.js';
 import { readInstalledCharacter } from '../character/store.js';
 import { meetingBotVoiceOf, withCharacterVoice, writeMeetingBotEnvFile } from '../character/voice.js';
+import { ROOM_SOUND_CAPABILITY, type RoomSoundAdapter, type RoomSoundBed } from '../contracts/room-sound.js';
 import { createApiPlugin } from '../control/api/plugin.js';
 import { createEventStream } from '../control/events-stream/index.js';
 import { allowedHostsFrom, registerGuards } from '../control/guards.js';
 import { createMcpHttpPlugin } from '../control/mcp/http.js';
 import { createOperatorUi } from '../control/ui/mount.js';
+import { onCall } from '../dispatch/calls.js';
 import { withDispatch } from '../dispatch/open.js';
 import { startDispatchTicker } from '../dispatch/ticker.js';
 import { type ConversationEventBus, createEventBus } from '../events/bus.js';
@@ -74,11 +79,13 @@ import { phoneDoctorFindings } from '../phone/setup-state.js';
 import { PUBLIC_BASE_URL_KEY, readInstallSetting, storedPhoneWiring } from '../phone/stored.js';
 import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
+import { publicRoutePath } from '../public/route-grammar.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
 import { createRepliesService } from '../replies/service.js';
+import { writeWav } from '../room-sound/pcm.js';
 import { DEFAULT_STORAGE_ADAPTER, installStorageChoice, openInstalledRegistry } from '../settings/install.js';
 import { systemStoreSettings } from '../settings/operator-address.js';
-import { meetingsOf, repliesExpireDaysOf, sellersOf, textLimitsOf } from '../settings/schema.js';
+import { meetingsOf, repliesExpireDaysOf, roomSoundOf, sellersOf, textLimitsOf } from '../settings/schema.js';
 import {
   createSettingsChooser,
   createSettingsServices,
@@ -617,6 +624,23 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       : {
           // The running service holds the mail connections, so it prepares a dispatch's mail drafts (PANT-2939).
           dispatch: {
+            async dial(slug, from, to) {
+              const row = await bindingStore?.getReceptionist(slug);
+              const base = await readInstallSetting(home, PUBLIC_BASE_URL_KEY);
+              if (!bindingStore || row?.state !== 'ready' || !base?.startsWith('https://'))
+                throw new Error('Phone service unavailable');
+              const runtime = openedHome();
+              const numbers = await runtime.resolver.get(slug, 'numbers');
+              const channel = await runtime.resolver.get(slug, 'channel');
+              if (!numbers.ok || numbers.adapterId !== 'numbers.plivo' || !channel.ok || channel.adapterId !== PLIVO)
+                throw new Error('Plivo unavailable');
+              const { routeId } = await createRouteBindings(bindingStore).bindRoute({ receptionistId: row.id }, PLIVO);
+              return (numbers.instance as PlivoNumbers).dial(
+                from.slice(1),
+                to.slice(1),
+                base.replace(/\/+$/, '') + publicRoutePath('http', routeId, 'outbound'),
+              );
+            },
             mail: {
               has: (slug, connection) => connected.get(slug)?.instance(connection)?.compose !== undefined,
               async compose(slug, connection, message) {
@@ -1082,6 +1106,29 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     bySlug.set(slug, owners);
     return owners;
   };
+  /** The rate of the loop handed to the meeting page, which resamples it to its own. */
+  const MEET_ROOM_SOUND_RATE = 16000;
+  /**
+   * The room sound of one call or meeting of a receptionist (D79): its stored choice, played by the
+   * room sound adapter chosen for it, or by this build's own when none is. Undefined for none.
+   */
+  const roomSoundFor = async (
+    home: HomePath,
+    slug: string,
+    sampleRate: number,
+    runtime?: HomeRuntime,
+  ): Promise<RoomSoundBed | undefined> => {
+    try {
+      const { document } = await readReceptionistFile(home, slug as Slug, readSettings);
+      const settings = roomSoundOf(document);
+      if (settings.choice === 'none') return undefined;
+      const chosen = await runtime?.resolver.get(slug, ROOM_SOUND_CAPABILITY);
+      const adapter = chosen?.ok ? (chosen.instance as RoomSoundAdapter) : roomSoundClips;
+      return adapter.open({ home, settings, sampleRate });
+    } catch {
+      return undefined;
+    }
+  };
   const wirePhone = async (scope: Scope) => {
     const origin = made.get(scope);
     if (origin === undefined || stored === undefined) {
@@ -1111,6 +1158,11 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     if (!origin) throw new Error('Unknown Plivo scope');
     return {
       ...(await wirePhone(scope)),
+      outbound: (event) =>
+        withDispatch(origin.home, scope.id as Slug, {}, dispatchSettings, (engine, store) =>
+          onCall(engine, store, event),
+        ),
+      roomSound: async () => (await roomSoundFor(origin.home, scope.id, 8000, origin.runtime))?.mixer,
       async resolveLine(target) {
         const row = (await origin.runtime.access.receptionists()).find((r) => r.slug === target && r.state === 'ready');
         if (!row || (await origin.runtime.choose(row.slug, 'channel'))?.adapterId !== PLIVO) return;
@@ -1154,10 +1206,12 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       const envFile = writeMeetingBotEnvFile(home, scope.id, apiKey);
       return { ...spec, envFile };
     },
-    camera(scope) {
+    camera(scope, mode) {
       const origin = made.get(scope);
       if (origin === undefined) return undefined;
-      return loadMeetCameraConfig(origin.home, scope.id);
+      return loadMeetCamera(origin.home, scope.id, mode, (reason) =>
+        opts.logger?.warn({ receptionist: scope.id, reason }, `${LIVE_FACE_ID}: the camera stays on stills`),
+      );
     },
     async onChat(scope, id, lines) {
       const origin = made.get(scope);
@@ -1168,6 +1222,17 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       const bus = made.get(scope)?.live?.bus;
       if (bus === undefined) return () => {};
       return followCharacterState(bus, scope.id, onState);
+    },
+    roomSound(scope) {
+      const origin = made.get(scope);
+      if (origin === undefined) return undefined;
+      return {
+        // Read at each join, so a change of setting holds from the next meeting on.
+        async resolve() {
+          const bed = await roomSoundFor(origin.home, scope.id, MEET_ROOM_SOUND_RATE, origin.runtime);
+          return bed === undefined ? undefined : writeWav(bed.mixer.loop(), MEET_ROOM_SOUND_RATE);
+        },
+      };
     },
   });
   const wired = new Map<AdapterDescriptor<string>, AdapterDescriptor<string>>([

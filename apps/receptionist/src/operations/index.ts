@@ -73,6 +73,7 @@ import { OPERATOR_ADDRESS_OPERATIONS } from './ops/operator-address.js';
 import { POLICY_OPERATIONS } from './ops/policy.js';
 import { receptionistAddOperation, receptionistListOperation } from './ops/receptionist.js';
 import { REPLIES_OPERATIONS } from './ops/replies.js';
+import { ROOM_SOUND_OPERATIONS } from './ops/room-sound.js';
 import { RULES_OPERATIONS } from './ops/rules.js';
 import { scenarioApplyOperation } from './ops/scenario.js';
 import {
@@ -182,6 +183,7 @@ export const ALL_OPERATIONS = [
   ...MEETING_CONTACT_OPERATIONS,
   ...BOOKING_OPERATIONS,
   ...CHARACTER_OPERATIONS,
+  ...ROOM_SOUND_OPERATIONS,
   ...POLICY_OPERATIONS,
   ...REPLIES_OPERATIONS,
   outreachMark,
