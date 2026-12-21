@@ -185,6 +185,16 @@ describe('the realtime governor (PANT-2920)', () => {
     expect(governor.signal.aborted).toBe(true);
   });
 
+  it('keeps listening when the gate withholds a closing action', async () => {
+    const governor = governorOf(rig({ gate: () => null }));
+    expect(await governor.call({ name: 'end', arguments: { reason: 'caller_request' } })).toEqual({
+      code: 'not_allowed',
+    });
+    expect(await governor.call({ name: 'take_message', arguments: {} })).toEqual({ code: 'not_allowed' });
+    expect(governor.outcome()).toBeUndefined();
+    expect(governor.signal.aborted).toBe(false);
+  });
+
   it('asks the question the gate still needs before a forward it turned down', async () => {
     const governor = governorOf(
       rig({

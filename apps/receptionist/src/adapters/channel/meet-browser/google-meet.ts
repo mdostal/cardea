@@ -4,15 +4,18 @@ import type { CharacterState } from '../../../character/format.js';
 import type {
   JoinRequest,
   JoinResult,
+  MeetingAudioMetric,
   MeetingRoomSignal,
   MeetingStateSignal,
   MeetingUtterance,
+  StreamingStt,
   TextMeetingMedia,
 } from '../../../contracts/meeting.js';
 import type { LiveChatLine } from '../../../meetings/chat/types.js';
 import { openAttachedChrome } from './attach.js';
 import type { MeetCameraConfig } from './camera.js';
 import { panelReader, panelWriter } from './chat.js';
+import { meetingEars } from './ears.js';
 import type { JoinerClock } from './joiner.js';
 import { captionReader, meetPage } from './meet-page.js';
 import { roomTracker } from './rooms.js';
@@ -41,13 +44,15 @@ type Controls = ReturnType<typeof meetPage>;
 /** How often the caption loop also looks for breakout rooms: every so many reads. */
 const ROOMS_EVERY = 5;
 
-function mediaFor(
+export function mediaFor(
   page: Controls,
   voice: TtsAdapter,
   clock: JoinerClock,
   close: () => Promise<void>,
   left: AbortSignal,
   chat: (text: string) => Promise<void>,
+  stt?: StreamingStt,
+  configured = false,
 ): TextMeetingMedia {
   const states = new Set<(event: MeetingStateSignal) => void>();
   const listeners = new Set<(line: MeetingUtterance) => void>();
@@ -62,12 +67,36 @@ function mediaFor(
   const emit = (event: MeetingStateSignal) => {
     if (!left.aborted) for (const cb of states) cb(event);
   };
+  let mayInterrupt = () => false;
+  let report = (_metric: MeetingAudioMetric) => {};
+  const ears = meetingEars(
+    clock,
+    (line) => {
+      if (!left.aborted && !echo.isEcho(line.text)) for (const cb of listeners) cb(line);
+    },
+    (at) => {
+      if (!speaking || speaking.signal.aborted || !mayInterrupt()) return;
+      speaking.abort();
+      void page
+        .stop()
+        .then((stopped) => {
+          if (!left.aborted && stopped !== undefined && stopped >= at) report({ bargeMs: Math.round(stopped - at) });
+        })
+        .catch(() => {});
+    },
+    (metric) => report(metric),
+    () => {
+      void page.capture().catch(() => {});
+    },
+  );
   const moved = (signal: MeetingRoomSignal) => {
     if (!left.aborted) for (const cb of movers) cb(signal);
   };
   /** One look for breakout rooms; a room's name stays in the tracker. */
   async function lookForRooms() {
     const step = rooms.step(await page.rooms().catch(() => undefined), clock.now());
+    // Stop forwarding before accepting a move. The new session listens after its disclosure.
+    if (stt && step.signals.some((signal) => signal.kind === 'moving')) ears.pause();
     if (step.act && !left.aborted) await page.rooms(step.act).catch(() => undefined);
     for (const signal of step.signals) {
       if (signal.kind === 'moved') {
@@ -97,9 +126,7 @@ function mediaFor(
         else if (people !== undefined && sample.count > people) emit('participant_joined');
         people = sample.count;
       }
-      for (const line of read(sample.captions, clock.now())) {
-        if (!echo.isEcho(line.text)) for (const cb of listeners) cb(line);
-      }
+      ears.captions(read(sample.captions, clock.now()));
       if (!left.aborted) timer = clock.setTimeout(poll, 200);
     } catch {
       emit('lost');
@@ -110,6 +137,7 @@ function mediaFor(
     'abort',
     () => {
       clock.clearTimeout(timer);
+      ears.close();
       speaking?.abort();
     },
     { once: true },
@@ -134,7 +162,19 @@ function mediaFor(
       speaking?.abort();
       void page.stop().catch(() => {});
     },
-    async speak(text) {
+    listen(allowed, metric) {
+      mayInterrupt = allowed;
+      report = metric;
+      if (!stt) {
+        if (configured) report({ fallback: 'stt_unavailable' });
+        return;
+      }
+      ears.start(stt);
+      void page.capture(ears.frame).then((ok) => {
+        if (!ok) ears.failed();
+      }, ears.failed);
+    },
+    async speak(text, speechEnd) {
       const format = voice.formats[0];
       if (!format || left.aborted) throw new Error('Meet voice unavailable');
       const task = new AbortController();
@@ -142,7 +182,11 @@ function mediaFor(
       const end = echo.begin(text);
       try {
         const { audio } = await voice.speak({ text, format, signal: task.signal, timeoutMs: 30000 });
-        if (!task.signal.aborted) await page.play(audio);
+        if (!task.signal.aborted) {
+          const started = await page.play(audio);
+          if (!left.aborted && started !== undefined && speechEnd !== undefined && started >= speechEnd)
+            report({ replyMs: Math.round(started - speechEnd) });
+        }
       } catch {
         if (!task.signal.aborted) throw new Error('Meet speech failed');
       } finally {
@@ -161,6 +205,7 @@ export function googleMeet(
   open: (dir: string) => Promise<MeetBrowser> = openAttachedChrome,
   cameraOpts?: GoogleMeetCameraOptions,
   roomSound?: GoogleMeetRoomSound,
+  resolveStt?: () => Promise<StreamingStt | undefined>,
 ) {
   let active: { id: string; close: () => Promise<void> } | undefined;
   const stopped: JoinResult = { state: 'refused', reason: 'not_admitted' };
@@ -208,8 +253,10 @@ export function googleMeet(
         await browser.close();
         return stopped;
       }
+      const stt = await resolveStt?.().catch(() => undefined);
+      if (left.signal.aborted) return stopped;
       const tab = await browser.newPage();
-      page = meetPage(tab);
+      page = meetPage(tab, !!stt);
       // Drop invitation query parameters including account selectors and redirect targets.
       const refusal = await page.enter(url.origin + url.pathname, target.displayName, onWaiting, camera);
       if (left.signal.aborted) return stopped;
@@ -235,7 +282,7 @@ export function googleMeet(
       // Room sound never holds up or fails a join; it stops while a person has the conversation.
       const bed = await Promise.resolve(roomSound?.resolve()).catch(() => undefined);
       const chat = panelWriter(tab, url.pathname.split('/')[1] ?? '');
-      const media = mediaFor(page, voice, clock, close, left.signal, chat);
+      const media = mediaFor(page, voice, clock, close, left.signal, chat, stt, !!resolveStt);
       if (bed !== undefined && !left.signal.aborted) {
         const joinedPage = page;
         const play = (on: boolean) => {

@@ -22,6 +22,7 @@ const DEFAULTS = {
   record_audio: false,
   say_title: true,
   listen: 'conversation',
+  stance: 'meeting',
   dial_in: { allowed_countries: [], settle_seconds: 8 },
   sync_minutes: 5,
   join_before_seconds: 30,
@@ -32,6 +33,7 @@ const DEFAULTS = {
   max_joins_per_day: 8,
   max_concurrent_meetings: 1,
   keep_days: 30,
+  deaf_notice_seconds: 90,
   ai_clients_may_join: true,
   networking: { intro_links: [], intro_post: 'ask', chat_invites: false },
 };
@@ -58,6 +60,9 @@ const CHANGES: readonly (readonly [key: string, value: string, stored: Record<st
   ['meetings.max_minutes', '5', { max_minutes: 5 }],
   ['meetings.max_joins_per_day', '50', { max_joins_per_day: 50 }],
   ['meetings.max_joins_per_day', '1', { max_joins_per_day: 1 }],
+  // Which fixed rules a meeting runs under (D41, PANT-2716).
+  ['meetings.stance', 'screen', { stance: 'screen' }],
+  ['meetings.stance', 'meeting', { stance: 'meeting' }],
   // Networking mode's intro (PANT-2766): operator text posted to a meeting chat.
   [
     'meetings.networking.intro_text',
