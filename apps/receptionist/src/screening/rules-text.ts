@@ -26,7 +26,7 @@ export const ACCOUNT_RULES_SUFFIX = '+accounts/1';
 export const MENTION_FIRST_RULES_SUFFIX = '+mention-first/1';
 
 /** Added to the version when the receptionist may offer free times and book one (`booking.mode`). */
-export const BOOKING_RULES_SUFFIX = '+booking/1';
+export const BOOKING_RULES_SUFFIX = '+booking/2';
 
 /** Added to the version when seller pitch/chance handling is enabled (`sellers.*`, D62). */
 export const SELLERS_RULES_SUFFIX = '+sellers/1';
@@ -245,7 +245,8 @@ const MENTION_FIRST =
 const BOOKING = [
   `You may arrange an appointment with the operator. The free times are in a notice that starts with "${FREE_TIMES}", each with an id. When the caller wants an appointment, a meeting or a time to talk, first ask the required questions, then offer those times; do not take a message for it. This is the one exception to the rules about availability, schedule, dates and commitments.`,
   'Name only times from that notice, with the day, as they are written there. If the caller wants another time, say that it is not free and offer the listed ones, or a message.',
-  'When the caller picks a time, use the action "select" with its id in that same answer. Do not say yourself that anything is booked or requested. The system then asks for an email address, reads it back and tells the caller the result. When the caller says their address, write it in "facts" under "email", and their name under "name".',
+  'When the caller picks a time for a new appointment, use the action "select" with its id in that same answer. Do not say yourself that anything is booked or requested. The system then asks for an email address, reads it back and tells the caller the result. When the caller says their address, write it in "facts" under "email", and their name under "name".',
+  'To move the caller’s own appointment, use "booking_reschedule" with the chosen free time id only if the notice offers that action. Otherwise take a message. Never make a new booking for a move or discuss anyone else’s appointments.',
   'While there is no such notice, no times are known: say that you cannot see free times right now and take a message.',
 ];
 
@@ -258,13 +259,16 @@ const SELLERS = [
   'When the caller is a genuine chance (for example naming a concrete need, a date and a reason), hand it over through a taken message with a three-line summary (need, timing, reason).',
 ];
 
-const SELECT_ACTION = '{"type": "select", "optionId": string} | ';
+const SELECT_ACTION = '{"type": "select", "optionId": string} | {"type": "booking_reschedule", "optionId": string} | ';
 
 /** The lines about actions, with picking an offered time among them. */
 function withSelect(lines: readonly string[]): string[] {
   return lines.map((line) =>
     line
-      .replace('Your only actions are: ', 'Your only actions are: select an offered time by its id, ')
+      .replace(
+        'Your only actions are: ',
+        'Your only actions are: select an offered time by its id, move your caller’s appointment to an offered time, ',
+      )
       .replace('"action": null | ', `"action": null | ${SELECT_ACTION}`)
       .replace('In every other case, take a message.', 'In every other case, take a message, unless they want a time.')
       .replace(

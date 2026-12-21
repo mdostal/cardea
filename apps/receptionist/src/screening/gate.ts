@@ -68,9 +68,9 @@ export function createActionGate(config: ScreeningConfig): ScreeningGate {
       const answered = sanitiseFacts(config, facts);
       return required.every((id) => known.has(id) || (answered[id] ?? '') !== '');
     };
-    if (action.type === 'select') {
+    if (action.type === 'select' || action.type === 'booking_reschedule') {
       if (!complete()) return downgrade('screening incomplete');
-      return { action: { type: 'select', optionId: action.optionId } };
+      return { action: { type: action.type, optionId: action.optionId } };
     }
     if (action.type === 'send_link') {
       // Like picking a time: only once the required questions are answered.
