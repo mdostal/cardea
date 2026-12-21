@@ -23,6 +23,7 @@ import {
   meetBrowserDescriptor,
   meetBrowserUnwired,
   meetHostedUnwired,
+  openSignInView,
   phoneTwilioUnwired,
   plivoUnwired,
   signalWireUnwired,
@@ -151,6 +152,7 @@ import { createLiveMeetings } from './meetings-live.js';
 import { createLiveMemory } from './memory.js';
 import { createPairingSide } from './pairing-side.js';
 import type { StoredSettingsAccess } from './receptionist-runtime.js';
+import { scopeFor } from './scopes.js';
 import type { MemoryProbe } from './seat-memory.js';
 import { channelFindings } from './service-view.js';
 import { runStartHooks, type StartHook, type StartHookContext, startHooks } from './start-hooks.js';
@@ -827,6 +829,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         // The operator API, guards (skip-override) and optional MCP Streamable HTTP, on the operator listener only.
         control: controlPlugin,
         ui: createOperatorUi({
+          openSignIn: async (slug) => openSignInView(scopeFor(home, slug, 'channel.meet-browser')),
           home,
           env,
           bindHost: config.operator.host,
