@@ -1,0 +1,84 @@
+name: cardea-s14-proven-live
+title: 'Proven live: joins what it books, hears and answers, scripted tests and a real Meet live check'
+status: planned
+ticket: PANT-3217
+target_codebase: .
+methodology: bdd
+version_bump: minor
+sidecar_retention: committed
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions:
+- D9
+- D16
+- D27
+- D38
+- D41
+- D44
+- D45
+- D46
+- D52
+done_when: scripts/live/meet-e2e.mjs passes against real Google Meet on the operator machine with nothing on screen,
+  is recorded in docs/live-checks.yaml, and the release gate requires a pass within 7 days; every behaviour it covers
+  also has a hidden-seat or unit test in scripts/verify.
+critical_path:
+- s14-01-hidden-seat
+- s14-02-joiner-sign-in
+- s14-04-hear-and-answer
+- s14-07-live-check
+stories:
+- id: s14-01-hidden-seat
+  ticket: PANT-3218
+  title: 'Hidden seat: joiner Chrome runs on a display Cardea owns (gamescope headless / Xvfb / exis'
+  depends_on: []
+- id: s14-02-joiner-sign-in
+  ticket: PANT-3219
+  title: 'Joiner sign-in as an operation: sign the seat''s Chrome in with the receptionist''s account,'
+  depends_on:
+  - s14-01-hidden-seat
+- id: s14-03-booked-means-joined
+  ticket: PANT-3220
+  title: 'Booked means joined: events the receptionist books are always meetings it attends, on a ca'
+  depends_on: []
+- id: s14-04-hear-and-answer
+  ticket: PANT-3221
+  title: 'Hear and answer in meetings through the voice runtime (Gemini Live path), on top of PR #22'
+  depends_on:
+  - s14-02-joiner-sign-in
+- id: s14-05-scripted-setup
+  ticket: PANT-3222
+  title: 'Scripted setup with one terminal confirmation: `cardea setup apply <answers.yaml>` covers '
+  depends_on: []
+- id: s14-06-doctor-preflight
+  ticket: PANT-3223
+  title: 'Doctor preflight for meetings: Chrome, seat display, sign-in, Calendar API enabled, OAuth '
+  depends_on:
+  - s14-01-hidden-seat
+- id: s14-07-live-check
+  ticket: PANT-3224
+  title: 'Live check against real Google Meet: book, receptionist joins, tester asks, receptionist a'
+  depends_on:
+  - s14-03-booked-means-joined
+  - s14-04-hear-and-answer
+  - s14-05-scripted-setup
+- id: s14-08-meet-page-fixtures
+  ticket: PANT-2802
+  title: Recorded real Google Meet page fixtures and a page-level selector test
+  depends_on:
+  - s14-01-hidden-seat
+- id: s14-09-host-admits
+  ticket: PANT-3225
+  title: Host admits expected guests
+  depends_on:
+  - s14-01-hidden-seat
+- id: s14-02b-remote-sign-in-view
+  ticket: PANT-3226
+  title: Remote sign-in view for servers
+  depends_on:
+  - s14-01-hidden-seat
+operator_decisions:
+  OD1: hidden display for Meet (default yes)
+  OD2: sign-in by a person, Cardea never types the password (default)
+  OD3: tester = receptionist account in a second profile (default)
+  OD4: 'release gate: claim needs a 7-day pass, else "not proven live" (default)'

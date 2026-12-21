@@ -1,0 +1,54 @@
+id: s14-07-live-check
+epic: cardea-s14-proven-live
+title: 'Live check against real Google Meet: book, receptionist joins, tester asks, receptionist answers; ledger
+  + release gate'
+status: pending
+ticket: PANT-3224
+methodology: bdd
+complexity: high
+depends_on:
+- s14-03-booked-means-joined
+- s14-04-hear-and-answer
+- s14-05-scripted-setup
+description: 'No test has ever run against a real Meet. `docs/live-checks.yaml` has `meeting-live-check` as `not_run`
+  (PANT-2803).
+
+
+  Build `scripts/live/meet-e2e.mjs`, also exposed as `cardea check live meeting <slug>`:
+
+  1. Run the S14-06 doctor; stop on any fail.
+
+  2. Book a meeting through the receptionist''s booking operation, starting in 3 minutes, 15 minutes long, with
+  no outside attendees.
+
+  3. Start the service, or use the running one.
+
+  4. A tester seat (a second hidden display and Chrome, anonymous guest) opens the Meet link at the start time and
+  knocks. The receptionist, as host of its own meeting, admits it. Admitting knocks from the meeting''s own invite
+  list or a one-time tester name set by the check is part of this story.
+
+  5. The tester''s fake microphone plays a recorded question. The tester taps the receptionist''s audio.
+
+
+  Assertions:
+
+  - the receptionist joined within 60 s of the start;
+
+  - the tester heard non-silent audio for the opening line, and the event stream has the `said` opening-line event;
+
+  - the event stream has a `heard` utterance matching the question (fuzzy match);
+
+  - reply audio started within 3 s of the question''s end;
+
+  - the tester heard non-silent reply audio.
+
+
+  Afterwards: leave, delete the booking event, and append the result to `docs/live-checks.yaml` (`meeting-live-check`)
+  with time, commit, latencies and pass/fail. Wire the release gate (PANT-2704): no release without a pass on the
+  release commit''s ancestry within 7 days.
+
+
+  Nothing appears on the operator''s screen. The check needs no human unless Google asks for a sign-in step, in
+  which case it stops with `challenge` and names it.'
+process: 'Branch pant-<n>-<slug> from dev; one PR to dev naming the ticket with the scripts/verify tail (D43, D44).
+  No visible windows: tests use the hidden seat. No real addresses, names or secrets in the repo.'

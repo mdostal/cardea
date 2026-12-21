@@ -1,0 +1,18 @@
+id: s14-09-host-admits
+epic: cardea-s14-proven-live
+title: Host admits expected guests (booking attendee or one-time name), reports other knocks
+status: pending
+ticket: PANT-3225
+methodology: bdd
+complexity: medium
+depends_on:
+- s14-01-hidden-seat
+description: "The receptionist hosts the meetings it books, but no code lets it admit anyone (`meet-page.ts:557-608`\
+  \ handles only being admitted). People who knock on its meeting wait forever.\n\nBuild a confirmed operation and\
+  \ an automatic rule:\n- Admit a knock only when its display name matches one of:\n  - the attendee name of this\
+  \ meeting's booking;\n  - a one-time name set for this meeting by the operator or the live check.\n- Display names\
+  \ are untrusted text: compared exactly after normalising, never executed or rendered as HTML.\n- Leave every other\
+  \ knock waiting. Report it to the live view as `meeting.knock` with the name as untrusted data, and let the operator\
+  \ admit or deny it there or with `cardea meetings admit <slug> <name>`.\n- The receptionist never admits when\
+  \ it is not the host.\n\nTests: recorded fixture tests for the admit dialog (reduced, per S14-08 rules); unit\
+  \ tests for name matching, refusal and the not-host case; the parity test.\n"
