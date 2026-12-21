@@ -33,6 +33,7 @@ tracks:
     stories:
     - s9-character-voice
     - s9-meeting-camera
+    - s9-live-face
     - s9-operator-ui-character
 critical_path:
 - s9-character-format
