@@ -287,7 +287,8 @@ export function createPrompter(streams: PromptStreams = {}): WizardPrompter {
         await text({
           ...io,
           message: label(field),
-          initialValue: typeof initial === 'string' ? initial : undefined,
+          placeholder: typeof initial === 'string' ? initial : undefined,
+          defaultValue: typeof initial === 'string' ? initial : undefined,
           validate: (value) => validate(value ?? ''),
         }),
       );
