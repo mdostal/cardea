@@ -207,6 +207,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       // Reads `callers.shared_memory` only, to resolve a contact's links across receptionists (PANT-2796).
       join('core', 'pairing-side.ts'),
       join('core', 'receptionist-runtime.ts'),
+      // Reads only the default of the install setting `meeting_seat_mb` (PANT-2888).
+      join('core', 'seat-memory.ts'),
       // Connecting off-site backups writes the install storage settings (PANT-2887).
       join('core', 'storage-services.ts'),
       // A try-it conversation reads how it sounds now: `persona.fillers` and `chattiness` (PANT-3007).
