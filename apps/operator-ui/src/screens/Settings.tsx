@@ -24,6 +24,7 @@ import { isTerminalOnly, terminalCommands } from '../settings/meetings';
 import { groupOf, isProtected, PROTECTED_NOTE } from '../settings/protected';
 import { APPROVALS_PATH, WAITING } from '../wizard/Review';
 import { Wizard } from '../wizard/Wizard';
+import { JoinerSignIn } from './JoinerSignIn';
 
 export const SETTINGS_PATH = '/settings';
 export const SETUP_PATH = `${SETTINGS_PATH}/setup`;
@@ -233,6 +234,11 @@ function ReceptionistSettings({ slug }: { slug: string }) {
           </ul>
         </section>
       ))}
+      {settings.settings.some(
+        (row) => row.setting === 'meetings.joiners' && String(row.value).includes('channel.meet-browser'),
+      ) ? (
+        <JoinerSignIn key={slug} slug={slug} />
+      ) : null}
       <section className="card settings-group" aria-label="adapters" data-group="adapters">
         <h2>adapters</h2>
         <p className="small muted">
