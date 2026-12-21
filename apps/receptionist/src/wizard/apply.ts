@@ -338,8 +338,11 @@ function adapterSetup(
 }
 
 /** Plans with the choices the run offered: `memory.mnemosyne` only where its probe found spaces (PANT-2794). */
-function spacesOption(input: WizardApplyInput): { mnemosyneSpaces?: boolean } {
-  return input.mnemosyneSpaces === undefined ? {} : { mnemosyneSpaces: input.mnemosyneSpaces };
+function spacesOption(input: WizardApplyInput): { mnemosyneSpaces?: boolean; scripted?: boolean } {
+  return {
+    ...(input.mnemosyneSpaces === undefined ? {} : { mnemosyneSpaces: input.mnemosyneSpaces }),
+    ...(input.scripted === true ? { scripted: true } : {}),
+  };
 }
 
 /**

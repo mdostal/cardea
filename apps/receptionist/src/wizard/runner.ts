@@ -37,6 +37,8 @@ export interface WizardApplyInput {
   held?: ReadonlyMap<string, Secret>;
   /** The run's Mnemosyne probe, so apply plans with the choices the run offered (PANT-2794). */
   mnemosyneSpaces?: boolean;
+  /** The run was scripted, so apply plans what the run planned (PANT-3220). */
+  scripted?: boolean;
 }
 
 /** The result of `apply`. A failure names the step that failed; nothing may remain after one. */
@@ -129,6 +131,7 @@ function planOptions(opts: WizardRunOptions): WizardPlanOptions {
   return {
     ...(opts.takenSlugs === undefined ? {} : { takenSlugs: opts.takenSlugs }),
     ...(opts.mnemosyneSpaces === undefined ? {} : { mnemosyneSpaces: opts.mnemosyneSpaces }),
+    ...(opts.scripted === true ? { scripted: true } : {}),
   };
 }
 
@@ -179,6 +182,7 @@ async function finish(
     answers,
     secrets: held,
     ...(opts.mnemosyneSpaces === undefined ? {} : { mnemosyneSpaces: opts.mnemosyneSpaces }),
+    ...(opts.scripted === true ? { scripted: true } : {}),
   });
   if (!applied.ok) return { ok: false, reason: `Setup failed at ${APPLY_STEP_ID}: ${applied.reason}` };
   lines.push(...(applied.lines ?? []));

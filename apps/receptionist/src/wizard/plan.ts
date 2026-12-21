@@ -504,6 +504,12 @@ export interface WizardPlanOptions {
   readonly mnemosyneSpaces?: boolean;
   /** The short names (slugs) of the receptionists that exist: the suggested short name avoids them. */
   readonly takenSlugs?: readonly string[];
+  /**
+   * A scripted run (an answers file, flags with --yes). It may leave out what only a person at the
+   * terminal may change on a receptionist that exists, such as the address invitations are sent to (D41,
+   * PANT-3220): that is kept as stored, so the run is never stopped for an answer it could not use.
+   */
+  readonly scripted?: boolean;
 }
 
 function resolve(
@@ -627,7 +633,8 @@ function resolve(
       group.adapterSteps.push(coreStep(invitationsStep(preset.invitations)));
       if (hasAddressStep(answers)) {
         const proposed = proposedInviteAddress(answers, preset.invitations);
-        group.adapterSteps.push(coreStep(inviteAddressStep(preset.invitations, proposed)));
+        const optional = opts?.scripted === true && preset.invitations !== undefined;
+        group.adapterSteps.push(coreStep(inviteAddressStep(preset.invitations, proposed, optional)));
       }
       group.adapterSteps.push(coreStep(openingLineStep(preset.invitations)));
     }

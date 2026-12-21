@@ -117,13 +117,13 @@ export function invitationsStep(kept?: InvitationsAsk): CoreWizardStep {
 }
 
 /**
- * The address people invite. For a new receptionist it has to be given. For one that exists (`kept`)
- * it may be left blank, which keeps what is stored: a change of it needs a person at the terminal (D41),
- * so an answers file run with --yes is never stopped for it (PANT-3220). `proposed` is preselected at
- * the prompt only.
+ * The address people invite; it has to be given at the prompt. `optional` is a scripted run on a
+ * receptionist that exists: a change of the address needs a person at the terminal (D41), so such a run
+ * may leave it out and keeps what is stored, and is never stopped for it (PANT-3220). `proposed` is
+ * preselected at the prompt only: a script never takes it.
  */
-export function inviteAddressStep(kept?: InvitationsAsk, proposed?: string): CoreWizardStep {
-  const required = kept === undefined;
+export function inviteAddressStep(kept?: InvitationsAsk, proposed?: string, optional = false): CoreWizardStep {
+  const required = !optional;
   const suggested = kept?.invite_address === undefined ? proposed : undefined;
   return {
     id: INVITE_ADDRESS_STEP_ID,
@@ -136,12 +136,8 @@ export function inviteAddressStep(kept?: InvitationsAsk, proposed?: string): Cor
       "to meetings you want the receptionist to join. With a shared account, use this receptionist's own",
       'plus address (account+<short name>@domain), so no other receptionist joins its meetings.',
       'Meetings this receptionist books itself are joined whatever is given here.',
-      ...(required
-        ? []
-        : [
-            'Leave it blank to keep it as it is. A change of it is confirmed by a person at this terminal: an answers',
-            'file run with --yes cannot make one.',
-          ]),
+      'A change of it on a receptionist that exists is confirmed by a person at the terminal: a run with --yes',
+      'that leaves it out keeps it as it is.',
     ].join('\n'),
     fields: [
       {
