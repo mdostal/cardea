@@ -96,6 +96,7 @@ export const hostRent: Operation<typeof rentInput, typeof rentOutput> = {
     if (order.service) {
       const host = `debian@${order.service}`;
       try {
+        where.prepareServer?.(host);
         const moved = await where.move(ctx.home, { slug: input.slug, host });
         installed = moved.answering;
         lines.push(...moved.lines);

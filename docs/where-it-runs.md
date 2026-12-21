@@ -68,3 +68,7 @@ The order uses the preferred payment method. A changed monthly rate or mismatche
 Run `cardea host release <service>` and approve at the terminal to request termination. Leave the email token blank on the first request. Repeat with the confirmation token OVH emails the administrator to confirm termination. Check the effective date with OVH.
 
 Acceptance uses a fake catalog, checkout, order details and termination API with the own-server SSH test host. Check refusal, price drift, terminal approval, and pending-only API and MCP requests. Live ordering waits for home call and meeting checks. PANT-2886 owns Caddy on 443 and WireGuard access. Keep the operator listener on loopback until then.
+
+For the first login Cardea runs `ssh-copy-id` with `~/.ssh/id_ed25519.pub`. Compare the SSH fingerprint against the server console before accepting it, then enter the initial Debian password at the SSH prompt. The next SSH session requires that known host key and installs Podman with sudo and enables user services at boot. Cardea then runs the same move as for your own server. No provider token goes to the VPS.
+
+To request a new quote outside setup run `cardea host quote --region US-EAST-VA` (or `US-WEST-OR`). Use its exact price in `cardea host rent <slug> --region US-EAST-VA --monthly-usd <amount>`. Each pending rental approval can attempt checkout once. If it fails, check the OVH order list before creating a fresh request.

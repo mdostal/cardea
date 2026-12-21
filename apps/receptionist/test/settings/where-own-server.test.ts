@@ -12,6 +12,7 @@ import type { HomePath } from '../../src/home/resolve.js';
 import { createOperationContext } from '../../src/operations/context.js';
 import { operations } from '../../src/operations/index.js';
 import { openSystemStore } from '../../src/store/system-store.js';
+import { prepareServer } from '../../src/where/bootstrap.js';
 import { localShell } from '../../src/where/host.js';
 import { type FakeHost, fakeHost } from '../support/fake-host.js';
 import { fakeOvh, service } from '../support/fake-ovh.js';
@@ -203,6 +204,7 @@ describe('PANT-3022 host rental', () => {
     const remote = server();
     const ovh = fakeOvh();
     let email = false;
+    const commands: string[][] = [];
     const h = whereHome({
       askSecret: async (field) =>
         field.name === 'terminationToken'
@@ -212,6 +214,11 @@ describe('PANT-3022 host rental', () => {
           : Secret.of('sample-access'),
       deps: {
         host: ovh.host,
+        prepareServer: (host) =>
+          prepareServer(host, (program, args) => {
+            commands.push([program, ...args]);
+            return true;
+          }),
         ssh: (host) => {
           if (host !== `debian@${service}`) throw new Error('Wrong destination');
           return remote.host;
@@ -237,10 +244,21 @@ describe('PANT-3022 host rental', () => {
     expect(id).not.toBe('');
     expect((await h.cli(['host', 'rent', 'studio', '--monthly-usd', '10.00', '--yes'])).code).not.toBe(0);
     expect(ovh.calls).toHaveLength(1);
+    expect(commands).toHaveLength(0);
     expect(remote.host.calls).toHaveLength(0);
     const approved = await h.cli(['approve', id, '--json']);
     expect(approved.err).toBe('');
     expect(approved.out).not.toContain('sample-access');
+    expect(commands[0]).toEqual(
+      expect.arrayContaining(['ssh-copy-id', 'StrictHostKeyChecking=ask', `debian@${service}`]),
+    );
+    expect(commands[1]).toEqual(
+      expect.arrayContaining([
+        'ssh',
+        'StrictHostKeyChecking=yes',
+        expect.stringContaining('apt-get install -y podman'),
+      ]),
+    );
     expect(approvedJson(approved.out).output).toMatchObject({ order: 42, service, installed: true });
     expect((await serverRows(remote.home)).map((r) => r.slug)).toEqual(['studio']);
     expect((await h.cli(['approve', id])).code).not.toBe(0);

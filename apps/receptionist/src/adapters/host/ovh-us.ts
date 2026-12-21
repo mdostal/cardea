@@ -36,7 +36,7 @@ export function ovhUs(send: typeof fetch = fetch): HostAdapter {
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
     if (!response.ok) throw new Error(`OVH US request failed (HTTP ${response.status}).`);
-    return response.json();
+    return response.status === 204 ? null : response.json();
   }
   async function quote(region: string) {
     z.enum(regions).parse(region);
@@ -61,14 +61,16 @@ export function ovhUs(send: typeof fetch = fetch): HostAdapter {
     return { provider: OVH, plan: 'VPS-2', region, monthlyUsd: (rate.price / 100000000).toFixed(2) };
   }
   async function delivered(order: number, token: Secret) {
+    const deadline = Date.now() + 150000;
     const path = `/me/order/${order}/details`;
-    for (let attempt = 0; attempt < 30; attempt++) {
+    for (let attempt = 0; attempt < 30 && Date.now() < deadline; attempt++) {
       if (attempt) await new Promise((resolve) => setTimeout(resolve, 5000));
       const details = z
         .array(id)
         .max(32)
         .parse(await request(path, token));
       for (const detail of details) {
+        if (Date.now() >= deadline) return undefined;
         const { domain } = z.object({ domain: z.string().nullable() }).parse(await request(`${path}/${detail}`, token));
         if (domain && serviceName.safeParse(domain).success) return domain;
       }

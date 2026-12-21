@@ -1,10 +1,10 @@
 // The wizard's "Where it runs" choice (D75, s11-where-it-runs). It opens with where Cardea runs:
-// this machine (the default, with an optional user service that starts it at boot) or the operator's
+// this machine (the default), a newly rented server, or the operator’s
 // own server, reached over an SSH host they already use. Then whether the model is hosted or runs on
 // the machine through an OpenAI-compatible server such as Ollama; the model and memory choices follow.
 //
 // Moving to a server is never done by the wizard itself: apply leaves a pending approval for
-// `where.move`, which a person approves at the terminal (D41).
+// `host.rent` or `where.move`, which a person approves at the terminal (D41).
 import type { Answers } from '@cardea/conversation';
 import { OVH, regions } from '../../adapters/host/ovh-us.js';
 import { HOST_CAPABILITY } from '../../adapters/planned.js';
@@ -53,7 +53,6 @@ export const PLACE_STEP: CoreWizardStep = {
   ],
 };
 
-// "Boot" in words, and what it means for calls (PANT-2746, f40, f12).
 const RENT_STEP: CoreWizardStep = {
   id: 'where.provider',
   title: 'Rent a server for me',
@@ -81,6 +80,7 @@ const RENT_STEP: CoreWizardStep = {
 export function wantsRental(answers: Answers): boolean {
   return answers[WHERE_PLACE_KEY] === 'rent-server';
 }
+// "Boot" in words, and what it means for calls (PANT-2746, f40, f12).
 export const BOOT_STEP: CoreWizardStep = {
   id: WHERE_BOOT_KEY,
   title: 'Start when the computer turns on',
