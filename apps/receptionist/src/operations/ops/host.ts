@@ -7,6 +7,8 @@ import { OperationError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
 
+export { HOST_CAPABILITY } from '../../adapters/planned.js';
+
 const surfaces = { cli: true, api: true, mcp: true };
 const location = { provider: z.literal(OVH).default(OVH), region: z.enum(regions).default(regions[0]) };
 const quoteInput = z.strictObject(location);

@@ -2,7 +2,7 @@
 
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
-import { hostInspect, hostQuote, hostRelease, hostRent } from '../../operations/ops/host.js';
+import { HOST_CAPABILITY, hostInspect, hostQuote, hostRelease, hostRent } from '../../operations/ops/host.js';
 import {
   whereModelCheckOperation,
   whereMoveOperation,
@@ -15,7 +15,7 @@ import {
 const SLUG = { name: 'slug', field: 'slug', description: 'the receptionist' };
 
 export function registerCommands(program: Command): void {
-  const host = program.command('host').description('Rent, inspect or release a server.');
+  const host = program.command(HOST_CAPABILITY).description('Rent, inspect or release a server.');
   const region = { flags: '--region <region>', field: 'region', description: 'US-EAST-VA (default) or US-WEST-OR' };
   const serviceName = { name: 'service', field: 'service', description: 'OVH US VPS service name' };
   registerOperationCommand(host, hostQuote, { name: 'quote', options: [region] });
