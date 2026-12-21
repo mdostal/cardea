@@ -714,7 +714,10 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           if (media.kind === 'text') {
             const onHearing = media.onHearing;
             if (onHearing !== undefined) {
-              media.onUtterance(() => hearingChanged(hearing.heard()));
+              // Words said aloud came through; a chat message proves nothing about hearing.
+              media.onUtterance((line) => {
+                if (line.kind !== 'chat') hearingChanged(hearing.heard());
+              });
               onHearing((sample) => {
                 if (result !== undefined || changing) return;
                 // Somebody is talking: a meeting it cannot hear is not a silent one.
