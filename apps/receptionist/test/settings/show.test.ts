@@ -92,6 +92,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'booking.hold_in_meetings            false',
         'booking.meet_link                   true',
         'booking.create_mode                 hold',
+        'booking.reschedule_mode             hold',
         'sellers.signs                       Vague about who they are, or changes when asked; Could be sent to anyone; names nothing specific to this operator; Answers a direct question with another offer; Asks for money, a login, a file, or another app',
         'sellers.standing_offer              none',
         'sellers.keep_limit                  6',

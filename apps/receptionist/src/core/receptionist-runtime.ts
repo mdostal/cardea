@@ -758,6 +758,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             }
             const bookingStore = await openBookingStore(store);
             const session = createBookingSession({
+              inMeeting: meeting !== undefined,
               onSignal: (signal) => onSignal(sessionId, signal),
               adapter,
               store: bookingStore,

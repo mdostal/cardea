@@ -1113,6 +1113,12 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => bookingOf(document).create_mode,
     write: (document, value) => ({ ...document, booking: { ...document.booking, create_mode: value } }),
   } satisfies Settable<BookingCreateMode>,
+  'booking.reschedule_mode': {
+    allowed: BOOKING_CREATE_MODES.join(', '),
+    parse: oneOf(BOOKING_CREATE_MODES),
+    read: (document) => bookingOf(document).reschedule_mode,
+    write: (document, value) => ({ ...document, booking: { ...document.booking, reschedule_mode: value } }),
+  } satisfies Settable<BookingCreateMode>,
   'sellers.signs.add': {
     allowed: `a pitch sign of 1 to ${SELLERS_SIGN_MAX} characters on one line`,
     parse: (value, document) => {
@@ -1345,6 +1351,7 @@ function bookingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'booking.hold_in_meetings', value: b.hold_in_meetings },
     { setting: 'booking.meet_link', value: b.meet_link },
     { setting: 'booking.create_mode', value: b.create_mode },
+    { setting: 'booking.reschedule_mode', value: b.reschedule_mode },
   ];
 }
 
