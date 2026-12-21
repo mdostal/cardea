@@ -1,6 +1,6 @@
 name: cardea-s10-live-meetings
 title: 'Live meetings from a real browser: join, per-speaker ears, name pronunciation, shared concierge calendar, and two at once'
-status: in_progress   # s10-meet-ears (PANT-2684) is blocked, everything else merged (reconciled 2026-12-18, PANT-2783)
+status: done   # every story merged; s10-meet-ears (PANT-2684) as #229 (reconciled 2026-12-21, PANT-2783)
 target_codebase: .
 methodology: bdd
 depends_on_epic: cardea-s2-meetings
@@ -31,6 +31,7 @@ tracks:
     - s10-meet-ears
     - s10-meet-chat-live
     - s10-networking-mode
+    - s10-meeting-stance
   S:
     name: Speech and calendar routing
     stories:
@@ -67,4 +68,5 @@ shipped:   # reconciled 2026-12-18 (PANT-2783): what merged beyond the stories p
 - "s10-meet-breakout-rooms (PANT-2765): the Meet joiner follows breakout rooms and returns to the main call when they close."
 - "s10-meet-chat-live (PANT-2761): Meet chat is read live as untrusted meeting data, never sent to the model (see the S2 epic's shipped note on J3.87)."
 - "Joining from anyone (D50) and the operator's own name and opening line (D52) apply to these joins as to S2's."
-- "Still open: s10-meet-ears (PANT-2684, blocked), so per-speaker ears and sub-second replies in done_when are not yet proven."
+- "s10-meet-ears (PANT-2684, #229): per-speaker ears, barge-in and the captions fallback, proven by offline tests. The live 10-turn latency check (S10.08) is a live check, not a scripted test."
+- "s10-meeting-stance (PANT-2716, #242): meetings take part instead of running the phone-screening script on the room (meetings.stance, meetings.deaf_notice_seconds)."

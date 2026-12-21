@@ -27,6 +27,8 @@ tracks:
     - s11-where-it-runs
     - s11-wizard-under-the-hood
     - s11-planned-adapters
+    - s11-seat-resources
+    - s11-usage-facts
   P:
     name: One phone
     stories:

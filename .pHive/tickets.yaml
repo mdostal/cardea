@@ -242,3 +242,6 @@ tickets:
   PANT-3208:
     kind: test
     why: "Sign-out in apps/operator-ui/e2e/real-service.e2e.ts no longer waits on a navigation; test only."
+  PANT-3200:
+    kind: test
+    why: "apps/receptionist/test/e2e/test-pack-start.test.ts gives the operator test-caller command more time on a loaded gate host; test only."
