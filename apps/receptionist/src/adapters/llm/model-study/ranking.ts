@@ -137,5 +137,6 @@ export function describeModel(model: RankedModel, profile: ProfileId): string {
   const answers = `answers ${score(model.other, model.otherOf)} in other words, ${score(model.own, model.ownOf)} in the same words`;
   const price = model.costCall === null ? 'cost not known' : `${dollars(model.costCall)} a call`;
   const miss = model.eligible ? '' : ` (below the bar for a ${PROFILES[profile].title.toLowerCase()})`;
-  return `${answers}; ${price}; ${waits}${miss}`;
+  const memory = model.own < 42 || model.other < 36 ? ' (not recommended for memory-heavy roles)' : '';
+  return `${answers}; ${price}; ${waits}${miss}${memory}`;
 }

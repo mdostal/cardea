@@ -238,7 +238,7 @@ describe('describeModel', () => {
   it('says what the wizard prints beside a model, and when it is below the bar', () => {
     const [ranked] = rankModels([model({ id: 'q', other: 10, costCall: 0.0071, waitMs: 2449 })], 'fast-receptionist');
     expect(describeModel(ranked as never, 'fast-receptionist')).toBe(
-      'answers 10/45 in other words, 44/45 in the same words; $0.0071 a call; 2.4 s wait (below the bar for a fast receptionist)',
+      'answers 10/45 in other words, 44/45 in the same words; $0.0071 a call; 2.4 s wait (below the bar for a fast receptionist) (not recommended for memory-heavy roles)',
     );
     const [unpriced] = rankModels([model({ costCall: null })], 'fast-receptionist');
     expect(describeModel(unpriced as never, 'fast-receptionist')).toContain('cost not known');
