@@ -4,7 +4,7 @@ import { STACK_CONFLICTS } from '../../src/adapters/stack.js';
 import { takesMedia } from '../../src/adapters/voice-runtime/gemini-live/runtime.js';
 import { livekitRuntimeDescriptor } from '../../src/adapters/voice-runtime/livekit/descriptor.js';
 import { PhoneRooms } from '../../src/adapters/voice-runtime/livekit/phone.js';
-import { storedPhoneRuntime } from '../../src/phone/stored.js';
+import { phoneSpeechAdapters, storedPhoneRuntime } from '../../src/phone/stored.js';
 import type { Slug } from '../../src/store/slug.js';
 
 it('accepts stored LiveKit on Plivo only and gives the Twilio repair command', async () => {
@@ -29,6 +29,10 @@ it('accepts stored LiveKit on Plivo only and gives the Twilio repair command', a
   const plivo = await storedPhoneRuntime(runtime, slug, 'channel.phone-plivo');
   expect(plivo.raw).toBe(true);
   expect(takesMedia(plivo.speechRuntime)).toBe(true);
+  expect(await phoneSpeechAdapters({ slug, runtime }, 'channel.phone-plivo', plivo.speechRuntime.runtimeId)).toEqual({
+    stt: descriptor.id,
+    tts: descriptor.id,
+  });
   await expect(storedPhoneRuntime(runtime, slug, 'channel.phone-twilio')).rejects.toThrow(
     'cardea settings adapter front-desk voice_runtime voice_runtime.carrier_speech',
   );
