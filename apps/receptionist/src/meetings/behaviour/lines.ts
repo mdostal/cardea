@@ -125,6 +125,14 @@ export function meetingForwardFailedLine(answersFor: string): string {
   return `Sorry, I could not reach ${answersFor} to join this meeting. I can take a message instead. What would you like me to pass on?`;
 }
 
+/**
+ * Said once a meeting, when nothing anybody says reaches the receptionist (PANT-2804): the room knows it
+ * cannot hear them, and that the operator is told.
+ */
+export function meetingCannotHearLine(answersFor: string): string {
+  return `Sorry, I cannot hear anyone in this meeting right now. I am letting ${answersFor} know.`;
+}
+
 /** Said before leaving, where the receptionist can still speak. */
 export function meetingLeavingLine(receptionistName: string, customOpeningLine = false): string {
   return customOpeningLine
