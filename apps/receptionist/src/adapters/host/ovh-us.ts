@@ -85,17 +85,17 @@ export function ovhUs(send: typeof fetch = fetch): HostAdapter {
         .object({ cartId: z.string().regex(/^[a-zA-Z0-9-]+$/) })
         .parse(await request('/order/cart', token, { ovhSubsidiary: 'US' }));
       const cart = `/order/cart/${cartId}`;
-      await request(cart + '/assign', token, {});
+      await request(`${cart}/assign`, token, {});
       const { itemId } = z
         .object({ itemId: id })
-        .parse(await request(cart + '/vps', token, { duration: 'P1M', planCode, pricingMode: 'default', quantity: 1 }));
+        .parse(await request(`${cart}/vps`, token, { duration: 'P1M', planCode, pricingMode: 'default', quantity: 1 }));
       for (const [label, value] of [
         ['vps_datacenter', offer.region],
         ['vps_os', 'Debian 13'],
       ]) {
         await request(`${cart}/item/${itemId}/configuration`, token, { label, value });
       }
-      const checkout = cart + '/checkout';
+      const checkout = `${cart}/checkout`;
       const preview = z
         .object({ prices: z.object({ withTax: z.object({ currencyCode: z.literal('USD'), value: z.number() }) }) })
         .parse(await request(checkout, token));
@@ -111,16 +111,16 @@ export function ovhUs(send: typeof fetch = fetch): HostAdapter {
     async inspect(service, token) {
       const { state } = z
         .object({ state: z.string().regex(/^[a-zA-Z_-]+$/) })
-        .parse(await request('/vps/' + serviceName.parse(service), token));
+        .parse(await request(`/vps/${serviceName.parse(service)}`, token));
       return { service, state };
     },
     async release(service, token, confirmation) {
-      const path = '/vps/' + serviceName.parse(service);
+      const path = `/vps/${serviceName.parse(service)}`;
       if (confirmation?.reveal()) {
-        await request(path + '/confirmTermination', token, { token: confirmation.reveal() });
+        await request(`${path}/confirmTermination`, token, { token: confirmation.reveal() });
         return 'confirmed';
       }
-      await request(path + '/terminate', token, {});
+      await request(`${path}/terminate`, token, {});
       return 'requested';
     },
   };

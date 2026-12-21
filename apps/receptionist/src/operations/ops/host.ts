@@ -94,7 +94,7 @@ export const hostRent: Operation<typeof rentInput, typeof rentOutput> = {
     const lines = [`OVH US order ${order.order}. Do not order again.`];
     let installed = false;
     if (order.service) {
-      const host = 'debian@' + order.service;
+      const host = `debian@${order.service}`;
       try {
         const moved = await where.move(ctx.home, { slug: input.slug, host });
         installed = moved.answering;

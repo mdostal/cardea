@@ -14,6 +14,7 @@ import { operations } from '../../src/operations/index.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { localShell } from '../../src/where/host.js';
 import { type FakeHost, fakeHost } from '../support/fake-host.js';
+import { fakeOvh, service } from '../support/fake-ovh.js';
 import { ACCOUNT_KEY, alphaAnswers, request } from '../wizard/setup-support.js';
 import { SERVER, serverDisk, whereHome } from './where-harness.js';
 
@@ -194,5 +195,70 @@ describe('S11.09 your own server', () => {
       expect(refused.code, host).toBe(1);
     }
     expect(h.remote.calls).toEqual([]);
+  });
+});
+
+describe('PANT-3022 host rental', () => {
+  it('quotes before spending, installs only on terminal approval and confirms release by email token', async () => {
+    const remote = server();
+    const ovh = fakeOvh();
+    let email = false;
+    const h = whereHome({
+      askSecret: async (field) =>
+        field.name === 'terminationToken'
+          ? email
+            ? Secret.of('sample-email')
+            : undefined
+          : Secret.of('sample-access'),
+      deps: {
+        host: ovh.host,
+        ssh: (host) => {
+          if (host !== `debian@${service}`) throw new Error('Wrong destination');
+          return remote.host;
+        },
+      },
+    });
+    const made = await h.services.initInstance(
+      h.home,
+      request(
+        {
+          ...alphaAnswers('studio'),
+          'where.skip': false,
+          'where.place': 'rent-server',
+          'where.provider': 'host.ovh-us',
+          'where.region': 'US-WEST-OR',
+        },
+        { [ACCOUNT_KEY]: Secret.of(HANDED) },
+      ),
+    );
+    const notes = made.ok ? made.where?.join(' ') : made.reason;
+    expect(notes).toContain('VPS-2 in US-WEST-OR for USD 10.00/month');
+    const id = notes?.match(/cardea approve (\S+)/)?.[1] ?? '';
+    expect(id).not.toBe('');
+    expect((await h.cli(['host', 'rent', 'studio', '--monthly-usd', '10.00', '--yes'])).code).not.toBe(0);
+    expect(ovh.calls).toHaveLength(1);
+    expect(remote.host.calls).toHaveLength(0);
+    const approved = await h.cli(['approve', id, '--json']);
+    expect(approved.err).toBe('');
+    expect(approved.out).not.toContain('sample-access');
+    expect(approvedJson(approved.out).output).toMatchObject({ order: 42, service, installed: true });
+    expect((await serverRows(remote.home)).map((r) => r.slug)).toEqual(['studio']);
+    expect((await h.cli(['approve', id])).code).not.toBe(0);
+    expect(ovh.calls.filter((c) => c === 'POST /order/cart/cart/checkout')).toHaveLength(1);
+    expect((await h.cli(['host', 'inspect', service, '--json'])).out).toContain('running');
+    expect((await h.cli(['host', 'release', service, '--yes'])).code).not.toBe(0);
+    expect((await h.cli(['host', 'release', service, '--json'])).out).toContain('requested');
+    expect(ovh.released()).toBe(false);
+    email = true;
+    expect((await h.cli(['host', 'release', service, '--json'])).out).toContain('confirmed');
+    expect(ovh.released()).toBe(true);
+  });
+  it('refuses both catalog drift and a changed checkout total', async () => {
+    const ovh = fakeOvh(11);
+    const offer = await ovh.host.quote('US-EAST-VA');
+    const token = Secret.of('sample-access');
+    await expect(ovh.host.rent({ ...offer, monthlyUsd: '9.00' }, token)).rejects.toThrow('Offer changed');
+    await expect(ovh.host.rent(offer, token)).rejects.toThrow('Checkout total');
+    expect(ovh.calls).not.toContain('POST /order/cart/cart/checkout');
   });
 });
