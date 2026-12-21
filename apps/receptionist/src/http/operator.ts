@@ -120,6 +120,11 @@ export function createOperatorServer(opts: OperatorServerOptions): FastifyInstan
     for (const method of [route.method].flat()) inventory.push({ method, url: route.url });
   });
 
+  // Also cover authentication failures and unknown API routes.
+  server.addHook('onSend', async (request, reply, payload) => {
+    if (request.url.startsWith('/api/')) reply.header('cache-control', 'no-store');
+    return payload;
+  });
   server.setNotFoundHandler((_request, reply) => notFound(reply));
   server.setErrorHandler((error, request, reply) => {
     const status = (error as { statusCode?: number }).statusCode;
