@@ -1,3 +1,13 @@
+interface Button {
+  ariaLabel: string | null;
+  disabled: boolean;
+  closest(selector: string): unknown;
+  checkVisibility(options: { visibilityProperty: boolean }): boolean;
+  click(): void;
+}
+declare const document: { querySelectorAll(selector: string): ArrayLike<Button> };
+declare const location: { origin: string; pathname: string };
+
 // Serialized into the Meet tab. Page text never becomes code, a selector or markup.
 // Recheck the host indicator, room, unique row and exact label in the same task as the click.
 export function knockDialog({
@@ -8,11 +18,13 @@ export function knockDialog({
   action?: { name: string; deny: boolean };
 }): string[] | null {
   if (location.origin !== 'https://meet.google.com' || location.pathname !== path) return null;
-  const visible = (el: HTMLElement) =>
+  const visible = (el: Button) =>
     !el.closest('[hidden],[aria-hidden="true"],[inert]') && el.checkVisibility({ visibilityProperty: true });
-  if (!Array.from(document.querySelectorAll<HTMLElement>('button[aria-label="Host controls"]')).some(visible))
+  if (
+    !Array.from(document.querySelectorAll('button[aria-label="Host controls"]')).some((b) => visible(b) && !b.disabled)
+  )
     return null;
-  const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button[aria-label]')).filter(
+  const buttons = Array.from(document.querySelectorAll('[role="dialog"] button[aria-label]')).filter(
     (b) => visible(b) && !b.disabled,
   );
   const names = buttons.flatMap((b) =>

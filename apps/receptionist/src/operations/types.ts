@@ -903,6 +903,11 @@ export interface MeetingsServices {
   approve(home: HomePath, slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;
   decline(home: HomePath, slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;
   join(home: HomePath, slug: Slug, wanted: HandJoin, by: ChangeBy): Promise<MeetingActionResult>;
+  admit(
+    home: HomePath,
+    slug: Slug,
+    decision: import('../meetings/admission.js').GuestDecision,
+  ): Promise<MeetingActionResult>;
   leave(
     home: HomePath,
     slug: Slug,

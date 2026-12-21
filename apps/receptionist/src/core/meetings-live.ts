@@ -12,8 +12,10 @@ import { readInstalledCharacter } from '../character/store.js';
 import type { ConversationHost } from '../contracts/channel.js';
 import type { LeaveReason } from '../contracts/meeting.js';
 import { forwardReports, runtimeEventSink } from '../events/index.js';
+import { untrustedText } from '../events/types.js';
 import type { HomePath } from '../home/resolve.js';
 import { newOpaqueId } from '../log/audit.js';
+import { admission, bookedGuest, type GuestDecision } from '../meetings/admission.js';
 import { companyFromAddress, type MeetingAbout, speakableTitle } from '../meetings/behaviour/about.js';
 import { createMeetingBehaviour } from '../meetings/behaviour/behaviour.js';
 import { SILENT_MS } from '../meetings/behaviour/leave-rules.js';
@@ -87,6 +89,7 @@ export interface LiveMeetings {
   /** Reads one receptionist's calendar now; `stopped` when this service does not watch it. */
   sync(slug: Slug): Promise<SyncOutcome>;
   join(slug: Slug, wanted: HandJoin, by: ChangeBy): Promise<MeetingActionResult>;
+  admit(slug: Slug, decision: GuestDecision): Promise<MeetingActionResult>;
   leave(slug: Slug, meeting: { id: string; handedOver: boolean }, by: ChangeBy): Promise<MeetingActionResult>;
   /** Answers the intro waiting in a meeting `slug` is in now (PANT-2766). */
   intro(slug: Slug, meeting: { id: string; answer: IntroAnswer }, by: ChangeBy): Promise<MeetingIntroResult>;
@@ -125,6 +128,7 @@ export function meetingLimits(maxMinutes: number): ConversationLimits {
 }
 
 interface Live {
+  guests: ReturnType<typeof admission>;
   slug: Slug;
   run: MeetingRun;
   store: ReceptionistStore;
@@ -481,7 +485,19 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         return held.host.begin(init);
       },
     };
+    const occurrence = expected && target.link ? await meetings.get(id) : undefined;
+    const attendee = occurrence && target.link ? await bookedGuest(store, target.link, occurrence.startsAt) : undefined;
+    const guests = admission(attendee, (name, waiting) =>
+      live.bus.publishKnock({
+        scopeId: slug,
+        meetingId: id,
+        type: 'meeting.knock',
+        data: { waiting },
+        untrusted: { name: untrustedText(name, 'party') },
+      }),
+    );
     const run = createMeetingRunner({
+      onKnocks: guests.poll,
       scopeId: slug,
       receptionistName,
       answersFor,
@@ -570,7 +586,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         runs.delete(id);
         release();
       });
-    runs.set(id, { slug, run, store, joiners, seat: takesSeat(joiners), leaving: false, finished });
+    runs.set(id, { guests, slug, run, store, joiners, seat: takesSeat(joiners), leaving: false, finished });
     return first;
   };
 
@@ -700,6 +716,18 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       }
     },
 
+    async admit(slug, decision) {
+      const active = [...runs].filter(
+        ([id, held]) => held.slug === slug && !held.leaving && (!decision.id || id === decision.id),
+      );
+      const match = active[0];
+      if (!match || active.length !== 1)
+        return { ok: false, reason: 'Select one running meeting for this receptionist.' };
+      const [id, held] = match;
+      if (!(await held.guests.decide(decision)))
+        return { ok: false, reason: 'No unique matching knock or host controls unavailable. Check the live meeting.' };
+      return { ok: true, id, state: 'in_meeting', changed: true };
+    },
     async leave(slug, { id, handedOver }, by) {
       const held = runs.get(id);
       if (held === undefined || held.slug !== slug) {

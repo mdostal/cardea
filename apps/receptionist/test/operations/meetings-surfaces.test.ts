@@ -25,6 +25,7 @@ const PLAN = [
   ['meetings.approve', 'confirmed', 'write', true, ONE],
   ['meetings.decline', 'confirmed', 'write', false, ONE],
   ['meetings.join', 'confirmed', 'write', true, JOIN],
+  ['meetings.admit', 'confirmed', 'write', false, { ...ONE, name: 'Guest' }],
   ['meetings.leave', 'plain', 'write', false, ONE],
   ['meetings.open', 'read', 'read_sensitive', false, ONE],
   ['meetings.joiners.add', 'approval_required', 'admin', true, JOINER],
@@ -89,14 +90,19 @@ describe('meetings operations (J3.38)', () => {
 
     const excluded = EXCLUSIONS.filter((entry) => entry.name.startsWith('meetings'));
     expect(excluded.map(({ name, cli, api, mcp }) => ({ name, cli, api, mcp }))).toEqual(
-      ['meetings.decline', 'meetings.intro.approve', 'meetings.intro.decline', 'meetings.leave', 'meetings.open'].map(
-        (name) => ({
-          name,
-          cli: true,
-          api: true,
-          mcp: false,
-        }),
-      ),
+      [
+        'meetings.admit',
+        'meetings.decline',
+        'meetings.intro.approve',
+        'meetings.intro.decline',
+        'meetings.leave',
+        'meetings.open',
+      ].map((name) => ({
+        name,
+        cli: true,
+        api: true,
+        mcp: false,
+      })),
     );
     for (const { name, why_not_mcp } of excluded) expect(why_not_mcp, name).toContain('AI client');
     expect(COMMAND_EXCLUSIONS.filter((entry) => entry.command.startsWith('meetings'))).toEqual([]);

@@ -43,6 +43,7 @@ const EXPECTED_EXCLUSIONS = [
   'calls.live.forward',
   'calls.recording.start',
   'receptionist.release',
+  'meetings.admit',
   'meetings.decline',
   'meetings.intro.approve',
   'meetings.intro.decline',
