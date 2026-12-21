@@ -58,3 +58,17 @@ cardea where model check <slug>                 # ok, slow, failed, or hosted (n
 ```
 
 A live call needs the model's first words quickly. When the timed call takes longer than 1500 ms, setup, this check and `cardea start` (for each receptionist that answers calls) warn that callers would hear long pauses, and suggest a smaller model, a faster machine or a hosted model for calls. A local model runs on this machine; Cardea never signs you up for a hosted one.
+
+## Rent a server for me (PANT-3022)
+
+Choose **Rent a server for me**, then OVH US and a US region. Setup shows the VPS-2 monthly catalog quote and leaves a pending request. Run `cardea approve <id>` at the terminal. Check the amount, region and destination receptionist before approving. Enter the OVH US OAuth access token at the hidden prompt only. Use an account allowed to order and manage VPS services. The token is used for that operation only.
+
+The order uses the preferred payment method. A changed monthly rate or mismatched checkout total stops the purchase. If checkout is interrupted, check orders at OVH before trying again. Keep the order number. A delayed deployment or failed SSH connection does not cancel a paid server. Inspect it with `cardea host inspect <service>`. Once SSH works, retry just `cardea where move <slug> --host debian@<service>`.
+
+Run `cardea host release <service>` and approve at the terminal to request termination. Leave the email token blank on the first request. Repeat with the confirmation token OVH emails the administrator to confirm termination. Check the effective date with OVH.
+
+Acceptance uses a fake catalog, checkout, order details and termination API with the own-server SSH test host. Check refusal, price drift, terminal approval, and pending-only API and MCP requests. Live ordering waits for home call and meeting checks. PANT-2886 owns Caddy on 443 and WireGuard access. Keep the operator listener on loopback until then.
+
+For the first login Cardea runs `ssh-copy-id` with the public key `id_ed25519.pub` in your SSH directory. Compare the SSH fingerprint against the server console before accepting it, then enter the initial Debian password at the SSH prompt. The next SSH session requires that known host key and installs Podman with sudo and enables user services at boot. Cardea then runs the same move as for your own server. No provider token goes to the VPS.
+
+To request a new quote outside setup run `cardea host quote --region US-EAST-VA` (or `US-WEST-OR`). Use its exact price in `cardea host rent <slug> --region US-EAST-VA --monthly-usd <amount>`. Each pending rental approval can attempt checkout once. If it fails, check the OVH order list before creating a fresh request.

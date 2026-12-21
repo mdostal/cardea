@@ -132,3 +132,16 @@ checks:
       - push notifications
       - cardea app
       - home screen
+  - id: host-rent-ovh
+    title: Rent a VPS at OVH US
+    criterion: >-
+      Verify the monthly quote, approve one order, install over SSH, inspect the server
+      and confirm its release with OVH.
+    where: docs/where-it-runs.md (Rent a server for me)
+    tickets: [PANT-3022]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - rent a server
+      - OVH US
