@@ -224,3 +224,21 @@ does. Below 42/45 in the caller's words or 36/45 reworded, keep the model
 selectable and warn against memory-heavy roles. Missing results, mismatched
 rules and canary leaks must fail the evidence check. A partial levels run
 cannot establish isolation.
+
+After building, run each model separately with the same private answers file
+for both scripts. Use the default callers and the complete example scenario.
+Set `dir=docs/research/memory-study/<RULES_VERSION>/<provider>/<model>`
+using the full version (including the slash), e.g. provider `google` and
+model `gemini-3.5-flash`. Keep credentials and answers outside the repo.
+
+```sh
+nice node scripts/research/memory-bench.mjs --answers "$answers" --out "$dir/memory"
+nice node scripts/research/levels-suite.mjs --answers "$answers" --out "$dir/levels"
+```
+
+Review both outputs for sensitive data and commit just the two results.json
+files. Run `npx tsx apps/receptionist/scripts/research/check-memory.ts`
+from the root. This separate offline check reads HEAD for every hosted choice
+across both profiles. It checks canaries independently of the judge. Review
+other failures in the levels report separately. The wizard displays scores
+from the published model study, so refresh that study when changing rankings.
