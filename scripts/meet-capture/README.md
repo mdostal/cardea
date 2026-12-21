@@ -13,9 +13,29 @@ prints how many states have a recording.
 ## Recording a state
 
 Use the receptionist's signed-in Chrome on the Cardea-owned hidden display (PANT-3218).
-Never open a visible window or copy a login into the offline fixture browser. A person signs
-in through the supported seat flow. Stop if that seat is unavailable. Use consenting test
+Never open a visible window or copy a login into the offline fixture browser. Use the isolated profile signed in by
+`meetings.joiners.sign_in` (PANT-3219). Stop if that seat is unavailable. Use consenting test
 participants only. Discard earlier capture kits, whose output included free text.
+
+### Automated pre-join capture
+
+Run `npm run build` first. On the installation holding the signed-in test receptionist,
+provide the expected address in `CARDEA_CAPTURE_ACCOUNT` and the controlled room URL
+in `CARDEA_CAPTURE_ROOM` through the private runner environment. Set `scope` to that
+receptionist’s absolute `adapters/channel.meet-browser` directory. From a private
+scratch directory outside the checkout, with `repo` set to its absolute path, run
+
+```sh
+node "$repo/scripts/meet-capture/prejoin.mjs" "$scope" join-now
+```
+
+Supported states are `join-now`, `join-now-without-camera`, `ask-to-join` and
+`continue-without-mic-and-camera`. The command checks the signed-in account on
+a hidden display, opens the room without clicking Join, waits for the named
+button and writes only checked, reduced HTML. It refuses to overwrite a file.
+Review and import as in steps 4–5 below.
+
+### Other states in the hidden test seat
 
 1. Bring Meet to the state to record. `states.json` lists the 14 states, the fixture ids each one
    needs and how to reach it. Most need a second participant; some need a second account.

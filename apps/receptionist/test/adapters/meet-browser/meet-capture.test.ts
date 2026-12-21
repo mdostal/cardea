@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Browser, BrowserContext } from 'playwright-core';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { capturePrejoin } from '../../../../../scripts/meet-capture/prejoin.mjs';
 import { checkFixture } from '../../../../../scripts/meet-capture/rules.mjs';
 import { meetControls, snapshot } from '../../../src/adapters/channel/meet-browser/meet-page.js';
 import { acquireFixtureBrowser, MEET_LINK, releaseFixtureBrowser } from '../../support/meet-pages.js';
@@ -228,4 +229,16 @@ it('loses both caption rows when the selector hooks disappear', async () => {
     for (const row of document.querySelectorAll('.nMcdL')) row.className = 'changed';
   });
   expect((await reading(page)).sample.captions).toEqual([]);
+});
+
+it('reduces pre-join in the tab and refuses a different room even with the same control', async () => {
+  const page = await show(`<button>Join now</button><p>${ADDRESS}</p>`);
+  const html = await capturePrejoin(page, MEET_LINK, 'join-now');
+  expect(html).toContain('Join now');
+  expect(html).not.toContain(ADDRESS);
+  await page.route(MEET_LINK, (route) => route.fulfill({ status: 302, headers: { location: '/other' } }));
+  await page.route('**/other', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<button>Join now</button>' }),
+  );
+  await expect(capturePrejoin(page, MEET_LINK, 'join-now')).rejects.toThrow('Capture rejected');
 });
