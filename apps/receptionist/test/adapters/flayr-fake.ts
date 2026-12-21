@@ -18,7 +18,8 @@ afterEach(() => vi.restoreAllMocks());
 
 // Flayr v2 response envelopes, at the HTTPS boundary so the real status,
 // redirect and streaming limits run without contacting a network.
-export function fakeFlayr(images: Record<string, Buffer> = {}) {
+// Files are served at images.example by path. Other image paths return the default PNG.
+export function fakeFlayr(files: Record<string, Buffer> = {}) {
   const png = readFileSync(join(defaultCharacterDir(), 'idle.png'));
   const characters = [
     { id: 'one', name: 'Example One' },
@@ -30,7 +31,7 @@ export function fakeFlayr(images: Record<string, Buffer> = {}) {
     voice: { gatewayModelId: 'example-model', gatewayVoice: 'first', instructions: 'Calm' },
     look: { palette: ['#123456', '#abcdef'] },
   };
-  const assets = [
+  const assets: { role: string; approved: boolean; url: string; format?: string; bytes?: number; sha256?: string }[] = [
     { role: 'hero', approved: true, url: 'https://images.example/hero' },
     { role: 'expression', approved: true, url: 'https://images.example/smile' },
     { role: 'expression', approved: false, url: 'https://images.example/draft' },
@@ -49,7 +50,7 @@ export function fakeFlayr(images: Record<string, Buffer> = {}) {
       url.hostname === 'images.example'
         ? path === '/html'
           ? Buffer.from('<html>')
-          : (images[path] ?? png)
+          : (files[path] ?? png)
         : Buffer.from(JSON.stringify(routes[path] ?? {}));
     const res = Object.assign(Readable.from([body]), {
       statusCode: path === '/redirect' ? 302 : 200,
@@ -60,7 +61,7 @@ export function fakeFlayr(images: Record<string, Buffer> = {}) {
     return new EventEmitter();
   };
   vi.spyOn(https, 'get').mockImplementation(serve as unknown as typeof https.get);
-  return { requests, bible, assets };
+  return { requests, bible, assets, files };
 }
 
 export async function install() {

@@ -45,9 +45,12 @@
                     "type": "string",
                     "const": "text"
                   },
+                  "pauseRoomSound": {},
                   "onUtterance": {},
                   "speak": {},
-                  "interrupt": {}
+                  "interrupt": {},
+                  "onRoom": {},
+                  "sendChat": {}
                 },
                 "required": [
                   "onState",
@@ -169,6 +172,7 @@
       "not_admitted",
       "cancelled",
       "drain",
+      "room_failed",
       "removed",
       "ended",
       "lost"
@@ -280,9 +284,12 @@
             "type": "string",
             "const": "text"
           },
+          "pauseRoomSound": {},
           "onUtterance": {},
           "speak": {},
-          "interrupt": {}
+          "interrupt": {},
+          "onRoom": {},
+          "sendChat": {}
         },
         "required": [
           "onState",
@@ -379,9 +386,12 @@
         "type": "string",
         "const": "text"
       },
+      "pauseRoomSound": {},
       "onUtterance": {},
       "speak": {},
-      "interrupt": {}
+      "interrupt": {},
+      "onRoom": {},
+      "sendChat": {}
     },
     "required": [
       "onState",

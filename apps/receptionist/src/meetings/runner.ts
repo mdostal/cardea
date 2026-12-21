@@ -15,7 +15,11 @@
 // 6. leaves by the fixed rules (behaviour/leave-rules.ts), on request, at the conversation's outcome, for
 //    the operator or a drain, or when the joiner reports the end: it says one fixed leaving line where it
 //    still can, finishes the session and calls `leave`;
-// 7. publishes a `meeting.state` and writes the store at each change.
+// 7. publishes a `meeting.state` and writes the store at each change;
+// 8. follows breakout rooms on a text way in that reports them (`onRoom`): each room is one
+//    conversation of the same meeting, finished when the receptionist leaves the room and begun, with
+//    the opening line, when it is in the next one. A room it does not get to ends the meeting
+//    (`room_failed`): it never stays in a room it was not sent to without saying so.
 //
 // Trust rules: a join result is validated, so platform text never gets in; events, store rows and
 // log entries hold ids and enums only, never the link, the dial-in digits or a speaker label. The
@@ -35,6 +39,8 @@ import {
   type MeetingJoinTarget,
   MeetingJoinTargetSchema,
   type MeetingMedia,
+  type MeetingRoomSignal,
+  type TextMeetingMedia,
 } from '../contracts/meeting.js';
 import type { CallOutcome } from '../contracts/outcome.js';
 import type { ConversationEventBus } from '../events/bus.js';
@@ -75,6 +81,7 @@ export interface MeetingLogEntry {
   state: MeetingState;
   joinerId?: string;
   reason?: string;
+  room?: number;
 }
 
 export interface MeetingRunnerDeps {
@@ -94,7 +101,7 @@ export interface MeetingRunnerDeps {
   clock: MeetingRunnerClock;
   store: MeetingStorePort;
   host: ConversationHost;
-  events: Pick<ConversationEventBus, 'publishMeeting'>;
+  events: Pick<ConversationEventBus, 'publishMeeting' | 'subscribe'>;
   admitWaitSeconds?: number;
   operatorWaitSeconds?: number;
   /** `meetings.max_minutes`. */
@@ -112,6 +119,11 @@ export interface MeetingRunnerDeps {
    * record is written as it ends. A conversation that ends by itself is recorded before this is called.
    */
   onLeaving?: (meetingId: string, reason: LeaveReason) => void;
+  /**
+   * Called once when a text way in is in the meeting and its first conversation began (networking mode's
+   * intro, PANT-2766). The media is shared: add listeners, never replace them.
+   */
+  onText?: (meetingId: string, media: TextMeetingMedia) => void;
 }
 
 /** Why the run is stopped from outside: the operator, the operator taking over, or the service draining. */
@@ -199,16 +211,18 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
       let stopReason: MeetingStop | undefined;
       /** The reason of a run stopped before its conversation began. */
       const stoppedJoin = (): LeaveReason => (stopReason === 'drain' ? 'drain' : 'cancelled');
+      let unsubscribeRoom: (() => void) | undefined;
       let session: TextSession | undefined;
       let leaving: Promise<MeetingRunResult> | undefined;
       let leaveNow: ((reason: LeaveReason) => Promise<MeetingRunResult>) | undefined;
       let inside: MeetingMedia | undefined;
 
-      const publish = (state: MeetingState, extra: { joinerId?: string; reason?: string } = {}) => {
+      const publish = (state: MeetingState, extra: { joinerId?: string; reason?: string; room?: number } = {}) => {
         const data = {
           state,
           ...(extra.joinerId === undefined ? {} : { joinerId: extra.joinerId }),
           ...(extra.reason === undefined ? {} : { reason: extra.reason }),
+          ...(extra.room === undefined ? {} : { room: extra.room }),
         };
         try {
           deps.events.publishMeeting({
@@ -388,6 +402,16 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
 
         const begin = async (mode: 'screen' | 'message_only'): Promise<LiveConversation> => {
           const begun = await host.begin({ channelSessionRef: meetingId, contact, mode });
+          // Takeover follows the conversation session, including a new one after a failed forward.
+          if (media.kind === 'text' && media.pauseRoomSound) {
+            const pause = media.pauseRoomSound;
+            unsubscribeRoom?.();
+            unsubscribeRoom = deps.events.subscribe({ scopeId: deps.scopeId, sessionId: begun.sessionId }, (event) => {
+              if (event.type !== 'takeover.state') return;
+              if (event.data.action === 'take') pause(true);
+              if (event.data.action === 'release') pause(false);
+            });
+          }
           return {
             ...begun,
             openingLine: behaviour.openingLine(mode),
@@ -438,6 +462,17 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           }
           return first.finish(endHow(reason));
         };
+        /** The receptionist is moving to another room: the record of this room's conversation. */
+        const finishRoom = (conversation: LiveConversation): Promise<CallOutcome> => {
+          if (fallback !== undefined && asked !== undefined) {
+            const action = fallback.outcome()?.action;
+            if (action?.type === 'take_message') asked.messageAfter = action.message;
+            fallback.discard?.(endHowFor('outcome'));
+          }
+          return conversation.finish(endHow('outcome'));
+        };
+        /** Between rooms: the conversation of the room it left is over, the next one has not begun. */
+        let changing = false;
 
         const startAsking = (targetId: string): void => {
           asked = { targetId, reached: 'no' };
@@ -464,37 +499,38 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         };
 
         let stopWaiting: () => void = () => {};
+        /** One room's conversation over the text way in. */
+        const openText = (text: TextMeetingMedia, conversation: LiveConversation): TextSession =>
+          startTextSession({
+            media: text,
+            conversation,
+            contact,
+            timers: deps.clock,
+            finish: () => (changing ? finishRoom(conversation) : finish(conversation)),
+            onSpeech: deps.onSpeech,
+            onSaid: said,
+            forward: {
+              // This way in cannot ring anybody: the operator is told, and joins by themselves or not.
+              async ask(targetId) {
+                startAsking(targetId);
+                fetching = 'waiting';
+                publish('operator_asked', { joinerId: entry.id });
+                const line = meetingOperatorAskedLine(answersFor);
+                await session?.say(line, { whole: true });
+                said(line);
+                const wait = new AbortController();
+                const timer = deps.clock.setTimeout(() => wait.abort(), operatorWaitMs);
+                stopWaiting = () => deps.clock.clearTimeout(timer);
+                return wait.signal;
+              },
+              message: takeMessage,
+            },
+          });
         try {
           if (stopper.signal.aborted) throw new Error('stopped before the conversation began');
           const first = await begin('screen');
           live = first;
-          if (media.kind === 'text') {
-            session = startTextSession({
-              media,
-              conversation: first,
-              contact,
-              timers: deps.clock,
-              finish: () => finish(first),
-              onSpeech: deps.onSpeech,
-              onSaid: said,
-              forward: {
-                // This way in cannot ring anybody: the operator is told, and joins by themselves or not.
-                async ask(targetId) {
-                  startAsking(targetId);
-                  fetching = 'waiting';
-                  publish('operator_asked', { joinerId: entry.id });
-                  const line = meetingOperatorAskedLine(answersFor);
-                  await session?.say(line, { whole: true });
-                  said(line);
-                  const wait = new AbortController();
-                  const timer = deps.clock.setTimeout(() => wait.abort(), operatorWaitMs);
-                  stopWaiting = () => deps.clock.clearTimeout(timer);
-                  return wait.signal;
-                },
-                message: takeMessage,
-              },
-            });
-          }
+          if (media.kind === 'text') session = openText(media, first);
           behaviour.joined({ reportsParticipants: entry.joiner.abilities.reports_participants });
         } catch {
           // `begin` refused (or a leave came first): leave without a word.
@@ -581,7 +617,8 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             leaveWith(rule);
             return;
           }
-          if (fetching !== undefined || deps.holds?.(sessionNow()) === true) return;
+          // Between rooms nobody is listening to what it is.
+          if (changing || fetching !== undefined || deps.holds?.(sessionNow()) === true) return;
           if (media.kind === 'runtime' && media.speak === undefined) return;
           const line = behaviour.dueAnnouncement();
           if (line === undefined) return;
@@ -594,12 +631,55 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         };
         rules = deps.clock.setInterval(look, RULES_TICK_MS);
 
+        /** The conversation ended by itself (its outcome, a limit, or a request to leave); not by a move. */
+        const watch = (held: TextSession): void => {
+          const ended = () => {
+            if (held === session && !changing) void leave(endedWith);
+          };
+          void held.done.then(ended, ended);
+        };
+
+        /** One step between rooms, after the one before it. */
+        const move = async (text: TextMeetingMedia, signal: MeetingRoomSignal): Promise<void> => {
+          if (result !== undefined || leavingFor !== undefined) return;
+          if (signal.kind === 'failed') return void leave('room_failed');
+          if (!changing) {
+            changing = true;
+            publish('changing_room', { joinerId: entry.id });
+            stopWaiting();
+            await session?.end(endHow('outcome')).catch(() => undefined);
+          }
+          if (signal.kind === 'moving' || result !== undefined || leavingFor !== undefined) return;
+          // A new room: nobody there has been told who it is, asked for anything or heard yet.
+          asked = undefined;
+          fallback = undefined;
+          fetching = undefined;
+          heard = false;
+          aloneSince = undefined;
+          quietSince = deps.clock.now();
+          const next = await begin('screen');
+          if (result !== undefined || leavingFor !== undefined) {
+            next.discard?.();
+            return;
+          }
+          live = next;
+          session = openText(text, next);
+          changing = false;
+          watch(session);
+          publish('in_room', { joinerId: entry.id, room: signal.room });
+        };
+
         if (session !== undefined) {
-          // The conversation ended by itself (its outcome, a limit, or a request to leave).
-          void session.done.then(
-            () => leave(endedWith),
-            () => leave(endedWith),
-          );
+          watch(session);
+          const onRoom = media.kind === 'text' ? media.onRoom : undefined;
+          if (media.kind === 'text' && onRoom !== undefined) {
+            const text = media;
+            let moves = Promise.resolve();
+            onRoom((signal) => {
+              moves = moves.then(() => move(text, signal)).catch(() => void leave('room_failed'));
+            });
+          }
+          if (media.kind === 'text') deps.onText?.(meetingId, media);
         } else if (media.kind === 'runtime') {
           const ringOperator = async (targetId: string): Promise<void> => {
             startAsking(targetId);
@@ -638,7 +718,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         return left;
       }
 
-      const done = run();
+      const done = run().finally(() => unsubscribeRoom?.());
       done.catch(() => {});
       const leaveFor = (reason: MeetingStop): Promise<MeetingRunResult> => {
         leaving ??= (async () => {

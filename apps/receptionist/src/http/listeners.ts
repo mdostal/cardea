@@ -7,7 +7,7 @@ import { assertSeparateListeners, type ListenConfig } from '../core/listen-confi
 import { version } from '../core/version.js';
 import { PUBLIC_LISTENER_ENABLED } from '../log/audit.js';
 import type { BearerAuthOptions } from './auth.js';
-import { createOperatorServer, type OperatorUiMount } from './operator.js';
+import { createOperatorServer, type OperatorRouteMount, type OperatorUiMount } from './operator.js';
 import { createPublicServer } from './public.js';
 import type { StatusEntry } from './routes/status.js';
 
@@ -32,6 +32,8 @@ export interface StartListenersOptions {
   mount?(app: FastifyInstance): void;
   /** The operator UI, for the operator listener only (ui-auth-session). */
   ui?: OperatorUiMount;
+  /** The operator address check route (D92), for the operator listener only. */
+  addressCheck?: OperatorRouteMount;
   control?: FastifyPluginAsync;
 }
 
@@ -69,6 +71,7 @@ export async function startListeners(opts: StartListenersOptions): Promise<Liste
     ...(opts.control ? { control: opts.control } : {}),
     ...(opts.events === undefined ? {} : { events: { streams: opts.events } }),
     ...(opts.ui === undefined ? {} : { ui: opts.ui }),
+    ...(opts.addressCheck === undefined ? {} : { addressCheck: opts.addressCheck }),
   });
   if (config.public === undefined) {
     await operator.listen(config.operator);

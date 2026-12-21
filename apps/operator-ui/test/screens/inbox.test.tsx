@@ -141,10 +141,33 @@ function envelope(list: Fixture[]): { threads: InboxThreadRow[]; untrusted: Untr
   return { threads: list.map((f) => f.row), untrusted };
 }
 
-function setup() {
-  const list = fixtures();
+function setup(list = fixtures()) {
   const { client, calls } = createFakeClient({
     ...defaultHandlers(),
+    'inbound.report': () => ({
+      day: '2026-12-14',
+      automatic: 2,
+      waiting: 1,
+      quarantined: 1,
+      links: [],
+      routes: [{ route: 'request_context_first', count: 3 }],
+    }),
+    'trust.list': () => ({
+      required: 5,
+      records: [
+        {
+          route: 'request_context_first',
+          kind: 'text',
+          approved: 5,
+          clean: 5,
+          edited: 0,
+          dropped: 0,
+          promoted: true,
+          suggest: false,
+        },
+      ],
+    }),
+    'trust.demote': () => ({ promoted: false }),
     'inbound.list': () => {
       const { threads, untrusted } = envelope(list);
       return { kind: 'done', data: { threads }, untrusted };
@@ -188,6 +211,20 @@ const cardsIn = (name: string) =>
 const card = (route: string) => document.querySelector(`[data-route="${route}"]`) as HTMLElement;
 
 describe('the Inbox page', () => {
+  it('shows the daily summary and turns off an earned override', async () => {
+    const user = userEvent.setup();
+    const { calls } = setup();
+    await user.click(await screen.findByRole('button', { name: /Show daily report/ }));
+    expect(await screen.findByText(/Sent automatically 2/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /Turn off automatic text/ }));
+    expect(await screen.findByText('Automatic replies off.')).toBeTruthy();
+    expect(calls.find((c) => c.name === 'trust.demote')?.input).toEqual({
+      slug: SLUG,
+      route: 'request_context_first',
+      kind: 'text',
+    });
+  });
+
   it('shows one card per route with its route and signals; outside text stays text', async () => {
     const { container } = setup();
     await waitFor(() => expect(container.querySelectorAll('.inbox-card')).toHaveLength(4));
@@ -244,6 +281,19 @@ describe('the Inbox page', () => {
       id: 'rpl_client',
       text: 'Tuesday at 11 instead.',
     });
+  });
+
+  it('directs manual DM drafts to Waiting replies without offering to send', async () => {
+    const list = fixtures();
+    const row = list[0]?.row;
+    if (!row?.reply) throw new Error('Missing draft fixture');
+    row.connection = 'channel.dm-bridge';
+    row.reply.sent_from = 'manual';
+    setup(list);
+    await screen.findByText(/Copy the draft in Waiting replies/);
+    const dm = within(card('escalate_or_book'));
+    expect(dm.queryByRole('button', { name: 'Approve and send' })).toBeNull();
+    expect(dm.queryByText(GMAIL_SEND_LATER)).toBeNull();
   });
 
   it('a Gmail draft says approving here is not available yet and calls nothing', async () => {

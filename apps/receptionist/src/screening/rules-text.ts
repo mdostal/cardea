@@ -5,6 +5,7 @@
 // do. The wording choices, sentence by sentence against catalogue cases 1 to
 // 8, are recorded in docs/screening.md.
 import type { WhenUnknown } from '../answers/rules.js';
+import { saysAutomated } from '../character/automated-line.js';
 import type { Chattiness, ScreeningConfig } from '../contracts/index.js';
 import { FREE_TIMES } from './free-times.js';
 import { ABOUT_CALLER, EARLIER_CONVERSATION } from './memory-items.js';
@@ -301,6 +302,11 @@ export function operatorBlockText(config: ScreeningConfig): string {
   const sampleLines = config.characterPersona?.sample_lines ?? [];
   const { desk } = config;
   const boundaries = config.characterPersona?.boundaries ?? [];
+  // The character's live-agent manner (PANT-2871): style notes inside this block, below the fixed rules. The
+  // "are you a person" line is checked again here; the fixed rule above says the same thing and always wins.
+  const { greeting, decline, handoff } = config.characterPersona ?? {};
+  const ownLine = config.characterPersona?.automated_line;
+  const automatedLine = ownLine !== undefined && saysAutomated(ownLine) ? ownLine.replace(/"/g, "'") : undefined;
   const lines = [
     OPERATOR_BLOCK_START,
     `Receptionist: ${config.receptionistName}`,
@@ -309,6 +315,10 @@ export function operatorBlockText(config: ScreeningConfig): string {
     ...(bio ? [`Persona: ${bio}`] : []),
     ...(sampleLines.length > 0 ? ['Sample lines:', ...list(sampleLines)] : []),
     ...(boundaries.length > 0 ? ['Boundaries:', ...list(boundaries)] : []),
+    ...(greeting ? [`Greeting style: ${greeting}`] : []),
+    ...(decline ? [`How you say no: ${decline}`] : []),
+    ...(handoff ? [`How you hand over or take a message: ${handoff}`] : []),
+    ...(automatedLine ? [`If sincerely asked whether you are a person, say: "${automatedLine}"`] : []),
     'Who the operator serves:',
     ...list(config.operatorSegments),
     'Fit criteria:',
@@ -333,4 +343,58 @@ export function operatorBlockText(config: ScreeningConfig): string {
   lines.push(OPERATOR_BLOCK_END);
   // Operator text is one line per field already; this keeps a delimiter typed into a field from closing the block.
   return lines.map((line, i) => (i === 0 || i === lines.length - 1 ? line : line.replace(/<<<|>>>/g, ''))).join('\n');
+}
+
+/**
+ * The suffix a speech-to-speech session's rules carry (PANT-3017). The fixed rules are the same on every path
+ * (D38); only the sentences about the JSON answer of the text path differ, because a model that speaks for
+ * itself acts through the declared functions and must never read an answer format aloud. Bump it on any change
+ * to the speech lines below.
+ */
+export const SPEECH_RULES_SUFFIX = '+speech/1';
+
+const JSON_ANSWER = 'Answer every turn with one JSON object and nothing else:';
+
+/** The closing rule of a speech session, naming only the functions this setup allows. */
+function speechAnswerLine(forward: boolean, select: boolean): string {
+  const acts = [
+    'note_answer to record an answer under its question id',
+    ...(forward ? ['forward to put the caller through to a listed target id'] : []),
+    ...(select ? ['select to pick an offered time by its id'] : []),
+    'take_message to take a message',
+    'end to end the call',
+  ];
+  return `Speak every reply aloud in plain, natural sentences. Never say JSON, field names, function names or ids out loud. Act only through the declared functions: ${acts.join(', ')}. Record every answer the caller has given with note_answer, in the caller's own words. Leave out a question the caller has not answered; never guess or make up an answer. To keep talking, just speak.`;
+}
+
+const SPEECH_SWAPS: readonly (readonly [string, string])[] = [
+  [
+    'Record each answer under its question id in "facts".',
+    'Record each answer with note_answer, under its question id.',
+  ],
+  ['So first ask, with "action": null, what they want', 'So first ask what they want'],
+  ['put what they want passed on in "note"', 'put what they want passed on in the note'],
+  ['use the action "select" with its id in that same answer', 'call select with its id at once'],
+  [
+    'write it in "facts" under "email", and their name under "name"',
+    'record it with note_answer under "email", and their name under "name"',
+  ],
+];
+
+/**
+ * The rules text for a speech-to-speech session (Gemini Live): the same text with the JSON answer sentences
+ * replaced by the spoken form and the function calls, and the version line marked so a stored result for the
+ * text path is never taken for this one. A text without a version line or a JSON answer rule is returned as is.
+ */
+export function speechRulesText(rulesText: string): string {
+  if (!rulesText.includes(JSON_ANSWER)) return rulesText;
+  return rulesText
+    .split('\n')
+    .map((line) => {
+      if (line.startsWith('Rules version: ')) return `${line}${SPEECH_RULES_SUFFIX}`;
+      if (line.startsWith(JSON_ANSWER))
+        return speechAnswerLine(line.includes('"type": "forward"'), line.includes('"type": "select"'));
+      return SPEECH_SWAPS.reduce((text, [from, to]) => text.replace(from, to), line);
+    })
+    .join('\n');
 }

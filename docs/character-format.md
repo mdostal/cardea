@@ -51,6 +51,10 @@ persona:                     # optional
   boundaries:
     - "Never quote prices or promise availability."
   chattiness: normal         # optional: brief, normal or chatty
+  greeting: "Warm and quick, names the shop, asks how it can help."   # optional manner notes
+  decline: "Turns it down kindly, then offers what it can do."
+  handoff: "Offers to take a name, number and a short note."
+  automated_line: "I'm an automated assistant, not a person."         # optional; must say it is automated
 ```
 
 ### Required fields
@@ -65,13 +69,15 @@ persona:                     # optional
 - `backgrounds`: map of up to 16 named backgrounds (lowercase letters, digits, `_`, `-`). Each value is either a hex colour (`#rgb` or `#rrggbb`) or a relative image path. If no background is configured, Cardea uses `palette.background` or the neutral colour `#1e242b`.
 - `palette`: optional hex colours (`background`, `foreground`, `primary`, `accent`).
 - `voice`: optional `{ provider, model, voice, instructions }`. `provider`, `model`, and `voice` are capped at 80 characters; `instructions` is capped at 300 characters.
-- `persona`: optional `{ role, tone, bio, sample_lines, boundaries, chattiness }`. Every text field is stripped of control characters and capped like the screening persona fields:
+- `persona`: optional `{ role, tone, bio, sample_lines, boundaries, chattiness, greeting, decline, handoff, automated_line }`. Every text field is stripped of control characters and capped like the screening persona fields:
   - `role`: at most 80 characters
   - `tone`: at most 120 characters
   - `bio`: at most 300 characters
   - `sample_lines`: at most 10 lines, 200 characters each
   - `boundaries`: at most 10 lines, 200 characters each
   - `chattiness`: `brief`, `normal` or `chatty`, how much small talk the character makes ([screening.md](screening.md#warm-never-a-pushover)). It picks one fixed line of the rules, never operator text, and it is used only while the receptionist sets no `chattiness` of its own
+  - `greeting`, `decline`, `handoff`: at most 500 characters each. They are manner notes on how the character greets people, says no and hands over or takes a message. They are style only (PANT-2871).
+  - `automated_line`: at most 300 characters. This is the character's own answer to a sincere "are you a person?". A line that does not say it is automated, denies it, or claims to be a person is refused. The fixed rule that the receptionist says it is an automated assistant stays above it either way (D52).
 
 ## Image rules
 
@@ -82,7 +88,7 @@ persona:                     # optional
 
 ## Trust and precedence rules
 
-- Imported persona text (`role`, `tone`, `bio`, `sample_lines`, `boundaries`) is operator settings text: capped, single-line, and placed inside the delimited `<<<OPERATOR SETTINGS ... OPERATOR SETTINGS>>>` block below the fixed rules (D38). It can never override the fixed rules, and the receptionist still states truthfully that it is an automated assistant when sincerely asked (D52).
+- Imported persona text (`role`, `tone`, `bio`, `sample_lines`, `boundaries`, `greeting`, `decline`, `handoff`, `automated_line`) is operator settings text: capped, single-line, and placed inside the delimited `<<<OPERATOR SETTINGS ... OPERATOR SETTINGS>>>` block below the fixed rules (D38). It can never override the fixed rules, and the receptionist still states truthfully that it is an automated assistant when sincerely asked (D52).
 - Where a receptionist sets its own `role`, `tone` or `chattiness`, the receptionist's own setting wins over the character's (D56).
 - Changing or removing a receptionist's character requires a person in the terminal (D41); over the API and MCP it creates a pending approval until `cardea approve <id>` is run.
 
@@ -122,7 +128,7 @@ Cardea ships a plain default character drawn from the Doorway Voice logo (`.pHiv
 
 In the interactive setup wizard choose `character.flayr`. Open API keys at flayr.social, create a read key for the brand and enter it at the masked prompt. Choose a character by name and confirm the setup review. Key entry and the brand picker are terminal-only under D41 and D27. The key lives in the receptionist's secret store. The saved source is the Flayr character ID.
 
-The importer uses only GET requests. The approved hero becomes idle. Up to 32 approved expressions are listed in the optional `expressions` array as relative image paths, initially unassigned. Cardea checks them like state images. It skips unusable expressions and refuses an import without a usable hero. Downloads require an HTTPS hostname resolving to a public address and never follow redirects. The first four palette colors map to primary, accent, background and foreground in that order.
+The importer uses only GET requests. The approved hero becomes idle. Up to 32 approved expressions are listed in the optional `expressions` array as relative image paths, initially unassigned. Cardea checks them like state images. It skips unusable expressions and refuses an import without a usable hero. Up to four approved 3D models (Flayr assets with role `model` and format `vrm` or `glb`, at most 50 MiB each) are copied to `models/model-N.vrm` or `.glb` and listed in `models`. Each download must match the `bytes` and `sha256` Flayr lists and pass the glTF header check, otherwise it is skipped. Unapproved models are never imported, a model listed twice is copied once, and a refresh replaces the folder rather than adding files. Downloads require an HTTPS hostname resolving to a public address and never follow redirects. The first four palette colors map to primary, accent, background and foreground in that order.
 
 Approved, unblocked Flayr backgrounds appear in the background picker. Cardea tries up to 16 images, checks their dimensions against the listing and requires at least 1280 × 720. Names become lowercase keys such as `office`. A generated key distinguishes duplicate names or replaces names without usable letters or digits. Select a background and approve it in the terminal before starting the meeting.
 
@@ -152,9 +158,44 @@ For binary image responses, POST the slug and image ID to `/api/v1/operations/ch
 
 A character package may include a full open-character profile alongside `states` and `persona`:
 
-- `sheet`: optional character sheet enforcing `age: "adult"` and `ai_labeled: true`, with optional `look` (500 chars), `tagline` (160 chars), and `pronouns` (40 chars).
+- `sheet`: optional character sheet enforcing `age: "adult"` and `ai_labeled: true`, with optional `look` (500 chars), `tagline` (160 chars), `pronouns` (40 chars), `licence` and `likeness` (see [Licence and likeness consent](#licence-and-likeness-consent)).
 - `wiki`: optional list of up to 16 UTF-8 markdown/text pages (`{ slug, title, path }`), each at most 64 KiB and contained inside the character folder.
 - `layers`: optional layered 2D art (`body`, `eyes` with `open`/`closed`/`wide`/`squint`, `brows` with `neutral`/`raised`/`furrowed`, and `mouth` shapes `A`–`F` plus `G`, `H`, `X`). Every layer image is checked by its bytes like state images and drives both the Meet camera canvas and the operator UI live character panel.
 - `models`: optional list of up to 4 3D models (`{ format: "gltf" | "glb" | "vrm", path }`), each at most 50 MiB, verified by glTF 2.0 JSON (`asset.version`) or GLB/VRM binary header (`glTF` magic, version 2).
 
 All persona names, wiki pages, 2D layers, and 3D models live in the install under `<home>/receptionists/<slug>/character/`, never in the repository.
+
+### Licence and likeness consent
+
+A character sheet may say who holds the rights to the character and whether it is a real person's likeness:
+
+```yaml
+sheet:
+  age: adult
+  ai_labeled: true
+  licence:                       # optional
+    holder: Example Studio       # 1 to 120 characters
+    live_agent_use: true         # may it be used as a live agent such as a receptionist
+  likeness:                      # optional
+    real_person: true            # the character looks or sounds like a real person
+    consent_ref: consent-0042    # 1 to 200 characters, the operator's reference to that person's consent
+```
+
+Both blocks are optional and both fields of `licence` are required when it is present. `likeness.real_person` is required when `likeness` is present; `consent_ref` is optional in the format.
+
+Placing a character on a receptionist (`cardea character import`, the setup wizard, the Flayr import and `cardea character refresh`) refuses it when:
+
+- `likeness.real_person` is `true` and there is no `consent_ref`, or
+- `licence.live_agent_use` is `false`.
+
+Nothing is copied and any character already on the receptionist stays. `cardea character validate` still reports such a folder as valid, because the format is valid; only placing it is refused. Cardea stores `consent_ref` as the operator's reference and does not check the consent itself. A character with neither block, such as the default Doorway character, is placed as before. `character.show` returns `licence` and `likeness` under `sheet`, with the holder and the consent reference as marked operator data.
+
+## Flayr's live-agent pack
+
+The `character.flayr` adapter maps a Flayr character's optional `bible.liveAgent` pack (PANT-2871) like this:
+
+- `greeting`, `decline` and `handoff` map to the `persona` fields of the same names, made one line and capped.
+- `chattiness` maps to `persona.chattiness` when it is `brief`, `normal` or `chatty`. Any other value is dropped.
+- `automatedLine` maps to `persona.automated_line`, but only when it says it is automated. Otherwise it is dropped and the fixed rule's own answer is used.
+
+In the operator block these fields render as `Greeting style`, `How you say no`, `How you hand over or take a message` and `If sincerely asked whether you are a person, say: "..."`. They sit below the fixed rules, so they can never turn a rule off.
