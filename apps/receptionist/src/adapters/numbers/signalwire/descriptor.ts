@@ -21,7 +21,7 @@ export const numbersSignalWire: AdapterDescriptor<'numbers'> = {
     {
       id: 'account',
       title: 'SignalWire account',
-      help: 'Open your SignalWire Space and find the project ID and token under API Credentials. Use a token with Numbers access.',
+      help: 'Open your SignalWire Space and find the project ID and token under API Credentials. Use a token with Management and Numbers access.',
       fields: fields.map((f) => ({ ...f, kind: 'secret', required: true })),
     },
     NUMBER_STEP,

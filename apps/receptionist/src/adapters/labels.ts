@@ -344,6 +344,10 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     use_existing: { label: 'Use a number the account already has' },
     skip: { label: 'No number for now', about: 'The terminal and browser voice still work.' },
   },
+  'channel.phone-signalwire.codec': {
+    'PCMU@8000h': { label: 'Standard phone audio (PCMU, 8 kHz)' },
+    'L16@16000h': { label: 'Linear audio (L16, 16 kHz)' },
+  },
   'numbers.signalwire.number_choice': {
     search_and_buy: {
       label: 'Buy a new number',

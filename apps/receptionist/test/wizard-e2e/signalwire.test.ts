@@ -24,7 +24,7 @@ function carrier() {
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     const u = new URL(url);
     if (u.hostname === '127.0.0.1') return local(url, init);
-    const root = `https://studio.signalwire.com/api/laml/2010-04-01/Accounts/${CARRIER_SID}`;
+    const root = `https://fixture-space.signalwire.com/api/laml/2010-04-01/Accounts/${CARRIER_SID}`;
     expect(url.startsWith(root)).toBe(true);
     expect(new Headers(init.headers).get('Authorization')).toBe(
       `Basic ${Buffer.from(`${CARRIER_SID}:${CARRIER_TOKEN}`).toString('base64')}`,
@@ -55,14 +55,18 @@ function carrier() {
 it('requires exact confirmation and refuses a Space that could redirect credentials', async () => {
   const fake = carrier();
   await expect(
-    signalWireNumbers('studio', CARRIER_SID, CARRIER_TOKEN).buy(number, { e164: '+14155550199' }),
+    signalWireNumbers('fixture-space', CARRIER_SID, CARRIER_TOKEN).buy(number, { e164: '+14155550199' }),
   ).rejects.toMatchObject({ kind: 'confirmation' });
   expect(fake.buys()).toBe(0);
   await expect(signalWireNumbers('example.org/', CARRIER_SID, CARRIER_TOKEN).connect()).rejects.toMatchObject({
     kind: 'auth',
   });
 });
-it.each(['PCMU@8000h', 'L16@16000h'])('buys, binds, screens and whispers before connecting over %s', async (codec) => {
+it.each([
+  ['PCMU@8000h', '1'],
+  ['L16@16000h', '1'],
+  ['PCMU@8000h', '2'],
+])('buys, binds, screens and whispers over %s with operator key %s', async (codec, digit) => {
   const linear = codec.startsWith('L16');
   const fake = carrier();
   const h = fakeInstall();
@@ -88,7 +92,9 @@ it.each(['PCMU@8000h', 'L16@16000h'])('buys, binds, screens and whispers before 
     },
   }));
   try {
-    writeFileSync(join(h.scratch, 'space'), 'studio', { mode: 0o600 });
+    writeFileSync(join(h.scratch, 'space'), 'fixture-space', { mode: 0o600 });
+    const signingKey = randomUUID();
+    writeFileSync(join(h.scratch, 'signing'), signingKey, { mode: 0o600 });
     const answers = h.answersFile({
       ...NO_PHONE,
       'reach.phone': true,
@@ -97,7 +103,7 @@ it.each(['PCMU@8000h', 'L16@16000h'])('buys, binds, screens and whispers before 
       'numbers.signalwire.PROJECT_ID_FILE': join(h.scratch, 'carrier.sid'),
       'numbers.signalwire.API_TOKEN_FILE': join(h.scratch, 'carrier.token'),
       'numbers.signalwire.number_choice': 'search_and_buy',
-      'channel.phone-signalwire.SIGNING_KEY_FILE': join(h.scratch, 'carrier.token'),
+      'channel.phone-signalwire.SIGNING_KEY_FILE': join(h.scratch, 'signing'),
       'channel.phone-signalwire.DEEPGRAM_API_KEY_FILE': join(h.scratch, 'speech.key'),
       'channel.phone-signalwire.codec': codec,
       'phone.buy': 'first_match',
@@ -106,10 +112,10 @@ it.each(['PCMU@8000h', 'L16@16000h'])('buys, binds, screens and whispers before 
     });
     const init = await h.run(['init', '--answers', answers]);
     expect(init.err).toBe('');
+    expect((await h.run(['doctor', '--json'])).out).toContain('C attestation');
     expect(init.out).toContain('phone: ready');
     expect((await h.run(['start'])).err).toBe('');
     expect(fake.buys()).toBe(1);
-    expect((await h.run(['doctor', '--json'])).out).toContain('C attestation');
     const voice = fake.record.voice_url;
     expect(fake.record.voice_method).toBe('POST');
     const local = h.started[0]?.publicUrl ?? '';
@@ -120,7 +126,7 @@ it.each(['PCMU@8000h', 'L16@16000h'])('buys, binds, screens and whispers before 
       params.sort();
       const path = new URL(voice).pathname.replace(/voice$/, suffix);
       const canonical = `${TEST_PUBLIC_URL + path}${[...params].flat().join('')}`;
-      const signature = createHmac('sha1', valid ? CARRIER_TOKEN : 'wrong')
+      const signature = createHmac('sha1', valid ? signingKey : CARRIER_TOKEN)
         .update(canonical)
         .digest('base64');
       return transport.post({
@@ -202,8 +208,16 @@ it.each(['PCMU@8000h', 'L16@16000h'])('buys, binds, screens and whispers before 
     expect(prompt.body).toContain('<Gather');
     expect(prompt.body).toContain('A call from Riley Sample about book design project next month; press 1 to take it.');
     expect((await post('accept', true, { ...leg, CallSid: randomUUID(), Digits: '1' })).body).toContain('<Hangup');
-    expect((await post('accept', true, { ...leg, Digits: '1' })).body).toContain('<Response/>');
-    expect((await post('result', true, { DialCallStatus: 'completed' })).body).toContain('<Hangup');
+    const accepted = await post('accept', true, { ...leg, Digits: digit });
+    if (digit === '2') {
+      expect(accepted.body).toContain('<Hangup');
+      const fallback = await post('result', true, { DialCallStatus: 'completed' });
+      expect(fallback.body).toContain('<Connect><Stream');
+      expect(fallback.body).not.toContain(ticket);
+    } else {
+      expect(accepted.body).toContain('<Response/>');
+      expect((await post('result', true, { DialCallStatus: 'completed' })).body).toContain('<Hangup');
+    }
     transport.close();
   } finally {
     ws?.terminate();
@@ -215,7 +229,7 @@ numbersConformance(
     id: 'numbers.signalwire (fake HTTP)',
     async create() {
       carrier();
-      return signalWireNumbers('studio', CARRIER_SID, CARRIER_TOKEN);
+      return signalWireNumbers('fixture-space', CARRIER_SID, CARRIER_TOKEN);
     },
   },
   vitest,

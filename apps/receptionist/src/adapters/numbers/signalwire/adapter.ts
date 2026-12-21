@@ -62,7 +62,7 @@ export function signalWireNumbers(space: string, project: string, token: string)
       );
     }
   }
-  return createTwilioNumbers({
+  const adapter = createTwilioNumbers({
     async fetchAccount() {
       const account = await request('', z.object({ type: z.string(), status: z.string() }));
       return {
@@ -103,4 +103,5 @@ export function signalWireNumbers(space: string, project: string, token: string)
         ...(u.statusCallback && { StatusCallback: u.statusCallback, StatusCallbackMethod: 'POST' }),
       }),
   });
+  return { ...adapter, channelId: 'channel.phone-signalwire' };
 }
