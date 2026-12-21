@@ -4,8 +4,8 @@ import { MEET_BROWSER_ID, MeetBrowserSettingsSchema } from '../../adapters/chann
 import { isInitialised, listReceptionists } from '../../core/init.js';
 import { DEFAULT_STORAGE_ADAPTER } from '../../settings/install.js';
 import { defaultSettings } from '../../settings/presets.js';
-import { settingsDocument } from '../../settings/schema.js';
-import { type ScriptedChoices, withChoices } from '../../settings/service.js';
+import { type ScriptedChoices, settingsDocument } from '../../settings/schema.js';
+import { withChoices } from '../../settings/service.js';
 import { isTokenShaped } from '../../wizard/answers.js';
 import { applyWizard, planSetup } from '../../wizard/apply.js';
 import { runWizard, type WizardApplyInput } from '../../wizard/runner.js';

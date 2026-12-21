@@ -172,6 +172,7 @@ import {
   repliesExpireDaysOf,
   retentionOf,
   roomSoundOf,
+  type ScriptedChoices,
   SELLERS_KEEP_LIMIT,
   SELLERS_SIGN_MAX,
   SELLERS_SIGNS_MAX,
@@ -280,13 +281,6 @@ function withInvitations(
 }
 
 /** What setup chose on top of the type preset. It is stored with the seed, in the same transaction. */
-export interface ScriptedChoices {
-  meetings?: SettingsDocument['meetings'];
-  booking?: SettingsDocument['booking'];
-  level?: SettingsDocument['level'];
-  may_respond?: boolean;
-}
-
 export interface SeedChoices {
   scripted?: ScriptedChoices;
   brainModel?: string;

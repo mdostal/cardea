@@ -64,6 +64,7 @@ import {
   type AdapterChoice,
   type InvitationsChoice,
   meetingsOf,
+  type ScriptedChoices,
   type SettingsDocument,
   TYPE_IDS,
   type TypeId,
@@ -136,8 +137,6 @@ export interface ApplyFaults {
   /** `field` is set at `at-secret-write`: the answers key of the value about to be written. */
   hit(point: ApplyFaultPoint, field?: string): void | Promise<void>;
 }
-
-import type { ScriptedChoices } from '../settings/service.js';
 
 export interface ApplyContext {
   scripted?: ScriptedChoices;
