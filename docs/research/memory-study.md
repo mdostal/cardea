@@ -241,4 +241,4 @@ files. Run `npx tsx apps/receptionist/scripts/research/check-memory.ts`
 from the root. This separate offline check reads HEAD for every hosted choice
 across both profiles. It checks canaries independently of the judge. Review
 other failures in the levels report separately. The wizard displays scores
-from the published model study, so refresh that study when changing rankings.
+from `memory-scores.ts` when present and uses the published study for ranking, cost, wait and fallback scores. Update that small table after a run. The verification suite checks it against both result files and the current rules.

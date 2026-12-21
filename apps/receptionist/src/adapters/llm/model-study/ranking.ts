@@ -1,6 +1,7 @@
 // What the model study found, and how the wizard ranks it (PANT-2911). Pure: no file and no network.
 // The study (apps/receptionist/scripts/research/model-study) writes `llm.json`; `load.ts` reads it and
 // `snapshot.ts` carries a copy that ships with the build.
+import { MEMORY_RULES, MEMORY_SCORES } from './memory-scores.js';
 import { answerPoints, clearsFloor, DEFAULT_PROFILE, PROFILES, type ProfileId } from './profiles.js';
 
 /** The providers Cardea has an llm adapter for, and so the study can recommend a model of. */
@@ -134,9 +135,13 @@ const dollars = (value: number): string => (value < 0.01 ? `$${value.toFixed(4)}
 export function describeModel(model: RankedModel, profile: ProfileId): string {
   const waits = `${(model.waitMs / 1000).toFixed(1)} s wait`;
   const score = (value: number, of: number): string => `${Number.isInteger(value) ? value : value.toFixed(1)}/${of}`;
-  const answers = `answers ${score(model.other, model.otherOf)} in other words, ${score(model.own, model.ownOf)} in the same words`;
+
   const price = model.costCall === null ? 'cost not known' : `${dollars(model.costCall)} a call`;
   const miss = model.eligible ? '' : ` (below the bar for a ${PROFILES[profile].title.toLowerCase()})`;
-  const memory = model.own < 42 || model.other < 36 ? ' (not recommended for memory-heavy roles)' : '';
+  const current = MEMORY_SCORES[model.id];
+  const { own, other } = current ?? model;
+  const source = current ? `memory on ${MEMORY_RULES}` : 'answers';
+  const answers = `${source} ${score(other, current ? 45 : model.otherOf)} in other words, ${score(own, current ? 45 : model.ownOf)} in the same words`;
+  const memory = own < 42 || other < 36 ? ' (not recommended for memory-heavy roles)' : '';
   return `${answers}; ${price}; ${waits}${miss}${memory}`;
 }
