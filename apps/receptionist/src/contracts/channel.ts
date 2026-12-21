@@ -106,6 +106,12 @@ export interface LiveConversation {
    */
   noteExchange?(line: ExchangedLine): GuardVerdict | undefined;
   /**
+   * What the engine counted so far (PANT-2889): the model's tokens in and out, and the characters of
+   * the operator's lines (they reach the engine, not the event decorator, during a takeover). Facts
+   * only, for the conversation's usage record. Optional for hosts without an engine behind them.
+   */
+  usage?(): { inputTokens: number; outputTokens: number; operatorChars: number };
+  /**
    * The receptionist's first line for this session (the greeting, or the
    * message-only line), which the channel shows or speaks before the first
    * turn (s1-console-channel). Optional for hosts that do not set one.
