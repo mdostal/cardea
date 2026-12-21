@@ -309,11 +309,14 @@ export const meetingsJoinersAddOperation: Operation<typeof addInput, typeof join
   mutates: true,
   confirm: {
     required: () => true,
-    describe: ({ slug, adapter }) =>
-      `Let ${slug} join meetings through ${adapter}, which then hears what is said in them. What it needs, you start or type next, at this terminal.`,
+    describe: ({ slug, adapter, settings }) =>
+      `Let ${slug} join meetings through ${adapter}${settings?.google_account ? ` as ${z.email().parse(settings.google_account)}` : ''}, which then hears what is said in them. What it needs, you start or type next, at this terminal.`,
     scriptable: false,
   },
-  terminalSecrets: ({ adapter }, services) => services.meetings?.secretFields(adapter) ?? [],
+  terminalSecrets: ({ adapter, settings }, services) =>
+    (services.meetings?.secretFields(adapter) ?? []).filter(
+      (field) => field.name !== 'GOOGLE_PASSWORD' || !!settings?.google_account,
+    ),
   terminalSetup: async (home, { slug, adapter, settings }, services) =>
     services.meetings?.joinerSetup(home, { slug, adapter, settings: settings ?? {} }),
   async handler(ctx, { slug, adapter, settings }) {
@@ -328,6 +331,41 @@ export const meetingsJoinersAddOperation: Operation<typeof addInput, typeof join
     const wanted = { slug, adapter, settings: settings ?? {}, secrets: ctx.secrets ?? new Map() };
     return joinerChanged(adapter, await meetingsOf(ctx).addJoiner(ctx.home, wanted, by));
   },
+};
+
+const accountInput = z.strictObject({ slug: slugField });
+const accountOutput = z.strictObject({
+  status: z.enum(['signed_in', 'signed_out', 'challenge', 'unknown']),
+  checked_at: z.string(),
+  challenge: z.enum(['challenge:code', 'challenge:phone', 'challenge:captcha', 'challenge:verify']).optional(),
+});
+export const joinerStatus: Operation<typeof accountInput, typeof accountOutput> = {
+  name: 'meetings.joiners.status',
+  description: 'Check the dedicated Google profile. Status is cached for six hours.',
+  input: accountInput,
+  output: accountOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['read'],
+  mutates: false,
+  handler: (ctx, { slug }) => meetingsOf(ctx).account(ctx.home, slug, false),
+};
+export const joinerSignIn: Operation<typeof accountInput, typeof accountOutput> = {
+  name: 'meetings.joiners.sign_in',
+  description: 'Sign in the dedicated Google profile once with its bound secret. Stop at any challenge.',
+  input: accountInput,
+  output: accountOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['admin'],
+  mutates: true,
+  class: 'approval_required',
+  confirm: {
+    required: () => true,
+    describe: ({ slug }) => `Use the bound Google credential to sign in the hidden profile for ${slug}.`,
+    scriptable: false,
+  },
+  handler: (ctx, { slug }) => meetingsOf(ctx).account(ctx.home, slug, true),
 };
 
 const removeInput = z.strictObject({ slug: slugField, adapter: channelAdapterField });
@@ -362,4 +400,6 @@ export const MEETINGS_OPERATIONS = [
   meetingsOpenOperation,
   meetingsJoinersAddOperation,
   meetingsJoinersRemoveOperation,
+  joinerStatus,
+  joinerSignIn,
 ] as const;

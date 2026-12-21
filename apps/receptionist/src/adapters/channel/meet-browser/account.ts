@@ -7,15 +7,33 @@ type Result = Omit<AccountStatus, 'checked_at'>;
 type Password = () => Promise<Secret | undefined>;
 const unknown = { status: 'unknown' } as const;
 
+// Browser-only globals for the serialized driver callbacks.
+interface Field {
+  dataset: Record<string, string>;
+  value: string;
+  textContent: string;
+  getAttribute(name: string): string | null;
+  click(): void;
+  dispatchEvent(event: Event): void;
+  getClientRects(): { length: number };
+}
+declare const document: {
+  body: { innerText: string };
+  querySelector(selector: string): Field | null;
+  querySelectorAll(selector: string): Field[];
+};
+declare const location: { origin: string; pathname: string };
+
 // Runs in the main frame. Return categories only, never page contents, URLs or images.
 export function inspectAccount(expected: string) {
   const visible = (selector: string) =>
-    Array.from(document.querySelectorAll<HTMLElement>(selector)).filter((el) => el.getClientRects().length);
+    Array.from(document.querySelectorAll(selector)).filter((el) => el.getClientRects().length);
   if (location.origin === 'https://myaccount.google.com') {
     const label = visible('[aria-label*="Google Account"]')[0]?.getAttribute('aria-label') ?? '';
-    return label.toLowerCase().includes('(' + expected + ')') ? 'success' : label ? 'wrong' : 'loading';
+    return label.toLowerCase().includes(`(${expected})`) ? 'success' : label ? 'wrong' : 'loading';
   }
   if (location.origin !== 'https://accounts.google.com') return 'wrong';
+  // biome-ignore lint/performance/useDomNodeTextContent: hidden challenge instructions do not count.
   const text = document.body.innerText;
   if (/captcha|not a robot/i.test(text) || visible('iframe[src*="recaptcha"],#captchaimg').length) return 'captcha';
   if (/check your phone|tap yes|notification sent/i.test(text)) return 'phone';
@@ -25,7 +43,7 @@ export function inspectAccount(expected: string) {
     return 'verify';
   if (visible('input[name=Passwd][type=password]').length) {
     const address = visible('#displayIdentifier,[data-email]')[0];
-    return (address?.dataset.email ?? address?.innerText)?.trim().toLowerCase() === expected ? 'password' : 'wrong';
+    return (address?.dataset.email ?? address?.textContent)?.trim().toLowerCase() === expected ? 'password' : 'wrong';
   }
   if (visible('#identifierId').length) return 'identifier';
   if (/choose an account/i.test(text)) return 'chooser';
@@ -54,17 +72,17 @@ export async function driveAccount(page: Page, expected: string, password?: Pass
           ({ expected, step }) => {
             if (location.origin !== 'https://accounts.google.com') return false;
             if (step === 'chooser') {
-              const link = Array.from(document.querySelectorAll<HTMLElement>('[data-identifier]')).find(
+              const link = Array.from(document.querySelectorAll('[data-identifier]')).find(
                 (el) => el.dataset.identifier?.toLowerCase() === expected,
               );
               link?.click();
               return !!link;
             }
-            const field = document.querySelector<HTMLInputElement>('#identifierId');
+            const field = document.querySelector('#identifierId');
             if (!field) return false;
             field.value = expected;
             field.dispatchEvent(new Event('input', { bubbles: true }));
-            document.querySelector<HTMLElement>('#identifierNext')?.click();
+            document.querySelector('#identifierNext')?.click();
             return true;
           },
           { expected, step },
@@ -81,12 +99,12 @@ export async function driveAccount(page: Page, expected: string, password?: Pass
         await page.evaluate(
           ({ expected, value }) => {
             if (location.origin !== 'https://accounts.google.com') return;
-            const account = document.querySelector<HTMLElement>('#displayIdentifier,[data-email]');
-            const field = document.querySelector<HTMLInputElement>('input[name=Passwd][type=password]');
-            if (!field || (account?.dataset.email ?? account?.innerText)?.trim().toLowerCase() !== expected) return;
+            const account = document.querySelector('#displayIdentifier,[data-email]');
+            const field = document.querySelector('input[name=Passwd][type=password]');
+            if (!field || (account?.dataset.email ?? account?.textContent)?.trim().toLowerCase() !== expected) return;
             field.value = value;
             field.dispatchEvent(new Event('input', { bubbles: true }));
-            document.querySelector<HTMLElement>('#passwordNext')?.click();
+            document.querySelector('#passwordNext')?.click();
           },
           { expected, value: secret.reveal() },
         );

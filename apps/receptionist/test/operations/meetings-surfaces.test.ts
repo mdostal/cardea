@@ -29,6 +29,8 @@ const PLAN = [
   ['meetings.open', 'read', 'read_sensitive', false, ONE],
   ['meetings.joiners.add', 'approval_required', 'admin', true, JOINER],
   ['meetings.joiners.remove', 'confirmed', 'admin', true, JOINER],
+  ['meetings.joiners.status', 'read', 'read', true, { slug: 'studio' }],
+  ['meetings.joiners.sign_in', 'approval_required', 'admin', true, { slug: 'studio' }],
   ['meetings.chat.import', 'confirmed', 'write', true, CHAT],
   ['meetings.chat.list', 'read', 'read', true, ONE],
   ['meetings.chat.live', 'plain', 'write', true, ONE],

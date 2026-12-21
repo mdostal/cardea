@@ -893,6 +893,7 @@ export interface HandJoin {
  * say so and store nothing.
  */
 export interface MeetingsServices {
+  account(home: HomePath, slug: Slug, signIn: boolean): Promise<import('../meetings/account.js').AccountStatus>;
   list(home: HomePath, slug: Slug, limit: number): Promise<StoredMeeting[]>;
   /** One meeting with its history and, while it is stored, its way in. */
   show(
