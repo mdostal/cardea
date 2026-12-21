@@ -23,6 +23,7 @@ import { telegramChannelDescriptor } from './channel/telegram/descriptor.js';
 import { characterFlayrDescriptor } from './character/flayr.js';
 import { characterLocalDescriptor } from './character/local.js';
 import { contactsSinkNone } from './contacts-sink/none.js';
+import { contactsSinkGigRadar } from './contacts-sink/gigradar.js';
 import { contactsSinkRolodex } from './contacts-sink/rolodex.js';
 import { googleEmbeddings } from './embeddings/google.js';
 import { openaiEmbeddings } from './embeddings/openai.js';
@@ -133,4 +134,5 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   characterFlayrDescriptor,
   contactsSinkNone,
   contactsSinkRolodex,
+  contactsSinkGigRadar,
 ]);
