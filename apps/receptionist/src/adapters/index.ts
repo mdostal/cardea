@@ -70,6 +70,7 @@ export { storageRestic } from './storage/restic.js';
  * with one wired to each receptionist's stored settings (core/main.ts).
  */
 export const plivoUnwired = plivoDescriptor();
+export const livekitUnwired = livekitRuntimeDescriptor();
 export const phoneTwilioUnwired = phoneTwilioDescriptor();
 
 /** The browser meeting bot as the list holds it: described, not wired to a receptionist's character voice. */
@@ -104,7 +105,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   plivoUnwired,
   phoneTwilioUnwired,
   carrierSpeechDescriptor,
-  livekitRuntimeDescriptor(),
+  livekitUnwired,
   geminiLiveDescriptor,
   translationLlmDescriptor,
   roomSoundClipsDescriptor,

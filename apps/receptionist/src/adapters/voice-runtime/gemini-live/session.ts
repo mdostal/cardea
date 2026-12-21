@@ -39,7 +39,7 @@ import {
   type RelayLog,
   type RelayTimers,
 } from '../carrier-speech/session.js';
-import { MULAW_BYTES_PER_MS, mulaw8kToPcm16k, pcm24kToMulaw8k } from './audio.js';
+import { MULAW_BYTES_PER_MS, mulaw8kToPcm16k, pcm24kToMulaw8k } from '../phone-audio.js';
 import { type GateMode, ResponseGate } from './gate.js';
 import type { LiveEvent, LiveHistoryLine, LiveWire } from './wire.js';
 
