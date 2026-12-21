@@ -174,6 +174,7 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Other AI agents',
     about: 'Lets another AI agent leave a message, with a token you give it.',
   },
+  'host.ovh-us': { label: 'OVH (United States)', about: 'A US server billed monthly after your approval.' },
   'storage.local': {
     label: 'This machine',
     about: 'Backups, exports and recordings stay in the Cardea folder here.',
@@ -229,10 +230,18 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
       label: 'This machine',
       about: 'Runs here, as now. It can start by itself when the machine does.',
     },
+    'rent-server': {
+      label: 'Rent a server for me',
+      about: 'Compare a monthly price and approve a new server at the terminal.',
+    },
     'own-server': {
       label: 'A server of yours',
       about: 'A server you already log in to from here. You approve the move at the terminal first.',
     },
+  },
+  'where.region': {
+    'US-EAST-VA': { label: 'Virginia', about: 'Eastern United States.' },
+    'US-WEST-OR': { label: 'Oregon', about: 'Western United States.' },
   },
   'where.service': {
     systemd: {

@@ -93,7 +93,7 @@ function asText(value: unknown): string {
 /** The exact command that gives a missing key at a terminal, where the wizard can ask for it. */
 function missingFix(adapter: AdapterDescriptor<string>, name: string, receptionist: string): string {
   const where = 'it is kept in secrets.env in the Cardea home.';
-  if (adapter.capability === 'secrets' || adapter.capability === 'storage') {
+  if (adapter.capability === 'secrets' || adapter.capability === 'host' || adapter.capability === 'storage') {
     return `Run the setup wizard for ${receptionist} and enter ${name} at the ${adapter.id} step; ${where}`;
   }
   // A carrier key left for later (PANT-2743) blocks every call; the phone is finished once it is given.

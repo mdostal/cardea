@@ -24,6 +24,7 @@ const STEPS = [
   'run acceptance:new-operator',
   'run acceptance:callers',
   'run acceptance:inbound',
+  'run acceptance:live',
   'run ui:e2e -w @cardea/operator-ui',
   'run ui:e2e:service -w @cardea/operator-ui',
   'run container:check',

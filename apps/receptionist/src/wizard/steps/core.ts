@@ -138,7 +138,7 @@ export const SECTION_PIECES: Readonly<Record<string, SetupChoice>> = Object.free
 
 /** Whether setup asks about `capability` per receptionist: `secrets` is always local, `storage` is install-level and room sound has its own step. */
 export function isSetupCapability(capability: string): boolean {
-  return capability !== 'secrets' && capability !== 'storage' && capability !== 'room_sound';
+  return capability !== 'secrets' && capability !== 'host' && capability !== 'storage' && capability !== 'room_sound';
 }
 
 /**
