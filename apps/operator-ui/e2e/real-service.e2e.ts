@@ -313,7 +313,9 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
       await press('button', 'Skip to review');
       // Skip to review stops at the call recording choice, which has no default (PANT-2808).
       await page.getByRole('heading', { name: 'Call recording' }).waitFor();
-      expect(await page.locator('.step-help').innerText()).toMatch(/Consent:[\s\S]*Retention:/);
+      const reminder = await page.locator('.step-help').innerText();
+      expect(reminder).toContain('Consent: some places require that callers agree to a recording');
+      expect(reminder).toContain('Retention: transcripts stay on this machine');
       await page.getByRole('button', { name: 'Next', exact: true }).click();
       const create = page.getByRole('button', { name: 'Create the receptionist' });
       await create.waitFor();
