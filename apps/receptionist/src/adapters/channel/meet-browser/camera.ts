@@ -2,6 +2,8 @@
 // for the real-Chrome Google Meet page's 2D canvas camera (s9-meeting-camera, D65, D67).
 // Images stay under the receptionist's own directory and are passed as data URIs so the Meet page
 // never reaches back to the operator listener or local filesystem.
+
+import { type CharacterStateCue, characterStateCues } from '../../../character/cues.js';
 import {
   CHARACTER_DEFAULT_BACKGROUND,
   CHARACTER_STATES,
@@ -10,7 +12,9 @@ import {
   MOUTH_SHAPES,
   type MouthShape,
 } from '../../../character/format.js';
+import { type LiveFacePayload, loadLiveFace } from '../../../character/live-face/index.js';
 import { type InstalledCharacter, readInstalledCharacter } from '../../../character/store.js';
+import type { MeetCameraMode } from './settings.js';
 
 export const MEET_CAMERA_WIDTH = 1280;
 export const MEET_CAMERA_HEIGHT = 720;
@@ -30,6 +34,10 @@ export interface MeetCameraConfig {
   states: Partial<Record<CharacterState, string>>;
   /** Optional layered 2D art (body, eyes, brows, mouth shapes A–F, G, H, X) as data URIs (D70). */
   layers?: MeetCameraLayers;
+  /** The badge and ring drawn for each state but `idle`, so every state shows even with one picture. */
+  cues?: Partial<Record<CharacterState, CharacterStateCue>>;
+  /** The character's rigged model for `character.live-face` (PANT-3170); the images above stay the fallback. */
+  liveFace?: LiveFacePayload;
 }
 
 function toDataUri(format: 'png' | 'jpeg' | 'webp', bytes: Buffer): string {
@@ -108,7 +116,12 @@ export function cameraConfigFromCharacter(
     }
   }
 
-  return { background, states, ...(layers ? { layers } : {}) };
+  return {
+    background,
+    states,
+    ...(layers ? { layers } : {}),
+    cues: characterStateCues(character.manifest.palette),
+  };
 }
 
 /** Reads the receptionist's installed character and returns its Meet camera payload, or undefined if none. */
@@ -122,4 +135,26 @@ export function loadMeetCameraConfig(
   });
   if (!character) return undefined;
   return cameraConfigFromCharacter(character, imageBytes);
+}
+
+/**
+ * The Meet camera for the joiner's `meet_camera` setting: the stills, plus the character's live face for
+ * `character.live-face`. The live face needs the stills to fall back on; a model that cannot be drawn
+ * leaves the camera on the stills, and `onStills` hears why.
+ */
+export function loadMeetCamera(
+  home: Parameters<typeof readInstalledCharacter>[0],
+  slug: string,
+  mode: MeetCameraMode,
+  onStills: (reason: string) => void = () => {},
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): MeetCameraConfig | undefined {
+  const stills = loadMeetCameraConfig(home, slug);
+  if (stills === undefined || mode !== 'character.live-face') return stills;
+  const face = loadLiveFace(home, slug, env);
+  if (!face.ok) {
+    onStills(face.reason);
+    return stills;
+  }
+  return { ...stills, liveFace: face.payload };
 }

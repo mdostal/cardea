@@ -29,6 +29,11 @@ export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
     command: 'approve',
     reason: 'applies a pending approval after human confirmation at a TTY; never exposed over API or MCP (D41)',
   },
+  // pant-3072: turning a pending approval down is the same human decision, at the same terminal.
+  {
+    command: 'refuse',
+    reason: 'refuses a pending approval after human confirmation at a TTY; never exposed over API or MCP (D41)',
+  },
   // s1-console-channel: a text conversation in the terminal; it has no API or MCP form.
   // ui-auth-session: prints a one-time pairing code that signs a browser in.
   {
@@ -43,7 +48,15 @@ export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
     reason:
       "makes another agent's token and prints it once, at a terminal only; never exposed over API or MCP, like token show",
   },
+  // PANT-2939: the signing secret of the dispatch webhook, shown once.
+  {
+    command: 'dispatch webhook secret',
+    reason:
+      "shows the webhook's signing secret once, at a terminal only; never exposed over API or MCP, like a2a peers token",
+  },
   { command: 'talk', reason: 'interactive terminal session, not a request/response operation' },
+  // PANT-3007: the try-it conversation in the terminal; try.start, try.say and try.end are its API and MCP form.
+  { command: 'try', reason: 'interactive terminal session, not a request/response operation' },
   // s1-phone-twilio: hidden. Since s1-wizard-e2e a call is set up by the wizard and served by `start`;
   // this stays as a development aid that needs no instance home.
   {

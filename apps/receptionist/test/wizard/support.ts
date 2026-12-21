@@ -67,6 +67,14 @@ export function testRegistry(extra: readonly AdapterDescriptor<string>[] = []): 
 /** The three answers of the simplest path. */
 export const IDENTITY = { slug: 'studio', brand: 'Example Studio', blurb: 'Design consulting.' } satisfies Answers;
 
+/** What Enter answers to "Where it runs" (s11-where-it-runs): this machine, started by hand, a hosted model. */
+export const WHERE_DEFAULTS = {
+  'where.place': 'this-machine',
+  'where.start_at_boot': false,
+  'where.models': 'hosted',
+  'operator_address.provider': 'none',
+} satisfies Answers;
+
 export interface ApplySpy {
   calls: WizardApplyInput[];
   apply(input: WizardApplyInput): Promise<WizardApplyOutcome>;

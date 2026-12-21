@@ -6,7 +6,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { DEAF_NOTICE_MS } from '../../src/meetings/behaviour/behaviour.js';
 import { MEETING_DEAF_LINE, meetingNameReadBack, meetingRecordingAnswer } from '../../src/meetings/behaviour/lines.js';
 import { STOP_ACKNOWLEDGEMENT } from '../../src/recording/host.js';
-import { MEETING_RULES_SUFFIX, MEETING_STANCE_RULES_SUFFIX, RULES_VERSION } from '../../src/screening/index.js';
+import {
+  FILLERS_RULES_SUFFIX,
+  MEETING_RULES_SUFFIX,
+  MEETING_STANCE_RULES_SUFFIX,
+  RULES_VERSION,
+} from '../../src/screening/index.js';
 import { type BehaviourHome, behaviourHome, NAMES, NOTES_ONLY, talk } from './behaviour-rig.js';
 
 let h: BehaviourHome | undefined;
@@ -35,14 +40,17 @@ describe('the receptionist takes part in a meeting (PANT-2716)', () => {
     await h.arrive();
     expect(h.spoken()[0]).toContain('I am here to take notes for Example Studio');
     expect(h.spoken()[0]).not.toContain('Who is here');
-    await h.say('Hello, we are here to go over the cover together.');
+    await h.say('What can you do?');
     const [request] = h.modelRequests();
     const rules = request?.input.rules.text ?? '';
-    expect(rules.split('\n')[0]).toBe(`Rules version: ${RULES_VERSION}${MEETING_STANCE_RULES_SUFFIX}`);
+    expect(rules.split('\n')[0]).toBe(
+      `Rules version: ${RULES_VERSION}${MEETING_STANCE_RULES_SUFFIX}${FILLERS_RULES_SUFFIX}`,
+    );
     expect(rules).toContain('taking part in a meeting');
     expect(rules).toContain('Do not ask the screening questions');
     expect(rules).not.toContain('Ask the screening questions listed in the operator settings one at a time');
     expect(JSON.stringify(request?.input.context)).toContain('No name is recorded');
+    expect(JSON.stringify(request?.input.context)).not.toContain('The caller is asking what you can do');
 
     // `meetings.stance` `screen` screens it as a call, with the rules of a call in a meeting.
     await h.leave();
@@ -53,7 +61,9 @@ describe('the receptionist takes part in a meeting (PANT-2716)', () => {
     expect(h.spoken()[0]).toContain('Who is here');
     await h.say('Hello, we are here to go over the cover together.');
     const screened = h.modelRequests().at(-1)?.input.rules.text ?? '';
-    expect(screened.split('\n')[0]).toBe(`Rules version: ${RULES_VERSION}${MEETING_RULES_SUFFIX}`);
+    expect(screened.split('\n')[0]).toBe(
+      `Rules version: ${RULES_VERSION}${MEETING_RULES_SUFFIX}${FILLERS_RULES_SUFFIX}`,
+    );
     expect(screened).toContain('Ask the screening questions listed in the operator settings one at a time');
   });
 

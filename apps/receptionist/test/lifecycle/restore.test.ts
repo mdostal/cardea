@@ -80,3 +80,42 @@ describe('receptionist.restore (M5.79)', () => {
     }
   });
 });
+
+it('rejects a mismatched snapshot before publishing, then recovers the sharing policy and vector bytes', async () => {
+  const home = scratch('cardea-source-') as HomePath;
+  const other = scratch('cardea-other-') as HomePath;
+  const target = scratch('cardea-target-') as HomePath;
+  const { slug, id } = await seedReceptionist(home, 'desk');
+  await seedReceptionist(other, 'desk');
+  const sys = await openSystemStore(home);
+  await sys.setInstallSetting('callers.shared_memory', 'false', {});
+  const store = await openReceptionistStore(home, slug, sys);
+  await store.installMemory?.run(
+    "insert into conversation_vectors values ('one',0,'caller',?,'2026-12-15','fake','sample',x'1234')",
+    [id],
+  );
+  await store.close();
+  await sys.close();
+  const backup = await backupReceptionist(home, { slug, to: scratch('backup-'), via: 'cli' });
+  const foreign = await backupReceptionist(other, { slug, to: scratch('backup-'), via: 'cli' });
+  if (!backup.ok || !foreign.ok) throw new Error('backup failed');
+  const snapshot = join(backup.backupDir, 'install-memory.db');
+  const bytes = readFileSync(snapshot);
+  const restore = () => restoreReceptionist(target, { from: backup.backupDir, via: 'cli', actor: 'operator' });
+  writeFileSync(snapshot, readFileSync(join(foreign.backupDir, 'install-memory.db')));
+  await expect(restore()).rejects.toThrow(/different installs/);
+  writeFileSync(snapshot, bytes);
+  expect((await restore()).ok).toBe(true);
+  const recovered = await openSystemStore(target);
+  const desk = await openReceptionistStore(target, slug, recovered);
+  try {
+    expect(desk.receptionistId).toBe(id);
+    expect(await desk.sharedMemory?.()).toBe(false);
+    expect(await desk.installMemory?.get('select hex(vector) as bytes from conversation_vectors')).toEqual({
+      bytes: '1234',
+    });
+  } finally {
+    await desk.close();
+    await recovered.close();
+  }
+});

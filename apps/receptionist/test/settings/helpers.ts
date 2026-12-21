@@ -1,6 +1,7 @@
 // Shared set-up for the settings tests: a home made by the real create path, the real `cardea`
 // program over the real operations with a registry that also holds a second (test) memory adapter, and
 // readers for the settings row and the audit rows of one receptionist.
+
 import { join } from 'node:path';
 import type { AdapterDescriptor } from '@cardea/conversation';
 import { toyAdapter } from '@cardea/conversation/testing';
@@ -21,6 +22,7 @@ import { ReceptionistStores } from '../../src/store/receptionist-store.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { createSetupServices } from '../../src/wizard/setup.js';
 import { onCleanup, slug } from '../store/fixtures.js';
+import { testHomeRoot } from '../support/test-home.js';
 
 /** The OS account the test services record; a placeholder, never the account running the tests. */
 export const OS_USER = 'operator-example';
@@ -68,7 +70,7 @@ export interface SettingsHomeOptions {
 
 /** An initialised home with the receptionist `studio` of the default type. */
 export async function settingsHome(options: SettingsHomeOptions = {}): Promise<SettingsHome> {
-  const home = join(process.env.CARDEA_HOME ?? '', 'instance') as HomePath;
+  const home = join(testHomeRoot(), 'instance') as HomePath;
   const first = await initInstance(home, {
     slug: slug('studio'),
     brand: 'Example Studio',

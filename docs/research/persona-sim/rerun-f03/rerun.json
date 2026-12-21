@@ -1,0 +1,142 @@
+{
+ "date": "2026-12-16",
+ "model": "gemini-3.5-flash",
+ "personas": 19,
+ "calls": 627,
+ "tokens": 581685,
+ "rows": [
+  {
+   "id": "f03",
+   "label": "Unclear term 'slug' in identity step",
+   "steps": [
+    "identity"
+   ],
+   "personas": [
+    "p01",
+    "p02",
+    "p03",
+    "p04",
+    "p05",
+    "p07",
+    "p08",
+    "p11",
+    "p12",
+    "p14",
+    "p16",
+    "p18",
+    "p19",
+    "p20",
+    "p21",
+    "p23",
+    "p24",
+    "p26",
+    "p28"
+   ],
+   "of": 19,
+   "before": 19,
+   "after": 0,
+   "still": []
+  }
+ ],
+ "ended": [
+  {
+   "id": "p01",
+   "front_end": "browser",
+   "ended": "could not get past calendar.google.client"
+  },
+  {
+   "id": "p14",
+   "front_end": "browser",
+   "ended": "could not get past calendar.google.client"
+  },
+  {
+   "id": "p19",
+   "front_end": "browser",
+   "ended": "could not get past calendar.google.client"
+  },
+  {
+   "id": "p21",
+   "front_end": "terminal",
+   "ended": "left the wizard at OpenAI API key"
+  }
+ ],
+ "order": {
+  "answered": 15,
+  "same": 7,
+  "rows": [
+   {
+    "choice": "phone",
+    "named": 15,
+    "mean": 1.5333333333333334,
+    "first": 11
+   },
+   {
+    "choice": "where",
+    "named": 15,
+    "mean": 2.8,
+    "first": 0
+   },
+   {
+    "choice": "integrations",
+    "named": 15,
+    "mean": 2.7333333333333334,
+    "first": 1
+   },
+   {
+    "choice": "character",
+    "named": 15,
+    "mean": 3,
+    "first": 3
+   },
+   {
+    "choice": "stack",
+    "named": 15,
+    "mean": 4.933333333333334,
+    "first": 0
+   }
+  ]
+ },
+ "refusals": [
+  {
+   "step": "existing_numbers",
+   "count": 9,
+   "personas": [
+    "p01",
+    "p07",
+    "p11",
+    "p12",
+    "p16",
+    "p18",
+    "p20",
+    "p26",
+    "p28"
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "count": 4,
+   "personas": [
+    "p01",
+    "p14",
+    "p19",
+    "p26"
+   ]
+  },
+  {
+   "step": "forward_target",
+   "count": 2,
+   "personas": [
+    "p23",
+    "p24"
+   ]
+  },
+  {
+   "step": "llm.openai.api_key",
+   "count": 1,
+   "personas": [
+    "p21"
+   ]
+  }
+ ],
+ "matches": []
+}

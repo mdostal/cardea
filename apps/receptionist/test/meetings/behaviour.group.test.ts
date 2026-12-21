@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { meetingOpening, meetingOperatorAskedLine } from '../../src/meetings/behaviour/lines.js';
 import { DESK } from '../support/calendar-double.js';
-import { type BehaviourHome, behaviourHome, fitCaller, NAMES, NOTES_ONLY, talk } from './behaviour-rig.js';
+import { type BehaviourHome, behaviourHome, fitCaller, INVITED, NAMES, NOTES_ONLY, talk } from './behaviour-rig.js';
 
 let h: BehaviourHome | undefined;
 afterEach(async () => {
@@ -26,7 +26,7 @@ describe('several people in a meeting (J3.140)', () => {
       decisions: [talk('I am an AI assistant.')],
     });
     await h.arrive();
-    expect(h.spoken()).toEqual([meetingOpening(NAMES, NOTES_ONLY, false)]);
+    expect(h.spoken()).toEqual([meetingOpening(INVITED, NOTES_ONLY, false)]);
     expect(await h.say('Shall we start with the cover?')).toEqual([]);
     expect(h.modelRequests()).toHaveLength(0);
     expect(await h.say('Example Studio, who are you?')).toEqual(['I am an AI assistant.']);
@@ -36,7 +36,7 @@ describe('several people in a meeting (J3.140)', () => {
     h.script([talk('Thank you, Riley.'), talk('Yes, I have it.')]);
     await h.inviteAgain({ uid: 'event-0002@example.com', attendees: guests('riley') });
     await h.arrive();
-    expect(h.spoken()).toEqual([meetingOpening(NAMES, NOTES_ONLY, true)]);
+    expect(h.spoken()).toEqual([meetingOpening(INVITED, NOTES_ONLY, true)]);
     expect(await h.say('Hello, this is Riley.', 'Riley')).toEqual(['Thank you, Riley.']);
     const asked = h.modelRequests().length;
     expect(await h.say('The proofs come back on Friday.', 'Robin')).toEqual([]);
@@ -56,7 +56,7 @@ describe('several people in a meeting (J3.140)', () => {
       attendees: [...guests('riley'), { address: OPERATOR }],
     });
     await h.arrive();
-    expect(h.spoken()).toEqual([meetingOpening(NAMES, NOTES_ONLY, false, 'screen')]);
+    expect(h.spoken()).toEqual([meetingOpening(INVITED, NOTES_ONLY, false, 'screen')]);
     expect(await h.say(caller[0] as string)).toEqual([]);
     await h.say(`Example Studio. ${caller[0]}`);
     for (const line of caller.slice(1)) await h.say(line);

@@ -15,7 +15,7 @@ description: |
   - An install store `<home>/install/memory.db` opened by the runtime beside the receptionist files. `memory.builtin` writes caller cards, `memory_conversations`, `conversation_index` and `conversation_vectors` there. Calls and transcripts stay in the receptionist's file.
   - The memory contract (`packages/conversation/src/memory/contract.ts`) gets an install scope beside the receptionist scope; the conformance suite covers both.
   - `callers.shared_memory` (install setting, default on per D58): off means a receptionist reads only memory it wrote itself.
-  - Each caller keeps `last_receptionist`. `callers.keep_receptionist` (default on) is read wherever Cardea chooses a receptionist for a known caller; today nothing chooses, so it is stored and shown for the stories that will.
+  - Each caller keeps `last_receptionist`. `callers.keep_receptionist` is not offered until something chooses a receptionist for a known caller: a setting that changes nothing was removed (PANT-2796). The story that builds the choice adds it back, with a test that it changes the choice.
   - The vouching rules do not change: memory is read and written only for carrier-vouched contacts.
   - A migration moves existing cards and memory rows into the install store. When one caller has cards at two receptionists, the lines are merged and each keeps its source receptionist.
 

@@ -1,6 +1,7 @@
 // `cardea token show` and `cardea token rotate` (f3-token-cmds) on the real program, the real
 // operations and the real composition root. Every home is fresh, under TMPDIR; every token is one
 // `cardea init` generated for the test.
+
 import { mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -9,13 +10,14 @@ import { secretsPath } from '../../src/home/token.js';
 import { COMMAND_EXCLUSIONS } from '../../src/operations/exclusions.js';
 import { operations } from '../../src/operations/index.js';
 import { openSystemStore } from '../../src/store/system-store.js';
+import { testHomeRoot } from '../support/test-home.js';
 import { cardea, cardeaWith, startedServices } from './helpers.js';
 
 const ROTATE = 'rotate the operator token';
 const SHOW = 'show the operator token';
 
 function scratch(): string {
-  return process.env.CARDEA_HOME ?? '';
+  return testHomeRoot();
 }
 
 async function initialised(): Promise<HomePath> {

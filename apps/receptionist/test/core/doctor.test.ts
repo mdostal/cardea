@@ -17,6 +17,7 @@ import {
 import type { HomePath } from '../../src/home/resolve.js';
 import { cardea } from '../cli/helpers.js';
 import { memoryBackend } from '../support/adapter-home.js';
+import { testHomeRoot } from '../support/test-home.js';
 import { NUMBERS_ALPHA } from '../wizard/setup-support.js';
 
 let savedUmask: number;
@@ -52,7 +53,7 @@ async function freePort(): Promise<number> {
 
 /** A home that does not exist yet, inside the per-test scratch directory. */
 function scratchHome(name = 'instance'): HomePath {
-  return join(process.env.CARDEA_HOME ?? '', name) as HomePath;
+  return join(testHomeRoot(), name) as HomePath;
 }
 
 /** A healthy instance with the receptionist `studio`. */
@@ -139,7 +140,7 @@ describe('runDoctor', () => {
 
   it('fails a home inside a git checkout', async () => {
     const home = await initialisedHome();
-    mkdirSync(join(process.env.CARDEA_HOME ?? '', '.git'));
+    mkdirSync(join(testHomeRoot(), '.git'));
     const findings = await doctor(home);
     expect(finding(findings, 'fail', /git work tree/).fix).toMatch(/outside any git repository/);
   });
@@ -369,7 +370,8 @@ const missing = {
   adapter: 'numbers.alpha',
   level: 'fail',
   message: 'numbers.alpha: required secret missing: ACCOUNT_KEY',
-  fix: 'Run the setup wizard for studio and enter ACCOUNT_KEY at the numbers.alpha step; it is kept in secrets.env in the Cardea home.',
+  // The exact command that gives it, and what a missing carrier key blocks (PANT-2743).
+  fix: 'Give ACCOUNT_KEY at a terminal: cardea settings wizard studio numbers; it is kept in secrets.env in the Cardea home. Until it is given, studio answers no phone calls; then finish the phone with cardea settings wizard studio phone.',
 };
 
 describe('R0.5 doctor: required secrets (B6.17)', () => {

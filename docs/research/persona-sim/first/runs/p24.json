@@ -1,0 +1,490 @@
+{
+ "id": "p24",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 38,
+ "tokens": 34829,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was confused by all the ancient names like Rolodex, Mnemosyne, and Consus. I am not sure if I need to know what those are to set this up."
+    },
+    {
+     "step": "install",
+     "kind": "missing",
+     "severity": "slowed",
+     "text": "I read carefully looking for a language setting or bilingual feature, but I did not see any option for handling two languages here."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Slug: example-two-tongues",
+    "Brand: Example Two Tongues",
+    "Blurb: Screen callers in two languages and translate notes."
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was not sure what a 'slug' meant in this context until I read the small technical description above the box."
+    },
+    {
+     "step": "identity",
+     "kind": "missing",
+     "severity": "minor",
+     "text": "I was looking for a primary language setting on this first screen, but I did not see one yet."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to read the descriptions carefully to see which option screens callers instead of just taking a basic message."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.phone",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I was looking for a language selection setting early on, but this step is about phone setup instead."
+    }
+   ]
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Answer a phone number?: yes"
+   ],
+   "notes": [
+    {
+     "step": "reach",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to re-read the options because 'no, terminal only for now' was selected by default, but I explicitly want callers to reach me by phone."
+    }
+   ]
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [],
+   "notes": [
+    {
+     "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to find the secondary language setup here since this screen deals with speech options."
+    }
+   ]
+  },
+  {
+   "step": "numbers.plivo.number",
+   "title": "Phone number",
+   "given": [
+    "Number: search_and_buy"
+   ],
+   "notes": []
+  },
+  {
+   "step": "channel.phone-plivo.calls",
+   "title": "Plivo calls",
+   "given": [],
+   "notes": [
+    {
+     "step": "channel.phone-plivo.calls",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "The instructions mention 'slug' several times and I am not entirely sure what a line owner slug means in this context."
+    },
+    {
+     "step": "channel.phone-plivo.calls",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "The title says 'Plivo calls' at the top, but then the text asks to create a key at Deepgram, which was slightly confusing to read at first."
+    }
+   ]
+  },
+  {
+   "step": "phone_number",
+   "title": "Which number",
+   "given": [
+    "Number (empty: choose from a list):"
+   ],
+   "notes": [
+    {
+     "step": "phone_number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because I already indicated I wanted to search and buy a number earlier. I had to reread the instructions to confirm that leaving this box blank is how I get to pick a number later."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none): +1 202 555 0119"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read the technical instructions about command lines and verification flags carefully before deciding to just type my mobile number."
+    }
+   ]
+  },
+  {
+   "step": "public_address",
+   "title": "Public address",
+   "given": [],
+   "notes": [
+    {
+     "step": "public_address",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I had to stop and reread 're-binds' and 'reverse proxy' because technical internet networking terms like these are confusing to me."
+    }
+   ]
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.where",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and check if 'hosted or local model' was referring to the receptionist's AI or something else. I want a hosted model running with Cardea on my laptop, so I am proceeding to set it up now."
+    }
+   ]
+  },
+  {
+   "step": "where.place",
+   "title": "Where Cardea runs",
+   "given": [
+    "Where Cardea runs: this-machine"
+   ],
+   "notes": []
+  },
+  {
+   "step": "where.start_at_boot",
+   "title": "Start at boot",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "where.models",
+   "title": "Where the model runs",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.memory",
+   "title": "Choose the memory adapter",
+   "given": [
+    "Adapter for memory: memory.builtin"
+   ],
+   "notes": [
+    {
+     "step": "adapters.memory",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was not sure what a memory adapter or stdio meant. I decided to leave it on the recommended built-in option."
+    }
+   ]
+  },
+  {
+   "step": "adapters.llm",
+   "title": "Choose the llm adapter",
+   "given": [
+    "Adapter for llm: llm.google"
+   ],
+   "notes": [
+    {
+     "step": "adapters.llm",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to read the descriptions carefully to find which one is hosted and cost-effective, so I chose the recommended Google option."
+    }
+   ]
+  },
+  {
+   "step": "llm.google.model",
+   "title": "Google model",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.integrations",
+     "kind": "missing",
+     "severity": "slowed",
+     "text": "I was looking for a language setting to set up dual language screening before integrations, but I did not find it yet."
+    }
+   ]
+  },
+  {
+   "step": "adapters.calendar",
+   "title": "Choose the calendar adapter",
+   "given": [
+    "Adapter for calendar: calendar.calendly"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.booking",
+   "title": "Choose the booking adapter",
+   "given": [
+    "Adapter for booking: booking.calendly"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.translation",
+   "title": "Choose the translation adapter",
+   "given": [
+    "Adapter for translation: translation.llm"
+   ],
+   "notes": [
+    {
+     "step": "adapters.translation",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because I specifically want notes and calls translated, but the default option was set to none."
+    }
+   ]
+  },
+  {
+   "step": "adapters.notes_source",
+   "title": "Choose the notes_source adapter",
+   "given": [
+    "Adapter for notes_source: none"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.outreach_check",
+   "title": "Choose the outreach_check adapter",
+   "given": [],
+   "notes": [
+    {
+     "step": "adapters.outreach_check",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I am not familiar with what outreach_check or tools like Instantly and HeyReach are used for here."
+    }
+   ]
+  },
+  {
+   "step": "invitations",
+   "title": "Which events are invitations",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "invite_address",
+   "title": "The address people invite",
+   "given": [
+    "Address invitations are sent to (for example desk@example.com): desk@example.com"
+   ],
+   "notes": [
+    {
+     "step": "invite_address",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure if I should invent a specific email address here or use the example format, so I typed desk@example.com."
+    }
+   ]
+  },
+  {
+   "step": "meeting_opening_line",
+   "title": "Opening line in meetings",
+   "given": [
+    "Opening line: Hello, this is {name}, an AI assistant answering for {answers_for}."
+   ],
+   "notes": [
+    {
+     "step": "meeting_opening_line",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped to read the legal note about AI disclosure in the EU. Since I need to support two languages, I wondered if this opening line would automatically translate or if I should type both languages here."
+    }
+   ]
+  },
+  {
+   "step": "booking.calendly.account",
+   "title": "Calendly booking",
+   "given": [
+    "Calendly plan (free: 5 bookings/day; paid: higher limit): free"
+   ],
+   "notes": [
+    {
+     "step": "booking.calendly.account",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused because the instructions asked me to copy the token here, but the box says to run a terminal command instead of pasting it in the browser."
+    }
+   ]
+  },
+  {
+   "step": "translation.llm.languages",
+   "title": "Languages",
+   "given": [
+    "The language you read calls in (for example en): en",
+    "Show each line of a call translated into your language: yes",
+    "Answer callers in their own language when the voice can speak it: yes",
+    "The caller’s language: auto, or a code such as de: auto"
+   ],
+   "notes": [
+    {
+     "step": "translation.llm.languages",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if I should put a two-letter code like 'en' or write the full language name in Question 1."
+    }
+   ]
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "pressed Use the recommended set"
+   ],
+   "notes": []
+  },
+  {
+   "step": "screening",
+   "title": "Screening",
+   "given": [
+    "Who should be put through (separate with \";\"): a client with an active project; someone asking for a quote"
+   ],
+   "notes": []
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only): +12025550144"
+   ],
+   "notes": []
+  },
+  {
+   "step": "answers",
+   "title": "Answering callers' questions",
+   "given": [],
+   "notes": [
+    {
+     "step": "answers",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was confused by the word 'slug' in the command example. I do not know what a slug means in this context."
+    },
+    {
+     "step": "answers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read the paragraph carefully because it mentions running terminal commands to turn this on, which sounds technical."
+    }
+   ]
+  },
+  {
+   "step": "recording",
+   "title": "Call recording",
+   "given": [
+    "Record call audio?: yes"
+   ],
+   "notes": []
+  },
+  {
+   "step": "meeting_recording",
+   "title": "Meeting recording",
+   "given": [
+    "Record meeting audio?: yes"
+   ],
+   "notes": []
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "missing",
+     "severity": "minor",
+     "text": "I looked for an explicit option to define the specific second language for screening and translation, but only saw auto."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "final": {
+  "create": true,
+  "expected_order": [
+   "phone",
+   "where",
+   "character",
+   "integrations",
+   "stack"
+  ],
+  "missing": "I expected a clear setting to specify the second language I work with, rather than just setting caller language to auto.",
+  "confident": 7
+ }
+}

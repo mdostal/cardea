@@ -1,0 +1,33 @@
+Room sound clips shipped with Cardea (D79)
+==========================================
+
+Files
+-----
+  home.wav          a fan turning and a computer running
+  coffee_shop.wav   a light coffee shop: a few tables talking, cups now and then
+  traffic.wav       light traffic outside a closed window
+  music.wav         very low background music: four slow chords and a few bell notes
+  office.wav        an office with light chatter and typing
+  call_centre.wav   a call centre with a lot of chatter
+
+Each is 6 seconds of 16-bit mono PCM at 16 kHz (192,044 bytes) and is played as a loop.
+
+Source
+------
+All six are the Cardea project's own work. They are synthesised by `scripts/make-room-sounds.mjs`
+in this repository, from a seeded random number generator and arithmetic alone (filtered noise,
+sine tones, and resonances moved between textbook vowel ranges for the far-off voices). No
+recording, no sample library, no third-party sound and no speech of any real person is in them.
+The "voices" are babble by construction and form no words. The chords and notes in `music.wav`
+were written in that script and are not taken from any existing piece of music.
+
+Running `node scripts/make-room-sounds.mjs` writes the same six files again.
+
+Licence
+-------
+MIT, the licence of this repository (see LICENSE). Copyright (c) 2026 Cardea.
+
+Clips an operator adds
+----------------------
+Clips added with `cardea room_sound add <file> --kind <kind>` are stored in the operator's own
+install and never in this repository. Their source and licence are the operator's to keep.

@@ -5,11 +5,14 @@
 // nothing is stored.
 import type { AdapterDescriptor, DoctorFinding, Registry } from '@cardea/conversation';
 import { MEET_BROWSER_ID } from '../adapters/index.js';
+import { NO_PICTURE_NOTE } from '../character/meeting-name.js';
+import { readInstalledCharacter } from '../character/store.js';
 import { removeMeetingBotEnvFile } from '../character/voice.js';
 import { askService } from '../home/ask-service.js';
 import type { HomePath } from '../home/resolve.js';
 import { type CheckedJoiner, checkedJoiner } from '../meetings/joiner-check.js';
 import { type JoinerKinds, linkJoiner, usableWays } from '../meetings/joiners.js';
+import { createMeetingNetworkingStore, type MeetingMode } from '../meetings/networking/store.js';
 import {
   createMeetingStore,
   MEETING_STORE_STATES,
@@ -109,6 +112,24 @@ async function withJoinerCheck<T>(
   }
 }
 
+/** Whether a receptionist that joins meetings shows a picture there, for `cardea doctor` (PANT-2801). */
+export function pictureFinding(home: HomePath, slug: string): DoctorFinding {
+  let character: ReturnType<typeof readInstalledCharacter> = null;
+  try {
+    character = readInstalledCharacter(home, slug);
+  } catch {
+    // A character that cannot be read shows no picture either.
+  }
+  if (character === null) {
+    return {
+      level: 'warn',
+      message: `${slug}: ${NO_PICTURE_NOTE}`,
+      fix: `Run cardea character import ${slug} --default, or import a character of your own.`,
+    };
+  }
+  return { level: 'ok', message: `${slug}: joins meetings as ${character.manifest.name} on camera.` };
+}
+
 /** The joiners that run beside Cardea and are not there, for `cardea doctor`. */
 export async function joinerDoctorFindings(
   home: HomePath,
@@ -125,6 +146,7 @@ export async function joinerDoctorFindings(
       } catch {
         // A receptionist that cannot open is reported by its own check.
       }
+      if (joiners.length > 0) findings.push(pictureFinding(home, slug));
       for (const { id, settings } of joiners) {
         const adapter = linkJoiner(deps.registry, deps.kinds, id);
         if (adapter === undefined) {
@@ -150,6 +172,9 @@ export async function joinerDoctorFindings(
 }
 
 const NOT_A_JOINER = 'that is not a way to join a meeting by its link in this build; run cardea adapters list';
+
+/** The states in which a meeting's mode can be set: before it, and while it runs. */
+const MODE_STATES: readonly MeetingStoreState[] = ['held', 'scheduled', 'joining', 'in_meeting'];
 
 export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServices {
   const { registry, kinds } = deps;
@@ -306,6 +331,38 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       const live = liveOf(home);
       if (live !== undefined) return live.leave(slug, meeting, by);
       return forwarded(home, 'meetings.leave', { slug, id: meeting.id, handed_over: meeting.handedOver });
+    },
+
+    async mode(home, slug, { id, mode }, by) {
+      try {
+        return await withReceptionistFile(home, slug, async (store) => {
+          const meeting = await found(createMeetingStore(store, now), slug, id);
+          if (!MODE_STATES.includes(meeting.state)) {
+            throw new MeetingRefusal(`Only a coming or running meeting has a mode; this one is ${meeting.state}.`);
+          }
+          return store.transaction(async (tx) => {
+            const networking = createMeetingNetworkingStore(tx, now);
+            const was: MeetingMode = await networking.mode(id);
+            if (was === mode) return { ok: true as const, id, mode, changed: false };
+            await networking.setMode(id, mode);
+            await auditMeeting(tx, store.receptionistId, `mode_${mode}`, id, by);
+            return { ok: true as const, id, mode, changed: true };
+          });
+        });
+      } catch (error) {
+        if (error instanceof MeetingRefusal) return { ok: false, reason: error.message };
+        throw error;
+      }
+    },
+
+    async intro(home, slug, meeting, by) {
+      const live = liveOf(home);
+      if (live !== undefined) return live.intro(slug, meeting, by);
+      const answer = await asked(home, `meetings.intro.${meeting.answer}`, { slug, id: meeting.id });
+      if (!answer.ok) return answer;
+      const { id, posted } = answer.data;
+      if (typeof id !== 'string' || typeof posted !== 'boolean') return UNKNOWN_ANSWER;
+      return { ok: true, id, posted };
     },
 
     async sync(home, slug) {

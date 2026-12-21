@@ -1,5 +1,7 @@
+import { BOOKING_CAPABILITY } from '../capabilities.js';
 // The wizard plans a capability change. Only this settings service applies the choice
 // and rolls back staged secrets if the audited adapter change fails.
+
 import type { Answers, Registry } from '@cardea/conversation';
 import { createLocalSecretBackend } from '../adapters/secrets-local.js';
 import type { HomePath } from '../home/resolve.js';
@@ -20,6 +22,7 @@ import {
   planCapability,
   tryCalendar,
 } from '../wizard/apply.js';
+import { bookingChoice, checkBookingEvent } from '../wizard/booking-event.js';
 import { runWizard, type WizardApplyInput, type WizardScope } from '../wizard/runner.js';
 import type { SetupCore } from '../wizard/setup.js';
 import { ANSWERS_SECTION, answeringEnabled, answersChange } from '../wizard/steps/answers.js';
@@ -53,6 +56,7 @@ export function createSettingsWizard(core: SetupCore): OperationServices['settin
       scope,
       scripted: true,
       answers: request.answers,
+      mnemosyneSpaces: (await core.mnemosyneSpaces?.()) === true,
       ...(request.secrets ? { secrets: request.secrets } : {}),
       apply: async (input) => {
         if (scope.capability === ANSWERS_SECTION) {
@@ -142,6 +146,11 @@ async function applyCapabilityWizard(
     const tried = await tryCalendar(ctx.registry, { slug, brand: slug }, planned.choice, planned.secrets);
     if (!tried.ok) return refused(`${tried.reason} Nothing was changed.`);
   }
+  if (capability === BOOKING_CAPABILITY) {
+    if (ctx.by.via !== 'cli') return refused('Set up booking at the terminal.');
+    const event = await checkBookingEvent(ctx.registry, input.answers, input.secrets, slug);
+    if (!event.ok) return refused(event.reason);
+  }
   const scrub = (message: string): string => {
     let out = message;
     for (const { value } of planned.secrets) {
@@ -171,6 +180,7 @@ async function applyCapabilityWizard(
         capability,
         adapter: choice?.id ?? null,
         ...(choice ? { settings: choice.settings } : {}),
+        booking: bookingChoice(input.answers),
         ...(invitations ? { invitations } : {}),
       },
       ctx.by,

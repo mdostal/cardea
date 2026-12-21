@@ -19,11 +19,13 @@ export interface ScreeningPolicyHandle extends ScreeningPolicy {
   readonly rulesHash: string;
   sanitiseFacts(facts: Readonly<Record<string, unknown>>): Record<string, string>;
   /** Which screening questions are answered and which are left, by id only. */
-  progressNotice(facts: Readonly<Record<string, unknown>>): string;
+  progressNotice(facts: Readonly<Record<string, unknown>>, known?: ReadonlySet<string>): string;
   /** The operator's wording of the first required question without an answer, if one is left. */
-  nextRequiredQuestion(facts: Readonly<Record<string, unknown>>): string | undefined;
+  nextRequiredQuestion(facts: Readonly<Record<string, unknown>>, known?: ReadonlySet<string>): string | undefined;
   /** Fact keys the model may record besides the screening question ids. */
   readonly factKeys?: readonly string[];
+  /** Skip the phone host's screening prompts and reply shaping when taking part. */
+  readonly takingPart?: boolean;
 }
 
 /** The fact a meeting keeps the name of whoever gave it under (PANT-2716). */
@@ -44,7 +46,7 @@ export function createScreeningPolicy(config: ScreeningConfig, answering?: Answe
  * questions are a call's, except that the model's `end` is withheld: in a meeting it leaves when the
  * meeting ends, when it is asked to, or when the operator says so (PANT-2716), never because somebody
  * said they were dropping off. With the stance `meeting` it takes part instead: no screening question is
- * asked, every action is withheld, and the notice says whether a name is already recorded.
+ * asked, only an opted-in appointment request may pass, and the notice says whether a name is already recorded.
  */
 export function meetingScreeningPolicy(
   openingLine: (mode: 'screen' | 'message_only') => string,
@@ -54,15 +56,23 @@ export function meetingScreeningPolicy(
     const handle = policyOver(config, createMeetingRulesProvider(config, answering, stance), openingLine);
     const { gate: screening } = handle;
     if (stance === 'screen') {
-      const gate = (action: DecisionAction, state: ConversationState) =>
-        action.type === 'end' ? null : screening(action, state);
+      const gate = (action: DecisionAction, state: ConversationState, known?: ReadonlySet<string>) =>
+        action.type === 'end' ? null : screening(action, state, known);
       return Object.freeze({ ...handle, gate: Object.assign(gate, { check: screening.check }) });
     }
     return Object.freeze({
       ...handle,
-      gate: Object.assign(() => null, { check: screening.check }),
+      gate: Object.assign(
+        (action: DecisionAction, state: ConversationState, known?: ReadonlySet<string>) => {
+          if (!answering?.booking || action.type !== 'select') return null;
+          const checked = screening(action, state, known);
+          return checked?.type === 'select' ? checked : null;
+        },
+        { check: screening.check },
+      ),
       progressNotice: takingPartNotice,
       nextRequiredQuestion: () => undefined,
+      takingPart: true,
       factKeys: [NAME_FACT],
     });
   };
@@ -88,7 +98,9 @@ function policyOver(
     gate: createActionGate(config),
     openingLine,
     sanitiseFacts: (facts: Readonly<Record<string, unknown>>) => sanitiseFacts(config, facts),
-    progressNotice: (facts: Readonly<Record<string, unknown>>) => progressNotice(config, facts),
-    nextRequiredQuestion: (facts: Readonly<Record<string, unknown>>) => nextRequiredQuestion(config, facts),
+    progressNotice: (facts: Readonly<Record<string, unknown>>, known?: ReadonlySet<string>) =>
+      progressNotice(config, facts, known),
+    nextRequiredQuestion: (facts: Readonly<Record<string, unknown>>, known?: ReadonlySet<string>) =>
+      nextRequiredQuestion(config, facts, known),
   });
 }

@@ -5,8 +5,11 @@
 // every change of one needs a person at the prompt, and no script, API or MCP call can give that.
 // No output holds a secret.
 import { z } from 'zod';
+import { plannedRefusal } from '../../adapters/planned.js';
+import { type Autonomy, autonomyConnectionOf, autonomyRank, parseAutonomy } from '../../channels/autonomy.js';
 import { catalogue, grants, levelSchema } from '../../knowledge/catalogue.js';
 import { isKeepPeriod, isRepliesHoldOff, type ProtectedBlock, protectedBlockOf } from '../../settings/protected.js';
+import type { Slug } from '../../store/slug.js';
 import { allowsPrivateCalendar } from '../../wizard/calendar-read.js';
 import {
   ANSWERS_NEVER_SAY_KEY,
@@ -16,7 +19,7 @@ import {
 } from '../../wizard/steps/answers.js';
 import { INVITATIONS_SELECT_KEY, INVITE_ADDRESS_KEY } from '../../wizard/steps/calendar.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
-import type { ChangeBy, Operation, OperationContext, OperationSetup } from '../types.js';
+import type { ApprovalCheck, ChangeBy, Operation, OperationContext, OperationSetup } from '../types.js';
 import { slugField } from './fields.js';
 import { answerValue } from './setup.js';
 
@@ -86,6 +89,10 @@ const RAISES: Readonly<Record<string, { value: string; what: string }>> = {
     value: 'true',
     what: 'Let the receptionist respond to callers on its own.',
   },
+  'contacts_sink.auto_send': {
+    value: 'true',
+    what: 'Let this receptionist send the people it meets to the contact book as soon as a call or meeting ends, with no hold for your OK. Their names, numbers and a summary of what they said then leave Cardea.',
+  },
 };
 
 /** What a change of each protected block does, as the person confirming reads it. */
@@ -100,7 +107,7 @@ const PROTECTED: Readonly<Record<ProtectedBlock, string>> = {
   remembered:
     'Change whether the receptionist may bring up the last conversation before the caller does. Whoever calls from a shared number would hear it.',
   meetings:
-    'Change which meetings this receptionist joins, the ways it joins them, what they may cost, whether their audio is recorded, or which fixed rules it follows in them.',
+    'Change which meetings this receptionist joins, the ways it joins them, what they may cost, whether their audio is recorded, which fixed rules it follows, or whether its opening names the meeting.',
   booking_settings:
     'Change whether this receptionist offers times and books appointments on its own, which event type it books, or its booking limits.',
   sellers:
@@ -108,6 +115,12 @@ const PROTECTED: Readonly<Record<ProtectedBlock, string>> = {
   speech: 'Change how this receptionist pronounces names in speech output.',
   manner:
     'Change how much this receptionist chats with callers (brief, normal or chatty). It changes the fixed conversation rules, never what the receptionist may do; the rules hash changes.',
+  persona:
+    'Change how this receptionist answers when asked what it can do: what it offers, whether it says "uhh" now and then, the example tasks it names, or the department and purpose it gives. Callers hear this text; it never changes the fixed rules or what the receptionist may do.',
+  context_asks:
+    'Change the lines a context-first reply is drafted from: when a sender has not said what the work is, what it pays, or who they are, Cardea drafts a reply made only of these lines. Senders read this text.',
+  brain:
+    'Change which second model thinks in the background during conversations (or turn it off). The conversation then also goes to that model, at its own cost; it never changes the fixed rules or what the receptionist may do.',
 };
 
 /** Setting a retention period may shorten it, and a shorter one deletes data sooner. */
@@ -126,42 +139,83 @@ const protectedChange = (key: string): string | undefined => {
   return block === undefined ? undefined : PROTECTED[block];
 };
 
+/** What a connection does in each mode, for the person asked to approve a move to it (PANT-2940). */
+const AUTONOMY_WHAT: Readonly<Record<Autonomy, string>> = {
+  observe_only: 'only observe its mail: no drafts and no sends',
+  draft_only: 'draft replies and hold them; it never sends one',
+  approve_before_send: 'draft replies and send each one you approve (for Gmail, the draft as it stands in Gmail)',
+  auto_screen:
+    'route, quarantine and file mail by itself and draft replies; it sends only what you approve, or a reply kind you promote later',
+};
+
+/** The mode an `autonomy.<connection>` value moves to, when the key is one. */
+const autonomyTo = (key: string, value: string): Autonomy | undefined =>
+  autonomyConnectionOf(key) === undefined ? undefined : parseAutonomy(value);
+
+/** A move toward more autonomy is protected; a typed one that is not a move to observe-only asks a person. */
+const autonomyAsksAPerson = (key: string, value: string): boolean => {
+  const to = autonomyTo(key, value);
+  return to !== undefined && to !== 'observe_only';
+};
+
+/**
+ * Over the API and MCP: a move of a connection toward more autonomy than it has now is a pending
+ * approval (D41). When what it has now cannot be read, it is one too.
+ */
+async function autonomyRaised(slug: Slug, key: string, value: string, check?: ApprovalCheck): Promise<boolean> {
+  const to = autonomyTo(key, value);
+  if (to === undefined || to === 'observe_only') return false;
+  if (check === undefined) return true;
+  const shown = await check.services.showSettings(check.home, slug);
+  if (!shown.ok) return true;
+  const row = shown.settings.find((r) => r.setting === key);
+  const from = row === undefined ? undefined : parseAutonomy(String(row.value).split(' ')[0] ?? '');
+  return from === undefined || autonomyRank(to) > autonomyRank(from);
+}
+
 /** Sets one setting of one receptionist. */
 export const settingsSetOperation: Operation<typeof setInput, typeof changeOutput> = {
   name: 'settings.set',
   description:
-    'Set one setting of a receptionist: type, level, knowledge.levels (comma-separated ids or none, terminal approval), response_rules.may_respond, a recording key, a retention period (retention.transcripts_days, retention.contacts_days, retention.recordings_days; days, or keep), retention.card_follows_transcripts, the safety block (safety.rules_version, safety.operator_segments.add, safety.operator_segments.remove), notices.include_summary, identity.self_pairing, memory.mention_first, a number of the search through earlier conversations (memory.recall_max_chars, memory.last_call_max_chars, memory.recall_wait_ms), or a text limit (text.idle_minutes, text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day), or a meeting setting (meetings.auto_join, meetings.trusted_organisers.add, meetings.invite_address and the others settings show lists), or chattiness (brief, normal or chatty). Raising the level or letting it respond needs a confirmation; any recording, safety, notices or identity change, memory.mention_first, chattiness, and any change of which meetings are joined, how, at what cost or with audio recorded, needs a person to confirm it in an interactive terminal.',
+    'Set one setting of a receptionist: type, level, knowledge.levels (comma-separated ids or none, terminal approval), response_rules.may_respond, a recording key, a retention period (retention.transcripts_days, retention.contacts_days, retention.recordings_days; days, or keep), retention.card_follows_transcripts, the safety block (safety.rules_version, safety.operator_segments.add, safety.operator_segments.remove), notices.include_summary, identity.self_pairing, memory.mention_first, a number of the search through earlier conversations (memory.recall_max_chars, memory.last_call_max_chars, memory.recall_wait_ms), the background brain (brain.model: off or a model name of the llm provider, terminal approval; brain.timeout_ms; brain.max_thoughts), or a text limit (text.idle_minutes, text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day), or a meeting setting (meetings.auto_join, meetings.trusted_organisers.add, meetings.invite_address and the others settings show lists), or chattiness (brief, normal or chatty), or how it answers what it can do (persona.offers.add, persona.offers.remove, persona.fillers, persona.examples.add, persona.examples.remove, persona.department, persona.purpose), or what a connected message channel may do on its own (autonomy.<connection>, for example autonomy.channel.gmail or autonomy.channel.gmail:work: observe_only, draft_only, approve_before_send or auto_screen). Raising the level or letting it respond needs a confirmation; contacts_sink.auto_send (a finished call sends its contact with no hold) is on only when a person turns it on at the terminal; any recording, safety, notices or identity change, memory.mention_first, brain.model, chattiness, any persona change, any change of which meetings are joined, how, at what cost or with audio recorded, and a move of a connection to a more autonomous mode, needs a person to confirm it in an interactive terminal.',
   input: setInput,
   output: changeOutput,
   surfaces: { cli: true, api: true, mcp: true },
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
-  approvalRequiredWhen: ({ key, value }) =>
+  // Synchronous for every key but `autonomy.<connection>`, which reads the stored mode.
+  approvalRequiredWhen: ({ slug, key, value }, check) =>
     RAISES[key]?.value === value ||
     protectedChange(key) !== undefined ||
     mayShorten(key, value) ||
-    isRepliesHoldOff(key, value),
+    isRepliesHoldOff(key, value) ||
+    (autonomyConnectionOf(key) === undefined ? false : autonomyRaised(slug, key, value, check)),
   approvalRequiredWhenLabel:
-    'response_rules.may_respond=true | level=responding | recording.* | safety.* | notices.* | replies.hold=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day,stance} | sellers.* | speech.* | chattiness',
+    'response_rules.may_respond=true | level=responding | contacts_sink.auto_send=true | recording.* | safety.* | notices.* | replies.hold=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day,stance,say_title} | sellers.* | speech.* | chattiness | persona.* | autonomy.<connection>=<a more autonomous mode>',
   confirm: {
     required: ({ key, value }) =>
       RAISES[key]?.value === value ||
       protectedChange(key) !== undefined ||
       mayShorten(key, value) ||
-      isRepliesHoldOff(key, value),
+      isRepliesHoldOff(key, value) ||
+      autonomyAsksAPerson(key, value),
     describe: ({ slug, key, value }) =>
-      key === 'knowledge.levels'
-        ? grantSummary(slug, value)
-        : mayShorten(key, value)
-          ? `Delete what is older than this period, now and every day from now on (${key}). Receptionist: ${slug}.`
-          : isRepliesHoldOff(key, value)
-            ? `Turn off reply holding (${key}): the receptionist will send replies on this channel without waiting for your approval. Receptionist: ${slug}.`
-            : `${protectedChange(key) ?? RAISES[key]?.what ?? 'Change this setting.'} Receptionist: ${slug}.`,
+      autonomyAsksAPerson(key, value)
+        ? `Let ${autonomyConnectionOf(key)} of ${slug} ${AUTONOMY_WHAT[autonomyTo(key, value) as Autonomy]} (${key} ${autonomyTo(key, value)}).`
+        : key === 'knowledge.levels'
+          ? grantSummary(slug, value)
+          : mayShorten(key, value)
+            ? `Delete what is older than this period, now and every day from now on (${key}). Receptionist: ${slug}.`
+            : isRepliesHoldOff(key, value)
+              ? `Turn off reply holding (${key}): the receptionist will send replies on this channel without waiting for your approval. Receptionist: ${slug}.`
+              : `${protectedChange(key) ?? RAISES[key]?.what ?? 'Change this setting.'} Receptionist: ${slug}.`,
     scriptable: ({ key, value }) =>
       protectedChange(key) === undefined &&
       !isRepliesHoldOff(key, value) &&
-      !(key === 'response_rules.may_respond' && value === 'true'),
+      !autonomyAsksAPerson(key, value) &&
+      !(key === 'response_rules.may_respond' && value === 'true') &&
+      !(key === 'contacts_sink.auto_send' && value === 'true'),
   },
   async handler(ctx, { slug, key, value }) {
     const result = await ctx.services.setSetting(ctx.home, { slug, key, value }, changedBy(ctx));
@@ -208,6 +262,8 @@ export const settingsAdapterOperation: Operation<typeof adapterInput, typeof cha
   slugArg: 'slug',
   scopes: ['admin'],
   mutates: true,
+  // Planned and not built yet: refused with its ticket before a prompt or an approval (PANT-3021).
+  refuse: ({ adapter }) => plannedRefusal(adapter),
   confirm: {
     // Whether an adapter is replaced is only known once the settings are read, so every choice is confirmed.
     required: () => true,

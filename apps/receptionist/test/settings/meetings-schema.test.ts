@@ -176,6 +176,7 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.joiners': 'none',
       'meetings.order': 'dial_in, browser, hosted',
       'meetings.record_audio': false,
+      'meetings.say_title': true,
       'meetings.listen': 'conversation',
       'meetings.stance': 'meeting',
       'meetings.dial_in.allowed_countries': 'own',
@@ -193,6 +194,10 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.opening_line': 'default',
       'meetings.display_name': 'default',
       'meetings.ai_clients_may_join': true,
+      'meetings.networking.intro_text': 'none',
+      'meetings.networking.intro_links': 'none',
+      'meetings.networking.intro_post': 'ask',
+      'meetings.networking.chat_invites': false,
     });
   });
 });

@@ -15,7 +15,12 @@ import {
   runTurnWithSession,
   type Turn,
 } from '@cardea/conversation';
-import type { LiveConversation, RuntimeEvent } from '../../../contracts/index.js';
+import {
+  type LiveConversation,
+  NEVER_SILENT_LINES,
+  type RuntimeEvent,
+  WAIT_LINE_AFTER_MS,
+} from '../../../contracts/index.js';
 import {
   decodeInbound,
   endMessage,
@@ -56,6 +61,8 @@ export interface RelaySessionOptions {
   maxDtmfPerMinute?: number;
   /** Sent on every `text` message when set; otherwise the carrier's own setting applies. */
   interruptible?: boolean;
+  /** A turn still running after this long gets the wait line (PANT-2780); default `WAIT_LINE_AFTER_MS`. */
+  waitLineAfterMs?: number;
   log?: RelayLog;
 }
 
@@ -203,28 +210,40 @@ export function createRelaySession(
     inFlight = abort;
     const lines: string[] = [];
     let engineEnded = false;
+    let blank = false;
+    // A slow model is not silence (PANT-2780): past the wait, the caller hears one fixed line, once.
+    const waiting = opts.timers.setInterval(() => {
+      opts.timers.clearInterval(waiting);
+      if (!ended && !abort.signal.aborted) say(NEVER_SILENT_LINES.wait, true);
+    }, opts.waitLineAfterMs ?? WAIT_LINE_AFTER_MS);
     try {
       for await (const event of runTurnWithSession(conversation.handler, turn, ctx, abort.signal)) {
         if (event.type === 'reply') {
           const text = spokenText(event.reply.parts);
           if (text) lines.push(text);
+          else blank = true;
         } else if (event.type === 'end') {
           engineEnded = true;
         }
       }
     } catch (error) {
       log.warn({ err: (error as Error).message }, 'turn failed');
-      finish({ by: 'error', reasonCode: 'turn_failed', handoff: { v: 1, kind: 'end' } });
+      // The call does not just drop (PANT-2780): the caller is told before the line closes.
+      finish({ by: 'error', reasonCode: 'turn_failed', handoff: { v: 1, kind: 'end' } }, [NEVER_SILENT_LINES.failure]);
       return;
     } finally {
+      opts.timers.clearInterval(waiting);
       if (inFlight === abort) inFlight = undefined;
     }
     // An interrupted turn says nothing more; the caller has moved on.
     if (ended || abort.signal.aborted) return;
     if (engineEnded || conversation.signal.aborted) {
-      endFromEngine(lines);
+      endFromEngine(lines.length > 0 ? lines : [conversation.outcome()?.finalLine ?? NEVER_SILENT_LINES.farewell]);
       return;
     }
+    // A reply with no words in it still answers (PANT-2780). A turn with no reply at all stays quiet: the
+    // operator holds the call, or a filter took the turn.
+    if (lines.length === 0 && blank) lines.push(NEVER_SILENT_LINES.empty);
     lines.forEach((line, i) => {
       say(line, i === lines.length - 1);
     });

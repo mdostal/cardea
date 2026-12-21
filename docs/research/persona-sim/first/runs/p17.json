@@ -1,0 +1,61 @@
+{
+ "id": "p17",
+ "front_end": "answers-file",
+ "model": "gemini-3.5-flash",
+ "calls": 3,
+ "tokens": 4319,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "went on"
+   ],
+   "notes": []
+  },
+  {
+   "step": "answers-file.1",
+   "title": "Answers file, attempt 1",
+   "given": [
+    "accepted"
+   ],
+   "notes": [
+    {
+     "step": "answers-file.1",
+     "kind": "missing",
+     "severity": "slowed",
+     "text": "The example comments mentioned where.ssh_host and where.service under the where section but left them commented out without showing explicit default key lines, so I had to guess the key names."
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I noticed stt and email are listed as not available in this version. I expected all choices from the wizard to be represented in the final setup file."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "final": {
+  "create": true,
+  "expected_order": [
+   "phone",
+   "where",
+   "integrations",
+   "character",
+   "stack"
+  ],
+  "missing": "I expected to see the stt configuration options detailed in the review summary or reflected in the generated configuration files.",
+  "confident": 8
+ }
+}

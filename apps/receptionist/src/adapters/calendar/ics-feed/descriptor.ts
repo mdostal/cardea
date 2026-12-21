@@ -32,7 +32,7 @@ const FEED_STEP: WizardStep = {
   fields: [
     {
       name: ICS_FEED_SECRET_NAME,
-      label: 'Private calendar feed address (https://...)',
+      label: 'Private calendar link (it starts with https://)',
       kind: 'secret',
       required: true,
     },

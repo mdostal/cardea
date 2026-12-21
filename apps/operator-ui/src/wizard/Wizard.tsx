@@ -5,7 +5,9 @@
 // adapter of its own.
 //
 // The draft answers live in this component's memory only: never in localStorage, sessionStorage, a
-// cookie or the address. A protected value is never an answer here (SecretHandOff). Applying runs the
+// cookie or the address. A protected value is never an answer here (SecretHandOff); a new
+// receptionist's calendar link is typed apart from the answers (HeldSecret), is never sent to
+// `wizard.next`, and goes only with `receptionist.add`, which holds it for approval. Applying runs the
 // existing operations: `receptionist.add` with the whole answers document for a new receptionist
 // (one transactional apply, so a retry never adds it twice), `settings.wizard` for one capability.
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -13,8 +15,11 @@ import type { CallResult, Confirm } from '../api/client';
 import type { WizardAnswers, WizardNext, WizardStepView } from '../api/operations';
 import { useServices } from '../app/services';
 import { StatusLine } from '../components/StatusLine';
+import { HELD_NOTE } from './HeldSecret';
+import { waitsForProtectedValue } from './protected-values';
 import { Review } from './Review';
 import { StepForm } from './StepForm';
+import { TryIt } from './TryIt';
 
 export interface WizardProps {
   /** The receptionist being reconfigured; left out to set up a new one. */
@@ -44,11 +49,24 @@ function withEmpties(step: WizardStepView, answers: WizardAnswers): WizardAnswer
   return next;
 }
 
+/** What Next sends for a step: a choice step's skip answer, else the answers with untouched text fields empty. */
+function answered(step: WizardStepView, answers: WizardAnswers, skip: boolean): WizardAnswers {
+  return step.skipField ? { ...answers, [step.skipField]: skip } : withEmpties(step, answers);
+}
+
+/** How long typing rests before a suggestion made from it is asked for again. */
+export const SUGGEST_DELAY_MS = 250;
+
+/** "Skip to review" passes at most this many steps; a plan is far shorter. */
+const MAX_SKIPPED_STEPS = 60;
+
 const text = (value: string | boolean | undefined) => (typeof value === 'string' ? value : '');
 
 export function Wizard({ slug, capability }: WizardProps) {
   const { client } = useServices();
   const [answers, setAnswers] = useState<WizardAnswers>({});
+  /** Calendar links typed for a new receptionist, by field: in memory only, never in `answers`. */
+  const [heldValues, setHeldValues] = useState<Record<string, string>>({});
   const [plan, setPlan] = useState<WizardNext | null>(null);
   /** The step on screen, or null for the review once the plan is complete. */
   const [shown, setShown] = useState<WizardStepView | null>(null);
@@ -58,6 +76,11 @@ export function Wizard({ slug, capability }: WizardProps) {
   const [failed, setFailed] = useState<string | null>(null);
   const answersRef = useRef(answers);
   answersRef.current = answers;
+  /** The value each following field was last filled with: while it still holds that, the person has not changed it. */
+  const filled = useRef<Record<string, string>>({});
+  const suggestTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** Only the newest suggestion is used; an older reply arriving late is dropped. */
+  const suggestTicket = useRef(0);
 
   const ask = useCallback(
     async (given: WizardAnswers) => {
@@ -94,6 +117,51 @@ export function Wizard({ slug, capability }: WizardProps) {
     };
   }, [ask, show]);
 
+  useEffect(() => () => clearTimeout(suggestTimer.current), []);
+
+  /**
+   * A field whose suggestion is made from another (the short name from the name callers hear,
+   * PANT-2741) follows that one as the person types, until they change it themselves. The plan makes
+   * the suggestion: the step is asked for again without the following field, after typing rests.
+   */
+  const follow = (step: WizardStepView, name: string, given: WizardAnswers) => {
+    const followers = step.fields.filter((field) => field.suggestedFrom === name).map((field) => field.name);
+    if (followers.length === 0) return;
+    clearTimeout(suggestTimer.current);
+    suggestTimer.current = setTimeout(() => {
+      const ticket = ++suggestTicket.current;
+      const without = Object.fromEntries(Object.entries(given).filter(([key]) => !followers.includes(key)));
+      ask(without).then(
+        (data) => {
+          if (ticket !== suggestTicket.current || data.next?.id !== step.id) return;
+          const current = answersRef.current;
+          const updates: WizardAnswers = {};
+          for (const follower of followers) {
+            const now = current[follower];
+            if (now !== undefined && now !== '' && now !== filled.current[follower]) continue;
+            const suggested = data.next.fields.find((field) => field.name === follower)?.suggested;
+            const value = typeof suggested === 'string' ? suggested : '';
+            filled.current[follower] = value;
+            updates[follower] = value;
+          }
+          if (Object.keys(updates).length > 0) setAnswers((latest) => ({ ...latest, ...updates }));
+        },
+        () => {},
+      );
+    }, SUGGEST_DELAY_MS);
+  };
+
+  /** Leaving a step drops a suggestion still on its way: it was made for the step left behind. */
+  const stopFollowing = () => {
+    clearTimeout(suggestTimer.current);
+    suggestTicket.current += 1;
+  };
+
+  const change = (name: string, value: string | boolean) => {
+    setAnswers((current) => ({ ...current, [name]: value }));
+    if (shown !== null) follow(shown, name, { ...answersRef.current, [name]: value });
+  };
+
   /** Asks again with the same answers: only whether protected values are held can have changed. */
   const refresh = useCallback(() => {
     ask(answersRef.current).then(
@@ -104,7 +172,8 @@ export function Wizard({ slug, capability }: WizardProps) {
 
   const next = async (skip = false) => {
     if (shown === null || !plan) return;
-    const given = shown.skipField ? { ...answers, [shown.skipField]: skip } : withEmpties(shown, answers);
+    stopFollowing();
+    const given = answered(shown, answers, skip);
     setBusy(true);
     setFailed(null);
     try {
@@ -126,9 +195,61 @@ export function Wizard({ slug, capability }: WizardProps) {
     }
   };
 
+  /**
+   * "Skip to review": this step and every one after it answered as pressing Next through them would, with each
+   * step's starting answers and the optional parts skipped for now (PANT-2703; the help says "press Enter through
+   * the rest"). It stops at the first step that needs the operator: one whose answers the plan refuses, shown
+   * with its messages, or one waiting for a protected value at the terminal. Back still goes one step at a time.
+   */
+  const toReview = async () => {
+    if (shown === null || !plan) return;
+    stopFollowing();
+    setBusy(true);
+    setFailed(null);
+    const passed: typeof history = [];
+    let step = shown;
+    let before = answers;
+    let current = plan;
+    try {
+      for (let hops = 0; hops < MAX_SKIPPED_STEPS; hops += 1) {
+        const given = answered(step, before, true);
+        const data = await ask(given);
+        if (data.next?.id === step.id) {
+          setHistory((steps) => [...steps, ...passed]);
+          setPlan(data);
+          setShown(step);
+          setAnswers(given);
+          setProblems(data.problems);
+          return;
+        }
+        passed.push({ step, answers: before, plan: current });
+        if (data.next === null || waitsForProtectedValue(data.next, data)) {
+          setHistory((steps) => [...steps, ...passed]);
+          setProblems([]);
+          show(data, given);
+          return;
+        }
+        step = data.next;
+        before = withStarts(data.next, given);
+        current = data;
+      }
+      // A plan that never ends: show where it got to.
+      setHistory((steps) => [...steps, ...passed.slice(0, -1)]);
+      setProblems([]);
+      setPlan(current);
+      setShown(step);
+      setAnswers(before);
+    } catch (error) {
+      setFailed(error instanceof Error ? error.message : 'Not taken; try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const back = () => {
     const previous = history.at(-1);
     if (previous === undefined) return;
+    stopFollowing();
     setHistory((steps) => steps.slice(0, -1));
     setProblems([]);
     // Restore the draft at this step so skipping after Back drops abandoned branch answers.
@@ -137,14 +258,34 @@ export function Wizard({ slug, capability }: WizardProps) {
     setShown(previous.step);
   };
 
+  /** The calendar links to send with the setup: typed, and still asked for by the plan. */
+  const heldToSend = Object.fromEntries(
+    (plan?.protected_values ?? [])
+      .filter((value) => value.held_for_approval && (heldValues[value.field] ?? '').trim() !== '')
+      .map((value) => [value.field, heldValues[value.field] ?? '']),
+  );
+
   const apply = async (confirm: Confirm): Promise<CallResult<{ next?: string }>> => {
     if (slug && capability) return client.call('settings.wizard', { ...answers, slug, capability }, { confirm });
-    return client.call(
+    const result = await client.call(
       'receptionist.add',
-      { ...answers, slug: text(answers.slug), brand: text(answers.brand), blurb: text(answers.blurb) },
+      {
+        ...answers,
+        ...heldToSend,
+        slug: text(answers.slug),
+        brand: text(answers.brand),
+        blurb: text(answers.blurb),
+      },
       { confirm },
     );
+    // The calendar's pending approval is part of what comes next.
+    if (result.kind !== 'done' || !result.data.calendar_notes?.length) return result;
+    return { ...result, data: { ...result.data, next: [result.data.next, ...result.data.calendar_notes].join(' ') } };
   };
+  const reviewLines = [
+    ...(plan?.review ?? []),
+    ...Object.keys(heldToSend).map((field) => `${field}: ${HELD_NOTE.toLowerCase()} at the terminal`),
+  ];
 
   const all = plan?.steps ?? [];
   const choices = all.filter((step) => step.skipField);
@@ -184,22 +325,27 @@ export function Wizard({ slug, capability }: WizardProps) {
         <StepForm
           step={shown}
           answers={answers}
-          onChange={(name, value) => setAnswers((current) => ({ ...current, [name]: value }))}
+          onChange={change}
           problems={problems}
           protectedValues={plan.protected_values}
+          heldValues={heldValues}
+          onHeldChange={(name, value) => setHeldValues((current) => ({ ...current, [name]: value }))}
           refresh={refresh}
           onNext={next}
+          onReview={toReview}
           onBack={history.length > 0 ? back : undefined}
           busy={busy}
         />
       ) : null}
       {plan && shown === null ? (
         <Review
-          lines={plan.review}
+          lines={reviewLines}
           unavailable={plan.unavailable}
           label={slug ? 'Apply' : 'Create the receptionist'}
           apply={apply}
           onBack={history.length > 0 ? back : undefined}
+          // A new receptionist can be tried at once (PANT-3007); skipping it is not starting it.
+          {...(slug ? {} : { afterApplied: <TryIt slug={text(answers.slug)} /> })}
         />
       ) : null}
     </section>

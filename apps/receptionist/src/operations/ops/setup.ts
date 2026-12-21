@@ -27,6 +27,11 @@ export const setupNotes = {
   // The phone path, when the answers asked for one: ready, or pending with the command that retries it.
   phone: z.enum(['ready', 'pending']).optional(),
   phone_notes: z.array(z.string()).optional(),
+  // Where it runs: the service installed, the move waiting for approval, the model's check call.
+  where_notes: z.array(z.string()).optional(),
+  // A calendar chosen in the browser: the pending approval it became (D41). Never its link.
+  calendar_approval: z.string().optional(),
+  calendar_notes: z.array(z.string()).optional(),
 };
 
 /** The notes of a result, as output fields. */
@@ -35,11 +40,21 @@ export function notesOf(result: SetupNotes): {
   problems?: string[];
   phone?: 'ready' | 'pending';
   phone_notes?: string[];
+  where_notes?: string[];
+  calendar_approval?: string;
+  calendar_notes?: string[];
 } {
   return {
     ...(result.unavailable ? { unavailable: [...result.unavailable] } : {}),
     ...(result.problems ? { problems: [...result.problems] } : {}),
     ...(result.phone ? { phone: result.phone.state, phone_notes: [...result.phone.lines] } : {}),
+    ...(result.where ? { where_notes: [...result.where] } : {}),
+    ...(result.calendar
+      ? {
+          ...(result.calendar.approval === undefined ? {} : { calendar_approval: result.calendar.approval }),
+          calendar_notes: [...result.calendar.lines],
+        }
+      : {}),
   };
 }
 

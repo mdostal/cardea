@@ -1,0 +1,449 @@
+{
+ "id": "p13",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 22,
+ "tokens": 21156,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "unclear_word",
+     "severity": "blocker",
+     "text": "I do not know what git, npm, or terminal commands mean. I expected a normal setup program or a simple webpage button to click."
+    },
+    {
+     "step": "install",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "Words like Prerequisites, Pipeline, and Dossier are very confusing to read. There is too much text that does not talk about fixing my restaurant phone calls."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Slug: example-trattoria",
+    "Brand: Example Trattoria",
+    "Blurb: take reservations"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what a slug or blurb means here. I had to guess what to type."
+    },
+    {
+     "step": "identity",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The sentence about three answers and pressing Enter through the rest is long and confusing."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The choices use confusing terms like 'basic' and 'responding'. I had to read them slowly to figure out which one actually talks to people to book tables."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.phone",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what 'public address' means here. I hope it just means my restaurant phone."
+    }
+   ]
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Answer a phone number?: yes"
+   ],
+   "notes": [
+    {
+     "step": "reach",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to read the text carefully because it had many words about carrier, machine, and voice server. I just want the phone to ring when customers call for reservations."
+    },
+    {
+     "step": "reach",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to just type my phone number here, but the option was selected as no by default."
+    }
+   ]
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [
+    "Carrier: twilio"
+   ],
+   "notes": [
+    {
+     "step": "carrier",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what Plivo, streams, audio, or Deepgram mean. The text is very confusing."
+    },
+    {
+     "step": "carrier",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I picked Twilio because the text says it includes speech, which sounds simpler than the other option."
+    }
+   ]
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [],
+   "notes": [
+    {
+     "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not understand 'Carrier speech' or 'transcription'. The top text has too many hard tech words."
+    }
+   ]
+  },
+  {
+   "step": "numbers.twilio.number",
+   "title": "Phone number",
+   "given": [
+    "Number: search_and_buy"
+   ],
+   "notes": [
+    {
+     "step": "numbers.twilio.number",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what carrier means here. I just want a phone number so customers can call."
+    },
+    {
+     "step": "numbers.twilio.number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The sentence about prices shown when carrier reports them was long and hard to read. I skipped reading it."
+    }
+   ]
+  },
+  {
+   "step": "channel.phone-twilio.calls",
+   "title": "Phone calls",
+   "given": [
+    "Calls answered at once (default 3); the next caller hears busy: 3"
+   ],
+   "notes": [
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not understand what Twilio Auth Token means here. I left the answer on Yes because it was already picked."
+    },
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "The long paragraph at the top had too many words about trial accounts and speech text, so I stopped reading it."
+    }
+   ]
+  },
+  {
+   "step": "phone_number",
+   "title": "Which number",
+   "given": [
+    "Number (empty: choose from a list):"
+   ],
+   "notes": [
+    {
+     "step": "phone_number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The long paragraph about scripts, phone.buy, and international form was confusing. I left it empty like it said so I can pick a number later."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none): [number removed]"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The instructions talk about commands like --how port and cardea numbers existing add. I do not understand these commands and just typed our restaurant phone number."
+    },
+    {
+     "step": "existing_numbers",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what VoIP or retired means in this text."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none):"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The box had red text and a strange placeholder that was not a real phone number."
+    },
+    {
+     "step": "existing_numbers",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I deleted the text and left it empty because the instructions say it is optional and leave empty if none."
+    }
+   ]
+  },
+  {
+   "step": "public_address",
+   "title": "Public address",
+   "given": [
+    "Public address: cloudflared"
+   ],
+   "notes": [
+    {
+     "step": "public_address",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what 'wss' or 're-binds' or 'uptime guarantee' means. The explanations have too many technical words."
+    },
+    {
+     "step": "public_address",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read this long text slowly. I do not have my own website address for this machine, so I left it on cloudflared."
+    }
+   ]
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": [
+    {
+     "step": "choice.where",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not understand what 'hosted or local model' means for my restaurant."
+    },
+    {
+     "step": "choice.where",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The sentence is long and confusing, so I am skipping this step to avoid making a mistake."
+    }
+   ]
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": [
+    {
+     "step": "choice.integrations",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped this because we use a paper reservation book and do not have a digital calendar or booking service to connect."
+    }
+   ]
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": [
+    {
+     "step": "choice.character",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I am not sure what character means for an automated phone system. I just want it to answer calls politely so I do not miss reservations."
+    }
+   ]
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "pressed Use the recommended set"
+   ],
+   "notes": [
+    {
+     "step": "choice.stack",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "There are too many technical words like runtime, embeddings, and local storage. I do not understand what these mean for my restaurant."
+    },
+    {
+     "step": "choice.stack",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped reading the detailed options because the text is too long and confusing. I just took the recommended button."
+    }
+   ]
+  },
+  {
+   "step": "screening",
+   "title": "Screening",
+   "given": [
+    "Who should be put through (separate with \";\"): reservations; table booking"
+   ],
+   "notes": [
+    {
+     "step": "screening",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I did not understand 'Fit criteria' or 'active project'. I had to read the paragraph twice to guess it means who gets sent to my phone."
+    },
+    {
+     "step": "screening",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The instructions talk about company and quote, but I run a restaurant. I just typed reservations so I get those calls."
+    }
+   ]
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only): +12025550144"
+   ],
+   "notes": [
+    {
+     "step": "forward_target",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I did not understand 'fit caller' or 'put through'. I had to read the text twice to guess it means calls I want to answer."
+    },
+    {
+     "step": "forward_target",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The sentence about international form was long and confusing. I just typed my regular phone number with the country code."
+    }
+   ]
+  },
+  {
+   "step": "answers",
+   "title": "Answering callers' questions",
+   "given": [],
+   "notes": [
+    {
+     "step": "answers",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what 'terminal' or 'slug' means here. The long sentences about scripts and commands make no sense to me."
+    },
+    {
+     "step": "answers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "It says I have no public entries yet, so I just left it on 'no' and hit Next."
+    }
+   ]
+  },
+  {
+   "step": "recording",
+   "title": "Call recording",
+   "given": [
+    "Record call audio?: yes"
+   ],
+   "notes": [
+    {
+     "step": "recording",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "This screen has too many long sentences about rules, consent, and audited changes. I do not understand all of it, so I just left the recording on and clicked Next."
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not understand words like slug, adapters, or ACCOUNT_SID."
+    },
+    {
+     "step": "review",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I see phone number shows a dash and skipped sections are written in long code lines."
+    }
+   ]
+  }
+ ],
+ "refused": [
+  {
+   "step": "existing_numbers",
+   "try": 2,
+   "problems": [
+    "phone.existing: one entry is not a phone number in international form, like +15555550100."
+   ]
+  }
+ ],
+ "stuck": [],
+ "final": {
+  "create": true,
+  "expected_order": [
+   "phone",
+   "character",
+   "integrations",
+   "where",
+   "stack"
+  ],
+  "missing": "I expected to put in the phone number for my restaurant or buy one here, but it shows dashboard lines with sid token and hyphen instead of a clear setup.",
+  "confident": 5
+ }
+}

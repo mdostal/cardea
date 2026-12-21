@@ -27,6 +27,7 @@ export const HANDLED_TYPES = [
   'translation.ready',
   'memory.skipped',
   'elevation.state',
+  'thought.changed',
 ] as const;
 
 export type HandledType = (typeof HANDLED_TYPES)[number];
@@ -55,7 +56,7 @@ const MEETING_RUNTIME = 'meeting';
 const LANGUAGE = /^[a-z]{2,3}(-[a-z0-9]{2,8})?$/;
 
 export type EventLineKind =
-  'decision' | 'verdict' | 'forward' | 'forward_result' | 'recording' | 'takeover' | 'memory' | 'elevation';
+  'decision' | 'verdict' | 'forward' | 'forward_result' | 'recording' | 'takeover' | 'memory' | 'elevation' | 'thought';
 
 /** An inline event line. `code` and `detail` are trusted enums; `text.ts` turns them into words. */
 export interface EventLine {
@@ -71,6 +72,9 @@ export interface EventLine {
   targetId?: string;
   /** Forward mode, takeover mode, or `operator` when the operator did it. */
   by?: string;
+  /** A background thought's question and answer (PANT-2904): untrusted, shown only through `UntrustedText`. */
+  question?: UntrustedText;
+  answer?: UntrustedText;
 }
 
 export type Line = SpokenLine | EventLine;
@@ -118,6 +122,8 @@ export interface SessionInfo {
   mode?: 'screen' | 'message_only';
   /** True when the conversation is held in a meeting (j3-meetings-ui). */
   meeting?: boolean;
+  /** `terminal` when the operator vouched for the typed caller (`cardea talk --vouched`, PANT-3005). */
+  vouchedBy?: 'terminal';
 }
 
 export interface SessionView {
@@ -219,6 +225,7 @@ function apply(view: SessionView, event: StreamEvent) {
       if (data.mode === 'screen' || data.mode === 'message_only') view.session.mode = data.mode;
       if (view.session.controls.includes('stop_recording')) view.recording ??= 'recording';
       if (data.recording === 'audio' || data.recording === 'transcript_only') view.recordingMode ??= data.recording;
+      if (data.vouchedBy === 'terminal') view.session.vouchedBy = 'terminal';
       return;
     }
     case 'turn.heard': {
@@ -346,6 +353,26 @@ function apply(view: SessionView, event: StreamEvent) {
     case 'memory.skipped': {
       const reason = str(data.reason);
       if (reason) view.lines.push({ ...base, kind: 'event', event: 'memory', code: 'skipped', reason });
+      return;
+    }
+    case 'thought.changed': {
+      // The background brain (PANT-2904): "thinking…" when asked, then what it found or why it did not.
+      const change = str(data.change);
+      const thoughtId = str(data.thoughtId);
+      if (!change || !thoughtId) return;
+      const question = textOf(event, 'question');
+      const answer = textOf(event, 'answer');
+      const reason = change === 'answered' ? (data.found === true ? 'found' : 'not_found') : str(data.failure);
+      view.lines.push({
+        ...base,
+        kind: 'event',
+        event: 'thought',
+        code: change,
+        targetId: thoughtId,
+        ...(reason ? { reason } : {}),
+        ...(change === 'asked' && question ? { question } : {}),
+        ...(change === 'answered' && answer ? { answer } : {}),
+      });
       return;
     }
     case 'elevation.state': {

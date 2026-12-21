@@ -5,9 +5,10 @@
 // The plan is made first and then carried out, so a dry run reports what a run would delete.
 import { inTurn } from '../calls/in-turn.js';
 import { indexLine } from '../calls/recall-index.js';
+import { forgetGoneMeetingPeople } from '../contacts-outbox/meeting-forget.js';
 import { RETENTION_SWEPT, writeAudit } from '../log/audit.js';
 import { countPastMeetings, purgePastMeetings } from '../meetings/store.js';
-import { clearWriteAheadLog } from '../store/sqlite.js';
+import { clearWriteAheadLog, type Store } from '../store/sqlite.js';
 import { type DataScope, eraseFound, NOTES } from './erase.js';
 import {
   callsOf,
@@ -212,6 +213,8 @@ export async function sweep(
       });
     });
   });
+  // Past meetings and deleted transcript turns took review rows with them; their proposals follow.
+  await forgetGoneMeetingPeople(db as typeof db & { installMemory?: Store }, scope.receptionistId, scope.salt);
   if (!(await clearWriteAheadLog(db))) notes.push(NOTES.busy);
   return report;
 }

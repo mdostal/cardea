@@ -27,11 +27,13 @@ const NOT_SECRET: Record<string, readonly string[]> = {
   'receptionist.backup': ['requiredSecrets'],
   'receptionist.restore': ['requiredSecrets'],
   'receptionist.remove': ['secretsPurged', 'secretsKept'],
-  'handover.in': ['contact_key'],
-  'handover.out': ['contact_key'],
-  'handover.show': ['contact_key'],
-  'contacts.levels.list': ['contact_key'],
-  'contacts.levels.set': ['contact_key'],
+  // The names of the secrets to type in on the server (`<adapter>:<name>`), never a value.
+  'where.move': ['secrets_to_enter'],
+  'where.receive': ['required_secrets'],
+  // The label of a context item the pipeline sent with its list, never a credential.
+  'dispatch.show': ['key'],
+  // The same context label, shown on the pre-call cheatsheet of a thread a dispatch started (PANT-2946).
+  'inbound.cheatsheet': ['key'],
 };
 const home = '/nonexistent/cardea-home' as HomePath;
 

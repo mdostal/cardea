@@ -18,17 +18,6 @@ import type { InstallSettingsPort } from '../../tunnel/setting.js';
 
 export const PUBLIC_ADDRESS_STEP_ID = 'public_address';
 
-/** What the operator reads before choosing. */
-export const PUBLIC_ADDRESS_STEP_TEXT = [
-  'Public address. The phone carrier has to reach Cardea over the internet (https and wss), and this',
-  'machine has no public address of its own. Choose one of:',
-  '  cloudflared  Cardea starts a Cloudflare quick tunnel: no account, nothing to set up. Its address is',
-  '               new each time Cardea starts, so Cardea re-binds your number on every start. Quick',
-  '               tunnels carry no uptime guarantee and fall under the Cloudflare terms of use.',
-  '  own_url      You give an https address of your own that already forwards to this machine, for',
-  '               example a reverse proxy. It stays the same across restarts.',
-].join('\n');
-
 const ALLOWED = TUNNEL_PROVIDER_IDS.join(', ');
 
 export const PublicAddressAnswerSchema = z.discriminatedUnion(

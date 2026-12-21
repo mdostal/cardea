@@ -1,3 +1,4 @@
+import { checkOwner } from '../adapters/storage/fs-store.js';
 // Adapter findings for `cardea doctor` and `cardea adapters check` (R0.14, B4.3, B4.8, B4.16).
 //
 // One adapter's `doctor` is run for one receptionist with a read-only context. The run never throws:
@@ -21,17 +22,27 @@ import {
   type SecretBackend,
 } from '@cardea/conversation';
 import { checkStorageFolderPath } from '../adapters/storage/folder.js';
+import {
+  checkResticRepository,
+  findResticBinary,
+  RESTIC_BIN_ENV,
+  RESTIC_SECRETS,
+  STORAGE_RESTIC_ID,
+  storageRestic,
+} from '../adapters/storage/restic.js';
 import { checkNodeVersion, MIN_NODE_VERSION } from '../cli/node-version.js';
 import { assertHomeSafe } from '../home/guards.js';
 import type { HomePath } from '../home/resolve.js';
 import { runningService } from '../home/run-file.js';
 import { redact } from '../log/redact.js';
+import { keyMayWait } from '../phone/carrier-keys.js';
 import { DEFAULT_STORAGE_ADAPTER, installStorageChoice } from '../settings/install.js';
 import { RECEPTIONIST_DB } from '../store/receptionist-store.js';
 import { containedReceptionistDir, parseSlug, type ReceptionistDir, receptionistsEntries } from '../store/slug.js';
 import { openSqlite, openStore } from '../store/sqlite.js';
 import { INSTANCE_DB, openSystemStore } from '../store/system-store.js';
 import { inspectOrphan, isInitialised, notInitialised } from './init.js';
+import { installStorageSecrets } from './install-storage.js';
 import { type ListenConfig, ListenConfigError, resolveListenConfig } from './listen-config.js';
 
 const REDACTED = '[redacted]';
@@ -71,6 +82,19 @@ function asText(value: unknown): string {
   } catch {
     return String(value);
   }
+}
+
+/** The exact command that gives a missing key at a terminal, where the wizard can ask for it. */
+function missingFix(adapter: AdapterDescriptor<string>, name: string, receptionist: string): string {
+  const where = 'it is kept in secrets.env in the Cardea home.';
+  if (adapter.capability === 'secrets' || adapter.capability === 'storage') {
+    return `Run the setup wizard for ${receptionist} and enter ${name} at the ${adapter.id} step; ${where}`;
+  }
+  // A carrier key left for later (PANT-2743) blocks every call; the phone is finished once it is given.
+  const then = keyMayWait(adapter)
+    ? ` Until it is given, ${receptionist} answers no phone calls; then finish the phone with cardea settings wizard ${receptionist} phone.`
+    : '';
+  return `Give ${name} at a terminal: cardea settings wizard ${receptionist} ${adapter.capability}; ${where}${then}`;
 }
 
 /** The findings of one adapter check and the scrubber that keeps its secret values out of any other text. */
@@ -124,7 +148,7 @@ export async function inspectAdapter(target: AdapterDoctorTarget): Promise<Adapt
           raw.push({
             level: 'fail',
             message: `${adapter.id}: required secret missing: ${spec.name}`,
-            fix: `Run the setup wizard for ${receptionist} and enter ${spec.name} at the ${adapter.id} step; it is kept in secrets.env in the Cardea home.`,
+            fix: missingFix(adapter, spec.name, receptionist),
           });
         }
       } catch (error) {
@@ -608,7 +632,7 @@ const mcpClientCheck: Check = ({ env, cwd }) => {
   return [];
 };
 
-const storageCheck: Check = async ({ home }) => {
+const storageCheck: Check = async ({ home, env }) => {
   if (!isInitialised(home)) return [];
   const registry = await openSystemStore(home);
   try {
@@ -636,7 +660,52 @@ const storageCheck: Check = async ({ home }) => {
           },
         ];
       }
+      try {
+        checkOwner(choice.folder, registry.instanceId);
+      } catch {
+        return [
+          {
+            level: 'fail',
+            message: 'Storage folder is unclaimed or belongs to another install.',
+            fix: 'Choose a dedicated empty folder.',
+          },
+        ];
+      }
       return [{ level: 'ok', message: `Storage: folder (storage.folder) at ${choice.folder}` }];
+    }
+    if (choice.adapter === STORAGE_RESTIC_ID) {
+      const check = checkResticRepository(choice.repository ?? '');
+      if (!check.ok) {
+        return [
+          {
+            level: 'fail',
+            message: `Storage: restic (storage.restic) — ${check.reason}`,
+            fix: 'Run cardea storage connect <repository>.',
+          },
+        ];
+      }
+      if (findResticBinary(env) === undefined) {
+        return [
+          {
+            level: 'fail',
+            message: 'Storage is set to storage.restic, but restic is not installed on this machine.',
+            fix: `Install restic, or set ${RESTIC_BIN_ENV} to its absolute path.`,
+          },
+        ];
+      }
+      const secrets = installStorageSecrets(home, env, storageRestic);
+      if ((await secrets.get(RESTIC_SECRETS.password)) === undefined) {
+        return [
+          {
+            level: 'fail',
+            message: 'Storage is set to storage.restic, but the repository password is not stored.',
+            fix: 'Run cardea storage connect <repository> and type the password.',
+          },
+        ];
+      }
+      return [
+        { level: 'ok', message: `Storage: encrypted off-site backups (storage.restic) to a ${check.kind} repository` },
+      ];
     }
     return [{ level: 'ok', message: `Storage: ${choice.adapter}` }];
   } finally {

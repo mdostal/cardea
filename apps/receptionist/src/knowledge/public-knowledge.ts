@@ -5,7 +5,7 @@
 import { guardedPublicReader, type PublicKnowledgeReader } from '@cardea/conversation/public';
 import { grantedLevels, sharedPublic } from './levels.js';
 
-export { type AnswerEntry, type LevelSearch, levelSearchFor } from './levels.js';
+export { type AnswerEntry, type LevelSearch, levelSearchFor, readableLevelIds } from './levels.js';
 
 import { PUBLIC_ENTRY_DROPPED, writeAudit } from '../log/audit.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
