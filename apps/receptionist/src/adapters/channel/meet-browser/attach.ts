@@ -55,6 +55,7 @@ export function isLoopbackAddress(address: string): boolean {
 export interface AttachOptions {
   /** The Chrome program. Production uses `google-chrome-stable` from PATH. */
   binary: string;
+  ownedOnly?: boolean;
   /** Where the debugging port listens. Loopback only. */
   address?: string;
   /**
@@ -203,6 +204,7 @@ export async function attachChrome(dir: string, opts: AttachOptions): Promise<At
   const address = opts.address ?? DEBUG_ADDRESS;
   let child: ChildProcess | undefined;
   let endpoint = readEndpoint(dir);
+  if (opts.ownedOnly && endpoint && (await answers(address, endpoint))) throw new ProfileInUseError();
   if (!endpoint || !(await answers(address, endpoint))) {
     // A file left by a Chrome that is gone names a port somebody else may have now.
     rmSync(join(profileOf(dir), PORT_FILE), { force: true });
