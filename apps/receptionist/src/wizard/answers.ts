@@ -26,13 +26,18 @@ import {
   type PlanField,
   SECRET_PROVIDED,
   setupAdapters,
+  type WizardPlanOptions,
 } from './plan.js';
 import { answersRulesStep, answersStep } from './steps/answers.js';
+import { CONTEXT_ASKS_NOW_STEP, CONTEXT_ASKS_STEP } from './steps/context-asks.js';
 import { choiceHeader, IDENTITY_STEP, isSetupCapability, presetOf, SETUP_CHOICES, TYPE_STEP } from './steps/core.js';
+import { ADDRESS_STEP, ADDRESS_URL_STEP } from './steps/operator-address.js';
 import { EXISTING_NUMBERS_STEP, PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
 import { REACH_STEP } from './steps/reach.js';
 import { RECORDING_STEP } from './steps/recording.js';
+import { ROOM_SOUND_STEP } from './steps/room-sound.js';
 import { FORWARD_TARGET_STEP, SCREENING_STEP } from './steps/screening.js';
+import { soundStep } from './steps/sound.js';
 import { normalizeStackAnswers, STACK_KEY, STACK_RECOMMENDED_KEY, STORAGE_PIECE, stackHeader } from './steps/stack.js';
 import { STORAGE_ADAPTER_KEY, STORAGE_STEP } from './steps/storage.js';
 
@@ -118,11 +123,17 @@ function knownFields(registry: Registry): Map<string, PlanField> {
     FORWARD_TARGET_STEP,
     answersStep(),
     answersRulesStep(),
+    soundStep({}),
+    CONTEXT_ASKS_NOW_STEP,
+    CONTEXT_ASKS_STEP,
     RECORDING_STEP,
+    ROOM_SOUND_STEP,
     REACH_STEP,
     PHONE_NUMBER_STEP,
     EXISTING_NUMBERS_STEP,
     PUBLIC_ADDRESS_STEP,
+    ADDRESS_STEP,
+    ADDRESS_URL_STEP,
   ]) {
     for (const field of step.fields) fields.set(field.name, field);
   }
@@ -182,7 +193,7 @@ export function loadAnswersFile(path: string, registry: Registry): LoadedAnswers
 /** `loadAnswersFile` over text already read. `source` names the file in messages. */
 export function parseAnswers(
   text: string,
-  opts: { source: string; baseDir: string; registry: Registry },
+  opts: { source: string; baseDir: string; registry: Registry; mnemosyneSpaces?: boolean },
 ): LoadedAnswers {
   const { source } = opts;
   const entries = readEntries(text, source);
@@ -243,7 +254,7 @@ export function parseAnswers(
     secrets.set(name, readSecretFile(source, key, target, position));
   }
 
-  checkRequired(source, opts.registry, answers, secrets);
+  checkRequired(source, opts.registry, answers, secrets, { mnemosyneSpaces: opts.mnemosyneSpaces === true });
   return { answers, secrets };
 }
 
@@ -392,13 +403,19 @@ function insideGitWorkTree(file: string): boolean {
  * Refuses a file that leaves a required field of its plan without an answer: what a scripted run
  * would stop on, reported before anything else is done. Declared defaults count as answers.
  */
-function checkRequired(source: string, registry: Registry, given: Answers, secrets: ReadonlyMap<string, Secret>): void {
+function checkRequired(
+  source: string,
+  registry: Registry,
+  given: Answers,
+  secrets: ReadonlyMap<string, Secret>,
+  options: WizardPlanOptions,
+): void {
   const answers: Record<string, AnswerValue> = { ...given };
   for (const name of secrets.keys()) answers[name] = SECRET_PROVIDED;
   // A default can choose an adapter, which adds that adapter's steps: fill until nothing changes.
   for (let changed = true; changed; ) {
     changed = false;
-    for (const step of buildWizardPlan(registry, presetOf(answers), answers).steps) {
+    for (const step of buildWizardPlan(registry, presetOf(answers), answers, undefined, options).steps) {
       for (const field of step.fields) {
         if (answers[field.name] !== undefined || field.default === undefined) continue;
         answers[field.name] = field.default;
@@ -406,7 +423,7 @@ function checkRequired(source: string, registry: Registry, given: Answers, secre
       }
     }
   }
-  for (const step of buildWizardPlan(registry, presetOf(answers), answers).steps) {
+  for (const step of buildWizardPlan(registry, presetOf(answers), answers, undefined, options).steps) {
     for (const field of step.fields) {
       const value = answers[field.name];
       if (!field.required || (value !== undefined && value !== '')) continue;

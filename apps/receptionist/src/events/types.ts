@@ -18,15 +18,29 @@ import {
   JoinRefusalSchema,
   type LeaveReason,
   LeaveReasonSchema,
+  MeetingAudioMetricSchema,
   POLICY_REASONS,
   type PolicyReason,
 } from '../contracts/meeting.js';
+import { OUTBOUND_SURFACES } from '../policy/leak-guard.js';
+import { BOOKING_TIERS } from '../policy/schema.js';
+import { HELD_WHY, SCAM_SIGNALS, TRIAGE_ROUTES, TRIAGE_SIGNALS } from '../triage/types.js';
+
+/**
+ * What a conversation's usage is counted against (PANT-2889): the carrier (or meeting service) it was
+ * connected on, the speech it listened to (STT) and spoke (TTS), and the model that answered.
+ */
+export const USAGE_CAPABILITIES = ['carrier', 'stt', 'tts', 'model'] as const;
+export type UsageCapability = (typeof USAGE_CAPABILITIES)[number];
+/** The unit of one usage amount: milliseconds connected or listened, characters spoken, tokens in or out. */
+export const USAGE_UNITS = ['ms', 'chars', 'input_tokens', 'output_tokens'] as const;
+export type UsageUnit = (typeof USAGE_UNITS)[number];
 
 /** The longest untrusted text an event carries, in characters (code points). */
 export const UNTRUSTED_TEXT_MAX = 2000;
 
 /** Where a piece of untrusted text came from. */
-export const UNTRUSTED_SOURCES = ['party', 'assistant', 'operator', 'summary', 'translation'] as const;
+export const UNTRUSTED_SOURCES = ['party', 'assistant', 'operator', 'summary', 'translation', 'brain'] as const;
 export type UntrustedSource = (typeof UNTRUSTED_SOURCES)[number];
 
 /** Free text from outside, marked as data. */
@@ -109,8 +123,36 @@ export const TEXT_CHANNEL_NOTES = [
   'edit_replaced',
   'edited_after_answer',
   'deleted_after_answer',
+  'observed',
 ] as const;
 export type TextChannelNote = (typeof TEXT_CHANNEL_NOTES)[number];
+
+/**
+ * Why a message was only observed (`channel.note` `observed`, PANT-2937): read into its session and
+ * never answered or drafted for. `observe_only` is the connection's mode; `quarantined` and `held` are
+ * inbound triage's (PANT-2985: a scam, or a sender that could not be checked); the others are the thread's.
+ */
+export const OBSERVE_REASONS = [
+  'observe_only',
+  'operator',
+  'other_tool',
+  'spam',
+  'drafting',
+  'quarantined',
+  'held',
+  // PANT-2946: the reply is the operator's context-first ask, held as a draft; the model takes no turn.
+  'context_ask',
+] as const;
+export type ObserveReasonNote = (typeof OBSERVE_REASONS)[number];
+
+/**
+ * Who let a held reply go out (`reply.sent`, PANT-2940): the operator, approving that one item.
+ * Earned trust (S13.9, PANT-2947) adds the reply kinds the operator promoted.
+ */
+export const SEND_APPROVALS = ['operator', 'earned'] as const;
+
+/** Who answers a thread (PANT-2937), as `thread.owner_changed` carries it. */
+const THREAD_OWNER = z.enum(['cardea', 'other_tool', 'operator']);
 
 const by = z.enum(['model', 'operator']);
 
@@ -138,6 +180,8 @@ export const EVENT_SCHEMAS = {
       /** How the call is recorded as it starts; absent when the host does not say. */
       recording: z.enum(['audio', 'transcript_only']).optional(),
       controls: z.array(z.enum(SESSION_CONTROLS)),
+      /** `terminal`: the operator vouched for a typed caller (`cardea talk --vouched`, PANT-3005); absent otherwise. */
+      vouchedBy: z.enum(['terminal']).optional(),
     }),
     untrusted: untrusted({ caller: untrustedSchema('party') }),
   },
@@ -250,8 +294,46 @@ export const EVENT_SCHEMAS = {
       note: z.enum(TEXT_CHANNEL_NOTES),
       /** For `reply_cut`, how many messages were sent before the cut. */
       parts: count().optional(),
+      /** For `observed`, why the message gets no answer. */
+      why: z.enum(OBSERVE_REASONS).optional(),
     }),
     untrusted: untrusted({}),
+  },
+  'inbound.handoff_mismatch': {
+    data: z.strictObject({ field: z.enum(['owner', 'stage', 'dates', 'links']) }),
+    untrusted: untrusted({}),
+  },
+  'thread.owner_changed': {
+    // Who answers this session's thread now (PANT-2937, plan G24): ids and enums only.
+    data: z.strictObject({
+      owner: THREAD_OWNER,
+      from: z.union([THREAD_OWNER, z.literal('none')]),
+      by: z.enum(['detected', 'operator', 'dispatch']),
+    }),
+    untrusted: untrusted({}),
+  },
+  'reply.sent': {
+    // Cardea sent a held reply on its platform (PANT-2940): the held reply's id and who let it go,
+    // never the text or an address.
+    data: z.strictObject({
+      replyId: eventId(),
+      approval: z.enum(SEND_APPROVALS),
+    }),
+    untrusted: untrusted({}),
+  },
+  'thought.changed': {
+    // The background brain (PANT-2904): a thought was asked, got a detail, was answered or failed, or
+    // left the backlog (told, dropped, given up). Its question is the front model's words and its
+    // answer the brain's: untrusted, under `untrusted`.
+    data: z.strictObject({
+      thoughtId: eventId(),
+      change: z.enum(['asked', 'added', 'answered', 'failed', 'told', 'dropped', 'given_up']),
+      status: z.enum(['thinking', 'answered', 'failed']),
+      found: z.boolean().optional(),
+      failure: z.enum(['timeout', 'model']).optional(),
+      ms: count().optional(),
+    }),
+    untrusted: untrusted({ question: untrustedSchema('assistant'), answer: untrustedSchema('brain') }),
   },
   'memory.skipped': {
     // A turn was answered without a search of the caller's earlier conversations (m6-recall).
@@ -266,6 +348,56 @@ export const EVENT_SCHEMAS = {
       method: z.enum(['passphrase', 'internal_call', 'outside_party']),
       attempts: count().optional(),
       maxAttempts: count().optional(),
+    }),
+    untrusted: untrusted({}),
+  },
+  'policy.refused': {
+    // The leak guard took a booking page of a higher tier out of an outbound text (S13.5, PANT-2938).
+    // Tiers, a surface and counts only: never the link or the text it was in.
+    data: z.strictObject({
+      severity: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+      surface: z.enum(OUTBOUND_SURFACES),
+      recipientTier: z.enum(BOOKING_TIERS),
+      linkTier: z.enum(BOOKING_TIERS),
+      links: z.number().int().positive(),
+    }),
+    untrusted: untrusted({}),
+  },
+  'triage.routed': {
+    // The route triage picked for one inbound message (PANT-2942, G23): enums and flags, never its text.
+    data: z.strictObject({
+      route: z.enum(TRIAGE_ROUTES),
+      held: z.boolean(),
+      verified: z.boolean(),
+      seller: z.boolean(),
+      signals: z.array(z.enum(TRIAGE_SIGNALS)),
+      classifier: z.enum(['not_needed', 'used', 'failed', 'unavailable']),
+      /** For a held message, the id of its note (PANT-2985): the sender could not be checked, or triage could not run. */
+      heldWhy: z.enum(HELD_WHY).optional(),
+    }),
+    untrusted: untrusted({}),
+  },
+  'triage.quarantined': {
+    // A message stored in the quarantine for scam signals (G28); `knownContact` makes it reach the operator at once (D88).
+    data: z.strictObject({
+      quarantineId: eventId(),
+      signals: z.array(z.enum(SCAM_SIGNALS)),
+      knownContact: z.boolean(),
+    }),
+    untrusted: untrusted({}),
+  },
+  'usage.recorded': {
+    // What the conversation used, by adapter (PANT-2889, D8): facts only, never a price or a plan.
+    // Published once, just before `session.ended` of a conversation that is finished and recorded.
+    data: z.strictObject({
+      items: z.array(
+        z.strictObject({
+          capability: z.enum(USAGE_CAPABILITIES),
+          adapterId: eventId(),
+          unit: z.enum(USAGE_UNITS),
+          amount: count(),
+        }),
+      ),
     }),
     untrusted: untrusted({}),
   },
@@ -384,7 +516,11 @@ export function dataSchemaFindings(schema: z.ZodType, path = 'data'): string[] {
 // or missed meeting is never shown as a call that never ends. `data` holds the state, the joiner's
 // adapter id and a reason enum: never a title, an organiser, a link or dial-in digits.
 
-/** The states a meeting run reports. `waiting` and `operator_asked` are events only, never stored. */
+/**
+ * The states a meeting run reports. `waiting`, `operator_asked`, `changing_room` and `in_room` are events
+ * only, never stored. `in_room` carries `room`: 0 for the main room, else the breakout room's number in
+ * the order it was entered (never the platform's name of it).
+ */
 export const MEETING_STATES = [
   'held',
   'scheduled',
@@ -394,6 +530,8 @@ export const MEETING_STATES = [
   'waiting',
   'in_meeting',
   'operator_asked',
+  'changing_room',
+  'in_room',
   'left',
   'failed',
 ] as const;
@@ -415,8 +553,10 @@ export const MEETING_STATE_REASONS = [
 export const MEETING_STATE_SCHEMAS = {
   data: z.strictObject({
     state: z.enum(MEETING_STATES),
+    audio: MeetingAudioMetricSchema.optional(),
     joinerId: eventId().optional(),
     reason: z.enum(MEETING_STATE_REASONS).optional(),
+    room: z.number().int().min(0).max(999).optional(),
   }),
   untrusted: untrusted({}),
 };
@@ -445,3 +585,21 @@ export const MeetingStateEventSchema = z.strictObject({
   data: MEETING_STATE_SCHEMAS.data,
   untrusted: MEETING_STATE_SCHEMAS.untrusted.optional(),
 });
+
+// Like meeting.state, chat has no conversation or journal. The message time is distinct from the bus stamp.
+export const MeetingChatEventSchema = z.strictObject({
+  seq: z.number().int().positive(),
+  scopeId: eventId(),
+  meetingId: eventId(),
+  at: z.iso.datetime(),
+  type: z.literal('meeting.chat'),
+  data: z.strictObject({ sentAtMs: count() }),
+  untrusted: z.strictObject({
+    author: untrustedSchema('party'),
+    // The event limit counts code points. A supplementary character uses two UTF-16 units.
+    text: untrustedSchema('party').extend({
+      text: z.string().refine((value) => Array.from(value).length <= UNTRUSTED_TEXT_MAX),
+    }),
+  }),
+});
+export type MeetingChatEvent = z.infer<typeof MeetingChatEventSchema>;

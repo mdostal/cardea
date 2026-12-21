@@ -1,11 +1,13 @@
 // The stored calls and messages of one receptionist as its readers see them (s1-call-records-ops).
 // Declared here, beside the store that writes them, so the call path never imports the operations
 // layer (B5.27); `operations/types.ts` re-exports them for the operation handlers.
+import type { ContactRef } from '@cardea/conversation';
 import type { LeaveReason } from '../contracts/meeting.js';
 import type { ComparisonRow } from '../contracts/notes-source.js';
 import type { CallOutcome } from '../contracts/outcome.js';
 import type { CallEvent } from '../events/sqlite-event-store.js';
 import type { AuditActor } from '../log/audit.js';
+import type { CallUsage } from './usage.js';
 
 /** A stored message as the operations read it (s1-call-records-ops). Caller fields are untrusted text. */
 export interface StoredMessage {
@@ -48,11 +50,26 @@ export interface StoredCall {
   meetingId: string | null;
   /** Why the receptionist left that meeting. */
   leaveReason: LeaveReason | null;
+  /** How sure the receptionist was of who called, as the channel (or the operator at the terminal) said. */
+  callerAssurance: ContactRef['assurance'];
 }
 
 /** How a conversation reached the receptionist. */
 export const CALL_PATHS = ['phone', 'browser_voice', 'terminal', 'meeting'] as const;
 export type CallPath = (typeof CALL_PATHS)[number];
+
+/** Who vouched for a caller: the operator at the terminal, or the channel itself (a carrier on a phone). */
+export const VOUCHERS = ['terminal', 'channel'] as const;
+export type VouchedBy = (typeof VOUCHERS)[number];
+
+/**
+ * Who vouched for the caller of a stored call; null for a claimed one. A terminal conversation is a claim
+ * unless the operator vouched for it with `cardea talk --vouched` (PANT-3005), so there it was the terminal.
+ */
+export function vouchedByOf(call: Pick<StoredCall, 'channelId' | 'callerAssurance'>): VouchedBy | null {
+  if (call.callerAssurance === 'claimed') return null;
+  return call.channelId === 'channel.console' ? 'terminal' : 'channel';
+}
 
 /** The path of a stored call; null for a typed conversation in a text channel or on the Talk page. */
 export function callPathOf(call: Pick<StoredCall, 'channelId' | 'runtimeId' | 'meetingId'>): CallPath | null {
@@ -105,6 +122,8 @@ export interface CallRecordsAccess {
   getCall(id: string): Promise<{ call: StoredCall; turns: StoredTurn[] } | undefined>;
   /** The kept conversation events of a call with `seq > afterSeq`, oldest first; undefined when no such call. */
   listEvents(callId: string, afterSeq: number, limit: number): Promise<CallEvent[] | undefined>;
+  /** The newest finished calls and meetings with their usage facts, newest first (PANT-2889). */
+  listUsage?(opts: { limit: number }): Promise<CallUsage[]>;
   /** Stores or updates the operator review for a finished call; undefined when no such call exists. */
   reviewCall(
     callId: string,

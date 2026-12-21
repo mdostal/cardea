@@ -1,0 +1,17 @@
+id: s13-breakouts
+epic: cardea-s13-meetings-you-attend
+title: Follow Meet assignments and return
+status: done
+methodology: bdd
+depends_on: []
+action_id: S13-M08
+ticket: PANT-2765
+description: Handle the join prompt, forced move and return. Keep one meeting, reset the conversation and re-enable
+  captions on entry.
+acceptance_criteria:
+- Offline fixture — main, prompt, breakout, closing and stalled transition DOM states. Emit changing_room then
+  in_room with a number. Never log room names. Leave with room_failed after 30 seconds without arrival.
+- Live check — Move out and back, verify fresh conversations and check captions, chat and available speaker
+  audio in each room.
+references:
+- ../docs/plan.md

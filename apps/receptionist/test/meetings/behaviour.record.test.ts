@@ -13,7 +13,11 @@ afterEach(async () => {
 
 describe('the record of a meeting (J3.91)', () => {
   it('one record per meeting', async () => {
-    h = await behaviourHome({ decisions: [talk('Thank you. What is it about?'), messageTaken()] });
+    // Screened as a call, so that the meeting ends in a message.
+    h = await behaviourHome({
+      settings: { 'meetings.stance': 'screen' },
+      decisions: [talk('Thank you. What is it about?'), messageTaken()],
+    });
     await h.arrive();
     await h.say('Hello, this is Riley.', 'Riley');
     await h.say('The proofs are ready MARKER-SAID.', 'Riley');

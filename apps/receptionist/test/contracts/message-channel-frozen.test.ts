@@ -22,6 +22,8 @@ const SURFACE = [
   'MessageKindChannel',
   'ThreadRef',
   'ExternalAuthor',
+  'MailAuthResult',
+  'InboundMail',
   'InboundEvent',
   'InboundSink',
   'MessageChannelParts',

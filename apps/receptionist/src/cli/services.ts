@@ -4,18 +4,28 @@
 // end of setup, which asks a person through cli/prompt.ts, and the function that starts the service.
 import type { AdapterDescriptor, Registry } from '@cardea/conversation';
 import { serveMemoryStdio } from '../adapters/memory/mcp/bundled-server.js';
+import { mnemosyneSpacesHere } from '../adapters/memory/mnemosyne/index.js';
 import { printingOutcomeSink } from '../channels/console/render.js';
 import { isInitialised } from '../core/init.js';
 import type { ListenConfig } from '../core/listen-config.js';
-import { createAdapterMechanism, instanceServices, type StartedService, startService } from '../core/main.js';
+import {
+  type AdapterMechanismOptions,
+  createAdapterMechanism,
+  instanceServices,
+  type StartedService,
+  startService,
+} from '../core/main.js';
 import { modelFailureLine } from '../core/model-failures.js';
 import {
   openReceptionistRuntime,
   type ReceptionistRuntime,
   type StoredSettingsAccess,
 } from '../core/receptionist-runtime.js';
+import type { MemoryProbe } from '../core/seat-memory.js';
 import { withRunningService } from '../core/service-view.js';
 import type { StartHook } from '../core/start-hooks.js';
+import { openTrialReceptionist } from '../core/stored-try.js';
+import { openStoredVoice, type VoiceOptions } from '../core/stored-voice.js';
 import type { HomePath } from '../home/resolve.js';
 import { createLogger, type Logger } from '../log/logger.js';
 import type { JoinerKinds } from '../meetings/joiners.js';
@@ -44,19 +54,23 @@ export const storedSettings: StoredSettingsAccess = {
   document: async (store) => (await readSettings(store)).document as unknown as ScreeningSettingsDocument,
 };
 
-/** Test seams of the wiring; production passes none. */
+/** Optional service wiring and test overrides. */
 export interface CliSeams {
+  loadMeetingSpeech?: AdapterMechanismOptions['loadMeetingSpeech'];
   /** The adapter list to build the registry from, in place of this build's. */
   adapters?: readonly AdapterDescriptor<string>[];
   /** Which of those adapters join meetings, in place of this build's list. */
   joinerKinds?: JoinerKinds;
   /** The start hooks to run, in place of this build's. */
   hooks?: readonly StartHook[];
+  voice?: VoiceOptions;
   /** Where to listen, in place of what the environment says. */
   listen?: ListenConfig;
   logger?: Logger;
   /** The clock of the meetings, in place of this machine's. */
   meetingsClock?: MeetingRunnerClock;
+  /** The memory of the machine, in place of this machine's. */
+  memory?: MemoryProbe;
   /** How often the running service looks for a change of its text channels. */
   channelsPollMs?: number;
 }
@@ -65,6 +79,7 @@ const mechanismFor = (env: NodeJS.ProcessEnv, seams: CliSeams, logger?: Logger) 
   createAdapterMechanism({
     env,
     stored: storedSettings,
+    ...(seams.loadMeetingSpeech ? { loadMeetingSpeech: seams.loadMeetingSpeech } : {}),
     ...(seams.adapters ? { adapters: seams.adapters } : {}),
     ...(seams.joinerKinds ? { joinerKinds: seams.joinerKinds } : {}),
     ...(logger ? { logger } : {}),
@@ -90,6 +105,7 @@ export function cliWiring(env: NodeJS.ProcessEnv = process.env, seams: CliSeams 
         prompter: createPrompter(),
         answers,
         ...(scope ? { scope } : {}),
+        mnemosyneSpaces: () => mnemosyneSpacesHere(env),
       }),
   };
 }
@@ -114,9 +130,11 @@ export function cliStartService(
       env,
       logger,
       mechanism: mechanismFor(env, seams, logger),
+      ...(seams.voice ? { voice: seams.voice } : {}),
       ...(seams.hooks ? { hooks: seams.hooks } : {}),
       ...(seams.listen ? { config: seams.listen } : {}),
       ...(seams.meetingsClock ? { meetingsClock: seams.meetingsClock } : {}),
+      ...(seams.memory ? { memory: seams.memory } : {}),
       ...(seams.channelsPollMs === undefined ? {} : { channelsPollMs: seams.channelsPollMs }),
     });
   };
@@ -179,6 +197,8 @@ export function cliOpenTalk(env: NodeJS.ProcessEnv, seams: CliSeams = {}): NonNu
       return {
         host: receptionist.host,
         salt: receptionist.salt,
+        // A vouched session (PANT-3005) lets its card update finish before the process ends.
+        settle: () => receptionist.settle(),
         async close() {
           await receptionist.close();
           await runtime.close();
@@ -186,6 +206,74 @@ export function cliOpenTalk(env: NodeJS.ProcessEnv, seams: CliSeams = {}): NonNu
       };
     } catch (error) {
       await runtime.close().catch(() => undefined);
+      throw error;
+    }
+  };
+}
+
+/**
+ * Opens one stored receptionist for a try-it conversation (`cardea try <slug>`, PANT-3007): its stored rules, model
+ * and knowledge with no memory, recording or stored outcome, and the persona being tried on top.
+ */
+export function cliOpenTry(env: NodeJS.ProcessEnv, seams: CliSeams = {}): NonNullable<CliRuntime['openTry']> {
+  return async (home, { slug, llm, persona, write }) => {
+    if (!isInitialised(home)) throw new Error(`There is no Cardea instance at ${home}; run cardea init.`);
+    const mechanism = mechanismFor(env, seams);
+    const runtime = mechanism.open(home);
+    try {
+      const row = await runtime.access.receptionist(slug);
+      if (row === undefined) throw new Error(`No receptionist ${slug}; run cardea receptionist list.`);
+      if (row.state !== 'ready') throw new Error(`${slug} is ${row.state}; run cardea doctor.`);
+      let lastFailure: string | undefined;
+      const opened = await openTrialReceptionist(
+        {
+          home,
+          slug,
+          runtime,
+          registry: mechanism.registry,
+          settings: storedSettings,
+          ...(llm === undefined ? {} : { llm }),
+          modelFailed(error) {
+            const line = modelFailureLine(slug, error);
+            if (line !== lastFailure) write(line);
+            lastFailure = line;
+          },
+        },
+        persona,
+      );
+      return { ...opened, close: () => opened.close().finally(() => runtime.close()) };
+    } catch (error) {
+      await runtime.close().catch(() => undefined);
+      throw error;
+    }
+  };
+}
+
+export function cliOpenVoice(
+  env: NodeJS.ProcessEnv,
+  seams: CliSeams = {},
+  trial?: boolean,
+): NonNullable<CliRuntime['openVoice']> {
+  return async (home, slug, signal) => {
+    if (!isInitialised(home)) throw new Error('Run cardea setup to configure browser voice.');
+    const mechanism = mechanismFor(env, seams);
+    const runtime = mechanism.open(home);
+    try {
+      const desk = await openStoredVoice(
+        { home, slug, runtime, registry: mechanism.registry, settings: storedSettings },
+        signal,
+        // A spoken try-it conversation (PANT-3007): the stored persona, with no memory and nothing stored.
+        trial === true ? { persona: () => ({}) } : undefined,
+      );
+      if (!desk) throw new Error(`Set up browser voice for ${slug} in the setup wizard.`);
+      return {
+        ...desk,
+        ...(seams.voice?.basePort ? { port: seams.voice.basePort } : {}),
+        ...(seams.voice?.workerScript ? { workerScript: seams.voice.workerScript } : {}),
+        close: () => desk.close().finally(() => runtime.close()),
+      };
+    } catch (error) {
+      await runtime.close();
       throw error;
     }
   };

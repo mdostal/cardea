@@ -7,6 +7,13 @@
 //
 // This is application data about this build's adapters. The engine's descriptor is unchanged.
 import type { Answers } from '@cardea/conversation';
+import {
+  BOOKING_GOOGLE_CALENDAR_FIELD,
+  BOOKING_GOOGLE_CLIENT_FIELD,
+  BOOKING_GOOGLE_ID,
+  BOOKING_GOOGLE_SLOT_FIELD,
+  slotMinutesProblem,
+} from '../adapters/booking/google/index.js';
 import { routing } from '../adapters/channel/phone-plivo/descriptor.js';
 import { SAME_ACCOUNT_FIELD } from '../adapters/channel/phone-twilio/descriptor.js';
 import {
@@ -18,6 +25,8 @@ import { LLM_KEY_SECRET, modelFromAnswers } from '../adapters/llm/descriptor-com
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
 import { GOOGLE_TTS_REUSE_FIELD, TTS_GOOGLE_ID } from '../adapters/tts/google.js';
 import { REUSE_FIELD, TTS_OPENAI_ID } from '../adapters/tts/openai.js';
+import { GEMINI_LIVE_REUSE_FIELD } from '../adapters/voice-runtime/gemini-live/descriptor.js';
+import { GEMINI_LIVE_RUNTIME_ID } from '../adapters/voice-runtime/gemini-live/runtime.js';
 import { SPEECH_KEY_SECRET } from '../adapters/voice-runtime/livekit/descriptor.js';
 import { LIVEKIT_RUNTIME_ID } from '../adapters/voice-runtime/livekit/runtime.js';
 
@@ -100,6 +109,13 @@ const googleSpeech: AdapterAnswers = ({ [GOOGLE_TTS_REUSE_FIELD]: reuse, ...sett
   ...(reuse === true ? { copies: [{ name: LLM_KEY_SECRET, from: GOOGLE_MODEL_KEY }] } : {}),
 });
 
+/** Gemini Live asks whether to copy the Google model's key, and leaves a blank voice to the character. */
+const geminiLive: AdapterAnswers = ({ [GEMINI_LIVE_REUSE_FIELD]: reuse, ...own }) => ({
+  ok: true,
+  settings: Object.fromEntries(Object.entries(own).filter(([, value]) => filled(value))),
+  ...(reuse === true ? { copies: [{ name: LLM_KEY_SECRET, from: GOOGLE_MODEL_KEY }] } : {}),
+});
+
 const embeddings =
   (providerId: EmbeddingsProviderId): AdapterAnswers =>
   (own) => {
@@ -112,6 +128,31 @@ const embeddings =
       ...(reuse ? { copies: [{ name: LLM_KEY_SECRET, from: `llm.${providerId}.${LLM_KEY_SECRET}` }] } : {}),
     };
   };
+
+/**
+ * Google booking: the meeting length is typed as text, and a calendar left blank is created at the
+ * terminal after the review (wizard/booking-google.ts). A script names the calendar it books on.
+ */
+const bookingGoogle: AdapterAnswers = (own) => {
+  const calendar = String(own[BOOKING_GOOGLE_CALENDAR_FIELD] ?? '').trim();
+  if (calendar === '') {
+    return {
+      ok: false,
+      reason: `no calendar was given: run cardea settings wizard <slug> booking at a terminal to create one, or give ${BOOKING_GOOGLE_ID}.${BOOKING_GOOGLE_CALENDAR_FIELD}.`,
+    };
+  }
+  const slotProblem = slotMinutesProblem(own[BOOKING_GOOGLE_SLOT_FIELD]);
+  if (slotProblem !== undefined) return { ok: false, reason: `${BOOKING_GOOGLE_SLOT_FIELD} ${slotProblem}` };
+  const slot = String(own[BOOKING_GOOGLE_SLOT_FIELD] ?? '').trim();
+  return {
+    ok: true,
+    settings: {
+      clientId: own[BOOKING_GOOGLE_CLIENT_FIELD],
+      calendar,
+      ...(slot === '' ? {} : { slotMinutes: Number(slot) }),
+    },
+  };
+};
 
 export const ADAPTER_ANSWERS: Readonly<Record<string, AdapterAnswers>> = Object.freeze({
   'llm.openai': llm,
@@ -131,6 +172,8 @@ export const ADAPTER_ANSWERS: Readonly<Record<string, AdapterAnswers>> = Object.
   'channel.phone-twilio': phoneTwilio,
   [NUMBERS_TWILIO_ID]: numbersTwilio,
   [LIVEKIT_RUNTIME_ID]: livekit,
+  [GEMINI_LIVE_RUNTIME_ID]: geminiLive,
   [TTS_OPENAI_ID]: openaiSpeech,
   [TTS_GOOGLE_ID]: googleSpeech,
+  [BOOKING_GOOGLE_ID]: bookingGoogle,
 });

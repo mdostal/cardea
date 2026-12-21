@@ -110,6 +110,16 @@ export function eventLineText(line: EventLine): string {
       return line.reason === 'late'
         ? 'answered without earlier conversations: the search took too long'
         : 'answered without earlier conversations: the search failed';
+    case 'thought': {
+      const id = /^t[0-9]{1,3}$/.test(line.targetId ?? '') ? `thought ${line.targetId}` : 'a thought';
+      if (line.code === 'asked') return `thinking in the background… (${id})`;
+      if (line.code === 'added') return `${id}: the caller added a detail, thinking again`;
+      if (line.code === 'answered') return line.reason === 'found' ? `${id} is ready` : `${id}: nothing found`;
+      if (line.code === 'failed') return line.reason === 'timeout' ? `${id} ran out of time` : `${id} failed`;
+      if (line.code === 'told') return `${id} brought into the conversation`;
+      if (line.code === 'dropped') return `${id} dropped: the caller made it moot`;
+      return `${id} not brought in: left for you as a follow-up`;
+    }
     case 'elevation':
       if (line.code === 'elevated') {
         return line.reason === 'internal_call' ? 'elevated: internal call' : 'elevated: passphrase accepted';

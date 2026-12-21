@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -86,5 +86,109 @@ describe('scripts/audit-check.mjs', () => {
     expect(withOtherHigh.status).toBe(1);
     expect(withOtherHigh.stdout).toContain('suppressed: GHSA-aaaa-bbbb-cccc');
     expect(withOtherHigh.stderr).toContain('GHSA-dddd-eeee-ffff');
+  });
+
+  describe('network errors from npm audit', () => {
+    const exceptions = JSON.stringify({ exceptions: [] });
+
+    /**
+     * Runs the script against a stub `npm` that prints one scripted answer per call (the last answer
+     * repeats), and returns the result with the number of times the stub was called.
+     */
+    function runWithStubNpm(answers: Array<{ stdout: string; stderr?: string; status: number }>) {
+      const dir = mkdtempSync(join(tmpdir(), 'cardea-audit-retry-'));
+      const exceptionsPath = join(dir, 'exceptions.json');
+      writeFileSync(exceptionsPath, exceptions);
+      const countPath = join(dir, 'calls');
+      writeFileSync(countPath, '');
+      answers.forEach((answer, index) => {
+        writeFileSync(join(dir, `answer-${index}.out`), answer.stdout);
+        writeFileSync(join(dir, `answer-${index}.err`), answer.stderr ?? '');
+        writeFileSync(join(dir, `answer-${index}.status`), String(answer.status));
+      });
+      const stub = join(dir, 'npm');
+      writeFileSync(
+        stub,
+        [
+          '#!/usr/bin/env bash',
+          `dir=${JSON.stringify(dir)}`,
+          'echo call >> "$dir/calls"',
+          'n=$(($(wc -l < "$dir/calls") - 1))',
+          `last=${answers.length - 1}`,
+          '[ "$n" -gt "$last" ] && n=$last',
+          'cat "$dir/answer-$n.out"',
+          'cat "$dir/answer-$n.err" >&2',
+          'exit "$(cat "$dir/answer-$n.status")"',
+        ].join('\n'),
+      );
+      chmodSync(stub, 0o755);
+      const result = spawnSync(
+        process.execPath,
+        [script, '--npm', stub, '--retry-delay-ms', '0', '--exceptions', exceptionsPath, '--today', '2026-06-01'],
+        { encoding: 'utf8' },
+      );
+      const calls = readFileSync(countPath, 'utf8').split('\n').filter(Boolean).length;
+      return { status: result.status, stdout: result.stdout, stderr: result.stderr, calls };
+    }
+
+    const timeout = JSON.stringify({
+      error: {
+        code: 'ETIMEDOUT',
+        summary:
+          'request to https://registry.npmjs.org/-/npm/v1/security/advisories/bulk failed, reason: read ETIMEDOUT',
+      },
+    });
+    const clean = JSON.stringify(makeReport([]));
+
+    for (const code of ['ETIMEDOUT', 'ECONNRESET', 'EAI_AGAIN', 'ENOTFOUND']) {
+      it(`retries once after ${code} and passes when the second run is clean`, () => {
+        const result = runWithStubNpm([
+          { stdout: JSON.stringify({ error: { code, summary: `audit endpoint failed: ${code}` } }), status: 1 },
+          { stdout: clean, status: 0 },
+        ]);
+        expect(result.calls).toBe(2);
+        expect(result.status).toBe(0);
+        expect(result.stderr).toContain('retrying once');
+        expect(result.stdout).toContain('audit-check: ok');
+      });
+    }
+
+    it('retries once after an empty answer', () => {
+      const result = runWithStubNpm([
+        { stdout: '', status: 1 },
+        { stdout: clean, status: 0 },
+      ]);
+      expect(result.calls).toBe(2);
+      expect(result.status).toBe(0);
+    });
+
+    it('retries only once, then reports the network error as the failure', () => {
+      const result = runWithStubNpm([{ stdout: timeout, status: 1 }]);
+      expect(result.calls).toBe(2);
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain('npm audit returned an error');
+    });
+
+    it('does not retry a real finding, and still fails on it', () => {
+      const finding = JSON.stringify(
+        makeReport([{ id: 'GHSA-aaaa-bbbb-cccc', severity: 'high', pkg: 'pkg-a', title: 'a real high' }]),
+      );
+      const result = runWithStubNpm([
+        { stdout: finding, status: 1 },
+        { stdout: clean, status: 0 },
+      ]);
+      expect(result.calls).toBe(1);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('GHSA-aaaa-bbbb-cccc');
+    });
+
+    it('does not retry an error that is not a network error', () => {
+      const result = runWithStubNpm([
+        { stdout: JSON.stringify({ error: { code: 'E401', summary: 'unauthorized' } }), status: 1 },
+        { stdout: clean, status: 0 },
+      ]);
+      expect(result.calls).toBe(1);
+      expect(result.status).not.toBe(0);
+    });
   });
 });

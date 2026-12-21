@@ -128,7 +128,7 @@ export function checkScenario(s) {
  * receptionist. `modules` are the application modules of MODULES, `engine` is `@cardea/conversation`.
  */
 export async function runSuite({ modules, engine, z, YAML, scenario, answers, scratch, adapters, log = () => {} }) {
-  const { contactId, operations, program, services } = modules;
+  const { operations, program, services } = modules;
   const home = join(scratch, 'home');
   const env = { ...process.env, CARDEA_HOME: home };
   const seams = { adapters: adapters ?? modules.adapters.ADAPTERS };
@@ -224,6 +224,15 @@ export async function runSuite({ modules, engine, z, YAML, scenario, answers, sc
     }
   }
 
+  return probeInstall({ modules, engine, z, scenario, home, adapters, log });
+}
+
+/** Exercise the supplied install as it stands. Never run setup or approve changes here. */
+export async function probeInstall({ modules, engine, z, scenario, home, adapters, log = () => {} }) {
+  const { contactId, services } = modules;
+  const env = { ...process.env, CARDEA_HOME: home };
+  const seams = { adapters: adapters ?? modules.adapters.ADAPTERS };
+  const receptionists = scenario.receptionists;
   const judges = new Map();
   let runtimeOpen;
   const items = [

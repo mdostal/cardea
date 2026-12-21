@@ -160,7 +160,7 @@ const approveInput = z.strictObject({
 export const repliesApproveOperation: Operation<typeof approveInput, typeof oneOutput> = {
   name: 'replies.approve',
   description:
-    'Approve a held reply and send it once on its channel. Approving twice sends once. Optional text overrides the draft while keeping both texts.',
+    'Approve a held reply and send it once on its channel. Approving twice sends once. Optional text overrides the draft while keeping both texts. A Gmail draft is sent as Gmail holds it, only while its connection is in approve_before_send or auto_screen, and only after the leak guard passes it; over MCP approving a Gmail draft is refused with the terminal command.',
   input: approveInput,
   output: oneOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -168,6 +168,15 @@ export const repliesApproveOperation: Operation<typeof approveInput, typeof oneO
   scopes: ['write'],
   mutates: true,
   async handler(ctx, { slug, id, text }) {
+    // Mail leaves the operator's own mailbox: only the operator lets it go, never an MCP client (PANT-2940).
+    if (ctx.via === 'mcp') {
+      const found = await repliesServicesOf(ctx).show(ctx.home, slug, id);
+      if (found !== undefined && /^channel\.gmail(:|$)/.test(found.reply.channelId)) {
+        throw new RefusedOperationError(
+          `Sending mail needs you: run cardea replies approve ${slug} ${id} in a terminal, or approve it on the Waiting replies screen.`,
+        );
+      }
+    }
     const res = await repliesServicesOf(ctx).approve(ctx.home, slug, id, text);
     if (!res.ok) throw new RefusedOperationError(res.reason);
     return { reply: toRow(res.reply) };

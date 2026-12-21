@@ -1,0 +1,20 @@
+id: s13-hosting
+epic: cardea-s13-meetings-you-attend
+title: Create and host a Meet safely
+status: pending
+methodology: bdd
+depends_on: []
+action_id: S13-M11
+ticket: PANT-2776
+description: Reuse booking.create for scheduled Meet links. Share its provider path for standalone link creation.
+  Hold external invitations for approval and expose the link internally. Check organiser rights in the signed-in
+  browser.
+acceptance_criteria:
+- Offline fixture — join button variants, delayed mic permission, missing host controls and two identical guest
+  labels. Recover a delayed microphone. Ask per knock by default. Require verified invitation identity for
+  invited-only admission and defer uncertainty to the operator. Never rely on bulk admit. Greet each arrival
+  once, announce recording and expose takeover events.
+- Live check — Create one link, check the intended host has controls, admit a test guest, refuse an impostor
+  and take over without a duplicate booking.
+references:
+- ../docs/plan.md

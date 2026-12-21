@@ -40,6 +40,11 @@ export const CHOICE_WORDS: Readonly<Record<string, ChoiceWords>> = Object.freeze
     purpose:
       'For people who run cold outreach campaigns: checks whether a contact is already in one before a reply is drafted.',
   },
+  contacts_sink: {
+    name: 'Contact book',
+    purpose:
+      'Where the people the receptionist meets are offered, after you approve them. Skip it to keep them in Cardea only.',
+  },
   stt: { name: 'Speech to text', purpose: 'Turns what callers say into text.' },
   tts: { name: 'Text to speech', purpose: 'Speaks the receptionist’s replies.' },
 });

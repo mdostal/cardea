@@ -3,7 +3,8 @@
 // `adapters.check` writes and deletes only the adapter's declared probe name. No output holds a value.
 import { isAdapterId } from '@cardea/conversation';
 import { z } from 'zod';
-import { CAN_BE_CHOSEN, NOT_AVAILABLE, NOT_SET } from '../../capabilities.js';
+import { plannedAdapter, plannedRefusalFor } from '../../adapters/planned.js';
+import { CAN_BE_CHOSEN, NOT_AVAILABLE, NOT_SET, PLANNED } from '../../capabilities.js';
 import { OperationError } from '../registry.js';
 import type { Operation } from '../types.js';
 import { slugField } from './fields.js';
@@ -20,8 +21,11 @@ const listOutput = z.strictObject({
       capability: z.string(),
       adapter: z.string().nullable(),
       title: z.string().nullable(),
-      state: z.enum(['active', 'alternative', CAN_BE_CHOSEN, NOT_AVAILABLE]),
+      state: z.enum(['active', 'alternative', CAN_BE_CHOSEN, NOT_AVAILABLE, PLANNED]),
       choose: z.string().nullable(),
+      /** On a planned adapter only: the ticket that builds it and one line on what it will do. */
+      ticket: z.string().optional(),
+      about: z.string().optional(),
     }),
   ),
 });
@@ -30,7 +34,7 @@ const listOutput = z.strictObject({
 export const adaptersListOperation: Operation<typeof listInput, typeof listOutput> = {
   name: 'adapters.list',
   description:
-    'List all capabilities or one capability with their adapters: the active one, the alternatives beside it, and those that can be chosen, each with the command that chooses it. A capability with no adapter is "not available in this version".',
+    'List all capabilities or one capability with their adapters: the active one, the alternatives beside it, and those that can be chosen, each with the command that chooses it. A capability with no adapter is "not available in this version". An adapter that is planned and not built yet is listed after the built ones with the state "planned" and its ticket; it cannot be chosen.',
   input: listInput,
   output: listOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -44,12 +48,13 @@ export const adaptersListOperation: Operation<typeof listInput, typeof listOutpu
       capabilities: filter === undefined ? [...listing.capabilities] : [filter],
       adapters: listing.adapters
         .filter((row) => filter === undefined || row.capability === filter)
-        .map(({ capability, adapter, title, state, choose }) => ({
+        .map(({ capability, adapter, title, state, choose, planned }) => ({
           capability,
           adapter,
           title,
           state: state === 'unavailable' ? NOT_AVAILABLE : state === 'choosable' ? CAN_BE_CHOSEN : state,
           choose,
+          ...(planned === undefined ? {} : { ticket: planned.ticket, about: planned.about }),
         })),
     };
   },
@@ -91,6 +96,8 @@ export const adaptersShowOperation: Operation<typeof showInput, typeof showOutpu
   async handler(ctx, { adapter }) {
     const details = await ctx.services.showAdapter(ctx.home, adapter);
     if (details === undefined) {
+      const planned = plannedAdapter(adapter);
+      if (planned !== undefined) throw new OperationError(plannedRefusalFor(planned));
       throw new OperationError(`There is no adapter ${adapter}; run cardea adapters list.`);
     }
     return {

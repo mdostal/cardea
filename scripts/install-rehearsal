@@ -66,7 +66,7 @@ cardea() { npm run -s cardea -- "$@"; }
 cardea --version
 cardea setup --answers answers.example.yaml
 cardea doctor
-cardea talk example-studio --script apps/receptionist/test/fixtures/conversations/fit-forward.convo.yaml
+cardea talk example-studio --script apps/receptionist/test/fixtures/conversations/example-studio-forward.convo.yaml
 # END-INSTALL-COMMANDS
 REHEARSAL_EOF
 

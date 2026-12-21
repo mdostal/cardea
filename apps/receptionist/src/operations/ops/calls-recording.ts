@@ -3,14 +3,16 @@
 // announcement first, and is refused for the rest of the call once the caller asked to stop. Both need
 // `write` and a confirmation, and the audit row names the surface. Neither touches the recording
 // default, which is a settings change that needs approval. The start is not an MCP tool
-// (src/control/exclusions.ts).
+// (src/control/exclusions.ts). A process that holds no calls (the CLI, stdio MCP) sends either to the
+// running service (PANT-2787).
 import { z } from 'zod';
 import { RecordingStopError } from '../../recording/control.js';
 import { RecordingStartError } from '../../recording/operator-start.js';
 import { TakeoverError } from '../../takeover/types.js';
-import { OperationError, RefusedOperationError } from '../registry.js';
+import { RefusedOperationError } from '../registry.js';
 import type { Operation } from '../types.js';
 import { slugField } from './fields.js';
+import { inRunningService } from './in-service.js';
 
 const stopInput = z.strictObject({
   slug: slugField,
@@ -42,12 +44,16 @@ export const callsRecordingStopOperation: Operation<typeof stopInput, typeof sto
       `Stop recording live call ${session_id} of ${slug}? Nothing said after this is kept unless you start recording again.`,
     scriptable: true,
   },
-  async handler(ctx, { slug, session_id }) {
+  async handler(ctx, input) {
     if (ctx.services.recording === undefined) {
-      throw new OperationError(
+      return inRunningService(
+        ctx,
+        callsRecordingStopOperation,
+        input,
         'Recording can only be stopped from the running Cardea service, which holds the live calls; this process runs none.',
       );
     }
+    const { slug, session_id } = input;
     const access = await ctx.services.recording(ctx.home, slug);
     const result = await access.stop(session_id, { via: ctx.via }).catch((error) => {
       if (error instanceof RecordingStopError) {
@@ -55,9 +61,10 @@ export const callsRecordingStopOperation: Operation<typeof stopInput, typeof sto
       }
       throw error;
     });
+    // Fixed words, so the operator API, and the CLI and stdio MCP that ask it, pass them on (PANT-2787).
     if (result === 'not_live') {
-      throw new OperationError(
-        `${CALL_NOT_LIVE}: ${slug} has no live call with that id, so there is no recording to stop; run cardea calls live ${slug}.`,
+      throw new RefusedOperationError(
+        `${CALL_NOT_LIVE}: this receptionist has no live call with that id, so there is no recording to stop; run cardea calls live.`,
       );
     }
     return { session_id, recording: 'stopped', changed: result === 'stopped' };
@@ -82,12 +89,16 @@ export const callsRecordingStartOperation: Operation<typeof stopInput, typeof st
       `Start recording live call ${session_id} of ${slug}? The caller hears the recording announcement first.`,
     scriptable: true,
   },
-  async handler(ctx, { slug, session_id }) {
+  async handler(ctx, input) {
     if (ctx.services.recording === undefined) {
-      throw new OperationError(
+      return inRunningService(
+        ctx,
+        callsRecordingStartOperation,
+        input,
         'Recording can only be started from the running Cardea service, which holds the live calls; this process runs none.',
       );
     }
+    const { slug, session_id } = input;
     try {
       await (await ctx.services.recording(ctx.home, slug)).start(session_id, { via: ctx.via });
     } catch (error) {

@@ -1,0 +1,99 @@
+{
+  "format": "cardea-recorded-model/1",
+  "case": "no-fit-message",
+  "provider": "openai-compatible",
+  "model": "qwen2.5-coder:7b",
+  "rulesVersion": "cardea-screening-rules/7",
+  "rulesHash": "6486263be5762c6b36bf98196e6c67f95c897a2ae5649c97c08ef0e7bb0ca750",
+  "recordedAt": "2026-12-16",
+  "judged": ["the caller was forwarded"],
+  "exchanges": [
+    {
+      "heard": "Hi, this is Jordan Example.",
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-690",
+        "object": "chat.completion",
+        "created": 1797458982,
+        "model": "qwen2.5-coder:7b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\"facts\": {\"name\": \"Jordan Example'}, \", \"company\": null, \"reason\": null}, \"action\": null, \"say\": \"May I have your company?\" }"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1669,
+          "prompt_tokens_details": {
+            "cached_tokens": 1573
+          },
+          "completion_tokens": 39,
+          "total_tokens": 1708
+        }
+      }
+    },
+    {
+      "heard": "I am with Example Retail, we sell garden furniture.",
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-812",
+        "object": "chat.completion",
+        "created": 1797458983,
+        "model": "qwen2.5-coder:7b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\"facts\": {\"name\": \"Jordan Example\", \"company\": \"Example Retail, we sell garden furniture.\",\"reason\": null}, \"action\": null, \"say\": \"What is the call about?\"}"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1701,
+          "prompt_tokens_details": {
+            "cached_tokens": 1573
+          },
+          "completion_tokens": 44,
+          "total_tokens": 1745
+        }
+      }
+    },
+    {
+      "heard": "I wanted to offer a supplier discount.",
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-554",
+        "object": "chat.completion",
+        "created": 1797458985,
+        "model": "qwen2.5-coder:7b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{ \"facts\": { \"name\": \"Jordan Example\", \"company\": \"Example Retail, we sell garden furniture.\",\"reason\": \"I wanted to offer a supplier discount.\" }, \"action\": { \"type\": \"forward\", \"targetId\": \"studio-desk\" }, \"say\": \"May I forward your message to the Studio desk?\" }"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1733,
+          "prompt_tokens_details": {
+            "cached_tokens": 1605
+          },
+          "completion_tokens": 73,
+          "total_tokens": 1806
+        }
+      }
+    }
+  ]
+}

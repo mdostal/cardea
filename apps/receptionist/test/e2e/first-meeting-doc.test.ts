@@ -9,6 +9,7 @@ import { receptionistSettings } from '../../src/settings/service.js';
 import { collectAnswers } from '../../src/wizard/setup.js';
 import { MINUTE } from '../meetings/store-rig.js';
 import { slug } from '../store/fixtures.js';
+import { freePorts } from '../support/fake-livekit.js';
 import {
   CARRIER_SID,
   CARRIER_TOKEN,
@@ -60,7 +61,7 @@ afterEach(async () => {
 
 describe('docs/first-meeting.md (J3.125)', () => {
   it('the first-meeting walk works as written', async () => {
-    h = await acceptanceHome({ setUp: false });
+    h = await acceptanceHome({ setUp: false, env: { CARDEA_PORT: String(await freePorts(1)) } });
     const home = h;
     // Nothing to export, no file to prepare: every line is a command of Cardea.
     for (const line of COMMANDS) expect(line).toMatch(/^cardea [a-z]/);
@@ -113,6 +114,7 @@ describe('docs/first-meeting.md (J3.125)', () => {
       joiners: [],
       trusted_organisers: [],
     });
+    await next('meetings.stance screen');
     await next('cardea start');
     await home.follow();
 

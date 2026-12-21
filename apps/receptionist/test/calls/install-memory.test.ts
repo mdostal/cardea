@@ -13,7 +13,7 @@ import { createCallHost } from '../../src/calls/host.js';
 import { createRecallIndex } from '../../src/calls/recall-index.js';
 import { createReceptionist, initInstance } from '../../src/core/init.js';
 import { contactIdFor } from '../../src/knowledge/contact-id.js';
-import { installKeepReceptionist, installSharedMemory, readInstallDocument } from '../../src/settings/install.js';
+import { installSharedMemory, readInstallDocument } from '../../src/settings/install.js';
 import { migrateToInstallMemory } from '../../src/store/migrate-install-memory.js';
 import { ReceptionistStores } from '../../src/store/receptionist-store.js';
 import type { HomePath } from '../../src/store/slug.js';
@@ -131,9 +131,8 @@ describe('install-wide caller memory (S8.10, S8.11, S8.12)', () => {
       await sys.setInstallSetting('callers.shared_memory', 'false', { surface: 'cli' });
       const doc = await readInstallDocument(sys);
       expect(doc.callers?.shared_memory).toBe(false);
-      expect(doc.callers?.keep_receptionist).toBe(true);
+      expect(doc.callers).toEqual({ shared_memory: false });
       expect(installSharedMemory(await sys.installSettings())).toBe(false);
-      expect(installKeepReceptionist(await sys.installSettings())).toBe(true);
 
       const storeA = await stores.get(deskA);
       const storeB = await stores.get(deskB);

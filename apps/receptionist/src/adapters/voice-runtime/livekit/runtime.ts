@@ -18,6 +18,7 @@ export const LIVEKIT_CAPABILITIES: RuntimeCapabilities = Object.freeze({
   textOnlyTurns: false,
   // The worker can say a line at any time (the link's `say` message), but nothing here drives it yet.
   operatorSpeech: false,
+  speechToSpeech: false,
 });
 
 /** How long `terminate` waits for the server to delete the room; past it the call returns anyway. */
@@ -32,6 +33,8 @@ export interface LiveKitRuntimeDeps {
   rooms: RoomControl;
   timers: VoiceTimers;
   labelOf?(targetId: string): string | undefined;
+  /** How long a turn runs before the caller hears the wait line; default `WAIT_LINE_AFTER_MS`. */
+  waitLineAfterMs?: number;
   log?: VoiceLog;
 }
 
@@ -113,6 +116,7 @@ export function createLiveKitRuntime(deps: LiveKitRuntimeDeps): LiveKitRuntime {
         timers: deps.timers,
         onEvent,
         labelOf: deps.labelOf,
+        waitLineAfterMs: deps.waitLineAfterMs,
         log: deps.log,
       });
       sessions.set(sessionId, { session, room: bound.room, link: bound.link });
