@@ -225,9 +225,7 @@ it('rejects free text and unexpected attributes even outside marked name fields'
 it('loses both caption rows when the selector hooks disappear', async () => {
   const page = await show(LIVE);
   expect((await reading(page)).sample.captions).toHaveLength(2);
-  await page.evaluate(() => {
-    for (const row of document.querySelectorAll('.nMcdL')) row.className = 'changed';
-  });
+  await page.evaluate("for (const row of document.querySelectorAll('.nMcdL')) row.className = 'changed'");
   expect((await reading(page)).sample.captions).toEqual([]);
 });
 
@@ -236,9 +234,11 @@ it('reduces pre-join in the tab and refuses a different room even with the same 
   const html = await capturePrejoin(page, MEET_LINK, 'join-now');
   expect(html).toContain('Join now');
   expect(html).not.toContain(ADDRESS);
-  await page.route(MEET_LINK, (route) => route.fulfill({ status: 302, headers: { location: '/other' } }));
-  await page.route('**/other', (route) =>
-    route.fulfill({ contentType: 'text/html', body: '<button>Join now</button>' }),
+  await page.route(MEET_LINK, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<script>history.replaceState(null, '', '/other')</script><button>Join now</button>`,
+    }),
   );
   await expect(capturePrejoin(page, MEET_LINK, 'join-now')).rejects.toThrow('Capture rejected');
 });
