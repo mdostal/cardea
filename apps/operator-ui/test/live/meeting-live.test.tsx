@@ -124,5 +124,4 @@ describe('PANT-2804 a meeting the receptionist cannot hear', () => {
     push(services, [meetingState('m-1', 'changing_room')]);
     expect(within(bar()).queryByRole('alert')).toBeNull();
   });
-
 });
