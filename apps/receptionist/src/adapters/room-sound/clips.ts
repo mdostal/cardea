@@ -13,13 +13,13 @@ export const ROOM_SOUND_CLIPS_ID = 'room_sound.clips';
 /** Where room sound plays and where it cannot, as doctor and the docs say it. */
 export const ROOM_SOUND_PATHS = Object.freeze({
   plays: [
-    'Plivo phone calls (Cardea sends the call audio)',
+    'Plivo phone calls with carrier speech or LiveKit (Cardea sends the call audio)',
     'Google Meet through the browser bot (Cardea makes the meeting audio track)',
   ],
   silent: [
     'Twilio phone calls with carrier speech (the carrier makes the voice from text; Cardea sends no audio)',
     'the hosted meeting bot and joinly (the service makes the audio)',
-    'the LiveKit voice runtime (the local talk page only; it carries no call or meeting yet)',
+    'LiveKit meetings and the local talk page',
   ],
 });
 

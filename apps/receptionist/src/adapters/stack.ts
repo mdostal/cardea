@@ -145,7 +145,7 @@ export const ADAPTER_NOTES: Readonly<Record<string, string>> = Object.freeze({
   'voice_runtime.gemini_live':
     'Cost: Google bills Live audio per minute; a three-minute call is a few cents. Speed: low delay; Plivo lines only, and Google hears the callers.',
   'voice_runtime.livekit':
-    'Cost: speech billed per minute by its provider. Speed: low delay; runs a local server on this machine (browser voice only in this version).',
+    'Cost: speech billed per minute by its provider. Speed: low delay; runs a local server on this machine (browser voice and Plivo).',
   'llm.google': 'Cost: lowest per call of the hosted models. Speed: fast.',
   'llm.openai': 'Cost: low per call with the mini model. Speed: fast.',
   'llm.anthropic': 'Cost: higher per call. Speed: fast with the smallest model.',
@@ -185,8 +185,8 @@ export const STACK_CONFLICTS: readonly StackConflict[] = Object.freeze([
   {
     adapter: 'voice_runtime.livekit',
     capability: 'channel',
-    with: ['channel.phone-twilio', 'channel.phone-plivo'],
+    with: ['channel.phone-twilio'],
     reason:
-      'LiveKit voice runs only on the browser voice page on this machine in this version; a phone number needs carrier speech (voice_runtime.carrier_speech).',
+      'LiveKit voice supports the browser and Plivo. On Twilio, a phone number needs carrier speech (voice_runtime.carrier_speech).',
   },
 ]);
