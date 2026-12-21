@@ -219,6 +219,16 @@ export async function fakeGoogle(items: GoogleItem[] = []): Promise<FakeGoogle> 
       if (method === 'POST' && calendar !== undefined) {
         return refusedToken(authorization) ?? insert(calendar, url, body ?? '{}');
       }
+      const oneEvent = /^\/calendar\/v3\/calendars\/([^/]+)\/events\/([^/]+)$/.exec(url.pathname);
+      if (method === 'DELETE' && oneEvent !== null) {
+        const refused = refusedToken(authorization);
+        if (refused !== undefined) return refused;
+        const items = itemsOf(decodeURIComponent(oneEvent[1] as string));
+        const at = items?.findIndex(({ id }) => id === decodeURIComponent(oneEvent[2] as string)) ?? -1;
+        if (items === undefined || at === -1) return json(404, { error: { code: 404, message: 'no such event' } });
+        items.splice(at, 1);
+        return { status: 204, body: '' };
+      }
       if (method === 'POST' && url.pathname === '/calendar/v3/freeBusy') {
         return refusedToken(authorization) ?? freeBusy(body ?? '{}');
       }
