@@ -1,4 +1,4 @@
-// Audio conversion between the phone and Gemini Live (PANT-2921). Plivo carries 8 kHz mu-law both
+// Audio conversion between the phone and Gemini Live and LiveKit (PANT-2921). Plivo carries 8 kHz mu-law both
 // ways; Live hears 16 kHz 16-bit PCM and speaks 24 kHz 16-bit PCM, little-endian, mono. The
 // conversions are plain and deterministic: mu-law per ITU-T G.711, linear interpolation up from
 // 8 kHz, and a three-sample average down from 24 kHz (a box filter, enough for a voice line).

@@ -256,6 +256,24 @@ describe('contacts_sink.rolodex in serve mode', () => {
     expect(deleted).toEqual(['c-1', 'c-2', 'c-1', 'c-2']);
   });
 
+  it('keeps a card another contact shares, since Rolodex keeps one card per person (PANT-3057)', async () => {
+    const fake = fakeRolodex((op) =>
+      op === 'upsert' ? { status: 200, body: { contact: { id: 'c-1' }, created: false } } : undefined,
+    );
+    const s = sink(SERVE, fake);
+    const other = `ct_${'b'.repeat(24)}`;
+    await s.propose(proposalOf());
+    await s.propose(proposalOf({ ref: 'mtg-3', contact: other }));
+    const install = proposalOf().source.install;
+    expect(await s.forget({ install, cardeaContactId: proposalOf().cardeaContactId })).toEqual({
+      removed: 1,
+      failed: 0,
+    });
+    expect(fake.seen.filter((r) => r.url.endsWith('/v1/delete'))).toEqual([]);
+    expect(await s.forget({ install, cardeaContactId: other })).toEqual({ removed: 1, failed: 0 });
+    expect(fake.seen.filter((r) => r.url.endsWith('/v1/delete')).map((r) => r.body.id)).toEqual(['c-1']);
+  });
+
   it('names a refused token without its value', async () => {
     const s = sink(
       SERVE,

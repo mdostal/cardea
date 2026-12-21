@@ -30,7 +30,7 @@ This page describes how a change gets from a branch into `dev` (decisions D11, D
 
 ## Tests never take over the desktop
 
-`scripts/verify`, the gate and every builder run without opening a window or taking focus, even when a desktop is present. A test that needs a visible window (for example the real-Chrome meeting join test) runs only when you set `CARDEA_DESKTOP_TESTS=1` yourself; otherwise it is skipped. `test/boundary/no-desktop-takeover.test.ts` fails when a test looks for a desktop or launches a headed browser without checking that flag.
+`scripts/verify`, the gate and every builder run without opening a window or taking focus, even when a desktop is present. A test that needs a visible window runs only when you set `CARDEA_DESKTOP_TESTS=1` yourself; otherwise it is skipped. `test/boundary/no-desktop-takeover.test.ts` fails when a test looks for a desktop or launches a headed browser without checking that flag, and when anything the Meet joiner starts could inherit the desktop's `DISPLAY`, Wayland, X authority, session bus or sound server. The real-Chrome meeting join test needs no desktop: it runs on Cardea's hidden display (gamescope headless or Xvfb) in its own verify step, `hidden-chrome` (`npm run test:hidden-chrome`), with one worker and only after that boundary test passes. Without a browser or a display program on the machine the step is skipped and says what to install.
 
 ## How a pull request merges
 

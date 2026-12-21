@@ -2,12 +2,14 @@
 // exchange, and the `ui` token resolver. Built by the composition root
 // (core/main.ts) and handed to createOperatorServer, so `http/` imports nothing from here.
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { SignInView } from '../../adapters/index.js';
 import type { HomePath } from '../../home/resolve.js';
 import { createUiSessionReader } from '../../home/token.js';
 import type { OpenRoute, OperatorUiMount } from '../../http/operator.js';
 import type { UiAuditKind } from '../../operations/types.js';
 import { allowedHostsFrom } from '../guards.js';
 import { registerSessionRoute, SESSION_ROUTE } from './session-route.js';
+import { registerSignInRoute } from './sign-in-route.js';
 import { registerUiShell, UI_SHELL_ROUTES } from './static.js';
 
 /** The UI's routes that take no bearer token, each with the reason. */
@@ -24,6 +26,7 @@ export const UI_OPEN_ROUTES: readonly OpenRoute[] = [
 ];
 
 export interface OperatorUiOptions {
+  openSignIn?: (slug: string) => Promise<SignInView>;
   home: HomePath;
   env: Record<string, string | undefined>;
   /** The address the operator listener binds. */
@@ -51,6 +54,17 @@ export function createOperatorUi(opts: OperatorUiOptions): OperatorUiMount {
     },
     register(app: FastifyInstance) {
       registerUiShell(app, opts.dist === undefined ? {} : { dist: opts.dist });
+      if (opts.openSignIn)
+        registerSignInRoute(
+          app,
+          opts.home,
+          {
+            bindHost: opts.bindHost,
+            allowedHosts: allowedHostsFrom(opts.env),
+            ...(opts.extraHosts === undefined ? {} : { extraHosts: opts.extraHosts }),
+          },
+          opts.openSignIn,
+        );
       registerSessionRoute(app, {
         home: opts.home,
         policy: {

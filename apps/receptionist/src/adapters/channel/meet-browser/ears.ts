@@ -1,0 +1,205 @@
+import { z } from 'zod';
+import type { MeetingAudioMetric, MeetingUtterance, StreamingStt } from '../../../contracts/meeting.js';
+import type { JoinerClock } from './joiner.js';
+
+const trackId = z.number().int().positive();
+const packet = z.union([
+  z.object({ id: trackId, ended: z.literal(true) }),
+  z.object({
+    id: trackId,
+    name: z.string().max(120).optional(),
+    at: z.number().nonnegative(),
+    audio: z.string().length(1368),
+  }),
+]);
+
+interface Receiver {
+  stream: ReturnType<StreamingStt>;
+  name?: string;
+  lastVoice?: number;
+  onset?: number;
+  activeAt: number;
+  talking: boolean;
+}
+
+// Meet emits stable deltas, whereas a recognizer final can span several deltas.
+// Keep only the unconsumed words, scoped to this meeting and speaker.
+function words(text: string) {
+  return text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+export function meetingEars(
+  clock: JoinerClock,
+  deliver: (line: MeetingUtterance) => void,
+  barge: (at: number) => void,
+  report: (metric: MeetingAudioMetric) => void,
+  disable: () => void,
+) {
+  const receivers = new Map<number, Receiver>();
+  let open: StreamingStt | undefined;
+  let closed = false;
+  let lastFrame = 0;
+  let lastVoice = -Infinity;
+  const finals: { name?: string; at: number; remaining: string }[] = [];
+  let waiting: { line: MeetingUtterance; since: number }[] = [];
+
+  function covered(line: MeetingUtterance, now: number) {
+    while (finals[0] && now - finals[0].at > 10000) finals.shift();
+    const delta = words(line.text);
+    if (!delta) return false;
+    const match = finals.findIndex(
+      ({ name, remaining }) =>
+        (!name || name === line.speaker) && (remaining === delta || remaining.startsWith(`${delta} `)),
+    );
+    const final = finals[match];
+    if (!final) {
+      // Different recognizers may disagree on wording. Pair one variant only
+      // while the same speaker's final is recent and no new speech has begun.
+      const variant = finals.findIndex(({ name, at }) => name === line.speaker && lastVoice <= at && now - at <= 3500);
+      if (variant < 0) return false;
+      finals.splice(variant, 1);
+      return true;
+    }
+    final.name ??= line.speaker;
+    final.remaining = final.remaining.slice(delta.length).trimStart();
+    if (!final.remaining) finals.splice(match, 1);
+    return true;
+  }
+
+  // Allow server VAD its full endpointing delay (up to 3 s) plus time for a final.
+  // The caption poll also sweeps muted tracks that stop producing frames.
+  function expire(now: number) {
+    for (const [id, receiver] of receivers) {
+      if (now - receiver.activeAt < 5000) continue;
+      receivers.delete(id);
+      receiver.stream.close();
+    }
+  }
+
+  function clear() {
+    open = undefined;
+    finals.length = 0;
+    const retired = [...receivers.values()];
+    receivers.clear();
+    for (const receiver of retired) receiver.stream.close();
+  }
+  function fallback(fallback: NonNullable<MeetingAudioMetric['fallback']>) {
+    if (closed || !open) return;
+    clear();
+    disable();
+    report({ fallback });
+    for (const item of waiting.splice(0)) deliver(item.line);
+  }
+  function frame(raw: unknown) {
+    if (!open || closed) return;
+    const parsed = packet.safeParse(raw);
+    if (!parsed.success) return fallback('capture_failed');
+    const data = parsed.data;
+    let receiver = receivers.get(data.id);
+    if ('ended' in data) {
+      receivers.delete(data.id);
+      receiver?.stream.close();
+      return;
+    }
+    const bytes = Buffer.from(data.audio, 'base64');
+    if (bytes.length !== 1024) return fallback('capture_failed');
+    // LiveKit forwards frame.data.buffer. Never expose the surrounding Node buffer pool.
+    const samples = new Int16Array(Uint8Array.from(bytes).buffer);
+    lastFrame = clock.now();
+    const power = samples.reduce((sum, x) => sum + x * x, 0) / samples.length;
+    const voiced = power >= 520 ** 2;
+    if (!receiver && !voiced) return;
+    try {
+      if (!receiver) {
+        if (receivers.size >= 16) return fallback('capture_failed');
+        let stream: Receiver['stream'] | undefined;
+        stream = open(
+          (text) => {
+            const current = receivers.get(data.id);
+            if (!stream || !current || current.stream !== stream || closed || !text.trim()) return;
+
+            const transcript = text.trim().slice(0, 4000);
+            const now = clock.now();
+            finals.push({ name: current.name, at: now, remaining: words(transcript) });
+            if (finals.length > 32) finals.shift();
+            // A caption already waiting for this exact utterance can supply
+            // a missing name. Never borrow the name from an unrelated line.
+            const labels = new Set(
+              waiting.filter(({ line }) => words(line.text) === words(transcript)).map(({ line }) => line.speaker),
+            );
+            const speaker = current.name || (labels.size === 1 ? [...labels][0] : undefined);
+            waiting = waiting.filter(({ line }) => !covered(line, now));
+            deliver({
+              text: transcript,
+              speaker: speaker || 'Participant',
+              speechEnd: current.lastVoice,
+            });
+          },
+          () => {
+            if (!stream || receivers.get(data.id)?.stream === stream) fallback('stt_failed');
+          },
+        );
+        if (!open) return stream.close();
+        receiver = { stream, talking: false, activeAt: lastFrame };
+        receivers.set(data.id, receiver);
+      }
+      // Require sustained energy before interrupting. Feed the recognizer from
+      // the first voiced frame so the onset of short words is preserved.
+      if (voiced) {
+        receiver.activeAt = lastFrame;
+        if (!receiver.talking && data.at - (receiver.lastVoice ?? 0) > 50) receiver.onset = undefined;
+        lastVoice = lastFrame;
+        receiver.name = data.name || (receiver.talking ? receiver.name : undefined);
+        receiver.lastVoice = data.at;
+        if (!receiver.talking && receiver.onset !== undefined && data.at - receiver.onset >= 120) {
+          receiver.talking = true;
+          barge(receiver.onset);
+        }
+        receiver.onset ??= data.at - 512 / 24;
+      } else {
+        if (data.at - (receiver.lastVoice ?? 0) >= 160) receiver.talking = false;
+        if (!receiver.talking) receiver.onset = undefined;
+      }
+      receiver.stream.push(samples);
+    } catch {
+      fallback('stt_failed');
+    }
+  }
+  return {
+    pause() {
+      clear();
+      waiting.length = 0;
+      lastVoice = -Infinity;
+      disable();
+    },
+    start(stt: StreamingStt) {
+      if (closed) return;
+      open = stt;
+      lastFrame = clock.now();
+    },
+    frame,
+    failed: () => fallback('capture_failed'),
+    captions(lines: MeetingUtterance[]) {
+      if (closed) return;
+      if (!open) {
+        for (const line of lines) deliver(line);
+        return;
+      }
+      const now = clock.now();
+      expire(now);
+      for (const line of lines) {
+        if (!covered(line, now)) waiting.push({ line, since: now });
+      }
+      if (now - lastFrame >= 2500) fallback('no_audio');
+      else if (waiting[0] && now - waiting[0].since >= 3500) fallback('stt_failed');
+    },
+    close() {
+      closed = true;
+      clear();
+      waiting.length = 0;
+    },
+  };
+}
