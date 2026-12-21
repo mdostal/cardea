@@ -24,7 +24,7 @@ const LEAVING = meetingLeavingLine('Example Studio');
 async function waiting(listen?: TextMeetingMedia['listen']): Promise<BehaviourHome> {
   const { caller, decisions } = await fitCaller();
   const home = await behaviourHome({
-    settings: { 'meetings.operator_wait_seconds': '120' },
+    settings: { 'meetings.operator_wait_seconds': '120', 'meetings.stance': 'screen' },
     decisions: [...decisions, messageTaken('Thank you, I will pass that on.')],
   });
   h = home;

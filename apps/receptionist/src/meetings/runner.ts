@@ -629,7 +629,11 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           // Between rooms nobody is listening to what it is.
           if (changing || fetching !== undefined || deps.holds?.(sessionNow()) === true) return;
           if (media.kind === 'runtime' && media.speak === undefined) return;
-          const line = behaviour.dueAnnouncement();
+          // Nothing heard for a while though people are there: it says so, once, instead of going quiet. Not
+          // while it is still saying something itself.
+          const line =
+            behaviour.dueAnnouncement() ??
+            (session?.speaking() === true ? undefined : behaviour.dueDeafNotice(aloneSince !== undefined));
           if (line === undefined) return;
           const spoken =
             session?.say(line, { whole: true }) ?? (media.kind === 'runtime' ? media.speak?.(line) : undefined);

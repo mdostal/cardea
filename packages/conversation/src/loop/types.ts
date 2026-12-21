@@ -51,9 +51,11 @@ export interface ConversationOutcome {
 /**
  * The application's hook on a proposed action. It may pass the action or
  * downgrade it (for example a forward to `take_message`); it never adds a
- * target or a number.
+ * target or a number. It may also withhold the action with `null`: the
+ * conversation then goes on, and the model's line, written for the action, is
+ * replaced by `ScriptedLines.withheld`, or not said at all when there is none.
  */
-export type ActionGate = (action: DecisionAction, state: ConversationState) => DecisionAction;
+export type ActionGate = (action: DecisionAction, state: ConversationState) => DecisionAction | null;
 
 /** A forward target the operator configured, as the engine sees it: an id and a label, never a number. */
 export interface TargetRef {

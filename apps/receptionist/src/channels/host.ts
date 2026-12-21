@@ -391,7 +391,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const combinedContextHook = async (turn: Turn): Promise<readonly ContentPart[]> => {
         const parts: ContentPart[] = [];
         // The caller asks what it can do: the answer's shape and its one bridge question, by id only.
-        if (asksWhatYouDo(partyText(turn))) {
+        if (!policy.takingPart && asksWhatYouDo(partyText(turn))) {
           // Only what this reply may ask: not answered (here or on their card), not let go, not held (PANT-3001).
           const left = asked.askable(progressFacts, partyText(turn));
           parts.push({ type: 'text', text: deskNotice(left), origin: 'system_notice' });
@@ -459,25 +459,26 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             : {}),
           gate: (action, state) => {
             stated = state.facts;
-            return policy.gate.check(action, state.facts, known).action;
+            return policy.gate(action, state, known);
           },
           factKeys: [
             ...new Set([
               ...effective.questions.map(({ id }) => id),
               ...(bookingSession === undefined ? [] : BOOKING_FACTS),
+              ...(policy.factKeys ?? []),
             ]),
           ],
           // The caller said it (PANT-2384) and it answers what was asked, not a claim or a demand (PANT-2730).
           acceptFact: (key, value, said) => isStated(value, said) && answersQuestion(kinds.get(key) ?? 'other', value),
           // Counted when it is said: the engine passes the line through `shapeReply`.
-          askBeforeForward: (state) => asked.nextRequiredQuestion(state.facts),
+          askBeforeForward: (state) => (policy.takingPart ? undefined : asked.nextRequiredQuestion(state.facts)),
           progressNotice: (state, party) => {
             progressFacts = state.facts;
-            const turn = asked.turnNotice(state.facts, party);
+            const turn = policy.takingPart ? undefined : asked.turnNotice(state.facts, party);
             const progress = policy.progressNotice(state.facts, known);
             return turn === undefined ? progress : `${progress} ${turn}`;
           },
-          shapeReply: (text, state, party) => asked.shape(text, state.facts, party),
+          shapeReply: (text, state, party) => (policy.takingPart ? text : asked.shape(text, state.facts, party)),
           context: combinedContextHook,
           ...(recall === undefined ? {} : { rememberedContext: recall }),
           ...(brain === undefined ? {} : { brain }),
