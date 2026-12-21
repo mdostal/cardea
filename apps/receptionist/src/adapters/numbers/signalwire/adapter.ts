@@ -30,7 +30,7 @@ const owned = z.object({ incoming_phone_numbers: z.array(incoming), next_page_ur
 const numbers = '/IncomingPhoneNumbers';
 function resource(id: string) {
   if (!/^[\w-]+$/.test(id)) throw new NumbersError('invalid', 'Invalid SignalWire number ID.');
-  return numbers + '/' + id;
+  return `${numbers}/${id}`;
 }
 
 // Use the Compatibility API so validation, typed confirmation and idempotent binding stay shared.
@@ -41,7 +41,7 @@ export function signalWireNumbers(space: string, project: string, token: string)
       throw new NumbersError('auth', 'Check the SignalWire Space name, project ID and API token.');
     try {
       const response = await fetch(root + path, {
-        headers: { Authorization: 'Basic ' + Buffer.from(project + ':' + token).toString('base64') },
+        headers: { Authorization: `Basic ${Buffer.from(`${project}:${token}`).toString('base64')}` },
         redirect: 'error',
         signal: AbortSignal.timeout(15000),
         ...(form && { method: 'POST', body: new URLSearchParams(form) }),
@@ -89,7 +89,7 @@ export function signalWireNumbers(space: string, project: string, token: string)
     async listIncoming() {
       const rows = [];
       for (let page = 0; page < 100; page++) {
-        const result = await request(numbers + '?Page=' + page, owned);
+        const result = await request(`${numbers}?Page=${page}`, owned);
         rows.push(...result.incoming_phone_numbers);
         if (!result.next_page_uri) return rows;
       }
