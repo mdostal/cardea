@@ -12,6 +12,7 @@ import {
 import type { FaceDocument, FaceRenderer } from '../../../character/live-face/renderer.js';
 import type { JoinRefusal, MeetingUtterance } from '../../../contracts/meeting.js';
 import type { MeetCameraConfig } from './camera.js';
+import { installReceivers, toggleCapture } from './remote-audio.js';
 import { readRooms } from './rooms.js';
 
 // These globals exist only inside the serialized page callbacks. Keep the server's Node types intact.
@@ -393,9 +394,11 @@ export function installVoice(camera?: MeetCameraBoot) {
   };
   const stop = () => {
     generation++;
+    const playing = !!current;
     current?.stop();
     current = undefined;
     limitRoom();
+    return playing ? performance.now() : undefined;
   };
   // Room sound (D79): one looping source into the same output as the voice, never into the analyser
   // (the character's mouth moves with the voice only). The clip arrives at its set, low level.
@@ -450,14 +453,15 @@ export function installVoice(camera?: MeetCameraBoot) {
         if (analyser) source.connect(analyser);
         current = source;
         limitRoom();
-        await new Promise<void>((resolve) => {
+        return new Promise<number>((resolve) => {
+          const started = performance.now();
           source.onended = () => {
             source.disconnect();
             if (current === source) {
               current = undefined;
               limitRoom();
             }
-            resolve();
+            resolve(started);
           };
           source.start();
         });
@@ -482,8 +486,8 @@ export function installVoice(camera?: MeetCameraBoot) {
 interface MeetWindow {
   top: MeetWindow;
   cardeaVoice: {
-    play(encoded: string): Promise<void>;
-    stop(): void;
+    play(encoded: string): Promise<number | undefined>;
+    stop(): number | undefined;
     roomSound(encoded: string): Promise<void>;
     stopRoomSound(): void;
   };
@@ -542,7 +546,7 @@ export function captionReader() {
   };
 }
 
-export function meetPage(page: Page) {
+export function meetPage(page: Page, capture = false) {
   const button = (name: RegExp) => page.getByRole('button', { name }).first();
   const hangup = button(/^leave call/i);
   const join = button(/^(join now(?: without camera)?|ask to join)$/i);
@@ -574,6 +578,8 @@ export function meetPage(page: Page) {
   };
 
   let admitted = false;
+  let receive: ((packet: unknown) => void) | undefined;
+  let installed = false;
   /** Captions are per call: on after joining, and again in every room. */
   const ensureCaptions = async () => {
     const item = (name: RegExp) => page.getByRole('menuitem', { name }).first();
@@ -618,6 +624,18 @@ export function meetPage(page: Page) {
             }
           : {}),
       });
+      if (capture) {
+        try {
+          await page.exposeBinding('cardeaFrame', ({ frame }, packet: unknown) => {
+            if (frame === page.mainFrame() && new URL(frame.url()).origin === 'https://meet.google.com')
+              receive?.(packet);
+          });
+          await page.addInitScript(installReceivers);
+          installed = true;
+        } catch {
+          /* Captions remain available. */
+        }
+      }
       await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
       if (new URL(page.url()).origin !== 'https://meet.google.com') return 'sign_in_required';
       // The model is large, so it goes to the open Meet tab once rather than into every frame's script.
@@ -640,6 +658,10 @@ export function meetPage(page: Page) {
       if (!admitted) return (await signIn.isVisible()) ? 'sign_in_required' : 'not_admitted';
       await recoverMic();
       await ensureCaptions();
+    },
+    async capture(cb?: (packet: unknown) => void) {
+      receive = cb;
+      return installed && page.evaluate(toggleCapture, !!cb);
     },
     ensureCaptions,
     /** What the tab shows about breakout rooms; with `act`, presses that prompt's button. */
