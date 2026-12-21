@@ -29,9 +29,10 @@ export function knockDialog({
   );
   const names = buttons.flatMap((b) => {
     const label = b.getAttribute('aria-label');
-    return label?.startsWith('Admit ') && label !== 'Admit all' ? [label.slice(6)] : [];
+    return label?.startsWith('Admit ') && !/^Admit all(?:\s|$)/iu.test(label) ? [label.slice(6)] : [];
   });
   if (!action) return names;
+  if (/^all(?:\s|$)/iu.test(action.name)) return null;
   const label = (action.deny ? 'Deny ' : 'Admit ') + action.name;
   const targets = buttons.filter((b) => b.getAttribute('aria-label') === label);
   if (names.filter((n) => n === action.name).length !== 1 || targets.length !== 1) return null;

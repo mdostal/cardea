@@ -30,15 +30,16 @@ export interface Door {
   act(name: string, deny: boolean): Promise<boolean>;
 }
 
-export function admission(booked: string | undefined, report: (name: string, waiting: boolean) => void) {
+export function admission(booked: () => Promise<string | undefined>, report: (name: string, waiting: boolean) => void) {
   let door: Door | undefined;
   let expected = '';
   let waiting = new Set<string>();
   let busy = false;
-  const attendee = guestKey(booked ?? '');
+  // The stream has no journal. Refresh outstanding knocks for newly connected panels.
+  let polls = 0;
   const update = (next: Set<string>) => {
     for (const name of waiting) if (!next.has(name)) report(name, false);
-    for (const name of next) if (!waiting.has(name)) report(name, true);
+    for (const name of next) if (!waiting.has(name) || polls % 15 === 0) report(name, true);
     waiting = next;
   };
   return {
@@ -48,6 +49,9 @@ export function admission(booked: string | undefined, report: (name: string, wai
       try {
         door = current;
         const names = await current.read();
+        polls++;
+        // Check on a knock so cancellation and rescheduling invalidate the old grant.
+        const attendee = names?.length ? guestKey((await booked().catch(() => undefined)) ?? '') : '';
         const next = new Set<string>();
         for (const name of names ?? []) {
           const key = guestKey(name);

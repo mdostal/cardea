@@ -701,3 +701,19 @@ To add a new joiner adapter:
    A joiner that declares `routes` is reached on the public listener while it is in a meeting, through the instance that is in it (`apps/receptionist/src/core/connected-side.ts`).
 4. Add a subject file under `apps/receptionist/test/conformance/meeting-joiners/` exporting the subject (with its declared `abilities`: `can_wait`, `labels_speakers`, `reports_participants`). Do not edit the suite itself.
 
+
+### Guests waiting in Google Meet
+
+When the browser joiner sees host controls and individual admission buttons, it checks the booking for the same link and start time. Only one booked record can match. It compares the full attendee name after Unicode NFC normalization, folding case and collapsing spaces. A display name can be impersonated. It does not prove identity.
+
+Other guests wait. The Live panel shows their names as outside text and offers **Admit** and **Deny** with confirmation. The operator API sends `meeting.knock` with `data.waiting` and `untrusted.name`. On the terminal, use the meeting ID from `cardea meetings list` or omit it when only one meeting is running.
+
+```sh
+cardea meetings admit studio "Example Guest"
+cardea meetings admit studio "Example Visitor" --deny
+cardea meetings admit studio "Example Tester" --id meeting-1 --expect
+```
+
+Use `--expect` during a running meeting to allow the named guest now or on their next knock. This replaces any unused allowance and expires when the meeting ends. Ambiguous names stay waiting. Names typed on the command line may appear in shell history.
+
+The English host and dialog selectors have synthetic test coverage. Verification against a recorded Meet dialog is outstanding.

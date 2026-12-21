@@ -486,7 +486,8 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       },
     };
     const occurrence = expected && target.link ? await meetings.get(id) : undefined;
-    const attendee = occurrence && target.link ? await bookedGuest(store, target.link, occurrence.startsAt) : undefined;
+    const attendee = async () =>
+      occurrence && target.link ? bookedGuest(store, target.link, occurrence.startsAt) : undefined;
     const guests = admission(attendee, (name, waiting) =>
       live.bus.publishKnock({
         scopeId: slug,

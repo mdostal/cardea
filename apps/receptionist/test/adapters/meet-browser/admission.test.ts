@@ -65,7 +65,7 @@ it('compares whole names, refuses ambiguity and consumes a one-time allowance', 
   expect(guestKey(' AÉ   B ')).toBe(guestKey('ae\u0301 b'));
   expect(guestKey('a\u202eb')).toBe('');
   const report = vi.fn();
-  const guests = admission('Example Guest', report);
+  const guests = admission(async () => 'Example Guest', report);
   const names = ['example  guest', 'Guest', 'Guest X', 'GUEST'];
   const act = vi.fn(async () => true);
   const door = { read: async () => names, act };
