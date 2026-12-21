@@ -5,6 +5,7 @@ import type {
   JoinRequest,
   JoinResult,
   MeetingAudioMetric,
+  MeetingHearingSample,
   MeetingRoomSignal,
   MeetingStateSignal,
   MeetingUtterance,
@@ -12,7 +13,7 @@ import type {
   TextMeetingMedia,
 } from '../../../contracts/meeting.js';
 import type { LiveChatLine } from '../../../meetings/chat/types.js';
-import { openAttachedChrome } from './attach.js';
+import { knockDialog } from './admission.js';
 import type { MeetCameraConfig } from './camera.js';
 import { panelReader, panelWriter } from './chat.js';
 import { meetingEars } from './ears.js';
@@ -43,6 +44,8 @@ type Controls = ReturnType<typeof meetPage>;
 
 /** How often the caption loop also looks for breakout rooms: every so many reads. */
 const ROOMS_EVERY = 5;
+/** How often, in reads, captions found off are turned on again (PANT-2804). */
+const CAPTIONS_EVERY = 25;
 
 export function mediaFor(
   page: Controls,
@@ -57,11 +60,15 @@ export function mediaFor(
   const states = new Set<(event: MeetingStateSignal) => void>();
   const listeners = new Set<(line: MeetingUtterance) => void>();
   const movers = new Set<(signal: MeetingRoomSignal) => void>();
+  const hearingListeners = new Set<(sample: MeetingHearingSample) => void>();
   let read = captionReader();
   const echo = createEchoGuard(clock.now);
   const rooms = roomTracker();
   let reads = 0;
   let roster: Set<string> | undefined;
+  let captioning = false;
+  /** Somebody else's caption rows as last seen, to tell words still coming through. */
+  let theirs = new Map<number, string>();
   let people: number | undefined;
   let speaking: AbortController | undefined;
   let timer: unknown;
@@ -103,6 +110,7 @@ export function mediaFor(
       if (signal.kind === 'moved') {
         // Another call: what was on screen belongs to the room it left, and captions are off again.
         read = captionReader();
+        theirs.clear();
         people = undefined;
         roster = undefined;
         await page.ensureCaptions().catch(() => {});
@@ -132,6 +140,28 @@ export function mediaFor(
       else if (arrival || (sample.count && people !== undefined && sample.count > people)) emit('participant_joined');
       if (sample.count) people = sample.count;
       ears.captions(read(sample.captions, clock.now()));
+      if (!left.aborted && !rooms.moving()) {
+        const { captionsOn, othersSpeaking } = sample;
+        const seen = new Map<number, string>();
+        let othersCaptioned = false;
+        for (const { id, speaker, text } of sample.captions) {
+          if (!text || !speaker || /^you(?:\s*\(.*\))?$/i.test(speaker)) continue;
+          seen.set(id, text);
+          if (theirs.get(id) !== text && !echo.isEcho(text)) othersCaptioned = true;
+        }
+        theirs = seen;
+        for (const cb of hearingListeners) cb({ captionsOn, othersSpeaking, othersCaptioned });
+        // Somebody turned the captions off: turned on again now and then, never waited for here.
+        if (!captionsOn && !captioning && reads % CAPTIONS_EVERY === 0) {
+          captioning = true;
+          void page
+            .ensureCaptions()
+            .catch(() => {})
+            .finally(() => {
+              captioning = false;
+            });
+        }
+      }
       if (!left.aborted) timer = clock.setTimeout(poll, 200);
     } catch {
       emit('lost');
@@ -158,6 +188,9 @@ export function mediaFor(
     },
     onRoom(cb) {
       movers.add(cb);
+    },
+    onHearing(cb) {
+      hearingListeners.add(cb);
     },
     async sendChat(text) {
       if (left.aborted) throw new Error('Meet chat unavailable');
@@ -207,14 +240,15 @@ export function googleMeet(
   dir: string,
   resolveVoice: () => Promise<TtsAdapter | undefined>,
   clock: JoinerClock,
-  open: (dir: string) => Promise<MeetBrowser> = openAttachedChrome,
+  open: (dir: string) => Promise<MeetBrowser>,
   cameraOpts?: GoogleMeetCameraOptions,
   roomSound?: GoogleMeetRoomSound,
   resolveStt?: () => Promise<StreamingStt | undefined>,
+  authenticated?: (browser: MeetBrowser) => Promise<boolean>,
 ) {
   let active: { id: string; close: () => Promise<void> } | undefined;
   const stopped: JoinResult = { state: 'refused', reason: 'not_admitted' };
-  async function enter({ target, meetingId, signal, onWaiting }: JoinRequest): Promise<JoinResult> {
+  async function enter({ target, meetingId, signal, onWaiting, onKnocks }: JoinRequest): Promise<JoinResult> {
     if (!target.link || !URL.canParse(target.link)) return { state: 'failed', reason: 'bad_target' };
     const url = new URL(target.link);
     if (
@@ -258,6 +292,7 @@ export function googleMeet(
         await browser.close();
         return stopped;
       }
+      if (authenticated && !(await authenticated(browser))) return { state: 'refused', reason: 'sign_in_required' };
       const stt = await resolveStt?.().catch(() => undefined);
       if (left.signal.aborted) return stopped;
       const tab = await browser.newPage();
@@ -267,6 +302,19 @@ export function googleMeet(
       if (left.signal.aborted) return stopped;
       if (refusal) return { state: 'refused', reason: refusal };
       joined = true;
+      if (onKnocks && !left.signal.aborted) {
+        const path = url.pathname;
+        const poll = async () => {
+          await onKnocks({
+            read: async () => (left.signal.aborted ? null : tab.evaluate(knockDialog, { path })),
+            act: async (name, deny) =>
+              !left.signal.aborted && (await tab.evaluate(knockDialog, { path, action: { name, deny } })) !== null,
+          }).catch(() => {});
+          if (!left.signal.aborted) timer = clock.setTimeout(poll, 1000);
+        };
+        let timer = clock.setTimeout(poll, 0);
+        left.signal.addEventListener('abort', () => clock.clearTimeout(timer), { once: true });
+      }
       const onChat = cameraOpts?.onChat;
       if (onChat) {
         const read = panelReader(tab, url.pathname.split('/')[1] ?? '', (lines) => onChat(meetingId, lines), true);

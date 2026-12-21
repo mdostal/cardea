@@ -9,6 +9,7 @@ import { isSetupCapability } from '../wizard/steps/core.js';
 
 /** The command that chooses an adapter for `capability`, or null where nobody chooses one (`secrets`). */
 export function chooseCapabilityCommand(capability: string, slug = '<slug>'): string | null {
+  if (capability === 'host') return 'cardea host quote';
   if (capability === 'storage') return 'cardea settings install set storage_adapter <adapter-id>';
   // Room sound has one adapter; what a person chooses is the sound itself.
   if (capability === ROOM_SOUND_CAPABILITY) return `cardea room_sound set ${slug} --choice <sound>`;

@@ -105,3 +105,21 @@ describe('S11.11 a move asked for over the API or MCP', () => {
     expect(excused.filter((name) => String(name).startsWith('where'))).toEqual([]);
   });
 });
+
+it.each(['api', 'mcp'])('host purchases and termination over %s only queue terminal approvals', async (surface) => {
+  const { h, api, mcp, approvals } = await surfaces();
+  const target = { service: 'vps-test.vps.ovh.us' };
+  for (const [name, input] of [
+    ['host.rent', { slug: 'studio', monthlyUsd: '10.00' }],
+    ['host.release', target],
+  ] as const) {
+    const result =
+      surface === 'api'
+        ? (await api(name, input)).body
+        : JSON.parse((await mcp.callTool(name, input)).content[0]?.text ?? '{}');
+    expect(result.data.pending_approval.id).toBeTruthy();
+  }
+  expect((await approvals.list()).map((p) => p.operation).sort()).toEqual(['host.release', 'host.rent']);
+  expect(h.remote.calls).toEqual([]);
+  expect((await api('host.release', { ...target, ovhAccessToken: 'sample' })).status).toBe(400);
+});

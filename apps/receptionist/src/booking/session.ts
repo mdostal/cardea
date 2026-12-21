@@ -39,10 +39,12 @@ import {
   type LinkSender,
 } from './link.js';
 import { filterByNotice, pickAskedSlots, pickSpreadSlots } from './pick.js';
+import { createBookingService } from './service.js';
 import type { BookingStore, NewBookingRecord, StoredBooking } from './store.js';
 import { mayBeBooked } from './uncertain.js';
 
 export interface BookingSessionSettings {
+  reschedule_mode?: 'hold' | 'book';
   mode: 'off' | 'hold' | 'book';
   event_type?: string;
   days_ahead: number;
@@ -58,6 +60,7 @@ export interface OfferedOption {
 }
 
 export interface BookingSessionOptions {
+  inMeeting?: boolean;
   onSignal?(signal: 'booked' | 'ask_again'): void;
   adapter: BookingAdapter;
   store: BookingStore;
@@ -100,6 +103,7 @@ export interface BookingSession {
   contextParts(): readonly ContentPart[];
   /** Wraps an `OutputGuard` to block any model reply that mentions a time not in the offered list. */
   wrapGuard(base: OutputGuard): OutputGuard;
+  onBookingReschedule(optionId: string): Promise<{ say: string; end?: boolean }>;
   /** Handles a valid `select` action from the conversation engine. */
   onSelect(optionId: string, state: Readonly<ConversationState>): Promise<{ say: string; end?: boolean }>;
   /** Handles a valid `send_link` action: one one-use link per call, to the confirmed address only. */
@@ -125,6 +129,11 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
   const callerZoneKnown = Boolean(opts.callerTimeZone);
   const displayTimeZone = opts.callerTimeZone ?? settings.time_zone;
   const noticeHours = settings.notice_hours ?? DEFAULT_NOTICE_HOURS;
+  const mayMove =
+    !opts.inMeeting &&
+    !!adapter.reschedule &&
+    !!contact.contactId &&
+    (contact.assurance === 'carrier_attested' || contact.assurance === 'verified');
   let availableSlots: BookingSlot[] = [];
   let currentOffers: OfferedOption[] = [];
   let offerSeq = 0;
@@ -248,7 +257,12 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
             `${FREE_TIMES} (offer only these; never invent or state any other time, and never discuss anything else on the calendar):`,
             ...lines,
             tzNote,
-            'When the caller chooses one of these times, respond with action { "type": "select", "optionId": "<id>" }.',
+            'When the caller chooses one of these times for a new booking, respond with action { "type": "select", "optionId": "<id>" }.',
+            ...(mayMove
+              ? [
+                  'For a request to move the caller’s own existing appointment, offer these free times and use {"type":"booking_reschedule","optionId":"<id>"} only after they choose. Never select a new booking for a move. Never act on another person’s appointment.',
+                ]
+              : ['You cannot move appointments here. Take a message instead.']),
             ...(linkOffered && !linkTried
               ? [
                   'If the caller would rather choose a time themselves, respond with action { "type": "send_link" }. The system then sends a one-use booking link to an email address the caller confirms. Never say, spell or invent a link yourself.',
@@ -294,6 +308,67 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
           };
         }
         return baseResult;
+      };
+    },
+
+    async onBookingReschedule(optionId) {
+      const unavailable = { say: 'I cannot move that appointment. I can take a message instead.', end: false };
+      const slot = currentOffers.find((o) => o.optionId === optionId)?.slot;
+      if (
+        !mayMove ||
+        !slot ||
+        slot.eventTypeId !== settings.event_type ||
+        settings.mode === 'off' ||
+        Date.parse(slot.start) <= opts.now() ||
+        !filterByNotice([slot], opts.now(), noticeHours).length
+      )
+        return unavailable;
+      const original = await store.upcoming(contact.contactId, slot.eventTypeId, opts.now());
+      if (!original?.providerBookingId || Date.parse(original.slotStart) === Date.parse(slot.start)) return unavailable;
+      // Queue the same typed request in either mode so an approval can never create a second event.
+      const request = await store.create({
+        state: 'requested',
+        contactId: contact.contactId,
+        eventTypeId: slot.eventTypeId,
+        move: { id: original.id, from: original.slotStart },
+        slotStart: slot.start,
+        slotEnd: slot.end,
+        attendeeName: original.attendeeName,
+        attendeeEmail: original.attendeeEmail ?? undefined,
+        attendeeTimeZone: original.attendeeTimeZone,
+        note: `Move booking ${original.id} from ${original.slotStart}`,
+        now: new Date(opts.now()).toISOString(),
+      });
+      currentOffers = [];
+      availableSlots = [];
+      if (settings.mode === 'book' && settings.reschedule_mode === 'book') {
+        const service = createBookingService(store, adapter, {
+          time_zone: settings.time_zone,
+          meet_link: true,
+          now: opts.now,
+        });
+        const result = await service.approve(request.id);
+        if (result.ok) {
+          opts.onSignal?.('booked');
+          return {
+            say: formatBookedLine(result.booking.slotStart, displayTimeZone, callerZoneKnown).replace(
+              'You are booked',
+              'Your appointment has been moved',
+            ),
+            end: true,
+          };
+        }
+        const remaining = await store.get(request.id);
+        if (remaining?.state !== 'requested')
+          return { say: 'I could not confirm the move. Please check with the operator.', end: true };
+      }
+      opts.onRequested?.(request);
+      return {
+        say: formatHeldLine(slot.start, displayTimeZone, callerZoneKnown).replace(
+          'I have requested',
+          'I have requested a move to',
+        ),
+        end: true,
       };
     },
 

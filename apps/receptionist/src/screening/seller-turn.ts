@@ -50,7 +50,10 @@ export function sellerTurn(model: LlmAdapter, config: SellersConfig, state: Sell
           const action = ActionSchema.safeParse(answer.action);
           if (
             action.success &&
-            (action.data.type === 'select' || action.data.type === 'forward' || action.data.type === 'send_link')
+            (action.data.type === 'select' ||
+              action.data.type === 'forward' ||
+              action.data.type === 'booking_reschedule' ||
+              action.data.type === 'send_link')
           ) {
             answer.action = null;
           }

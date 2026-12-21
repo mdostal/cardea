@@ -6,6 +6,7 @@ interface LocalParts {
   dayKey: string;
   weekday: string;
   hour: number;
+  minute: number;
 }
 
 function localParts(isoUtc: string, timeZone: string): LocalParts {
@@ -16,6 +17,7 @@ function localParts(isoUtc: string, timeZone: string): LocalParts {
     month: '2-digit',
     day: '2-digit',
     hour: 'numeric',
+    minute: '2-digit',
     hour12: false,
   }).formatToParts(new Date(isoUtc));
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
@@ -23,6 +25,7 @@ function localParts(isoUtc: string, timeZone: string): LocalParts {
   return {
     dayKey: `${get('year')}-${get('month')}-${get('day')}`,
     weekday: get('weekday').toLowerCase(),
+    minute: Number(get('minute')),
     hour,
   };
 }
@@ -121,7 +124,11 @@ export function pickAskedSlots(
   maxCount: number,
 ): BookingSlot[] | undefined {
   const { relativeDay, weekday, part } = parseAsked(line);
-  if (!relativeDay && !weekday && !part) return undefined;
+  // A requested move can name a clock time outside the three initial offers.
+  const clock = /\b(?:move|reschedule|change)\b.*?\b(?:to|at|for)\s+([01]?\d|2[0-3])(?::([0-5]\d))?\s*(am|pm)?\b/i.exec(
+    line,
+  );
+  if (!relativeDay && !weekday && !part && !clock) return undefined;
 
   const todayKey = localParts(new Date(nowMs).toISOString(), timeZone).dayKey;
   const targetDayKey =
@@ -131,6 +138,12 @@ export function pickAskedSlots(
     const lp = localParts(slot.start, timeZone);
     if (targetDayKey !== undefined && lp.dayKey !== targetDayKey) return false;
     if (weekday !== undefined && lp.weekday !== weekday) return false;
+    if (clock) {
+      const hour = Number(clock[1]);
+      const suffix = clock[3]?.toLowerCase();
+      const target = suffix ? (hour % 12) + (suffix === 'pm' ? 12 : 0) : hour;
+      if (lp.hour !== target || lp.minute !== Number(clock[2] ?? 0)) return false;
+    }
     if (part !== undefined && !matchesPart(lp.hour, part)) return false;
     return true;
   });

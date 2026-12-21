@@ -13,16 +13,21 @@ import { createHostedBots, type HostedBots } from '../adapters/channel/meet-host
 import { meetHostedDescriptor } from '../adapters/channel/meet-hosted/descriptor.js';
 import { PLIVO } from '../adapters/channel/phone-plivo/adapter.js';
 import { plivoDescriptor } from '../adapters/channel/phone-plivo/descriptor.js';
+import { signalWireDescriptor } from '../adapters/channel/phone-signalwire/descriptor.js';
 import { phoneTwilioDescriptor } from '../adapters/channel/phone-twilio/descriptor.js';
 import { type CallOwners, createCallOwners } from '../adapters/channel/phone-twilio/owners.js';
 import {
   ADAPTERS,
+  installChrome,
+  livekitUnwired,
   loadMeetCamera,
   meetBrowserDescriptor,
   meetBrowserUnwired,
   meetHostedUnwired,
+  openSignInView,
   phoneTwilioUnwired,
   plivoUnwired,
+  signalWireUnwired,
 } from '../adapters/index.js';
 import { LLM_KEY_SECRET } from '../adapters/llm/descriptor-common.js';
 import { mnemosyneSpacesHere } from '../adapters/memory/mnemosyne/index.js';
@@ -32,6 +37,7 @@ import { roomSoundClips } from '../adapters/room-sound/clips.js';
 import { googleSpeech } from '../adapters/tts/google.js';
 import { takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
 import { livekitRuntimeDescriptor, SPEECH_KEY_SECRET } from '../adapters/voice-runtime/livekit/descriptor.js';
+import { phoneRooms } from '../adapters/voice-runtime/livekit/phone.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { respondingOf } from '../channels/autonomy.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
@@ -141,12 +147,15 @@ import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } fro
 import { createLiveRemoval } from './live-removal.js';
 import { createLiveSide, type LiveSide } from './live-side.js';
 import { meetingContacts } from './meeting-contacts.js';
+import { meetingDoctor } from './meeting-doctor.js';
 import { calendarDoctorFindings, createMeetingsServices, joinerDoctorFindings } from './meetings.js';
 import { createMeetingChatServices } from './meetings-chat.js';
 import { createLiveMeetings } from './meetings-live.js';
 import { createLiveMemory } from './memory.js';
 import { createPairingSide } from './pairing-side.js';
 import type { StoredSettingsAccess } from './receptionist-runtime.js';
+import { scopeFor } from './scopes.js';
+import type { MemoryProbe } from './seat-memory.js';
 import { channelFindings } from './service-view.js';
 import { runStartHooks, type StartHook, type StartHookContext, startHooks } from './start-hooks.js';
 import { receptionistStatus } from './status.js';
@@ -177,6 +186,8 @@ export interface StartServiceOptions {
   voice?: VoiceOptions;
   /** Test seam: the clock meetings are read, joined and limited by. */
   meetingsClock?: MeetingRunnerClock;
+  /** Test seam: the memory of the machine, read before a meeting is joined in a browser. */
+  memory?: MemoryProbe;
   /** Test seam: how often the connected channels read the settings again; 0 turns the poll off. */
   channelsPollMs?: number;
 }
@@ -391,6 +402,8 @@ export function instanceServices(
       },
     },
     recordUiAudit,
+    meetingDoctor: (home, slug) => meetingDoctor(home, slug, mechanism),
+    setupChrome: installChrome,
     async doctor(home: HomePath, probeModel?: boolean): Promise<DoctorFinding[]> {
       const findings = await runDoctor({ home, env });
       // An uninitialised home has no receptionists; the instance checks already say to run init.
@@ -594,6 +607,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     kinds: mechanism.joinerKinds,
     warn: warnFor,
     ...(opts.meetingsClock === undefined ? {} : { clock: opts.meetingsClock }),
+    ...(opts.memory === undefined ? {} : { memory: opts.memory }),
     // Networking mode (PANT-2766): the intro ask and the follow-up packet go to the operator's channels.
     notify: async (slug, text) => notices?.tell(slug, text),
     async harvest(slug, id) {
@@ -819,6 +833,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         // The operator API, guards (skip-override) and optional MCP Streamable HTTP, on the operator listener only.
         control: controlPlugin,
         ui: createOperatorUi({
+          openSignIn: async (slug) => openSignInView(scopeFor(home, slug, 'channel.meet-browser')),
           home,
           env,
           bindHost: config.operator.host,
@@ -1153,7 +1168,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   const wiredPhone = phoneTwilioDescriptor(async (scope) => {
     const wiring = await wirePhone(scope);
     // Stored wiring refuses a raw-stream runtime off the Plivo path; this says so to the type checker too.
-    if (takesMedia(wiring.runtime)) throw new Error(`${phoneTwilioUnwired.id}: Gemini Live answers Plivo lines only`);
+    if (takesMedia(wiring.runtime)) throw new Error(`${phoneTwilioUnwired.id}: this runtime answers Plivo lines only`);
     return { ...wiring, runtime: wiring.runtime };
   });
   const wiredPlivo = plivoDescriptor(async (scope) => {
@@ -1251,7 +1266,33 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   });
   const wired = new Map<AdapterDescriptor<string>, AdapterDescriptor<string>>([
     [phoneTwilioUnwired, wiredPhone],
+    [
+      signalWireUnwired,
+      signalWireDescriptor(async (scope) => {
+        const origin = made.get(scope);
+        if (!origin) throw new Error('Unknown SignalWire scope');
+        return {
+          ...(await wirePhone(scope)),
+          async resolveLine() {
+            return undefined;
+          },
+          async tts() {
+            const resolved = await origin.runtime.resolver.get(scope.id, 'tts');
+            return resolved.ok ? (resolved.instance as TtsAdapter) : undefined;
+          },
+        };
+      }),
+    ],
     [plivoUnwired, wiredPlivo],
+    [
+      livekitUnwired,
+      livekitRuntimeDescriptor({
+        phoneFor(scope) {
+          const origin = made.get(scope);
+          return origin ? phoneRooms(origin.runtime, scope.id) : undefined;
+        },
+      }),
+    ],
     [meetBrowserUnwired, wiredBrowser],
     [meetHostedUnwired, wiredHosted],
   ]);

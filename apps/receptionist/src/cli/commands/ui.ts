@@ -16,6 +16,10 @@ export function registerCommands(program: Command): void {
   ui.command('pair')
     .description('Print the operator UI address and a one-time pairing code, at a terminal only.')
     .option('--receptionist <slug>', 'a receptionist the browser may see; repeat for more (default: all)', collect)
+    .option(
+      '--approve-joiner-sign-in <slug>',
+      'Approve one hidden Google sign-in for this receptionist instead of pairing a device.',
+    )
     .option('--name <label>', 'a label for the device, shown in `ui sessions list`')
     .option('--home <path>', 'the instance home (default: CARDEA_HOME, then cardea under the XDG data directory)')
     .action(async (flags: { receptionist?: string[]; name?: string; home?: string }, self: Command) => {

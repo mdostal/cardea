@@ -62,14 +62,19 @@ describe('the contracts of the meetings epic (J3.122)', () => {
     // Off MCP are declining, answering an intro (PANT-2766), leaving and opening (D52).
     const kept = EXCLUSIONS.filter(({ name }) => name.startsWith('meetings.'));
     expect(kept.map(({ name, cli, api, mcp }) => ({ name, cli, api, mcp }))).toEqual(
-      ['meetings.decline', 'meetings.intro.approve', 'meetings.intro.decline', 'meetings.leave', 'meetings.open'].map(
-        (name) => ({
-          name,
-          cli: true,
-          api: true,
-          mcp: false,
-        }),
-      ),
+      [
+        'meetings.admit',
+        'meetings.decline',
+        'meetings.intro.approve',
+        'meetings.intro.decline',
+        'meetings.leave',
+        'meetings.open',
+      ].map((name) => ({
+        name,
+        cli: true,
+        api: true,
+        mcp: false,
+      })),
     );
     expect(ours.filter(({ surfaces }) => !surfaces.cli || !surfaces.api)).toEqual([]);
     expect(

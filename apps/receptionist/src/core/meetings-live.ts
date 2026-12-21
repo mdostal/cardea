@@ -12,8 +12,10 @@ import { readInstalledCharacter } from '../character/store.js';
 import type { ConversationHost } from '../contracts/channel.js';
 import type { LeaveReason } from '../contracts/meeting.js';
 import { forwardReports, runtimeEventSink } from '../events/index.js';
+import { untrustedText } from '../events/types.js';
 import type { HomePath } from '../home/resolve.js';
 import { newOpaqueId } from '../log/audit.js';
+import { admission, bookedGuest, type GuestDecision } from '../meetings/admission.js';
 import { companyFromAddress, type MeetingAbout, speakableTitle } from '../meetings/behaviour/about.js';
 import { createMeetingBehaviour } from '../meetings/behaviour/behaviour.js';
 import { SILENT_MS } from '../meetings/behaviour/leave-rules.js';
@@ -36,11 +38,7 @@ import type { SyncOutcome } from '../meetings/sync.js';
 import { type HandWay, withinPolicy } from '../meetings/ways.js';
 import type { ChangeBy, HandJoin, IntroAnswer, MeetingActionResult, MeetingIntroResult } from '../operations/types.js';
 import { RecordingNotChosenError, recordingPolicyOf } from '../recording/index.js';
-import {
-  INSTALL_MAX_CONCURRENT_MEETINGS,
-  installMaxConcurrentMeetings,
-  openInstalledRegistry,
-} from '../settings/install.js';
+import { installMaxConcurrentMeetings, installMeetingSeatMb, openInstalledRegistry } from '../settings/install.js';
 import { personaOf } from '../settings/persona.js';
 import { type MeetingSettings, meetingsOf, type SettingsDocument } from '../settings/schema.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
@@ -53,6 +51,7 @@ import type { LiveSide } from './live-side.js';
 import { assertJoinable, auditMeeting, MeetingRefusal, withReceptionistFile } from './meetings-access.js';
 import { type MeetingWatch, openMeetingWatch } from './meetings-watch.js';
 import { openReceptionistRuntime, type ReceptionistRuntime } from './receptionist-runtime.js';
+import { hostMemory, type MemoryProbe, SEAT_BUDGET, seatRefusal } from './seat-memory.js';
 
 export interface LiveMeetingsDeps {
   home: HomePath;
@@ -66,11 +65,16 @@ export interface LiveMeetingsDeps {
   clock?: MeetingRunnerClock;
   /** Override for install-wide concurrent meeting cap; defaults to reading install settings. */
   installMaxConcurrent?: () => Promise<number>;
+  /** Reads the memory of the machine before a meeting in a browser is joined; `hostMemory` by default. */
+  memory?: MemoryProbe;
   /** Tells the operator on their own channels (networking mode's intro ask, PANT-2766); one fixed line. */
   notify?(slug: Slug, text: string): Promise<void>;
   /** After a networking meeting: extracts held contact drafts from its chat and transcript (PANT-2759). */
   harvest?(slug: Slug, meetingId: string): Promise<void>;
 }
+
+/** A join refused because the install is full: by its meeting limit, or by the memory a browser needs. */
+class CapacityRefusal extends MeetingRefusal {}
 
 export interface LiveMeetings {
   readonly home: HomePath;
@@ -85,6 +89,7 @@ export interface LiveMeetings {
   /** Reads one receptionist's calendar now; `stopped` when this service does not watch it. */
   sync(slug: Slug): Promise<SyncOutcome>;
   join(slug: Slug, wanted: HandJoin, by: ChangeBy): Promise<MeetingActionResult>;
+  admit(slug: Slug, decision: GuestDecision, by: ChangeBy): Promise<MeetingActionResult>;
   leave(slug: Slug, meeting: { id: string; handedOver: boolean }, by: ChangeBy): Promise<MeetingActionResult>;
   /** Answers the intro waiting in a meeting `slug` is in now (PANT-2766). */
   intro(slug: Slug, meeting: { id: string; answer: IntroAnswer }, by: ChangeBy): Promise<MeetingIntroResult>;
@@ -123,10 +128,13 @@ export function meetingLimits(maxMinutes: number): ConversationLimits {
 }
 
 interface Live {
+  guests: ReturnType<typeof admission>;
   slug: Slug;
   run: MeetingRun;
   store: ReceptionistStore;
   joiners: readonly OrderedJoiner[];
+  /** The meeting may be joined in a browser, which takes a seat of memory. */
+  seat: boolean;
   /** Set once somebody asked to leave. */
   leaving: boolean;
   /** The run is over, its record is written and everything opened for it is closed. */
@@ -200,27 +208,53 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
   const watches = new Map<Slug, MeetingWatch>();
   let closing: Promise<void> | undefined;
 
-  const maxInstallConcurrent = async (): Promise<number> => {
-    if (deps.installMaxConcurrent !== undefined) return deps.installMaxConcurrent();
+  /** The stored install settings; none, so every default, when the registry cannot be read. */
+  const installSettings = async (): Promise<Readonly<Record<string, string>>> => {
     try {
       const registry = await openInstalledRegistry(home);
       try {
-        return installMaxConcurrentMeetings(await registry.installSettings());
+        return await registry.installSettings();
       } finally {
         await registry.close();
       }
     } catch {
-      return INSTALL_MAX_CONCURRENT_MEETINGS.default;
+      return {};
     }
   };
 
   const assertInstallCapacity = async (): Promise<void> => {
-    const cap = await maxInstallConcurrent();
+    const cap = await (
+      deps.installMaxConcurrent ?? (async () => installMaxConcurrentMeetings(await installSettings()))
+    )();
     if (runs.size >= cap) {
-      throw new MeetingRefusal(
+      throw new CapacityRefusal(
         `The meeting cannot be joined: the install is already at its concurrent meeting limit (${cap}; install setting max_concurrent_meetings).`,
       );
     }
+  };
+
+  /** A meeting that may be joined in a browser runs a Chrome of its own (PANT-2888). */
+  const takesSeat = (joiners: readonly OrderedJoiner[]): boolean =>
+    joiners.some(({ id }) => deps.kinds(id) === 'browser');
+  /** Seats claimed by joins still on their way in, so that two at once cannot both take the last one. */
+  let claimed = 0;
+
+  /**
+   * Holds a join that would run the machine out of memory, before anything is stored or started; returns
+   * what gives the claimed seat back once the meeting is counted in `runs`, or has failed.
+   */
+  const claimSeat = async (joiners: readonly OrderedJoiner[]): Promise<() => void> => {
+    if (!takesSeat(joiners)) return () => {};
+    const budget = { ...SEAT_BUDGET, seatMb: installMeetingSeatMb(await installSettings()) };
+    const taken = [...runs.values()].filter((one) => one.seat).length + claimed;
+    const refusal = seatRefusal((deps.memory ?? hostMemory)(), taken, budget);
+    if (refusal !== undefined) throw new CapacityRefusal(refusal);
+    claimed += 1;
+    let given = false;
+    return () => {
+      if (!given) claimed -= 1;
+      given = true;
+    };
   };
 
   const openedJoiners = (
@@ -305,7 +339,9 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
     await assertInstallCapacity();
     const from = await openFor(slug);
     const { store, meetings, document, settings, joiners, opened } = from;
+    let giveBack = () => {};
     try {
+      giveBack = await claimSeat(joiners);
       const startsAt = clock.now();
       const endsAt = startsAt + settings.max_minutes * MINUTE;
       const ways = {
@@ -345,6 +381,8 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
     } catch (error) {
       await closeAll(slug, opened);
       throw error;
+    } finally {
+      giveBack();
     }
   };
 
@@ -448,7 +486,20 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         return held.host.begin(init);
       },
     };
+    const occurrence = expected && target.link ? await meetings.get(id) : undefined;
+    const attendee = async () =>
+      occurrence && target.link ? bookedGuest(store, target.link, occurrence.startsAt) : undefined;
+    const guests = admission(attendee, (name, waiting) =>
+      live.bus.publishKnock({
+        scopeId: slug,
+        meetingId: id,
+        type: 'meeting.knock',
+        data: { waiting },
+        untrusted: { name: untrustedText(name, 'party') },
+      }),
+    );
     const run = createMeetingRunner({
+      onKnocks: guests.poll,
       scopeId: slug,
       receptionistName,
       answersFor,
@@ -537,7 +588,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         runs.delete(id);
         release();
       });
-    runs.set(id, { slug, run, store, joiners, leaving: false, finished });
+    runs.set(id, { guests, slug, run, store, joiners, seat: takesSeat(joiners), leaving: false, finished });
     return first;
   };
 
@@ -545,10 +596,12 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
   const enterInvitation = async (slug: Slug, meeting: StoredMeeting, target: MeetingTarget): Promise<void> => {
     const { id, platform, eventUid } = meeting;
     let from: Opened | undefined;
+    let giveBack = () => {};
     try {
       if (closing !== undefined) throw new MeetingRefusal('The service is stopping.');
       await assertInstallCapacity();
       from = await openFor(slug);
+      giveBack = await claimSeat(from.joiners);
       await enter(slug, from, {
         id,
         source: { eventUid },
@@ -569,13 +622,15 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       const [to, reason] =
         closing !== undefined
           ? (['ended', 'drain'] as const)
-          : error instanceof MeetingRefusal && error.message.includes('max_concurrent_meetings')
+          : error instanceof CapacityRefusal
             ? (['failed', 'busy'] as const)
             : (['failed', 'provider_error'] as const);
       const failed = await withReceptionistFile(home, slug, (store) =>
         createMeetingStore(store, () => clock.now()).move(id, to, { reason }),
       );
       meetingPublisher(slug, live.bus)(failed);
+    } finally {
+      giveBack();
     }
   };
 
@@ -663,6 +718,25 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       }
     },
 
+    async admit(slug, decision, by) {
+      const active = [...runs].filter(
+        ([id, held]) => held.slug === slug && !held.leaving && (!decision.id || id === decision.id),
+      );
+      const match = active[0];
+      if (!match || active.length !== 1)
+        return { ok: false, reason: 'Select one running meeting for this receptionist.' };
+      const [id, held] = match;
+      if (!(await held.guests.decide(decision)))
+        return { ok: false, reason: 'No unique matching knock or host controls unavailable. Check the live meeting.' };
+      await auditMeeting(
+        held.store,
+        held.store.receptionistId,
+        decision.expect ? 'expect' : decision.deny ? 'deny' : 'admit',
+        id,
+        by,
+      );
+      return { ok: true, id, state: 'in_meeting', changed: true };
+    },
     async leave(slug, { id, handedOver }, by) {
       const held = runs.get(id);
       if (held === undefined || held.slug !== slug) {

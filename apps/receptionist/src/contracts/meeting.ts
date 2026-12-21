@@ -107,6 +107,17 @@ export type MeetingAudioMetric = z.infer<typeof MeetingAudioMetricSchema>;
  */
 export type MeetingRoomSignal = { kind: 'moving' } | { kind: 'moved'; room: number } | { kind: 'failed' };
 
+/**
+ * What the way in can see of its own hearing, at one look (PANT-2804): whether captions are on, and
+ * whether somebody other than the receptionist is shown speaking. Never a name or a word.
+ */
+export interface MeetingHearingSample {
+  captionsOn: boolean;
+  othersSpeaking: boolean;
+  /** Somebody else's words moved on the captions in this look (a long speech is heard before it ends). */
+  othersCaptioned?: boolean;
+}
+
 const mediaBase = {
   onState: fn<(cb: (signal: MeetingStateSignal) => void) => void>(),
   close: fn<() => Promise<void>>(),
@@ -128,6 +139,11 @@ export const TextMeetingMediaSchema = z.object({
    * intro, PANT-2766). Never anything a guest wrote. Absent where the way in cannot post to chat.
    */
   sendChat: fn<(text: string) => Promise<void>>().optional(),
+  /**
+   * Each look at what it can hear (PANT-2804). Absent where the way in cannot tell; the runner then
+   * cannot notice that it is deaf.
+   */
+  onHearing: fn<(cb: (sample: MeetingHearingSample) => void) => void>().optional(),
 });
 
 /**
@@ -179,6 +195,10 @@ export const JoinerAbilitiesSchema = z.strictObject({
 export type JoinerAbilities = z.infer<typeof JoinerAbilitiesSchema>;
 
 export interface JoinRequest {
+  onKnocks?: (door: {
+    read(): Promise<string[] | null>;
+    act(name: string, deny: boolean): Promise<boolean>;
+  }) => Promise<void>;
   meetingId: string;
   target: MeetingJoinTarget;
   signal: AbortSignal;

@@ -13,12 +13,20 @@ export interface LiveMeeting {
    */
   state: string;
   reason?: string;
+  /**
+   * The receptionist cannot hear the meeting (`hearing_lost`, PANT-2804), and why; gone again at
+   * `hearing_restored`, a move to another room, or the end. It never replaces the state.
+   */
+  deaf?: string;
   /** Over for the receptionist: nothing can be pressed any more. */
   over: boolean;
 }
 
 const UNDER_WAY: readonly string[] = ['joining', 'waiting', 'in_meeting', 'operator_asked', 'changing_room', 'in_room'];
 const OVER: readonly string[] = ['left', 'failed'];
+/** Whether it can hear the meeting: told on top of the state, not instead of it. */
+const HEARING: readonly string[] = ['hearing_lost', 'hearing_restored'];
+const NEW_ROOM: readonly string[] = ['changing_room', 'in_room'];
 
 /** What the events say: the meeting that was under way last, or null when they tell of none. */
 export function meetingFromEvents(events: readonly StreamEvent[]): LiveMeeting | null {
@@ -26,11 +34,25 @@ export function meetingFromEvents(events: readonly StreamEvent[]): LiveMeeting |
   for (const event of events) {
     const { meetingId: id, type, data } = event;
     if (type !== 'meeting.state' || !id || typeof data.state !== 'string') continue;
+    if (HEARING.includes(data.state)) {
+      if (current?.id !== id || current.over) continue;
+      const { deaf: _was, ...rest } = current;
+      current =
+        data.state === 'hearing_lost'
+          ? { ...rest, deaf: typeof data.reason === 'string' ? data.reason : 'unknown' }
+          : rest;
+      continue;
+    }
     const over = OVER.includes(data.state);
     // A meeting that failed at the door without an event before it was never under way here.
     if (!UNDER_WAY.includes(data.state) && !(over && current?.id === id)) continue;
     const reason = typeof data.reason === 'string' ? { reason: data.reason } : {};
-    current = { id, state: data.state, over, ...reason };
+    // Still deaf in the same room; a new room, or the end, starts over.
+    const kept =
+      current?.id === id && current.deaf !== undefined && !over && !NEW_ROOM.includes(data.state)
+        ? { deaf: current.deaf }
+        : {};
+    current = { id, state: data.state, over, ...reason, ...kept };
   }
   return current;
 }

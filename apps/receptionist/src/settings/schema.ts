@@ -563,6 +563,9 @@ const booking = z.strictObject({
   hold_in_meetings: flag('booking.hold_in_meetings').optional(),
   meet_link: flag('booking.meet_link').optional(),
   create_mode: z.enum(BOOKING_CREATE_MODES, { error: () => 'booking.create_mode must be hold or book' }).optional(),
+  reschedule_mode: z
+    .enum(BOOKING_CREATE_MODES, { error: () => 'booking.reschedule_mode must be hold or book' })
+    .optional(),
 });
 
 const sellers = z.strictObject({
@@ -897,6 +900,7 @@ export interface BookingSettings {
   meet_link: boolean;
   /** `booking.create`: hold the meeting for approval, or book it straight away. */
   create_mode: BookingCreateMode;
+  reschedule_mode: BookingCreateMode;
 }
 
 /** The booking settings of a document, each stored value or its default (`mode: 'hold'`). */
@@ -912,6 +916,7 @@ export function bookingOf(document: { booking?: z.infer<typeof booking> }): Book
     hold_in_meetings: stored.hold_in_meetings ?? false,
     meet_link: stored.meet_link ?? true,
     create_mode: stored.create_mode ?? 'hold',
+    reschedule_mode: stored.reschedule_mode ?? 'hold',
   };
 }
 

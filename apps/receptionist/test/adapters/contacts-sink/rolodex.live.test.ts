@@ -23,7 +23,7 @@ import type { ContactInteraction, ContactProposal, ContactsSink } from '../../..
 import { openInstallMemoryStore } from '../../../src/store/install-memory-store.js';
 import { contactsSinkConformance, INJECTION, proposalOf } from '../../conformance/contacts-sink.suite.js';
 import { makeHome, onCleanup } from '../../store/fixtures.js';
-import { asProposal, type HeldContact, withKnownGaps } from '../../support/contacts-sink-rolodex.js';
+import { asProposal, type HeldContact, perInstall, withKnownGaps } from '../../support/contacts-sink-rolodex.js';
 
 const { describe, expect, it, afterAll } = vitest;
 const DIR = process.env.CARDEA_ROLODEX_DIR;
@@ -32,7 +32,12 @@ const live = describe.skipIf(DIR === undefined || DIR === '');
 const HOST_TOKEN = 'rolodex-host-token-live-0123456789';
 const CALLER_TOKEN = 'cardea-acme-caller-token-0123456789';
 const INSTALL = 'acme';
-const SCOPE = { read: [{ kind: 'client', id: INSTALL }], write: { kind: 'client', id: INSTALL } };
+/** A second install with its own caller, for the conformance tests that offer from two installs. */
+const OTHER = { install: 'other', token: 'cardea-other-caller-token-0123456789' };
+const SCOPE = {
+  read: [INSTALL, OTHER.install].map((id) => ({ kind: 'client', id })),
+  write: { kind: 'client', id: INSTALL },
+};
 
 interface Rolodex {
   url: string;
@@ -46,20 +51,27 @@ afterAll(async () => {
   await Promise.all([...servers].map((s) => s.close()));
 });
 
-/** Starts one `rolodex serve` with Cardea's install as a caller; `autoAccept` publishes its writes at once. */
+/** Starts one `rolodex serve` with Cardea's installs as callers; `autoAccept` publishes their writes at once. */
 async function startRolodex(opts: { autoAccept?: boolean; port?: number } = {}): Promise<Rolodex> {
   const { createServeServer } = (await import(`${DIR}/dist/serve/server.js`)) as {
     createServeServer(o: Record<string, unknown>): Server;
   };
   const { Store } = (await import(`${DIR}/dist/lib/store.js`)) as { Store: new (path: string) => unknown };
-  const caller = `cardea-${INSTALL}`;
+  const installs = [{ install: INSTALL, token: CALLER_TOKEN }, OTHER];
   const server = createServeServer({
     store: new Store(':memory:'),
     token: HOST_TOKEN,
-    callers: [{ id: caller, token: CALLER_TOKEN, read: [`client:${INSTALL}`], write: `client:${INSTALL}` }],
+    callers: installs.map(({ install, token }) => ({
+      id: `cardea-${install}`,
+      token,
+      read: [`client:${install}`],
+      write: `client:${install}`,
+    })),
     version: 'test',
     log: () => {},
-    grants: opts.autoAccept ? { [caller]: [`client:${INSTALL}`] } : {},
+    grants: opts.autoAccept
+      ? Object.fromEntries(installs.map(({ install }) => [`cardea-${install}`, [`client:${install}`]]))
+      : {},
   });
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
@@ -112,22 +124,29 @@ async function readBack(rolodex: Rolodex, id: string) {
   return got.body as { contact: HeldContact | null; interactions: { summary?: string; channel?: string }[] };
 }
 
-/** The sink on a fresh auto-accepting Rolodex, with `held()` read back from Rolodex itself. */
+/** Each install's sink on a fresh auto-accepting Rolodex, with `held()` read back from Rolodex itself. */
 async function conformant(): Promise<ContactsSink> {
   const rolodex = await startRolodex({ autoAccept: true });
-  const sink = createRolodexSink({
-    settings: settings(rolodex.url),
-    token: Secret.of(CALLER_TOKEN),
-    storage: storage(),
-  });
   const ids = new Set<string>();
+  const sink = perInstall((n) => {
+    const own = n === 0 ? { install: INSTALL, token: CALLER_TOKEN } : OTHER;
+    if (n > 1) throw new Error('the live test has two installs');
+    const installSink = createRolodexSink({
+      settings: { mode: 'serve', url: rolodex.url, scope: `client:${own.install}` },
+      token: Secret.of(own.token),
+      storage: storage(),
+    });
+    return {
+      ...installSink,
+      async propose(proposal) {
+        const result = await installSink.propose(proposal);
+        if (result.status !== 'not_kept') ids.add(result.id);
+        return result;
+      },
+    };
+  });
   return {
     ...sink,
-    async propose(proposal) {
-      const result = await sink.propose(proposal);
-      if (result.status !== 'not_kept') ids.add(result.id);
-      return result;
-    },
     async held() {
       const held: ContactProposal[] = [];
       for (const id of ids) {
@@ -244,7 +263,30 @@ live('contacts_sink.rolodex against rolodex serve', () => {
     await back.close();
   });
 
-  it('cannot delete what it offered: Rolodex refuses a caller delete, so forget reports it failed', async () => {
+  it('takes back what it offered: a pending proposal is withdrawn and an accepted card deleted (PANT-3057)', async () => {
+    const rolodex = await startRolodex();
+    const sink = createRolodexSink({
+      settings: settings(rolodex.url),
+      token: Secret.of(CALLER_TOKEN),
+      storage: storage(),
+    });
+    const target = { install: proposalOf().source.install, cardeaContactId: proposalOf().cardeaContactId };
+    const pending = await sink.propose(proposalOf());
+    if (pending.status === 'not_kept') throw new Error('not kept');
+    expect(await sink.forget(target)).toEqual({ removed: 1, failed: 0 });
+    expect((await rolodex.operator('reviews', {})).body.items).toEqual([]);
+
+    const offered = await sink.propose(proposalOf());
+    expect(offered.status).toBe('created');
+    if (offered.status === 'not_kept') throw new Error('not kept');
+    expect((await rolodex.operator('review', { id: offered.id, action: 'accept' })).status).toBe(200);
+    expect((await readBack(rolodex, offered.id)).contact).not.toBeNull();
+    expect(await sink.forget(target)).toEqual({ removed: 1, failed: 0 });
+    expect((await readBack(rolodex, offered.id)).contact).toBeNull();
+    expect(await sink.forget(target)).toEqual({ removed: 0, failed: 0 });
+  });
+
+  it('cannot delete a card the operator has since changed, so forget reports it failed and keeps it to retry', async () => {
     const rolodex = await startRolodex({ autoAccept: true });
     const sink = createRolodexSink({
       settings: settings(rolodex.url),
@@ -253,6 +295,13 @@ live('contacts_sink.rolodex against rolodex serve', () => {
     });
     const offered = await sink.propose(proposalOf());
     if (offered.status === 'not_kept') throw new Error('not kept');
+    const interaction = {
+      contactId: offered.id,
+      at: '2026-12-18T11:00:00Z',
+      summary: 'Called back.',
+      channel: 'phone',
+    };
+    expect((await rolodex.operator('log', { interaction })).status).toBe(200);
     const target = { install: proposalOf().source.install, cardeaContactId: proposalOf().cardeaContactId };
     expect(await sink.forget(target)).toEqual({ removed: 0, failed: 1 });
     // Still there, and still in the sink's ledger for the next try.

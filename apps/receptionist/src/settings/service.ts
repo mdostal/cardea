@@ -10,7 +10,7 @@
 import { userInfo } from 'node:os';
 import type { Registry, ResolverChoice } from '@cardea/conversation';
 import { isSupportedCountry } from 'libphonenumber-js';
-import { plannedRefusal } from '../adapters/planned.js';
+import { HOST_CAPABILITY, plannedRefusal } from '../adapters/planned.js';
 import { SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
 import { claimFolder } from '../adapters/storage/fs-store.js';
 import {
@@ -1122,6 +1122,12 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => bookingOf(document).create_mode,
     write: (document, value) => ({ ...document, booking: { ...document.booking, create_mode: value } }),
   } satisfies Settable<BookingCreateMode>,
+  'booking.reschedule_mode': {
+    allowed: BOOKING_CREATE_MODES.join(', '),
+    parse: oneOf(BOOKING_CREATE_MODES),
+    read: (document) => bookingOf(document).reschedule_mode,
+    write: (document, value) => ({ ...document, booking: { ...document.booking, reschedule_mode: value } }),
+  } satisfies Settable<BookingCreateMode>,
   'sellers.signs.add': {
     allowed: `a pitch sign of 1 to ${SELLERS_SIGN_MAX} characters on one line`,
     parse: (value, document) => {
@@ -1354,6 +1360,7 @@ function bookingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'booking.hold_in_meetings', value: b.hold_in_meetings },
     { setting: 'booking.meet_link', value: b.meet_link },
     { setting: 'booking.create_mode', value: b.create_mode },
+    { setting: 'booking.reschedule_mode', value: b.reschedule_mode },
   ];
 }
 
@@ -1400,6 +1407,7 @@ export function settingsProblem(document: SettingsDocument, registry: Registry):
   for (const [capability, choice] of Object.entries(document.adapters)) {
     if (!registry.capabilities.includes(capability)) return `unknown capability ${capability}`;
     if (choice === null) continue;
+    if (capability === HOST_CAPABILITY) return 'Choose a server for the install under Where it runs.';
     const adapter = registry.get(choice.id);
     if (adapter === undefined) return `unknown adapter ${choice.id}`;
     if (adapter.capability !== capability) return `${choice.id} is not a ${capability} adapter`;
@@ -1777,6 +1785,8 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
           // Planned and not built yet: refused with its ticket, whatever the capability (PANT-3021).
           const planned = plannedRefusal(adapterId);
           if (planned !== undefined) throw new SettingsError(planned);
+          if (capability === HOST_CAPABILITY)
+            throw new SettingsError('Choose a server for the install under Where it runs.');
           const adapter = ADAPTER_ID.test(adapterId) ? registry.get(adapterId) : undefined;
           if (adapter === undefined || adapter.capability !== capability) {
             const named = ADAPTER_ID.test(adapterId) ? adapterId : 'that';

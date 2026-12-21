@@ -17,8 +17,11 @@ import { publicRoutePath } from '../../../public/route-grammar.js';
 import type { RoomSoundMixer } from '../../../room-sound/mixer.js';
 import type { CarrierSpeechRuntime } from '../../voice-runtime/carrier-speech/runtime.js';
 import { type GeminiLiveRuntime, takesMedia } from '../../voice-runtime/gemini-live/runtime.js';
+import type { LiveKitPhone } from '../../voice-runtime/livekit/phone.js';
+import { type Codec, signedForm, streamSocket } from '../phone-signalwire/protocol.js';
 import type { PhoneTwilioWiring } from '../phone-twilio/descriptor.js';
 import { FORWARD_TEST_LINE, phoneContact } from '../phone-twilio/handlers.js';
+import { dialOperator, proceed, whisperPrompt } from '../phone-twilio/twiml.js';
 import { heldMedia } from './live-media.js';
 import { mediaBridge, type Speech } from './media.js';
 import { escapeXml, validSignature, verifiedForm, xml } from './protocol.js';
@@ -38,8 +41,8 @@ export const settingsSchema = z.strictObject({
 });
 type Settings = z.infer<typeof settingsSchema>;
 export interface PlivoWiring extends Omit<PhoneTwilioWiring, 'runtime'> {
-  /** Carrier speech through the Deepgram bridge, or a runtime that takes the raw stream (Gemini Live, PANT-2921). */
-  runtime: CarrierSpeechRuntime | GeminiLiveRuntime;
+  /** Carrier speech through the Deepgram bridge, or a runtime that takes the raw stream (Gemini Live or LiveKit). */
+  runtime: CarrierSpeechRuntime | GeminiLiveRuntime | LiveKitPhone;
   outbound?(event: import('../../../dispatch/call-event.js').CallEvent): Promise<string | undefined>;
   resolveLine(slug: string): Promise<object | undefined>;
   /** The room sound of one call at the stream's 8 kHz (D79); undefined for none. */
@@ -62,6 +65,7 @@ interface Desk {
    * caller is told even when the speech provider is the part that failed.
    */
   failed: Map<string, number>;
+  codec?: Codec;
   draining: boolean;
 }
 interface Call {
@@ -84,6 +88,8 @@ interface Call {
   target?: string;
   /** The operator number the forward rang, in E.164. */
   dialled?: string;
+  operatorLeg?: string;
+  accepted?: boolean;
   operator?: string;
   timer: ReturnType<typeof setTimeout>;
   release(): void;
@@ -94,7 +100,7 @@ interface Call {
 // A line can only delegate within its own install, through resolveLine. Both ends
 // count the call, but only the selected desk opens a conversation and resolves targets.
 const desks = new WeakMap<object, Desk>();
-const busy = xml('<Hangup reason="busy"/>');
+
 const hangup = xml('<Hangup/>');
 const refused = { status: 403 };
 const international = (value: string | null) =>
@@ -143,7 +149,7 @@ async function connect(call: Call, socket: PublicSocket, streamId: string) {
   const { wiring, host } = desk;
   if (!host) throw new Error('No host');
   const { runtime } = wiring;
-  // A speech-to-speech runtime takes the raw stream itself; carrier speech goes through the bridge, with
+  // Gemini Live or LiveKit takes the raw stream itself; carrier speech goes through the bridge, with
   // the call's own voice (PANT-2785).
   const raw = takesMedia(runtime) ? heldMedia(socket) : undefined;
   const bridge = raw
@@ -169,8 +175,9 @@ async function connect(call: Call, socket: PublicSocket, streamId: string) {
   if (mode === 'screen') call.live = live;
   else call.fallback = live;
   const { sessionId } = live;
-  // Live keeps the channel's own speech for its fixed lines and a held call; it says its own greeting.
-  if (raw && takesMedia(runtime)) runtime.bindMedia(sessionId, { socket: raw, streamId, speech: desk.speech });
+  // Raw runtimes say their own greeting. Gemini Live also needs speech for fixed lines and held calls.
+  if (raw && takesMedia(runtime))
+    runtime.bindMedia(sessionId, { socket: raw, streamId, speech: desk.speech, roomSound: wiring.roomSound });
   else if (bridge && !takesMedia(runtime)) runtime.bindSocket(sessionId, bridge.relay);
   // A voice that greets says the greeting itself, below, and the session times it there.
   const greets = !raw && call.speech.greets === true && Boolean(call.greeting);
@@ -204,6 +211,10 @@ async function connect(call: Call, socket: PublicSocket, streamId: string) {
 function streamXml(call: Call, base: string, routeId: string, hook: (suffix: string) => string) {
   const stream = escapeXml(base.replace(/^https:/, 'wss:') + publicRoutePath('ws', routeId, 'media'));
   const { greeting, speech, ticket } = call;
+  if (call.owner.codec)
+    return xml(
+      `${greeting && !speech.greets ? `<Say>${escapeXml(greeting)}</Say>` : ''}<Connect><Stream url="${stream}" codec="${call.owner.codec}" authorizationBearerToken="${ticket}"/></Connect><Redirect method="POST">${hook('action')}</Redirect>`,
+    );
   return xml(
     `${greeting && !speech.greets ? `<Speak>${escapeXml(greeting)}</Speak>` : ''}<Stream bidirectional="true" keepCallAlive="true" contentType="audio/x-mulaw;rate=8000" extraHeaders="ticket=${ticket}">${stream}</Stream><Redirect method="POST">${hook('action')}</Redirect>`,
   );
@@ -215,16 +226,29 @@ export function plivoChannel(
   wiring: PlivoWiring,
   speech: Speech,
   token: () => Promise<string | undefined>,
+  codec?: Codec,
 ) {
+  const busy = xml(codec ? '<Reject reason="busy"/>' : '<Hangup reason="busy"/>');
+  const sayAndEnd = (line: string) =>
+    xml(codec ? `<Say>${escapeXml(line)}</Say><Hangup/>` : `<Speak>${escapeXml(line)}</Speak><Hangup/>`);
   const calls = new Map<string, Call>();
-  const self: Desk = { settings, wiring, speech, host: wiring.host, calls, failed: new Map(), draining: false };
+  const self: Desk = {
+    ...(codec && { codec }),
+    settings,
+    wiring,
+    speech,
+    host: wiring.host,
+    calls,
+    failed: new Map(),
+    draining: false,
+  };
   const menus = new Map<string, { from: string; expires: number }>();
   const bySession = (session: string) =>
     [...calls.values()].find((c) => c.desk === self && c.live?.sessionId === session);
   const http: PublicHttpHandler = async (req) => {
     const base = (await wiring.publicBaseUrl())?.replace(/\/+$/, '');
     if (!base?.startsWith('https://')) return refused;
-    const params = verifiedForm(req, base, await token());
+    const params = (codec ? signedForm : verifiedForm)(req, base, await token());
     if (!params) return refused;
     const route = req.pathSuffix;
     const hook = (suffix: string) => escapeXml(base + publicRoutePath('http', req.routeId, suffix));
@@ -251,6 +275,27 @@ export function plivoChannel(
         `<GetDigits action="${hook('screen')}" method="POST" numDigits="1" retries="1"><Speak>Hello, I am an automated assistant. ${escapeXml(text)} Press 1 if you are interested, 2 if you have already booked, or 9 to opt out of future calls.</Speak></GetDigits><Hangup/>`,
       );
     }
+    if (codec && (route === 'confirm' || route === 'accept')) {
+      const call = calls.get(params.get('ParentCallSid') ?? '');
+      const leg = params.get('CallSid');
+      if (call?.phase !== 'dialling' || !leg || !call.dialled || call.dialled !== international(params.get('To')))
+        return hangup;
+      if (route === 'confirm') {
+        if (call.operatorLeg) return hangup;
+        call.operatorLeg = leg;
+        return {
+          ...hangup,
+          body: whisperPrompt({
+            actionUrl: hook('accept'),
+            timeoutSeconds: 6,
+            line: whisperLine(call.live?.callerStated?.()),
+          }),
+        };
+      }
+      if (call.operatorLeg !== leg || params.get('Digits') !== '1' || call.accepted) return hangup;
+      call.accepted = true;
+      return { ...hangup, body: proceed() };
+    }
     if (route === 'confirm') {
       // The operator's leg answered: the whisper names the caller and their reason (s11-one-phone).
       // Plivo's confirmKey is the only way in; nothing the caller said is a key or an instruction.
@@ -267,13 +312,15 @@ export function plivoChannel(
         (dialling.length === 1 ? dialling[0] : undefined);
       return xml(`<Speak>${escapeXml(whisperLine(call?.live?.callerStated?.()))}</Speak>`);
     }
-    const id = (route === 'result' ? params.get('DialALegUUID') : null) ?? params.get('CallUUID');
+    const id = codec
+      ? params.get('CallSid')
+      : ((route === 'result' ? params.get('DialALegUUID') : null) ?? params.get('CallUUID'));
     if (!id || !/^[-a-f\d]{32,36}$/i.test(id)) return refused;
     const current = calls.get(id);
     if (current && current.owner !== self) return refused;
     if (route === 'action') {
       // The stream closed on a failure: say so with the carrier's own voice before hanging up (PANT-2780).
-      if (self.failed.delete(id)) return xml(`<Speak>${escapeXml(NEVER_SILENT_LINES.speechFailure)}</Speak><Hangup/>`);
+      if (self.failed.delete(id)) return sayAndEnd(NEVER_SILENT_LINES.speechFailure);
       if (current?.phase !== 'forward' || !current.target) return hangup;
       current.phase = 'dialling';
       const target = await current.desk.wiring.forwardTargets.resolve(current.target);
@@ -289,13 +336,26 @@ export function plivoChannel(
         target.id,
         current.operator ? 'operator' : 'model',
       );
+      if (codec)
+        return {
+          ...hangup,
+          body: dialOperator({
+            number: target.e164,
+            whisperUrl: hook('confirm'),
+            resultUrl: hook('result'),
+            timeoutSeconds: 25,
+          }),
+        };
       return xml(
         `<Dial timeout="25" confirmKey="1" confirmSound="${hook('confirm')}" action="${hook('result')}" method="POST"><Number>${target.e164}</Number></Dial>`,
       );
     }
     if (route === 'result') {
       if (current?.phase !== 'dialling' || !current.target) return hangup;
-      const reached = params.get('DialStatus') === 'completed' ? 'yes' : 'no';
+      const reached =
+        params.get(codec ? 'DialCallStatus' : 'DialStatus') === 'completed' && (!codec || current.accepted)
+          ? 'yes'
+          : 'no';
       current.desk.wiring.reports?.forwardResult(current.live?.sessionId ?? '', current.target, reached);
       const result: ForwardResult = {
         mode: 'cold',
@@ -320,7 +380,7 @@ export function plivoChannel(
       }
       if (!line || !current.desk.host || calls.get(id) !== current) {
         await current.finish(failedForward(current));
-        return xml(`<Speak>${escapeXml(NEVER_SILENT_LINES.failure)}</Speak><Hangup/>`);
+        return sayAndEnd(NEVER_SILENT_LINES.failure);
       }
       current.mode = 'message_only';
       current.greeting = line;
@@ -339,7 +399,7 @@ export function plivoChannel(
       const test = await wiring
         .forwardTestArrived({ from, ...(forwardedFrom ? { forwardedFrom: international(forwardedFrom) } : {}) })
         .catch(() => false);
-      if (test) return xml(`<Speak>${FORWARD_TEST_LINE}</Speak><Hangup/>`);
+      if (test) return sayAndEnd(FORWARD_TEST_LINE);
     }
     const now = wiring.clock.now();
     for (const [key, m] of menus) if (m.expires <= now) menus.delete(key);
@@ -454,6 +514,13 @@ export function plivoChannel(
   // The public mount buffers frames until onMessage. Do not consume any until
   // the V3 signature authenticates the public WSS URL, independent of the proxy.
   const signedMedia: PublicSocketHandler = (socket, req) => {
+    if (codec) {
+      const call = [...calls.values()].find(
+        (c) => c.phase === 'waiting' && req.headers.authorization === `Bearer ${c.ticket}`,
+      );
+      if (!call) return socket.close(1008);
+      return media(streamSocket(socket, codec, call.id, call.ticket));
+    }
     void Promise.all([wiring.publicBaseUrl(), token()])
       .then(([url, secret]) => {
         if (!socket.isOpen()) return;
@@ -475,7 +542,9 @@ export function plivoChannel(
     } = {
     traits: { kind: 'live', features: ['audio', 'dtmf'] },
     routeHandlers: {
-      http: { voice: http, menu: http, action: http, result: http, confirm: http, outbound: http, screen: http },
+      http: codec
+        ? { voice: http, action: http, confirm: http, accept: http, result: http }
+        : { voice: http, menu: http, action: http, result: http, confirm: http, outbound: http, screen: http },
       ws: { media: signedMedia },
     },
     activeCalls: () => calls.size,

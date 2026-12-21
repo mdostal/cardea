@@ -88,6 +88,7 @@ declare const window: MeetWindow;
 interface CaptionElement {
   getAttribute(name: string): string | null;
   textContent: string | null;
+  getAttribute(name: string): string | null;
   querySelector(selector: string): CaptionElement | null;
 }
 declare const document: CaptionElement & {
@@ -528,8 +529,22 @@ export function snapshot() {
     (row.getAttribute('data-participant-id') || row.getAttribute('aria-label') || '').trim().slice(0, 256),
   );
   const complete = roster.length > 0 && roster.every(Boolean);
+  // Whether it can hear (PANT-2804): captions are on when their region shows, or the button (named by its
+  // label or its text, as the role lookup that presses it names it) offers to turn them off; somebody else is speaking when a tile other than its own says so.
+  const labelled = (re: RegExp) =>
+    Array.from(document.querySelectorAll('button')).some((b) =>
+      re.test((b.getAttribute('aria-label') ?? b.textContent ?? '').trim()),
+    );
+  const captionsOn =
+    document.querySelector('[role="region"][aria-label="Captions"], [data-captions-region]') !== null ||
+    labelled(/^turn off captions/i);
+  const othersSpeaking = Array.from(document.querySelectorAll('[data-participant-id][data-speaking="true"]')).some(
+    (tile) => tile.getAttribute('data-self') !== 'true',
+  );
   return {
     captions,
+    captionsOn,
+    othersSpeaking,
     count: Number(count) || (complete ? roster.length : undefined),
     roster: complete ? roster : undefined,
   };

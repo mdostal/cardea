@@ -98,6 +98,18 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "host.inspect",
+          "when": "always",
+        },
+        {
+          "operation": "host.release",
+          "when": "always",
+        },
+        {
+          "operation": "host.rent",
+          "when": "always",
+        },
+        {
           "operation": "knowledge.add",
           "when": "public=true or level assigned",
         },
@@ -111,6 +123,10 @@ describe('R0.18 approval-required surfaces', () => {
         },
         {
           "operation": "meetings.joiners.add",
+          "when": "always",
+        },
+        {
+          "operation": "meetings.joiners.sign_in",
           "when": "always",
         },
         {
@@ -191,6 +207,10 @@ describe('R0.18 approval-required surfaces', () => {
         },
         {
           "operation": "settings.wizard",
+          "when": "always",
+        },
+        {
+          "operation": "setup.chrome",
           "when": "always",
         },
         {

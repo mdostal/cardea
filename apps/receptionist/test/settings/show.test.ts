@@ -93,6 +93,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'booking.hold_in_meetings            false',
         'booking.meet_link                   true',
         'booking.create_mode                 hold',
+        'booking.reschedule_mode             hold',
         'sellers.signs                       Vague about who they are, or changes when asked; Could be sent to anyone; names nothing specific to this operator; Answers a direct question with another offer; Asks for money, a login, a file, or another app',
         'sellers.standing_offer              none',
         'sellers.keep_limit                  6',
@@ -135,6 +136,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'character       -               -',
         'outreach_check  -               -',
         'contacts_sink   -               -',
+        'host            -               -',
         '',
       ].join('\n'),
     );
@@ -162,6 +164,13 @@ describe('R0.15 settings: show (B5.8)', () => {
     };
     const mechanism = createAdapterMechanism({ env: {}, adapters: [...ADAPTERS, withCredentialField] });
     const service = createSettingsServices({ registry: mechanism.registry });
+    expect(
+      await service.setAdapter(
+        h.home,
+        { slug: slug('studio'), capability: 'host', adapter: 'host.ovh-us', settings: {} },
+        CLI,
+      ),
+    ).toMatchObject({ ok: false, reason: expect.stringContaining('install') });
     const set = await service.setAdapter(
       h.home,
       {
