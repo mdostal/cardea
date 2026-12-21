@@ -117,6 +117,7 @@ export interface ConversationConfig {
    * Handles a valid `select` action. Returns the fixed line the engine should speak, and whether
    * the conversation ends (`end !== false`) or continues (`end: false`).
    */
+  onBookingReschedule?: (optionId: string) => Promise<{ say: string; end?: boolean }>;
   onSelect?: (
     optionId: string,
     state: Readonly<ConversationState>,
@@ -634,8 +635,11 @@ export async function createConversation(
     let invalidSelect = false;
     let action: DecisionAction | null = null;
     if (decision.action) {
-      if (decision.action.type === 'select') {
-        if (turnOptions.has(decision.action.optionId)) {
+      if (decision.action.type === 'select' || decision.action.type === 'booking_reschedule') {
+        if (
+          turnOptions.has(decision.action.optionId) &&
+          (decision.action.type === 'select' || cfg.onBookingReschedule)
+        ) {
           action = validate(decision.action);
         } else {
           invalidSelect = true;
@@ -680,7 +684,10 @@ export async function createConversation(
 
     if (invalidSelect) {
       text = lines.invalidSelection ?? lines.refusal;
-    } else if (decision.action?.type === 'select' && action?.type === 'take_message') {
+    } else if (
+      (decision.action?.type === 'select' || decision.action?.type === 'booking_reschedule') &&
+      action?.type === 'take_message'
+    ) {
       const ask = cfg.askBeforeForward?.(state());
       if (ask !== undefined) {
         cfg.onSignal?.('ask_again');
@@ -689,9 +696,19 @@ export async function createConversation(
       } else if (lines.notForwarded !== undefined) {
         text = lines.notForwarded;
       }
-    } else if (action?.type === 'select' && cfg.onSelect) {
+    } else if (
+      (action?.type === 'select' && cfg.onSelect) ||
+      (action?.type === 'booking_reschedule' && cfg.onBookingReschedule)
+    ) {
       try {
-        const selected = await abortable(Promise.resolve(cfg.onSelect(action.optionId, state())), signal);
+        const selected = await abortable(
+          Promise.resolve(
+            action.type === 'select'
+              ? cfg.onSelect!(action.optionId, state())
+              : cfg.onBookingReschedule!(action.optionId),
+          ),
+          signal,
+        );
         if (selected === ABORTED || signal.aborted) return;
         text = selected.say;
         if (selected.end === false) action = null;

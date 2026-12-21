@@ -92,4 +92,4 @@ export interface RealtimeGovernor {
   notice(): string | undefined;
 }
 
-REALTIME_FUNCTION_NAMES = ["forward","select","send_link","take_message","end","note_answer","look_up"]
+REALTIME_FUNCTION_NAMES = ["forward","select","booking_reschedule","send_link","take_message","end","note_answer","look_up"]
