@@ -29,13 +29,6 @@ export const PLANNED_ADAPTERS: readonly PlannedAdapter[] = Object.freeze([
   // Phone carriers, from docs/research/carriers.md. Each is the carrier account that holds the number;
   // the phone line and the speech come with it when it is built.
   {
-    id: 'numbers.signalwire',
-    capability: 'numbers',
-    label: 'SignalWire',
-    about: 'A phone company account that holds your number; next after Plivo in the carrier study.',
-    ticket: 'PANT-3023',
-  },
-  {
     id: 'numbers.telnyx',
     capability: 'numbers',
     label: 'Telnyx',

@@ -72,6 +72,11 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Twilio',
     about: 'A phone company account that holds your number. It also handles the speech on calls.',
   },
+  'numbers.signalwire': { label: 'SignalWire', about: 'Search for a number or connect one in your SignalWire Space.' },
+  'channel.phone-signalwire': {
+    label: 'Phone line through SignalWire',
+    about: 'Answers calls to your SignalWire number and asks you to press 1 to accept.',
+  },
   'numbers.plivo': {
     label: 'Plivo',
     about: 'A phone company account that holds your number; often a lower price per minute.',
@@ -284,6 +289,10 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
   },
   'reach.carrier': {
     // Deepgram named for what it is (PANT-2746, f22).
+    signalwire: {
+      label: 'SignalWire',
+      about: 'Uses Deepgram for speech. Ask SignalWire for vetting before forwarding.',
+    },
     plivo: {
       label: 'Plivo',
       about:
@@ -328,6 +337,14 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     custom: { label: 'Choose each piece' },
   },
   'numbers.twilio.number_choice': {
+    search_and_buy: {
+      label: 'Buy a new number',
+      about: 'Search numbers in your country and buy the one you pick; the phone company charges it monthly.',
+    },
+    use_existing: { label: 'Use a number the account already has' },
+    skip: { label: 'No number for now', about: 'The terminal and browser voice still work.' },
+  },
+  'numbers.signalwire.number_choice': {
     search_and_buy: {
       label: 'Buy a new number',
       about: 'Search numbers in your country and buy the one you pick; the phone company charges it monthly.',
