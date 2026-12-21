@@ -1,6 +1,7 @@
+import { lstatSync, mkdirSync } from 'node:fs';
 import type { Page } from 'playwright-core';
 import { type AttachedChrome, attachChrome } from './attach.js';
-import { stableChrome } from './chrome.js';
+import { profileOf, stableChrome } from './chrome.js';
 import { createDisplay } from './display.js';
 
 export type ViewInput = { key: string } | { x: number; y: number };
@@ -86,6 +87,9 @@ export async function castSignIn(page: Page, close: () => Promise<void>): Promis
 export async function openSignInView(dir: string): Promise<SignInView> {
   const binary = stableChrome();
   if (!binary) throw new Error('Chrome unavailable');
+  const profile = profileOf(dir);
+  mkdirSync(profile, { recursive: true, mode: 0o700 });
+  if (!lstatSync(profile).isDirectory()) throw new Error('Invalid profile');
   const display = createDisplay({ choice: 'auto', existingOk: false });
   let chrome: AttachedChrome | undefined;
   async function close() {

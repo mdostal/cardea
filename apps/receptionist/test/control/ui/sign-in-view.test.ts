@@ -27,7 +27,7 @@ it('requires an approved scoped UI session, binds frames and input to it, and co
     app.inject({
       method: 'POST',
       url: '/api/v1/ui/joiner-sign-in',
-      headers: { ...SAME_ORIGIN, origin, authorization: 'Bearer ' + bearer },
+      headers: { ...SAME_ORIGIN, origin, authorization: `Bearer ${bearer}` },
       payload: { slug, action },
     });
   expect((await post({ approval }, operatorTokenOf(home))).statusCode).toBe(403);
