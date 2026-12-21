@@ -34,6 +34,7 @@ import {
 import { googleMeet } from '../../src/adapters/channel/meet-browser/google-meet.js';
 import { createMeetBrowserJoiner, type JoinerClock } from '../../src/adapters/channel/meet-browser/joiner.js';
 import type { MeetingUtterance, TextMeetingMedia } from '../../src/contracts/meeting.js';
+import { toneWav } from '../support/fake-tts.js';
 import { testHomeRoot } from '../support/test-home.js';
 
 function installed(): string | undefined {
@@ -97,11 +98,72 @@ const FIXTURE = `<!doctype html>
 </main>
 <script>
   window.fixture = { tracks: [], left: false };
+  // A second, local WebRTC participant. Its peer lives outside the top-level capture hook so
+  // Cardea can never hear its own replies through the test participant's receiver.
+  async function connectVisitor(mic) {
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    const visitor = new frame.contentWindow.RTCPeerConnection();
+    const desk = new RTCPeerConnection();
+    const context = new AudioContext();
+    await context.resume();
+    const destination = context.createMediaStreamDestination();
+    const source = context.createOscillator();
+    const gain = context.createGain();
+    gain.gain.value = 0;
+    source.connect(gain).connect(destination);
+    source.start();
+    visitor.addTrack(destination.stream.getAudioTracks()[0], destination.stream);
+    desk.addTrack(mic.getAudioTracks()[0], mic);
+    const analyser = context.createAnalyser();
+    analyser.smoothingTimeConstant = 0;
+    const render = ({track}) => {
+      const audio = document.body.appendChild(new Audio());
+      audio.muted = true;
+      audio.srcObject = new MediaStream([track]);
+      audio.play();
+    };
+    visitor.addEventListener('track', render);
+    visitor.ontrack = ({ track }) => {
+      context.createMediaStreamSource(new MediaStream([track])).connect(analyser);
+    };
+    // No external ICE servers. Include the local candidates in each description.
+    async function description(peer) {
+      await peer.setLocalDescription();
+      if (peer.iceGatheringState !== 'complete') await new Promise(resolve => {
+        peer.onicegatheringstatechange = () => {
+          if (peer.iceGatheringState === 'complete') resolve();
+        };
+      });
+      return peer.localDescription;
+    }
+    await desk.setRemoteDescription(await description(visitor));
+    await visitor.setRemoteDescription(await description(desk));
+    window.fixture.sentAudio = async () => {
+      const stats = await visitor.getStats();
+      return [...stats.values()].some(s => s.type === 'media-source' && s.totalAudioEnergy > 0.01);
+    };
+    window.fixture.ask = (hz) => {
+      source.frequency.value = hz;
+      gain.gain.value = hz ? 0.3 : 0;
+    };
+    window.fixture.reply = () => {
+      const bins = new Float32Array(analyser.frequencyBinCount);
+      analyser.getFloatFrequencyData(bins);
+      const peak = Math.max(...bins);
+      return peak > -45 ? bins.indexOf(peak) * context.sampleRate / analyser.fftSize : 0;
+    };
+    window.fixture.close = () => {
+      visitor.close();
+      desk.close();
+      context.close();
+    };
+  }
   const toggle = (button, on, off) => button.addEventListener('click', () => button.setAttribute('aria-label', off));
   toggle(document.getElementById('lobby-mic'), 'Turn on microphone', 'Turn off microphone');
   toggle(document.getElementById('mic'), 'Turn on microphone', 'Turn off microphone');
   document.getElementById('knock').addEventListener('click', async () => {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+    await connectVisitor(stream);
     window.fixture.tracks = stream.getTracks().map((track) => track.kind).sort();
     setTimeout(() => {
       document.getElementById('lobby').hidden = true;
@@ -124,29 +186,18 @@ const FIXTURE = `<!doctype html>
     }, 300);
   });
   document.getElementById('hangup').addEventListener('click', () => {
+    window.fixture.close();
     window.fixture.left = true;
     document.getElementById('room').hidden = true;
   });
 </script>
 </body></html>`;
 
-/** 200 ms of silence, 16-bit mono WAV: something the page can really decode and play. */
-function silence(ms = 200, rate = 8_000): Buffer {
-  const bytes = ((rate * ms) / 1000) * 2;
-  const wav = Buffer.alloc(44 + bytes);
-  wav.write('RIFF', 0);
-  wav.writeUInt32LE(36 + bytes, 4);
-  wav.write('WAVEfmt ', 8);
-  wav.writeUInt32LE(16, 16);
-  wav.writeUInt16LE(1, 20);
-  wav.writeUInt16LE(1, 22);
-  wav.writeUInt32LE(rate, 24);
-  wav.writeUInt32LE(rate * 2, 28);
-  wav.writeUInt16LE(2, 32);
-  wav.writeUInt16LE(16, 34);
-  wav.write('data', 36);
-  wav.writeUInt32LE(bytes, 40);
-  return wav;
+interface Fixture {
+  tracks: string[];
+  ask(hz: number): void;
+  reply(): number;
+  sentAudio(): Promise<boolean>;
 }
 
 const clock: JoinerClock = {
@@ -223,13 +274,42 @@ describe.skipIf(skipped !== undefined)(
         maxChars: 4000,
         async speak({ text }) {
           spoken.push(text);
-          return { audio: silence(), format: 'wav' };
+          return { audio: toneWav({ rate: 24000, channels: 1, float: false, toneHz: 900 }, 0.7), format: 'wav' };
         },
       };
+      // A deterministic recognizer at the provider boundary. Only the correct incoming PCM
+      // can produce each turn. A caption, silence or our own 900 Hz reply cannot satisfy it.
+      const frequencies = [400, 600, 750];
+      let recognized = 0;
+      let matched = 0;
       const joiner = createMeetBrowserJoiner({
         botUrl: 'http://127.0.0.1:8765',
         clock,
-        meet: googleMeet(dir, async () => voice, clock, open),
+        meet: googleMeet(
+          dir,
+          async () => voice,
+          clock,
+          open,
+          undefined,
+          undefined,
+          async () => (final) => ({
+            push(samples) {
+              const expected = frequencies[recognized];
+              if (!expected) return;
+              let crossings = 0;
+              for (let i = 1; i < samples.length; i++) {
+                if ((samples[i - 1] ?? 0) <= 0 && (samples[i] ?? 0) > 0) crossings++;
+              }
+              if (Math.max(...samples) > 2000 && Math.abs((crossings * 24000) / samples.length - expected) < 50) {
+                if (++matched < 3) return;
+                matched = 0;
+                recognized++;
+                final(`Question ${recognized}`);
+              } else matched = 0;
+            },
+            close() {},
+          }),
+        ),
       });
       const onWaiting = vi.fn();
 
@@ -248,7 +328,12 @@ describe.skipIf(skipped !== undefined)(
       const environ = environOf(chrome.pid as number);
       expect(environ.DISPLAY).toBe(running.display);
       // Beyond the allowlist, only what Chrome's own launcher script (and its shell) sets for itself.
+      // Arch's Chromium launcher sets the desktop entry name itself. It is not a display address.
+      expect(running.env.CHROME_DESKTOP).toBeUndefined();
+      if (environ.CHROME_DESKTOP)
+        expect(environ.CHROME_DESKTOP).toMatch(/^(chromium|google-chrome)(-stable)?\.desktop$/);
       const launcher = [
+        'CHROME_DESKTOP',
         'CHROME_WRAPPER',
         'CHROME_VERSION_EXTRA',
         'GNOME_DISABLE_CRASH_DIALOG',
@@ -280,16 +365,35 @@ describe.skipIf(skipped !== undefined)(
       if (!page) throw new Error('the meeting tab is missing');
       // The page's own microphone and camera are the ones the meeting got. (navigator.webdriver is not
       // asserted: Chrome sets it on every page while a debugging port is open, with or without a client.)
-      const fixture = () =>
-        page.evaluate(() => (globalThis as unknown as { fixture: { tracks: string[]; left: boolean } }).fixture);
-      expect((await fixture()).tracks).toEqual(['audio', 'video']);
+      const fixture = await page.evaluateHandle(() => (globalThis as unknown as { fixture: Fixture }).fixture);
+      expect(await fixture.evaluate((f) => f.tracks)).toEqual(['audio', 'video']);
 
       const media = (result as { media: TextMeetingMedia }).media;
       const heard = await new Promise<MeetingUtterance>((resolve) => media.onUtterance(resolve));
       expect(heard).toEqual({ speaker: 'Visitor', text: SAID });
 
-      await media.speak('Hello, this is the assistant.');
-      expect(spoken).toEqual(['Hello, this is the assistant.']);
+      const turns: string[] = [];
+      media.onUtterance((line) => turns.push(line.text));
+      const fallback = vi.fn();
+      const reply = () => fixture.evaluate((f) => f.reply());
+      await fixture.evaluate((f) => f.ask(400));
+      await expect.poll(() => fixture.evaluate((f) => f.sentAudio()), { timeout: 5000 }).toBe(true);
+      expect(recognized).toBe(0);
+      media.listen?.(() => false, fallback);
+      for (const [i, hz] of frequencies.entries()) {
+        await fixture.evaluate((f, frequency) => f.ask(frequency), hz);
+        await expect.poll(() => turns[i], { timeout: 5000 }).toBe(`Question ${i + 1}`);
+        await fixture.evaluate((f) => f.ask(0));
+        await expect.poll(reply).toBe(0);
+        const playing = media.speak(`Answer ${i + 1}`);
+        await expect
+          .poll(async () => Math.abs((await reply()) - 900), { interval: 25, timeout: 3000 })
+          .toBeLessThan(35);
+        await playing;
+      }
+      expect(turns).toEqual(['Question 1', 'Question 2', 'Question 3']);
+      expect(spoken).toEqual(['Answer 1', 'Answer 2', 'Answer 3']);
+      expect(fallback).not.toHaveBeenCalled();
 
       await media.close();
       await joiner.dispose();
