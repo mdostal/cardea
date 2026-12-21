@@ -5,8 +5,8 @@
 //
 // - `dispatch.submit` is approval-required: over the API and MCP it only creates a pending approval,
 //   and the lists stored and the drafts made come when a person approves it at the terminal. (S13.9
-//   lets an operator let one kind of dispatch through; until then every one waits.) Approving it
-//   sends nothing either: the drafts are held, and each is sent only by the approval of that one item
+//   lets an operator let one kind of dispatch through; until then every one waits.) Approval authorizes calls immediately.
+//   For text the drafts are held, and each is sent only by the approval of that one item
 //   (`replies.approve`, PANT-2940) or by the operator in the mailbox or on LinkedIn.
 // - Names, addresses, the reason, the wording, the context packet and every note came from outside:
 //   the output marks them untrusted, so the API and MCP return them in the `untrusted` envelope.
@@ -135,7 +135,7 @@ const submitOutput = z.strictObject({
 export const dispatchSubmitOperation: Operation<typeof submitInput, typeof submitOutput> = {
   name: 'dispatch.submit',
   description:
-    'Hand a receptionist in an outbound role an approved list of people to message: the pipeline product, the channel, the reason, the operator-approved wording and a context packet. A person has to approve it at a terminal; over the API and MCP this creates a pending approval. Approving stores the list and holds one draft per person on the receptionist’s own connection, as its autonomy mode allows; nothing is sent until that one draft is approved. Resubmitting the same list_ref changes nothing.',
+    'Hand a receptionist in an outbound role an approved list of people to message: the pipeline product, the channel, the reason, the operator-approved wording and a context packet. A person has to approve it at a terminal; over the API and MCP this creates a pending approval. For calls approval authorizes immediate dialing from this receptionist’s Plivo number. For text approval stores the list and holds one draft per person on the receptionist’s own connection, as its autonomy mode allows; nothing is sent until that one draft is approved. Resubmitting the same list_ref changes nothing.',
   input: submitInput,
   output: submitOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -147,8 +147,10 @@ export const dispatchSubmitOperation: Operation<typeof submitInput, typeof submi
     required: () => true,
     scriptable: false,
     describe: ({ slug, list }) =>
-      `Take a list of ${list.people.length} people from ${list.source} for ${slug}, to ${list.channel === 'email' ? 'email' : list.channel} on ${list.connection ?? 'its default connection'}. ` +
-      `One draft per person is held for your approval and nothing is sent. Wording SHA-256 ${createHash('sha256').update(list.wording).digest('hex')}.`,
+      list.channel === 'call'
+        ? `Authorize paid Plivo calls from ${slug} to ${list.people.length} people from ${list.source} as soon as the service runs. List SHA-256 ${createHash('sha256').update(JSON.stringify(list)).digest('hex')}.`
+        : `Take a list of ${list.people.length} people from ${list.source} for ${slug}, to ${list.channel === 'email' ? 'email' : list.channel} on ${list.connection ?? 'its default connection'}. ` +
+          `One draft per person is held for your approval and nothing is sent. Wording SHA-256 ${createHash('sha256').update(list.wording).digest('hex')}.`,
   },
   async handler(ctx, { slug, list }) {
     return withEngine(ctx, slug, async (engine) => {
@@ -312,7 +314,7 @@ const workInput = z.strictObject({ slug: slugField });
 export const dispatchWorkOperation: Operation<typeof workInput, typeof workReport> = {
   name: 'dispatch.work',
   description:
-    'Work a receptionist’s dispatches now: hold drafts for the people still waiting, hold the follow-ups that are due, note which drafts were sent or dropped, and deliver outcomes to the webhook. The running service does this every minute; a process with no mail connection asks it to.',
+    'Work a receptionist’s dispatches now: dial approved calls, hold drafts for the people still waiting, hold the follow-ups that are due, note which drafts were sent or dropped, and deliver outcomes to the webhook. The running service does this every minute; a process with no mail connection asks it to.',
   input: workInput,
   output: workReport,
   surfaces: { cli: true, api: true, mcp: true },

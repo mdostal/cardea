@@ -242,6 +242,7 @@ export async function recordScenario(
       clock,
       runtimeId: 'fake-runtime',
       modelId: 'fake-model',
+      speech: () => ({ stt: 'fake-stt', tts: 'fake-tts' }),
       rulesHash: 'a'.repeat(64),
       controls: ['say', 'take', 'release', 'forward_now', 'end'],
     },

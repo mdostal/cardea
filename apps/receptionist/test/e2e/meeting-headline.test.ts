@@ -23,6 +23,8 @@ describe('from the calendar into the meeting (J3.67)', () => {
         action: { type: 'take_message', message: { callerName: 'Riley Sample', note: 'The proofs are ready.' } },
       },
     ]);
+    // Screened as a call (`meetings.stance` `screen`), so that the meeting ends in a message.
+    await h.set('meetings.stance', 'screen');
     const service = await h.open();
     expect(await h.states()).toEqual([]);
 

@@ -96,6 +96,10 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Voice in a browser on this machine',
     about: 'Talk to the receptionist in a browser to try it out. Runs a voice program on this machine.',
   },
+  'room_sound.clips': {
+    label: 'Background sound clips',
+    about: 'Plays a short clip on repeat behind the receptionist’s voice on calls and in meetings.',
+  },
   'translation.llm': {
     label: 'Translate with your conversation model',
     about: 'Uses the model you already chose; no other account. Off unless you choose it.',
@@ -120,6 +124,15 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Keep contacts in Cardea only',
     about:
       'Offers the people it meets to no contact book. Each contact’s level, the basic lists and handovers stay here.',
+  },
+  'contacts_sink.gigradar': {
+    label: 'Rolodex with GigRadar',
+    about: 'Offers people to Rolodex and records approved meeting opportunities in GigRadar.',
+  },
+  'contacts_sink.rolodex': {
+    label: 'Rolodex',
+    about:
+      'Offers each person to your Rolodex for review, directly or through Pantheon. Nothing is added until you accept it there.',
   },
   'calendar.ics-feed': {
     label: 'Private calendar link',
@@ -231,6 +244,11 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
       about: 'Cardea runs sealed off in its own container. Only if you already use Podman.',
     },
   },
+  'operator_address.provider': {
+    none: { label: 'This computer only', about: 'Keep access local.' },
+    tailscale: { label: 'Tailscale', about: 'Connect through your private network.' },
+    own_url: { label: 'My own private address', about: 'Use an HTTPS address on your network.' },
+  },
   'where.models': {
     hosted: {
       label: 'Online, from a model provider (recommended)',
@@ -256,11 +274,13 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     first_match: { label: 'The first number found', about: 'A script buys the first number its search finds.' },
   },
   'reach.carrier': {
+    // Deepgram named for what it is (PANT-2746, f22).
     plivo: {
       label: 'Plivo',
-      about: 'Often a lower price per minute and can share one number; speech needs a Deepgram key too.',
+      about:
+        'Often a lower price per minute and can share one number; also needs a key from Deepgram, a speech service.',
     },
-    twilio: { label: 'Twilio', about: 'Handles the speech itself; one account, nothing else to connect.' },
+    twilio: { label: 'Twilio', about: 'One account for the calls and the speech; nothing else to connect.' },
   },
   'meetings.select': {
     attendee: {
@@ -278,6 +298,16 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
       about: 'Vouches for the calling number, not for who holds the phone.',
     },
     verified: { label: 'The caller is verified', about: 'Only callers who proved who they are.' },
+  },
+  'room_sound.choice': {
+    none: { label: 'No room sound', about: 'Keep the background silent.' },
+    home: { label: 'At home', about: 'A fan and a computer hum in the background.' },
+    coffee_shop: { label: 'Quiet coffee shop', about: 'People talk softly and cups clink now and then.' },
+    traffic: { label: 'Light traffic', about: 'Cars pass outside a closed window.' },
+    music: { label: 'Soft music', about: 'Slow chords and a few bell notes play very quietly.' },
+    office: { label: 'Quiet office', about: 'A few people chat and type nearby.' },
+    call_centre: { label: 'Busy call centre', about: 'Many voices overlap in the background.' },
+    random: { label: 'Pick at random', about: 'Choose one of the sounds you selected for each call or meeting.' },
   },
   'character.mode': {
     none: { label: 'No character', about: 'A plain, neutral manner. You can add one later.' },

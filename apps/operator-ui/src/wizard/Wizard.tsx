@@ -57,6 +57,18 @@ function answered(step: WizardStepView, answers: WizardAnswers, skip: boolean): 
 /** How long typing rests before a suggestion made from it is asked for again. */
 export const SUGGEST_DELAY_MS = 250;
 
+/** Suggestions on required yes/no questions (including both recording choices) need a visible Next. */
+function needsDecision(step: WizardStepView) {
+  return step.fields.some(
+    (field) =>
+      field.name !== step.skipField &&
+      !field.silent &&
+      field.kind === 'boolean' &&
+      field.required &&
+      field.default === undefined,
+  );
+}
+
 /** "Skip to review" passes at most this many steps; a plan is far shorter. */
 const MAX_SKIPPED_STEPS = 60;
 
@@ -198,8 +210,8 @@ export function Wizard({ slug, capability }: WizardProps) {
   /**
    * "Skip to review": this step and every one after it answered as pressing Next through them would, with each
    * step's starting answers and the optional parts skipped for now (PANT-2703; the help says "press Enter through
-   * the rest"). It stops at the first step that needs the operator: one whose answers the plan refuses, shown
-   * with its messages, or one waiting for a protected value at the terminal. Back still goes one step at a time.
+   * the rest"). It stops at the first step that needs the operator: a decision without a default,
+   * a refusal or a missing protected value. Back still goes one step at a time.
    */
   const toReview = async () => {
     if (shown === null || !plan) return;
@@ -223,7 +235,7 @@ export function Wizard({ slug, capability }: WizardProps) {
           return;
         }
         passed.push({ step, answers: before, plan: current });
-        if (data.next === null || waitsForProtectedValue(data.next, data)) {
+        if (data.next === null || needsDecision(data.next) || waitsForProtectedValue(data.next, data)) {
           setHistory((steps) => [...steps, ...passed]);
           setProblems([]);
           show(data, given);
@@ -332,7 +344,7 @@ export function Wizard({ slug, capability }: WizardProps) {
           onHeldChange={(name, value) => setHeldValues((current) => ({ ...current, [name]: value }))}
           refresh={refresh}
           onNext={next}
-          onReview={toReview}
+          onReview={needsDecision(shown) ? undefined : toReview}
           onBack={history.length > 0 ? back : undefined}
           busy={busy}
         />

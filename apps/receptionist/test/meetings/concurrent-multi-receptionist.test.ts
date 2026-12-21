@@ -95,7 +95,8 @@ function createManualClock(startMs = Date.parse('2026-12-15T16:00:00.000Z')): Me
 describe('concurrent multi-receptionist meetings (PANT-2613)', () => {
   it('runs 3 distinct receptionists (Ember, Rowan, Emily) in overlapping meetings with zero cross-talk or DB lock errors', async () => {
     const published: { scopeId: string; meetingId: string; state: string }[] = [];
-    const bus: Pick<ConversationEventBus, 'publishMeeting'> = {
+    const bus: Pick<ConversationEventBus, 'publishMeeting' | 'subscribe'> = {
+      subscribe: () => () => {},
       publishMeeting(event) {
         if (event.type === 'meeting.state') {
           published.push({ scopeId: event.scopeId, meetingId: event.meetingId, state: event.data.state });

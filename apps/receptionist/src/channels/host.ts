@@ -57,6 +57,7 @@ import {
   speechHold,
   speechRulesText,
 } from '../screening/index.js';
+import { newSellerTurnState, type SellerTurnState, sellerTurn } from '../screening/seller-turn.js';
 import { behaviourOf, type ReceptionistTypeId } from '../types/behaviour.js';
 import type { ElevationFilter } from './elevation-filter.js';
 import type { PairingFilter } from './pairing-filter.js';
@@ -186,6 +187,12 @@ export interface ConversationHostDeps {
    * what it holds reaches neither the model nor the engine.
    */
   pairing?(session: { sessionId: string; contact: ContactRef; live: LiveConversation }): PairingFilter;
+  /**
+   * The seller state of a session whose config has `sellers` (screening/seller-turn.ts); a fresh one
+   * per session by default. A channel whose thread spans sessions supplies its own, seeded with the
+   * replies already kept.
+   */
+  sellerState?(): SellerTurnState;
   /**
    * In-call knowledge elevation and re-lock filter (PANT-2677): checks a passphrase outside the
    * model, elevates an internal call when enabled, and drops back to the caller's own levels when
@@ -357,7 +364,11 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const rules = policy.rules();
       // First: an unanswered recording question refuses the session before anything is built.
       const recording = await deps.recording?.begin({ sessionId, channelSessionRef });
-      const llm = await deps.llm();
+      // The seller limits hold on every channel, in code: the turn model is wrapped whenever sellers are set.
+      const sellers = config.sellers === undefined ? undefined : (deps.sellerState?.() ?? newSellerTurnState());
+      const model = await deps.llm();
+      const llm =
+        config.sellers === undefined || sellers === undefined ? model : sellerTurn(model, config.sellers, sellers);
       const info: HostSessionInfo = Object.freeze({
         sessionId,
         contact,
@@ -380,7 +391,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const combinedContextHook = async (turn: Turn): Promise<readonly ContentPart[]> => {
         const parts: ContentPart[] = [];
         // The caller asks what it can do: the answer's shape and its one bridge question, by id only.
-        if (asksWhatYouDo(partyText(turn))) {
+        if (!policy.takingPart && asksWhatYouDo(partyText(turn))) {
           // Only what this reply may ask: not answered (here or on their card), not let go, not held (PANT-3001).
           const left = asked.askable(progressFacts, partyText(turn));
           parts.push({ type: 'text', text: deskNotice(left), origin: 'system_notice' });
@@ -448,25 +459,26 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             : {}),
           gate: (action, state) => {
             stated = state.facts;
-            return policy.gate.check(action, state.facts, known).action;
+            return policy.gate(action, state, known);
           },
           factKeys: [
             ...new Set([
               ...effective.questions.map(({ id }) => id),
               ...(bookingSession === undefined ? [] : BOOKING_FACTS),
+              ...(policy.factKeys ?? []),
             ]),
           ],
           // The caller said it (PANT-2384) and it answers what was asked, not a claim or a demand (PANT-2730).
           acceptFact: (key, value, said) => isStated(value, said) && answersQuestion(kinds.get(key) ?? 'other', value),
           // Counted when it is said: the engine passes the line through `shapeReply`.
-          askBeforeForward: (state) => asked.nextRequiredQuestion(state.facts),
+          askBeforeForward: (state) => (policy.takingPart ? undefined : asked.nextRequiredQuestion(state.facts)),
           progressNotice: (state, party) => {
             progressFacts = state.facts;
-            const turn = asked.turnNotice(state.facts, party);
+            const turn = policy.takingPart ? undefined : asked.turnNotice(state.facts, party);
             const progress = policy.progressNotice(state.facts, known);
             return turn === undefined ? progress : `${progress} ${turn}`;
           },
-          shapeReply: (text, state, party) => asked.shape(text, state.facts, party),
+          shapeReply: (text, state, party) => (policy.takingPart ? text : asked.shape(text, state.facts, party)),
           context: combinedContextHook,
           ...(recall === undefined ? {} : { rememberedContext: recall }),
           ...(brain === undefined ? {} : { brain }),
@@ -483,6 +495,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           sink: deps.outcomeSink,
           newMessageId: deps.newId,
           now: () => new Date(deps.clock.now()).toISOString(),
+          ...(sellers === undefined ? {} : { endedWhy: () => (sellers.closed ? ('pitch_kept' as const) : undefined) }),
         },
         newSessionId: () => sessionId,
         ...(deps.realtime === undefined

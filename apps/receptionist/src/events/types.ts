@@ -18,12 +18,23 @@ import {
   JoinRefusalSchema,
   type LeaveReason,
   LeaveReasonSchema,
+  MeetingAudioMetricSchema,
   POLICY_REASONS,
   type PolicyReason,
 } from '../contracts/meeting.js';
 import { OUTBOUND_SURFACES } from '../policy/leak-guard.js';
 import { BOOKING_TIERS } from '../policy/schema.js';
 import { HELD_WHY, SCAM_SIGNALS, TRIAGE_ROUTES, TRIAGE_SIGNALS } from '../triage/types.js';
+
+/**
+ * What a conversation's usage is counted against (PANT-2889): the carrier (or meeting service) it was
+ * connected on, the speech it listened to (STT) and spoke (TTS), and the model that answered.
+ */
+export const USAGE_CAPABILITIES = ['carrier', 'stt', 'tts', 'model'] as const;
+export type UsageCapability = (typeof USAGE_CAPABILITIES)[number];
+/** The unit of one usage amount: milliseconds connected or listened, characters spoken, tokens in or out. */
+export const USAGE_UNITS = ['ms', 'chars', 'input_tokens', 'output_tokens'] as const;
+export type UsageUnit = (typeof USAGE_UNITS)[number];
 
 /** The longest untrusted text an event carries, in characters (code points). */
 export const UNTRUSTED_TEXT_MAX = 2000;
@@ -129,6 +140,8 @@ export const OBSERVE_REASONS = [
   'drafting',
   'quarantined',
   'held',
+  // PANT-2946: the reply is the operator's context-first ask, held as a draft; the model takes no turn.
+  'context_ask',
 ] as const;
 export type ObserveReasonNote = (typeof OBSERVE_REASONS)[number];
 
@@ -373,6 +386,21 @@ export const EVENT_SCHEMAS = {
     }),
     untrusted: untrusted({}),
   },
+  'usage.recorded': {
+    // What the conversation used, by adapter (PANT-2889, D8): facts only, never a price or a plan.
+    // Published once, just before `session.ended` of a conversation that is finished and recorded.
+    data: z.strictObject({
+      items: z.array(
+        z.strictObject({
+          capability: z.enum(USAGE_CAPABILITIES),
+          adapterId: eventId(),
+          unit: z.enum(USAGE_UNITS),
+          amount: count(),
+        }),
+      ),
+    }),
+    untrusted: untrusted({}),
+  },
   'session.ended': {
     data: z.strictObject({
       outcome: z.enum(['forwarded', 'message_taken', 'ended']),
@@ -525,6 +553,7 @@ export const MEETING_STATE_REASONS = [
 export const MEETING_STATE_SCHEMAS = {
   data: z.strictObject({
     state: z.enum(MEETING_STATES),
+    audio: MeetingAudioMetricSchema.optional(),
     joinerId: eventId().optional(),
     reason: z.enum(MEETING_STATE_REASONS).optional(),
     room: z.number().int().min(0).max(999).optional(),

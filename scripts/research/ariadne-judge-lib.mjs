@@ -69,6 +69,23 @@ export const FLOWS = [
   },
 ];
 
+/**
+ * Where each flow starts (PANT-2739): its first press from the live panel, made as a person at that size would make
+ * it. A screen is opened from the main navigation; on a phone, a screen that is not in the bottom bar is opened
+ * through More, which is then the first press. Ariadne counts every control in the page as visible, even one scrolled
+ * out of the bar (its gap 9), so the judge measures these presses itself.
+ */
+export const STARTS = [
+  { flow: 'finish the wizard', screen: 'Settings' },
+  { flow: 'approve a pending change', screen: 'Approvals' },
+  { flow: 'take over a live call', control: 'Take over' },
+  { flow: 'read a message', screen: 'Messages' },
+  { flow: 'book a meeting', screen: 'Meetings' },
+];
+
+/** The smallest touch target, in px (WCAG 2.5.5, and the brand's `touch-target-min`). */
+export const TOUCH = 44;
+
 /** The flows each crawl measures: the live panel's own crawl has a call in progress, the main one does not. */
 export const LIVE_FLOWS = FLOWS.filter((flow) => flow.name === 'take over a live call');
 export const MAIN_FLOWS = FLOWS.filter((flow) => !LIVE_FLOWS.includes(flow));
@@ -325,9 +342,42 @@ const row = (cells) => `| ${cells.join(' | ')} |`;
 const deadEnd = (s) =>
   `${s.route}${s.dialogs.length ? ` (${s.dialogs.join(', ')})` : ''}${s.actions === 0 ? ' (no action recorded: Ariadne did not reach it again)' : ''}`;
 
+const px = (n) => Math.round(n);
+
+/** The table of where each flow starts: its first press, its box, and whether it is on screen and big enough. */
+function startsMarkdown(starts) {
+  const lines = ['## Where each flow starts', ''];
+  lines.push(
+    'The first press of each flow from the live panel. On screen: the whole control is inside the window and a press at its centre lands on it.',
+    '',
+  );
+  lines.push(row(['Flow', 'Size', 'First press', 'Box (x, y, width × height)', 'On screen', `${TOUCH} px`]));
+  lines.push(row(Array(6).fill('---')));
+  for (const flow of STARTS) {
+    for (const s of starts.filter((x) => x.flow === flow.flow)) {
+      const box = s.box ? `${px(s.box.x)}, ${px(s.box.y)}, ${px(s.box.width)} × ${px(s.box.height)}` : '-';
+      lines.push(
+        row([
+          s.flow,
+          s.size,
+          s.press,
+          box,
+          s.onScreen ? 'yes' : `**no**${s.reason ? `: ${s.reason}` : ''}`,
+          s.box ? (s.bigEnough ? 'yes' : '**no**') : '-',
+        ]),
+      );
+    }
+  }
+  const off = starts.filter((s) => !s.onScreen);
+  lines.push('', `Flows that start off the screen: ${off.length} of ${starts.length}.`, '');
+  return lines;
+}
+
 /** The markdown summary: the flow table at each size, the heaviest screens, dead ends and contrast failures. */
-export function summaryMarkdown(measures, contrast, walks = []) {
-  const lines = ['# Ariadne judge: summary', '', '## Flows', ''];
+export function summaryMarkdown(measures, contrast, walks = [], starts = []) {
+  const lines = ['# Ariadne judge: summary', ''];
+  if (starts.length) lines.push(...startsMarkdown(starts));
+  lines.push('## Flows', '');
   lines.push(row(['Flow', 'Size', 'Steps', 'Clicks', 'Typing', 'Screens', 'Branches', 'Dead ends', 'Found']));
   lines.push(row(Array(9).fill('---')));
   for (const flow of FLOWS) {
@@ -432,7 +482,7 @@ export function summaryMarkdown(measures, contrast, walks = []) {
 }
 
 /** Every file the judge writes, by name. Addresses lose the test install's origin; nothing else is kept. */
-export function summarize(runs, contrast, { origin, walks = [] }) {
+export function summarize(runs, contrast, { origin, walks = [], starts = [] }) {
   const files = {};
   const measures = runs.map(measuresOf);
   const name = (thing, run) => `${thing}-${run.phase === 'live' ? 'live-' : ''}${run.viewport ?? run.size}.json`;
@@ -440,6 +490,7 @@ export function summarize(runs, contrast, { origin, walks = [] }) {
   for (const m of measures) files[name('measures', m)] = `${JSON.stringify(m, null, 1)}\n`;
   files['contrast.json'] = `${JSON.stringify(contrast, null, 1)}\n`;
   files['walks.json'] = `${JSON.stringify(walks, null, 1)}\n`;
-  files['summary.md'] = summaryMarkdown(measures, contrast, walks);
+  if (starts.length) files['starts.json'] = `${JSON.stringify(starts, null, 1)}\n`;
+  files['summary.md'] = summaryMarkdown(measures, contrast, walks, starts);
   return files;
 }
