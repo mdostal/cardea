@@ -386,6 +386,19 @@ The live view shows `changing_room` while it moves and `in_room` with a number o
 
 The breakout prompts are read from Meet's dialogs and the **Return to main call** button. Like the other selectors, they follow Meet's English page and can break when Meet changes it.
 
+#### When it cannot hear
+
+A meeting where nothing reaches the receptionist is not a quiet one. It counts as deaf when, for 20 seconds (`hearingLostSeconds` in the runner):
+
+- the captions are off or gone (`captions_off`), or
+- somebody else is shown speaking and none of their words come through: the captions are empty, or show only the receptionist's own lines (`speech_not_captioned`).
+
+The operator stream then gets a `hearing_lost` meeting event with that reason, and the live view raises a banner over the meeting ("Cannot hear the meeting: …") that stays until it hears again. In the room it says once a meeting: "Sorry, I cannot hear anyone in this meeting right now. I am letting <who it answers for> know." It does not say it again if it goes deaf a second time, and it stays quiet while it is fetching you or you are in the meeting. Captions found off are turned on again every few seconds without waiting. Words that come through again, or captions back on, give `hearing_restored` and clear the banner. The meeting stays `in_meeting` throughout. While somebody is shown speaking, the meeting is not silent, so it does not leave after five minutes of silence; once nobody speaks or is heard, that rule applies as before. A move to a breakout room starts the count again.
+
+Its own lines are never taken as somebody's words, also when another participant's microphone picks them up and Meet captions them under that name. The captions write down what was heard, so a pronunciation hint ("Example Desk" said as "Eggs Ample Desk") changes the words: a caption of six words or more that is within one word edit in four of a stretch of a line it said in the last 15 seconds is its echo. Shorter captions must match word for word, and a reply is never matched against words scattered across a long line.
+
+Who is speaking is read from the participant tiles (`data-participant-id` with `data-speaking="true"`, not `data-self="true"`), and the captions from Meet's caption region or the **Turn off captions** button. These follow synthetic stand-ins of Meet's page until recordings of the real page replace them, and can break when Meet changes it.
+
 ### Zoom and Teams with joinly
 
 **Dial-in is the dependable way in.** Meeting services change their pages and block automated browsers, so this one will break from time to time. Use it where there is no number. When both are set up, `meetings.order` says which is tried first, and Cardea tries the second one once when the first is broken.
@@ -681,7 +694,8 @@ A channel adapter that puts a receptionist into a meeting implements `MeetingJoi
 5. When the conversation's outcome is a forward and the media has `forward`, brings the operator in. While they are in the meeting nothing but the operator ends it. On a text media the operator is asked instead (`operator_asked`), and the runner waits for a leave with `handed_over`. If they were not reached, begins a message-only conversation with a fixed line. The meeting has one record either way. A conversation in which nobody said a word is recorded as `ended`, without a message.
 6. Looks once a second whether a leave rule applies (`behaviour/leave-rules.ts`) or the announcement is due again. What is heard passes through `createMeetingBehaviour` (`behaviour/behaviour.ts`) before the conversation: the request to leave, then whether the receptionist is spoken to.
 7. Follows a text media that reports breakout rooms (`onRoom`): `moving` ends the room's conversation without leaving and publishes `changing_room`; `moved` begins the next room's conversation with the opening line and publishes `in_room` with the room's number; `failed` leaves with `room_failed`. The meeting keeps one record, with one conversation per room.
-8. Publishes `meeting.state` events under `meetingId` (never entering the live-call journal or live-call list), with `data` holding ids and enums only.
+8. Follows a text media that reports what it can hear (`onHearing`, a look of `captionsOn`, `othersSpeaking` and `othersCaptioned`) through `createHearingMonitor` (`hearing.ts`): publishes `hearing_lost` with `captions_off` or `speech_not_captioned`, says `meetingCannotHearLine` once a meeting, publishes `hearing_restored` when words come through again, and does not count time somebody is shown speaking as silence.
+9. Publishes `meeting.state` events under `meetingId` (never entering the live-call journal or live-call list), with `data` holding ids and enums only.
 
 ### Conformance suite and adding a joiner
 
