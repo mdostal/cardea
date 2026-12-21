@@ -17,7 +17,7 @@ import { googleMeet } from '../../../src/adapters/channel/meet-browser/google-me
 import { createMeetBrowserJoiner } from '../../../src/adapters/channel/meet-browser/joiner.js';
 import { snapshot } from '../../../src/adapters/channel/meet-browser/meet-page.js';
 import { readRooms } from '../../../src/adapters/channel/meet-browser/rooms.js';
-import { createEchoGuard, echoMisses } from '../../../src/adapters/channel/meet-browser/speech.js';
+import { createEchoGuard, echoMisses, wordEdits } from '../../../src/adapters/channel/meet-browser/speech.js';
 import { MEETING_STATE_SCHEMAS } from '../../../src/events/types.js';
 import { meetingCannotHearLine } from '../../../src/meetings/behaviour/lines.js';
 import { createHearingMonitor, HEARING_LOST_MS } from '../../../src/meetings/hearing.js';
@@ -259,10 +259,18 @@ describe('PANT-2804 its own line said with a pronunciation hint', () => {
     expect(guard.isEcho('Is anyone from the studio here today please?')).toBe(false);
     expect(guard.isEcho('Can we book a time next week with the studio?')).toBe(false);
     expect(guard.isEcho('yes')).toBe(false);
+    // A long line holds most common words; a short request made of them is still not its echo.
+    const long = guard.begin(
+      'I keep notes of the conversation, say stop recording at any time. I am here to find out what the meeting is about and pass it on. Who would you like to talk to?',
+    );
+    expect(guard.isEcho('Example Desk, I would like to book a time.')).toBe(false);
+    long();
     now += 20_000;
     expect(guard.isEcho('Hello this is eggs ample desk an AI assistant answering for example studio.')).toBe(false);
     expect(echoMisses(5)).toBe(0);
     expect(echoMisses(12)).toBe(3);
+    expect(wordEdits(['eggs', 'ample', 'desk'], ['this', 'is', 'example', 'desk', 'an'])).toBe(2);
+    expect(wordEdits(['is', 'example'], ['this', 'is', 'example', 'desk'])).toBe(0);
   });
 });
 

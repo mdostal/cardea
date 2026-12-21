@@ -652,7 +652,8 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             return;
           }
           publish('hearing_lost', { joinerId: entry.id, reason: change.cause });
-          if (toldDeaf || session === undefined || fetching !== undefined || deps.holds?.(sessionNow()) === true) return;
+          if (toldDeaf || session === undefined || fetching !== undefined || deps.holds?.(sessionNow()) === true)
+            return;
           toldDeaf = true;
           const line = meetingCannotHearLine(answersFor);
           void session.say(line, { whole: true }).then(

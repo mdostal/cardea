@@ -86,6 +86,7 @@ declare const location: { origin: string };
 declare const window: MeetWindow;
 interface CaptionElement {
   textContent: string | null;
+  getAttribute(name: string): string | null;
   querySelector(selector: string): CaptionElement | null;
 }
 declare const document: CaptionElement & {
@@ -521,7 +522,9 @@ export function snapshot() {
   // Whether it can hear (PANT-2804): captions are on when their region shows, or the button (named by its
   // label or its text, as the role lookup that presses it names it) offers to turn them off; somebody else is speaking when a tile other than its own says so.
   const labelled = (re: RegExp) =>
-    Array.from(document.querySelectorAll('button')).some((b) => re.test((b.getAttribute('aria-label') ?? b.textContent ?? '').trim()));
+    Array.from(document.querySelectorAll('button')).some((b) =>
+      re.test((b.getAttribute('aria-label') ?? b.textContent ?? '').trim()),
+    );
   const captionsOn =
     document.querySelector('[role="region"][aria-label="Captions"], [data-captions-region]') !== null ||
     labelled(/^turn off captions/i);
