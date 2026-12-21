@@ -85,10 +85,12 @@ describe('what may be said from memory', () => {
   });
 
   it('in a meeting the rules hold nothing about it, whatever the setting says', () => {
-    const meeting = meetingScreeningPolicy(() => 'Hello.');
-    const plain = meeting(baseConfig()).rules().text;
-    expect(plain).not.toContain(ABOUT_CALLER);
-    expect(plain).not.toMatch(/earlier conversation/);
-    expect(meeting(baseConfig(), { mentionFirst: true }).rules().text).toBe(plain);
+    for (const stance of ['meeting', 'screen'] as const) {
+      const meeting = meetingScreeningPolicy(() => 'Hello.', stance);
+      const plain = meeting(baseConfig()).rules().text;
+      expect(plain, stance).not.toContain(ABOUT_CALLER);
+      expect(plain, stance).not.toMatch(/earlier conversation/);
+      expect(meeting(baseConfig(), { mentionFirst: true }).rules().text, stance).toBe(plain);
+    }
   });
 });

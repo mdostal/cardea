@@ -213,6 +213,8 @@ export async function acceptanceHome(opts: AcceptanceOptions = {}) {
     if (wanted.includes('hosted')) await must(['meetings', 'joiners', 'add', SLUG, MEET_HOSTED_ID]);
     await set('meetings.dial_in.settle_seconds', '1');
     await set('meetings.trusted_organisers.add', HOST);
+    // The headline screens the meeting as a call, so that it ends in a message (PANT-2716).
+    await set('meetings.stance', 'screen');
   };
   try {
     if (opts.setUp !== false) await setUp();

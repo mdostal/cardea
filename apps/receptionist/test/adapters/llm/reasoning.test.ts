@@ -46,9 +46,14 @@ describe('hidden reasoning', () => {
     expect((await wire('google', model)).generationConfig?.thinkingConfig).toEqual(thinking);
   });
 
-  it('covers every Google model the wizard suggests', () => {
-    expect([...MODEL_SUGGESTIONS.google.suggested].sort()).toEqual(['gemini-3.5-flash', 'gemini-3.5-flash-lite']);
-  });
+  // The suggestions come from the model study (PANT-2911), which ran every one of them through this adapter.
+  it.each(MODEL_SUGGESTIONS.google.suggested)(
+    'the suggested Google model %s is asked for the least it supports',
+    async (model) => {
+      const level = (await wire('google', model)).generationConfig?.thinkingConfig as { thinkingLevel?: string };
+      expect(['minimal', 'low']).toContain(level?.thinkingLevel);
+    },
+  );
 
   it.each(MODEL_SUGGESTIONS.openai.suggested)('%s is asked for none', async (model) => {
     expect((await wire('openai', model)).reasoning).toEqual({ effort: 'none' });

@@ -24,6 +24,9 @@ import { freePort } from '../support/free-port.js';
 import { fakeCarrierServer, fetchFakeServer, stubModelServer } from '../support/pack-servers.js';
 import { answersFile, cleanups, FORWARD_NUMBER, runCli, SLUG, scratchDir, spawnStart, track } from './binary-rig.js';
 
+/** Time allowed for one `npm run test-caller` process (PANT-3200). */
+const TEST_CALLER_LIMIT_MS = 180_000;
+
 /** The fixture's decisions, forwarding to the one target the wizard creates. */
 async function decisions(name: string) {
   return (await fixtureDecisions(name)).map((decision) =>
@@ -181,7 +184,7 @@ describe('the built cardea start on the test provider pack (PANT-2778)', () => {
 
     // The answers came from the stub model server, asked over the wire with a JSON-schema response format,
     // and the caller's words reached it.
-    expect(model.asked.length).toBeGreaterThan(0);
+    expect(model.asked[0]?.response_format?.json_schema?.schema.properties).toHaveProperty('pitch');
     expect(model.asked.every((req) => req.model === 'llama3.2' && req.response_format?.type === 'json_schema')).toBe(
       true,
     );
@@ -381,7 +384,9 @@ async function serveDesks(slugs: string[]) {
     const { stdout } = await promisify(execFile)('npm', ['run', '-s', 'test-caller', '--', voice, number, line], {
       cwd: new URL('../../../../', import.meta.url),
       env: { ...process.env, ...env, CARDEA_HOME: homeOverride },
-      timeout: 60000,
+      // One call is mostly npm and tsx starting up: about 25 s on an idle box, past 80 s on a loaded
+      // 6-CPU gate host with only seconds of CPU used (PANT-3200). The limit is for a hung caller.
+      timeout: TEST_CALLER_LIMIT_MS,
     });
     return JSON.parse(stdout).reply;
   }
@@ -431,14 +436,18 @@ it('explains the memory limit of talk --caller (PANT-2793)', async () => {
   expect(help.out).not.toContain('memory follows');
 });
 
-it('acceptance:callers runs the operator command twice against one install (PANT-2793)', async () => {
-  const { testCaller, memory } = await serveDesks([SLUG]);
-  await expect(testCaller('Hello', scratchDir('unmarked-'))).rejects.toThrow(/not a test home/);
-  expect(await testCaller('Please name my collection Cobalt Finch.')).toBe('Thank you for telling me.');
-  await expect
-    .poll(async () => JSON.stringify(await memory.all('select value from adapter_kv')), { timeout: 20000 })
-    .toContain(fact);
-  const reply = await testCaller(cardQuestion);
-  expect(reply).toBe(fact);
-  console.log('PASS test-caller second reply from the caller card', reply);
-});
+it(
+  'acceptance:callers runs the operator command twice against one install (PANT-2793)',
+  async () => {
+    const { testCaller, memory } = await serveDesks([SLUG]);
+    await expect(testCaller('Hello', scratchDir('unmarked-'))).rejects.toThrow(/not a test home/);
+    expect(await testCaller('Please name my collection Cobalt Finch.')).toBe('Thank you for telling me.');
+    await expect
+      .poll(async () => JSON.stringify(await memory.all('select value from adapter_kv')), { timeout: 20000 })
+      .toContain(fact);
+    const reply = await testCaller(cardQuestion);
+    expect(reply).toBe(fact);
+    console.log('PASS test-caller second reply from the caller card', reply);
+  },
+  3 * TEST_CALLER_LIMIT_MS + 60_000,
+);

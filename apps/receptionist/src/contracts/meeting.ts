@@ -40,6 +40,8 @@ export const LeaveReasonSchema = z.enum([
   'not_admitted',
   'cancelled',
   'drain',
+  /** It was sent to a breakout room, or back to the main room, and did not get there. */
+  'room_failed',
   ...MeetingEndSchema.options,
 ]);
 export type LeaveReason = z.infer<typeof LeaveReasonSchema>;
@@ -82,10 +84,28 @@ export type MeetingStateSignal = z.infer<typeof MeetingStateSignalSchema>;
  * also delivers the meeting's chat marks such a line `chat`; it is dropped before anything reads it.
  */
 export interface MeetingUtterance {
+  /** Local page clock only. Never part of a model turn. */
+  speechEnd?: number;
   text: string;
   speaker?: string;
   kind?: 'speech' | 'chat';
 }
+
+export const MeetingAudioMetricSchema = z.strictObject({
+  fallback: z.enum(['capture_failed', 'no_audio', 'stt_failed', 'stt_unavailable']).optional(),
+  replyMs: z.number().nonnegative().optional(),
+  bargeMs: z.number().nonnegative().optional(),
+});
+export type MeetingAudioMetric = z.infer<typeof MeetingAudioMetricSchema>;
+/**
+ * Where the receptionist is in a meeting with breakout rooms. `room` is 0 for the main room and the
+ * order in which a breakout room was first entered otherwise: the platform's name of a room is
+ * untrusted text and never leaves the joiner.
+ * - `moving`: it was asked into another room and is on its way; nothing heard now belongs to a room.
+ * - `moved`: it is in `room`, and what it hears from now on is said there.
+ * - `failed`: it did not get where it was sent, and is not where it was before.
+ */
+export type MeetingRoomSignal = { kind: 'moving' } | { kind: 'moved'; room: number } | { kind: 'failed' };
 
 const mediaBase = {
   onState: fn<(cb: (signal: MeetingStateSignal) => void) => void>(),
@@ -96,9 +116,18 @@ const mediaBase = {
 export const TextMeetingMediaSchema = z.object({
   ...mediaBase,
   kind: z.literal('text'),
+  pauseRoomSound: fn<(paused: boolean) => void>().optional(),
   onUtterance: fn<(cb: (utterance: MeetingUtterance) => void) => void>(),
-  speak: fn<(text: string) => Promise<void>>(),
+  listen: fn<(mayInterrupt: () => boolean, report: (metric: MeetingAudioMetric) => void) => void>().optional(),
+  speak: fn<(text: string, speechEnd?: number) => Promise<void>>(),
   interrupt: fn<() => void>(),
+  /** Absent where the way in has no breakout rooms. Each room is one conversation of the meeting. */
+  onRoom: fn<(cb: (signal: MeetingRoomSignal) => void) => void>().optional(),
+  /**
+   * Posts one line of the operator's own text to the meeting chat of the room it is in (networking mode's
+   * intro, PANT-2766). Never anything a guest wrote. Absent where the way in cannot post to chat.
+   */
+  sendChat: fn<(text: string) => Promise<void>>().optional(),
 });
 
 /**
@@ -192,3 +221,12 @@ export const POLICY_REASONS = [
   'cancelled',
 ] as const;
 export type PolicyReason = (typeof POLICY_REASONS)[number];
+
+/** One isolated 24 kHz mono PCM16 input. Only final transcripts become turns. */
+export type StreamingStt = (
+  final: (text: string) => void,
+  failed: () => void,
+) => {
+  push(samples: Int16Array): void;
+  close(): void;
+};

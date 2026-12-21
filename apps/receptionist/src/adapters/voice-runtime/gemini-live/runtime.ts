@@ -5,7 +5,9 @@
 import type { Clock, RealtimeCostMapping, TerminateOptions } from '@cardea/conversation';
 import WebSocket from 'ws';
 import type { RuntimeCapabilities, VoiceRuntimeAdapter } from '../../../contracts/index.js';
+import type { RoomSoundMixer } from '../../../room-sound/mixer.js';
 import type { RelayLog, RelayTimers } from '../carrier-speech/session.js';
+import type { LiveKitPhone } from '../livekit/phone.js';
 import type { GateMode } from './gate.js';
 import {
   type CallerListen,
@@ -48,6 +50,7 @@ const TRY_AGAIN_LATER = 1013;
 
 /** The phone's media stream for one call, and the channel's own speech for when Live is closed. */
 export interface LiveMedia {
+  roomSound?: () => Promise<RoomSoundMixer | undefined>;
   socket: MediaSocket;
   streamId: string;
   /** The channel's speech provider: lines are spoken with it when no TTS voice is set, and it transcribes a held call. */
@@ -87,7 +90,7 @@ export interface GeminiLiveRuntime extends VoiceRuntimeAdapter {
 }
 
 /** True for a runtime that takes the phone's raw media stream. */
-export function takesMedia(runtime: object): runtime is GeminiLiveRuntime {
+export function takesMedia(runtime: object): runtime is GeminiLiveRuntime | LiveKitPhone {
   return (runtime as Partial<GeminiLiveRuntime>).bindMedia !== undefined;
 }
 
@@ -105,7 +108,7 @@ export const wsConnect: LiveConnect = (url, headers) => {
       ws.on('message', (data) => cb(Array.isArray(data) ? Buffer.concat(data).toString() : data.toString()));
     },
     onClose(cb) {
-      ws.on('close', () => cb());
+      ws.on('close', (code, reason) => cb(code, reason.toString('utf8').slice(0, 300)));
     },
     send(frame) {
       if (ws.readyState === WebSocket.CONNECTING) waiting.push(frame);

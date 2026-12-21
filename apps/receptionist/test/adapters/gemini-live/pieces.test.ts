@@ -3,15 +3,6 @@
 // restart after a second refusal (grill L2). Nothing here calls Google.
 import { describe, expect, it } from 'vitest';
 import {
-  linearToMulaw,
-  MULAW_BYTES_PER_MS,
-  mulaw8kToPcm16k,
-  mulawToLinear,
-  pcm24kToMulaw8k,
-  pcmToMulaw8k,
-  wavPcm,
-} from '../../../src/adapters/voice-runtime/gemini-live/audio.js';
-import {
   GEMINI_LIVE_WIZARD_STEPS,
   GeminiLiveSettingsSchema,
   geminiLiveDescriptor,
@@ -24,6 +15,15 @@ import { RESTART_NOTICE } from '../../../src/adapters/voice-runtime/gemini-live/
 import { ttsLineSpeaker } from '../../../src/adapters/voice-runtime/gemini-live/tts-lines.js';
 import { chooseLiveVoice, DEFAULT_LIVE_VOICE } from '../../../src/adapters/voice-runtime/gemini-live/voices.js';
 import { createLiveWire, type LiveEvent } from '../../../src/adapters/voice-runtime/gemini-live/wire.js';
+import {
+  linearToMulaw,
+  MULAW_BYTES_PER_MS,
+  mulaw8kToPcm16k,
+  mulawToLinear,
+  pcm24kToMulaw8k,
+  pcmToMulaw8k,
+  wavPcm,
+} from '../../../src/adapters/voice-runtime/phone-audio.js';
 import { createVoiceBook, FAKE_MS_PER_CHAR, listenFakeLive } from '../../support/fake-live.js';
 import { LIVE_LINES, LIVE_RULES, LIVE_SESSION, liveRig, RULES_RUN } from '../../support/gemini-live-rig.js';
 
@@ -164,7 +164,7 @@ describe('the wire, over a real socket to the fake Live server', () => {
       expect(server.headers[0]?.['x-goog-api-key']).toBe('fake-key-not-real');
       expect(server.paths[0]).toContain('BidiGenerateContent');
       const setup = server.received[0]?.setup as Record<string, unknown> | undefined;
-      expect(setup).toBeDefined();
+      expect(setup).toMatchObject({ realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: 800 } } });
       expect(JSON.stringify(setup)).toContain('Puck');
       expect(server.received[1]).toEqual({
         clientContent: {
@@ -226,5 +226,34 @@ describe('a second refusal restarts Live once; the next refusal ends the call wi
     expect(rig.fake.sessions).toHaveLength(2);
     expect(rig.phone.spoken().filter((line) => line === LIVE_LINES.refusal)).toHaveLength(3);
     for (const n of [1, 2, 3]) expect(rig.phone.heard().some((run) => run.text === leak(n))).toBe(false);
+  });
+});
+
+describe('text_out on a Live model that answers in audio only (PANT-2922, measured)', () => {
+  it('is refused in settings, naming the gate and the model; strict and cut are not', () => {
+    const parsed = GeminiLiveSettingsSchema.safeParse({ gate: 'text_out' });
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues[0]?.path).toEqual(['gate']);
+    expect(parsed.error?.issues[0]?.message).toContain('gemini-3.1-flash-live-preview answers in audio only');
+    expect(GeminiLiveSettingsSchema.parse({ gate: 'cut' }).gate).toBe('cut');
+    expect(GeminiLiveSettingsSchema.parse({ gate: 'text_out', model: 'a-text-capable-live-model' }).gate).toBe(
+      'text_out',
+    );
+  });
+
+  it('passes the close code and reason a server gives to the session', async () => {
+    const reasons: (string | undefined)[] = [];
+    const server = new (await import('ws')).WebSocketServer({ port: 0 });
+    server.on('connection', (ws) => ws.close(1007, 'not supported'));
+    const port = (server.address() as { port: number }).port;
+    const socket = wsConnect(`ws://127.0.0.1:${port}`, {});
+    await new Promise<void>((resolve) =>
+      socket.onClose((code, reason) => {
+        reasons.push(`${code} ${reason}`);
+        resolve();
+      }),
+    );
+    server.close();
+    expect(reasons).toEqual(['1007 not supported']);
   });
 });

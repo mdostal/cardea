@@ -52,11 +52,12 @@ export {
   type PitchController,
   type PitchReplyDecision,
 } from './pitch.js';
-export { createScreeningPolicy, meetingScreeningPolicy, type ScreeningPolicyHandle } from './policy.js';
+export { createScreeningPolicy, meetingScreeningPolicy, NAME_FACT, type ScreeningPolicyHandle } from './policy.js';
 export {
   createAnsweringRulesProvider,
   createMeetingRulesProvider,
   createScreeningRulesProvider,
+  type MeetingStance,
   type ScreeningRulesProvider,
 } from './provider.js';
 export {
@@ -67,10 +68,14 @@ export {
   FILLERS_RULES_SUFFIX,
   fixedRulesText,
   MEETING_RULES_SUFFIX,
+  MEETING_STANCE_RULES_SUFFIX,
   mannerText,
   OPERATOR_BLOCK_START,
   RULES_VERSION,
   SELLERS_RULES_SUFFIX,
+  SPEECH_RULES_SUFFIX,
+  speechRulesText,
+  takingPartMannerText,
 } from './rules-text.js';
 export { type ConfigSource, fileConfigSource } from './source.js';
 export { speechHold } from './speech-hold.js';

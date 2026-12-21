@@ -19,6 +19,7 @@ import { registerCommands as registerDoctor } from '../../src/cli/commands/docto
 import { registerCommands as registerKnowledge } from '../../src/cli/commands/knowledge.js';
 import { registerCommands as registerMeetings } from '../../src/cli/commands/meetings.js';
 import { registerCommands as registerMessages } from '../../src/cli/commands/messages.js';
+import { registerCommands as registerUsage } from '../../src/cli/commands/usage.js';
 import { QUOTED_HEADER } from '../../src/cli/output.js';
 import { createApiPlugin } from '../../src/control/api/plugin.js';
 import { registerBearerAuth } from '../../src/http/auth.js';
@@ -177,6 +178,14 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
     expect(programFindings(program, [])).toEqual([]);
   });
 
+  it('usage wraps its operation', () => {
+    const program = new Command('cardea');
+    registerUsage(program);
+    const wrapped = Object.fromEntries(leaves(program).map(({ path, command }) => [path, operationOf(command)]));
+    expect(wrapped).toEqual({ 'usage list': 'usage.list' });
+    expect(programFindings(program, [])).toEqual([]);
+  });
+
   it('channels wrap operations', () => {
     const program = new Command('cardea');
     registerChannels(program);
@@ -203,6 +212,9 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'meetings join': 'meetings.join',
       'meetings leave': 'meetings.leave',
       'meetings open': 'meetings.open',
+      'meetings mode': 'meetings.mode',
+      'meetings intro approve': 'meetings.intro.approve',
+      'meetings intro decline': 'meetings.intro.decline',
       'meetings joiners add': 'meetings.joiners.add',
       'meetings joiners remove': 'meetings.joiners.remove',
       'meetings chat import': 'meetings.chat.import',

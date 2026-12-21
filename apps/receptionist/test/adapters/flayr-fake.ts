@@ -30,11 +30,13 @@ export function fakeFlayr() {
     voice: { gatewayModelId: 'example-model', gatewayVoice: 'first', instructions: 'Calm' },
     look: { palette: ['#123456', '#abcdef'] },
   };
-  const assets = [
+  const assets: { role: string; approved: boolean; url: string; format?: string; bytes?: number; sha256?: string }[] = [
     { role: 'hero', approved: true, url: 'https://images.example/hero' },
     { role: 'expression', approved: true, url: 'https://images.example/smile' },
     { role: 'expression', approved: false, url: 'https://images.example/draft' },
   ];
+  // Files served at images.example by path; anything else there is the PNG.
+  const files: Record<string, Buffer> = {};
   const requests: { path: string; headers: unknown; method: string }[] = [];
   const routes: Record<string, unknown> = {
     [base + '?status=all']: { characters },
@@ -49,7 +51,7 @@ export function fakeFlayr() {
       url.hostname === 'images.example'
         ? path === '/html'
           ? Buffer.from('<html>')
-          : png
+          : (files[path] ?? png)
         : Buffer.from(JSON.stringify(routes[path] ?? {}));
     const res = Object.assign(Readable.from([body]), {
       statusCode: path === '/redirect' ? 302 : 200,
@@ -60,7 +62,7 @@ export function fakeFlayr() {
     return new EventEmitter();
   };
   vi.spyOn(https, 'get').mockImplementation(serve as unknown as typeof https.get);
-  return { requests, bible, assets };
+  return { requests, bible, assets, files };
 }
 
 export async function install() {

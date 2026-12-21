@@ -32,9 +32,11 @@ import {
   type DecisionAction,
   type ModelDecision,
   modelDecisionSchema,
+  ThoughtfulDecisionSchema,
   type TurnDecision,
   TurnDecisionSchema,
 } from './actions.js';
+import { type BrainConfig, type BrainTurn, createThoughtDesk, type ThoughtRecord } from './brain.js';
 import { costUnits, createLimitCounter } from './limit-counter.js';
 import { buildModelInput, systemNotice } from './model-input.js';
 import type {
@@ -81,6 +83,11 @@ export interface ScriptedLines {
   invalidSelection?: string;
   /** When the conversation hands off to a message: a second model failure, or a monitor handoff. */
   handoff: string;
+  /**
+   * In place of the model's line when the gate withheld its action, so a line written for an action that
+   * did not happen (a goodbye before an end) is not said. Absent or empty: nothing is said for that turn.
+   */
+  withheld?: string;
   /** In place of a reply with no words in it (PANT-2780); the apology when absent. The conversation goes on. */
   emptyReply?: string;
   /** In place of a reply with no words that also ends the conversation, by the action it ends with (PANT-2780). */
@@ -110,6 +117,7 @@ export interface ConversationConfig {
    * Handles a valid `select` action. Returns the fixed line the engine should speak, and whether
    * the conversation ends (`end !== false`) or continues (`end: false`).
    */
+  onBookingReschedule?: (optionId: string) => Promise<{ say: string; end?: boolean }>;
   onSelect?: (
     optionId: string,
     state: Readonly<ConversationState>,
@@ -182,6 +190,12 @@ export interface ConversationConfig {
   protectedTexts?: readonly string[];
   /** Per model call; defaults to `DEFAULT_MODEL_TIMEOUT_MS`. */
   modelTimeoutMs?: number;
+  /**
+   * A second, slower model that thinks in the background while the conversation goes on (PANT-2904):
+   * the front model may hand it a question, and its answer is folded into a later turn as
+   * `origin: "brain"` data. Absent: the conversation runs at one speed, as before.
+   */
+  brain?: BrainConfig;
 }
 
 /**
@@ -219,6 +233,13 @@ export interface Conversation {
   state(): Readonly<ConversationState>;
   /** Ends the conversation from outside; returns the outcome, or the existing one when it had already ended. */
   end(cause: ConversationOutcome['cause']): ConversationOutcome;
+  /** The brain's thoughts so far, oldest first; none without a brain. Their text is untrusted. */
+  thoughts(): readonly ThoughtRecord[];
+  /**
+   * The thoughts once none is still thinking. A thought runs on after the conversation ends, until it
+   * is answered or its deadline passes, so the operator gets its answer.
+   */
+  settled(): Promise<readonly ThoughtRecord[]>;
 }
 
 const ABORTED = Symbol('aborted');
@@ -315,7 +336,8 @@ export async function createConversation(
   const guardContext: GuardContext = Object.freeze({ sessionId, contact, limits });
   const timeoutMs = cfg.modelTimeoutMs ?? DEFAULT_MODEL_TIMEOUT_MS;
   const session = new AbortController();
-  const schema = modelDecisionSchema(cfg.factKeys);
+  const schema = modelDecisionSchema(cfg.factKeys, { thought: cfg.brain !== undefined });
+  const decisionSchema = cfg.brain === undefined ? TurnDecisionSchema : ThoughtfulDecisionSchema;
 
   const memoryParts: ContentPart[] = [];
   if (cfg.memory) {
@@ -365,6 +387,23 @@ export async function createConversation(
       history: Object.freeze(history.map((line) => Object.freeze({ ...line }))),
       ended: current !== undefined,
     });
+
+  // The brain's usage counts against the conversation's own cost limit. A breach it causes stops the
+  // brain; the next front turn's own count then reports it and closes the conversation.
+  const brain =
+    cfg.brain === undefined
+      ? undefined
+      : createThoughtDesk(cfg.brain, {
+          rules: cfg.rules,
+          clock: cfg.clock,
+          charge: (usage) => {
+            const units = costUnits(usage);
+            counters.inputTokens += usage.inputTokens;
+            counters.outputTokens += usage.outputTokens;
+            counters.costUnits += units;
+            return counter.note({ type: 'cost', units }) !== undefined;
+          },
+        });
 
   const finish = (
     action: DecisionAction,
@@ -418,8 +457,11 @@ export async function createConversation(
     }
   };
 
-  /** Validates a proposed action: forward only to a configured id, then the gate, then the same check again. */
-  const validate = (proposed: DecisionAction): DecisionAction => {
+  /**
+   * Validates a proposed action: forward only to a configured id, then the gate, then the same check again.
+   * `null` when the gate withheld it.
+   */
+  const validate = (proposed: DecisionAction): DecisionAction | null => {
     const check = (action: DecisionAction): DecisionAction => {
       if (!ActionSchema.safeParse(action).success) return TAKE_MESSAGE;
       if (action.type === 'forward' && !allowed.has(action.targetId)) {
@@ -431,7 +473,8 @@ export async function createConversation(
     const action = check(proposed);
     if (!cfg.gate) return action;
     try {
-      return check(cfg.gate(action, state()));
+      const gated = cfg.gate(action, state());
+      return gated === null ? null : check(gated);
     } catch {
       return TAKE_MESSAGE; // A failing gate never lets an action through unchecked.
     }
@@ -516,12 +559,15 @@ export async function createConversation(
       }
       if (signal.aborted) return;
     }
+    // The brain's thoughts, open and ready, as data; once the conversation is over nothing more is offered.
+    const thinking: BrainTurn | undefined = brain?.forTurn();
     const context: ContentPart[] = [
       ...memoryParts,
       ...remembered,
       ...added,
       targetsNotice,
       ...(progress === undefined ? [] : [systemNotice(progress)]),
+      ...(thinking?.parts ?? []),
       ...turn.parts,
     ];
     const ask = (parts: ContentPart[], maxOutputTokens: number) =>
@@ -545,7 +591,7 @@ export async function createConversation(
         const result = await ask(parts, limits.maxTokensPerTurn);
         if (result === ABORTED || signal.aborted) return;
         // Parsed again here: an adapter's word that the value passed the schema is not enough.
-        const parsed = TurnDecisionSchema.safeParse(withoutBlankFacts(result.value));
+        const parsed = decisionSchema.safeParse(withoutBlankFacts(result.value));
         if (!parsed.success) throw new LlmError('invalid_output', true, 'the answer did not match the decision schema');
         response = { ...result, value: parsed.data };
         failure = undefined;
@@ -589,8 +635,11 @@ export async function createConversation(
     let invalidSelect = false;
     let action: DecisionAction | null = null;
     if (decision.action) {
-      if (decision.action.type === 'select') {
-        if (turnOptions.has(decision.action.optionId)) {
+      if (decision.action.type === 'select' || decision.action.type === 'booking_reschedule') {
+        if (
+          turnOptions.has(decision.action.optionId) &&
+          (decision.action.type === 'select' || cfg.onBookingReschedule)
+        ) {
           action = validate(decision.action);
         } else {
           invalidSelect = true;
@@ -603,14 +652,20 @@ export async function createConversation(
         action = validate(decision.action);
       }
     }
+    /** The gate withheld the proposed action: the conversation goes on without it. */
+    const withheld = decision.action !== null && !invalidSelect && action === null;
     let text: string;
     let allowedSpeech = false;
+    // Whether the reply is still the model's own words (a fixed line or a hook's line replaces them).
+    // Only such a reply may start, add to or tell a thought: the caller heard what the model meant.
+    let ownWords = false;
     try {
       const guarded = cfg.guard(replyEvent(decision.say), guardContext);
       if ('verdict' in guarded) {
         if (guarded.verdict === 'allow') {
           text = decision.say;
           allowedSpeech = true;
+          ownWords = true;
         } else {
           const closes = closing(guarded);
           if (closes) return yield* close(closes.line, closes.action, 'guard', guarded);
@@ -629,7 +684,10 @@ export async function createConversation(
 
     if (invalidSelect) {
       text = lines.invalidSelection ?? lines.refusal;
-    } else if (decision.action?.type === 'select' && action?.type === 'take_message') {
+    } else if (
+      (decision.action?.type === 'select' || decision.action?.type === 'booking_reschedule') &&
+      action?.type === 'take_message'
+    ) {
       const ask = cfg.askBeforeForward?.(state());
       if (ask !== undefined) {
         cfg.onSignal?.('ask_again');
@@ -638,9 +696,19 @@ export async function createConversation(
       } else if (lines.notForwarded !== undefined) {
         text = lines.notForwarded;
       }
-    } else if (action?.type === 'select' && cfg.onSelect) {
+    } else if (
+      (action?.type === 'select' && cfg.onSelect) ||
+      (action?.type === 'booking_reschedule' && cfg.onBookingReschedule)
+    ) {
       try {
-        const selected = await abortable(Promise.resolve(cfg.onSelect(action.optionId, state())), signal);
+        const selected = await abortable(
+          Promise.resolve(
+            action.type === 'select'
+              ? cfg.onSelect!(action.optionId, state())
+              : cfg.onBookingReschedule!(action.optionId),
+          ),
+          signal,
+        );
         if (selected === ABORTED || signal.aborted) return;
         text = selected.say;
         if (selected.end === false) action = null;
@@ -676,6 +744,15 @@ export async function createConversation(
       }
     }
 
+    // The model's line was written for the action the gate withheld: it is not said.
+    if (withheld && text !== lines.refusal) {
+      text = lines.withheld ?? '';
+      if (text === '') {
+        history.push({ role: 'party', text: party });
+        return;
+      }
+    }
+
     // A message the model takes in a reply that still asks the caller something would end the call before the
     // answer (PANT-2675): hold it once, so the caller can answer; the next take_message ends the call.
     if (
@@ -688,6 +765,9 @@ export async function createConversation(
       action = null;
     }
 
+    // A fixed line or a hook's line in place of the model's: the model's thought did not reach the caller.
+    if (text !== decision.say) ownWords = false;
+
     if (action === null && cfg.shapeReply) {
       try {
         text = cfg.shapeReply(text, state(), party);
@@ -697,7 +777,11 @@ export async function createConversation(
     }
 
     // A reply with no words is never sent (PANT-2780): the caller would hear nothing. A fixed line goes instead.
-    if (text.trim() === '') text = (action && lines.emptyClose?.[action.type]) ?? lines.emptyReply ?? lines.apology;
+    if (text.trim() === '') {
+      text = (action && lines.emptyClose?.[action.type]) ?? lines.emptyReply ?? lines.apology;
+      ownWords = false;
+    }
+    let spoken: TurnDecision = decision;
 
     // 5. Count the reply (repeats, output characters) and show it to the monitor.
     const replyBreach = counter.note({ type: 'reply', text });
@@ -720,7 +804,7 @@ export async function createConversation(
         if (result === ABORTED || signal.aborted) return;
         const breach = charge(result);
         if (breach) return yield* close(lines.limit, TAKE_MESSAGE, 'limit', breach);
-        rewrite = TurnDecisionSchema.parse(withoutBlankFacts(result.value));
+        rewrite = decisionSchema.parse(withoutBlankFacts(result.value));
       } catch {
         if (signal.aborted) return;
         counters.modelFailures += 1;
@@ -736,6 +820,7 @@ export async function createConversation(
         return yield* say(redirect);
       }
       text = rewrite.say;
+      spoken = rewrite;
       event = replyEvent(text);
       try {
         const checked = cfg.guard(event, guardContext);
@@ -760,6 +845,17 @@ export async function createConversation(
     // 6. One reply; when an action ends the session, the end event names it.
     counters.outputChars += text.length;
     history.push({ role: 'party', text: party }, { role: 'assistant', text });
+    // The brain moves only now, after everything that could stop the reply: a thought starts once the
+    // holding line is certain to be heard, and never delays it.
+    if (brain && ownWords) {
+      brain.apply(spoken.thought, {
+        turn,
+        party,
+        seen: [...memoryParts, ...remembered, ...added],
+        history: Object.freeze(history.map((line) => Object.freeze({ ...line }))),
+        offered: thinking?.offered,
+      });
+    }
     if (action) finish(action, 'decision');
     yield event;
     if (action) yield { type: 'end', sessionId, reason: `action:${action.type}` };
@@ -865,5 +961,7 @@ export async function createConversation(
     outcome: () => current,
     state,
     end,
+    thoughts: () => brain?.list() ?? Object.freeze([]),
+    settled: () => brain?.settled() ?? Promise.resolve(Object.freeze([])),
   });
 }

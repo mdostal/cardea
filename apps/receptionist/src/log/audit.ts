@@ -146,6 +146,11 @@ export const MEETING_ACTIONS = [
   'contacts_approve',
   'contacts_reject',
   'contacts_edit',
+  // Networking mode (PANT-2766): the mode set, and the operator's answer to an intro waiting in a meeting.
+  'mode_networking',
+  'mode_standard',
+  'intro_approve',
+  'intro_decline',
 ] as const;
 export type MeetingAction = (typeof MEETING_ACTIONS)[number];
 
@@ -325,9 +330,13 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^meetings\.auto_join$/, z.enum(['trusted_organisers', 'anyone', 'off'])],
   [/^meetings\.select$/, z.enum(['attendee', 'every_event'])],
   [/^meetings\.listen$/, z.enum(['conversation', 'addressed'])],
+  [/^meetings\.stance$/, z.enum(['meeting', 'screen'])],
   [/^meetings\.record_audio$/, z.enum(BOOLEAN_VALUES)],
   [/^meetings\.ai_clients_may_join$/, z.enum(BOOLEAN_VALUES)],
   [/^meetings\.say_title$/, z.enum(BOOLEAN_VALUES)],
+  // Networking mode (PANT-2766): how the intro is posted; its text and links are operator wording, never recorded.
+  [/^meetings\.networking\.intro_post$/, z.enum(['ask', 'auto'])],
+  [/^meetings\.networking\.chat_invites$/, z.enum(BOOLEAN_VALUES)],
   // A joiner's adapter id added or removed, never its settings.
   [/^meetings\.joiners$/, z.union([adapterId, z.literal(NO_ADAPTER)])],
   [/^meetings\.order$/, z.string().regex(/^(dial_in|browser|hosted)(,(dial_in|browser|hosted)){0,2}$/)],

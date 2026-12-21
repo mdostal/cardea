@@ -15,8 +15,8 @@ import { SettingsError } from './schema.js';
 export const INSTALL_KEYS = [
   'public_base_url',
   'max_concurrent_meetings',
+  'meeting_seat_mb',
   'callers.shared_memory',
-  'callers.keep_receptionist',
   'knowledge_levels',
   'storage_adapter',
   'storage_folder',
@@ -35,15 +35,23 @@ const CONCIERGE_ACCOUNT_EMAIL = /^[^\s@+]+@[^\s@]+\.[^\s@]+$/;
 /** Install-wide cap on simultaneous meetings across all receptionists. */
 export const INSTALL_MAX_CONCURRENT_MEETINGS = { default: 5, min: 1, max: 50 } as const;
 
+/** Memory one meeting joined in a browser is budgeted, in MB (PANT-2888; docs/install-server.md). */
+export const INSTALL_MEETING_SEAT_MB = { default: 1300, min: 256, max: 8192 } as const;
+
 export interface InstallDocument {
   /** An https URL with no credentials, query or fragment. */
   public_base_url?: string;
   /** Maximum simultaneous meetings across all receptionists in this install. */
   max_concurrent_meetings?: number;
-  /** Caller memory sharing and receptionist affinity defaults (D58). */
+  /** Memory one meeting joined in a browser is budgeted, in MB. */
+  meeting_seat_mb?: number;
+  /**
+   * Caller memory sharing (D58). `keep_receptionist` is not a setting yet: nothing chooses a
+   * receptionist for a known caller, so it would change nothing (PANT-2796). It comes back with the
+   * story that builds that choice; `caller_last_receptionist` is already recorded for it.
+   */
   callers?: {
     shared_memory: boolean;
-    keep_receptionist: boolean;
   };
   /** Install-level storage adapter id (defaults to `storage.local`). */
   storage_adapter?: string;
@@ -93,16 +101,16 @@ export function parseInstallSetting(key: string, value: string): { key: InstallK
   if (key === 'public_base_url') {
     return { key, value: checkedPublicBaseUrl(value) };
   }
-  if (key === 'max_concurrent_meetings') {
-    const { min, max } = INSTALL_MAX_CONCURRENT_MEETINGS;
+  if (key === 'max_concurrent_meetings' || key === 'meeting_seat_mb') {
+    const { min, max } = key === 'max_concurrent_meetings' ? INSTALL_MAX_CONCURRENT_MEETINGS : INSTALL_MEETING_SEAT_MB;
     const trimmed = value.trim();
     const n = Number(trimmed);
     if (!/^\d+$/.test(trimmed) || !Number.isInteger(n) || n < min || n > max) {
-      throw new SettingsError(`max_concurrent_meetings must be a whole number from ${min} to ${max}`);
+      throw new SettingsError(`${key} must be a whole number from ${min} to ${max}`);
     }
     return { key, value: String(n) };
   }
-  if (key === 'callers.shared_memory' || key === 'callers.keep_receptionist') {
+  if (key === 'callers.shared_memory') {
     const trimmed = value.trim().toLowerCase();
     if (trimmed === 'true' || trimmed === 'on' || trimmed === '1') return { key, value: 'true' };
     if (trimmed === 'false' || trimmed === 'off' || trimmed === '0') return { key, value: 'false' };
@@ -159,11 +167,6 @@ export function installSharedMemory(stored: Readonly<Record<string, string>>): b
   return stored['callers.shared_memory'] !== 'false';
 }
 
-/** Reads `callers.keep_receptionist` from stored install settings (default true per D58). */
-export function installKeepReceptionist(stored: Readonly<Record<string, string>>): boolean {
-  return stored['callers.keep_receptionist'] !== 'false';
-}
-
 /** Reads the install-level storage choice from stored install settings, defaulting to `storage.local`. */
 export function installStorageChoice(stored: Readonly<Record<string, string>>): InstallStorageChoice {
   const raw = stored.storage_adapter;
@@ -209,6 +212,13 @@ export function installMaxConcurrentMeetings(stored: Readonly<Record<string, str
   return Number.isInteger(n) && n >= min && n <= max ? n : INSTALL_MAX_CONCURRENT_MEETINGS.default;
 }
 
+/** Reads the memory budget of one meeting in a browser from stored install settings, with its default. */
+export function installMeetingSeatMb(stored: Readonly<Record<string, string>>): number {
+  const n = Number(stored.meeting_seat_mb);
+  const { min, max } = INSTALL_MEETING_SEAT_MB;
+  return Number.isInteger(n) && n >= min && n <= max ? n : INSTALL_MEETING_SEAT_MB.default;
+}
+
 /** Opens the registry of an initialised home; a check or a setting never creates one. */
 export async function openInstalledRegistry(home: HomePath): Promise<SystemStore> {
   try {
@@ -225,13 +235,13 @@ export async function readInstallDocument(registry: SystemStore): Promise<Instal
   const doc: InstallDocument = {
     callers: {
       shared_memory: installSharedMemory(stored),
-      keep_receptionist: installKeepReceptionist(stored),
     },
   };
   if (stored.public_base_url !== undefined) doc.public_base_url = stored.public_base_url;
   if (stored.max_concurrent_meetings !== undefined) {
     doc.max_concurrent_meetings = installMaxConcurrentMeetings(stored);
   }
+  if (stored.meeting_seat_mb !== undefined) doc.meeting_seat_mb = installMeetingSeatMb(stored);
   if (stored.storage_adapter !== undefined) doc.storage_adapter = stored.storage_adapter;
   if (stored.storage_folder !== undefined) doc.storage_folder = stored.storage_folder;
   if (stored.storage_restic_repository !== undefined) doc.storage_restic_repository = stored.storage_restic_repository;

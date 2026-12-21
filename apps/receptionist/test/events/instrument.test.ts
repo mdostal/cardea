@@ -27,6 +27,7 @@ describe('host decorator', () => {
       'reply.spoken',
       'action.decided',
       'message.taken',
+      'usage.recorded',
       'session.ended',
     ]);
     for (let i = 1; i < events.length; i++) expect(events[i]?.seq).toBeGreaterThan(events[i - 1]?.seq ?? 0);

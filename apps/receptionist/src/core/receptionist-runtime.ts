@@ -16,6 +16,7 @@ import type {
   LlmError,
   RealtimeCostMapping,
   Registry,
+  ThoughtEvent,
 } from '@cardea/conversation';
 import { createAccountsProvider } from '../answers/accounts-provider.js';
 import { createAnswersProvider } from '../answers/provider.js';
@@ -50,7 +51,7 @@ import type {
   MessageRecord,
   OutcomeSink,
 } from '../contracts/index.js';
-import { composeEvents, emitSafely, type HostEventMeta, recordingReports } from '../events/index.js';
+import { composeEvents, emitSafely, type HostEventMeta, recordingReports, untrustedText } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
 import { levelSearchFor, publicKnowledgeFor, readableLevelIds } from '../knowledge/public-knowledge.js';
 import { writeAudit } from '../log/audit.js';
@@ -75,14 +76,16 @@ import {
   recordingPolicyOf,
 } from '../recording/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
-import { meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.js';
+import { type MeetingStance, meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.js';
 import { personaOf } from '../settings/persona.js';
 import {
   bookingOf,
+  brainOf,
   chattinessSettingOf,
   elevationOf,
   mentionFirstOf,
   recallOf,
+  sellersOf,
   type TypeId,
 } from '../settings/schema.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
@@ -124,6 +127,8 @@ export interface MeetingPath {
   mayForward: boolean;
   /** The fixed first line of a conversation; it says what is being recorded. */
   openingLine(mode: 'screen' | 'message_only'): string;
+  /** `meetings.stance`: take part in the meeting (the default), or screen it as a call (PANT-2716). */
+  stance?: MeetingStance;
   /** Puts the meeting's rules around the engine's conversations (meetings/behaviour). */
   wrap(host: ConversationHost): ConversationHost;
 }
@@ -150,8 +155,13 @@ export interface ReceptionistRuntimeDeps {
    * the caller closes after this. Without it the runtime opens its own.
    */
   store?: ReceptionistStore;
-  /** Optional channel-specific screening applied before the normal output guard. */
+  /**
+   * The seller handling in place of the stored `sellers.*` settings (a LinkedIn paste reads them with
+   * its own policy). Absent, they are read from settings for every conversation but a meeting's.
+   */
   sellers?: import('../contracts/index.js').SellersConfig;
+  /** The seller state of each conversation; a LinkedIn thread seeds it with the replies already kept. */
+  sellerState?(): import('../screening/seller-turn.js').SellerTurnState;
   turnModel?(model: LlmAdapter): LlmAdapter;
   threadHistory?: import('../calls/recall.js').RecallHook;
   /** The path the conversations arrive on, for the recording decision and the call record. */
@@ -171,6 +181,11 @@ export interface ReceptionistRuntimeDeps {
      * engine's realtime governor, with this runtime's cost mapping.
      */
     realtime?: { costMapping: RealtimeCostMapping };
+    /**
+     * The adapters that listen and speak on this path, for each conversation's usage record (PANT-2889).
+     * Absent: the voice runtime does both, or neither when it is speech-to-speech.
+     */
+    speech?: HostEventMeta['speech'];
   };
   /** The carrier's call recording, on a path that has one. */
   recorder?: CallRecorder;
@@ -369,6 +384,49 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         );
       }
       return reportingModel(resolved.instance as LlmAdapter, modelFailed);
+    };
+
+    /**
+     * The background brain (PANT-2904): another model of the same llm adapter, as `brain.model` says,
+     * with its own budget; undefined while it is off, or when the adapter cannot change its model.
+     */
+    const brainModel = async () => {
+      const settings = brainOf(await deps.settings.document(store));
+      if (settings.model === undefined) return undefined;
+      let base: LlmAdapter | undefined = deps.llm;
+      if (base === undefined) {
+        const resolved = await runtime.resolver.get(slug, 'llm');
+        base = resolved.ok ? (resolved.instance as LlmAdapter) : undefined;
+      }
+      const llm = base?.withModel?.(settings.model);
+      if (llm === undefined) return undefined;
+      return {
+        llm: reportingModel(llm, modelFailed),
+        timeoutMs: settings.timeout_ms,
+        maxThoughts: settings.max_thoughts,
+      };
+    };
+    const onThought = (sessionId: string, event: ThoughtEvent) => {
+      const bus = deps.live?.bus;
+      const ref = bus?.session(sessionId);
+      if (!bus || !ref || ref.scopeId !== slug) return;
+      const { thought } = event;
+      emitSafely(bus, {
+        ...ref,
+        type: 'thought.changed',
+        data: {
+          thoughtId: thought.id,
+          change: event.type,
+          status: thought.status,
+          ...(thought.found === undefined ? {} : { found: thought.found }),
+          ...(thought.failure === undefined ? {} : { failure: thought.failure }),
+          ...(event.ms === undefined ? {} : { ms: Math.max(0, Math.round(event.ms)) }),
+        },
+        untrusted: {
+          question: untrustedText(thought.question, 'assistant'),
+          ...(thought.answer === undefined ? {} : { answer: untrustedText(thought.answer, 'brain') }),
+        },
+      });
     };
 
     // A model server on this machine drops an idle model and needs seconds to load it again, which the
@@ -627,7 +685,10 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           async loadConfig() {
             await refreshForbidden();
             const config = await screening();
-            return deps.sellers ? { ...config, sellers: deps.sellers } : config;
+            // Nobody in a meeting is held to the seller limits: several may speak, and none is vouched for.
+            if (meeting !== undefined) return config;
+            const sellers = deps.sellers ?? storedSellers(await deps.settings.document(store));
+            return { ...config, sellers };
           },
           async llm() {
             const model = await storedModel();
@@ -635,7 +696,10 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             warmUp(model);
             return deps.turnModel?.(model) ?? model;
           },
+          ...(deps.sellerState === undefined ? {} : { sellerState: deps.sellerState }),
           summaryLlm: storedModel,
+          brain: brainModel,
+          onThought,
           answers,
           accounts,
           receptionistType: async () => ((await deps.settings.document(store)).type as TypeId) ?? 'incoming-calls',
@@ -694,6 +758,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             }
             const bookingStore = await openBookingStore(store);
             const session = createBookingSession({
+              inMeeting: meeting !== undefined,
               onSignal: (signal) => onSignal(sessionId, signal),
               adapter,
               store: bookingStore,
@@ -792,7 +857,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             return filter;
           },
           ...(takeover === undefined && meeting === undefined ? {} : { wrapEngine: steered }),
-          ...(meeting === undefined ? {} : { policy: meetingScreeningPolicy((mode) => meeting.openingLine(mode)) }),
+          ...(meeting === undefined
+            ? {}
+            : { policy: meetingScreeningPolicy((mode) => meeting.openingLine(mode), meeting.stance ?? 'meeting') }),
         }),
       );
 
@@ -825,6 +892,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           channel: { id: deps.path.channelId, kind: deps.path.channelKind ?? 'live' },
           clock,
           runtimeId: deps.path.runtimeId,
+          speech:
+            deps.path.speech ??
+            (() => (deps.path.realtime === undefined ? { stt: deps.path.runtimeId, tts: deps.path.runtimeId } : {})),
           opening: deps.path.opening ?? ((line) => line),
           covered: (sessionId, turn) =>
             elevationFilters.get(sessionId)?.mask(turn) ?? filters.get(sessionId)?.mask(turn),
@@ -941,4 +1011,14 @@ function randomSuffix(): string {
   return Math.floor(Math.random() * 36 ** 4)
     .toString(36)
     .padStart(4, '0');
+}
+
+/** The stored `sellers.*` settings as the seller limits read them (screening/seller-turn.ts). */
+function storedSellers(document: ScreeningSettingsDocument): import('../contracts/index.js').SellersConfig {
+  const stored = sellersOf(document as Parameters<typeof sellersOf>[0]);
+  return {
+    signs: stored.signs,
+    keepLimit: stored.keep_limit,
+    ...(stored.standing_offer ? { standingOffer: stored.standing_offer } : {}),
+  };
 }

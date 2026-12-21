@@ -12,7 +12,11 @@ afterEach(async () => {
 
 describe('two meetings of one series (J3.90)', () => {
   it('a claimed meeting is not remembered', async () => {
-    h = await behaviourHome({ decisions: [talk('Thank you. What is it about?'), messageTaken()] });
+    // Screened as a call, so that the first meeting ends in a message.
+    h = await behaviourHome({
+      settings: { 'meetings.stance': 'screen' },
+      decisions: [talk('Thank you. What is it about?'), messageTaken()],
+    });
     const known = () =>
       h?.withStore(async (_meetings, store) => [
         await store.all('select * from kg_nodes order by id'),

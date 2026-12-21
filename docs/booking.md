@@ -177,12 +177,13 @@ Every outbound text passes the leak guard with the recipient's tier: each reply 
 
 ## What the rules say
 
-With booking on, four sentences are added to the fixed rules (`BOOKING` in `apps/receptionist/src/screening/rules-text.ts`) and the list of actions gets `select`. When links can be delivered, the per-call notice that lists the free times also describes `send_link`; the fixed rules do not change for it. Without booking the rules do not change.
+With booking on, five instructions are added to the fixed rules (`BOOKING` in `apps/receptionist/src/screening/rules-text.ts`) and the list of actions gets `select` and `booking_reschedule`. See [moving an appointment](caller-reschedule.md). When links can be delivered, the per-call notice that lists the free times also describes `send_link`; the fixed rules do not change for it. Without booking the rules do not change.
 
 | Sentence | Why |
 | --- | --- |
 | Offer the listed times after the required questions, and do not take a message for it. The one exception to the rules about availability, schedule, dates and commitments | The other rules forbid giving availability, so without this the model says that it cannot make appointments |
 | Name only listed times, with the day | A time nobody offered cannot be kept. Code replaces a reply that names another one |
+| Use `booking_reschedule` only for the caller’s own appointment and an offered slot | A new booking would leave the old invitation in place |
 | Pick with the action `select`, never say that something is booked, write the address under `email` | The result is known only after the provider answered, so code says it |
 | Without the list, say that no times can be seen and take a message | The provider may be slow or down |
 

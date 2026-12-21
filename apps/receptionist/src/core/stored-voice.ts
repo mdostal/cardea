@@ -1,5 +1,6 @@
 import { LiveKitSettingsSchema, SPEECH_KEY_SECRET } from '../adapters/voice-runtime/livekit/descriptor.js';
 import { DEFAULT_SIGNAL_PORT } from '../adapters/voice-runtime/livekit/local.js';
+import { phoneRooms } from '../adapters/voice-runtime/livekit/phone.js';
 import { LIVEKIT_START_HOOK, livekitStartHook, type VoiceReceptionist } from '../channels/local/voice-start-hook.js';
 import { TALK_LIMITS } from '../operations/interactive/talk.js';
 import { voiceServerBinary } from '../operations/interactive/talk-voice.js';
@@ -57,6 +58,7 @@ export async function openStoredVoice(
   let labels = new Map<string, string>();
   return {
     slug,
+    phone: phoneRooms(runtime, slug),
     settings,
     serverBinary,
     speechKey,

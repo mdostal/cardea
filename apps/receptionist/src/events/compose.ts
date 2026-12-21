@@ -8,9 +8,10 @@
 // With `record` (ui-event-store-ops), the outcome sink is the receptionist's SQLite file and the
 // call is written after `session.ended`: the sink only takes the outcome, and the finish wrapper
 // writes the call, its message and the session's journal (`journal.drain`) in the call's one
-// end-of-call transaction. `finish` still waits for the write, and a failed write still fails it.
+// end-of-call transaction, with its usage facts (`call_usage`). `finish` still waits for the write, and a failed write still fails it.
 import type { RecordingControl } from '@cardea/conversation';
 import { type CallFacts, type InCallTransaction, recordCall } from '../calls/sqlite-store.js';
+import { usageOf, writeUsage } from '../calls/usage.js';
 import type {
   CallOutcome,
   ConversationHost,
@@ -98,6 +99,8 @@ function endOfCallRecorder(deps: RecordCallsDeps): { sink: OutcomeSink; wrap(hos
   const writeEvents: InCallTransaction = async (tx, callId) => {
     const kept = deps.journal.drain(callId);
     await events.writeAll(tx, callId, kept?.events ?? [], kept?.stoppedBefore);
+    // The usage facts go with the call (PANT-2889), whatever the journal kept of the transcript.
+    await writeUsage(tx, callId, usageOf(kept?.events ?? []));
   };
 
   const persist = async (sessionId: string) => {

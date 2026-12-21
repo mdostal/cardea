@@ -96,8 +96,8 @@ export interface TextRunnerDeps {
    * Asked before the audience, so a channel that serves the operator only still keeps its sessions.
    */
   observe?(event: Extract<InboundEvent, { type: 'message' }>): ObserveReasonNote | undefined;
-  /** The session a message was taken into, observed or queued for a turn. */
-  taken?(event: Extract<InboundEvent, { type: 'message' }>, sessionId: string): void;
+  /** The session a message was taken into, observed or queued for a turn, and the contact of that session. */
+  taken?(event: Extract<InboundEvent, { type: 'message' }>, sessionId: string, contactId: string): void;
   /**
    * What the channel knows about the sender of a message that opens a session (PANT-2985): who the
    * replies go to as the channel verified them, and how inbound triage routed the message. Handed to
@@ -569,7 +569,7 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
 
   function tell(event: Extract<InboundEvent, { type: 'message' }>, session: Session): void {
     try {
-      deps.taken?.(event, session.live.sessionId);
+      deps.taken?.(event, session.live.sessionId, session.contact.contactId);
     } catch (error) {
       failed(error);
     }
