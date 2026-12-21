@@ -53,6 +53,7 @@ export function isLoopbackAddress(address: string): boolean {
 }
 
 export interface AttachOptions {
+  requireFresh?: boolean;
   /** The Chrome program. Production uses `google-chrome-stable` from PATH. */
   binary: string;
   /** Where the debugging port listens. Loopback only. */
@@ -218,6 +219,7 @@ export async function attachChrome(dir: string, opts: AttachOptions): Promise<At
   }
   const { port, path } = endpoint;
   // A Chrome found open on the profile may have been started by hand on another address.
+  if (!child && opts.requireFresh) throw new ProfileInUseError();
   if (!loopbackOnly(port)) {
     child?.kill('SIGKILL');
     throw new NotLoopbackDebuggingError();
