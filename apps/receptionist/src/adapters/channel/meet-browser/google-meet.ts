@@ -10,7 +10,6 @@ import type {
   TextMeetingMedia,
 } from '../../../contracts/meeting.js';
 import type { LiveChatLine } from '../../../meetings/chat/types.js';
-import { openAttachedChrome } from './attach.js';
 import type { MeetCameraConfig } from './camera.js';
 import { panelReader, panelWriter } from './chat.js';
 import type { JoinerClock } from './joiner.js';
@@ -158,7 +157,7 @@ export function googleMeet(
   dir: string,
   resolveVoice: () => Promise<TtsAdapter | undefined>,
   clock: JoinerClock,
-  open: (dir: string) => Promise<MeetBrowser> = openAttachedChrome,
+  open: (dir: string) => Promise<MeetBrowser>,
   cameraOpts?: GoogleMeetCameraOptions,
   roomSound?: GoogleMeetRoomSound,
 ) {

@@ -6,10 +6,19 @@ import type { CharacterState } from '../../../character/format.js';
 import type { LiveChannelAdapter } from '../../../contracts/index.js';
 import type { LiveChatLine } from '../../../meetings/chat/types.js';
 import type { CheckedJoiner, JoinerCheck } from '../../../meetings/joiner-check.js';
-import { openAttachedChrome } from './attach.js';
+import { openAttachedChrome, proveDisplay } from './attach.js';
 import type { MeetCameraConfig } from './camera.js';
 import { openChrome, profileReady, signInCommand, stableChrome } from './chrome.js';
 import { connectBot, loopbackFetch, type OpenWire } from './client.js';
+import {
+  DISPLAY_ADAPTERS,
+  DISPLAY_CHOICES,
+  type DisplayAdapterId,
+  type DisplayHold,
+  holdDisplay,
+  NoDisplayError,
+  PLANNED_DISPLAY_ADAPTERS,
+} from './display.js';
 import { type GoogleMeetRoomSound, googleMeet } from './google-meet.js';
 import {
   BOT_TOOLS,
@@ -53,7 +62,53 @@ export interface MeetBrowserOptions {
   subscribeCharacterState?: (scope: Scope, onState: (state: CharacterState) => void) => () => void;
   /** Optional hook that gives the receptionist's room sound for a Google Meet (D79). */
   roomSound?: (scope: Scope) => GoogleMeetRoomSound | undefined;
+  /** The service environment the display reads PATH and DISPLAY from. Test seam; default process.env. */
+  env?: NodeJS.ProcessEnv;
+  /** Test seam: how the service's display is held. Production shares one display (`holdDisplay`). */
+  holdDisplay?: typeof holdDisplay;
+  /** Test seam: how a display is proved by starting Chrome on it (`proveDisplay`). */
+  proveDisplay?: typeof proveDisplay;
 }
+
+/** What `cardea doctor` says about the display the Meet Chrome draws on. */
+export function displayText(adapter: DisplayAdapterId): string {
+  return adapter === 'desktop'
+    ? 'Chrome opened on this desktop (display is desktop), where its window shows.'
+    : `Chrome opened on the service's hidden display (${adapter}), which never shows on this screen.`;
+}
+
+/** The wizard step of the `display` capability: one choice, with every adapter and the planned ones (D90). */
+export const DISPLAY_STEP = {
+  id: 'display',
+  title: 'Where Chrome draws for Google Meet',
+  help: [
+    "Chrome needs a display. Cardea starts a hidden one of its own, once for the whole service, shared by every receptionist's Chrome profile; nothing of it shows on your screen.",
+    ...DISPLAY_ADAPTERS.map((adapter) => `- ${adapter.id}: ${adapter.title}. ${adapter.summary}`),
+    ...PLANNED_DISPLAY_ADAPTERS.map((adapter) => `- ${adapter.id}: ${adapter.title} (planned, ${adapter.ticket}).`),
+    'auto (the default) tries gamescope-headless where there is a Vulkan device, then xvfb, then existing when display_existing_ok is true. It never chooses desktop. Changing the display needs your approval at the terminal, and desktop can only be chosen there.',
+  ].join('\n'),
+  fields: [
+    {
+      name: 'display',
+      label: 'Display for the Meet Chrome',
+      kind: 'choice',
+      required: false,
+      choices: DISPLAY_CHOICES,
+    },
+    {
+      name: 'display_existing_ok',
+      label: "The service's own DISPLAY is not a person's screen",
+      kind: 'boolean',
+      required: false,
+    },
+  ],
+  check(answers) {
+    if (answers.display === 'existing' && answers.display_existing_ok !== true) {
+      return 'display existing needs display_existing_ok set to true, on a machine whose service has a display of its own.';
+    }
+    return undefined;
+  },
+} as const satisfies AdapterDescriptor<'channel'>['wizardSteps'][number];
 
 interface BotHealth {
   status?: unknown;
@@ -163,6 +218,7 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
         ].join('\n'),
         fields: [],
       },
+      DISPLAY_STEP,
     ],
     async doctor() {
       return [{ level: 'ok', message: `${MEET_BROWSER_ID}: no secret to set; the bot itself is checked apart.` }];
@@ -172,8 +228,15 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
         loopback_url: botUrl,
         google_meet_chrome: mode,
         meet_camera: cameraMode,
+        display: choice,
+        display_existing_ok: existingOk,
       } = MeetBrowserSettingsSchema.parse(settings ?? {});
-      const { openWire, clock = realClock, resolveVoice } = opts;
+      const { openWire, clock = realClock, resolveVoice, env = process.env } = opts;
+      const prove = opts.proveDisplay ?? proveDisplay;
+      // The service's one display, shared with every other receptionist: started at the first Google Meet
+      // join, reused after, started again if it died, stopped when the last joiner holding it is disposed
+      // (service shutdown). Launch mode never gets it.
+      const display: DisplayHold = (opts.holdDisplay ?? holdDisplay)({ choice, existingOk, env });
       const voice = await resolveVoice?.(scope);
       const tts = async () => opts.tts?.(scope);
       const joiner = createMeetBrowserJoiner({
@@ -183,7 +246,7 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
           scope.dir,
           tts,
           clock,
-          mode === 'launch' ? openChrome : openAttachedChrome,
+          mode === 'launch' ? openChrome : (dir) => openAttachedChrome(dir, display),
           {
             ...(mode === 'attach' && opts.onChat
               ? { onChat: async (id: string, lines: LiveChatLine[]) => opts.onChat?.(scope, id, lines) }
@@ -200,6 +263,13 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
       const login = () => signInCommand(scope.dir);
       return {
         ...joiner,
+        async dispose() {
+          try {
+            await joiner.dispose();
+          } finally {
+            await display.release();
+          }
+        },
         traits: Object.freeze({ kind: 'live', features: Object.freeze(['can_join_meeting'] as const) }),
         setup: () =>
           [
@@ -211,16 +281,37 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
           ].join('\n'),
         async check(depth) {
           const ready = scope.dir && profileReady(scope.dir);
-          if (
-            ready &&
-            stableChrome() &&
-            (process.env.DISPLAY || process.env.WAYLAND_DISPLAY) &&
-            (await tts())?.formats.length
-          ) {
-            return {
-              ok: true,
-              says: 'Google Meet has a local Chrome profile and voice. Check sign-in in the window. Zoom and Teams need joinly separately.',
-            };
+          const chrome = stableChrome();
+          if (ready && chrome && mode === 'attach') {
+            // Google Meet is set up here. The display is proved by starting Chrome on it, not by finding
+            // a program: a throwaway profile, closed again. Nothing is installed or changed.
+            const shown = await display.acquire().then(
+              async (running) =>
+                (await prove(chrome, running.env))
+                  ? { ok: true as const, adapter: running.adapter }
+                  : {
+                      ok: false as const,
+                      reason: `Chrome did not start on the display (${running.adapter}).`,
+                      fix: 'Run google-chrome-stable --version to check Chrome runs on this machine, or choose another display.',
+                    },
+              (error: unknown) =>
+                error instanceof NoDisplayError
+                  ? { ok: false as const, reason: error.reason, fix: error.fix }
+                  : {
+                      ok: false as const,
+                      reason: 'the display did not start.',
+                      fix: 'Run cardea doctor again; if it fails again, choose another display.',
+                    },
+            );
+            if (!shown.ok) {
+              return { ok: false, reason: `Google Meet has no display for Chrome: ${shown.reason}`, fix: shown.fix };
+            }
+            if ((await tts())?.formats.length) {
+              return {
+                ok: true,
+                says: `Google Meet has a local Chrome profile and voice. ${displayText(shown.adapter)} Zoom and Teams need joinly separately.`,
+              };
+            }
           }
           const bot = await checkBot(botUrl, depth === 'reachable' ? depth : 'usable', openWire, voice);
           if (bot.ok || !scope.dir) return bot;
