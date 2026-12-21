@@ -264,7 +264,9 @@ export function googleMeet(
             onState: (notify) => notify('lost'),
             onUtterance() {},
             interrupt() {},
-            async speak() { throw new Error('Meet session lost'); },
+            async speak() {
+              throw new Error('Meet session lost');
+            },
           },
         };
       }

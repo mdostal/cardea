@@ -494,8 +494,12 @@ export function meetPage(page: Page) {
   /** Captions are per call: on after joining, and again in every room. */
   const ensureCaptions = async () => {
     const item = (name: RegExp) => page.getByRole('menuitem', { name }).first();
-    const on = button(/^turn off captions/i).or(item(/^turn off captions/i)).first();
-    const off = button(/^turn on captions/i).or(item(/^turn on captions/i)).first();
+    const on = button(/^turn off captions/i)
+      .or(item(/^turn off captions/i))
+      .first();
+    const off = button(/^turn on captions/i)
+      .or(item(/^turn on captions/i))
+      .first();
     const menu = item(/^captions and translation$/i);
     const more = button(/^more options/i);
     await off.or(on).or(menu).or(more).first().waitFor({ timeout: 10000 });
