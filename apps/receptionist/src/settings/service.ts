@@ -280,7 +280,15 @@ function withInvitations(
 }
 
 /** What setup chose on top of the type preset. It is stored with the seed, in the same transaction. */
+export interface ScriptedChoices {
+  meetings?: SettingsDocument['meetings'];
+  booking?: SettingsDocument['booking'];
+  level?: SettingsDocument['level'];
+  may_respond?: boolean;
+}
+
 export interface SeedChoices {
+  scripted?: ScriptedChoices;
   brainModel?: string;
   /** The answer to the recording question. */
   recording?: { audio_default: boolean; announce: boolean };
@@ -316,7 +324,7 @@ export interface SeedInput {
 }
 
 /** The preset document with setup's choices on top, and one audit row per choice that differs from the preset. */
-function withChoices(
+export function withChoices(
   preset: SettingsDocument,
   receptionistId: string,
   choices: SeedChoices,
@@ -369,6 +377,22 @@ function withChoices(
   const invites = withInvitations(document, choices.invitations);
   document = invites.document;
   for (const changed of invites.changed) rows.push({ kind: SETTINGS_CHANGED, ...by, ...changed });
+  const setup = choices.scripted;
+  if (setup) {
+    for (const block of ['meetings', 'booking'] as const) {
+      if (!setup[block]) continue;
+      document = { ...document, [block]: { ...document[block], ...setup[block] } };
+      for (const key of Object.keys(setup[block])) rows.push({ kind: SETTINGS_CHANGED, ...by, key: block + '.' + key });
+    }
+    if (setup.level !== undefined) {
+      document = { ...document, level: setup.level };
+      rows.push({kind: SETTINGS_CHANGED, ...by, key:'level', from:preset.level, to: setup.level});
+    }
+    if (setup.may_respond !== undefined) {
+      document = {...document, response_rules:{...document.response_rules,may_respond:setup.may_respond}};
+      rows.push({kind: SETTINGS_CHANGED, ...by, key:'response_rules.may_respond', to:String(setup.may_respond)});
+    }
+  }
   // How it sounds (PANT-3007): only what differs from the defaults is stored, each named in its own audit row.
   const persona = choices.persona ?? {};
   if (persona.fillers !== undefined || (persona.offers?.length ?? 0) > 0) {
