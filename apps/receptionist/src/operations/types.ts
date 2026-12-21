@@ -545,6 +545,7 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    */
   speech?(home: HomePath, slug: Slug, adapterId: string, settings: Record<string, unknown>): Promise<TtsAdapter>;
   /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */
+  meetingDoctor?(home: HomePath, slug: Slug): Promise<DoctorFinding[]>;
   setupChrome?(home: HomePath): Promise<void>;
   doctor(home: HomePath, probeModel?: boolean): Promise<DoctorFinding[]>;
   /**

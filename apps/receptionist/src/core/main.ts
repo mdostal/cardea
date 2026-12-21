@@ -146,6 +146,7 @@ import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } fro
 import { createLiveRemoval } from './live-removal.js';
 import { createLiveSide, type LiveSide } from './live-side.js';
 import { meetingContacts } from './meeting-contacts.js';
+import { meetingDoctor } from './meeting-doctor.js';
 import { calendarDoctorFindings, createMeetingsServices, joinerDoctorFindings } from './meetings.js';
 import { createMeetingChatServices } from './meetings-chat.js';
 import { createLiveMeetings } from './meetings-live.js';
@@ -399,6 +400,7 @@ export function instanceServices(
       },
     },
     recordUiAudit,
+    meetingDoctor: (home, slug) => meetingDoctor(home, slug, mechanism),
     setupChrome: installChrome,
     async doctor(home: HomePath, probeModel?: boolean): Promise<DoctorFinding[]> {
       const findings = await runDoctor({ home, env });

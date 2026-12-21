@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { OperationError } from '../registry.js';
 import type { Operation } from '../types.js';
+import { slugField } from './fields.js';
 
 const doctorInput = z.strictObject({});
 
@@ -13,17 +14,28 @@ const doctorOutput = z.array(
   }),
 );
 
+const runInput = doctorInput.extend({
+  probe_model: z.boolean().optional(),
+  slug: slugField.optional(),
+  meetings: z.boolean().optional(),
+});
 /** Checks the instance and every receptionist's adapters; each problem comes with its fix. */
-export const doctorRunOperation: Operation<typeof doctorInput, typeof doctorOutput> = {
+export const doctorRunOperation: Operation<typeof runInput, typeof doctorOutput> = {
   name: 'doctor.run',
   description:
     'Check the instance (Node, SQLite, home, file modes, ports, registry, adapters) and say how to fix each problem.',
-  input: doctorInput.extend({ probe_model: z.boolean().optional() }),
+  input: runInput,
+  slugArg: 'slug',
   output: doctorOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
   mutates: false,
-  async handler(ctx, { probe_model }) {
+  async handler(ctx, { probe_model, slug, meetings }) {
+    if (meetings || slug !== undefined) {
+      if (!slug || !meetings || probe_model || !ctx.services.meetingDoctor)
+        throw new OperationError('Use cardea doctor <slug> --meetings on its own.');
+      return ctx.services.meetingDoctor(ctx.home, slug);
+    }
     return ctx.services.doctor(ctx.home, probe_model);
   },
 };
