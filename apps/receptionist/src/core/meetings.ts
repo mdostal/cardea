@@ -10,6 +10,7 @@ import { readInstalledCharacter } from '../character/store.js';
 import { removeMeetingBotEnvFile } from '../character/voice.js';
 import { askService } from '../home/ask-service.js';
 import type { HomePath } from '../home/resolve.js';
+import { guestConfirmation } from '../meetings/admission.js';
 import { type CheckedJoiner, checkedJoiner } from '../meetings/joiner-check.js';
 import { type JoinerKinds, linkJoiner, usableWays } from '../meetings/joiners.js';
 import { createMeetingNetworkingStore, type MeetingMode } from '../meetings/networking/store.js';
@@ -96,7 +97,7 @@ export async function calendarDoctorFindings(home: HomePath): Promise<DoctorFind
  * Runs `use` on the check of one joiner, created for this and let go of afterwards; undefined when the
  * joiner has no check or does not take these settings, which the settings service refuses by itself.
  */
-async function withJoinerCheck<T>(
+export async function withJoinerCheck<T>(
   runtime: HomeRuntime,
   { slug, adapter, settings }: { slug: string; adapter: AdapterDescriptor<string>; settings: unknown },
   use: (joiner: CheckedJoiner) => Promise<T>,
@@ -340,6 +341,11 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       return forwarded(home, 'meetings.join', { slug, way_in: wanted.text, confirm });
     },
 
+    async admit(home, slug, decision, by) {
+      const live = liveOf(home);
+      if (live) return live.admit(slug, decision, by);
+      return forwarded(home, 'meetings.admit', { slug, ...decision, confirm: guestConfirmation(slug, decision) });
+    },
     async leave(home, slug, meeting, by) {
       const live = liveOf(home);
       if (live !== undefined) return live.leave(slug, meeting, by);

@@ -210,6 +210,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "setup.chrome",
+          "when": "always",
+        },
+        {
           "operation": "storage.backup",
           "when": "always",
         },

@@ -127,6 +127,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { key: 'public_base_url', value: 'https://calls.example.com' },
     output: { setting: 'public_base_url', changed: true, next: 'cardea settings install show' },
   },
+  'setup.chrome': { input: {}, output: { message: 'Installed Google Chrome Stable.' } },
   'doctor.fix': {
     input: {},
     output: [{ level: 'ok', message: 'studio: the public knowledge was up to date (0 entries).' }],
@@ -690,6 +691,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       lines: [],
       next: 'cardea channels list studio',
     },
+  },
+  'meetings.admit': {
+    input: { slug: 'studio', id: 'meeting-1', name: 'Guest' },
+    output: { id: 'meeting-1', state: 'in_meeting', changed: true },
   },
   'meetings.approve': {
     input: { slug: 'studio', id: 'meeting-1' },

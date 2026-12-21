@@ -2,10 +2,20 @@ import { accessSync, constants, lstatSync } from 'node:fs';
 import { delimiter, join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { allowlistedEnv } from './display.js';
+import { chromeFile } from './install.js';
 
 export const BINARY = 'google-chrome-stable';
 
-export function stableChrome(): string | undefined {
+export function stableChrome(home?: string): string | undefined {
+  if (home) {
+    const local = join(home, 'chrome-stable', chromeFile);
+    try {
+      accessSync(local, constants.X_OK);
+      return local;
+    } catch {
+      /* Try PATH. */
+    }
+  }
   for (const directory of process.env.PATH?.split(delimiter) ?? []) {
     if (!directory.startsWith('/')) continue;
     const file = join(directory, BINARY);
@@ -18,6 +28,8 @@ export function stableChrome(): string | undefined {
   }
 }
 
+// Adapter scopes are <home>/receptionists/<slug>/adapters/<id> (core/scopes.ts).
+export const chromeForScope = (dir: string) => stableChrome(resolve(dir, '../../../..'));
 export const profileOf = (dir: string) => resolve(dir, 'chrome');
 
 export function profileReady(dir: string): boolean {
@@ -61,7 +73,7 @@ export function launchOptions(dir: string, executablePath: string) {
 }
 
 export async function openChrome(dir: string) {
-  const binary = stableChrome();
+  const binary = chromeForScope(dir);
   if (!binary || !profileReady(dir) || process.env.CARDEA_TEST === '1') throw new Error('Meet profile unavailable');
   return chromium.launchPersistentContext(profileOf(dir), launchOptions(dir, binary));
 }

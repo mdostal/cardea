@@ -195,6 +195,10 @@ export const JoinerAbilitiesSchema = z.strictObject({
 export type JoinerAbilities = z.infer<typeof JoinerAbilitiesSchema>;
 
 export interface JoinRequest {
+  onKnocks?: (door: {
+    read(): Promise<string[] | null>;
+    act(name: string, deny: boolean): Promise<boolean>;
+  }) => Promise<void>;
   meetingId: string;
   target: MeetingJoinTarget;
   signal: AbortSignal;

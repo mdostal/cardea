@@ -38,7 +38,7 @@ import { CONTACTS_LINKS_OPERATIONS } from './ops/contacts-links.js';
 import { CONTACTS_OUTBOX_OPERATIONS } from './ops/contacts-outbox.js';
 import { CONTACTS_SINK_OPERATIONS } from './ops/contacts-sink.js';
 import { contactsForgetOperation, memoryExportOperation, retentionRunOperation } from './ops/data-handling.js';
-import { doctorFixOperation, doctorRunOperation } from './ops/doctor.js';
+import { doctorFixOperation, doctorRunOperation, setupChromeOperation } from './ops/doctor.js';
 import {
   existingNumbersAddOperation,
   existingNumbersListOperation,
@@ -123,6 +123,7 @@ export const ALL_OPERATIONS = [
   statusGetOperation,
   doctorRunOperation,
   doctorFixOperation,
+  setupChromeOperation,
   tokenRotateOperation,
   approvalsListOperation,
   messagesListOperation,

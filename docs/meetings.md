@@ -340,6 +340,12 @@ The browser joiner opens Google Meet in an ordinary Google Chrome Stable on a hi
 2. Set `google_account` in the browser adapter settings file to the dedicated Google email. Run `cardea meetings joiners add studio channel.meet-browser --settings browser.json` and approve the account at the terminal. Enter the optional `joiner.google_password` there or bind Portunus to the same receptionist secret `studio/channel.meet-browser/GOOGLE_PASSWORD`. The injection variable for this example is `CARDEA_SECRET__STUDIO__CHANNEL_PMEET_HBROWSER__GOOGLE_PASSWORD`. Never put the password in JSON. Skip Docker for Meet.
 3. Run `cardea meetings joiners sign_in studio` and approve at the terminal. API and MCP requests wait for approval. Check `cardea meetings joiners status studio` or `cardea doctor`. Status reads cache for up to six hours per process. Every Meet join checks again and signs in once if signed out and bound. A challenge stops the attempt. Complete the extra step on that profile before trying again. Never seed another profile with its cookies. After restoring a backup, sign in again (D102).
 
+Run `cardea doctor studio --meetings` for one receptionist. The API and MCP use `doctor.run` with `{"slug":"studio","meetings":true}`. This checks Chrome Stable, starts it on a temporary hidden seat, asks for the joiner’s sign-in status without submitting a password, checks Google Calendar access and the wizard redirect, checks which calendar the sync reads and sends one short test turn to Gemini Live. The provider may charge for that turn. No caller data is sent. A failed check sets a nonzero exit code.
+
+On Linux x64, `cardea setup chrome` downloads Google Chrome Stable and extracts it with `dpkg-deb` into the Cardea home. No sudo is needed. The `setup.chrome` operation requires terminal approval even when requested through the operator API. Doctor never installs software.
+
+The wizard chooses a new loopback port each time. A redirect mismatch means a web client needs the exact loopback address shown during setup. A Desktop app client accommodates changing ports. A rejected test code alone leaves the redirect check inconclusive. A grant limited to reading events can also lack permission to read the calendar list.
+
 Run `cardea doctor` to check local prerequisites. It proves the display by starting Chrome on it, on a throwaway profile that it deletes again; it installs and changes nothing. A profile on disk does not prove its session is current. A working joinly service can also pass the browser joiner check. For a live check, use `cardea meetings join` with an open Meet link and watch the meeting from another device. The signed-in account supplies the displayed name. Give it an AI assistant label.
 
 For each meeting Cardea opens that receptionist's Chrome itself, on the hidden display: an ordinary Google Chrome Stable window on the signed-in profile, started without any test or automation switch (no `--enable-automation`, no headless mode, no test build, no `--no-sandbox`). It steers the window through a debugging port that Chrome picks and binds to `127.0.0.1`; any other address is refused before Chrome starts. Leaving the meeting quits that Chrome, which closes the port. If another Chrome already holds the profile, the sign-in driver refuses to use that window. Close the sign-in window before a meeting: Cardea cannot use the profile while a window it did not start holds it. While the debugging port is open, Chrome tells pages that it is remote-controlled (`navigator.webdriver`), so a meeting service can still notice it. Cardea does not hide that.
@@ -709,3 +715,19 @@ To add a new joiner adapter:
    A joiner that declares `routes` is reached on the public listener while it is in a meeting, through the instance that is in it (`apps/receptionist/src/core/connected-side.ts`).
 4. Add a subject file under `apps/receptionist/test/conformance/meeting-joiners/` exporting the subject (with its declared `abilities`: `can_wait`, `labels_speakers`, `reports_participants`). Do not edit the suite itself.
 
+
+### Guests waiting in Google Meet
+
+When the browser joiner sees host controls and individual admission buttons, it checks the booking for the same link and start time. Only one booked record can match. It compares the full attendee name after Unicode NFC normalization, folding case and collapsing spaces. A display name can be impersonated. It does not prove identity.
+
+Other guests wait. The Live panel shows their names as outside text and offers **Admit** and **Deny** with confirmation. The operator API sends `meeting.knock` with `data.waiting` and `untrusted.name`. On the terminal, use the meeting ID from `cardea meetings list` or omit it when only one meeting is running.
+
+```sh
+cardea meetings admit studio "Example Guest"
+cardea meetings admit studio "Example Visitor" --deny
+cardea meetings admit studio "Example Tester" --id meeting-1 --expect
+```
+
+Use `--expect` during a running meeting to allow the named guest now or on their next knock. This replaces any unused allowance and expires when the meeting ends. Ambiguous names stay waiting. Names typed on the command line may appear in shell history.
+
+The English host and dialog selectors have synthetic test coverage. Verification against a recorded Meet dialog is outstanding.

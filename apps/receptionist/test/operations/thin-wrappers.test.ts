@@ -74,7 +74,8 @@ function commandImportFindings(src: string): string[] {
 
 function leaves(command: Command, path: string[] = []): { path: string; command: Command }[] {
   if (command.commands.length === 0) return path.length === 0 ? [] : [{ path: path.join(' '), command }];
-  return command.commands.flatMap((sub) => leaves(sub, [...path, sub.name()]));
+  const children = command.commands.flatMap((sub) => leaves(sub, [...path, sub.name()]));
+  return operationOf(command) ? [{ path: path.join(' '), command }, ...children] : children;
 }
 
 /** Commands of `program` that wrap no registered operation and are not excluded; stale exclusions too. */
@@ -210,6 +211,7 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'meetings approve': 'meetings.approve',
       'meetings decline': 'meetings.decline',
       'meetings join': 'meetings.join',
+      'meetings admit': 'meetings.admit',
       'meetings leave': 'meetings.leave',
       'meetings open': 'meetings.open',
       'meetings mode': 'meetings.mode',

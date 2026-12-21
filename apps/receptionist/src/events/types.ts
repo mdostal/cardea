@@ -612,3 +612,10 @@ export const MeetingChatEventSchema = z.strictObject({
   }),
 });
 export type MeetingChatEvent = z.infer<typeof MeetingChatEventSchema>;
+
+export const MeetingKnockEventSchema = MeetingChatEventSchema.extend({
+  type: z.literal('meeting.knock'),
+  data: z.strictObject({ waiting: z.boolean() }),
+  untrusted: z.strictObject({ name: untrustedSchema('party') }),
+});
+export type MeetingKnockEvent = z.infer<typeof MeetingKnockEventSchema>;

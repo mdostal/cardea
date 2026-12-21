@@ -7,6 +7,7 @@ import { approve, editContact, extract, list, reject } from '../../operations/op
 import {
   joinerSignIn,
   joinerStatus,
+  meetingsAdmitOperation,
   meetingsApproveOperation,
   meetingsDeclineOperation,
   meetingsJoinersAddOperation,
@@ -61,6 +62,15 @@ export function registerCommands(program: Command): void {
       question: 'The meeting link, or its number and digits (+14155550100,,0000000000#): ',
       missing: 'Pass --from <file> with the meeting link or number in it, or run this in an interactive terminal.',
     },
+  });
+  registerOperationCommand(meetings, meetingsAdmitOperation, {
+    name: 'admit',
+    arguments: [slug, { name: 'name', field: 'name', description: 'exact guest display name' }],
+    options: [
+      { flags: '--deny', field: 'deny', description: 'deny this knock instead' },
+      { flags: '--expect', field: 'expect', description: 'allow this name once if nobody is waiting under it' },
+      { flags: '--id <id>', field: 'id', description: 'restrict to this running meeting' },
+    ],
   });
   registerOperationCommand(meetings, meetingsLeaveOperation, {
     name: 'leave',

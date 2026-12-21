@@ -545,6 +545,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    */
   speech?(home: HomePath, slug: Slug, adapterId: string, settings: Record<string, unknown>): Promise<TtsAdapter>;
   /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */
+  meetingDoctor?(home: HomePath, slug: Slug): Promise<DoctorFinding[]>;
+  setupChrome?(home: HomePath): Promise<void>;
   doctor(home: HomePath, probeModel?: boolean): Promise<DoctorFinding[]>;
   /**
    * Writes an install-level `system_audit` row about browser sessions (ui-auth-session). Absent in a
@@ -904,6 +906,12 @@ export interface MeetingsServices {
   approve(home: HomePath, slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;
   decline(home: HomePath, slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;
   join(home: HomePath, slug: Slug, wanted: HandJoin, by: ChangeBy): Promise<MeetingActionResult>;
+  admit(
+    home: HomePath,
+    slug: Slug,
+    decision: import('../meetings/admission.js').GuestDecision,
+    by: ChangeBy,
+  ): Promise<MeetingActionResult>;
   leave(
     home: HomePath,
     slug: Slug,
