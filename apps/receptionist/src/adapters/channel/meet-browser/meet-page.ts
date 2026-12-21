@@ -463,25 +463,53 @@ export function captionReader() {
 export function meetPage(page: Page) {
   const button = (name: RegExp) => page.getByRole('button', { name }).first();
   const hangup = button(/^leave call/i);
-  const join = button(/^(join now|ask to join)$/i);
+  const join = button(/^(join now(?: without camera)?|ask to join)$/i);
   const guest = page.getByRole('textbox', { name: /your name/i }).first();
   const denied = page
     .getByText(/^(?:you can.t join this (?:video )?call|your request to join was denied|you weren.t let in)/i)
     .first();
   const signIn = page.getByText(/^sign in to join/i).first();
   const muted = button(/^turn on microphone/i);
-  const captions = button(/^turn on captions/i);
+  const live = button(/^turn off microphone/i);
+  const allow = button(/^allow microphone(?: and camera)?$/i);
+  const problem = button(/^(microphone problem|show more info about microphone permission)/i);
+  const recoverMic = async () => {
+    if (await live.isVisible()) return;
+    const recovering = (await problem.isVisible()) || (await allow.isVisible());
+    if (recovering) {
+      if (new URL(page.url()).origin !== 'https://meet.google.com') throw new Error('Left Meet');
+      await page.context().grantPermissions(['microphone'], { origin: 'https://meet.google.com' });
+      if (await problem.isVisible()) await problem.click({ timeout: 3000 });
+      const retry = button(/^(try again|retry microphone)$/i);
+      await allow.or(retry).or(live).or(muted).first().waitFor({ timeout: 3000 });
+      if (await allow.isVisible()) await allow.click({ timeout: 3000 });
+      else if (await retry.isVisible()) await retry.click({ timeout: 3000 });
+      await live.or(muted).first().waitFor({ timeout: 3000 });
+    }
+    if (await muted.isVisible()) await muted.click({ timeout: 3000 });
+    await live.waitFor({ timeout: 3000 });
+  };
 
   let admitted = false;
   /** Captions are per call: on after joining, and again in every room. */
   const ensureCaptions = async () => {
-    await captions
-      .or(button(/^turn off captions/i))
-      .first()
-      .waitFor({ timeout: 10000 });
-    if (await captions.isVisible()) await captions.click({ timeout: 3000 });
+    const item = (name: RegExp) => page.getByRole('menuitem', { name }).first();
+    const on = button(/^turn off captions/i).or(item(/^turn off captions/i)).first();
+    const off = button(/^turn on captions/i).or(item(/^turn on captions/i)).first();
+    const menu = item(/^captions and translation$/i);
+    const more = button(/^more options/i);
+    await off.or(on).or(menu).or(more).first().waitFor({ timeout: 10000 });
+    if (await on.isVisible()) return;
+    if (!(await off.isVisible())) {
+      if (!(await menu.isVisible())) await more.click({ timeout: 3000 });
+      await menu.or(off).or(on).first().waitFor({ timeout: 3000 });
+      if (await menu.isVisible()) await menu.click({ timeout: 3000 });
+      await off.or(on).first().waitFor({ timeout: 3000 });
+    }
+    if (await off.isVisible()) await off.click({ timeout: 3000 });
   };
   return {
+    admitted: () => admitted,
     async enter(
       url: string,
       displayName: string,
@@ -502,7 +530,7 @@ export function meetPage(page: Page) {
         await guest.fill(displayName, { timeout: 5000 });
         await join.waitFor({ timeout: 10000 });
       }
-      if (await muted.isVisible()) await muted.click({ timeout: 3000 });
+      await recoverMic();
       const knock = await join.innerText();
       await join.click({ timeout: 5000 });
       if (/ask to join/i.test(knock)) waiting();
@@ -510,14 +538,19 @@ export function meetPage(page: Page) {
       if (await denied.isVisible()) return 'not_admitted';
       if (await signIn.isVisible()) return 'sign_in_required';
       admitted = true;
-      if (await muted.isVisible()) await muted.click({ timeout: 3000 });
+      await recoverMic();
       await ensureCaptions();
     },
     ensureCaptions,
     /** What the tab shows about breakout rooms; with `act`, presses that prompt's button. */
     rooms: (act?: 'join' | 'return') => page.evaluate(readRooms, act ?? ''),
     async read() {
-      if (!(await hangup.isVisible())) return undefined;
+      if (!(await hangup.isVisible())) {
+        const heading = (name: RegExp) => page.getByRole('heading', { name }).first().isVisible();
+        if (await heading(/^you(?:.ve| have| were) (?:been )?removed from the meeting$/i)) return 'removed' as const;
+        if (await heading(/^the meeting has ended$/i)) return 'ended' as const;
+        return 'lost' as const;
+      }
       return page.evaluate(snapshot);
     },
     play: (audio: Uint8Array) =>

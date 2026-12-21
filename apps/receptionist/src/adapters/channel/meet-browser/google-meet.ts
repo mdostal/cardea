@@ -4,6 +4,7 @@ import type { CharacterState } from '../../../character/format.js';
 import type {
   JoinRequest,
   JoinResult,
+  MeetingEnd,
   MeetingRoomSignal,
   MeetingStateSignal,
   MeetingUtterance,
@@ -55,6 +56,8 @@ function mediaFor(
   let read = captionReader();
   const echo = createEchoGuard(clock.now);
   const rooms = roomTracker();
+  let missing: MeetingEnd | undefined;
+  let misses = 0;
   let reads = 0;
   let people: number | undefined;
   let speaking: AbortController | undefined;
@@ -86,12 +89,15 @@ function mediaFor(
       if (left.aborted) return;
       const sample = await page.read();
       if (left.aborted) return;
-      if (!sample) {
-        // Between rooms the call controls can be gone for a moment; a move that never arrives fails.
-        if (!rooms.moving()) return emit('ended');
+      if (typeof sample === 'string') {
+        // Require a stable exit heading. Give unrecognised overlays longer to clear.
+        misses = rooms.moving() ? 0 : sample === missing ? misses + 1 : 1;
+        missing = sample;
+        if (misses >= (sample === 'lost' ? 15 : 3)) return emit(sample);
         timer = clock.setTimeout(poll, 200);
         return;
       }
+      misses = 0;
       if (sample.count && sample.count !== people) {
         if (sample.count === 1) emit('alone');
         else if (people !== undefined && sample.count > people) emit('participant_joined');
@@ -214,7 +220,6 @@ export function googleMeet(
       const refusal = await page.enter(url.origin + url.pathname, target.displayName, onWaiting, camera);
       if (left.signal.aborted) return stopped;
       if (refusal) return { state: 'refused', reason: refusal };
-      joined = true;
       const onChat = cameraOpts?.onChat;
       if (onChat) {
         const read = panelReader(tab, url.pathname.split('/')[1] ?? '', (lines) => onChat(meetingId, lines), true);
@@ -245,8 +250,24 @@ export function googleMeet(
         play(true);
         media.pauseRoomSound = (paused) => play(!paused);
       }
+      joined = true;
       return { state: 'joined', media };
     } catch {
+      // Admission is irreversible. Report the broken session to the runner as lost
+      // so it never sends a second joiner. The finally block closes this tab.
+      if (page?.admitted() && !left.signal.aborted) {
+        return {
+          state: 'joined',
+          media: {
+            kind: 'text',
+            close,
+            onState: (notify) => notify('lost'),
+            onUtterance() {},
+            interrupt() {},
+            async speak() { throw new Error('Meet session lost'); },
+          },
+        };
+      }
       return left.signal.aborted ? stopped : { state: 'failed', reason: 'provider_error' };
     } finally {
       clock.clearTimeout(deadline);
