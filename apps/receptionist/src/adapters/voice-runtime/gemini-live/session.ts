@@ -53,6 +53,14 @@ export interface MediaSocket {
 }
 
 /** One connection to Live: text frames both ways. */
+/** Node-side meeting transport. Audio is mono PCM16 at 16 kHz in and 24 kHz out. */
+export interface PcmMedia extends Pick<MediaSocket, 'onClose' | 'close' | 'isOpen'> {
+  onInput(audio: (pcm: Buffer) => void, interrupt: () => void): void;
+  play(pcm: Buffer): void;
+  clear(): void;
+  synthesize(text: string, signal: AbortSignal): Promise<Buffer>;
+}
+
 export interface LiveSocket {
   onMessage(cb: (text: string) => void): void;
   /** Told once the socket closed, with the close code and the server's reason when it gave them. */
@@ -79,7 +87,7 @@ export interface LiveSessionOptions {
   streamId: string;
   contact: ContactRef;
   conversation: LiveConversation & RealtimeSetupSource;
-  media: MediaSocket;
+  media: MediaSocket | PcmMedia;
   /** A wire per Live session: the SDK's config, events and frames. */
   wire(): Promise<LiveWire>;
   connect: LiveConnect;
@@ -166,6 +174,9 @@ type RestartReason = 'go_away' | 'settings' | 'refusals' | 'lost';
 
 export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession {
   const { media, conversation, clock, timers } = opts;
+  const pcm = 'onInput' in media ? media : undefined;
+  const bytesPerMs = pcm ? 48 : MULAW_BYTES_PER_MS;
+  const input = (bytes: Buffer) => (pcm ? bytes : mulaw8kToPcm16k(bytes));
   const log = opts.log ?? quietLog;
   const governor = conversation.realtime;
   if (governor === undefined) throw new Error('a Gemini Live session needs the conversation realtime governor');
@@ -222,7 +233,7 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
   };
 
   const sendMedia = (frame: object): void => {
-    if (!media.isOpen()) return;
+    if (!media.isOpen() || !('send' in media)) return;
     try {
       media.send(JSON.stringify(frame));
     } catch (error) {
@@ -231,7 +242,8 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
   };
 
   const clearPhone = (): void => {
-    sendMedia({ event: 'clearAudio', streamId: opts.streamId });
+    if (pcm) pcm.clear();
+    else sendMedia({ event: 'clearAudio', streamId: opts.streamId });
     playheadAt = clock.now();
   };
 
@@ -320,17 +332,19 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
   };
 
   const playChunk = (bytes: Buffer): void => {
-    for (let at = 0; at < bytes.length; at += PLAY_CHUNK_BYTES) {
-      sendMedia({
-        event: 'playAudio',
-        media: {
-          contentType: 'audio/x-mulaw',
-          sampleRate: 8000,
-          payload: bytes.subarray(at, at + PLAY_CHUNK_BYTES).toString('base64'),
-        },
-      });
-    }
-    playheadAt = Math.max(playheadAt, clock.now()) + bytes.length / MULAW_BYTES_PER_MS;
+    if (pcm) pcm.play(bytes);
+    else
+      for (let at = 0; at < bytes.length; at += PLAY_CHUNK_BYTES) {
+        sendMedia({
+          event: 'playAudio',
+          media: {
+            contentType: 'audio/x-mulaw',
+            sampleRate: 8000,
+            payload: bytes.subarray(at, at + PLAY_CHUNK_BYTES).toString('base64'),
+          },
+        });
+      }
+    playheadAt = Math.max(playheadAt, clock.now()) + bytes.length / bytesPerMs;
     governor.observe({ type: 'activity' });
   };
 
@@ -340,7 +354,8 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
     // A phone that went quiet gives no credit: at most `LEAD_MS` is ever ahead of what it plays.
     let budget = closing
       ? Number.POSITIVE_INFINITY
-      : Math.max(0, now + LEAD_MS - Math.max(playheadAt, now)) * MULAW_BYTES_PER_MS;
+      : Math.max(0, now + LEAD_MS - Math.max(playheadAt, now)) * bytesPerMs;
+    if (pcm && Number.isFinite(budget)) budget = 2 * Math.floor(budget / 2);
     while (budget > 0 && queue.length > 0) {
       const head = queue[0] as Item;
       if (head.kind === 'live') {
@@ -470,7 +485,7 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
     live.ready = true;
     waitLineAt = undefined;
     for (const make of live.outbox.splice(0)) sendLive(make);
-    for (const bytes of callerBuffer.splice(0)) sendLive((wire) => wire.audio(mulaw8kToPcm16k(bytes)));
+    for (const bytes of callerBuffer.splice(0)) sendLive((wire) => wire.audio(input(bytes)));
   };
 
   /** Restarts at the next turn boundary: now when no response is open. */
@@ -616,7 +631,7 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
       }
     }
     if (ended) return undefined;
-    gate = new ResponseGate(key, opts.gate);
+    gate = new ResponseGate(key, opts.gate, bytesPerMs);
     gates.set(key, gate);
     open = { key, quietSince: clock.now() };
     if (!textOut) queue.push({ kind: 'live', gate });
@@ -717,7 +732,7 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
     // Nothing queued is wanted any more; the phone stops at once.
     const playing = queue.length > 0;
     queue.length = 0;
-    if (playing || playheadAt > clock.now()) clearPhone();
+    if (pcm || playing || playheadAt > clock.now()) clearPhone();
     afterBoundary();
   };
 
@@ -785,7 +800,8 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
         if (textOut) return; // Text mode speaks through TTS only.
         const gate = responseFor(responseKey(event.responseId, false));
         if (!gate) return;
-        gate.push(pcm24kToMulaw8k(Buffer.from(event.data, 'base64')));
+        const audio = Buffer.from(event.data, 'base64');
+        if (!pcm || audio.length % 2 === 0) gate.push(pcm ? audio : pcm24kToMulaw8k(audio));
         pump();
         return;
       }
@@ -915,51 +931,53 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
       listener?.audio(bytes);
       return;
     }
-    if (live?.ready) sendLive((wire) => wire.audio(mulaw8kToPcm16k(bytes)));
+    if (live?.ready) sendLive((wire) => wire.audio(input(bytes)));
     else if (callerBuffer.length < CALLER_BUFFER_FRAMES) callerBuffer.push(bytes);
   };
 
-  media.onMessage((text) => {
-    let frame: {
-      event?: unknown;
-      streamId?: unknown;
-      media?: { track?: unknown; payload?: unknown };
-      dtmf?: { digit?: unknown };
-    };
-    try {
-      frame = JSON.parse(text);
-    } catch {
-      media.close(POLICY_CLOSE);
-      return;
-    }
-    if (frame.streamId !== opts.streamId) {
-      media.close(POLICY_CLOSE);
-      return;
-    }
-    if (frame.event === 'stop') {
-      media.close(NORMAL_CLOSE);
-      return;
-    }
-    if (ended) return;
-    if (frame.event === 'media' && frame.media?.track === 'inbound' && typeof frame.media.payload === 'string') {
-      const audio = Buffer.from(frame.media.payload, 'base64');
-      if (audio.length === 0 || audio.length > 8000) {
+  if ('onInput' in media) media.onInput(onCallerAudio, onInterrupted);
+  else
+    media.onMessage((text) => {
+      let frame: {
+        event?: unknown;
+        streamId?: unknown;
+        media?: { track?: unknown; payload?: unknown };
+        dtmf?: { digit?: unknown };
+      };
+      try {
+        frame = JSON.parse(text);
+      } catch {
         media.close(POLICY_CLOSE);
         return;
       }
-      onCallerAudio(audio);
-    } else if (
-      frame.event === 'dtmf' &&
-      typeof frame.dtmf?.digit === 'string' &&
-      /^[0-9*#A-D]$/.test(frame.dtmf.digit)
-    ) {
-      const verdict = governor.observe({
-        type: 'heard',
-        turn: { ...partyTurn([{ type: 'dtmf', digits: frame.dtmf.digit, origin: 'party' }]), modality: 'dtmf' },
-      });
-      if (verdict.verdict !== 'allow') carryOut(verdict);
-    }
-  });
+      if (frame.streamId !== opts.streamId) {
+        media.close(POLICY_CLOSE);
+        return;
+      }
+      if (frame.event === 'stop') {
+        media.close(NORMAL_CLOSE);
+        return;
+      }
+      if (ended) return;
+      if (frame.event === 'media' && frame.media?.track === 'inbound' && typeof frame.media.payload === 'string') {
+        const audio = Buffer.from(frame.media.payload, 'base64');
+        if (audio.length === 0 || audio.length > 8000) {
+          media.close(POLICY_CLOSE);
+          return;
+        }
+        onCallerAudio(audio);
+      } else if (
+        frame.event === 'dtmf' &&
+        typeof frame.dtmf?.digit === 'string' &&
+        /^[0-9*#A-D]$/.test(frame.dtmf.digit)
+      ) {
+        const verdict = governor.observe({
+          type: 'heard',
+          turn: { ...partyTurn([{ type: 'dtmf', digits: frame.dtmf.digit, origin: 'party' }]), modality: 'dtmf' },
+        });
+        if (verdict.verdict !== 'allow') carryOut(verdict);
+      }
+    });
 
   media.onClose(() => {
     stopTimers();
@@ -992,7 +1010,11 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
   // The opening line is spoken in the TTS voice, and Live starts knowing it was said.
   const opening = conversation.openingLine?.trim();
   openLive(false, false);
-  if (opening) sayFixed(opening);
+  if (opening && pcm) {
+    // The meeting host already played the disclosure before enabling capture.
+    history.push({ role: 'model', text: opening });
+    sendLive((wire) => wire.said(opening));
+  } else if (opening) sayFixed(opening);
 
   const mustBeLive = (): void => {
     if (ended || !media.isOpen()) throw new Error('the Live call has ended');

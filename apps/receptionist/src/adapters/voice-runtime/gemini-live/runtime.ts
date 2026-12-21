@@ -16,6 +16,7 @@ import {
   type LiveConnect,
   type LiveSocket,
   type MediaSocket,
+  type PcmMedia,
   type RealtimeSetupSource,
 } from './session.js';
 import type { LiveWire } from './wire.js';
@@ -51,7 +52,7 @@ const TRY_AGAIN_LATER = 1013;
 /** The phone's media stream for one call, and the channel's own speech for when Live is closed. */
 export interface LiveMedia {
   roomSound?: () => Promise<RoomSoundMixer | undefined>;
-  socket: MediaSocket;
+  socket: MediaSocket | PcmMedia;
   streamId: string;
   /** The channel's speech provider: lines are spoken with it when no TTS voice is set, and it transcribes a held call. */
   speech?: { speak(text: string, signal: AbortSignal): Promise<Buffer>; listen: CallerListen };
@@ -167,7 +168,7 @@ export function createGeminiLiveRuntime(deps: GeminiLiveDeps): GeminiLiveRuntime
         throw new Error(`${GEMINI_LIVE_RUNTIME_ID} needs a conversation with a realtime governor`);
       }
       pending.delete(sessionId);
-      const speak = speakLines ?? media.speech?.speak;
+      const speak = 'onInput' in media.socket ? media.socket.synthesize : (speakLines ?? media.speech?.speak);
       if (speak === undefined) throw new Error(`${GEMINI_LIVE_RUNTIME_ID} needs a voice for its fixed lines`);
       const session = createLiveCallSession({
         streamId: media.streamId,
