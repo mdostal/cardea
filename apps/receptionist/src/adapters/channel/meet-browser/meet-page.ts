@@ -559,13 +559,19 @@ export function snapshot() {
     Array.from(document.querySelectorAll('button')).some((b) =>
       re.test((b.getAttribute('aria-label') ?? b.textContent ?? '').trim()),
     );
-  const captionsOn =
-    document.querySelector('[role="region"][aria-label="Captions"], [data-captions-region]') !== null ||
-    labelled(/^turn off captions/i);
+  const region = document.querySelector('[role="region"][aria-label="Captions"], [data-captions-region]');
+  const captionsOn = region !== null || labelled(/^turn off captions/i);
   const othersSpeaking = Array.from(document.querySelectorAll('[data-participant-id][data-speaking="true"]')).some(
     (tile) => tile.getAttribute('data-self') !== 'true',
   );
-  return { captions, count: count ? Number(count) : undefined, captionsOn, othersSpeaking };
+  const unreadable = !!region?.textContent?.trim() && !captions.some((row) => row.text && row.speaker);
+  return {
+    ...(unreadable ? { unreadable: true } : {}),
+    captions,
+    count: count ? Number(count) : undefined,
+    captionsOn,
+    othersSpeaking,
+  };
 }
 
 export function captionReader() {

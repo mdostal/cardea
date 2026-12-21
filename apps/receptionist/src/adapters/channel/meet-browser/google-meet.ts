@@ -66,6 +66,7 @@ export function mediaFor(
   const rooms = roomTracker();
   let reads = 0;
   let captioning = false;
+  let unreadable = false;
   /** Somebody else's caption rows as last seen, to tell words still coming through. */
   let theirs = new Map<number, string>();
   let people: number | undefined;
@@ -141,6 +142,8 @@ export function mediaFor(
       ears.captions(read(sample.captions, clock.now()));
       if (!left.aborted && !rooms.moving()) {
         const { captionsOn, othersSpeaking } = sample;
+        if (sample.unreadable && !unreadable) report({ fallback: 'no_utterance' });
+        unreadable = !!sample.unreadable;
         const seen = new Map<number, string>();
         let othersCaptioned = false;
         for (const { id, speaker, text } of sample.captions) {

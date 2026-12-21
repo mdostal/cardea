@@ -51,7 +51,10 @@ export function meetingDuplex(runtime: GeminiLiveRuntime, now: () => number): Me
         closing.add(cb);
       },
       isOpen: () => open,
-      close,
+      close() {
+        close();
+        failed();
+      },
       clear: () => media.interrupt(),
       play(bytes) {
         if (open && !held()) void pcm.play(bytes).catch(failed);
@@ -76,6 +79,7 @@ export function meetingDuplex(runtime: GeminiLiveRuntime, now: () => number): Me
             track.last = now();
             if (active !== track && (!active || now() - active.last >= 150)) {
               active = track;
+              conversation.noteSpeaker?.(track.name ?? 'Participant');
               convert = downsample();
             }
           }

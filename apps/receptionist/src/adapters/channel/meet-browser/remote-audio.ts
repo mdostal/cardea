@@ -71,7 +71,10 @@ export function installReceivers() {
     stop();
   };
   window.cardeaCapture = (on) => {
-    if (!on) return stop();
+    if (!on) {
+      enabled = false;
+      return;
+    }
     enabled = true;
     if (failed) return fail();
     void context.resume().catch(fail);

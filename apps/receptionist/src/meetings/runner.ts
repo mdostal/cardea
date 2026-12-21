@@ -232,7 +232,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         state: MeetingState,
         extra: Pick<MeetingLogEntry, 'joinerId' | 'reason' | 'audio' | 'room'> = {},
       ) => {
-        currentState = state;
+        if (state !== 'hearing_lost' && state !== 'hearing_restored') currentState = state;
         const data = {
           state,
           ...(extra.audio ? { audio: extra.audio } : {}),
@@ -524,6 +524,12 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
 
         let stopWaiting: () => void = () => {};
         /** One room's conversation over the text way in. */
+        let degraded = false;
+        const restored = () => {
+          if (!degraded) return;
+          degraded = false;
+          publish('hearing_restored', { joinerId: entry.id });
+        };
         let duplex: TextSessionDeps['duplex'];
         const openText = (text: TextMeetingMedia, conversation: LiveConversation): TextSession =>
           startTextSession({
@@ -532,11 +538,17 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             onEvent: (event) => deps.onRuntimeEvent?.(conversation.sessionId, event),
             held: () => deps.holds?.(conversation.sessionId) ?? false,
             heard: () => {
+              restored();
               heard = true;
               quietSince = deps.clock.now();
             },
             mayInterrupt: behaviour.mayInterrupt,
-            onAudio: (audio) => publish(currentState, { joinerId: entry.id, audio }),
+            onAudio: (audio) => {
+              if (audio.fallback === 'no_utterance') {
+                if (!degraded) publish('hearing_lost', { joinerId: entry.id, reason: 'speech_not_captioned', audio });
+                degraded = true;
+              } else publish(currentState, { joinerId: entry.id, audio });
+            },
             conversation,
             contact,
             timers: deps.clock,
@@ -715,6 +727,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           aloneSince = undefined;
           quietSince = deps.clock.now();
           hearing.reset();
+          degraded = false;
           const next = await begin('screen');
           if (result !== undefined || leavingFor !== undefined) {
             next.discard?.();
@@ -742,12 +755,17 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             if (onHearing !== undefined) {
               // Words said aloud came through; a chat message proves nothing about hearing.
               media.onUtterance((line) => {
-                if (line.kind !== 'chat') hearingChanged(hearing.heard());
+                if (line.kind !== 'chat') {
+                  restored();
+                  hearingChanged(hearing.heard());
+                }
               });
               onHearing((sample) => {
                 if (result !== undefined || changing) return;
                 // Somebody is talking: a meeting it cannot hear is not a silent one.
                 if (sample.othersSpeaking) quietSince = deps.clock.now();
+                if (duplex && behaviour.mayInterrupt()) return;
+                if (sample.othersCaptioned) restored();
                 hearingChanged(hearing.sample(sample));
               });
             }
