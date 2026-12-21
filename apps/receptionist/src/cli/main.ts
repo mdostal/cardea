@@ -42,6 +42,7 @@ const start = cliStartService(process.env, {
         },
       }
     : {}),
+  loadMeetingSpeech: () => import('../core/meeting-speech.js'),
 });
 const { services, collect } = cliWiring(process.env, seams);
 

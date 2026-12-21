@@ -86,8 +86,12 @@ checks:
       bridge or approval bypass. Have a second account enter without knocking after the opening.
       Check for one welcome with the recording notice within 12 seconds, then repeat with
       meetings.greet_arrivals off and check for the notice alone.
+      Follow docs/meetings.md for ten turns with three remote speakers,
+      including overlap and a rapid handoff. Record all ten correct speaker labels, median reply
+      latency under 1200 ms and maximum interruption delay at most 300 ms in PR #229. Check that
+      side speech leaves addressed-only replies playing.
     where: docs/first-meeting.md (The live check)
-    tickets: [PANT-2803, PANT-2806]
+    tickets: [PANT-2803, PANT-2684, PANT-2806]
     status: not_run
     date: null
     evidence: null

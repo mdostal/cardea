@@ -75,6 +75,10 @@ describe('J3.129 settings: the meetings block', () => {
     expect(refused({ auto_join: 'always' })).toMatch(/meetings\.auto_join must be trusted_organisers, anyone, off/);
     expect(refused({ select: 'all' })).toMatch(/meetings\.select must be attendee, every_event/);
     expect(refused({ listen: 'never' })).toMatch(/meetings\.listen must be conversation, addressed/);
+    expect(refused({ stance: 'phone' })).toMatch(/meetings\.stance must be meeting, screen/);
+    expect(refused({ deaf_notice_seconds: 601 })).toMatch(
+      /meetings\.deaf_notice_seconds must be a whole number from 0 to 600/,
+    );
     expect(refused({ order: [] })).toMatch(/meetings\.order must be one or more of dial_in, browser, hosted/);
     expect(refused({ record_audio: 'yes' })).toMatch(/meetings\.record_audio must be true or false/);
     expect(refused({ dial_in: { allowed_countries: ['ZZ'] } })).toMatch(/meetings\.dial_in\.allowed_countries must be/);
@@ -175,6 +179,7 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.say_title': true,
       'meetings.greet_arrivals': true,
       'meetings.listen': 'conversation',
+      'meetings.stance': 'meeting',
       'meetings.dial_in.allowed_countries': 'own',
       'meetings.dial_in.settle_seconds': 8,
       'meetings.sync_minutes': 5,
@@ -186,6 +191,7 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.max_joins_per_day': 8,
       'meetings.max_concurrent_meetings': 1,
       'meetings.keep_days': 30,
+      'meetings.deaf_notice_seconds': 90,
       'meetings.opening_line': 'default',
       'meetings.display_name': 'default',
       'meetings.ai_clients_may_join': true,

@@ -8,7 +8,13 @@ import { mnemosyneSpacesHere } from '../adapters/memory/mnemosyne/index.js';
 import { printingOutcomeSink } from '../channels/console/render.js';
 import { isInitialised } from '../core/init.js';
 import type { ListenConfig } from '../core/listen-config.js';
-import { createAdapterMechanism, instanceServices, type StartedService, startService } from '../core/main.js';
+import {
+  type AdapterMechanismOptions,
+  createAdapterMechanism,
+  instanceServices,
+  type StartedService,
+  startService,
+} from '../core/main.js';
 import { modelFailureLine } from '../core/model-failures.js';
 import {
   openReceptionistRuntime,
@@ -47,8 +53,9 @@ export const storedSettings: StoredSettingsAccess = {
   document: async (store) => (await readSettings(store)).document as unknown as ScreeningSettingsDocument,
 };
 
-/** Test seams of the wiring; production passes none. */
+/** Optional service wiring and test overrides. */
 export interface CliSeams {
+  loadMeetingSpeech?: AdapterMechanismOptions['loadMeetingSpeech'];
   /** The adapter list to build the registry from, in place of this build's. */
   adapters?: readonly AdapterDescriptor<string>[];
   /** Which of those adapters join meetings, in place of this build's list. */
@@ -69,6 +76,7 @@ const mechanismFor = (env: NodeJS.ProcessEnv, seams: CliSeams, logger?: Logger) 
   createAdapterMechanism({
     env,
     stored: storedSettings,
+    ...(seams.loadMeetingSpeech ? { loadMeetingSpeech: seams.loadMeetingSpeech } : {}),
     ...(seams.adapters ? { adapters: seams.adapters } : {}),
     ...(seams.joinerKinds ? { joinerKinds: seams.joinerKinds } : {}),
     ...(logger ? { logger } : {}),
