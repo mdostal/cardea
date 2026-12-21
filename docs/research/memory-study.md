@@ -213,3 +213,14 @@ Read 2026-12-14: docs.mem0.ai, github.com/mem0ai/mem0, github.com/getzep/graphit
 ## Front and brain (PANT-2904)
 
 Add `--brain <model>` to the memory bench command to use another model at the same provider. The front decides whether to delegate. For a delegated question the scripted caller asks what the receptionist found once the thought settles. The judge sees both spoken replies together. The table reports first reply time, median time from delegation to settlement, delegation count and combined score including claims. The JSON separates brain token usage. Single-model prices are omitted in this mode.
+
+## Versioned evidence (PANT-2795)
+
+Keep the v7 study as history. Test each hosted wizard choice on the current
+rules, including fallback choices. Local compatible endpoints depend on the
+operator's installation. Use the generic levels example, never an operator
+scenario. Report both scores averaged across all sets, as the wizard study
+does. Below 42/45 in the caller's words or 36/45 reworded, keep the model
+selectable and warn against memory-heavy roles. Missing results, mismatched
+rules and canary leaks must fail the evidence check. A partial levels run
+cannot establish isolation.
