@@ -13,6 +13,7 @@ export type BridgeChunk =
   { type: 'text'; text: string } | { type: 'finish'; by: 'engine' | 'error'; reasonCode: string; how: EndHow };
 
 export interface EngineLlmNodeOptions {
+  phone?: boolean;
   contact: ContactRef;
   /** The operator's label for a forward target id; a forward here is simulated and speaks it. */
   labelOf?(targetId: string): string | undefined;
@@ -40,7 +41,7 @@ export function createEngineLlmNode(conversation: LiveConversation, opts: Engine
   const closing = (): BridgeChunk[] => {
     const outcome = conversation.outcome();
     const reasonCode = outcome ? `${outcome.cause}:${outcome.action.type}` : 'engine_ended';
-    if (outcome?.action.type === 'forward') {
+    if (!opts.phone && outcome?.action.type === 'forward') {
       const targetId = outcome.action.targetId;
       return [
         { type: 'text', text: simulatedForwardLine(opts.labelOf?.(targetId)) },

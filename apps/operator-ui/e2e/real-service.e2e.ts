@@ -287,7 +287,7 @@ it('a channel that cannot speak a typed line explains the controls that are off'
 // Stop at review: applying a number purchase or handling carrier credentials is out of scope.
 for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE })) {
   for (const path of ['all-skip', 'phone']) {
-    it(`walks ${path} setup on ${size} in at most ten presses`, async () => {
+    it(`walks ${path} setup on ${size} in at most ten presses plus recording consent`, async () => {
       const page = await signIn({ viewport });
       page.setDefaultTimeout(15000);
       const presses: string[] = [];
@@ -311,6 +311,12 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
         await press('radio', 'Buy a new number');
       }
       await press('button', 'Skip to review');
+      // Skip to review stops at the call recording choice, which has no default (PANT-2808).
+      await page.getByRole('heading', { name: 'Call recording' }).waitFor();
+      const reminder = await page.locator('.step-help').innerText();
+      expect(reminder).toContain('Consent: some places require that callers agree to a recording');
+      expect(reminder).toContain('Retention: transcripts stay on this machine');
+      await page.getByRole('button', { name: 'Next', exact: true }).click();
       const create = page.getByRole('button', { name: 'Create the receptionist' });
       await create.waitFor();
       expect(await create.isEnabled()).toBe(true);
@@ -333,7 +339,7 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
           );
         }
       }
-      step(`${path} on ${size}: ${presses.length} presses to Create`);
+      step(`${path} on ${size}: ${presses.length} presses plus recording consent to Create`);
       await page.context().close();
     });
   }
@@ -426,8 +432,10 @@ it('checks axe color-contrast across operator routes', { timeout: 300_000 }, asy
     await audit(path);
     expect(problems, path).toEqual([]);
   }
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-  await page.getByLabel('Pairing code').waitFor();
+  // The sign-in screen appearing is the proof that sign-out worked. Playwright's own wait for a
+  // navigation after the click is not needed and timed out on a loaded host (PANT-3208).
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click({ noWaitAfter: true });
+  await page.getByLabel('Pairing code').waitFor({ timeout: 30000 });
   await audit('sign-in');
   step(`axe color-contrast: ${paths.size} routes plus sign-in × 2 themes × 2 sizes`);
   expect(failures).toEqual([]);

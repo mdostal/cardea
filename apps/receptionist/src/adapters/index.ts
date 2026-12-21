@@ -22,11 +22,13 @@ import { slackChannelDescriptor } from './channel/slack/descriptor.js';
 import { telegramChannelDescriptor } from './channel/telegram/descriptor.js';
 import { characterFlayrDescriptor } from './character/flayr.js';
 import { characterLocalDescriptor } from './character/local.js';
+import { contactsSinkGigRadar } from './contacts-sink/gigradar.js';
 import { contactsSinkNone } from './contacts-sink/none.js';
 import { contactsSinkRolodex } from './contacts-sink/rolodex.js';
 import { googleEmbeddings } from './embeddings/google.js';
 import { openaiEmbeddings } from './embeddings/openai.js';
 import { openaiCompatibleEmbeddings } from './embeddings/openai-compatible.js';
+import { ovhDescriptor } from './host/ovh-us.js';
 import { anthropicLlm } from './llm/anthropic.js';
 import { googleLlm } from './llm/google.js';
 import { openaiLlm } from './llm/openai.js';
@@ -69,6 +71,7 @@ export { storageRestic } from './storage/restic.js';
  * with one wired to each receptionist's stored settings (core/main.ts).
  */
 export const plivoUnwired = plivoDescriptor();
+export const livekitUnwired = livekitRuntimeDescriptor();
 export const phoneTwilioUnwired = phoneTwilioDescriptor();
 
 /** The browser meeting bot as the list holds it: described, not wired to a receptionist's character voice. */
@@ -103,7 +106,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   plivoUnwired,
   phoneTwilioUnwired,
   carrierSpeechDescriptor,
-  livekitRuntimeDescriptor(),
+  livekitUnwired,
   geminiLiveDescriptor,
   translationLlmDescriptor,
   roomSoundClipsDescriptor,
@@ -133,4 +136,6 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   characterFlayrDescriptor,
   contactsSinkNone,
   contactsSinkRolodex,
+  contactsSinkGigRadar,
+  ovhDescriptor,
 ]);

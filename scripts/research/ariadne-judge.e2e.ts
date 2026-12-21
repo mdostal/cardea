@@ -36,6 +36,26 @@ const viewports = (process.env.ARIADNE_JUDGE_VIEWPORTS ?? 'desktop,mobile').spli
 
 const say = (text: string) => process.stdout.write(`ariadne-judge: ${text}\n`);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// The wizard's identity step. Since PANT-2741 the operator types the name callers hear and the short name fills
+// itself from it; builds before that asked for Slug and Brand. Returns the labels typed into.
+async function fillIdentity(page: Page): Promise<string[]> {
+  await page
+    .getByLabel(/^(Name callers hear|Slug)$/)
+    .first()
+    .waitFor({ timeout: 10_000 });
+  const name = page.getByLabel('Name callers hear', { exact: true });
+  if (await name.count()) {
+    await name.fill('Front Desk');
+    // Wait for the suggested short name: Next pressed before it arrives is refused for an empty short name.
+    const short = page.getByLabel('Short name for commands', { exact: true });
+    await expect.poll(() => short.inputValue(), { timeout: 5000 }).toBe('front-desk');
+    return ['Name callers hear'];
+  }
+  await page.getByLabel('Slug', { exact: true }).fill('front-desk');
+  await page.getByLabel('Brand', { exact: true }).fill('Front Desk');
+  return ['Slug', 'Brand'];
+}
 let phone: LivePhone | undefined;
 const closers: Array<() => Promise<void> | void> = [];
 
@@ -198,11 +218,6 @@ function axeSource(): string {
   return readFileSync(join(ariadne, 'node_modules/axe-core/axe.min.js'), 'utf8');
 }
 
-/** The first wizard step's two required fields, as PANT-2702 named them (the name callers hear, then the slug). */
-const NAME_FIELD = 'Name callers hear';
-const SLUG_FIELD = 'Short name for commands';
-
-/** The screens a click opens on the same address, which a load of the address alone never shows. */
 /**
  * The quickest way on from a wizard step, as an operator in a hurry would press: Skip to review where there is one,
  * else the step's own skip button ("Skip for now", "Use the recommended set"), else its main button.
@@ -216,6 +231,21 @@ async function onward(page: Page) {
   return form.locator('button[type="submit"]');
 }
 
+// Skip to review can make several wizard.next requests before the screen changes.
+async function waitForStepChange(page: Page, title: string) {
+  await expect
+    .poll(
+      async () => {
+        if (await page.getByRole('button', { name: /^Create the receptionist/ }).count()) return true;
+        const [next] = await page.locator('form.step-form #step-title').allTextContents();
+        return next !== undefined && next.trim() !== title;
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true);
+}
+
+/** The screens a click opens on the same address, which a load of the address alone never shows. */
 const OPENED: Array<{ name: string; phase: Phase; path: string; open(page: Page): Promise<void> }> = [
   {
     name: 'take over confirmation',
@@ -240,12 +270,12 @@ const OPENED: Array<{ name: string; phase: Phase; path: string; open(page: Page)
     phase: 'main',
     path: '/ui/settings/setup',
     async open(page) {
-      await page.getByLabel(NAME_FIELD, { exact: true }).fill('Front Desk');
-      await page.getByLabel(SLUG_FIELD, { exact: true }).fill('front-desk');
+      await fillIdentity(page);
       for (let i = 0; i < 40; i += 1) {
         if (await page.getByRole('button', { name: /^Create the receptionist/ }).count()) return;
+        const title = ((await page.locator('form.step-form #step-title').textContent()) ?? '').trim();
         await (await onward(page)).click({ timeout: 10_000 });
-        await sleep(400);
+        await waitForStepChange(page, title);
       }
     },
   },
@@ -454,8 +484,8 @@ async function measureStarts(
 
 /**
  * Finishing the wizard, walked by script, since Ariadne reaches only the wizard's first step (its replay repeats
- * the press that found a step but not what was typed before it, and the first step needs two answers). From the
- * live panel: Settings, Set up another receptionist, the two answers the first step needs, then on each step the
+ * the press that found a step but not what was typed before it, and the first step needs a name). From the
+ * live panel: Settings, Set up another receptionist, fill in the identity, then on each step the
  * quickest way on (Skip to review where there is one, else the step's own skip button, else its main button) until
  * the review's Create the receptionist, which is counted and not pressed. Counted as Ariadne counts a flow: steps
  * are the presses plus the final one, typing the fields filled, screens the distinct addresses.
@@ -481,11 +511,6 @@ async function walkTheWizard(browser: Browser, origin: string, statePath: string
       await sleep(700);
       routes.add(new URL(page.url()).pathname);
     };
-    const type = async (name: string, value: string) => {
-      await page.getByLabel(name, { exact: true }).fill(value);
-      path.push(`type in textbox "${name}"`);
-      typed += 1;
-    };
     try {
       await page.goto(`${origin}/ui/live`);
       await sleep(1500);
@@ -498,8 +523,10 @@ async function walkTheWizard(browser: Browser, origin: string, statePath: string
         page.getByRole('link', { name: 'Set up another receptionist' }),
         'link "Set up another receptionist"',
       );
-      await type(NAME_FIELD, 'Front Desk');
-      await type(SLUG_FIELD, 'front-desk');
+      for (const label of await fillIdentity(page)) {
+        path.push(`type in textbox "${label}"`);
+        typed += 1;
+      }
       for (let i = 0; i < 40 && reason === null; i += 1) {
         const create = page.getByRole('button', { name: /^Create the receptionist/ });
         if (await create.count()) {
@@ -511,14 +538,10 @@ async function walkTheWizard(browser: Browser, origin: string, statePath: string
         wizardSteps.push(title);
         const chosen = await onward(page);
         if (await chosen.isDisabled()) reason = `step "${title}" waits for something only the terminal gives`;
-        else await press(chosen, `button "${((await chosen.textContent()) ?? '').trim()}"`);
-        const now = (
-          (await form
-            .locator('#step-title')
-            .textContent()
-            .catch(() => null)) ?? ''
-        ).trim();
-        if (reason === null && now === title && !(await create.count())) reason = `step "${title}" refused`;
+        else {
+          await press(chosen, `button "${((await chosen.textContent()) ?? '').trim()}"`);
+          await waitForStepChange(page, title);
+        }
       }
     } catch (error) {
       reason = (error as Error).message.split('\n')[0] ?? 'failed';

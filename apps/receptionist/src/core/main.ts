@@ -17,6 +17,7 @@ import { phoneTwilioDescriptor } from '../adapters/channel/phone-twilio/descript
 import { type CallOwners, createCallOwners } from '../adapters/channel/phone-twilio/owners.js';
 import {
   ADAPTERS,
+  livekitUnwired,
   loadMeetCamera,
   meetBrowserDescriptor,
   meetBrowserUnwired,
@@ -31,6 +32,8 @@ import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twil
 import { roomSoundClips } from '../adapters/room-sound/clips.js';
 import { googleSpeech } from '../adapters/tts/google.js';
 import { takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
+import { livekitRuntimeDescriptor, SPEECH_KEY_SECRET } from '../adapters/voice-runtime/livekit/descriptor.js';
+import { phoneRooms } from '../adapters/voice-runtime/livekit/phone.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { respondingOf } from '../channels/autonomy.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
@@ -146,6 +149,7 @@ import { createLiveMeetings } from './meetings-live.js';
 import { createLiveMemory } from './memory.js';
 import { createPairingSide } from './pairing-side.js';
 import type { StoredSettingsAccess } from './receptionist-runtime.js';
+import type { MemoryProbe } from './seat-memory.js';
 import { channelFindings } from './service-view.js';
 import { runStartHooks, type StartHook, type StartHookContext, startHooks } from './start-hooks.js';
 import { receptionistStatus } from './status.js';
@@ -176,6 +180,8 @@ export interface StartServiceOptions {
   voice?: VoiceOptions;
   /** Test seam: the clock meetings are read, joined and limited by. */
   meetingsClock?: MeetingRunnerClock;
+  /** Test seam: the memory of the machine, read before a meeting is joined in a browser. */
+  memory?: MemoryProbe;
   /** Test seam: how often the connected channels read the settings again; 0 turns the poll off. */
   channelsPollMs?: number;
 }
@@ -593,6 +599,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     kinds: mechanism.joinerKinds,
     warn: warnFor,
     ...(opts.meetingsClock === undefined ? {} : { clock: opts.meetingsClock }),
+    ...(opts.memory === undefined ? {} : { memory: opts.memory }),
     // Networking mode (PANT-2766): the intro ask and the follow-up packet go to the operator's channels.
     notify: async (slug, text) => notices?.tell(slug, text),
     async harvest(slug, id) {
@@ -1051,6 +1058,8 @@ function installSettingsOf(store: SystemStore): NonNullable<StartHookContext['in
 }
 
 export interface AdapterMechanismOptions {
+  /** Supplied by the service bootstrap. Without speech support Meet uses captions. */
+  loadMeetingSpeech?: () => Promise<typeof import('./meeting-speech.js')>;
   /** The process environment; secrets and nothing else are read from it. */
   env?: Env;
   /** Where a failed audit write is reported. Without it the failure is dropped. */
@@ -1150,7 +1159,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   const wiredPhone = phoneTwilioDescriptor(async (scope) => {
     const wiring = await wirePhone(scope);
     // Stored wiring refuses a raw-stream runtime off the Plivo path; this says so to the type checker too.
-    if (takesMedia(wiring.runtime)) throw new Error(`${phoneTwilioUnwired.id}: Gemini Live answers Plivo lines only`);
+    if (takesMedia(wiring.runtime)) throw new Error(`${phoneTwilioUnwired.id}: this runtime answers Plivo lines only`);
     return { ...wiring, runtime: wiring.runtime };
   });
   const wiredPlivo = plivoDescriptor(async (scope) => {
@@ -1192,6 +1201,17 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     return storedHostedWiring({ home, slug: scope.id as Slug, runtime, bots: botsOf(runtime, scope.id) });
   });
   const wiredBrowser = meetBrowserDescriptor({
+    async stt(scope) {
+      const runtime = made.get(scope)?.runtime;
+      if (!runtime || !opts.loadMeetingSpeech || process.env.CARDEA_TEST === '1') return;
+      const choice = await runtime.choose(scope.id, 'voice_runtime');
+      const descriptor = livekitRuntimeDescriptor();
+      if (choice?.adapterId !== descriptor.id) return;
+      const key = await runtime.access.secretsFor(scope.id, descriptor).get(SPEECH_KEY_SECRET);
+      if (!key) return;
+      const { meetingSpeech } = await opts.loadMeetingSpeech();
+      return meetingSpeech(key, choice.settings);
+    },
     async tts(scope) {
       const result = await made.get(scope)?.runtime.resolver.get(scope.id, 'tts');
       return result?.ok ? (result.instance as TtsAdapter) : undefined;
@@ -1238,6 +1258,15 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   const wired = new Map<AdapterDescriptor<string>, AdapterDescriptor<string>>([
     [phoneTwilioUnwired, wiredPhone],
     [plivoUnwired, wiredPlivo],
+    [
+      livekitUnwired,
+      livekitRuntimeDescriptor({
+        phoneFor(scope) {
+          const origin = made.get(scope);
+          return origin ? phoneRooms(origin.runtime, scope.id) : undefined;
+        },
+      }),
+    ],
     [meetBrowserUnwired, wiredBrowser],
     [meetHostedUnwired, wiredHosted],
   ]);
