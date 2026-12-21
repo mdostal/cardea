@@ -29,10 +29,10 @@ scratch directory outside the checkout, with `repo` set to its absolute path, ru
 node "$repo/scripts/meet-capture/prejoin.mjs" "$scope" join-now
 ```
 
-Supported states are `join-now`, `join-now-without-camera`, `ask-to-join` and
+Supported states are `join-now`, `join-now-without-camera`, `ask-to-join`, `mic-permission-needed` and
 `continue-without-mic-and-camera`. The command checks the signed-in account on
-a hidden display, opens the room without clicking Join, waits for the named
-button and writes only checked, reduced HTML. It refuses to overwrite a file.
+a hidden display, opens the room without clicking Join, waits for the visible
+warning or named button and writes only checked, reduced HTML. It refuses to overwrite a file.
 Review and import as in steps 4–5 below.
 
 ### Other states in the hidden test seat

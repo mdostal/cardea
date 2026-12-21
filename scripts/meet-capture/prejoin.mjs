@@ -2,7 +2,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkFixture } from './rules.mjs';
 
+const permissionWarning = 'mic-permission-needed';
 const controls = new Map([
+  [permissionWarning, 'Microphone: Permission needed'],
   ['join-now', 'Join now'],
   ['join-now-without-camera', 'Join now without camera'],
   ['ask-to-join', 'Ask to join'],
@@ -14,7 +16,11 @@ export async function capturePrejoin(page, room, id) {
   if (!label || !/^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(room))
     throw new Error('Invalid capture');
   await page.goto(room, { waitUntil: 'domcontentloaded', timeout: 30000 });
-  await page.getByRole('button', { name: label, exact: true }).first().waitFor({ timeout: 15000 });
+  const target =
+    id === permissionWarning
+      ? page.getByText(label, { exact: true })
+      : page.getByRole('button', { name: label, exact: true });
+  await target.filter({ visible: true }).first().waitFor({ timeout: 15000 });
   // Check the current document in the same evaluation as reduction, including after redirects.
   const script = readFileSync(new URL('./capture.js', import.meta.url), 'utf8');
   const html = await page.evaluate(`(() => {

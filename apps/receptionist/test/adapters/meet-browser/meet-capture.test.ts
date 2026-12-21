@@ -242,3 +242,12 @@ it('reduces pre-join in the tab and refuses a different room even with the same 
   );
   await expect(capturePrejoin(page, MEET_LINK, 'join-now')).rejects.toThrow('Capture rejected');
 });
+
+it('captures the visible microphone permission warning without clicking Join', async () => {
+  const page = await show(`<div role="status">Microphone: Permission needed</div>
+    <button onclick="document.body.textContent='joined'">Join now</button><p>${ADDRESS}</p>`);
+  const html = await capturePrejoin(page, MEET_LINK, 'mic-permission-needed');
+  expect(html).toContain('Microphone: Permission needed');
+  expect(html).not.toContain(ADDRESS);
+  expect(await page.getByRole('button', { name: 'Join now' }).isVisible()).toBe(true);
+});
