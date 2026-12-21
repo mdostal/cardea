@@ -17,6 +17,9 @@ it('averages complete sets and rejects a stale stamp, missing rows or another mo
   expect(score('example', { ...stamp, sets: [set(35)] })).toContain('not recommended');
   expect(() => score('example', { ...evidence, rules: 'stale' })).toThrow();
   expect(() => score('another', evidence)).toThrow();
+  const routed = { ...evidence, model: 'anthropic/claude-haiku-5.5' };
+  expect(score('claude-haiku-5-5', routed)).toContain('own 42/45');
+  expect(() => score('claude-sonnet-5-5', routed)).toThrow();
   expect(() => score('example', { ...stamp, sets: [{ rows: [] }] })).toThrow();
 });
 

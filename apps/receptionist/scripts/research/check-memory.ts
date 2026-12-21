@@ -11,7 +11,14 @@ import { PROFILE_IDS } from '../../src/adapters/llm/model-study/profiles.js';
 import { RULES_VERSION } from '../../src/screening/rules-text.js';
 
 const scenario = checkScenario(YAML.parse(readFileSync(EXAMPLE, 'utf8')));
-const stamp = (model: string) => z.object({ rules: z.literal(RULES_VERSION), model: z.literal(model) });
+// OpenRouter qualifies the model with the publisher and uses dots in Claude versions.
+// Keep the actual wire id in the evidence, and accept only the corresponding hosted model.
+function stamp(model: string) {
+  const ids = [model];
+  if (model.startsWith('gpt-')) ids.push(`openai/${model}`);
+  if (model.startsWith('claude-')) ids.push(`anthropic/${model.replace(/-(\d+)-(\d+)$/, '-$1.$2')}`);
+  return z.object({ rules: z.literal(RULES_VERSION), model: z.string().refine((id) => ids.includes(id)) });
+}
 
 export function score(model: string, input: unknown) {
   const row = z.object({ words: z.enum(['own', 'other', 'claim']), right: z.boolean() });
