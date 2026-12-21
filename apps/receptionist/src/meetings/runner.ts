@@ -107,6 +107,7 @@ export interface MeetingRunnerDeps {
   operatorWaitSeconds?: number;
   /** `meetings.max_minutes`. */
   maxMinutes?: number;
+  onKnocks?: import('../contracts/meeting.js').JoinRequest['onKnocks'];
   onSpeech?: TextSessionDeps['onSpeech'];
   /** Told of each fixed line said outside a turn, for the transcript and the event stream. */
   onSaid?: (sessionId: string, line: string) => void;
@@ -273,6 +274,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         const joining = Promise.resolve()
           .then(() =>
             entry.joiner.join({
+              ...(deps.onKnocks ? { onKnocks: deps.onKnocks } : {}),
               meetingId,
               target,
               signal: abort.signal,
