@@ -41,6 +41,13 @@ export function meetingEars(
   const receivers = new Map<number, Receiver>();
   let open: StreamingStt | undefined;
   let closed = false;
+  let caption: ((line: MeetingUtterance) => void) | undefined;
+  let unheardSince: number | undefined;
+  let warned = false;
+  function heard() {
+    unheardSince = undefined;
+    warned = false;
+  }
   let lastFrame = 0;
   let lastVoice = -Infinity;
   const finals: { name?: string; at: number; remaining: string }[] = [];
@@ -81,6 +88,8 @@ export function meetingEars(
 
   function clear() {
     open = undefined;
+    caption = undefined;
+    heard();
     finals.length = 0;
     const retired = [...receivers.values()];
     receivers.clear();
@@ -121,6 +130,7 @@ export function meetingEars(
             const current = receivers.get(data.id);
             if (!stream || !current || current.stream !== stream || closed || !text.trim()) return;
 
+            heard();
             const transcript = text.trim().slice(0, 4000);
             const now = clock.now();
             finals.push({ name: current.name, at: now, remaining: words(transcript) });
@@ -149,6 +159,12 @@ export function meetingEars(
       // Require sustained energy before interrupting. Feed the recognizer from
       // the first voiced frame so the onset of short words is preserved.
       if (voiced) {
+        if (lastFrame - lastVoice > 2000) heard();
+        unheardSince ??= lastFrame;
+        if (!warned && lastFrame - unheardSince >= 20000) {
+          report({ fallback: 'no_utterance' });
+          warned = true;
+        }
         receiver.activeAt = lastFrame;
         if (!receiver.talking && data.at - (receiver.lastVoice ?? 0) > 50) receiver.onset = undefined;
         lastVoice = lastFrame;
@@ -163,7 +179,7 @@ export function meetingEars(
         if (data.at - (receiver.lastVoice ?? 0) >= 160) receiver.talking = false;
         if (!receiver.talking) receiver.onset = undefined;
       }
-      receiver.stream.push(samples);
+      receiver.stream.push(samples, { voiced, name: receiver.name });
     } catch {
       fallback('stt_failed');
     }
@@ -175,7 +191,8 @@ export function meetingEars(
       lastVoice = -Infinity;
       disable();
     },
-    start(stt: StreamingStt) {
+    start(stt: StreamingStt, onCaption?: (line: MeetingUtterance) => void) {
+      caption = onCaption;
       if (closed) return;
       open = stt;
       lastFrame = clock.now();
@@ -190,6 +207,10 @@ export function meetingEars(
       }
       const now = clock.now();
       expire(now);
+      if (caption) {
+        for (const line of lines) caption(line);
+        return;
+      }
       for (const line of lines) {
         if (!covered(line, now)) waiting.push({ line, since: now });
       }

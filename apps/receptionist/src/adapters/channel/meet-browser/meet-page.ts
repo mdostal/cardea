@@ -29,7 +29,7 @@ interface AudioSource {
   buffer: PageAudioBuffer;
   loop?: boolean;
   connect(destination: unknown): void;
-  start(): void;
+  start(when?: number): void;
   stop(): void;
   disconnect(): void;
   onended: () => void;
@@ -72,6 +72,8 @@ interface PageImage {
 }
 declare const AudioContext: new () => {
   createMediaStreamDestination(): { stream: PageStream };
+  currentTime: number;
+  createBuffer(channels: number, length: number, rate: number): PageAudioBuffer;
   createBufferSource(): AudioSource;
   createGain(): RoomGain;
   createAnalyser?(): PageAnalyser;
@@ -393,7 +395,12 @@ export function installVoice(camera?: MeetCameraBoot) {
     const headroom = current ? Math.max(0, 1 - peak(current.buffer)) : 1;
     room.volume.gain.value = Math.min(1, headroom / room.peak);
   };
+  const queued = new Set<AudioSource>();
+  let next = 0;
   const stop = () => {
+    for (const source of queued) source.stop();
+    queued.clear();
+    next = 0;
     generation++;
     const playing = !!current;
     current?.stop();
@@ -441,6 +448,28 @@ export function installVoice(camera?: MeetCameraBoot) {
         limitRoom();
         source.start();
       },
+      async pcm(encoded: string) {
+        const token = generation;
+        await context.resume();
+        if (token !== generation) return;
+        const samples = new Int16Array(Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)).buffer);
+        const source = context.createBufferSource();
+        source.buffer = context.createBuffer(1, samples.length, 24000);
+        const data = source.buffer.getChannelData(0);
+        samples.forEach((value, i) => {
+          data[i] = value / 32768;
+        });
+        source.connect(output);
+        if (analyser) source.connect(analyser);
+        queued.add(source);
+        source.onended = () => {
+          queued.delete(source);
+          source.disconnect();
+        };
+        next = Math.max(next, context.currentTime);
+        source.start(next);
+        next += samples.length / 24000;
+      },
       async play(encoded: string) {
         stop();
         const token = generation;
@@ -487,6 +516,7 @@ export function installVoice(camera?: MeetCameraBoot) {
 interface MeetWindow {
   top: MeetWindow;
   cardeaVoice: {
+    pcm(encoded: string): Promise<void>;
     play(encoded: string): Promise<number | undefined>;
     stop(): number | undefined;
     roomSound(encoded: string): Promise<void>;
@@ -651,6 +681,7 @@ export function meetPage(page: Page, capture = false) {
       if (!(await hangup.isVisible())) return undefined;
       return page.evaluate(snapshot);
     },
+    pcm: (audio: Buffer) => page.evaluate((data) => window.cardeaVoice.pcm(data), audio.toString('base64')),
     play: (audio: Uint8Array) =>
       page.evaluate((data) => window.cardeaVoice.play(data), Buffer.from(audio).toString('base64')),
     stop: () => page.evaluate(() => window.cardeaVoice.stop()),
