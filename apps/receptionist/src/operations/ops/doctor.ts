@@ -49,3 +49,30 @@ export const doctorFixOperation: Operation<typeof doctorInput, typeof doctorOutp
     return ctx.services.doctorFix(ctx.home);
   },
 };
+
+export const setupChromeOperation: Operation<typeof doctorInput, z.ZodString> = {
+  name: 'setup.chrome',
+  description: 'Install Google Chrome Stable for hidden meeting seats on Linux x64.',
+  input: doctorInput,
+  output: z.string(),
+  surfaces: { cli: true, api: true, mcp: true },
+  scopes: ['admin'],
+  class: 'approval_required',
+  mutates: true,
+  confirm: {
+    required: () => true,
+    scriptable: false,
+    describe: () => 'Download Google Chrome Stable from Google and extract it into this install without sudo?',
+  },
+  async handler(ctx) {
+    if (!ctx.services.setupChrome) throw new OperationError('Chrome setup is unavailable.');
+    try {
+      await ctx.services.setupChrome(ctx.home);
+    } catch {
+      throw new OperationError(
+        'Chrome setup failed. Check Linux x64, dpkg-deb, access to dl.google.com and whether chrome-stable already exists.',
+      );
+    }
+    return 'Installed Google Chrome Stable.';
+  },
+};

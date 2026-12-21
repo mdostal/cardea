@@ -9,6 +9,7 @@ import {
   type TtsAdapter,
 } from '@cardea/conversation';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { installChrome } from '../adapters/channel/meet-browser/install.js';
 import { createHostedBots, type HostedBots } from '../adapters/channel/meet-hosted/bots.js';
 import { meetHostedDescriptor } from '../adapters/channel/meet-hosted/descriptor.js';
 import { PLIVO } from '../adapters/channel/phone-plivo/adapter.js';
@@ -398,6 +399,7 @@ export function instanceServices(
       },
     },
     recordUiAudit,
+    setupChrome: installChrome,
     async doctor(home: HomePath, probeModel?: boolean): Promise<DoctorFinding[]> {
       const findings = await runDoctor({ home, env });
       // An uninitialised home has no receptionists; the instance checks already say to run init.
