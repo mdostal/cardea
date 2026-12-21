@@ -37,6 +37,11 @@ it('starts stable Chrome on the receptionist profile with a port on 127.0.0.1 an
     '--user-data-dir=/desk/chrome',
     '--remote-debugging-address=127.0.0.1',
     '--remote-debugging-port=0',
+    // Off the operator's desktop (PANT-3218): its own X display, no sound, no keyring, no notifications.
+    '--ozone-platform=x11',
+    '--mute-audio',
+    '--password-store=basic',
+    '--disable-notifications',
     '--no-first-run',
     '--no-default-browser-check',
     '--autoplay-policy=no-user-gesture-required',
@@ -75,7 +80,9 @@ it('refuses a debugging address that is not loopback, before anything starts', a
   const fake = join(home, 'fake-chrome');
   writeFileSync(fake, `#!/bin/sh\necho ran > '${trace}'\n`);
   chmodSync(fake, 0o755);
-  await expect(attachChrome(home, { binary: fake, address: '0.0.0.0' })).rejects.toThrow(NotLoopbackDebuggingError);
+  await expect(attachChrome(home, { binary: fake, address: '0.0.0.0', env: {} })).rejects.toThrow(
+    NotLoopbackDebuggingError,
+  );
   expect(existsSync(trace)).toBe(false);
 });
 

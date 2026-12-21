@@ -75,4 +75,17 @@ describe('meetings.joiners (J3.34)', () => {
     expect((await joiners(h, OTHER_SLUG)).map(({ id }) => id)).toEqual([LINK_JOINER]);
     expect(keysHeld(h)).toBe(2);
   });
+
+  it('takes a display on the desktop only from the terminal (PANT-3218)', async () => {
+    h = await meetingsHome();
+    const input = { slug: SLUG, adapter: LINK_JOINER, settings: { display: 'desktop' } };
+    const asked = await h.api('meetings.joiners.add', input);
+    expect(asked.status, JSON.stringify(asked.body)).toBe(202);
+    const id = asked.body.data.pending_approval.id as string;
+    // Approved at the terminal, it is still refused: the request came over the API.
+    const approved = await h.run(['approve', id], person);
+    expect(approved.err).toContain('chosen at the terminal only');
+    expect(await joiners(h)).toEqual([]);
+    expect(keysHeld(h)).toBe(0);
+  });
 });

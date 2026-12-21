@@ -1,6 +1,7 @@
 import { accessSync, constants, lstatSync } from 'node:fs';
 import { delimiter, join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
+import { allowlistedEnv } from './display.js';
 
 export const BINARY = 'google-chrome-stable';
 
@@ -28,15 +29,20 @@ export function profileReady(dir: string): boolean {
   }
 }
 
-// The operator runs this outside Cardea. No automation or microphone permissions during login.
+// The operator runs this outside Cardea. No automation or microphone permissions during login. The
+// password store is the profile's own (`basic`), the same one the Chrome on the hidden display uses: that Chrome has no
+// session bus to reach a desktop keyring, and a sign-in kept in the keyring would be unreadable to it.
 export function signInCommand(dir: string): string {
   const path = profileOf(dir).replaceAll("'", "'\\''");
-  return `${BINARY} --user-data-dir='${path}' https://meet.google.com/`;
+  return `${BINARY} --user-data-dir='${path}' --password-store=basic https://meet.google.com/`;
 }
 
 export function launchOptions(dir: string, executablePath: string) {
   return {
     executablePath,
+    // Launch mode never gets a display (display.ts): the hidden display is for attach mode only, and the
+    // desktop is never inherited. Without one, a launched Chrome does not open; launch is for tests only.
+    env: allowlistedEnv(process.env),
     headless: false,
     ignoreDefaultArgs: true,
     viewport: null,

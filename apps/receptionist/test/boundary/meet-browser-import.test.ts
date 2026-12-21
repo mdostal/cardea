@@ -41,6 +41,7 @@ describe('the meeting bot behind its adapter (J3.99)', () => {
       'node:child_process',
       'node:fs',
       'node:net',
+      'node:os',
       'node:path',
       'playwright-core',
       'zod',
