@@ -30,51 +30,60 @@ critical_path:
 stories:
 - id: s14-01-hidden-seat
   ticket: PANT-3218
-  title: 'Hidden seat: joiner Chrome runs on a display Cardea owns (gamescope headless / Xvfb / exis'
+  title: 'Hidden seat: joiner Chrome runs on a display Cardea owns (gamescope headless / Xvfb / existing), never the operator''s
+    screen'
   depends_on: []
 - id: s14-02-joiner-sign-in
   ticket: PANT-3219
-  title: 'Joiner sign-in as an operation: sign the seat''s Chrome in with the receptionist''s account,'
+  title: Joiner sign-in by a person (Cardea never types the password) + sign-in status checked before every join
   depends_on:
   - s14-01-hidden-seat
 - id: s14-03-booked-means-joined
   ticket: PANT-3220
-  title: 'Booked means joined: events the receptionist books are always meetings it attends, on a ca'
+  title: 'Booked means joined: events the receptionist books are always meetings it attends, on a calendar the meetings sync
+    reads'
   depends_on: []
 - id: s14-04-hear-and-answer
   ticket: PANT-3221
-  title: 'Hear and answer in meetings through the voice runtime (Gemini Live path), on top of PR #22'
+  title: 'Hear and answer in meetings through the voice runtime (Gemini Live path), on top of PR #229''s remote-audio ears'
   depends_on:
   - s14-02-joiner-sign-in
+  - 'PANT-2684 (PR #229)'
 - id: s14-05-scripted-setup
   ticket: PANT-3222
-  title: 'Scripted setup with one terminal confirmation: `cardea setup apply <answers.yaml>` covers '
+  title: 'Scripted setup with terminal approvals: `cardea setup apply <answers.yaml>` covers calendar, meetings, joiner, booking
+    and secrets'
   depends_on: []
 - id: s14-06-doctor-preflight
   ticket: PANT-3223
-  title: 'Doctor preflight for meetings: Chrome, seat display, sign-in, Calendar API enabled, OAuth '
+  title: 'Doctor preflight for meetings: Chrome, seat display, sign-in, Calendar API enabled, OAuth redirect, calendar linkage,
+    voice key'
   depends_on:
   - s14-01-hidden-seat
+  - s14-02-joiner-sign-in
+  - s14-03-booked-means-joined
 - id: s14-07-live-check
   ticket: PANT-3224
-  title: 'Live check against real Google Meet: book, receptionist joins, tester asks, receptionist a'
+  title: 'Live check against real Google Meet: book, receptionist joins, tester asks, receptionist answers; ledger + release
+    gate'
   depends_on:
   - s14-03-booked-means-joined
   - s14-04-hear-and-answer
   - s14-05-scripted-setup
+  - s14-06-doctor-preflight
 - id: s14-08-meet-page-fixtures
   ticket: PANT-2802
-  title: Recorded real Google Meet page fixtures and a page-level selector test
+  title: Recorded Google Meet page fixtures and selector conformance
   depends_on:
   - s14-01-hidden-seat
 - id: s14-09-host-admits
   ticket: PANT-3225
-  title: Host admits expected guests
+  title: Host admits expected guests (booking attendee or one-time name), reports other knocks
   depends_on:
   - s14-01-hidden-seat
 - id: s14-02b-remote-sign-in-view
   ticket: PANT-3226
-  title: Remote sign-in view for servers
+  title: Remote sign-in view in the operator UI for servers
   depends_on:
   - s14-01-hidden-seat
 operator_decisions:

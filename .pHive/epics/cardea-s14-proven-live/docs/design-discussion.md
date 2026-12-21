@@ -1,5 +1,9 @@
 # S14 Proven live: design discussion
 
+> Sections 4 and 6 record the original proposal and risks. For implementation use the story files and
+> the resolutions in §8, including human sign-in, a signed-in tester and the release claim rule.
+
+
 Epic ticket: PANT-3217. Status: planned on 20 Dec 2026, after a failed live test call.
 
 ## 1. Goal
@@ -137,15 +141,18 @@ The tester seat records real Meet DOM snapshots: pre-join, in-call with captions
 ```mermaid
 graph LR
   accTitle: S14 story order
-  accDescr: Seat first, then sign-in, then booking-to-join and hearing, then the live check
+  accDescr: Booking and sign-in feed doctor. Doctor, booking, hearing and setup feed the live check.
   s14-01-hidden-seat --> s14-02-joiner-sign-in
-  s14-02-joiner-sign-in --> s14-03-booked-means-joined
+  s14-02-joiner-sign-in --> s14-06-doctor-preflight
+  s14-03-booked-means-joined --> s14-06-doctor-preflight
+  s14-01-hidden-seat --> s14-09-host-admits
+  s14-01-hidden-seat --> s14-02b-remote-sign-in-view
   s14-02-joiner-sign-in --> s14-04-hear-and-answer
   s14-01-hidden-seat --> s14-08-meet-page-fixtures
   s14-03-booked-means-joined --> s14-07-live-check
   s14-04-hear-and-answer --> s14-07-live-check
   s14-05-scripted-setup --> s14-07-live-check
-  s14-06-doctor-preflight
+  s14-06-doctor-preflight --> s14-07-live-check
 ```
 
 PR #229 (PANT-2684) is a prerequisite of S14-04 and goes to review first.
