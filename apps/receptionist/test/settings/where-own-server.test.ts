@@ -2,55 +2,22 @@
 // approves at the terminal; then Cardea is installed and started there, the settings arrive, no secret
 // crosses in clear, and the operator listener's address is printed. The server is a fake SSH host whose
 // disk is a folder in the test's scratch space; `cardea where receive` runs there for real.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { Secret } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { withApprovalsStore } from '../../src/control/approvals/store.js';
 import type { HomePath } from '../../src/home/resolve.js';
-import { createOperationContext } from '../../src/operations/context.js';
-import { operations } from '../../src/operations/index.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { prepareServer } from '../../src/where/bootstrap.js';
-import { localShell } from '../../src/where/host.js';
-import { type FakeHost, fakeHost } from '../support/fake-host.js';
+import { fakeHost } from '../support/fake-host.js';
 import { fakeOvh, service } from '../support/fake-ovh.js';
 import { ACCOUNT_KEY, alphaAnswers, request } from '../wizard/setup-support.js';
-import { SERVER, serverDisk, whereHome } from './where-harness.js';
+import { fakeServer, SERVER, whereHome } from './where-harness.js';
 
 /** An invented carrier key, typed at setup on this machine; it must never reach the server. */
 const HANDED = 'test-account-key-0000-never-on-the-server';
-
-/** The server: Node 24 or Podman as asked; its `$HOME/.local/share/cardea` is a scratch folder. */
-function server(opts: Parameters<typeof fakeHost>[0] = {}): { host: FakeHost; base: string; home: HomePath } {
-  const base = serverDisk('server-cardea');
-  const home = join(base, 'home') as HomePath;
-  const tar = localShell();
-  const host = fakeHost({
-    where: SERVER,
-    node: { path: '/usr/local/bin/node', version: 'v24.18.1' },
-    ...opts,
-    async script(script, args, input) {
-      // The settings, unpacked into the server's incoming folder.
-      if (script.includes('/incoming/') && script.includes('tar -xzf -')) {
-        const dir = join(base, 'incoming', args[0] ?? '');
-        mkdirSync(dir, { recursive: true, mode: 0o700 });
-        const file = join(base, 'settings.tar.gz');
-        writeFileSync(file, input ?? new Uint8Array(), { mode: 0o600 });
-        return tar.run(['tar', '-xzf', file, '-C', dir]);
-      }
-      // `cardea where receive` on the server's own home, through the real operation.
-      if (script.includes('where receive')) {
-        const ctx = createOperationContext({ home, via: 'cli', services: {} as never });
-        const out = await operations.invoke(ctx, 'where.receive', { from: join(base, 'incoming', args[1] ?? '') });
-        return { code: 0, stdout: JSON.stringify(out), stderr: '' };
-      }
-      return undefined;
-    },
-  });
-  return { host, base, home };
-}
 
 /** The JSON `cardea approve --json` prints after the pending approval it shows. */
 function approvedJson(out: string) {
@@ -84,7 +51,7 @@ async function setUpForServer(h: ReturnType<typeof whereHome>): Promise<string> 
 
 describe('S11.09 your own server', () => {
   it('moves only when approved at the terminal: installed, started, settings there, no secret in clear', async () => {
-    const remote = server();
+    const remote = fakeServer();
     const h = whereHome({ remote: remote.host });
     const id = await setUpForServer(h);
 
@@ -149,7 +116,7 @@ describe('S11.09 your own server', () => {
   });
 
   it('a server with Podman and no Node runs the container', async () => {
-    const remote = server({ node: undefined, podman: true });
+    const remote = fakeServer({ node: undefined, podman: true });
     const h = whereHome({ remote: remote.host });
     const id = await setUpForServer(h);
     const approved = await h.cli(['approve', id, '--json']);
@@ -166,7 +133,7 @@ describe('S11.09 your own server', () => {
   });
 
   it('says clearly when the server has neither Node 24 nor Podman, and installs nothing', async () => {
-    const remote = server({ node: { path: '/usr/bin/node', version: 'v20.11.0' } });
+    const remote = fakeServer({ node: { path: '/usr/bin/node', version: 'v20.11.0' } });
     const h = whereHome({ remote: remote.host });
     const id = await setUpForServer(h);
     const refused = await h.cli(['approve', id]);
@@ -201,7 +168,7 @@ describe('S11.09 your own server', () => {
 
 describe('PANT-3022 host rental', () => {
   it('quotes before spending, installs only on terminal approval and confirms release by email token', async () => {
-    const remote = server();
+    const remote = fakeServer();
     const ovh = fakeOvh();
     let email = false;
     const commands: string[][] = [];
