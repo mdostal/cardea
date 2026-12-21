@@ -15,5 +15,6 @@ Committed research studies that back the decisions in `docs/deep-dive/02-decisio
 | [persona-sim.md](persona-sim.md) | Thirty simulated operators run the install and the setup wizard: findings ranked by how many hit them, the order they expected, what was fixed and confirmed by a rerun, and what remains to be filed | D75, D76 |
 | [model-study/](model-study/README.md) | The receptionist model study: language models, transcribers, voices and realtime models on the same screening calls, rerun with `npm run model-study` under a spend cap; the wizard's model step reads `latest/` ranked by profile | D16, D29, D45 |
 | [live-face-gnm-v4.md](live-face-gnm-v4.md) | Live facial expressions on the Meet camera: what Google's GNM-v4 head model is, how a rigged 3D character would be driven from the conversation states and the TTS audio, and 2026 talking-head video models compared; conditional go, clip and measurements still open | D65, D66, D67, D70 |
+| [live-face.md](live-face.md) | The live face on the Meet camera: the character's rigged model drawn by state and voice, the stand-in GNM test head, frame times idle and on a busy host, and when the camera falls back to the stills | D65, D66, D67 |
 
 Further studies will be added here: meeting bots.
