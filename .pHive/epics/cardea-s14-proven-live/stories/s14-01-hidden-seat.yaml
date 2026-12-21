@@ -12,17 +12,18 @@ description: 'The joiner spawns Chrome with whatever DISPLAY the service inherit
   ZERO forbids this).
 
 
-  Build a `seat.display` choice in the meet-browser adapter settings: `auto` (default), `gamescope-headless`, `xvfb`,
+  Build a `display` capability with descriptor, wizard and approval-required settings: `auto` (default), `gamescope-headless`, `xvfb`,
   `existing`, `desktop`.
 
-  - `auto` tries gamescope-headless, then xvfb, then `existing` (only when the service was started with a DISPLAY
-  and `seat.display_existing_ok` is set, as on a server image). It never picks `desktop`; only an explicit setting
-  does.
+  - `auto` tries gamescope-headless only with Vulkan, then xvfb, then `existing` (only when the service was started with a DISPLAY
+  and `seat.display_existing_ok` is set, as on a server image). It never picks `desktop`; selecting it requires terminal confirmation.
 
   - The service starts the display once (child process, its own DISPLAY number, reported to it by gamescope/Xvfb),
   keeps it for every join, restarts it if it dies, and stops it on shutdown.
 
-  - Chrome is spawned with that DISPLAY and with WAYLAND_DISPLAY and XAUTHORITY removed from its environment.
+  - Chrome gets an allowlisted environment with that DISPLAY and a private XDG_RUNTIME_DIR. Exclude WAYLAND_DISPLAY,
+  XAUTHORITY, DBUS, PULSE and PIPEWIRE variables. Require --mute-audio, --password-store=basic and --disable-notifications.
+  Verify isolation before running any Chrome test, then use one worker. Limit each profile to one meeting.
 
   - Doctor check: names the adapter in use, or says exactly what to install when none works.
 

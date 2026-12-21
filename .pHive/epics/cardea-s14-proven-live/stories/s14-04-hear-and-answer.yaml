@@ -23,11 +23,15 @@ description: 'On dev, meetings hear only through Meet captions read by minified 
   - System instruction: the fixed rules (D38) plus the receptionist''s knowledge-level-scoped context. The runtime''s
   `gate` setting is respected (`strict` default: nothing is heard before it is checked).
 
+  - Share a runtime-neutral hearing contract with #229. Forward nothing before admission and disclosure.
+  Switch between labelled receivers by active speaker. Enforce addressed listening before model input and
+  apply the realtime governor and 16/24 kHz PCM gate. Test silence before disclosure and unrelated speech.
+
   - Barge-in: remote speech while Cardea plays stops playback (use #229''s barge-in).
 
-  - Every heard and said line goes to the meeting event stream (D46), the transcript and memory, as untrusted data.
+  - Every `turn.heard` and `reply.spoken` line goes to the meeting event stream (D46), the transcript and memory, as untrusted data.
 
-  - Hearing health (links PANT-2804): emit `meeting.hearing_degraded` when remote audio is present for 20 s with
+  - Hearing health (links PANT-2804): set `meeting.state.data.audio.fallback` to `no_utterance` when remote audio is present for 20 s with
   no utterance, or when captions are on screen but zero rows are read. Show it in the live view.
 
   - Opening line: from settings and the character name. The Google account display name is never used as the receptionist''s

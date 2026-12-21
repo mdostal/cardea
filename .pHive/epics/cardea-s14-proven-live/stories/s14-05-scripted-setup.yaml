@@ -1,6 +1,6 @@
 id: s14-05-scripted-setup
 epic: cardea-s14-proven-live
-title: 'Scripted setup with one terminal confirmation: `cardea setup apply <answers.yaml>` covers calendar, meetings,
+title: 'Scripted setup with terminal approvals: `cardea setup apply <answers.yaml>` covers calendar, meetings,
   joiner, booking and secrets'
 status: pending
 ticket: PANT-3222
@@ -15,10 +15,10 @@ description: 'Every meeting setting, adding a joiner and `booking.create_mode` a
   Build an operation `setup.apply`:
 
   - It validates the whole answers file: receptionist, model, calendar, booking, meetings, joiner, voice runtime,
-  character, and secrets by file reference.
+  character, and secret names only. Prompt individually at the terminal for values.
 
-  - It prints one summary of every protected change and asks once at the terminal (CLI). Over the API or MCP it
-  creates one pending approval that `cardea approve` confirms at a terminal (D41).
+  - Show old and new protected settings without secret values. Keep individual D41 confirmations. Over the API or MCP it
+  creates one pending approval that `cardea approve` replays with the same prompts at a terminal (D41).
 
   - It applies the changes in order, all or nothing, and reports what changed.
 
@@ -33,7 +33,7 @@ description: 'Every meeting setting, adding a joiner and `booking.create_mode` a
 
   - the parity test (operation on CLI, API and MCP);
 
-  - one confirmation covers every protected key;
+  - each D41 change needs confirmation and refusal leaves settings unchanged;
 
   - a pending approval over the API;
 

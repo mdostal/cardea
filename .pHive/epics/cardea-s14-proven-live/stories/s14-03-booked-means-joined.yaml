@@ -16,15 +16,16 @@ description: '`booking.google` writes to a secondary calendar (`booking/google/s
   Build:
 
   - The booking write adds the extended private property `cardea_booking=<booking id>` and `cardea_receptionist=<slug>`
-  to the event, and the receptionist''s own account address as an attendee (accepted).
+  to the event, and the receptionist''s unique D69 plus address as an attendee (accepted).
 
-  - The meetings sync reads the calendar.google calendar plus the booking calendar when they differ, de-duplicating
+  - The meetings sync reads the calendar.google calendar plus the booking adapter’s `listEvents` result when they differ, de-duplicating
   by event id.
 
-  - `selectInvitations` keeps an event that carries `cardea_receptionist=<this slug>`, whatever `select` says. Every
+  - `selectInvitations` keeps an event that carries `cardea_receptionist=<this slug>`, only when its event id
+  and booking id match this receptionist’s booking store. Keep D50 limits and dismissals. Every
   other event still goes through `select` and is dropped unread when it is not an invitation (the privacy rule stays).
 
-  - The wizard sets `meetings.invite_address` to the account address when the calendar is the receptionist''s own
+  - The wizard sets `meetings.invite_address` to the same plus address when the calendar is the receptionist''s own
   account, so the default no longer drops everything.
 
   - Fix the calendar wizard contradiction: with `--answers`, it stops at "invite_address has no answer" and then
@@ -37,7 +38,7 @@ description: '`booking.google` writes to a secondary calendar (`booking/google/s
 
   - the sync over two calendars;
 
-  - the filter keeps the booked event and drops others unread;
+  - the filter keeps the booked event and rejects forged markers and cross-persona bookings on a shared account;
 
   - the wizard answers file round-trips.
 

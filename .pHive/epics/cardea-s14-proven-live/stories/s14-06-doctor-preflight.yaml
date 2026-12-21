@@ -8,6 +8,8 @@ methodology: bdd
 complexity: medium
 depends_on:
 - s14-01-hidden-seat
+- s14-02-joiner-sign-in
+- s14-03-booked-means-joined
 description: 'On 20 Dec each of these failed one at a time, live, with no warning:
 
   - no Chrome;
@@ -27,7 +29,7 @@ description: 'On 20 Dec each of these failed one at a time, live, with no warnin
   - Chrome present. Offer `cardea setup chrome` to fetch Google Chrome Stable into the install without sudo (extract
   the official package).
 
-  - A seat display works (S14-01).
+  - Prove the display works by launching hidden Chrome (S14-01). Doctor stays read-only.
 
   - The joiner is signed in (S14-02).
 

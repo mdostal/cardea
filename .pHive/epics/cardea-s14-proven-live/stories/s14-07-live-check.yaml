@@ -10,45 +10,47 @@ depends_on:
 - s14-03-booked-means-joined
 - s14-04-hear-and-answer
 - s14-05-scripted-setup
+- s14-06-doctor-preflight
 description: 'No test has ever run against a real Meet. `docs/live-checks.yaml` has `meeting-live-check` as `not_run`
   (PANT-2803).
 
 
-  Build `scripts/live/meet-e2e.mjs`, also exposed as `cardea check live meeting <slug>`:
+  Build `scripts/live/meet-e2e.mjs`, through the CLI only (document the D27 exclusion) as `cardea check live meeting <slug>`:
 
   1. Run the S14-06 doctor; stop on any fail.
 
   2. Book a meeting through the receptionist''s booking operation, starting in 3 minutes, 15 minutes long, with
-  no outside attendees.
+  no outside attendees. Ask once at the terminal through `booking.approve`.
 
   3. Start the service, or use the running one.
 
-  4. A tester seat (a second hidden display and Chrome, anonymous guest) opens the Meet link at the start time and
-  knocks. The receptionist, as host of its own meeting, admits it. Admitting knocks from the meeting''s own invite
-  list or a one-time tester name set by the check is part of this story.
+  4. Open the link on a second hidden display with an independently signed-in Chrome profile. Use the same account
+  by default or an existing second account (OD3). No anonymous guest or automatic admission is required.
 
-  5. The tester''s fake microphone plays a recorded question. The tester taps the receptionist''s audio.
+  5. The tester''s fake microphone plays three recorded questions in separate turns. Check each turn independently. The tester taps the receptionist''s audio.
 
 
   Assertions:
 
   - the receptionist joined within 60 s of the start;
 
-  - the tester heard non-silent audio for the opening line, and the event stream has the `said` opening-line event;
+  - the tester heard non-silent audio for the opening line, and the event stream has the `reply.spoken` opening-line event;
 
-  - the event stream has a `heard` utterance matching the question (fuzzy match);
+  - the event stream has a `turn.heard` utterance matching the question (fuzzy match);
 
   - reply audio started within 3 s of the question''s end;
 
   - the tester heard non-silent reply audio.
 
 
-  Afterwards: leave, delete the booking event, and append the result to `docs/live-checks.yaml` (`meeting-live-check`)
-  with time, commit, latencies and pass/fail. Wire the release gate (PANT-2704): no release without a pass on the
-  release commit''s ancestry within 7 days.
+  On every exit leave, stop owned processes and delete the test booking. Extend `scripts/live-checks.mjs` to validate
+  `commit` and `measurements` in `docs/live-checks.yaml`. Record time, gate mode, per-turn latencies and outcome.
+  Fail L1 on any missed deadline, including strict mode. Record L2 separately (three speakers, ten turns).
+  Test `scripts/release-gate.mjs` with fresh, stale, failed, unrelated and missing evidence. Only a passing L1 on
+  release ancestry within seven days supports the meeting claim. Otherwise print "not proven live" (OD4).
 
 
-  Nothing appears on the operator''s screen. The check needs no human unless Google asks for a sign-in step, in
-  which case it stops with `challenge` and names it.'
+  Nothing appears on the operator''s screen. After approval, if Google asks for sign-in,
+  it stops with `challenge` and names it.'
 process: 'Branch pant-<n>-<slug> from dev; one PR to dev naming the ticket with the scripts/verify tail (D43, D44).
   No visible windows: tests use the hidden seat. No real addresses, names or secrets in the repo.'
