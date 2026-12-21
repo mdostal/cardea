@@ -256,7 +256,9 @@ export function registerOperationCommand(parent: Command, wrapped: AnyOperation,
     const runtime = runtimes.get(root(self));
     if (runtime === undefined)
       throw new Error('registerOperationCommand: bindCliRuntime was not called on the program');
-    const opts = self.opts<{ home?: string; json?: boolean; yes?: boolean; answers?: string }>();
+    const opts = wrapped.confirm?.batch
+      ? self.optsWithGlobals()
+      : self.opts<{ home?: string; json?: boolean; yes?: boolean; answers?: string }>();
     const switched = instead !== undefined && self.getOptionValue(instead.attributeName()) === true;
     const operation = switched && spec.instead !== undefined ? spec.instead.operation : wrapped;
     const untrusted = untrustedPaths(operation.output)
@@ -534,7 +536,9 @@ async function confirmation(
   let description = confirm.describe(parsed.data);
   if (confirm.batch) {
     if (!runtime.isTerminal || yes) throw new OperationError('Setup needs a person at the terminal.');
-    description = (await confirm.batch({ home, services: runtime.services }, parsed.data)).summary;
+    const review = await confirm.batch({ home, services: runtime.services }, parsed.data);
+    runtime.stdout(`${review.summary}\n`);
+    description = 'Apply the reviewed setup?';
   }
   if (confirm.preview !== undefined) {
     const ctx = createOperationContext({ home, via: 'cli', services: runtime.services });

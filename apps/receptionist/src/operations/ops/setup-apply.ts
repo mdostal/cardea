@@ -2,6 +2,7 @@ import { Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import { MEET_BROWSER_ID, MeetBrowserSettingsSchema } from '../../adapters/channel/meet-browser/settings.js';
 import { isInitialised, listReceptionists } from '../../core/init.js';
+import { DEFAULT_STORAGE_ADAPTER } from '../../settings/install.js';
 import { defaultSettings } from '../../settings/presets.js';
 import { settingsDocument } from '../../settings/schema.js';
 import { type ScriptedChoices, withChoices } from '../../settings/service.js';
@@ -62,6 +63,16 @@ async function prepare({ home, services }: ApprovalCheck, data: Input, typed?: R
     )
       refuse('Use the top-level slug and enter protected values only at the terminal.');
   }
+  const answers = { ...data.answers, slug: data.slug } as Record<string, string | boolean>;
+  if (answers['adapters.calendar'] && answers['adapters.calendar'] !== 'none') {
+    for (const field of ['select', 'invite_address', 'opening_line'] as const) {
+      const value = data.meetings?.[field];
+      if (value === undefined) continue;
+      const key = `meetings.${field}`;
+      if (answers[key] !== undefined && answers[key] !== value) refuse('Conflicting invitation settings.');
+      answers[key] = value;
+    }
+  }
   const scripted: ScriptedChoices = {
     ...(data.level ? { level: data.level } : {}),
     ...(data.may_respond === undefined ? {} : { may_respond: data.may_respond }),
@@ -80,7 +91,7 @@ async function prepare({ home, services }: ApprovalCheck, data: Input, typed?: R
   const result = await runWizard({
     registry,
     scripted: true,
-    answers: { ...data.answers, slug: data.slug },
+    answers,
     secrets: typed ?? new Map(names.map((name) => [name, Secret.of('pending-terminal-entry')])),
     apply: async (candidate) => {
       run = candidate;
@@ -91,6 +102,7 @@ async function prepare({ home, services }: ApprovalCheck, data: Input, typed?: R
     return refuse('Invalid or incomplete wizard answers or secret names. Nothing changed.');
   const plan = planSetup(registry, run, by);
   if (!plan.ok) return refuse(plan.reason);
+  if (plan.storage.adapter !== DEFAULT_STORAGE_ADAPTER) refuse('Configure install storage separately.');
   if (plan.phone) refuse('Set up a phone line separately.');
   const { brand, blurb, type, choices } = plan.receptionist;
   const { document } = withChoices(defaultSettings(type), data.slug, { ...choices, scripted });
@@ -131,7 +143,7 @@ async function prepare({ home, services }: ApprovalCheck, data: Input, typed?: R
   }
   add('chattiness', document.chattiness, true);
   add('character', plan.characterImport, true);
-  add('storage', plan.storage, true);
+  for (const secret of plan.secrets) if (!names.includes(secret.field)) add(secret.field, 'copy from wizard key', true);
   for (const name of names) add(name, 'enter at terminal', true);
   const summary = exists ? `No changes. ${data.slug} already exists.` : `Create ${data.slug}\n${lines.join('\n')}`;
   return {

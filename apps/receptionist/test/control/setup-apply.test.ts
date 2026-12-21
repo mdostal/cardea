@@ -16,6 +16,7 @@ import type { HomePath } from '../../src/home/resolve.js';
 import { registerBearerAuth } from '../../src/http/auth.js';
 import type { CliRuntime } from '../../src/operations/commander.js';
 import { operations } from '../../src/operations/index.js';
+import { slugField } from '../../src/operations/ops/fields.js';
 
 const example = fileURLToPath(new URL('../../../../docs/setup-apply.yaml', import.meta.url));
 const dirs: string[] = [];
@@ -59,12 +60,12 @@ it('reviews every change before creation, then repeats without writes', async ()
   expect(prompts[0]).toContain('booking.create_mode : unset -> "book"');
   expect(prompts.slice(1).some((p) => p.startsWith('meetings.joiners'))).toBe(true);
   expect(prompts.slice(1).some((p) => p.startsWith('recording.audio_default'))).toBe(true);
-  const before = await services.showSettings(home, 'example-studio' as never);
+  const before = await services.showSettings(home, slugField.parse('example-studio'));
   expect(JSON.stringify(before)).toContain('trusted_organisers');
   await run('setup', 'apply', example);
   expect(errors).toEqual([]);
   expect(prompts.join(' ')).toContain('No changes');
-  expect(await services.showSettings(home, 'example-studio' as never)).toEqual(before);
+  expect(await services.showSettings(home, slugField.parse('example-studio'))).toEqual(before);
 });
 it('rejects a bad field, inline key, file reference or late refusal before writing', async () => {
   const { home, run, errors, runtime } = fixture();
@@ -114,8 +115,26 @@ it('queues one API approval, replays the summary, prompts for the key and gates 
     expect(await listReceptionists(home)).toHaveLength(2);
     const mcp = createMcpServer(operations, { home, services, approvals }, { scope: 'full' });
     await mcp.callTool('setup.apply', { ...payload, slug: 'third' });
+    await mcp.close();
     expect((await approvals.list()).map((x) => x.surface)).toEqual(['mcp']);
   } finally {
     await app.close();
   }
+});
+
+it('previews both Google adapters with terminal-only grant names and matching calendars', async () => {
+  const { home, services } = fixture();
+  const data = parse(readFileSync(example, 'utf8'));
+  data.secrets = [];
+  for (const id of ['calendar', 'booking']) {
+    data.answers[`adapters.${id}`] = `${id}.google`;
+    data.answers[`${id}.google.clientId`] = 'example.apps.googleusercontent.com';
+    data.answers[`${id}.google.calendar`] = 'desk@example.org';
+    data.secrets.push(`${id}.google.CLIENT_SECRET`, `${id}.google.REFRESH_TOKEN`);
+  }
+  const review = await operations.get('setup.apply')?.confirm?.batch?.({ home, services }, data);
+  expect(review?.summary).toContain('adapters.calendar');
+  expect(review?.summary).toContain('adapters.booking');
+  expect(review?.fields.map((field) => field.name)).toEqual(data.secrets);
+  expect(isInitialised(home)).toBe(false);
 });
