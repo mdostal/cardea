@@ -5,6 +5,7 @@
 // text) is untrusted data. Failure reasons are a fixed enum only; no provider error text, URL or
 // secret ever enters a `BookingError`.
 import { z } from 'zod';
+import type { CalendarListResult, CalendarWindow } from './calendar.js';
 
 /** One bookable event type offered by a provider. `title` is untrusted data from outside. */
 export const BookingEventTypeSchema = z.strictObject({
@@ -63,6 +64,11 @@ export const BookingRequestSchema = z.strictObject({
   guests: z.array(BookingGuestSchema).max(BOOKING_GUESTS_MAX).optional(),
   /** Ask the provider for a video meeting link (Google: a Meet link). Default: the adapter's own. */
   meetingLink: z.boolean().optional(),
+  /**
+   * Cardea's own id of this booking. A provider that can keep a private note on its copy of the event
+   * keeps it there (Google: the private property `cardea_booking`), so the meetings sync knows the event.
+   */
+  reference: z.string().min(1).max(200).optional(),
 });
 export type BookingRequest = z.infer<typeof BookingRequestSchema>;
 
@@ -163,6 +169,14 @@ export interface BookingAdapter {
    * no way to do that (Calendly): the caller then cancels and sends a new one-use link instead.
    */
   reschedule?(request: BookingRescheduleRequest, signal: AbortSignal): Promise<BookedAppointment>;
+  /**
+   * Reads the calendar this adapter books on, the whole window, as a calendar reader does (PANT-3220): the
+   * meetings sync reads what was booked through it and never reaches into the adapter's own access. Each
+   * event Cardea booked carries `booked`. Absent when the bookings land on no calendar Cardea can read.
+   */
+  listEvents?(window: CalendarWindow, signal: AbortSignal): Promise<CalendarListResult>;
+  /** Names the calendar `listEvents` reads, as `CalendarReader.source` does, so one calendar is read once. */
+  readonly eventsSource?: string;
 }
 
 /** Input to `BookingAdapter.reschedule`. */

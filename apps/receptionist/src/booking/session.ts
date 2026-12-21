@@ -359,6 +359,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
               timeZone: displayTimeZone,
             },
             ...(record.note ? { note: record.note } : {}),
+            reference: id,
           },
           AbortSignal.timeout(10_000),
         );
