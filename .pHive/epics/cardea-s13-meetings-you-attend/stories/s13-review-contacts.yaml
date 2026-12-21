@@ -1,0 +1,18 @@
+id: s13-review-contacts
+epic: cardea-s13-meetings-you-attend
+title: Review contacts with evidence
+status: done
+methodology: bdd
+depends_on:
+- s13-chat-import
+action_id: S13-M03
+ticket: PANT-2759
+description: Extract addresses, phones, profiles and sites locally. Require confirmation for model enrichment
+  and same-message evidence for each claim.
+acceptance_criteria:
+- Offline fixture — labelled turns and chat with repeated handles and an unsupported role. Deduplicate supported
+  matches, leave the role empty and retain source references. Editing returns a row to draft. Neither approving
+  nor rejecting sends it.
+- Live check — Trace a field to its source, correct it and reject another row. Verify the sink received nothing.
+references:
+- ../docs/plan.md

@@ -14,6 +14,7 @@ const json = (value: unknown, status = 200): Response =>
 
 /** A Google stand-in that records each call; `busy` is what free/busy reports. */
 export function fakeGoogle(busy: { start: string; end: string }[] = []) {
+  const event: Record<string, unknown> = {};
   const calls: Call[] = [];
   const fetchImpl: FetchLike = async (input, init) => {
     const url = new URL(String(input));
@@ -32,8 +33,10 @@ export function fakeGoogle(busy: { start: string; end: string }[] = []) {
         status: 'confirmed',
         start: { dateTime: '2026-12-15T14:00:00.000Z' },
         end: { dateTime: '2026-12-15T14:30:00.000Z' },
+        ...event,
       });
     }
+    Object.assign(event, body);
     const sent = body as { start: { dateTime: string }; end: { dateTime: string } };
     return json({
       id: 'evt-1',
@@ -52,5 +55,5 @@ export function fakeGoogle(busy: { start: string; end: string }[] = []) {
     receptionistSlug: 'alpha',
     slotMinutes: 30,
   });
-  return { adapter, calls };
+  return { adapter, calls, event };
 }

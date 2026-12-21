@@ -98,6 +98,18 @@ checks:
       - google meet
       - joins calls
 
+  - id: signalwire-calls
+    title: SignalWire purchase, audio and forwarding
+    criterion: >-
+      Verify a confirmed number purchase, signed callbacks, both directions of PCMU at 8 kHz
+      and L16 at 16 kHz, operator whisper, press 1, decline and caller ID attestation.
+    where: SignalWire Space with a funded project and an operator phone
+    tickets: [PANT-3023]
+    status: not_run
+    date: null
+    evidence: null
+    claims: [signalwire]
+
   - id: plivo-callbacks
     title: Plivo callbacks on a live call
     criterion: >-
@@ -132,3 +144,16 @@ checks:
       - push notifications
       - cardea app
       - home screen
+  - id: host-rent-ovh
+    title: Rent a VPS at OVH US
+    criterion: >-
+      Verify the monthly quote, approve one order, install over SSH, inspect the server
+      and confirm its release with OVH.
+    where: docs/where-it-runs.md (Rent a server for me)
+    tickets: [PANT-3022]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - rent a server
+      - OVH US

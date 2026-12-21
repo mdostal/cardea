@@ -183,6 +183,7 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
         clock: engine.clock,
         allowedTargets: engine.allowedTargets,
         ...(engine.allowedOptions ? { allowedOptions: engine.allowedOptions } : {}),
+        ...(engine.onBookingReschedule ? { onBookingReschedule: engine.onBookingReschedule } : {}),
         ...(engine.onSelect ? { onSelect: engine.onSelect } : {}),
         ...(engine.onSendLink ? { onSendLink: engine.onSendLink } : {}),
         ...(engine.gate ? { gate: engine.gate } : {}),

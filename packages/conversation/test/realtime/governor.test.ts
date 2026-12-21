@@ -238,6 +238,7 @@ describe('the realtime governor (PANT-2920)', () => {
     expect(REALTIME_FUNCTION_NAMES).toEqual([
       'forward',
       'select',
+      'booking_reschedule',
       'send_link',
       'take_message',
       'end',

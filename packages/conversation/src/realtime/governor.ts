@@ -509,19 +509,22 @@ export function createRealtimeGovernor(
         if (passed.type !== 'forward') return turnedDown();
         return decided(passed);
       }
+      case 'booking_reschedule':
       case 'select': {
-        const parsed = REALTIME_ARGUMENTS.select.safeParse(args);
+        const parsed = REALTIME_ARGUMENTS[name].safeParse(args);
         if (!parsed.success) return result('invalid_arguments');
         const offered = new Set(cfg.allowedOptions?.(state()) ?? []);
         if (!offered.has(parsed.data.optionId)) {
           return result('not_offered', lines.invalidSelection === undefined ? {} : { line: lines.invalidSelection });
         }
-        const passed = gated({ type: 'select', optionId: parsed.data.optionId });
+        const handler = name === 'select' ? cfg.onSelect : cfg.onBookingReschedule;
+        if (name === 'booking_reschedule' && !handler) return result('not_allowed');
+        const passed = gated({ type: name, optionId: parsed.data.optionId });
         if (passed === null) return result('not_allowed');
-        if (passed.type !== 'select') return turnedDown();
-        if (!cfg.onSelect) return decided(passed);
+        if (passed.type !== name) return turnedDown();
+        if (!handler) return decided(passed);
         try {
-          const selected = await cfg.onSelect(passed.optionId, state());
+          const selected = await handler(passed.optionId, state());
           if (current) return result('closed');
           if (selected.end === false) {
             history.push({ role: 'assistant', text: selected.say });

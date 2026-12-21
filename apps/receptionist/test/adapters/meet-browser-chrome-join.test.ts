@@ -1,6 +1,7 @@
-import type { TtsAdapter } from '@cardea/conversation';
-import type { BrowserContext } from 'playwright-core';
+import { Secret, type TtsAdapter } from '@cardea/conversation';
+import type { BrowserContext, Page } from 'playwright-core';
 import { afterEach, expect, it, vi } from 'vitest';
+import { inspectAccount, profileAccount } from '../../src/adapters/channel/meet-browser/account.js';
 import { readPanel } from '../../src/adapters/channel/meet-browser/chat.js';
 import { googleMeet } from '../../src/adapters/channel/meet-browser/google-meet.js';
 import { createMeetBrowserJoiner } from '../../src/adapters/channel/meet-browser/joiner.js';
@@ -12,7 +13,7 @@ const target = {
   link: 'https://meet.google.com/abc-defg-hij?authuser=1',
   displayName: 'Example Desk',
 };
-function harness(label: string, hold = false, opts: { guest?: boolean } = {}) {
+function harness(label: string, hold = false, opts: { guest?: boolean; authenticate?: () => Promise<boolean> } = {}) {
   const clock = meetingClock();
   const clicks: string[] = [];
   const filled: string[] = [];
@@ -79,7 +80,7 @@ function harness(label: string, hold = false, opts: { guest?: boolean } = {}) {
     },
   };
   const open = vi.fn(async () => ({ close, newPage: async () => page }) as unknown as BrowserContext);
-  const meet = googleMeet('/desk', async () => voice, clock, open, { onChat });
+  const meet = googleMeet('/desk', async () => voice, clock, open, { onChat }, undefined, undefined, opts.authenticate);
   const joiner = createMeetBrowserJoiner({ botUrl: 'http://127.0.0.1:8765', clock, meet });
   return { onChat, hostile, page, clock, joiner, clicks, filled, spoken, audio, close, open };
 }
@@ -133,6 +134,60 @@ it('caps the wait at five minutes and refuses foreign links before opening Chrom
   h.clock.elapse(1);
   expect(await result).toEqual({ state: 'refused', reason: 'not_admitted' });
   expect(h.close).toHaveBeenCalledTimes(1);
+});
+
+it.each(['success', 'code', 'error'])(
+  'signs in once on join and keeps the driver secret private (%s)',
+  async (outcome) => {
+    const canary = 'password-canary-driver-only';
+    const resolve = vi.fn(async () => Secret.of(canary));
+    let submitted = 0;
+    const accountPage = {
+      url: () => 'https://accounts.google.com/',
+      goto: async () => {},
+      locator: () => ({ count: async () => 0 }),
+      waitForTimeout: async () => {},
+      async evaluate(fn: unknown, input: unknown) {
+        if (fn === inspectAccount) return submitted ? outcome : 'password';
+        if ((input as { value: string }).value === canary) submitted++;
+        if (outcome === 'error') throw new Error(canary);
+      },
+    } as unknown as Page;
+    const browser = { newPage: async () => accountPage, close: async () => {} };
+    const check = profileAccount('join', 'desk@example.invalid', async () => browser, resolve);
+    const h = harness('Join now', false, {
+      authenticate: async () => (await check(true, browser)).status === 'signed_in',
+    });
+    const rig = meetingRig([{ id: 'channel.meet-browser', joiner: h.joiner }]);
+    const run = rig.runner.start({ meetingId: MEETING_ID, source: { eventUid: 'example' }, target });
+    await settle();
+    expect(resolve).toHaveBeenCalledOnce();
+    expect(submitted).toBe(1);
+    if (outcome === 'success') {
+      expect(h.page.goto).toHaveBeenCalledOnce();
+      await run.leave('handed_over');
+    } else expect(h.page.goto).not.toHaveBeenCalled();
+    await h.joiner.dispose();
+    expect(JSON.stringify([rig.logs, rig.events, h.spoken, h.page.goto.mock.calls])).not.toContain(canary);
+  },
+);
+
+it.each([false, true])('checks the profile exactly once before opening Meet (verified=%s)', async (verified) => {
+  const authenticate = vi.fn(async () => verified);
+  const h = harness('Join now', false, { authenticate });
+  const result = await h.joiner.join({
+    meetingId: MEETING_ID,
+    target,
+    signal: new AbortController().signal,
+    onWaiting: vi.fn(),
+  });
+  expect(authenticate).toHaveBeenCalledTimes(1);
+  if (verified) expect(h.page.goto).toHaveBeenCalledOnce();
+  else {
+    expect(result).toEqual({ state: 'refused', reason: 'sign_in_required' });
+    expect(h.page.goto).not.toHaveBeenCalled();
+  }
+  await h.joiner.dispose();
 });
 
 it('asks for human sign-in instead of joining as a guest or following a redirect', async () => {
