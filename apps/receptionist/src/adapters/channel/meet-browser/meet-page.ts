@@ -1,5 +1,15 @@
 import type { Page } from 'playwright-core';
 import { CHARACTER_DEFAULT_BACKGROUND, type CharacterState } from '../../../character/format.js';
+import type { FaceDriver, FrameBudget, FrameBudgetStats } from '../../../character/live-face/driver.js';
+import {
+  LIVE_FACE_BUDGET_MS,
+  LIVE_FACE_COOLDOWN_MS,
+  LIVE_FACE_MAX_FALLBACKS,
+  type LiveFaceKit,
+  type LiveFacePayload,
+  liveFaceKitScript,
+} from '../../../character/live-face/index.js';
+import type { FaceDocument, FaceRenderer } from '../../../character/live-face/renderer.js';
 import type { JoinRefusal, MeetingUtterance } from '../../../contracts/meeting.js';
 import type { MeetCameraConfig } from './camera.js';
 import { readRooms } from './rooms.js';
@@ -38,6 +48,7 @@ interface PageCanvasContext {
   fillRect(x: number, y: number, w: number, h: number): void;
   font: string;
   textAlign: string;
+  globalAlpha: number;
   fillText(text: string, x: number, y: number, maxWidth: number): void;
   drawImage(img: unknown, x: number, y: number, w: number, h: number): void;
   beginPath(): void;
@@ -82,8 +93,14 @@ declare const document: CaptionElement & {
   createElement?(tag: string): PageCanvas;
 };
 
+/** What the page script receives: the camera without the live-face model, which follows once Meet is open. */
+export type MeetCameraBoot = Omit<MeetCameraConfig, 'liveFace'> & {
+  displayName?: string;
+  faceBudget?: { budgetMs: number; cooldownMs: number; maxFallbacks: number };
+};
+
 // Serialized by Playwright before Meet's first script. Never fall back to a physical device.
-export function installVoice(camera?: MeetCameraConfig & { displayName?: string }) {
+export function installVoice(camera?: MeetCameraBoot) {
   if (location.origin !== 'https://meet.google.com' || window !== window.top) return;
   const context = new AudioContext();
   const output = context.createMediaStreamDestination();
@@ -96,6 +113,8 @@ export function installVoice(camera?: MeetCameraConfig & { displayName?: string 
   let cameraStream: PageStream | undefined;
   let cameraTimer: ReturnType<typeof setInterval> | undefined;
   let currentState = 'idle';
+  let loadFace: ((payload: LiveFacePayload) => boolean) | undefined;
+  let faceStats: (() => FrameBudgetStats | undefined) | undefined;
 
   if (camera && typeof document?.createElement === 'function') {
     try {
@@ -139,9 +158,36 @@ export function installVoice(camera?: MeetCameraConfig & { displayName?: string 
         const [name, ...parts] = (camera.displayName ?? '').split('·');
         const persona = name?.trim();
         const title = parts.join('·').trim();
+        // The live face (PANT-3170): the model drawn while frames keep to the budget, the stills otherwise.
+        let face: { renderer: FaceRenderer; driver: FaceDriver; budget: FrameBudget; notice?: string } | undefined;
+        let budget: FrameBudget | undefined;
+        loadFace = (payload) => {
+          const kit = window.cardeaLiveFaceKit;
+          const faceBudget = camera.faceBudget;
+          if (!kit || !faceBudget) return false;
+          const renderer = kit.createFaceRenderer(
+            document as unknown as FaceDocument,
+            payload,
+            canvas.width,
+            canvas.height,
+          );
+          if (!renderer) return false;
+          budget = kit.createFrameBudget(faceBudget);
+          face = {
+            renderer,
+            driver: kit.createFaceDriver(),
+            budget,
+            ...(payload.notice ? { notice: payload.notice } : {}),
+          };
+          return true;
+        };
+        faceStats = () => budget?.stats();
+
         let tick = 0;
         const draw = () => {
           tick++;
+          const now = performance.now();
+          face?.budget.tick(now);
           let level = 0;
           if (current && analyser && samples) {
             analyser.getByteTimeDomainData(samples);
@@ -161,8 +207,23 @@ export function installVoice(camera?: MeetCameraConfig & { displayName?: string 
             ctx.fillRect(0, 0, canvas.width, canvas.height);
           }
 
-          const bounce = Math.round(level * 12);
-          if (level > 0.04) {
+          let drewFace = false;
+          if (face?.budget.live(now)) {
+            const start = performance.now();
+            face.driver.setState(currentState);
+            face.driver.setLoudness(level);
+            if (face.renderer.draw(face.driver.update(now))) {
+              ctx.drawImage(face.renderer.canvas, 0, 0, canvas.width, canvas.height);
+              drewFace = true;
+              face.budget.record(now, performance.now() - start);
+            } else {
+              // The GL context is gone: stills for the rest of the meeting.
+              face = undefined;
+            }
+          }
+
+          const bounce = drewFace ? 0 : Math.round(level * 12);
+          if (level > 0.04 && !drewFace) {
             ctx.beginPath();
             ctx.strokeStyle = `rgba(255, 255, 255, ${(0.25 + level * 0.55).toFixed(2)})`;
             ctx.lineWidth = 6 + Math.round(level * 10);
@@ -171,7 +232,17 @@ export function installVoice(camera?: MeetCameraConfig & { displayName?: string 
           }
 
           const bodyLayer = images.get('__layer_body__');
-          if (bodyLayer?.complete && bodyLayer.naturalWidth > 0) {
+          if (drewFace) {
+            // Say on the camera when the face is a stand-in test model, not the character's own.
+            if (face?.notice) {
+              ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+              ctx.fillRect(640, 32, 608, 48);
+              ctx.fillStyle = '#fde68a';
+              ctx.font = 'bold 24px sans-serif';
+              ctx.textAlign = 'right';
+              ctx.fillText(face.notice, 1232, 64, 584);
+            }
+          } else if (bodyLayer?.complete && bodyLayer.naturalWidth > 0) {
             // Layered 2D compositing (D70): body -> brows -> eyes -> mouth (A-F, G, H, X).
             drawCentered(bodyLayer, bounce);
 
@@ -400,6 +471,8 @@ export function installVoice(camera?: MeetCameraConfig & { displayName?: string 
             },
             state: () => currentState,
             stop: stopCamera,
+            loadFace: (payload: LiveFacePayload) => loadFace?.(payload) ?? false,
+            liveFace: () => faceStats?.(),
           },
         }
       : {}),
@@ -414,7 +487,16 @@ interface MeetWindow {
     roomSound(encoded: string): Promise<void>;
     stopRoomSound(): void;
   };
-  cardeaCamera?: { setState(state: string): void; state(): string; stop(): void };
+  cardeaCamera?: {
+    setState(state: string): void;
+    state(): string;
+    stop(): void;
+    /** Starts drawing the live face; false when the page cannot (no WebGL, or no live face asked for). */
+    loadFace(payload: LiveFacePayload): boolean;
+    /** Frame times and fallbacks of the live face, once one is loaded. */
+    liveFace(): FrameBudgetStats | undefined;
+  };
+  cardeaLiveFaceKit?: LiveFaceKit;
   captionIds?: WeakMap<CaptionElement, number>;
   lastId?: number;
 }
@@ -488,12 +570,26 @@ export function meetPage(page: Page) {
       waiting: () => void,
       camera?: MeetCameraConfig,
     ): Promise<JoinRefusal | undefined> {
+      const { liveFace, ...stills } = camera ?? { background: CHARACTER_DEFAULT_BACKGROUND, states: {} };
+      if (liveFace) await page.addInitScript({ content: liveFaceKitScript() });
       await page.addInitScript(installVoice, {
-        ...(camera ?? { background: CHARACTER_DEFAULT_BACKGROUND, states: {} }),
+        ...stills,
         displayName,
+        ...(liveFace
+          ? {
+              faceBudget: {
+                budgetMs: LIVE_FACE_BUDGET_MS,
+                cooldownMs: LIVE_FACE_COOLDOWN_MS,
+                maxFallbacks: LIVE_FACE_MAX_FALLBACKS,
+              },
+            }
+          : {}),
       });
       await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
       if (new URL(page.url()).origin !== 'https://meet.google.com') return 'sign_in_required';
+      // The model is large, so it goes to the open Meet tab once rather than into every frame's script.
+      if (liveFace)
+        await page.evaluate((payload) => window.cardeaCamera?.loadFace(payload), liveFace).catch(() => false);
       await join.or(guest).or(denied).or(signIn).first().waitFor({ timeout: 30000 });
       if (await denied.isVisible()) return 'not_admitted';
       if ((await signIn.isVisible()) || !(await page.evaluate(() => Boolean(window.cardeaVoice))))
