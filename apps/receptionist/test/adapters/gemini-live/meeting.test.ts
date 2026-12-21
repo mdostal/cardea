@@ -1,6 +1,8 @@
 import { expect, it, vi } from 'vitest';
 import { downsample, meetingDuplex } from '../../../src/adapters/voice-runtime/gemini-live/meeting.js';
 import type { MeetingPcm, MeetingUtterance, StreamingStt } from '../../../src/contracts/meeting.js';
+import { type ConversationEvent, createEventBus, withEvents } from '../../../src/events/index.js';
+import { createMeetingBehaviour } from '../../../src/meetings/behaviour/behaviour.js';
 import { startTextSession } from '../../../src/meetings/text-session.js';
 import { meetingClock, settle } from '../../meetings/rig.js';
 import { LIVE_CONTACT, liveRig } from '../../support/gemini-live-rig.js';
@@ -31,13 +33,31 @@ async function meeting(addressed = false) {
   };
   media.pcm = () => pcm;
   const heard = vi.fn();
+  const clock = { now: rig.now };
+  const events: ConversationEvent[] = [];
+  const bus = createEventBus({ clock });
+  bus.subscribe({ scopeId: 'fixture' }, (e) => {
+    events.push(e);
+  });
+  const behaviour = createMeetingBehaviour({
+    clock,
+    names: { receptionistName: 'Desk', answersFor: 'Studio' },
+    listen: addressed ? 'addressed' : 'conversation',
+  });
+  const host = withEvents(behaviour.wrap({ begin: async () => rig.conversation }), bus, {
+    scopeId: 'fixture',
+    channel: { id: 'channel.meet-browser', kind: 'live' },
+    clock,
+    opening: (line) => line,
+  });
+  const conversation = await host.begin({ channelSessionRef: 'fixture', contact: LIVE_CONTACT });
   const session = startTextSession({
     media,
-    conversation: rig.conversation,
+    conversation,
     contact: LIVE_CONTACT,
     timers: meetingClock(),
     duplex: meetingDuplex(rig.runtime, rig.now),
-    mayInterrupt: (text) => !addressed || !!text?.includes('Desk'),
+    mayInterrupt: behaviour.mayInterrupt,
     heard,
   });
   await settle();
@@ -46,10 +66,10 @@ async function meeting(addressed = false) {
   media.release();
   await session.announced;
   await rig.advance(60);
-  return { rig, session, media, play, heard, stream, caption, barge };
+  return { events, rig, session, media, play, heard, stream, caption, barge };
 }
 it('selects one labelled receiver, checks audio, rotates on goAway and answers again without repeating disclosure', async () => {
-  const { rig, session, stream, media, play, heard, barge } = await meeting();
+  const { events, rig, session, stream, media, play, heard, barge } = await meeting();
   const a = stream(vi.fn(), vi.fn()),
     b = stream(vi.fn(), vi.fn());
   a.push(frame, { name: 'A', voiced: true });
@@ -80,6 +100,21 @@ it('selects one labelled receiver, checks audio, rotates on goAway and answers a
   void second.reply('Your name and a time to call.');
   await rig.advance(2400);
   expect(heard).toHaveBeenCalledTimes(2);
+  expect(
+    rig.governor
+      .state()
+      .history.filter((line) => line.role === 'party')
+      .map((line) => line.text),
+  ).toEqual(['Can you take a message?', 'What details do you need?']);
+  const lines = events.filter((e) => e.type === 'turn.heard' || e.type === 'reply.spoken');
+  expect(lines.map((e) => e.type)).toEqual([
+    'reply.spoken',
+    'turn.heard',
+    'reply.spoken',
+    'turn.heard',
+    'reply.spoken',
+  ]);
+  for (const line of lines) expect(line.untrusted?.text).toBeDefined();
   expect(play).toHaveBeenCalled();
   second.interrupt();
   await rig.advance(20);

@@ -67,6 +67,7 @@ export function mediaFor(
   let reads = 0;
   let captioning = false;
   let unreadable = false;
+  let listening = false;
   /** Somebody else's caption rows as last seen, to tell words still coming through. */
   let theirs = new Map<number, string>();
   let people: number | undefined;
@@ -142,8 +143,8 @@ export function mediaFor(
       ears.captions(read(sample.captions, clock.now()));
       if (!left.aborted && !rooms.moving()) {
         const { captionsOn, othersSpeaking } = sample;
-        if (sample.unreadable && !unreadable) report({ fallback: 'no_utterance' });
-        unreadable = !!sample.unreadable;
+        if (listening && sample.unreadable && !unreadable) report({ fallback: 'no_utterance' });
+        unreadable = listening && !!sample.unreadable;
         const seen = new Map<number, string>();
         let othersCaptioned = false;
         for (const { id, speaker, text } of sample.captions) {
@@ -185,6 +186,7 @@ export function mediaFor(
       ? {
           pcm: () => ({
             listen(stream, caption, interrupt, metric) {
+              listening = true;
               report = metric;
               mayInterrupt = () => {
                 interrupt();
@@ -198,7 +200,10 @@ export function mediaFor(
             play: (bytes) => page.pcm(bytes),
             synthesize: async (text, signal) =>
               (await voice.speak({ text, format: 'wav', signal, timeoutMs: 30000 })).audio,
-            stop: () => ears.pause(),
+            stop: () => {
+              listening = false;
+              ears.pause();
+            },
           }),
         }
       : {}),
@@ -224,6 +229,7 @@ export function mediaFor(
       void page.stop().catch(() => {});
     },
     listen(allowed, metric) {
+      listening = true;
       mayInterrupt = allowed;
       report = metric;
       if (!stt || stt === 'realtime') {

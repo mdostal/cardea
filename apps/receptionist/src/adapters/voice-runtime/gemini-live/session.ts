@@ -2,6 +2,7 @@
 // on the other, and the conversation's realtime governor between them. Live hears the caller and
 // speaks; Cardea holds every byte Live says and lets it reach the caller only through the speech gate.
 //
+// - A meeting supplies 16 kHz PCM and receives 24 kHz PCM directly through the same gate.
 // - Caller audio (8 kHz mu-law) goes to Live as 16 kHz PCM. Live's audio (24 kHz PCM) comes back as
 //   8 kHz mu-law into a gate per response, which releases it as far as the guarded transcript covers.
 //   Released audio is paced to the phone at the speed it plays, so a cut is silence at once (L2).
@@ -666,7 +667,9 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
     if (open?.key === gate.responseId) open.quietSince = clock.now();
     const verdict = governor.observe({ type: 'reply_delta', responseId: gate.responseId, text });
     if (verdict.verdict === 'allow') {
-      if (verdict.guardedChars !== undefined) gate.guard(verdict.guardedChars);
+      // PCM chunks have no word timestamps. In strict meetings only a whole
+      // approved transcript authorizes the corresponding audio.
+      if (verdict.guardedChars !== undefined && !(pcm && opts.gate === 'strict')) gate.guard(verdict.guardedChars);
       if (textOut) speakGuarded(gate, false);
       pump();
       return;
