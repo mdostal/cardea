@@ -100,7 +100,7 @@ interface Call {
 // A line can only delegate within its own install, through resolveLine. Both ends
 // count the call, but only the selected desk opens a conversation and resolves targets.
 const desks = new WeakMap<object, Desk>();
-const busy = xml('<Hangup reason="busy"/>');
+
 const hangup = xml('<Hangup/>');
 const refused = { status: 403 };
 const international = (value: string | null) =>
@@ -228,6 +228,9 @@ export function plivoChannel(
   token: () => Promise<string | undefined>,
   codec?: Codec,
 ) {
+  const busy = xml(codec ? '<Reject reason="busy"/>' : '<Hangup reason="busy"/>');
+  const sayAndEnd = (line: string) =>
+    xml(codec ? `<Say>${escapeXml(line)}</Say><Hangup/>` : `<Speak>${escapeXml(line)}</Speak><Hangup/>`);
   const calls = new Map<string, Call>();
   const self: Desk = {
     ...(codec && { codec }),
@@ -275,13 +278,7 @@ export function plivoChannel(
     if (codec && (route === 'confirm' || route === 'accept')) {
       const call = calls.get(params.get('ParentCallSid') ?? '');
       const leg = params.get('CallSid');
-      if (
-        !call ||
-        call.phase !== 'dialling' ||
-        !leg ||
-        !call.dialled ||
-        call.dialled !== international(params.get('To'))
-      )
+      if (call?.phase !== 'dialling' || !leg || !call.dialled || call.dialled !== international(params.get('To')))
         return hangup;
       if (route === 'confirm') {
         if (call.operatorLeg) return hangup;
@@ -323,7 +320,7 @@ export function plivoChannel(
     if (current && current.owner !== self) return refused;
     if (route === 'action') {
       // The stream closed on a failure: say so with the carrier's own voice before hanging up (PANT-2780).
-      if (self.failed.delete(id)) return xml(`<Speak>${escapeXml(NEVER_SILENT_LINES.speechFailure)}</Speak><Hangup/>`);
+      if (self.failed.delete(id)) return sayAndEnd(NEVER_SILENT_LINES.speechFailure);
       if (current?.phase !== 'forward' || !current.target) return hangup;
       current.phase = 'dialling';
       const target = await current.desk.wiring.forwardTargets.resolve(current.target);
@@ -383,7 +380,7 @@ export function plivoChannel(
       }
       if (!line || !current.desk.host || calls.get(id) !== current) {
         await current.finish(failedForward(current));
-        return xml(`<Speak>${escapeXml(NEVER_SILENT_LINES.failure)}</Speak><Hangup/>`);
+        return sayAndEnd(NEVER_SILENT_LINES.failure);
       }
       current.mode = 'message_only';
       current.greeting = line;
@@ -402,7 +399,7 @@ export function plivoChannel(
       const test = await wiring
         .forwardTestArrived({ from, ...(forwardedFrom ? { forwardedFrom: international(forwardedFrom) } : {}) })
         .catch(() => false);
-      if (test) return xml(`<Speak>${FORWARD_TEST_LINE}</Speak><Hangup/>`);
+      if (test) return sayAndEnd(FORWARD_TEST_LINE);
     }
     const now = wiring.clock.now();
     for (const [key, m] of menus) if (m.expires <= now) menus.delete(key);
@@ -546,22 +543,7 @@ export function plivoChannel(
     traits: { kind: 'live', features: ['audio', 'dtmf'] },
     routeHandlers: {
       http: codec
-        ? Object.fromEntries(
-            ['voice', 'action', 'confirm', 'accept', 'result'].map((route) => [
-              route,
-              async (req: Parameters<PublicHttpHandler>[0]) => {
-                const response = await http(req);
-                if (typeof response.body !== 'string') return response;
-                return {
-                  ...response,
-                  body: response.body
-                    .replaceAll('<Speak>', '<Say>')
-                    .replaceAll('</Speak>', '</Say>')
-                    .replace('<Hangup reason="busy"/>', '<Reject reason="busy"/>'),
-                };
-              },
-            ]),
-          )
+        ? { voice: http, action: http, confirm: http, accept: http, result: http }
         : { voice: http, menu: http, action: http, result: http, confirm: http, outbound: http, screen: http },
       ws: { media: signedMedia },
     },
