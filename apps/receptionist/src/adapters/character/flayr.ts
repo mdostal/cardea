@@ -66,6 +66,7 @@ const bibleSchema = z.object({
     .optional(),
   voice: z
     .object({
+      source: z.string().optional(),
       gatewayModelId: z.string().optional(),
       gatewayVoice: z.string().optional(),
       instructions: z.string().optional(),
@@ -121,8 +122,13 @@ export async function listFlayr(key: Secret) {
   return result.data.characters.map(({ id, name }) => ({ id, name: clean(name, caps.name) }));
 }
 
+export const FLAYR_CLONE_NOTE =
+  "This character speaks with a Flayr voice clone, which works only inside Flayr. Cardea imported the rest of the character and kept the receptionist's own voice.";
+
 function gatewayVoice(voice: z.infer<typeof bibleSchema>['voice']) {
   if (!voice) return {};
+  // A clone is synthesized only by Flayr; any stock fields left in the bible are not the voice that speaks.
+  if (voice.source === 'clone') return { warning: FLAYR_CLONE_NOTE };
   const raw = voice.gatewayModelId?.trim() ?? '';
   const fields = {
     voice: clean(voice.gatewayVoice, caps.voiceField) || undefined,

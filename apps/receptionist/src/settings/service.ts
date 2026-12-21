@@ -10,7 +10,7 @@
 import { userInfo } from 'node:os';
 import type { Registry, ResolverChoice } from '@cardea/conversation';
 import { isSupportedCountry } from 'libphonenumber-js';
-import { plannedRefusal } from '../adapters/planned.js';
+import { HOST_CAPABILITY, plannedRefusal } from '../adapters/planned.js';
 import { SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
 import { claimFolder } from '../adapters/storage/fs-store.js';
 import {
@@ -151,6 +151,7 @@ import {
   MEETING_NUMBERS,
   MEETING_OPENING_LINE_MAX,
   MEETING_SELECT,
+  MEETING_STANCE,
   type MeetingNumberKey,
   type MeetingSettings,
   meetingNumberAllowed,
@@ -597,7 +598,7 @@ const meetingAddress = (key: 'invite_address' | 'operator_address'): Settable<st
 
 /** A meeting key that holds one of a closed set of words, or a flag. */
 const meetingWord = <
-  K extends 'auto_join' | 'select' | 'listen' | 'record_audio' | 'ai_clients_may_join' | 'say_title',
+  K extends 'auto_join' | 'select' | 'listen' | 'stance' | 'record_audio' | 'ai_clients_may_join' | 'say_title',
 >(
   key: K,
   allowed: string,
@@ -961,6 +962,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<MeetingSettings['order']>,
   'meetings.record_audio': meetingWord('record_audio', 'true or false', bool),
   'meetings.listen': meetingWord('listen', MEETING_LISTEN.join(' or '), oneOf(MEETING_LISTEN)),
+  'meetings.stance': meetingWord('stance', MEETING_STANCE.join(' or '), oneOf(MEETING_STANCE)),
   'meetings.opening_line': meetingText('opening_line', MEETING_OPENING_LINE_MAX),
   'meetings.display_name': meetingText('display_name', MEETING_DISPLAY_NAME_MAX),
   'meetings.ai_clients_may_join': meetingWord('ai_clients_may_join', 'true or false', bool),
@@ -1360,6 +1362,7 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.order', value: list(meetings.order) },
     { setting: 'meetings.record_audio', value: meetings.record_audio },
     { setting: 'meetings.listen', value: meetings.listen },
+    { setting: 'meetings.stance', value: meetings.stance },
     {
       setting: 'meetings.dial_in.allowed_countries',
       value: dial_in.allowed_countries.length === 0 ? 'own' : list(dial_in.allowed_countries),
@@ -1387,6 +1390,7 @@ export function settingsProblem(document: SettingsDocument, registry: Registry):
   for (const [capability, choice] of Object.entries(document.adapters)) {
     if (!registry.capabilities.includes(capability)) return `unknown capability ${capability}`;
     if (choice === null) continue;
+    if (capability === HOST_CAPABILITY) return 'Choose a server for the install under Where it runs.';
     const adapter = registry.get(choice.id);
     if (adapter === undefined) return `unknown adapter ${choice.id}`;
     if (adapter.capability !== capability) return `${choice.id} is not a ${capability} adapter`;
@@ -1764,6 +1768,8 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
           // Planned and not built yet: refused with its ticket, whatever the capability (PANT-3021).
           const planned = plannedRefusal(adapterId);
           if (planned !== undefined) throw new SettingsError(planned);
+          if (capability === HOST_CAPABILITY)
+            throw new SettingsError('Choose a server for the install under Where it runs.');
           const adapter = ADAPTER_ID.test(adapterId) ? registry.get(adapterId) : undefined;
           if (adapter === undefined || adapter.capability !== capability) {
             const named = ADAPTER_ID.test(adapterId) ? adapterId : 'that';
