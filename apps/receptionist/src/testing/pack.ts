@@ -9,7 +9,8 @@
 // What the pack swaps (docs/testing/test-pack.md):
 //   carrier    every Twilio REST request goes to a loopback fake carrier instead of api.twilio.com
 //   publicUrl  the quick tunnel is a fixed address; no cloudflared is downloaded or started
-//   hosts      fetch to a named host (model, speech, Cal.com, Calendly, Google) goes to a loopback base
+//   hosts      fetch to a named host (model, speech, Cal.com, Calendly, Google) goes to a loopback base,
+//              and so does a provider WebSocket to it (wss becomes ws; `socketUrl` in socket-url.ts)
 // Every other connection to a non-loopback host is refused, so a test cannot reach the network.
 
 import { lstatSync, readFileSync, statSync } from 'node:fs';
@@ -24,6 +25,7 @@ import { numbersTwilioDescriptor } from '../adapters/numbers/twilio/descriptor.j
 import type { CliSeams } from '../cli/services.js';
 import { phoneStartHook } from '../phone/start-hook.js';
 import type { TunnelHandle, TunnelProvider } from '../tunnel/port.js';
+import { setSocketRewrite } from './socket-url.js';
 
 /** The one test-only switch: the path of a pack file. */
 export const TEST_PACK_ENV = 'CARDEA_TEST_PACK';
@@ -139,6 +141,17 @@ export function rewriteUrl(url: URL, hosts: Readonly<Record<string, string>>): U
   return undefined;
 }
 
+/** Where a provider socket at `url` goes under the pack: ws to the mapped loopback base, itself on loopback, or refused. */
+export function rewriteSocketUrl(url: URL, hosts: Readonly<Record<string, string>>): URL | undefined {
+  if (url.protocol !== 'ws:' && url.protocol !== 'wss:') return undefined;
+  const mapped = hosts[url.hostname.toLowerCase()] !== undefined;
+  if (!mapped && !isLoopback(url.hostname)) return undefined;
+  const target = rewriteUrl(new URL(url.href.replace(/^ws/, 'http')), hosts);
+  if (target === undefined) return undefined;
+  target.protocol = mapped || url.protocol === 'ws:' ? 'ws:' : 'wss:';
+  return target;
+}
+
 /** A fetch that rewrites mapped hosts and refuses any other host off this machine. */
 export function packFetch(inner: typeof fetch, hosts: Readonly<Record<string, string>>): typeof fetch {
   return (input, init) => {
@@ -225,6 +238,7 @@ export function loadTestPack(env: NodeJS.ProcessEnv, argv: readonly string[]): T
     return { ok: false, message: (error as Error).message };
   }
   globalThis.fetch = packFetch(globalThis.fetch.bind(globalThis), pack.hosts ?? {});
+  setSocketRewrite((url) => rewriteSocketUrl(url, pack.hosts ?? {}));
   guardSockets();
   return { ok: true, on: true, seams: packSeams(pack) };
 }

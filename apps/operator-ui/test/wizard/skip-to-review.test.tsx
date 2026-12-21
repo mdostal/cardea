@@ -61,7 +61,8 @@ const KEY: WizardStepView = {
 const RECORDING: WizardStepView = {
   id: 'recording',
   title: 'Call recording',
-  fields: [{ name: 'record', label: 'Record call audio?', kind: 'boolean', required: true, default: true }],
+  help: 'Consent and retention reminder',
+  fields: [{ name: 'record', label: 'Record call audio?', kind: 'boolean', required: true, suggested: true }],
 };
 
 /** `wizard.next` over the steps: the first with an unanswered field is next; an empty slug or brand is refused. */
@@ -97,15 +98,21 @@ function planOver(steps: WizardStepView[], held = () => false) {
 const PLAN = [NAME, TYPE, ...CHOICES, STORAGE, SCREENING, RECORDING];
 
 describe('PANT-2703 Skip to review', () => {
-  it('reaches the review in one press after the two answers, as Next through the rest would', async () => {
+  it('stops before recording and sends only the choice confirmed on screen', async () => {
     const user = userEvent.setup();
     const { client, calls } = createFakeClient({ 'wizard.next': planOver(PLAN) });
     renderScreen(<Wizard />, { services: fakeServices({ client }) });
 
-    // What the operator does: two answers, then two presses to the button that creates it.
     await user.type(await screen.findByRole('textbox', { name: 'Slug' }), 'front-desk');
     await user.type(screen.getByRole('textbox', { name: 'Brand' }), 'Front Desk');
     await user.click(screen.getByRole('button', { name: 'Skip to review' }));
+    expect(await screen.findByText('Consent and retention reminder')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Skip to review' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Create the receptionist' })).toBeNull();
+    for (const call of calls.filter((entry) => entry.name === 'wizard.next'))
+      expect((call.input as { answers: WizardAnswers }).answers).not.toHaveProperty('record');
+    await user.click(screen.getByRole('radio', { name: 'No' }));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(await screen.findByRole('button', { name: 'Create the receptionist' })).toBeTruthy();
     expect(screen.getByText('type: calls')).toBeTruthy();
 
@@ -126,15 +133,32 @@ describe('PANT-2703 Skip to review', () => {
       'choice3.skip': true,
       storage: 'local',
       fit: '',
-      record: true,
+      record: false,
     });
 
     // Back goes one step at a time, to the last step it passed, with its answer kept.
     await user.click(screen.getByRole('button', { name: 'Back' }));
     const recording = await screen.findByRole('group', { name: 'Record call audio?' });
-    expect((within(recording).getByRole('radio', { name: 'Yes' }) as HTMLInputElement).checked).toBe(true);
+    expect((within(recording).getByRole('radio', { name: 'No' }) as HTMLInputElement).checked).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(await screen.findByRole('heading', { level: 2, name: 'Screening' })).toBeTruthy();
+  });
+
+  it('also stops when meeting recording follows a confirmed call recording choice', async () => {
+    const user = userEvent.setup();
+    const meeting: WizardStepView = {
+      id: 'meeting_recording',
+      title: 'Meeting recording',
+      fields: [{ name: 'meeting', label: 'Record meeting audio?', kind: 'boolean', required: true, suggested: true }],
+    };
+    const { client, calls } = createFakeClient({ 'wizard.next': planOver([RECORDING, STORAGE, meeting]) });
+    renderScreen(<Wizard />, { services: fakeServices({ client }) });
+    await user.click(await screen.findByRole('button', { name: 'Next' }));
+    await user.click(await screen.findByRole('button', { name: 'Skip to review' }));
+    expect(await screen.findByRole('heading', { name: 'Meeting recording' })).toBeTruthy();
+    const last = calls.filter((call) => call.name === 'wizard.next').at(-1);
+    expect(last?.input).toEqual({ answers: { record: true, storage: 'local' } });
+    expect(screen.queryByRole('button', { name: 'Skip to review' })).toBeNull();
   });
 
   it('stops at a step the plan refuses, with its messages beside the fields', async () => {

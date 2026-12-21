@@ -1,0 +1,31 @@
+# The operator's own server for the live run of scripts/live-acceptance (PANT-2788, S11.09): a plain
+# Debian host with sshd, a systemd user manager and Node 24, run locally by Podman. `cardea where move`
+# reaches it over SSH exactly as it reaches a rented server. The run's public key is mounted at
+# /etc/ssh/authorized_keys/cardea; nothing else is baked in, and the container is removed after the run.
+FROM docker.io/library/debian:bookworm-slim
+
+ARG NODE_VERSION=24.18.1
+ENV container=podman
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends systemd systemd-sysv dbus dbus-user-session libpam-systemd \
+      openssh-server ca-certificates curl xz-utils tar gzip git \
+ && rm -rf /var/lib/apt/lists/*
+
+RUN arch="$(dpkg --print-architecture)"; case "$arch" in amd64) arch=x64 ;; arm64) arch=arm64 ;; esac; \
+    curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${arch}.tar.xz" \
+      | tar -xJ -C /usr/local --strip-components=1 \
+ && node --version
+
+# The SSH user, whose user services keep running without a login (linger).
+RUN useradd --create-home --shell /bin/bash cardea \
+ && mkdir -p /var/lib/systemd/linger /etc/ssh/authorized_keys \
+ && touch /var/lib/systemd/linger/cardea \
+ && printf '%s\n' 'AuthorizedKeysFile /etc/ssh/authorized_keys/%u' 'PasswordAuthentication no' \
+      'KbdInteractiveAuthentication no' 'PermitRootLogin no' 'UsePAM yes' > /etc/ssh/sshd_config.d/cardea.conf \
+ && systemctl enable ssh
+# No console in a container.
+RUN systemctl mask getty.target console-getty.service
+
+STOPSIGNAL SIGRTMIN+3
+CMD ["/sbin/init"]

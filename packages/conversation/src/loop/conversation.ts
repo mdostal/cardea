@@ -83,6 +83,11 @@ export interface ScriptedLines {
   invalidSelection?: string;
   /** When the conversation hands off to a message: a second model failure, or a monitor handoff. */
   handoff: string;
+  /**
+   * In place of the model's line when the gate withheld its action, so a line written for an action that
+   * did not happen (a goodbye before an end) is not said. Absent or empty: nothing is said for that turn.
+   */
+  withheld?: string;
   /** In place of a reply with no words in it (PANT-2780); the apology when absent. The conversation goes on. */
   emptyReply?: string;
   /** In place of a reply with no words that also ends the conversation, by the action it ends with (PANT-2780). */
@@ -112,6 +117,7 @@ export interface ConversationConfig {
    * Handles a valid `select` action. Returns the fixed line the engine should speak, and whether
    * the conversation ends (`end !== false`) or continues (`end: false`).
    */
+  onBookingReschedule?: (optionId: string) => Promise<{ say: string; end?: boolean }>;
   onSelect?: (
     optionId: string,
     state: Readonly<ConversationState>,
@@ -451,8 +457,11 @@ export async function createConversation(
     }
   };
 
-  /** Validates a proposed action: forward only to a configured id, then the gate, then the same check again. */
-  const validate = (proposed: DecisionAction): DecisionAction => {
+  /**
+   * Validates a proposed action: forward only to a configured id, then the gate, then the same check again.
+   * `null` when the gate withheld it.
+   */
+  const validate = (proposed: DecisionAction): DecisionAction | null => {
     const check = (action: DecisionAction): DecisionAction => {
       if (!ActionSchema.safeParse(action).success) return TAKE_MESSAGE;
       if (action.type === 'forward' && !allowed.has(action.targetId)) {
@@ -464,7 +473,8 @@ export async function createConversation(
     const action = check(proposed);
     if (!cfg.gate) return action;
     try {
-      return check(cfg.gate(action, state()));
+      const gated = cfg.gate(action, state());
+      return gated === null ? null : check(gated);
     } catch {
       return TAKE_MESSAGE; // A failing gate never lets an action through unchecked.
     }
@@ -625,8 +635,11 @@ export async function createConversation(
     let invalidSelect = false;
     let action: DecisionAction | null = null;
     if (decision.action) {
-      if (decision.action.type === 'select') {
-        if (turnOptions.has(decision.action.optionId)) {
+      if (decision.action.type === 'select' || decision.action.type === 'booking_reschedule') {
+        if (
+          turnOptions.has(decision.action.optionId) &&
+          (decision.action.type === 'select' || cfg.onBookingReschedule)
+        ) {
           action = validate(decision.action);
         } else {
           invalidSelect = true;
@@ -639,6 +652,8 @@ export async function createConversation(
         action = validate(decision.action);
       }
     }
+    /** The gate withheld the proposed action: the conversation goes on without it. */
+    const withheld = decision.action !== null && !invalidSelect && action === null;
     let text: string;
     let allowedSpeech = false;
     // Whether the reply is still the model's own words (a fixed line or a hook's line replaces them).
@@ -669,7 +684,10 @@ export async function createConversation(
 
     if (invalidSelect) {
       text = lines.invalidSelection ?? lines.refusal;
-    } else if (decision.action?.type === 'select' && action?.type === 'take_message') {
+    } else if (
+      (decision.action?.type === 'select' || decision.action?.type === 'booking_reschedule') &&
+      action?.type === 'take_message'
+    ) {
       const ask = cfg.askBeforeForward?.(state());
       if (ask !== undefined) {
         cfg.onSignal?.('ask_again');
@@ -678,9 +696,19 @@ export async function createConversation(
       } else if (lines.notForwarded !== undefined) {
         text = lines.notForwarded;
       }
-    } else if (action?.type === 'select' && cfg.onSelect) {
+    } else if (
+      (action?.type === 'select' && cfg.onSelect) ||
+      (action?.type === 'booking_reschedule' && cfg.onBookingReschedule)
+    ) {
       try {
-        const selected = await abortable(Promise.resolve(cfg.onSelect(action.optionId, state())), signal);
+        const selected = await abortable(
+          Promise.resolve(
+            action.type === 'select'
+              ? cfg.onSelect!(action.optionId, state())
+              : cfg.onBookingReschedule!(action.optionId),
+          ),
+          signal,
+        );
         if (selected === ABORTED || signal.aborted) return;
         text = selected.say;
         if (selected.end === false) action = null;
@@ -713,6 +741,15 @@ export async function createConversation(
         action = null;
       } else if (lines.notForwarded !== undefined) {
         text = lines.notForwarded;
+      }
+    }
+
+    // The model's line was written for the action the gate withheld: it is not said.
+    if (withheld && text !== lines.refusal) {
+      text = lines.withheld ?? '';
+      if (text === '') {
+        history.push({ role: 'party', text: party });
+        return;
       }
     }
 

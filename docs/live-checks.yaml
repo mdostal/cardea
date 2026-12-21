@@ -83,9 +83,12 @@ checks:
       The meet adapter in this repository joins a real meeting with a second participant, speaks and
       hears, announces itself before answering, ignores dial-in prompts and leaves on request. Record
       announcement timing and verify refusal or timeout when a host declines a bot. Use no scratch
-      bridge or approval bypass.
+      bridge or approval bypass. Follow docs/meetings.md for ten turns with three remote speakers,
+      including overlap and a rapid handoff. Record all ten correct speaker labels, median reply
+      latency under 1200 ms and maximum interruption delay at most 300 ms in PR #229. Check that
+      side speech leaves addressed-only replies playing.
     where: docs/first-meeting.md (The live check)
-    tickets: [PANT-2803]
+    tickets: [PANT-2803, PANT-2684]
     status: not_run
     date: null
     evidence: null
@@ -129,3 +132,16 @@ checks:
       - push notifications
       - cardea app
       - home screen
+  - id: host-rent-ovh
+    title: Rent a VPS at OVH US
+    criterion: >-
+      Verify the monthly quote, approve one order, install over SSH, inspect the server
+      and confirm its release with OVH.
+    where: docs/where-it-runs.md (Rent a server for me)
+    tickets: [PANT-3022]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - rent a server
+      - OVH US

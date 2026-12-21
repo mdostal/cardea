@@ -1,6 +1,7 @@
 // J3.139: a meeting has limits of its own. Long talk among other people and a pause do not end it; one
 // person who never stops talking to it does, at the limit of turns.
 import { afterEach, describe, expect, it } from 'vitest';
+import { MEETING_DEAF_LINE } from '../../src/meetings/behaviour/lines.js';
 import { compromisedModel, counting } from '../support/compromised-model.js';
 import { type BehaviourHome, behaviourHome } from './behaviour-rig.js';
 import { MINUTE } from './store-rig.js';
@@ -27,7 +28,8 @@ describe('the limits of a meeting (J3.139)', () => {
     expect(await h.live()).toBeDefined();
     expect((await h.states())[0]).toEqual(['in_meeting', null]);
     expect(h.modelRequests()).toHaveLength(0);
-    expect(h.spoken()).toHaveLength(1);
+    // Three minutes without a word while people are there: it says once that it cannot hear anyone (PANT-2716).
+    expect(h.spoken().slice(1)).toEqual([MEETING_DEAF_LINE]);
     await h.leave();
 
     h.script(compromisedModel(counting()));

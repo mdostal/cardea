@@ -77,6 +77,7 @@ export interface OrderedJoiner {
 /** One log entry: ids and enums only. */
 export interface MeetingLogEntry {
   msg: 'meeting.state';
+  audio?: import('../contracts/meeting.js').MeetingAudioMetric;
   meetingId: string;
   state: MeetingState;
   joinerId?: string;
@@ -217,9 +218,15 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
       let leaveNow: ((reason: LeaveReason) => Promise<MeetingRunResult>) | undefined;
       let inside: MeetingMedia | undefined;
 
-      const publish = (state: MeetingState, extra: { joinerId?: string; reason?: string; room?: number } = {}) => {
+      let currentState: MeetingState = 'joining';
+      const publish = (
+        state: MeetingState,
+        extra: Pick<MeetingLogEntry, 'joinerId' | 'reason' | 'audio' | 'room'> = {},
+      ) => {
+        currentState = state;
         const data = {
           state,
+          ...(extra.audio ? { audio: extra.audio } : {}),
           ...(extra.joinerId === undefined ? {} : { joinerId: extra.joinerId }),
           ...(extra.reason === undefined ? {} : { reason: extra.reason }),
           ...(extra.room === undefined ? {} : { room: extra.room }),
@@ -503,6 +510,8 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         const openText = (text: TextMeetingMedia, conversation: LiveConversation): TextSession =>
           startTextSession({
             media: text,
+            mayInterrupt: behaviour.mayInterrupt,
+            onAudio: (audio) => publish(currentState, { joinerId: entry.id, audio }),
             conversation,
             contact,
             timers: deps.clock,
@@ -620,7 +629,11 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           // Between rooms nobody is listening to what it is.
           if (changing || fetching !== undefined || deps.holds?.(sessionNow()) === true) return;
           if (media.kind === 'runtime' && media.speak === undefined) return;
-          const line = behaviour.dueAnnouncement();
+          // Nothing heard for a while though people are there: it says so, once, instead of going quiet. Not
+          // while it is still saying something itself.
+          const line =
+            behaviour.dueAnnouncement() ??
+            (session?.speaking() === true ? undefined : behaviour.dueDeafNotice(aloneSince !== undefined));
           if (line === undefined) return;
           const spoken =
             session?.say(line, { whole: true }) ?? (media.kind === 'runtime' ? media.speak?.(line) : undefined);

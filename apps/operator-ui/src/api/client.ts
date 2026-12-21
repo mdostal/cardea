@@ -69,6 +69,8 @@ export interface ClientOptions {
   base?: string;
   fetch?: typeof fetch;
   onUnauthorized?: () => void;
+  /** Runs when a call got no answer at all (the network failed), so the app can check the install. */
+  onNetworkError?: () => void;
   /** Used when a call passes no `confirm` of its own; without either, `confirm_required` is an error. */
   confirm?: Confirm;
 }
@@ -132,6 +134,7 @@ export function createOperationsClient(options: ClientOptions): OperationsClient
       });
     } catch (error) {
       if (signal?.aborted) throw error;
+      options.onNetworkError?.();
       throw new OperationError('network', message('network', ''), 0);
     }
   }
