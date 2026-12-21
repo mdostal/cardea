@@ -239,3 +239,6 @@ tickets:
   PANT-3079:
     kind: chore
     why: "Reviewer process: a current gate block is the gate result (CLAUDE.md, docs/contributing.md); docs only."
+  PANT-3208:
+    kind: test
+    why: "Sign-out in apps/operator-ui/e2e/real-service.e2e.ts no longer waits on a navigation; test only."
