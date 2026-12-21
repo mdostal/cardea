@@ -9,7 +9,7 @@ export interface SkippedThread {
 
 export interface UntrustedText {
   text: string;
-  source: 'party' | 'assistant' | 'operator' | 'summary' | 'translation';
+  source: 'party' | 'assistant' | 'operator' | 'summary' | 'translation' | 'brain';
   truncated: boolean;
 }
 
@@ -160,6 +160,8 @@ export interface WizardChoiceOption {
   label: string;
   about?: string;
   note?: string;
+  /** Set on an option that is planned and not built yet: greyed, never selectable, with the ticket that builds it. */
+  planned?: { ticket: string };
 }
 
 /** One piece of "How it is built" as `wizard.next` returns it: what it is set to and what is recommended. */
@@ -201,7 +203,14 @@ export interface WizardNext {
   progress: { index: number; total: number };
   problems: { field: string | null; message: string }[];
   /** Whether each protected value is held, and the terminal command that sets it. Never the value. */
-  protected_values: { field: string; present: boolean; after_apply: boolean; command: string }[];
+  protected_values: {
+    field: string;
+    present: boolean;
+    after_apply: boolean;
+    command: string;
+    /** A new receptionist's calendar link: typed here, it is kept secret until approved at the terminal. */
+    held_for_approval?: true;
+  }[];
   review: string[];
 }
 
@@ -544,7 +553,7 @@ export interface InboxThreadRow {
     id: string;
     state: HeldReplyState;
     /** `cardea`: `replies.approve` sends it. `in_gmail`: the operator sends the draft from Gmail. */
-    sent_from: 'cardea' | 'in_gmail';
+    sent_from: 'cardea' | 'in_gmail' | 'manual';
     created_at: string;
     sent_at: string | null;
   } | null;
@@ -804,7 +813,16 @@ export interface Operations {
   'receptionist.add': {
     /** The setup answers document: the identity answers and every other answer of the plan (R0.16). */
     input: WizardAnswers & { slug: string; brand: string; blurb: string };
-    output: { slug: string; recovered: boolean; unavailable?: string[]; problems?: string[]; next: string };
+    output: {
+      slug: string;
+      recovered: boolean;
+      unavailable?: string[];
+      problems?: string[];
+      next: string;
+      /** The calendar's pending approval, when a calendar was chosen; and what to run for it. */
+      calendar_approval?: string;
+      calendar_notes?: string[];
+    };
   };
   /** Reconfigures one capability of a receptionist; the capability's answers sit beside `slug`, as in the wizard. */
   'settings.wizard': {

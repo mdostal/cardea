@@ -72,6 +72,7 @@ export const WHERE_DEFAULTS = {
   'where.place': 'this-machine',
   'where.start_at_boot': false,
   'where.models': 'hosted',
+  'operator_address.provider': 'none',
 } satisfies Answers;
 
 export interface ApplySpy {

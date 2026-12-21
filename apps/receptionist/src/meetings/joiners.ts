@@ -5,7 +5,7 @@
 // which kinds are tried, and in which order; a kind that is left out is not used.
 import type { AdapterDescriptor, Registry } from '@cardea/conversation';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
-import type { MeetingJoiner } from '../contracts/meeting.js';
+import type { MeetingJoiner, MeetingPlatform } from '../contracts/meeting.js';
 import { type JoinKind, meetingsOf, type SettingsDocument } from '../settings/schema.js';
 import { checkJoinerDeclaration, MEETING_JOINER_IDS } from './joiner-ids.js';
 import type { OrderedJoiner } from './runner.js';
@@ -22,6 +22,23 @@ export type JoinerKinds = (adapterId: string) => JoinKind | undefined;
 
 export const buildJoinerKinds: JoinerKinds = (id) =>
   MEETING_JOINER_IDS.includes(id) && Object.hasOwn(JOINER_KINDS, id) ? JOINER_KINDS[id] : undefined;
+
+/**
+ * Who hears and who speaks for the receptionist in a meeting, for its usage record (PANT-2889). The
+ * joiner hears: the hosted bot service and the meeting bot transcribe, Google Meet in Chrome reads the
+ * captions, the dial-in call is the carrier's speech. The hosted bot and Google Meet in Chrome speak
+ * with the receptionist's TTS voice, when it has one; the meeting bot and the dial-in call speak
+ * themselves.
+ */
+export async function meetingSpeech(
+  joinerId: string,
+  kind: JoinKind | undefined,
+  platform: MeetingPlatform,
+  voice: () => Promise<string | undefined>,
+): Promise<{ stt: string; tts: string }> {
+  const ownVoice = kind === 'hosted' || (kind === 'browser' && platform === 'google_meet');
+  return { stt: joinerId, tts: (ownVoice ? await voice() : undefined) ?? joinerId };
+}
 
 /**
  * True for an adapter that joins meetings by their link and does nothing else: it is added with

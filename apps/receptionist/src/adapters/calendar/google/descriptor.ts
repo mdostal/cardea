@@ -30,7 +30,7 @@ const CLIENT_STEP: WizardStep = {
   title: 'Google Calendar',
   help: [
     'Cardea reads the calendar with a client of your own, which you create once. It takes about five minutes.',
-    'If your calendar has a secret iCal address, calendar.ics-feed needs none of this.',
+    'If your calendar has a secret iCal address, choose "Private calendar link" to skip these steps.',
     '',
     '1. Open https://console.developers.google.com/apis/library, create a project, find "Google Calendar API" and enable it.',
     '2. Open https://console.developers.google.com/auth/audience and choose who may use the app. Prefer Personal or Internal if offered.',

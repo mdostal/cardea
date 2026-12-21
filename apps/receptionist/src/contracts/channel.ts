@@ -8,6 +8,7 @@ import type {
   ExchangedLine,
   GuardVerdict,
   RealtimeGovernor,
+  ThoughtRecord,
   TurnHandler,
 } from '@cardea/conversation';
 import type { ContactIdKind } from './contact.js';
@@ -62,11 +63,18 @@ export type EndHow =
  * conversation ends from either side.
  */
 export interface LiveConversation {
+  /** For offline measurements only. Never await background work on a caller's turn. */
+  settledThoughts?(): Promise<readonly ThoughtRecord[]>;
   readonly sessionId: string;
   readonly handler: TurnHandler;
   readonly signal: AbortSignal;
   tick(): GuardVerdict | undefined;
   outcome(): ConversationOutcome | undefined;
+  /**
+   * The facts recorded so far, by key (PANT-2716): what the other party stated, untrusted. A meeting reads
+   * the name from here to read it back once. Optional for hosts without an engine behind them.
+   */
+  facts?(): Readonly<Record<string, string>>;
   finish(how: EndHow): Promise<CallOutcome>;
   /**
    * The channel is done with a conversation it will never `finish`, because the call's one outcome
@@ -102,6 +110,12 @@ export interface LiveConversation {
    * returned. Optional for hosts without an engine behind them.
    */
   noteExchange?(line: ExchangedLine): GuardVerdict | undefined;
+  /**
+   * What the engine counted so far (PANT-2889): the model's tokens in and out, and the characters of
+   * the operator's lines (they reach the engine, not the event decorator, during a takeover). Facts
+   * only, for the conversation's usage record. Optional for hosts without an engine behind them.
+   */
+  usage?(): { inputTokens: number; outputTokens: number; operatorChars: number };
   /**
    * The receptionist's first line for this session (the greeting, or the
    * message-only line), which the channel shows or speaks before the first

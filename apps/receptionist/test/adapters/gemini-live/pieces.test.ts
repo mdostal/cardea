@@ -3,15 +3,6 @@
 // restart after a second refusal (grill L2). Nothing here calls Google.
 import { describe, expect, it } from 'vitest';
 import {
-  linearToMulaw,
-  MULAW_BYTES_PER_MS,
-  mulaw8kToPcm16k,
-  mulawToLinear,
-  pcm24kToMulaw8k,
-  pcmToMulaw8k,
-  wavPcm,
-} from '../../../src/adapters/voice-runtime/gemini-live/audio.js';
-import {
   GEMINI_LIVE_WIZARD_STEPS,
   GeminiLiveSettingsSchema,
   geminiLiveDescriptor,
@@ -24,6 +15,15 @@ import { RESTART_NOTICE } from '../../../src/adapters/voice-runtime/gemini-live/
 import { ttsLineSpeaker } from '../../../src/adapters/voice-runtime/gemini-live/tts-lines.js';
 import { chooseLiveVoice, DEFAULT_LIVE_VOICE } from '../../../src/adapters/voice-runtime/gemini-live/voices.js';
 import { createLiveWire, type LiveEvent } from '../../../src/adapters/voice-runtime/gemini-live/wire.js';
+import {
+  linearToMulaw,
+  MULAW_BYTES_PER_MS,
+  mulaw8kToPcm16k,
+  mulawToLinear,
+  pcm24kToMulaw8k,
+  pcmToMulaw8k,
+  wavPcm,
+} from '../../../src/adapters/voice-runtime/phone-audio.js';
 import { createVoiceBook, FAKE_MS_PER_CHAR, listenFakeLive } from '../../support/fake-live.js';
 import { LIVE_LINES, LIVE_RULES, LIVE_SESSION, liveRig, RULES_RUN } from '../../support/gemini-live-rig.js';
 
@@ -164,7 +164,7 @@ describe('the wire, over a real socket to the fake Live server', () => {
       expect(server.headers[0]?.['x-goog-api-key']).toBe('fake-key-not-real');
       expect(server.paths[0]).toContain('BidiGenerateContent');
       const setup = server.received[0]?.setup as Record<string, unknown> | undefined;
-      expect(setup).toBeDefined();
+      expect(setup).toMatchObject({ realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: 800 } } });
       expect(JSON.stringify(setup)).toContain('Puck');
       expect(server.received[1]).toEqual({
         clientContent: {

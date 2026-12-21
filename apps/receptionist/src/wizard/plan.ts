@@ -1,3 +1,4 @@
+import { ADDRESS_STEP, ADDRESS_URL_STEP } from './steps/operator-address.js';
 // The wizard's plan builder (R0.16, B6.1). It is pure: given the adapter registry, a type preset and
 // the answers so far, it says which steps apply, in order, and which one still needs an answer. The
 // result is plain data, so the runner, the operations and a later graphical front end work from the
@@ -9,7 +10,9 @@
 
 import type { AdapterDescriptor, Answers, Registry, WizardField, WizardStep } from '@cardea/conversation';
 import { FLAYR } from '../adapters/character/flayr.js';
+import { plannedRefusal } from '../adapters/planned.js';
 import { STACK_ASK_ORDER, stackPiece } from '../adapters/stack.js';
+import { BOOKING_CAPABILITY } from '../capabilities.js';
 import { channelKindOf } from '../channels/kind.js';
 import { CHARACTER_CAPABILITY } from '../contracts/character.js';
 import { joinsByLinkOnly } from '../meetings/joiners.js';
@@ -18,7 +21,8 @@ import { AUDIO_CAPABLE_CHANNELS } from '../recording/paths.js';
 import { ADAPTER_FIELD_DEFAULTS, ADAPTER_SILENT_FIELDS } from './adapter-defaults.js';
 import { bookingStep } from './booking-event.js';
 import { choiceWords } from './choice-words.js';
-import { type ChoiceOption, choiceOptions, labelChoices, optionLabel } from './options.js';
+import { homeCountry } from './number-format.js';
+import { type ChoiceOption, choiceOptions, labelChoices, optionLabel, plannedOptions } from './options.js';
 import { ACCOUNTS_SECTION, type AccountsAsk, accountsStep } from './steps/accounts.js';
 import { ANSWERS_SECTION, type AnswersAsk, answeringEnabled, answersRulesStep, answersStep } from './steps/answers.js';
 import {
@@ -36,6 +40,7 @@ import {
   characterStep,
   wantsCharacterFolder,
 } from './steps/character.js';
+import { CONTEXT_ASKS_NOW_STEP, CONTEXT_ASKS_STEP, writesContextAsksNow } from './steps/context-asks.js';
 import {
   APPLY_STEP,
   ASKED_LATER,
@@ -56,7 +61,7 @@ import {
   VERIFY_STEP,
   VOICE_RUNTIME_CAPABILITY,
 } from './steps/core.js';
-import { EXISTING_NUMBERS_STEP, NUMBER_CHOICE_FIELD, PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
+import { existingNumbersStep, NUMBER_CHOICE_FIELD, PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
 import {
   LOCAL_VOICE_ADAPTER,
   PHONE_PATH_ADAPTERS,
@@ -65,7 +70,8 @@ import {
   reachesByPhone,
 } from './steps/reach.js';
 import { MEETING_RECORDING_STEP, MEETING_RECORDING_UNSUPPORTED_NOTE, RECORDING_STEP } from './steps/recording.js';
-import { FORWARD_TARGET_STEP, SCREENING_STEP } from './steps/screening.js';
+import { ROOM_SOUND_STEP } from './steps/room-sound.js';
+import { forwardTargetStep, SCREENING_STEP, screeningWithBrain } from './steps/screening.js';
 import { soundStep } from './steps/sound.js';
 import {
   choiceConflict,
@@ -321,6 +327,22 @@ export function setupAdapters(registry: Registry, capability: string): readonly 
     .filter((adapter) => !joinsByLinkOnly(adapter.id) && channelKindOf(adapter) !== 'message');
 }
 
+const offeredIds = (adapters: readonly AdapterDescriptor<string>[]) => adapters.map((adapter) => adapter.id);
+
+/**
+ * The booking choice names the calendar just chosen, and the booking service of the same name when
+ * there is one (PANT-2746, f39: five simulated personas looked for their calendar on this screen).
+ */
+export function calendarForBooking(answers: Answers, bookingIds: readonly string[]): string | undefined {
+  const calendar = answers[`adapters.${CALENDAR_CAPABILITY}`];
+  if (typeof calendar !== 'string' || !calendar.startsWith(`${CALENDAR_CAPABILITY}.`)) return undefined;
+  const name = optionLabel(`adapters.${CALENDAR_CAPABILITY}`, calendar);
+  const same = `${BOOKING_CAPABILITY}.${calendar.slice(CALENDAR_CAPABILITY.length + 1)}`;
+  return bookingIds.includes(same)
+    ? `Your calendar is ${name}. To book on it too, choose ${optionLabel(`adapters.${BOOKING_CAPABILITY}`, same)} here.`
+    : `Your calendar is ${name}; it only shows when you are busy and cannot book. To book, choose one of these services, or None.`;
+}
+
 function choiceStep(
   ask: CapabilityAsk,
   adapters: readonly AdapterDescriptor<string>[],
@@ -373,7 +395,8 @@ function choiceStep(
   // and speed; the ids are shown only on request (PANT-2740).
   const recommended = piece ? recommendedFor(ask.capability, context.answers) : null;
   const marked = recommended !== null && ids.includes(recommended) ? recommended : null;
-  field.options = choiceOptions(field, marked);
+  // The planned adapters of the capability follow the built ones, greyed and never a choice (PANT-3021).
+  field.options = [...choiceOptions(field, marked), ...plannedOptions(ask.capability)];
   const why = stackPiece(ask.capability)?.recommended === recommended ? stackPiece(ask.capability)?.why : undefined;
   const none = optionLabel(field.name, NO_ADAPTER);
   // A runtime whose safety run has not passed is listed as unsafe, with why, and refused when chosen (PANT-2922).
@@ -533,6 +556,8 @@ function resolve(
     if (home === 'deferred' || (home === undefined && skipped(groupId))) continue;
     const inStack = home === 'stack';
     const isInternalMemory = preset.id === 'internal-call-centre' && ask.capability === MEMORY_CAPABILITY;
+    const bookingNote =
+      ask.capability === BOOKING_CAPABILITY ? calendarForBooking(answers, offeredIds(rawAdapters)) : undefined;
     const preferMnemosyne = ask.capability === MEMORY_CAPABILITY && opts?.mnemosyneSpaces === true;
     const withholdMnemosyne =
       ask.capability === MEMORY_CAPABILITY &&
@@ -562,6 +587,7 @@ function resolve(
       only === undefined && !inStack && ASKED_LATER.includes(ask.capability),
       [
         ...(isInternalMemory ? ['Account records for an internal call centre live in the chosen memory adapter.'] : []),
+        ...(bookingNote === undefined ? [] : [bookingNote]),
         ...(withholdMnemosyne && offered.length < rawAdapters.length
           ? [
               `${optionLabel(adapterChoiceKey(ask.capability), MEMORY_MNEMOSYNE)} is unavailable. Cardea could not confirm that the server supports separate spaces.`,
@@ -671,7 +697,11 @@ function resolve(
             coreStep({
               id: 'carrier',
               title: 'Phone carrier',
-              help: 'The phone company that holds the receptionist’s number.',
+              help: [
+                'Plivo and Twilio are phone companies. Both charge for the number each month and for each minute of calls.',
+                'Choose Plivo to share a number or compare lower rates. It needs a separate speech service.',
+                'Choose Twilio if you prefer one account for both calls and speech.',
+              ].join('\n'),
               fields: [
                 {
                   name: 'reach.carrier',
@@ -680,6 +710,11 @@ function resolve(
                   required: true,
                   choices: ['plivo', 'twilio'],
                   default: carrierDefault,
+                  // The carriers the study recommends and nobody has built yet follow, greyed (PANT-3021).
+                  options: [
+                    ...choiceOptions({ name: 'reach.carrier', choices: ['plivo', 'twilio'] }),
+                    ...plannedOptions(NUMBERS_CAPABILITY),
+                  ],
                 },
               ],
             }),
@@ -688,10 +723,15 @@ function resolve(
       ...browserVoiceSteps,
       ...reach.choices,
       ...reach.adapterSteps,
-      ...(stagesNumber ? [coreStep(PHONE_NUMBER_STEP), coreStep(EXISTING_NUMBERS_STEP)] : []),
+      ...(stagesNumber ? [coreStep(PHONE_NUMBER_STEP), coreStep(existingNumbersStep(homeCountry(answers)))] : []),
       ...(needsPublicAddress ? [coreStep(PUBLIC_ADDRESS_STEP)] : []),
     ],
-    where: [...whereSteps(answers).map(coreStep), ...details(groups.where)],
+    where: [
+      ...whereSteps(answers).map(coreStep),
+      coreStep(ADDRESS_STEP),
+      ...(answers['operator_address.provider'] === 'own_url' ? [coreStep(ADDRESS_URL_STEP)] : []),
+      ...details(groups.where),
+    ],
     integrations: details(groups.integrations),
     [CHARACTER_CAPABILITY]: [
       ...details(groups[CHARACTER_CAPABILITY]),
@@ -741,11 +781,19 @@ function resolve(
       coreStep(identityStep(answers, opts?.takenSlugs)),
       coreStep(TYPE_STEP),
       ...choices,
+      coreStep(ROOM_SOUND_STEP),
       ...stackSection,
-      coreStep(SCREENING_STEP),
-      coreStep(FORWARD_TARGET_STEP),
+      coreStep(
+        answers[adapterChoiceKey(LLM_CAPABILITY)] && answers[adapterChoiceKey(LLM_CAPABILITY)] !== NO_ADAPTER
+          ? screeningWithBrain()
+          : SCREENING_STEP,
+      ),
+      coreStep(forwardTargetStep(homeCountry(answers))),
       // How it sounds (PANT-3007): defaulted, so Enter or a script that leaves it out keeps the defaults.
       coreStep(soundStep(answers)),
+      // Asking for context first (PANT-2946): one question, Enter for later; the lines only when written now.
+      coreStep(CONTEXT_ASKS_NOW_STEP),
+      ...(writesContextAsksNow(answers) ? [coreStep(CONTEXT_ASKS_STEP)] : []),
       ...answering,
       ...accounts,
       ...(preset.records ? [coreStep(RECORDING_STEP)] : []),
@@ -778,6 +826,13 @@ export function fieldProblem(field: PlanField, value: AnswerValue): string | und
       return typeof value === 'boolean' ? undefined : `${field.name} must be true or false.`;
     case 'choice': {
       const choices = field.choices ?? [];
+      // A planned option is named by its ticket, not by "must be one of" (PANT-3021).
+      const planned = field.options?.find(
+        (option) =>
+          option.planned !== undefined && (option.value === value || option.value.endsWith(`.${String(value)}`)),
+      );
+      if (planned !== undefined)
+        return `${field.name}: ${plannedRefusal(planned.value) ?? 'that choice is planned, not built yet.'}`;
       return typeof value === 'string' && choices.includes(value)
         ? undefined
         : `${field.name} must be one of: ${choices.join(', ')}.${otherHint(field.name, choices)}`;

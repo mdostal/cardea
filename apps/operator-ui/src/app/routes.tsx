@@ -24,23 +24,28 @@ export interface ScreenRoute {
   screen: ReactNode;
   /** Shown inside the navigation item, e.g. a count. */
   badge?: ComponentType;
+  /**
+   * In the bottom bar on a phone (below 900 px). The bar holds where the daily flows start: Live, Messages,
+   * Meetings and Approvals, the two with a count among them; every other screen is one tap further, in More.
+   */
+  bar?: true;
 }
 
 export const routes: readonly ScreenRoute[] = [
-  { path: '/live', label: 'Live', screen: <LivePanel /> },
+  { path: '/live', label: 'Live', screen: <LivePanel />, bar: true },
   { path: '/inbox', label: 'Inbox', screen: <Inbox /> },
   { path: '/calls', pattern: '/calls/:id?', label: 'Calls', screen: <CallsScreen /> },
   { path: '/contacts', pattern: '/contacts/:contactId?', label: 'Contacts', screen: <ContactCardScreen /> },
   { path: '/outbox', label: 'Contacts outbox', screen: <ContactsOutbox /> },
   { path: '/levels', label: 'Levels', screen: <Levels /> },
-  { path: '/messages', label: 'Messages', screen: <Messages /> },
+  { path: '/messages', label: 'Messages', screen: <Messages />, bar: true },
   { path: '/replies', label: 'Waiting replies', screen: <WaitingReplies /> },
   { path: '/linkedin', label: 'LinkedIn', screen: <LinkedIn /> },
-  { path: '/meetings', label: 'Meetings', screen: <Meetings /> },
+  { path: '/meetings', label: 'Meetings', screen: <Meetings />, bar: true },
   { path: '/talk', label: 'Talk', screen: <Talk /> },
   { path: '/character', label: 'Character', screen: <Character /> },
   { path: '/settings', pattern: '/settings/:page?/:capability?', label: 'Settings', screen: <Settings /> },
-  { path: '/approvals', label: 'Approvals', screen: <Approvals />, badge: ApprovalsBadge },
+  { path: '/approvals', label: 'Approvals', screen: <Approvals />, badge: ApprovalsBadge, bar: true },
 ];
 
 export const HOME = '/live';

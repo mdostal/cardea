@@ -122,6 +122,7 @@ export interface RealtimeGovernorConfig
     | 'allowedTargets'
     | 'allowedOptions'
     | 'onSelect'
+    | 'onBookingReschedule'
     | 'onSendLink'
     | 'gate'
     | 'factKeys'

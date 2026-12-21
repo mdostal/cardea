@@ -8,7 +8,13 @@ interface Element {
   querySelectorAll(selector: string): ArrayLike<Element>;
   click(): void;
 }
+interface Composer extends Element {
+  value: string;
+  focus(): void;
+  dispatchEvent(event: unknown): boolean;
+}
 declare const document: Element;
+declare const Event: new (type: string, init?: { bubbles?: boolean }) => unknown;
 declare const location: { origin: string; pathname: string };
 
 // Serialized into the tab. Read only grouped chat bodies, never captions or the composer.
@@ -70,5 +76,34 @@ export function panelReader(
     }
     for (let i = 0; i < batch.length && !signal.aborted; i += 20) await write(batch.slice(i, i + 20));
     visible = current;
+  };
+}
+
+// Serialized into the tab. Posts the operator's own text (networking mode's intro, PANT-2766) through the
+// chat composer of the joiner's admitted tab; false when the panel or its composer is not there.
+export function writePanel({ room, text }: { room: string; text: string }): boolean {
+  if (location.origin !== 'https://meet.google.com' || location.pathname.replace(/\/$/, '') !== `/${room}`)
+    return false;
+  document.querySelector('button[data-panel-id="2"][aria-pressed="false"][aria-label^="Chat with everyone"]')?.click();
+  const box = document.querySelector('textarea[aria-label^="Send a message"]') as Composer | null;
+  if (!box) return false;
+  box.focus();
+  box.value = text;
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  const send = document.querySelector('button[aria-label^="Send a message"]:not([disabled])');
+  if (!send) return false;
+  send.click();
+  return true;
+}
+
+/** Posts to the chat of `room`, one line at a time; rejects when it could not. */
+export function panelWriter(page: Pick<Page, 'evaluate'>, room: string) {
+  let queue: Promise<unknown> = Promise.resolve();
+  return (text: string): Promise<void> => {
+    const next = queue.then(async () => {
+      if (!(await page.evaluate(writePanel, { room, text }))) throw new Error('Meet chat unavailable');
+    });
+    queue = next.catch(() => undefined);
+    return next;
   };
 }

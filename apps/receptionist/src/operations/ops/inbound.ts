@@ -42,7 +42,7 @@ const threadRow = z.strictObject({
       id: z.string(),
       state: z.enum(['held', 'sent', 'dropped']),
       /** `cardea`: `replies.approve` sends it. `in_gmail`: the operator sends the draft from Gmail. */
-      sent_from: z.enum(['cardea', 'in_gmail']),
+      sent_from: z.enum(['cardea', 'in_gmail', 'manual']),
       draft_text: untrusted(z.string(), { source: 'assistant' }),
       edited_text: untrusted(z.string(), { source: 'operator' }).nullable(),
       created_at: z.string(),
@@ -67,7 +67,7 @@ function accountOf(connection: string): string | null {
   return at === -1 ? null : connection.slice(at + 1);
 }
 
-function present(t: InboxThread, sentFrom: 'cardea' | 'in_gmail'): z.infer<typeof threadRow> {
+function present(t: InboxThread, sentFrom: 'cardea' | 'in_gmail' | 'manual'): z.infer<typeof threadRow> {
   return {
     connection: t.channelId,
     account: accountOf(t.channelId),

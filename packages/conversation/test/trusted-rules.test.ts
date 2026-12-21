@@ -73,7 +73,7 @@ describe('trusted rules (B4.29, B4.33)', () => {
 
   it('a Turn cannot carry trusted text', () => {
     expectTypeOf<Turn['parts'][number]['origin']>().toEqualTypeOf<'party'>();
-    expectTypeOf<ContentPart['origin']>().toEqualTypeOf<'party' | 'tool' | 'memory' | 'system_notice'>();
+    expectTypeOf<ContentPart['origin']>().toEqualTypeOf<'party' | 'tool' | 'memory' | 'system_notice' | 'brain'>();
     const rules = createRulesProvider({ shipped: 'Rule.' }).rules();
 
     const withRules: Turn = {
