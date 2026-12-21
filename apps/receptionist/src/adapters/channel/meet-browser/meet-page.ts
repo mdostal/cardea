@@ -678,7 +678,7 @@ export function meetPage(page: Page, capture = false) {
     },
     async capture(cb?: (packet: unknown) => void) {
       receive = cb;
-      return installed && page.evaluate(toggleCapture, cb ? true : 'pause');
+      return installed && page.evaluate<boolean, boolean | 'pause'>(toggleCapture, cb ? true : 'pause');
     },
     ensureCaptions,
     /** What the tab shows about breakout rooms; with `act`, presses that prompt's button. */
