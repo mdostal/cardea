@@ -23,7 +23,7 @@ const runInput = doctorInput.extend({
 export const doctorRunOperation: Operation<typeof runInput, typeof doctorOutput> = {
   name: 'doctor.run',
   description:
-    'Check the instance (Node, SQLite, home, file modes, ports, registry, adapters) and say how to fix each problem.',
+    'Check the instance (Node, SQLite, home, file modes, ports, registry, adapters) or use slug and meetings=true to check a hidden meeting seat, Google access and one Gemini Live turn.',
   input: runInput,
   slugArg: 'slug',
   output: doctorOutput,
@@ -62,11 +62,12 @@ export const doctorFixOperation: Operation<typeof doctorInput, typeof doctorOutp
   },
 };
 
-export const setupChromeOperation: Operation<typeof doctorInput, z.ZodString> = {
+const installed = z.strictObject({ message: z.string() });
+export const setupChromeOperation: Operation<typeof doctorInput, typeof installed> = {
   name: 'setup.chrome',
   description: 'Install Google Chrome Stable for hidden meeting seats on Linux x64.',
   input: doctorInput,
-  output: z.string(),
+  output: installed,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['admin'],
   class: 'approval_required',
@@ -85,6 +86,6 @@ export const setupChromeOperation: Operation<typeof doctorInput, z.ZodString> = 
         'Chrome setup failed. Check Linux x64, dpkg-deb, access to dl.google.com and whether chrome-stable already exists.',
       );
     }
-    return 'Installed Google Chrome Stable.';
+    return { message: 'Installed Google Chrome Stable.' };
   },
 };
