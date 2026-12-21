@@ -9,12 +9,19 @@
 //   before Chrome starts, and Cardea only ever connects to the loopback address it asked for.
 // - The port lives as long as the meeting: closing quits that Chrome, which closes the port.
 // - The profile is signed in by the operator by hand. Cardea never types a password.
+// - Chrome draws on the service's hidden display (display.ts), never on the operator's desktop unless the
+//   operator chose `desktop` at the terminal. It starts with an environment written out in full (that
+//   display's DISPLAY and an allowlist), on X11, muted, with the profile's own password store and no
+//   notifications, so it shows nothing, plays nothing and asks nothing on the desktop. A hidden display is
+//   not headless mode: it is the same ordinary Chrome, drawing where nobody looks.
 import { type ChildProcess, spawn } from 'node:child_process';
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { isIP } from 'node:net';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type Browser, type BrowserContext, chromium, type Page } from 'playwright-core';
 import { profileOf, profileReady, stableChrome } from './chrome.js';
+import type { DisplayHold } from './display.js';
 
 export const DEBUG_ADDRESS = '127.0.0.1';
 /** Chrome writes the port it chose, and the browser's path, to this file in the profile. */
@@ -50,12 +57,31 @@ export interface AttachOptions {
   binary: string;
   /** Where the debugging port listens. Loopback only. */
   address?: string;
+  /**
+   * The whole environment Chrome starts with: its display's (`chromeEnv`). Required, so no caller can let
+   * Chrome inherit the service's DISPLAY, WAYLAND_DISPLAY or session bus.
+   */
+  env: NodeJS.ProcessEnv;
   /** Test seam: extra switches placed before the start page. Production passes none. */
   extraArgs?: readonly string[];
 }
 
+/**
+ * Switches that keep Chrome off the operator's desktop: X11 only (its own display), no sound
+ * on the operator's speakers (the meeting's audio is read from its tracks, not heard), no keyring prompt,
+ * no notifications, no first-run or default-browser windows.
+ */
+export const DESKTOP_SAFE_SWITCHES = [
+  '--ozone-platform=x11',
+  '--mute-audio',
+  '--password-store=basic',
+  '--disable-notifications',
+  '--no-first-run',
+  '--no-default-browser-check',
+] as const;
+
 /** The program and arguments of the Chrome that Cardea attaches to. */
-export function attachCommand(dir: string, opts: AttachOptions): { binary: string; args: string[] } {
+export function attachCommand(dir: string, opts: Omit<AttachOptions, 'env'>): { binary: string; args: string[] } {
   const address = opts.address ?? DEBUG_ADDRESS;
   if (!isLoopbackAddress(address)) throw new NotLoopbackDebuggingError();
   return {
@@ -65,8 +91,7 @@ export function attachCommand(dir: string, opts: AttachOptions): { binary: strin
       `--remote-debugging-address=${address}`,
       // Chrome picks a free port and writes it to DevToolsActivePort in the profile.
       '--remote-debugging-port=0',
-      '--no-first-run',
-      '--no-default-browser-check',
+      ...DESKTOP_SAFE_SWITCHES,
       '--autoplay-policy=no-user-gesture-required',
       '--window-size=1280,900',
       '--lang=en-US',
@@ -165,6 +190,8 @@ export interface AttachedChrome {
   readonly context: BrowserContext;
   /** True when Cardea started this Chrome; false when it found one already open on the profile. */
   readonly started: boolean;
+  /** The process of the Chrome Cardea started; absent when it attached to one already open. */
+  readonly pid?: number;
 }
 
 /**
@@ -179,7 +206,8 @@ export async function attachChrome(dir: string, opts: AttachOptions): Promise<At
   if (!endpoint || !(await answers(address, endpoint))) {
     // A file left by a Chrome that is gone names a port somebody else may have now.
     rmSync(join(profileOf(dir), PORT_FILE), { force: true });
-    child = spawn(binary, args, { stdio: 'ignore' });
+    // The environment is the display's, in full: nothing of the service's is inherited.
+    child = spawn(binary, args, { env: opts.env, stdio: 'ignore' });
     child.on('error', () => {});
     try {
       endpoint = await started(dir, child, address);
@@ -239,6 +267,7 @@ export async function attachChrome(dir: string, opts: AttachOptions): Promise<At
     port,
     context,
     started: child !== undefined,
+    ...(child?.pid === undefined ? {} : { pid: child.pid }),
     close,
     async newPage() {
       const blank = context.pages().find((page) => page.url() === 'about:blank');
@@ -247,11 +276,29 @@ export async function attachChrome(dir: string, opts: AttachOptions): Promise<At
   };
 }
 
-/** Attach mode as Cardea uses it: Google Chrome Stable on a profile the operator signed in. */
-export async function openAttachedChrome(dir: string): Promise<AttachedChrome> {
+/** Attach mode as Cardea uses it: Google Chrome Stable on a profile the operator signed in, on the display. */
+export async function openAttachedChrome(dir: string, display: DisplayHold): Promise<AttachedChrome> {
   const binary = stableChrome();
   if (!binary || !profileReady(dir) || process.env.CARDEA_TEST === '1') throw new Error('Meet profile unavailable');
-  return attachChrome(dir, { binary });
+  const { env } = await display.acquire();
+  return attachChrome(dir, { binary, env });
+}
+
+/**
+ * Proves a display by starting Chrome on it: `binary` on a throwaway profile under the service's TMPDIR,
+ * attached and closed again, the profile deleted. Touches no receptionist's profile. True when it ran.
+ */
+export async function proveDisplay(binary: string, env: NodeJS.ProcessEnv): Promise<boolean> {
+  const dir = mkdtempSync(join(tmpdir(), 'cardea-display-proof-'));
+  try {
+    const chrome = await attachChrome(dir, { binary, env });
+    await chrome.close();
+    return true;
+  } catch {
+    return false;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /** Connect to the operator's already running Chrome. No launch, grants, navigation or Browser.close. */

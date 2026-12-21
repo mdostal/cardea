@@ -23,6 +23,7 @@ import type {
   OperationContext,
   SettingsChangeResult,
 } from '../types.js';
+import { surfaceOf } from '../types.js';
 import { adapterSettingsField, channelAdapterField } from './channels.js';
 import { slugField } from './fields.js';
 import { limitField, recordIdField } from './records.js';
@@ -316,6 +317,13 @@ export const meetingsJoinersAddOperation: Operation<typeof addInput, typeof join
   terminalSetup: async (home, { slug, adapter, settings }, services) =>
     services.meetings?.joinerSetup(home, { slug, adapter, settings: settings ?? {} }),
   async handler(ctx, { slug, adapter, settings }) {
+    // A joiner that draws on the operator's own screen (a visible window) is only ever chosen at the
+    // terminal, whichever surface asked (PANT-3218).
+    if (settings?.display === 'desktop' && surfaceOf(ctx) !== 'cli') {
+      throw new RefusedOperationError(
+        'display desktop opens Chrome on your own screen, so it is chosen at the terminal only: run cardea meetings joiners add there. Nothing changed.',
+      );
+    }
     const { typedConfirmation: _none, ...by } = changedBy(ctx);
     const wanted = { slug, adapter, settings: settings ?? {}, secrets: ctx.secrets ?? new Map() };
     return joinerChanged(adapter, await meetingsOf(ctx).addJoiner(ctx.home, wanted, by));
