@@ -125,6 +125,7 @@ it('uses the authenticated API context, rejects invalid output and hides exclude
     'calls.live.forward',
     'calls.recording.start',
     'receptionist.release',
+    'meetings.admit',
     'meetings.decline',
     'meetings.intro.approve',
     'meetings.intro.decline',

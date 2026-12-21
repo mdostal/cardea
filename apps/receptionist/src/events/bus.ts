@@ -12,6 +12,8 @@ import {
   ConversationEventSchema,
   type MeetingChatEvent,
   MeetingChatEventSchema,
+  type MeetingKnockEvent,
+  MeetingKnockEventSchema,
   type MeetingStateEvent,
   MeetingStateEventSchema,
   type NewConversationEvent,
@@ -51,6 +53,8 @@ export interface ConversationEventBus {
   publishMeeting(event: NewMeetingStateEvent): MeetingStateEvent;
   /** The meeting states of one receptionist: the operator's stream. Returns the unsubscribe function. */
   subscribeMeetings(filter: { scopeId: string }, fn: MeetingStateListener): () => void;
+  publishKnock(event: Omit<MeetingKnockEvent, 'seq' | 'at'>): void;
+  subscribeKnock(filter: { scopeId: string }, fn: (event: MeetingKnockEvent) => unknown): () => void;
   publishChat(event: Omit<MeetingChatEvent, 'seq' | 'at'>): void;
   subscribeChat(filter: { scopeId: string }, fn: (event: MeetingChatEvent) => unknown): () => void;
   stats(): EventBusStats;
@@ -133,6 +137,24 @@ export function createEventBus(opts: { clock: Clock; characterHoldMs?: number })
       emitter.on(ALL, listener);
       return () => {
         emitter.off(ALL, listener);
+      };
+    },
+    publishKnock(input) {
+      const seq = (seqs.get(input.scopeId) ?? 0) + 1;
+      const parsed = MeetingKnockEventSchema.safeParse({ ...input, seq, at: new Date(opts.clock.now()).toISOString() });
+      if (!parsed.success) {
+        counters.rejected++;
+        throw new Error('invalid meeting.knock event');
+      }
+      seqs.set(input.scopeId, seq);
+      counters.published++;
+      emitter.emit(`knock:${input.scopeId}`, parsed.data);
+    },
+    subscribeKnock({ scopeId }, fn) {
+      const listener = guard(fn);
+      emitter.on(`knock:${scopeId}`, listener);
+      return () => {
+        emitter.off(`knock:${scopeId}`, listener);
       };
     },
     publishChat(input) {

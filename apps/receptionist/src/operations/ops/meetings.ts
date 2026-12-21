@@ -12,6 +12,7 @@
 import { z } from 'zod';
 import { MeetingPlatformSchema } from '../../contracts/meeting.js';
 import { untrusted } from '../../control/untrusted.js';
+import { guestConfirmation, guestKey } from '../../meetings/admission.js';
 import { MEETING_STORE_STATES, type StoredMeeting } from '../../meetings/store.js';
 import { HAND_JOIN_MAX, type HandWay, handJoinConfirmation, maskedWay, readHandJoin } from '../../meetings/ways.js';
 import { RefusedOperationError } from '../registry.js';
@@ -256,6 +257,39 @@ export const meetingsJoinOperation: Operation<typeof joinInput, typeof actionOut
   },
 };
 
+const guestInput = z
+  .strictObject({
+    slug: oneInput.shape.slug,
+    id: oneInput.shape.id.optional(),
+    name: z
+      .string()
+      .max(200)
+      .refine((name) => !!guestKey(name)),
+    deny: z.boolean().default(false),
+    expect: z.boolean().default(false),
+  })
+  .refine(({ deny, expect }) => !(deny && expect));
+
+export const meetingsAdmitOperation: Operation<typeof guestInput, typeof actionOutput> = {
+  name: 'meetings.admit',
+  description:
+    'Admit or deny one waiting guest by display name, or allow one future knock in a running hosted meeting.',
+  input: guestInput,
+  output: actionOutput,
+  surfaces: { cli: true, api: true, mcp: false },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  confirm: {
+    required: () => true,
+    describe: ({ slug, ...decision }) => guestConfirmation(slug, decision),
+    scriptable: true,
+  },
+  async handler(ctx, { slug, ...decision }) {
+    return acted(await meetingsOf(ctx).admit(ctx.home, slug, decision, changedBy(ctx)));
+  },
+};
+
 const leaveInput = z.strictObject({ ...oneInput.shape, handed_over: z.boolean().default(false) });
 
 /** Leaves a meeting in progress, or stops a join under way. */
@@ -358,6 +392,7 @@ export const MEETINGS_OPERATIONS = [
   meetingsApproveOperation,
   meetingsDeclineOperation,
   meetingsJoinOperation,
+  meetingsAdmitOperation,
   meetingsLeaveOperation,
   meetingsOpenOperation,
   meetingsJoinersAddOperation,

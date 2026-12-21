@@ -13,6 +13,7 @@ import type {
   TextMeetingMedia,
 } from '../../../contracts/meeting.js';
 import type { LiveChatLine } from '../../../meetings/chat/types.js';
+import { knockDialog } from './admission.js';
 import type { MeetCameraConfig } from './camera.js';
 import { panelReader, panelWriter } from './chat.js';
 import { meetingEars } from './ears.js';
@@ -241,7 +242,7 @@ export function googleMeet(
 ) {
   let active: { id: string; close: () => Promise<void> } | undefined;
   const stopped: JoinResult = { state: 'refused', reason: 'not_admitted' };
-  async function enter({ target, meetingId, signal, onWaiting }: JoinRequest): Promise<JoinResult> {
+  async function enter({ target, meetingId, signal, onWaiting, onKnocks }: JoinRequest): Promise<JoinResult> {
     if (!target.link || !URL.canParse(target.link)) return { state: 'failed', reason: 'bad_target' };
     const url = new URL(target.link);
     if (
@@ -294,6 +295,19 @@ export function googleMeet(
       if (left.signal.aborted) return stopped;
       if (refusal) return { state: 'refused', reason: refusal };
       joined = true;
+      if (onKnocks && !left.signal.aborted) {
+        const path = url.pathname;
+        const poll = async () => {
+          await onKnocks({
+            read: async () => (left.signal.aborted ? null : tab.evaluate(knockDialog, { path })),
+            act: async (name, deny) =>
+              !left.signal.aborted && (await tab.evaluate(knockDialog, { path, action: { name, deny } })) !== null,
+          }).catch(() => {});
+          if (!left.signal.aborted) timer = clock.setTimeout(poll, 1000);
+        };
+        let timer = clock.setTimeout(poll, 0);
+        left.signal.addEventListener('abort', () => clock.clearTimeout(timer), { once: true });
+      }
       const onChat = cameraOpts?.onChat;
       if (onChat) {
         const read = panelReader(tab, url.pathname.split('/')[1] ?? '', (lines) => onChat(meetingId, lines), true);
