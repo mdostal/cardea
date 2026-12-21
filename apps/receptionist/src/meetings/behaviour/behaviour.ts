@@ -49,6 +49,8 @@ export interface MeetingBehaviourDeps {
 
 export interface MeetingBehaviour {
   readonly names: MeetingNames;
+  /** Raw audio has no words yet. In a group, wait for the address matcher. */
+  mayInterrupt(text?: string, speaker?: string): boolean;
   /** The rules around the engine of every conversation held in this meeting. */
   wrap(host: ConversationHost): ConversationHost;
   /** The first line of a conversation: the fixed opening, or the offer to take a message. */
@@ -146,6 +148,16 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
 
   return {
     names,
+    mayInterrupt(text, speaker) {
+      const label = speaker?.trim();
+      const group = onlyAddressed || (label && voices.size > 0 && !voices.has(label));
+      if (!group) return true;
+      return (
+        text !== undefined &&
+        (isAddressed(text, names.receptionistName, last, clock.now()) ||
+          asksToLeave(text, { receptionistName: names.receptionistName, group: true }))
+      );
+    },
     wrap: (host) => ({ begin: async (init) => wrapped(await host.begin(init)) }),
     openingLine: (mode, kept = keptNow()) =>
       mode === 'screen' ? meetingOpening(names, kept, !onlyAddressed) : meetingForwardFailedLine(names.answersFor),
