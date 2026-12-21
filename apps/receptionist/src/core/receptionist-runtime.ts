@@ -76,7 +76,7 @@ import {
   recordingPolicyOf,
 } from '../recording/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
-import { meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.js';
+import { type MeetingStance, meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.js';
 import { personaOf } from '../settings/persona.js';
 import {
   bookingOf,
@@ -127,6 +127,8 @@ export interface MeetingPath {
   mayForward: boolean;
   /** The fixed first line of a conversation; it says what is being recorded. */
   openingLine(mode: 'screen' | 'message_only'): string;
+  /** `meetings.stance`: take part in the meeting (the default), or screen it as a call (PANT-2716). */
+  stance?: MeetingStance;
   /** Puts the meeting's rules around the engine's conversations (meetings/behaviour). */
   wrap(host: ConversationHost): ConversationHost;
 }
@@ -179,6 +181,11 @@ export interface ReceptionistRuntimeDeps {
      * engine's realtime governor, with this runtime's cost mapping.
      */
     realtime?: { costMapping: RealtimeCostMapping };
+    /**
+     * The adapters that listen and speak on this path, for each conversation's usage record (PANT-2889).
+     * Absent: the voice runtime does both, or neither when it is speech-to-speech.
+     */
+    speech?: HostEventMeta['speech'];
   };
   /** The carrier's call recording, on a path that has one. */
   recorder?: CallRecorder;
@@ -751,6 +758,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             }
             const bookingStore = await openBookingStore(store);
             const session = createBookingSession({
+              inMeeting: meeting !== undefined,
               onSignal: (signal) => onSignal(sessionId, signal),
               adapter,
               store: bookingStore,
@@ -849,7 +857,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             return filter;
           },
           ...(takeover === undefined && meeting === undefined ? {} : { wrapEngine: steered }),
-          ...(meeting === undefined ? {} : { policy: meetingScreeningPolicy((mode) => meeting.openingLine(mode)) }),
+          ...(meeting === undefined
+            ? {}
+            : { policy: meetingScreeningPolicy((mode) => meeting.openingLine(mode), meeting.stance ?? 'meeting') }),
         }),
       );
 
@@ -882,6 +892,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           channel: { id: deps.path.channelId, kind: deps.path.channelKind ?? 'live' },
           clock,
           runtimeId: deps.path.runtimeId,
+          speech:
+            deps.path.speech ??
+            (() => (deps.path.realtime === undefined ? { stt: deps.path.runtimeId, tts: deps.path.runtimeId } : {})),
           opening: deps.path.opening ?? ((line) => line),
           covered: (sessionId, turn) =>
             elevationFilters.get(sessionId)?.mask(turn) ?? filters.get(sessionId)?.mask(turn),

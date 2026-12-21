@@ -23,11 +23,6 @@ export interface PlannedAdapter {
   readonly ticket: string;
 }
 
-/**
- * The capability the server providers are planned under. It is not one of the application's
- * capabilities yet (PANT-3022 adds it, with `host.ovh-us`): it is listed here so the choices show
- * greyed in "Where it runs" before the capability exists, and `adapters list host` answers.
- */
 export const HOST_CAPABILITY = 'host';
 
 export const PLANNED_ADAPTERS: readonly PlannedAdapter[] = Object.freeze([
@@ -70,13 +65,6 @@ export const PLANNED_ADAPTERS: readonly PlannedAdapter[] = Object.freeze([
   },
   // Servers to rent, for the "rent a server for me" choice of "Where it runs". Each is approval-required
   // when it is built (D41); OVH US is first.
-  {
-    id: 'host.ovh-us',
-    capability: HOST_CAPABILITY,
-    label: 'OVH (United States)',
-    about: 'Rents a server for you at OVH in the United States, after you approve it at the terminal.',
-    ticket: 'PANT-3022',
-  },
   {
     id: 'host.netcup',
     capability: HOST_CAPABILITY,

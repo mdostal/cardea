@@ -120,7 +120,8 @@ function mayRespondProblem(answers: Answers): string | undefined {
  */
 function plannedProblem(answers: Answers): string | undefined {
   for (const [key, value] of Object.entries(answers)) {
-    if (!(key.startsWith('adapters.') || key === 'reach.carrier' || key === 'where.place')) continue;
+    if (!(key.startsWith('adapters.') || key === 'reach.carrier' || key === 'where.place' || key === 'where.provider'))
+      continue;
     const refused = plannedRefusal(value, key === 'reach.carrier' ? NUMBERS_CAPABILITY : undefined);
     if (refused !== undefined) return `${key}: ${refused}`;
   }

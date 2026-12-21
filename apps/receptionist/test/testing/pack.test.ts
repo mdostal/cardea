@@ -11,12 +11,14 @@ import {
   packFetch,
   packSeams,
   readTestPack,
+  rewriteSocketUrl,
   rewriteUrl,
   TEST_HOME_MARKER,
   TEST_PACK_ENV,
   testHomeProblem,
   testPackSchema,
 } from '../../src/testing/pack.js';
+import { setSocketRewrite, socketUrl } from '../../src/testing/socket-url.js';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -157,6 +159,33 @@ describe('the fetch rewrite', () => {
     await wrapped(new Request('https://api.cal.com/v2/me', { method: 'POST', body: '{}' }));
     await expect(wrapped('https://example.org/')).rejects.toThrow('refused a request to example.org');
     expect(seen).toEqual(['http://127.0.0.1:4200/v2/bookings', 'http://127.0.0.1:4200/v2/me']);
+  });
+});
+
+describe('the socket rewrite (PANT-2788)', () => {
+  const hosts = { 'api.deepgram.com': 'http://127.0.0.1:4400' };
+
+  it('sends a mapped host to its loopback base over ws, keeping the path and query', () => {
+    expect(rewriteSocketUrl(new URL('wss://api.deepgram.com/v1/listen?model=nova-3'), hosts)?.href).toBe(
+      'ws://127.0.0.1:4400/v1/listen?model=nova-3',
+    );
+  });
+
+  it('leaves loopback sockets alone and refuses every other host', () => {
+    expect(rewriteSocketUrl(new URL('ws://127.0.0.1:9/x'), hosts)?.href).toBe('ws://127.0.0.1:9/x');
+    expect(rewriteSocketUrl(new URL('wss://example.org/x'), hosts)).toBeUndefined();
+    expect(rewriteSocketUrl(new URL('https://api.deepgram.com/v1/speak'), hosts)).toBeUndefined();
+  });
+
+  it('is used by socketUrl once installed, and refuses unmapped hosts', () => {
+    expect(socketUrl('wss://api.deepgram.com/v1/listen')).toBe('wss://api.deepgram.com/v1/listen');
+    setSocketRewrite((url) => rewriteSocketUrl(url, hosts));
+    try {
+      expect(socketUrl('wss://api.deepgram.com/v1/listen')).toBe('ws://127.0.0.1:4400/v1/listen');
+      expect(() => socketUrl('wss://example.org/v1')).toThrow('refused a socket to example.org');
+    } finally {
+      setSocketRewrite((url) => url);
+    }
   });
 });
 

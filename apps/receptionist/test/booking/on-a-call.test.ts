@@ -10,9 +10,12 @@ import {
   type Turn,
 } from '@cardea/conversation';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createBookingSession } from '../../src/booking/index.js';
+import { createBookingService, createBookingSession } from '../../src/booking/index.js';
+import { protectedBlockOf } from '../../src/settings/protected.js';
+import { bookingOf } from '../../src/settings/schema.js';
 import { bookingDb } from '../support/booking-store.js';
 import { calcomBookingAdapter, fakeCalcomBooking } from '../support/fake-calcom-booking.js';
+import { fakeGoogle } from '../support/fake-google-booking.js';
 
 function partyTurn(sessionId: string, text: string): Turn {
   return {
@@ -224,4 +227,86 @@ describe('D4.14 booking on a call (booking.mode: book)', () => {
     const [created] = [...server.state.bookings.values()];
     expect(created?.attendee.phoneNumber).toBeUndefined();
   });
+});
+
+it.each(['hold', 'book'] as const)('PANT-3213 moves only the caller’s Google invitation (%s)', async (mode) => {
+  const { db, store } = await bookingDb();
+  try {
+    const { adapter, calls, event } = fakeGoogle();
+    const now = () => Date.parse('2026-12-14T10:00:00Z');
+    const contact = partyTurn('call', '').contact;
+    const settings = {
+      mode: 'book' as const,
+      event_type: 'google-secondary-30m',
+      days_ahead: 4,
+      daily_limit: 10,
+      time_zone: 'UTC',
+      ...(mode === 'book' ? { reschedule_mode: mode } : {}),
+    };
+    const opts = { store, adapter, now, contact, settings, confirmedEmail: 'alex@example.com' };
+    const signal = () => AbortSignal.timeout(5000);
+    async function ask(type: 'select' | 'booking_reschedule', text: string, caller = contact) {
+      const session = createBookingSession({ ...opts, contact: caller });
+      await session.refreshOffers(signal());
+      session.heard(text);
+      const option = session.offered()[0]!;
+      expect(JSON.stringify(session.contextParts())).not.toMatch(/alex@example|evt-1|Private title/);
+      const conv = await createConversation(
+        {
+          rules: createRulesProvider({ shipped: 'Offer free times.' }).rules(),
+          limits: defaultLimits,
+          llm: scriptedLlm([
+            { say: 'Done!', action: { type, optionId: option.optionId }, facts: { name: 'Alex Example' } },
+          ]),
+          guard: session.wrapGuard((ev) => ev),
+          clock: { now },
+          allowedTargets: [],
+          allowedOptions: session.allowedOptions,
+          onSelect: session.onSelect,
+          onBookingReschedule: session.onBookingReschedule,
+          context: async () => session.contextParts(),
+          scriptedLines: { apology: 'Sorry.', limit: 'Limit.', refusal: 'Refused.', handoff: 'Message.' },
+        },
+        { sessionId: 'call', contact: caller },
+      );
+      const replies = await collectReplies(conv.handler({ ...partyTurn('call', text), contact: caller }, signal()));
+      return replies.join('');
+    }
+    expect(await ask('select', 'Book the first time')).toContain('You are booked');
+    const [original] = await store.list();
+    const attendees = structuredClone(event.attendees);
+    expect(attendees).toMatchObject([{ email: 'alex@example.com' }]);
+    event.summary = 'Private title';
+    const move = 'Move my call to 9 tomorrow';
+    for (const caller of [
+      { ...contact, contactId: 'someone-else' },
+      { ...contact, assurance: 'claimed' as const },
+    ]) {
+      expect(await ask('booking_reschedule', "Move Alex's meeting evt-1 to 9 tomorrow", caller)).toBe(
+        'I cannot move that appointment. I can take a message instead.',
+      );
+    }
+    expect(await store.list()).toHaveLength(1);
+    expect(bookingOf({}).reschedule_mode).toBe('hold');
+    expect(protectedBlockOf('booking.reschedule_mode')).toBe('booking_settings');
+    const reply = await ask('booking_reschedule', move);
+    if (mode === 'hold') {
+      expect(reply).toContain('requested a move');
+      expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
+      const request = (await store.list()).find((b) => b.state === 'requested')!;
+      expect(request.move?.id).toBe(original!.id);
+      const service = createBookingService(store, adapter, { time_zone: 'UTC', meet_link: true, now });
+      expect((await service.approve(request.id)).ok).toBe(true);
+      expect((await service.approve(request.id)).ok).toBe(false);
+    } else expect(reply).toContain('has been moved');
+    const patches = calls.filter((c) => c.method === 'PATCH');
+    expect(patches).toHaveLength(1);
+    expect(patches[0]!.url.pathname).toMatch(/\/events\/evt-1$/);
+    expect(patches[0]!.url.searchParams.get('sendUpdates')).toBe('all');
+    expect(event.start).toMatchObject({ dateTime: '2026-12-15T09:00:00.000Z' });
+    expect(event.attendees).toEqual(attendees);
+    expect(await store.list()).toMatchObject([{ id: original!.id, slotStart: '2026-12-15T09:00:00.000Z' }]);
+  } finally {
+    await db.close();
+  }
 });

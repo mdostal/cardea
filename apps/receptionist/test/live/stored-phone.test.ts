@@ -94,6 +94,7 @@ describe('live events on the stored phone path', () => {
       'character.state',
       'runtime.signal',
       'character.state',
+      'usage.recorded',
       'action.decided',
       'session.ended',
     ]);
@@ -229,8 +230,20 @@ describe('live events on the stored phone path', () => {
     await call.sessionEnded();
     expect((await call.operator({ kind: 'accept' })).bridged).toBe(true);
     await until(async () => (await phone?.live())?.length === 0);
-    expect((await phone.events(id)).events.slice(-2)).toMatchObject([
+    // The usage is the screening's: Twilio carried, heard and spoke it until the handoff, not the bridged
+    // call after it (docs/usage.md).
+    expect((await phone.events(id)).events.slice(-3)).toMatchObject([
       { type: 'forward.result', data: { targetId: 'operator', reached: 'yes' } },
+      {
+        type: 'usage.recorded',
+        data: {
+          items: [
+            { capability: 'carrier', adapterId: 'channel.phone-twilio', unit: 'ms' },
+            { capability: 'stt', adapterId: 'channel.phone-twilio', unit: 'ms' },
+            { capability: 'tts', adapterId: 'channel.phone-twilio', unit: 'chars' },
+          ],
+        },
+      },
       { type: 'session.ended', data: { outcome: 'forwarded', targetId: 'operator', reached: 'yes' } },
     ]);
     // The operator and the caller are talking now; that part is not recorded (docs/recording.md).

@@ -71,7 +71,7 @@ export function createPitchController(config: SellersConfig): PitchController {
       return outcome;
     },
     gateAction(action) {
-      if (action.type === 'select' || action.type === 'send_link') return null;
+      if (action.type === 'select' || action.type === 'booking_reschedule' || action.type === 'send_link') return null;
       return action;
     },
     evaluateReply(reply, opts) {

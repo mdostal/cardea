@@ -44,6 +44,7 @@ export interface StoredBooking {
   meetingUrl: string | null;
   origin: BookingOrigin;
   /** The one-use booking link sent to the caller (states `link_sent`, `link_failed`). */
+  move?: { id: string; from: string };
   linkUrl: string | null;
   linkExpiresAt: string | null;
   createdAt: string;
@@ -66,6 +67,7 @@ export interface NewBookingRecord {
   guests?: readonly StoredGuest[];
   meetingLink?: boolean;
   origin?: BookingOrigin;
+  move?: { id: string; from: string };
   linkUrl?: string;
   linkExpiresAt?: string;
   now?: string;
@@ -89,6 +91,8 @@ interface BookingRow {
   meeting_link: number | null;
   meeting_url: string | null;
   origin: string | null;
+  move_of: string | null;
+  move_from: string | null;
   link_url: string | null;
   link_expires_at: string | null;
   created_at: string;
@@ -128,6 +132,7 @@ function toRecord(row: BookingRow): StoredBooking {
     meetingLink: row.meeting_link === null ? null : row.meeting_link === 1,
     meetingUrl: row.meeting_url,
     origin: row.origin === 'operator' ? 'operator' : 'caller',
+    ...(row.move_of ? { move: { id: row.move_of, from: row.move_from ?? '' } } : {}),
     linkUrl: row.link_url ?? null,
     linkExpiresAt: row.link_expires_at ?? null,
     createdAt: row.created_at,
@@ -139,6 +144,7 @@ function toRecord(row: BookingRow): StoredBooking {
 export const STUCK_AFTER_MS = 60_000;
 
 export interface BookingStore {
+  upcoming(contactId: string, eventTypeId: string, now: number): Promise<StoredBooking | undefined>;
   create(record: NewBookingRecord): Promise<StoredBooking>;
   get(id: string): Promise<StoredBooking | undefined>;
   list(limit?: number): Promise<StoredBooking[]>;
@@ -176,6 +182,15 @@ export async function openBookingStore(store: Store): Promise<BookingStore> {
   };
 
   return {
+    async upcoming(contactId, eventTypeId, now) {
+      const rows = await store.all<BookingRow>(
+        `SELECT * FROM booking_requests WHERE contact_id=? AND origin='caller'
+        AND state='booked' AND provider_booking_id IS NOT NULL AND event_type_id=?
+        AND julianday(slot_start)>julianday(?) LIMIT 2`,
+        [contactId, eventTypeId, new Date(now).toISOString()],
+      );
+      return rows.length === 1 && rows[0] ? toRecord(rows[0]) : undefined;
+    },
     async create(record: NewBookingRecord): Promise<StoredBooking> {
       const id = `bk_${randomUUID().slice(0, 12)}`;
       const now = record.now ?? new Date().toISOString();
@@ -184,8 +199,8 @@ export async function openBookingStore(store: Store): Promise<BookingStore> {
           id, contact_id, event_type_id, slot_start, slot_end, state, provider_booking_id,
           attendee_name, attendee_email, attendee_phone, attendee_time_zone, note,
           title, guests_json, meeting_link, origin,
-          link_url, link_expires_at, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          move_of, move_from, link_url, link_expires_at, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           id,
           record.contactId ?? null,
@@ -203,6 +218,8 @@ export async function openBookingStore(store: Store): Promise<BookingStore> {
           record.guests && record.guests.length > 0 ? JSON.stringify(record.guests) : null,
           record.meetingLink === undefined ? null : record.meetingLink ? 1 : 0,
           record.origin ?? 'caller',
+          record.move?.id ?? null,
+          record.move?.from ?? null,
           record.linkUrl ?? null,
           record.linkExpiresAt ?? null,
           now,

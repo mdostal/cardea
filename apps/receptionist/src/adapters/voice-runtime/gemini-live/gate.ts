@@ -6,7 +6,7 @@
 //   whole reply passed the guard.
 // - `cut`: release as it comes; a finding cuts it (a leak may be heard up to the cut).
 // - `text_out`: Live answers in text and the TTS voice speaks it; no Live audio passes this gate.
-import { MULAW_BYTES_PER_MS } from './audio.js';
+import { MULAW_BYTES_PER_MS } from '../phone-audio.js';
 
 export const GATE_MODES = Object.freeze(['strict', 'text_out', 'cut'] as const);
 export type GateMode = (typeof GATE_MODES)[number];

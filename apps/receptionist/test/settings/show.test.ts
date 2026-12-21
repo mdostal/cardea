@@ -62,6 +62,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'meetings.order                      dial_in, browser, hosted',
         'meetings.record_audio               false',
         'meetings.listen                     conversation',
+        'meetings.stance                     meeting',
         'meetings.dial_in.allowed_countries  own',
         'meetings.dial_in.settle_seconds     8',
         'meetings.sync_minutes               5',
@@ -73,6 +74,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'meetings.max_joins_per_day          8',
         'meetings.max_concurrent_meetings    1',
         'meetings.keep_days                  30',
+        'meetings.deaf_notice_seconds        90',
         'meetings.opening_line               default',
         'meetings.display_name               default',
         'meetings.ai_clients_may_join        true',
@@ -90,6 +92,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'booking.hold_in_meetings            false',
         'booking.meet_link                   true',
         'booking.create_mode                 hold',
+        'booking.reschedule_mode             hold',
         'sellers.signs                       Vague about who they are, or changes when asked; Could be sent to anyone; names nothing specific to this operator; Answers a direct question with another offer; Asks for money, a login, a file, or another app',
         'sellers.standing_offer              none',
         'sellers.keep_limit                  6',
@@ -132,6 +135,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'character       -               -',
         'outreach_check  -               -',
         'contacts_sink   -               -',
+        'host            -               -',
         '',
       ].join('\n'),
     );
@@ -159,6 +163,13 @@ describe('R0.15 settings: show (B5.8)', () => {
     };
     const mechanism = createAdapterMechanism({ env: {}, adapters: [...ADAPTERS, withCredentialField] });
     const service = createSettingsServices({ registry: mechanism.registry });
+    expect(
+      await service.setAdapter(
+        h.home,
+        { slug: slug('studio'), capability: 'host', adapter: 'host.ovh-us', settings: {} },
+        CLI,
+      ),
+    ).toMatchObject({ ok: false, reason: expect.stringContaining('install') });
     const set = await service.setAdapter(
       h.home,
       {
