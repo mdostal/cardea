@@ -305,8 +305,10 @@ describe('a browser signed in with a pairing code', () => {
       'where.show',
       'wizard.stack',
     ]);
-    for (const op of closed) {
-      const answer = await browser.confirmed(op.name, inputs[op.name] ?? { slug: SLUG });
+    // The exclusion list now fills a 120-request token bucket. Use two equally scoped sessions.
+    const other = await signInBrowser(p);
+    for (const [index, op] of closed.entries()) {
+      const answer = await (index % 2 === 0 ? browser : other).confirmed(op.name, inputs[op.name] ?? { slug: SLUG });
       expect(answer.status, op.name).toBe(403);
       expect(answer.body.error.code, op.name).toBe(op.scopes.includes('admin') ? 'approval_required' : 'forbidden');
     }
