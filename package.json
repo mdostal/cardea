@@ -22,6 +22,7 @@
     "acceptance:daily-use": "CARDEA_DAILY_USE=1 vitest run --maxWorkers=1 daily-use.test.ts",
     "acceptance:memory": "node scripts/acceptance-memory.mjs && node scripts/acceptance-recovery.mjs && node scripts/acceptance-restore-drill.mjs",
     "acceptance:new-operator": "bash scripts/new-operator",
+    "acceptance:personas": "node --import tsx scripts/research/persona-sim/replay.mjs",
     "acceptance:callers": "vitest run --maxWorkers=1 --disableConsoleIntercept apps/receptionist/test/e2e/test-pack-start.test.ts -t acceptance:callers",
     "acceptance:inbound": "vitest run --maxWorkers=1 --disableConsoleIntercept apps/receptionist/test/e2e/inbound-desk.test.ts -t acceptance:inbound",
     "scan": "node scripts/scan.mjs",
