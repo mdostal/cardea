@@ -64,6 +64,17 @@ export function chromeEnv(parent: Env, display: string): Env {
   return { ...allowlistedEnv(parent), DISPLAY: display };
 }
 
+/**
+ * The environment of a Chrome on a display of `adapter`. A hidden display gets `chromeEnv` and nothing more.
+ * `existing` and `desktop` are the service's own DISPLAY by choice, so they also get that display's own
+ * XAUTHORITY: without its key an X server that asks for one (an Xwayland desktop does) turns Chrome away.
+ */
+export function displayEnv(adapter: DisplayAdapterId, parent: Env, display: string): Env {
+  const env = chromeEnv(parent, display);
+  const ownDisplay = adapter === 'existing' || adapter === 'desktop';
+  return ownDisplay && parent.XAUTHORITY ? { ...env, XAUTHORITY: parent.XAUTHORITY } : env;
+}
+
 /** The program `name` on `env`'s PATH (absolute directories only), or undefined. */
 export function onPath(name: string, env: Env): string | undefined {
   for (const directory of env.PATH?.split(delimiter) ?? []) {
@@ -380,7 +391,7 @@ export function createDisplay(options: DisplayOptions): Display {
   const view = (r: Running): RunningDisplay => ({
     adapter: r.adapter,
     display: r.display,
-    env: chromeEnv(env, r.display),
+    env: displayEnv(r.adapter, env, r.display),
     ...(r.child?.pid === undefined ? {} : { pid: r.child.pid }),
   });
 

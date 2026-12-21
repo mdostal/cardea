@@ -15,6 +15,7 @@ const STEPS = [
   'run typecheck',
   'run build',
   'run test:verify',
+  'run test:hidden-chrome',
   'run scan',
   'run docs-check',
   'run smoke',

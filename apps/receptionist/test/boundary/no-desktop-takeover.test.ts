@@ -13,6 +13,7 @@ import {
   DESKTOP_ENV,
   DESKTOP_ENV_PREFIX,
   DISPLAY_CHOICES,
+  displayEnv,
   displayOrder,
 } from '../../src/adapters/channel/meet-browser/display.js';
 
@@ -87,6 +88,10 @@ describe('the Meet display never inherits the desktop (PANT-3218)', () => {
     expect(env.DISPLAY).toBe(':9');
     expect(env.DISPLAY).not.toBe(parent.DISPLAY);
     expect(Object.keys(env).sort()).toEqual(['DISPLAY', 'HOME', 'LANG', 'PATH', 'TMPDIR', 'TZ']);
+    // A hidden display's Chrome never gets the desktop's X authority either.
+    for (const hidden of ['gamescope-headless', 'xvfb'] as const) {
+      expect(desktop(displayEnv(hidden, parent, ':9'))).toEqual(['DISPLAY']);
+    }
   });
 
   it('auto never takes the desktop, and the service DISPLAY only with display_existing_ok', () => {

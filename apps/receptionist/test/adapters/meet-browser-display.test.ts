@@ -18,6 +18,7 @@ import {
   DISPLAY_ENV_ALLOWLIST,
   type Display,
   type DisplayHost,
+  displayEnv,
   displayOrder,
   hasVulkanDevice,
   holdDisplay,
@@ -203,6 +204,28 @@ describe('the environment of a display and its Chrome (PANT-3218)', () => {
     expect(env.DISPLAY).toBe(':7');
     expect(desktopNames(env)).toEqual(['DISPLAY']);
     expect(env.SOME_SECRET_TOKEN).toBeUndefined();
+  });
+
+  it("hands a display's X authority on only for the service's own display, chosen as existing or desktop", () => {
+    const parent = desktopEnv('/usr/bin');
+    for (const hidden of ['gamescope-headless', 'xvfb'] as const) {
+      expect(displayEnv(hidden, parent, ':7')).toEqual(chromeEnv(parent, ':7'));
+    }
+    for (const own of ['existing', 'desktop'] as const) {
+      const env = displayEnv(own, parent, ':0');
+      expect(env.XAUTHORITY).toBe(parent.XAUTHORITY);
+      expect(desktopNames(env).sort()).toEqual(['DISPLAY', 'XAUTHORITY']);
+    }
+  });
+
+  it('gives an existing display its DISPLAY and nothing else of the desktop', async () => {
+    const display = createDisplay({ choice: 'existing', existingOk: true, env: desktopEnv('/nowhere') });
+    const running = await display.acquire();
+    expect(running).toMatchObject({ adapter: 'existing', display: ':0' });
+    expect(running.pid).toBeUndefined();
+    expect(running.env.WAYLAND_DISPLAY).toBeUndefined();
+    expect(running.env.DBUS_SESSION_BUS_ADDRESS).toBeUndefined();
+    await display.stop();
   });
 });
 
