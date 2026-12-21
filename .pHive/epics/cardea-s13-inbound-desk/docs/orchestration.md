@@ -89,7 +89,7 @@ cardea approve with terminal code typed back (D41, D93) may revalidate
 targets and atomically swap a matching revision. Reject missing defaults,
 foreign IDs, expired, denied, replayed or stale requests. Audit each result.
 
-Commit owner, generation, reason, audit and D46 event outbox in one install
+Commit owner, generation, reason, audit and D47 event outbox in one install
 transaction. Each hand-off compares current owner and generation, revokes
 old draft send rights and publishes desk.handed_off with item ID, from,
 to, verdict, reason code, actor, time and sequence. Replay by item and
