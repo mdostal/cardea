@@ -187,6 +187,8 @@ D82 belongs to PANT-2919. D83 to D85 remain reserved. See D97 to D101 for meetin
 
 103. **D101 — The browser joiner follows Meet breakouts (PANT-2757).** Follow assignment and return under one meeting record, with a new conversation on room entry. Resume captions and chat there. Report moves by room number and leave with a visible failure if the move cannot be confirmed.
 
+104. **D102 — Sign in the dedicated Google profile (PANT-3219, operator decision 20 Dec 2026).** This replaces manual-only sign-in for Meet. Approve the account and bind joiner.google_password through the receptionist secret store (Portunus injection in Pantheon). Only the hidden browser driver may use the password. Verify the account before joining. Stop on any challenge. Never copy a session between profiles or save account screenshots, page contents or credentials in events.
+
 ---
 
 ## Decision History (D3–D7 as presented at kickoff)

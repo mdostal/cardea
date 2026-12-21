@@ -8,7 +8,7 @@
 // - The debugging port is chosen by Chrome and bound to a loopback address; any other address is refused
 //   before Chrome starts, and Cardea only ever connects to the loopback address it asked for.
 // - The port lives as long as the meeting: closing quits that Chrome, which closes the port.
-// - The profile is signed in by the operator by hand. Cardea never types a password.
+// - D102: only the hidden sign-in driver may enter a scoped password. Never copy a profile.
 // - Chrome draws on the service's hidden display (display.ts), never on the operator's desktop unless the
 //   operator chose `desktop` at the terminal. It starts with an environment written out in full (that
 //   display's DISPLAY and an allowlist), on X11, muted, with the profile's own password store and no
