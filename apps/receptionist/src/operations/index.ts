@@ -4,6 +4,7 @@ import { INBOUND_OPERATIONS } from './ops/inbound.js';
 import { dmConfigure, dmIntake, linkedinMarkSentOperation, linkedinPasteOperation } from './ops/linkedin.js';
 import { outreachMark, outreachUnmark } from './ops/outreach.js';
 import { QUARANTINE_OPERATIONS } from './ops/quarantine.js';
+import { setupApplyOperation } from './ops/setup-apply.js';
 import { THREADS_OPERATIONS } from './ops/threads.js';
 import { TRUST_OPERATIONS } from './ops/trust.js';
 // The one operations registry. Add an operation by defining it under ops/ and listing it here; the
@@ -148,6 +149,7 @@ export const ALL_OPERATIONS = [
   contactsForgetOperation,
   memoryExportOperation,
   retentionRunOperation,
+  setupApplyOperation,
   wizardNextOperation,
   wizardStackOperation,
   numbersSearchOperation,

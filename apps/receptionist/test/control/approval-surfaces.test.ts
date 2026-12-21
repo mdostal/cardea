@@ -194,6 +194,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "setup.apply",
+          "when": "always",
+        },
+        {
           "operation": "storage.backup",
           "when": "always",
         },

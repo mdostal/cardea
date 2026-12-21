@@ -372,7 +372,7 @@ export function withChoices(
   }
   if (choices.booking) {
     document = { ...document, booking: choices.booking };
-    for (const key of Object.keys(choices.booking)) rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'booking.' + key });
+    for (const key of Object.keys(choices.booking)) rows.push({ kind: SETTINGS_CHANGED, ...by, key: `booking.${key}` });
   }
   const invites = withInvitations(document, choices.invitations);
   document = invites.document;
@@ -382,15 +382,15 @@ export function withChoices(
     for (const block of ['meetings', 'booking'] as const) {
       if (!setup[block]) continue;
       document = { ...document, [block]: { ...document[block], ...setup[block] } };
-      for (const key of Object.keys(setup[block])) rows.push({ kind: SETTINGS_CHANGED, ...by, key: block + '.' + key });
+      for (const key of Object.keys(setup[block])) rows.push({ kind: SETTINGS_CHANGED, ...by, key: `${block}.${key}` });
     }
     if (setup.level !== undefined) {
       document = { ...document, level: setup.level };
-      rows.push({kind: SETTINGS_CHANGED, ...by, key:'level', from:preset.level, to: setup.level});
+      rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'level', from: preset.level, to: setup.level });
     }
     if (setup.may_respond !== undefined) {
-      document = {...document, response_rules:{...document.response_rules,may_respond:setup.may_respond}};
-      rows.push({kind: SETTINGS_CHANGED, ...by, key:'response_rules.may_respond', to:String(setup.may_respond)});
+      document = { ...document, response_rules: { ...document.response_rules, may_respond: setup.may_respond } };
+      rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'response_rules.may_respond', to: String(setup.may_respond) });
     }
   }
   // How it sounds (PANT-3007): only what differs from the defaults is stored, each named in its own audit row.
@@ -1841,7 +1841,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
               kind: SETTINGS_CHANGED as typeof SETTINGS_CHANGED,
               receptionistId,
               ...madeBy(by, true),
-              key: 'booking.' + key,
+              key: `booking.${key}`,
             })),
             ...invites.changed.map((changed) => ({
               kind: SETTINGS_CHANGED as typeof SETTINGS_CHANGED,

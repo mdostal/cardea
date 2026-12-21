@@ -650,7 +650,7 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
       ...planned.receptionist,
       choices: {
         ...planned.receptionist.choices,
-        ...(ctx.scripted ? {scripted:ctx.scripted}:{}),
+        ...(ctx.scripted ? { scripted: ctx.scripted } : {}),
         by: {
           actor: ctx.by.actor,
           surface: ctx.by.via,
@@ -711,7 +711,6 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
           await prepared.cleanup?.();
         }
       }
-
     }
 
     if (planned.characterImport !== undefined) {

@@ -1024,6 +1024,11 @@ export interface OperationConfirm<I> {
    * What this call would do to what is stored now, as fixed text and counts, shown to the person at the
    * terminal before they confirm or approve. It changes nothing; a throw ends the call unconfirmed.
    */
+  /** A batch has one summary and separately confirmed terminal decisions. */
+  batch?(
+    check: ApprovalCheck,
+    input: I,
+  ): Promise<{ summary: string; decisions: string[]; fields: TerminalSecretField[] }>;
   preview?(ctx: OperationContext, input: I): Promise<string>;
   scriptable: boolean | ((input: I) => boolean);
 }
