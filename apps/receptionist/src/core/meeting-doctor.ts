@@ -137,7 +137,13 @@ export async function meetingDoctor(home: HomePath, slug: Slug, core: Pick<Adapt
       booked &&
       (await attempt(async () => {
         const result = await runtime.resolver.get(slug, 'booking');
-        return result.ok && 'listEvents' in result.instance && typeof result.instance.listEvents === 'function';
+        return (
+          result.ok &&
+          typeof result.instance === 'object' &&
+          result.instance !== null &&
+          'listEvents' in result.instance &&
+          typeof result.instance.listEvents === 'function'
+        );
       }));
     findings.push(
       linkage(
