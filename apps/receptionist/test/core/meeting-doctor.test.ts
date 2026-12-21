@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Secret } from '@cardea/conversation';
 import { expect, it, vi } from 'vitest';
@@ -58,7 +58,9 @@ it.runIf(process.platform === 'linux' && process.arch === 'x64' && hasDpkg())(
       'Package: fixture\nVersion: 1\nArchitecture: all\nMaintainer: Example\nDescription: fixture\n',
     );
     writeFileSync(join(pkg, chromeFile), 'fixture', { mode: 0o755 });
-    const bytes = execFileSync('dpkg-deb', ['--build', pkg, '-']);
+    const file = join(root, 'fixture.deb');
+    execFileSync('dpkg-deb', ['--build', pkg, file]);
+    const bytes = readFileSync(file);
     await installChrome(root, async (url, init) => {
       expect(url).toBe(stablePackage);
       expect(init?.redirect).toBe('error');
