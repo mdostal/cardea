@@ -5,6 +5,7 @@ import type {
   JoinRequest,
   JoinResult,
   MeetingAudioMetric,
+  MeetingHearingSample,
   MeetingRoomSignal,
   MeetingStateSignal,
   MeetingUtterance,
@@ -43,6 +44,8 @@ type Controls = ReturnType<typeof meetPage>;
 
 /** How often the caption loop also looks for breakout rooms: every so many reads. */
 const ROOMS_EVERY = 5;
+/** How often, in reads, captions found off are turned on again (PANT-2804). */
+const CAPTIONS_EVERY = 25;
 
 export function mediaFor(
   page: Controls,
@@ -57,10 +60,14 @@ export function mediaFor(
   const states = new Set<(event: MeetingStateSignal) => void>();
   const listeners = new Set<(line: MeetingUtterance) => void>();
   const movers = new Set<(signal: MeetingRoomSignal) => void>();
+  const hearingListeners = new Set<(sample: MeetingHearingSample) => void>();
   let read = captionReader();
   const echo = createEchoGuard(clock.now);
   const rooms = roomTracker();
   let reads = 0;
+  let captioning = false;
+  /** Somebody else's caption rows as last seen, to tell words still coming through. */
+  let theirs = new Map<number, string>();
   let people: number | undefined;
   let speaking: AbortController | undefined;
   let timer: unknown;
@@ -102,6 +109,7 @@ export function mediaFor(
       if (signal.kind === 'moved') {
         // Another call: what was on screen belongs to the room it left, and captions are off again.
         read = captionReader();
+        theirs.clear();
         people = undefined;
         await page.ensureCaptions().catch(() => {});
       }
@@ -127,6 +135,28 @@ export function mediaFor(
         people = sample.count;
       }
       ears.captions(read(sample.captions, clock.now()));
+      if (!left.aborted && !rooms.moving()) {
+        const { captionsOn, othersSpeaking } = sample;
+        const seen = new Map<number, string>();
+        let othersCaptioned = false;
+        for (const { id, speaker, text } of sample.captions) {
+          if (!text || !speaker || /^you(?:\s*\(.*\))?$/i.test(speaker)) continue;
+          seen.set(id, text);
+          if (theirs.get(id) !== text && !echo.isEcho(text)) othersCaptioned = true;
+        }
+        theirs = seen;
+        for (const cb of hearingListeners) cb({ captionsOn, othersSpeaking, othersCaptioned });
+        // Somebody turned the captions off: turned on again now and then, never waited for here.
+        if (!captionsOn && !captioning && reads % CAPTIONS_EVERY === 0) {
+          captioning = true;
+          void page
+            .ensureCaptions()
+            .catch(() => {})
+            .finally(() => {
+              captioning = false;
+            });
+        }
+      }
       if (!left.aborted) timer = clock.setTimeout(poll, 200);
     } catch {
       emit('lost');
@@ -153,6 +183,9 @@ export function mediaFor(
     },
     onRoom(cb) {
       movers.add(cb);
+    },
+    onHearing(cb) {
+      hearingListeners.add(cb);
     },
     async sendChat(text) {
       if (left.aborted) throw new Error('Meet chat unavailable');

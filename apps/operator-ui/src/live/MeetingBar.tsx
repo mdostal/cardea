@@ -68,6 +68,12 @@ function useMaxMinutes(slug: string, wanted: boolean): number | null {
   return minutes;
 }
 
+/** The banner while it cannot hear the meeting: what is wrong, and what the operator can do. */
+function deafText(cause: string): string {
+  const why = reasonText('hearing_lost', cause);
+  return `${stateText('hearing_lost')}${why ? `: ${why}` : ''}. Open the meeting to check its captions and sound.`;
+}
+
 export interface MeetingBarProps {
   slug: string;
   events: readonly StreamEvent[];
@@ -184,6 +190,13 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
         {leaving && !meeting.over ? 'Leaving the meeting' : stateText(meeting.state)}
         {reason ? `: ${reason}` : null}
       </StatusLine>
+      {meeting.deaf !== undefined && !meeting.over ? (
+        <div className="meeting-deaf" role="alert" data-hearing="lost">
+          <StatusLine tone="warn" still>
+            {deafText(meeting.deaf)}
+          </StatusLine>
+        </div>
+      ) : null}
       {row && known ? <MeetingText untrusted={known.untrusted} at={`meetings[${index}]`} /> : null}
       {meeting.over ? null : (
         <div className="meeting-actions">
