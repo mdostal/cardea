@@ -13,8 +13,8 @@ describe('a whole address in a meeting line (PANT-3069)', () => {
   it('skips a longer address that holds it', () => {
     expect(holdsWholeAddress('dana.avery@example.com', 'avery@example.com')).toBe(false);
     expect(holdsWholeAddress('joann@corp.example', 'ann@corp.example')).toBe(false);
-    expect(holdsWholeAddress('x@example.com.au', 'x@example.com')).toBe(false);
-    expect(holdsWholeAddress('x@example.com-mail.org', 'x@example.com')).toBe(false);
+    expect(holdsWholeAddress('x@example.com.test', 'x@example.com')).toBe(false);
+    expect(holdsWholeAddress('x@example.com-mail.test', 'x@example.com')).toBe(false);
   });
 
   it('finds the address after a longer one in the same line', () => {
