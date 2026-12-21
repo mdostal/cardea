@@ -250,6 +250,8 @@ describe('a browser signed in with a pairing code', () => {
       'meetings.intro.approve',
       'meetings.intro.decline',
       'meetings.joiners.remove',
+      'meetings.joiners.sign_in',
+      'meetings.joiners.status',
       'meetings.mode',
       'memory.account.import',
       'memory.account.set',
