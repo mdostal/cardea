@@ -7,15 +7,17 @@
 // - `listEvents` reads the booking calendar with the adapter's own access; the mark comes back with it.
 // - The sync reads the calendar and the booking calendar together and takes one occurrence once.
 import { describe, expect, it } from 'vitest';
+import { BOOKING_GOOGLE_ID, BookingGoogleSettingsSchema } from '../../../src/adapters/booking/google/index.js';
 import { eventOf } from '../../../src/adapters/calendar/google/events.js';
 import { createBookingService } from '../../../src/booking/index.js';
 import { selectInvitations } from '../../../src/calendar/select.js';
 import { bookedEventsOf, mergeEvents, withBookedEvents } from '../../../src/calendar/with-booked.js';
 import { type CalendarListResult, CalendarReadError, type CalendarReader } from '../../../src/contracts/calendar.js';
+import { ADAPTER_ANSWERS } from '../../../src/wizard/adapter-answers.js';
 import { inviteRig } from '../../meetings/invite-rig.js';
 import { NOON } from '../../meetings/store-rig.js';
 import { bookingDb } from '../../support/booking-store.js';
-import { fakeGoogle, googleEvent } from '../../support/fake-google-calendar.js';
+import { CLIENT_ID, fakeGoogle, googleEvent } from '../../support/fake-google-calendar.js';
 import { bookingCalendarOf, CONCIERGE, googleBooking, halfHour } from '../../support/google-booking.js';
 import { googleReader } from './google-rig.js';
 
@@ -87,6 +89,25 @@ describe('the booking write (PANT-3220)', () => {
     expect(of({ extendedProperties: { shared: mark } })).not.toHaveProperty('booked');
     expect(of({ extendedProperties: { private: { cardea_booking: 'bk_1' } } })).not.toHaveProperty('booked');
     expect(of({ id: undefined, extendedProperties: { private: mark } })).not.toHaveProperty('booked');
+  });
+});
+
+describe('the concierge account setting (PANT-3220)', () => {
+  it('is stored in lower case, and only as the bare account', () => {
+    const own = {
+      clientId: CLIENT_ID,
+      calendar: bookingCalendarOf('studio'),
+      slotMinutes: '',
+      account: ' Concierge@Example.com ',
+    };
+    expect(ADAPTER_ANSWERS[BOOKING_GOOGLE_ID]?.(own)).toMatchObject({ ok: true, settings: { account: CONCIERGE } });
+    const parse = (account: string) =>
+      BookingGoogleSettingsSchema.safeParse({ clientId: CLIENT_ID, calendar: bookingCalendarOf('studio'), account })
+        .success;
+    expect(parse(CONCIERGE)).toBe(true);
+    // A plus address is one receptionist's; the account is what each receptionist's own is made from.
+    expect(parse('concierge+studio@example.com')).toBe(false);
+    expect(parse('Concierge@example.com')).toBe(false);
   });
 });
 
