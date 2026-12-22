@@ -42,10 +42,12 @@ export function meetingEars(
   let open: StreamingStt | undefined;
   let closed = false;
   let caption: ((line: MeetingUtterance) => void) | undefined;
-  let unheardSince: number | undefined;
+  let unheardMs = 0;
+  let countedUntil = -Infinity;
   let warned = false;
   function heard() {
-    unheardSince = undefined;
+    unheardMs = 0;
+    countedUntil = -Infinity;
     warned = false;
   }
   let lastFrame = 0;
@@ -159,9 +161,12 @@ export function meetingEars(
       // Require sustained energy before interrupting. Feed the recognizer from
       // the first voiced frame so the onset of short words is preserved.
       if (voiced) {
-        if (lastFrame - lastVoice > 2000) heard();
-        unheardSince ??= lastFrame;
-        if (!warned && lastFrame - unheardSince >= 20000) {
+        // Count the union of voiced 24 kHz packets on the shared page clock.
+        // Gaps add no time and simultaneous speakers cover the same interval.
+        const frameMs = samples.length / 24;
+        unheardMs += Math.max(0, Math.min(frameMs, data.at - countedUntil));
+        countedUntil = Math.max(countedUntil, data.at);
+        if (!warned && unheardMs >= 20000) {
           report({ fallback: 'no_utterance' });
           warned = true;
         }
@@ -174,7 +179,7 @@ export function meetingEars(
           receiver.talking = true;
           barge(receiver.onset);
         }
-        receiver.onset ??= data.at - 512 / 24;
+        receiver.onset ??= data.at - frameMs;
       } else {
         if (data.at - (receiver.lastVoice ?? 0) >= 160) receiver.talking = false;
         if (!receiver.talking) receiver.onset = undefined;
@@ -208,6 +213,8 @@ export function meetingEars(
       const now = clock.now();
       expire(now);
       if (caption) {
+        // In addressed mode a valid caption can be heard without a model turn.
+        if (lines.some((line) => line.text.trim())) heard();
         for (const line of lines) caption(line);
         return;
       }
