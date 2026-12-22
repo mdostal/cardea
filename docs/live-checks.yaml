@@ -200,3 +200,16 @@ checks:
     claims:
       - rent a server
       - OVH US
+  - id: host-rent-ionos
+    title: Rent an IONOS Cloud Cube
+    criterion: >-
+      With a real IONOS Cloud token, list Cube prices and confirm the Billing API meter matches the
+      Cube template by name at an hourly rate, approve one rental, log in as root with the installed
+      key, inspect the server and delete its data center.
+    where: docs/where-it-runs.md (IONOS)
+    tickets: [PANT-3029]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - IONOS
