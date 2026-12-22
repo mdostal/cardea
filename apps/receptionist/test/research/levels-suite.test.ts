@@ -135,9 +135,10 @@ async function approveAtTerminal(home: string, id: string) {
   let sent = false;
   child.stdout.on('data', (chunk) => {
     output += chunk;
-    if (!sent && output.includes('Type "approve"')) {
+    const codeMatch = /Type "([A-Z0-9]+)" to apply this change/.exec(output);
+    if (!sent && codeMatch) {
       sent = true;
-      child.stdin.write('approve\r');
+      child.stdin.write(`${codeMatch[1]}\r`);
     }
   });
   child.stderr.on('data', (chunk) => {
