@@ -13,6 +13,11 @@ import {
   meetingsShowOperation,
 } from '../../../receptionist/src/operations/ops/meetings.ts';
 import {
+  meetingsCaptureStartOperation,
+  meetingsCaptureStatusOperation,
+  meetingsCaptureStopOperation,
+} from '../../../receptionist/src/operations/ops/meetings-capture.ts';
+import {
   meetingsChatImportOperation,
   meetingsChatListOperation,
 } from '../../../receptionist/src/operations/ops/meetings-chat.ts';
@@ -35,6 +40,9 @@ export const MEETING_OPERATIONS = {
   meetingsSyncOperation,
   meetingsChatImportOperation,
   meetingsChatListOperation,
+  meetingsCaptureStartOperation,
+  meetingsCaptureStopOperation,
+  meetingsCaptureStatusOperation,
 };
 const byName = new Map(Object.values(MEETING_OPERATIONS).map((op) => [op.name as string, op]));
 
@@ -68,6 +76,18 @@ export interface FakeChatLine {
   text: string;
 }
 
+/** Local capture of one meeting as the fake listener keeps it (PANT-2762). */
+export interface FakeCapture {
+  tracks: 'room_and_mic' | 'mic';
+  capturing: boolean;
+  objected: 'objection' | 'removed' | null;
+  /** What was heard: the speaker code, a name for `named`, and the words. */
+  heard: { speaker: 'operator' | 'unknown' | 'named'; name?: string; text: string }[];
+}
+
+/** The line the operator posts or says before room audio is opened. */
+export const NOTICE_LINE = 'A notice line for the test.';
+
 /** What the invitation of a meeting says, by the meeting's id. */
 export type Says = Record<string, { title?: string; organiser?: string }>;
 
@@ -89,6 +109,8 @@ export interface MeetingsServer {
   settings: { setting: string; value: string | number | boolean }[];
   /** The chat of each meeting; an import of a new meeting adds `m-chat`. */
   chats: Record<string, FakeChatLine[]>;
+  /** Local capture, by meeting id. */
+  captures: Record<string, FakeCapture>;
 }
 
 const json = (status: number, body: unknown) =>
@@ -193,6 +215,70 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
         const next = last !== undefined && last < all.length ? last : null;
         return { data: { meeting: input.id, total: all.length, messages, next }, untrusted };
       }
+      case 'meetings.capture.start': {
+        const tracks = input.tracks === 'mic' ? 'mic' : 'room_and_mic';
+        const was = server.captures[String(input.id)];
+        server.captures[String(input.id)] = { tracks, capturing: true, objected: was?.objected ?? null, heard: [] };
+        const notice = input.notice ?? null;
+        const data = {
+          id: input.id,
+          capture: 'cap-1',
+          tracks,
+          source: 'pipewire',
+          notice,
+          notice_at: notice === null ? null : minutes(0),
+          transcribing: true,
+          audio_kept: false,
+        };
+        return { data, untrusted: {} };
+      }
+      case 'meetings.capture.stop': {
+        const held = server.captures[String(input.id)];
+        const reason = input.reason ?? 'done';
+        if (held !== undefined) {
+          held.capturing = false;
+          if (reason !== 'done') held.objected = reason as 'objection' | 'removed';
+        }
+        return { data: { id: input.id, capture: 'cap-1', stopped: true, reason }, untrusted: {} };
+      }
+      case 'meetings.capture.status': {
+        const held = server.captures[String(input.id)];
+        const heard = held?.heard ?? [];
+        const recent = heard.map(({ speaker }, i) => ({
+          seq: i + 1,
+          track: speaker === 'operator' ? 'mic' : 'room',
+          speaker,
+          at: minutes(0),
+        }));
+        const untrusted = Object.assign(
+          {},
+          ...heard.map(({ name, text }, i) => ({
+            [`recent[${i}].text`]: outside(text),
+            ...(name === undefined ? {} : { [`recent[${i}].name`]: outside(name) }),
+          })),
+        );
+        const data = {
+          id: input.id,
+          capturing: held?.capturing ?? false,
+          capture: held === undefined ? null : 'cap-1',
+          tracks: held?.tracks ?? null,
+          source: held === undefined ? null : 'pipewire',
+          notice: null,
+          notice_at: null,
+          started_at: null,
+          stopped_at: null,
+          stop_reason: null,
+          objected: held?.objected ?? null,
+          open: null,
+          samples: null,
+          transcribing: null,
+          audio_kept: false,
+          segments: heard.length,
+          notice_line: NOTICE_LINE,
+          recent,
+        };
+        return { data, untrusted };
+      }
       case 'meetings.open':
         return row?.way_in === 'dial_in'
           ? { data: { id: input.id }, untrusted: { number: outside(NUMBER), digits: outside(DIGITS) } }
@@ -213,6 +299,7 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
     broken: false,
     settings: [{ setting: 'meetings.max_minutes', value: 60 }],
     chats: {},
+    captures: {},
     refuse: (name, message) => refusals.set(name, message),
     fetch: (async (url: string, init: RequestInit) => {
       if (server.offline) throw new TypeError('fetch failed');
@@ -261,7 +348,9 @@ export const clientOf = (server: MeetingsServer) =>
 
 /** The operations that did something, in order, without the reads. */
 export const actions = (server: MeetingsServer): Ran[] =>
-  server.ran.filter(({ name }) => !['meetings.list', 'meetings.show', 'meetings.chat.list'].includes(name));
+  server.ran.filter(
+    ({ name }) => !['meetings.list', 'meetings.show', 'meetings.chat.list', 'meetings.capture.status'].includes(name),
+  );
 
 let seq = 5_000;
 /** A `meeting.state` as it comes off the stream: no session, ids and codes only. */
