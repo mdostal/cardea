@@ -31,6 +31,7 @@ import {
   asks,
   asksAboutRecording,
   asksForName,
+  asksToHalt,
   deniesName,
   isFarewell,
   isFragment,
@@ -172,6 +173,17 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     return kept.join(' ');
   };
 
+  /** True for words that get no reply of their own. Before its first answer it waits for one to its opening line. */
+  const fragment = (text: string): boolean => {
+    const asked =
+      last === undefined
+        ? (opening ?? '')
+        : clock.now() <= last.until && isDirectQuestion(last.said)
+          ? last.said
+          : undefined;
+    return isFragment(text, { receptionistName: names.receptionistName, asked });
+  };
+
   const wrapped = (inner: LiveConversation): LiveConversation => {
     const { sessionId } = inner;
     let speaker: string | undefined;
@@ -230,14 +242,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         return;
       }
       // A fragment gets no reply of its own: it is kept for the next turn that is answered.
-      // Before its first answer it waits for one to its opening line.
-      const asked =
-        last === undefined
-          ? (opening ?? '')
-          : clock.now() <= last.until && isDirectQuestion(last.said)
-            ? last.said
-            : undefined;
-      if (isFragment(text, { receptionistName: names.receptionistName, asked })) {
+      if (fragment(text)) {
         held = `${held} ${text}`.trim().slice(-HELD_MAX_CHARS);
         inner.noteActivity?.();
         return;
@@ -320,7 +325,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     mayInterrupt(text, speaker) {
       const label = speaker?.trim();
       const group = onlyAddressed || (label && label !== UNNAMED_SPEAKER && voices.size > 0 && !voices.has(label));
-      if (!group) return true;
+      // Words that are not answered would leave silence where the reply was: "..., to be honest."
+      if (!group) return text === undefined || !fragment(text) || asksToHalt(text);
       return (
         text !== undefined &&
         (isAddressed(text, names.receptionistName, last, clock.now()) ||

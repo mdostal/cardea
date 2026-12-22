@@ -53,6 +53,10 @@ function alike(a: string, b: string) {
 
 /** A caption settles after the recognizer is done, by about this much at most. */
 const HEARD_NEAR_MS = 3000;
+/** How long a caption waits for the recognizer once everybody has stopped talking. */
+const UNHEARD_MS = 3500;
+/** The recognizer writes when somebody pauses. Even if nobody does, a caption waits no longer than this. */
+const UNHEARD_TALKING_MS = 15_000;
 
 export function meetingEars(
   clock: JoinerClock,
@@ -79,6 +83,11 @@ export function meetingEars(
   /** When each speaker's last utterance came from the recognizer; '' is somebody it has no name for. */
   const recognized = new Map<string, number>();
   let waiting: { line: MeetingUtterance; since: number }[] = [];
+
+  /** True when the recognizer should have written what a caption since `since` says. */
+  function unheard(since: number, now: number) {
+    return now - Math.max(since, lastVoice) >= UNHEARD_MS || now - since >= UNHEARD_TALKING_MS;
+  }
 
   function covered(line: MeetingUtterance, now: number) {
     while (finals[0] && now - finals[0].at > 10000) finals.shift();
@@ -259,9 +268,9 @@ export function meetingEars(
       // recognized around then is heard, so that caption is dropped and the recognizer kept.
       waiting = waiting.filter(({ line, since }) => {
         const at = Math.max(recognized.get(line.speaker ?? '') ?? -Infinity, recognized.get('') ?? -Infinity);
-        return now - since < 3500 || at < since - HEARD_NEAR_MS;
+        return !unheard(since, now) || at < since - HEARD_NEAR_MS;
       });
-      if (waiting[0] && now - waiting[0].since >= 3500) fallback('stt_failed');
+      if (waiting[0] && unheard(waiting[0].since, now)) fallback('stt_failed');
     },
     close() {
       closed = true;
