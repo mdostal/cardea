@@ -32,6 +32,21 @@ export const CalendarEventTextSchema = z.strictObject({
 });
 export type CalendarEventText = z.infer<typeof CalendarEventTextSchema>;
 
+/**
+ * What Cardea wrote on its own copy of an event it booked (PANT-3220): the receptionist that booked it
+ * and Cardea's id of the booking, with the provider's id of the event. A provider keeps it private to
+ * that one calendar (Google: private extended properties), so a guest never sees it. Anyone with access
+ * to the calendar could still write it, so it is only a claim: the sync takes it only for an event
+ * this receptionist's own booking store holds.
+ */
+export const CalendarBookedMarkSchema = z.strictObject({
+  receptionist: z.string().min(1).max(64),
+  /** The provider's id of the event: it counts only when this receptionist's own booking store holds it. */
+  event: z.string().min(1).max(1024),
+  booking: z.string().min(1).max(200).optional(),
+});
+export type CalendarBookedMark = z.infer<typeof CalendarBookedMarkSchema>;
+
 /** One calendar event occurrence. `uid` + `originalStart` name one occurrence, also after it moved. */
 export const CalendarEventSchema = z.strictObject({
   uid: z.string().min(1),
@@ -44,6 +59,8 @@ export const CalendarEventSchema = z.strictObject({
   attendees: z.array(CalendarAddressSchema),
   text: CalendarEventTextSchema,
   conference: z.array(CalendarConferenceEntrySchema).optional(),
+  /** Set only on the copy of an event Cardea booked, by an adapter that can read what it wrote there. */
+  booked: CalendarBookedMarkSchema.optional(),
 });
 export type CalendarEvent = z.infer<typeof CalendarEventSchema>;
 
@@ -113,6 +130,11 @@ export class CalendarReadError extends Error {
  * No write method exists on this interface.
  */
 export interface CalendarReader {
+  /**
+   * Names the calendar this reader reads (for example `google:primary`), so that one calendar reached
+   * through two adapters, the calendar and the booking one, is read once. Absent: never taken as the same.
+   */
+  readonly source?: string;
   /** Always returns the whole window, never only what changed. */
   list(window: CalendarWindow, signal: AbortSignal): Promise<CalendarListResult>;
   /**

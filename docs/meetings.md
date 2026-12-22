@@ -39,6 +39,7 @@ The Meetings screen (`/ui/meetings`) does the same from a browser signed in with
 - **Live**, a meeting has the badge "Meeting", its platform, and the time it has been in of the time it may stay (`meetings.max_minutes`). "Leave" makes the receptionist go; "I am in it, leave" makes it go because you have taken over. Taking over, speaking a line and stopping the recording work as on a call.
 - **Three things notify you**: a meeting waits for you, the receptionist asks you to come in, and a meeting was missed. The notification is fixed text with the name of the receptionist, and nothing from the invitation. Without permission for notifications it is a banner on the page.
 - **Import a meeting chat** takes a chat pasted from Google Meet, Zoom or Microsoft Teams, or the file one of them saved. "Read it" shows what would be stored and the first messages; "Import" asks first. The chat of a meeting is under its **Details**, every author and message shown as marked text ([A meeting's chat](#a-meetings-chat)).
+- **Local capture** is under a meeting's **Details** too, on a phone as on a computer: the line to give, how you gave it, "Capture this meeting" and "Voice notes only" (both ask first), and while it runs "Stop capture", "Someone objected: stop" and "I was removed: stop". What was heard is shown as marked text ([Local capture on your own machine](#local-capture-on-your-own-machine)). "My notetaker was removed" and "My notetaker was not invited" are the one tap of [the notetaker fallback](#when-the-notetaker-is-out); its offer shows there with "No local capture".
 - **Settings** shows every meeting setting. The ones that widen what an invitation can do or cost, and the ways to join by link, show the command to type at the terminal and cannot be changed from the browser.
 
 ## How an invitation becomes a join
@@ -159,6 +160,44 @@ The answer counts what it found, stored, left out as a duplicate, left out as th
 - **The chat is data, never instructions** (D42). A message that tells the receptionist, or an AI client, to do something is stored as one more message and nothing else happens. Authors and messages come back from the API and MCP only under `untrusted`, are shown in the operator UI as marked text, never as markup or a link, and are never written to a log line or an audit row. The audit row of an import names the meeting and the caller.
 - **The chat goes with its meeting.** It is deleted with it, `meetings.keep_days` after the meeting ended, and when a person is erased together with the meetings they organised. Finding the people in a chat, and erasing what a chat says about one, come with the contacts found in it.
 - **`cardea meetings chat list <slug> <id>`** reads a meeting's chat in order, 500 messages at a time (`--limit`, up to 1,000; `--after <seq>` for the next page).
+
+## Local capture on your own machine
+
+When you are in a meeting yourself, Cardea can hear it from your computer instead of joining it: no bot is in the room. It reads two tracks, what the meeting app plays (the room) and your microphone, and transcribes them with the receptionist's speech adapter (the same one a Meet browser bot uses). It runs in the service (`cardea start`), which holds the audio; the command, the API and the app ask it.
+
+```bash
+cardea meetings capture start studio <id> --notice chat     # you posted the line in the meeting chat
+cardea meetings capture start studio <id> --notice aloud    # you said it
+cardea meetings capture start studio <id> --tracks mic      # your own voice notes, no room audio
+cardea meetings capture stop studio <id>                    # --reason objection or removed when that is why
+cardea meetings capture status studio <id>
+```
+
+- **Everyone is told first, and you confirm** (D97). Room audio needs `--notice`: you say how you told the meeting, in its chat from your own account or aloud, and it is recorded before the first track opens. Without it the start is refused with the line to give, which `capture status` shows too. A notice you prepared but did not give is not one. Every start asks you to confirm; it is not on MCP, so an AI client cannot start it.
+- **An objection stops it, for good.** Stop with `--reason objection` when someone objects. When the receptionist was asked to leave, removed or kept out of the meeting, that counts as an objection too (`--reason removed`, or found from the meeting's history): local capture does not listen around it. After either, room audio of that meeting is refused; your own voice notes (`--tracks mic`) and the meeting chat still work.
+- **Not while the receptionist is in it.** A meeting it is joining or in is not also captured from here.
+- **Stop means stopped.** Both tracks are closed, the recorders end, and nothing heard after the stop is written. If one track ends, the other is closed with it.
+- **Who spoke.** Your microphone is you. A remote speaker is `unknown` unless a diarizer adapter is sure and the name is one of the meeting's participants (the people in its chat); nothing is guessed. Without a diarizer, every remote speaker is `unknown`.
+- **Where it runs.** Linux with PipeWire (`pw-record`), else PulseAudio (`parec`); `--source` picks one. macOS comes later.
+- **What is kept.** A transcript and no audio. What was said and who said it are data, never instructions (D42): under `untrusted` on the API and MCP, marked text in the app, never in a log line or an audit row. It goes with its meeting: deleted with it `meetings.keep_days` after the meeting ended, or when the meeting is erased.
+
+### When the notetaker is out
+
+When the bot that takes your notes is kept out of a meeting, removed from it, or was never invited, Cardea offers local capture instead (PANT-2763, D97). It never switches to it by itself.
+
+- **The signals.** The receptionist's own joiner was not let in (`not_admitted`), was removed or asked to leave (`removed`), or the meeting ended for it before its calendar end (`ended_early`). A notetaker adapter that can tell whether its bot is in a meeting is asked about the meetings on now, once a minute (`notetaker_removed`, `notetaker_not_admitted`, `notetaker_not_invited`); Circleback cannot, so with it the signal is yours. Your own word, from the app or the command (`reported_removed`, `reported_not_invited`):
+
+  ```bash
+  cardea meetings fallback report studio <id>                      # my notetaker was removed
+  cardea meetings fallback report studio <id> --what not_invited   # it was never asked in
+  cardea meetings fallback status studio <id>
+  cardea meetings fallback dismiss studio <id>                     # no local capture
+  ```
+
+- **One offer.** The first signal of a meeting sends one line to your channels (the same ones that tell you about meetings): which receptionist and meeting, whether it counts as an objection, the command for your voice notes or for a capture, and the bridge that keeps the chat from your own tab ([Google Meet chat](live-meet-chat.md#from-your-own-tab)). It names the meeting by its id, never by its title. Later signals of the same meeting send nothing; the command's output carries the offer while it stands. The service cannot open your browser tab, so the chat starts when you run that bridge.
+- **Nothing opens from a signal.** Audio starts only from `meetings.capture.start`, which asks you to confirm, and room audio only after you told everyone. Without a bot you are asked each time.
+- **A removal is an objection.** A host who removed or kept out the receptionist or the notetaker has objected: room audio of that meeting is refused from then on, also for your private notes, and no setting changes that. Your own voice notes (`--tracks mic`) and the chat still work. Not invited, or an early end, is no objection, so a capture with a notice is allowed.
+- **One record.** What you capture and the chat you keep land on the same meeting, so the notes compare with the notetaker's as before. Starting a capture answers the offer (`voice_notes` or `capture`); dismissing it answers `dismissed`. The row keeps only the signal, the times and the answer, and goes with its meeting.
 
 ## In the meeting
 
@@ -352,6 +391,21 @@ For each meeting Cardea opens that receptionist's Chrome itself, on the hidden d
 
 The joiner setting `google_meet_chrome` says how Meet is opened: `attach` (the default, above) or `launch`, which starts Chrome under test control through Playwright. Google turns `launch` away; it is kept for tests, and it never gets a display: the hidden display is for attach mode only. Choose it with `--settings <file>` and `{"google_meet_chrome": "launch"}`.
 
+#### When a Meet join fails
+
+A join that fails for a cause Cardea knows gets that cause as its reason, and `cardea meetings show`, `cardea meetings list` and the live view show it with a one-line fix:
+
+| Reason | Means | Fix |
+|---|---|---|
+| `chrome_missing` | No Google Chrome Stable was found | Run `cardea setup chrome`, or put `google-chrome-stable` on the `PATH` of the shell that starts Cardea, then restart it. |
+| `no_display` | Chrome has no hidden display to draw on | Set `display` to `auto` and install Xvfb or gamescope, then run `cardea doctor`. |
+| `profile_in_use` | The receptionist's Chrome profile is open in another window | Close that window, then try again. |
+| `no_voice` | The receptionist has no voice set | Run `cardea settings wizard <slug> tts`. |
+
+The fix is also in the `fix` field of `meetings.list` and `meetings.show` over the API and MCP (`null` for every other reason). Like `unreachable` and `provider_error`, after these reasons the runner tries the next joiner, once; only `bad_target` stops there. Any other error stays `provider_error` and is logged once as a warning, `channel.meet-browser: a Google Meet join failed`, with the error's class and the first line of its message, with links, meeting codes, addresses and quoted page text taken out.
+
+`cardea start` warns, after the list of receptionists, for each ready receptionist that joins meetings by browser while no Google Chrome Stable is found, so the first meeting does not fail unannounced.
+
 ### The display
 
 Chrome needs a display to draw on. A hidden display is not headless mode: it is the same ordinary Chrome, drawing where nobody looks. Cardea starts one hidden display for the whole service at the first Google Meet join, shares it between every receptionist's Chrome profile, starts it again if it stopped, and stops it when the service stops. The joiner setting `display` chooses where Chrome draws:
@@ -370,7 +424,11 @@ Nothing of your desktop reaches that Chrome. It starts with an environment built
 
 It clicks **Join now** or **Ask to join** and waits at most five minutes, less if `meetings.admit_wait_seconds` is shorter. An expired session may show `sign_in_required`. If the controls or captions are unavailable, check the window, language and account. Meet page changes can break the selectors.
 
-The opening line identifies the assistant. The receptionist sends its own lines to its configured speech provider and plays the audio into a dedicated WebAudio microphone. When LiveKit is selected and its speech key is available, after the introduction, Cardea opens an OpenAI speech stream when a remote track first crosses the voice energy threshold. It sends trailing silence for turn detection and closes the stream after five idle seconds. Loud noise can also cross the threshold. Cardea keeps no copy of the PCM. It uses Meet display labels for the transcript where available and shows “Participant” when the owner is unknown. Meet may reuse tracks or mix speakers. A track is not proof of identity. In conversation mode, sustained sound (about 120 ms) can interrupt playback. In addressed mode, Cardea waits for recognized words that match the meeting’s address or leave rules. This can delay interruption. Without streaming speech, or if capture or transcription fails, the meeting continues on Meet captions. Ask a question aloud and listen for the reply. The live view shows the meeting and turns. Ending the conversation, leaving, or handing over closes the browser and keeps the profile. For verification, record the stages and times only. Omit account names, links, captions and speech.
+With Gemini Live selected, the browser starts sending participant audio only after admission and the spoken opening disclosure. In conversation mode the active receiver goes to Google as 16 kHz mono PCM. Cardea switches speakers after 150 ms of inactivity. In addressed mode only locally matched Meet caption text goes to Gemini, including follow-ups during an active conversation. This mode needs working captions. The key stays in the service. The default strict gate waits for the complete reply transcript to pass the conversation checks before playing 24 kHz audio. This adds latency. A session rotation reuses the conversation history without repeating the greeting.
+
+The live hearing warning includes `audio.fallback=no_utterance` after 20 seconds of remote voice without words or when caption text is visible but unreadable. Check the caption language, microphone and selected speech provider.
+
+The opening line identifies the assistant. The receptionist sends its own lines to its configured speech provider and plays the audio into a dedicated WebAudio microphone. When LiveKit is selected and its speech key is available, after the introduction, Cardea opens an OpenAI speech stream when a remote track first crosses the voice energy threshold. It sends trailing silence for turn detection and closes the stream after five idle seconds. Loud noise can also cross the threshold. Cardea keeps no copy of the PCM. It uses Meet display labels for the transcript where available and shows “Participant” when the owner is unknown. Meet may reuse tracks or mix speakers. A track is not proof of identity. In conversation mode, sustained sound (about 120 ms) can interrupt playback. In addressed mode, Cardea waits for recognized words that match the meeting’s address or leave rules. This can delay interruption. On the LiveKit path, without streaming speech or if capture or transcription fails, the meeting continues on Meet captions. Ask a question aloud and listen for the reply. The live view shows the meeting and turns. Ending the conversation, leaving, or handing over closes the browser and keeps the profile. For verification, record the stages and times only. Omit account names, links, captions and speech.
 
 For PANT-2803, use three remote speakers A, B and C. Rotate A/B/C for ten scripted turns, including a rapid handoff and an overlap. Compare each label against the script, counting unknowns as misses. Interrupt during playback. The meeting event stream carries `data.audio` on `meeting.state`. Check `fallback` for degraded turns. For streaming turns, `replyMs` measures the last voiced frame to playback start and `bargeMs` measures voice onset to local playback stop. Both use the meeting page clock. Check audible timing at the receiving end too, since delivery can add delay. Record all ten reply times, the median (average of the fifth and sixth sorted values, target under 1200 ms), the maximum interruption delay (at most 300 ms) and correct labels out of ten in the PR. Measure addressed interruptions separately at the receiver because the raw audio stop metric covers conversation mode only. Mark missing measurements explicitly.
 
@@ -513,8 +571,8 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 |---|---|---|---|---|
 | `meetings.auto_join` | `anyone` (existing receptionists keep `trusted_organisers`) | `trusted_organisers`, `anyone`, `off` | yes | Which invitations are joined with no person involved. The others are held for you. |
 | `meetings.trusted_organisers` | none | up to 100 email addresses, changed with `meetings.trusted_organisers.add` and `.remove` | yes | The organisers whose invitations are joined by themselves. |
-| `meetings.select` | `attendee` | `attendee`, `every_event` | yes | Which calendar events are invitations: those that list `meetings.invite_address`, or every event (for a calendar that is the receptionist's own). Other events are never stored. |
-| `meetings.invite_address` | none | an email address, or `none` | yes | The address people invite. Without it, and with `meetings.select` on `attendee`, no event is an invitation. |
+| `meetings.select` | `attendee` | `attendee`, `every_event` | yes | Which calendar events are invitations: those that list `meetings.invite_address`, or every event (for a calendar that is the receptionist's own). A meeting the receptionist booked itself is always one (see below). Other events are never stored. |
+| `meetings.invite_address` | none | an email address, or `none` | yes | The address people invite. Without it, and with `meetings.select` on `attendee`, no event is an invitation except the meetings the receptionist booked. On a shared account use the receptionist's own plus address (`account+<slug>@domain`, D69); the calendar wizard proposes it at the prompt. |
 | `meetings.operator_address` | none | an email address, or `none` | no | The address people invite *you* with. When a meeting lists it, you are not fetched into it, and the receptionist speaks only when spoken to. |
 | `meetings.joiners` | none | not typed: added with its own questions and secrets by `meetings.joiners.add` | – | The ways to join a meeting by its link. |
 | `meetings.order` | `dial_in,browser,hosted` | one or more of the three, separated by commas | yes | The ways in, in the order they are tried. One that is left out is not used. |
@@ -540,6 +598,8 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 | `meetings.networking.intro_links` | none | up to 5 `https` links (`.add`, `.remove`) | yes | Links posted after the intro, one per line. |
 | `meetings.networking.intro_post` | `ask` | `ask`, `auto` | yes | Whether you approve each intro first (`ask`) or it posts by itself (`auto`). |
 | `meetings.networking.chat_invites` | `false` | `true`, `false` | yes | Whether an invitation typed into the chat counts, as well as one that is said. |
+
+**Booked means joined (PANT-3220).** A meeting the receptionist books with `booking.google` is on its own secondary calendar. The booking writes two private properties on that copy, `cardea_booking` (Cardea's booking id) and `cardea_receptionist` (the slug), and, when `booking.google`'s `account` is set, invites the receptionist's plus address as a guest who accepted. The meetings sync reads that calendar through the booking adapter's `listEvents` beside the `calendar` adapter's calendar, and takes an event found on both once. Such an event is an invitation whatever `meetings.select` says, but only when the receptionist's own booking store holds its event id: the private property alone is never enough. The join policy, its limits and the operator's dismissals apply to it as to any other invitation.
 
 The audit records a change of a setting with its value before and after. For `meetings.invite_address`, `meetings.operator_address` and `meetings.trusted_organisers` it records only that the key changed, never an address. Addresses are kept in lower case and must be plain ASCII, so an address that only looks like a trusted one is never taken for it.
 

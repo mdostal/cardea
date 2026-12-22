@@ -222,6 +222,8 @@ export interface WizardNext {
     held_for_approval?: true;
   }[];
   review: string[];
+  /** The review, one card per section with only its decisions (PANT-3165). */
+  review_sections?: { title: string; lines: string[] }[];
 }
 
 /** What `settings.show` returns (f5-settings-model). */
@@ -348,6 +350,78 @@ export interface ChatMessageRow {
   seq: number;
   source: 'import' | 'live';
   at: string;
+}
+
+/** Local capture (PANT-2762): what `meetings.capture.start` opens and how the meeting was told. */
+export type CaptureTracks = 'room_and_mic' | 'mic';
+export type CaptureNotice = 'chat' | 'aloud';
+export type CaptureStopReason = 'done' | 'objection' | 'removed';
+
+/** What a start answers. Local capture keeps a transcript only. */
+export interface CaptureStarted {
+  id: string;
+  capture: string;
+  tracks: CaptureTracks;
+  source: string;
+  notice: CaptureNotice | null;
+  notice_at: string | null;
+  transcribing: boolean;
+  audio_kept: boolean;
+}
+
+/** The notetaker fallback (PANT-2763): which signal said the notetaker is out of a meeting. */
+export type FallbackSignal =
+  | 'not_admitted'
+  | 'removed'
+  | 'ended_early'
+  | 'notetaker_removed'
+  | 'notetaker_not_admitted'
+  | 'notetaker_not_invited'
+  | 'reported_removed'
+  | 'reported_not_invited';
+
+/** `meetings.fallback.*`: the offer of local capture once the notetaker is out, and its answer. */
+export interface FallbackStatus {
+  id: string;
+  signal: FallbackSignal | null;
+  /** A removal or a refusal at the door: room audio of this meeting is never captured. */
+  objection: boolean;
+  offered_at: string | null;
+  answer: 'voice_notes' | 'capture' | 'dismissed' | null;
+  answered_at: string | null;
+  /** The offer, while it stands unanswered. Cardea's own fixed text. */
+  offer: string | null;
+  offered: boolean;
+}
+
+/** One captured segment; `name` and `text` arrive in `untrusted` (`recent[<i>].name`, `.text`). */
+export interface CaptureSegmentRow {
+  seq: number;
+  track: 'room' | 'mic';
+  speaker: 'operator' | 'unknown' | 'named';
+  at: string;
+}
+
+/** `meetings.capture.status`: whether a meeting is being heard from the operator's machine. */
+export interface CaptureStatus {
+  id: string;
+  capturing: boolean;
+  capture: string | null;
+  tracks: CaptureTracks | null;
+  source: string | null;
+  notice: CaptureNotice | null;
+  notice_at: string | null;
+  started_at: string | null;
+  stopped_at: string | null;
+  stop_reason: CaptureStopReason | 'source_ended' | 'service_stopped' | null;
+  objected: 'objection' | 'removed' | null;
+  open: ('room' | 'mic')[] | null;
+  samples: { room: number; mic: number } | null;
+  transcribing: boolean | null;
+  audio_kept: boolean;
+  segments: number;
+  notice_line: string;
+  recent: CaptureSegmentRow[];
 }
 
 /** What approving, declining, joining and leaving answer. */
@@ -746,6 +820,18 @@ export interface Operations {
     input: MeetingRef & { limit?: number; after?: number };
     output: { meeting: string; total: number; messages: ChatMessageRow[]; next: number | null };
   };
+  'meetings.capture.start': {
+    input: MeetingRef & { tracks?: CaptureTracks; notice?: CaptureNotice; source?: 'auto' | 'pipewire' | 'pulse' };
+    output: CaptureStarted;
+  };
+  'meetings.capture.stop': {
+    input: MeetingRef & { reason?: CaptureStopReason };
+    output: { id: string; capture: string | null; stopped: boolean; reason: CaptureStopReason };
+  };
+  'meetings.capture.status': { input: MeetingRef & { limit?: number }; output: CaptureStatus };
+  'meetings.fallback.report': { input: MeetingRef & { what?: 'removed' | 'not_invited' }; output: FallbackStatus };
+  'meetings.fallback.dismiss': { input: MeetingRef; output: FallbackStatus };
+  'meetings.fallback.status': { input: MeetingRef; output: FallbackStatus };
   'meetings.sync': {
     input: { slug: string };
     output: { read_at: string; complete: boolean; changed: number; meetings: Partial<Record<MeetingState, number>> };

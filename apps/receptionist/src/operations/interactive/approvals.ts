@@ -1,10 +1,23 @@
-// The interactive terminal handler of `cardea approve <id>` (F6b, D41).
+// The interactive terminal handler of `cardea approve <id>` (F6b, D41, D93).
 // Lives under operations/interactive/ so cli/commands/approvals.ts stays a thin wrapper (B2.18).
+import { randomInt } from 'node:crypto';
 import { userInfo } from 'node:os';
 import { createTerminalApprovals } from '../../control/approvals/terminal.js';
 import { resolveHome } from '../../home/resolve.js';
 import { askTerminalSecrets, type CliRuntime, runTerminalSetup } from '../commander.js';
 import { createOperationContext } from '../context.js';
+
+const APPROVAL_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const APPROVAL_CODE_LENGTH = 6;
+
+/** Generates a fresh short code for a single `cardea approve` terminal prompt (D93). */
+export function newApprovalCode(draw: (max: number) => number = (max) => randomInt(max)): string {
+  let code = '';
+  for (let i = 0; i < APPROVAL_CODE_LENGTH; i += 1) {
+    code += APPROVAL_CODE_ALPHABET[draw(APPROVAL_CODE_ALPHABET.length)];
+  }
+  return code;
+}
 
 function currentOsUser(): string {
   try {
@@ -33,12 +46,14 @@ export async function runApprove(
     return { approved: true, id, output: res.output };
   }
 
+  const code = newApprovalCode();
   runtime.stdout(
     `Pending approval ${pending.id}\n` +
       `  Operation: ${pending.operation}\n` +
       `  Surface:   ${pending.surface}\n` +
       `  Expires:   ${new Date(pending.expiresAt).toISOString()}\n` +
-      `  Change:    ${pending.summary}\n`,
+      `  Change:    ${pending.summary}\n` +
+      `  Code:      ${code}\n`,
   );
   // The person approving sees what the call would do to what is stored now, when the operation can say.
   const operation = runtime.registry.get(pending.operation);
@@ -57,8 +72,8 @@ export async function runApprove(
     const review = await operation.confirm.batch({ home, services: runtime.services }, input);
     if (review.summary !== pending.summary) throw new Error('Setup changed. Request a fresh approval.');
   }
-  const answer = await runtime.ask('Type "approve" to apply this change: ');
-  if (answer.trim() !== 'approve') {
+  const answer = await runtime.ask(`Type "${code}" to apply this change: `);
+  if (answer.trim().toUpperCase() !== code) {
     throw new Error('Cancelled; nothing changed.');
   }
   // An operation that needs protected values (a channel's token) asks for them now, at this terminal:

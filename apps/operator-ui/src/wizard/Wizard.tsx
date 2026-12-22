@@ -15,9 +15,9 @@ import type { CallResult, Confirm } from '../api/client';
 import type { WizardAnswers, WizardNext, WizardStepView } from '../api/operations';
 import { useServices } from '../app/services';
 import { StatusLine } from '../components/StatusLine';
-import { HELD_NOTE } from './HeldSecret';
+import { HELD_CARD_TITLE, HELD_NOTE } from './HeldSecret';
 import { waitsForProtectedValue } from './protected-values';
-import { Review } from './Review';
+import { Review, type ReviewCard } from './Review';
 import { StepForm } from './StepForm';
 import { TryIt } from './TryIt';
 
@@ -79,6 +79,8 @@ export function Wizard({ slug, capability }: WizardProps) {
   const [answers, setAnswers] = useState<WizardAnswers>({});
   /** Calendar links typed for a new receptionist, by field: in memory only, never in `answers`. */
   const [heldValues, setHeldValues] = useState<Record<string, string>>({});
+  /** The label each held value was typed under, so the review names it in words. */
+  const [heldLabels, setHeldLabels] = useState<Record<string, string>>({});
   const [plan, setPlan] = useState<WizardNext | null>(null);
   /** The step on screen, or null for the review once the plan is complete. */
   const [shown, setShown] = useState<WizardStepView | null>(null);
@@ -163,6 +165,23 @@ export function Wizard({ slug, capability }: WizardProps) {
     }, SUGGEST_DELAY_MS);
   };
 
+  /**
+   * The following fields the person has not changed, filled from the suggestions of `fresh` (the same
+   * step as the plan returned it). `undefined` when none was filled: nothing to ask again with.
+   */
+  const suggestedFill = (fresh: WizardStepView, given: WizardAnswers): WizardAnswers | undefined => {
+    const updates: WizardAnswers = {};
+    for (const field of fresh.fields) {
+      if (field.suggestedFrom === undefined || typeof field.suggested !== 'string' || field.suggested === '') continue;
+      const now = given[field.name];
+      if (now !== undefined && now !== '' && now !== filled.current[field.name]) continue;
+      if (now === field.suggested) continue;
+      filled.current[field.name] = field.suggested;
+      updates[field.name] = field.suggested;
+    }
+    return Object.keys(updates).length > 0 ? { ...given, ...updates } : undefined;
+  };
+
   /** Leaving a step drops a suggestion still on its way: it was made for the step left behind. */
   const stopFollowing = () => {
     clearTimeout(suggestTimer.current);
@@ -185,11 +204,17 @@ export function Wizard({ slug, capability }: WizardProps) {
   const next = async (skip = false) => {
     if (shown === null || !plan) return;
     stopFollowing();
-    const given = answered(shown, answers, skip);
+    let given = answered(shown, answers, skip);
     setBusy(true);
     setFailed(null);
     try {
-      const data = await ask(given);
+      let data = await ask(given);
+      // Next pressed before a suggestion arrived (PANT-3163): the refusal carries it; fill and ask once more.
+      const fill = data.next?.id === shown.id ? suggestedFill(data.next, given) : undefined;
+      if (fill !== undefined) {
+        given = fill;
+        data = await ask(given);
+      }
       if (data.next?.id === shown.id) {
         // The same step again: the plan's rules did not take these answers; say why beside each field.
         setPlan(data);
@@ -294,9 +319,13 @@ export function Wizard({ slug, capability }: WizardProps) {
     if (result.kind !== 'done' || !result.data.calendar_notes?.length) return result;
     return { ...result, data: { ...result.data, next: [result.data.next, ...result.data.calendar_notes].join(' ') } };
   };
-  const reviewLines = [
-    ...(plan?.review ?? []),
-    ...Object.keys(heldToSend).map((field) => `${field}: ${HELD_NOTE.toLowerCase()} at the terminal`),
+  // One card per section, as the server reads the answers; the values held for approval get their own.
+  const held = Object.keys(heldToSend).map(
+    (field) => `${heldLabels[field] ?? field}: ${HELD_NOTE.toLowerCase()} at the terminal`,
+  );
+  const reviewCards: ReviewCard[] = [
+    ...(plan?.review_sections ?? (plan?.review.length ? [{ title: 'Changes', lines: plan.review }] : [])),
+    ...(held.length ? [{ title: HELD_CARD_TITLE, lines: held }] : []),
   ];
 
   const all = plan?.steps ?? [];
@@ -358,7 +387,10 @@ export function Wizard({ slug, capability }: WizardProps) {
           problems={problems}
           protectedValues={plan.protected_values}
           heldValues={heldValues}
-          onHeldChange={(name, value) => setHeldValues((current) => ({ ...current, [name]: value }))}
+          onHeldChange={(name, value, label) => {
+            setHeldValues((current) => ({ ...current, [name]: value }));
+            setHeldLabels((current) => ({ ...current, [name]: label }));
+          }}
           refresh={refresh}
           onNext={next}
           onReview={needsDecision(shown) ? undefined : toReview}
@@ -368,8 +400,7 @@ export function Wizard({ slug, capability }: WizardProps) {
       ) : null}
       {plan && shown === null ? (
         <Review
-          lines={reviewLines}
-          unavailable={plan.unavailable}
+          cards={reviewCards}
           label={slug ? 'Apply' : 'Create the receptionist'}
           apply={apply}
           onBack={history.length > 0 ? back : undefined}

@@ -47,6 +47,7 @@ const EXPECTED_EXCLUSIONS = [
   'meetings.decline',
   'meetings.intro.approve',
   'meetings.intro.decline',
+  'meetings.capture.start',
   'meetings.leave',
   'meetings.open',
 ] as const;

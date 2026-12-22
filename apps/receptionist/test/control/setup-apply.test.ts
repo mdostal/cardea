@@ -40,7 +40,7 @@ function fixture() {
     setExitCode: () => {},
     ask: async (text) => {
       prompts.push(text);
-      return text.includes('Type "approve"') ? 'approve' : 'yes';
+      return /^Type "(.+?)"/.exec(text)?.[1] ?? 'yes';
     },
     askSecret: async (field) => {
       prompts.push(`secret ${field.name}`);

@@ -210,7 +210,12 @@ export async function runAcceptance({ modules, scratch, memoryMcp }) {
       setExitCode,
       ...(person === false
         ? {}
-        : { isTerminal: true, confirm: async () => true, ask: async () => (person === true ? 'approve' : person) }),
+        : {
+            isTerminal: true,
+            confirm: async () => true,
+            ask: async (question) =>
+              person === true ? (/Type "([A-Z0-9]+)" to apply this change/.exec(question)?.[1] ?? '') : person,
+          }),
     });
   async function run(args, person = true) {
     const out = [];
