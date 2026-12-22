@@ -279,11 +279,12 @@ export function plivoChannel(
       // Found by the caller's leg; failing that (a carrier that does not send it), by the only dialling
       // call that rang this number.
       const rang = international(params.get('To'));
-      const ringing = [...calls.values()].filter((c) => c.owner === self && c.phase === 'dialling' && c.dialled === rang);
+      const ringing = [...calls.values()].filter(
+        (c) => c.owner === self && c.phase === 'dialling' && c.dialled === rang,
+      );
       const call = calls.get(params.get('ParentCallSid') ?? '') ?? (ringing.length === 1 ? ringing[0] : undefined);
       const leg = params.get('CallSid');
-      if (call?.phase !== 'dialling' || !leg || !call.dialled || call.dialled !== rang)
-        return hangup;
+      if (call?.phase !== 'dialling' || !leg || !call.dialled || call.dialled !== rang) return hangup;
       if (route === 'confirm') {
         if (call.operatorLeg) return hangup;
         call.operatorLeg = leg;

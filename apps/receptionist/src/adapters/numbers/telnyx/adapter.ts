@@ -120,7 +120,8 @@ export function telnyxNumbers(apiKey: string): NumbersAdapter {
       for (const row of rows) {
         if (!e164.test(row.phone_number)) continue;
         const connection = row.connection_id ?? '';
-        if (connection && !apps.has(connection)) apps.set(connection, (await application(connection))?.voice_url ?? undefined);
+        if (connection && !apps.has(connection))
+          apps.set(connection, (await application(connection))?.voice_url ?? undefined);
         const boundTo = apps.get(connection);
         result.push({ numberId: row.id, e164: row.phone_number, ...(boundTo ? { boundTo } : {}) });
       }
@@ -162,7 +163,9 @@ export function telnyxNumbers(apiKey: string): NumbersAdapter {
         ...(b.statusUrl ? { status_callback: b.statusUrl, status_callback_method: 'post' } : {}),
       };
       const same = (a: z.infer<typeof app>) =>
-        a.voice_url === settings.voice_url && a.voice_method === 'post' && (!b.statusUrl || a.status_callback === b.statusUrl);
+        a.voice_url === settings.voice_url &&
+        a.voice_method === 'post' &&
+        (!b.statusUrl || a.status_callback === b.statusUrl);
       let target = await application(current.data.connection_id);
       if (target?.friendly_name !== name) {
         const query = new URLSearchParams({ 'filter[friendly_name]': name });

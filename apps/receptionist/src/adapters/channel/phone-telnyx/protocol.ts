@@ -8,7 +8,8 @@ export const TELNYX_CODECS = ['PCMU@8000h'] as const;
 export type TelnyxCodec = (typeof TELNYX_CODECS)[number];
 export const TELNYX_TIER =
   'Telnyx says "This is an automated call generated on the Telnyx platform" before machine voice on Trial and Paid accounts. Its Verified tier (an identity check in the portal) removes the line.';
-export const TELNYX_TRANSFER = 'Telnyx charges $0.10 for each transfer, so every forwarded call costs $0.10 on top of the minutes.';
+export const TELNYX_TRANSFER =
+  'Telnyx charges $0.10 for each transfer, so every forwarded call costs $0.10 on top of the minutes.';
 /** How old a signed request may be, as Telnyx's own libraries allow. */
 const TOLERANCE_SECONDS = 300;
 const SPKI_ED25519 = Buffer.from('302a300506032b6570032100', 'hex');
@@ -73,7 +74,9 @@ export function telnyxSocket(socket: PublicSocket, callId: string, ticket: strin
             )
               return socket.close(1008);
             streamId = frame.stream_id as string;
-            return cb(JSON.stringify({ event: 'start', start: { callId, streamId }, extra_headers: `ticket=${ticket}` }));
+            return cb(
+              JSON.stringify({ event: 'start', start: { callId, streamId }, extra_headers: `ticket=${ticket}` }),
+            );
           }
           if (frame.event === 'error') return socket.close(1011);
           if (frame.stream_id !== streamId || frame.event === 'start') return socket.close(1008);
@@ -87,7 +90,8 @@ export function telnyxSocket(socket: PublicSocket, callId: string, ticket: strin
     },
     send(text) {
       const frame = JSON.parse(text);
-      if (frame.event === 'playAudio') socket.send(JSON.stringify({ event: 'media', media: { payload: frame.media.payload } }));
+      if (frame.event === 'playAudio')
+        socket.send(JSON.stringify({ event: 'media', media: { payload: frame.media.payload } }));
       else if (frame.event === 'checkpoint') socket.send(JSON.stringify({ event: 'mark', mark: { name: frame.name } }));
       else if (frame.event === 'clearAudio') socket.send(JSON.stringify({ event: 'clear' }));
     },

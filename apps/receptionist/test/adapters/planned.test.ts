@@ -107,8 +107,8 @@ describe('PANT-3021: adapters list shows them on the CLI, API and MCP', () => {
     }
     // After the built ones of their capability.
     const numbers = rows.filter((row) => row.capability === 'numbers').map((row) => row.state);
-    expect(numbers.indexOf(PLANNED)).toBe(numbers.length - 4);
-    expect(numbers.slice(0, -4).every((state) => state !== PLANNED)).toBe(true);
+    expect(numbers.indexOf(PLANNED)).toBe(numbers.length - 3);
+    expect(numbers.slice(0, -3).every((state) => state !== PLANNED)).toBe(true);
   };
 
   it('on the CLI, with one capability filter', async () => {
