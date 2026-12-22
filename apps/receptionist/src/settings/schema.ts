@@ -776,7 +776,10 @@ export function textLimitsOf(document: SettingsDocument): TextLimits {
 /** The meeting settings of a receptionist with every default filled in. */
 /** What setup was told about which events are invitations. Without an address the one in use, if any, stands. */
 export interface InvitationsChoice {
-  select: MeetingSettings['select'];
+  /** Whether it joins meetings at all (PANT-3161): no turns auto_join off, yes turns an 'off' back on. */
+  join?: boolean;
+  /** Left out with a no to joining: which events are invitations was not asked. */
+  select?: MeetingSettings['select'];
   invite_address?: string;
   opening_line?: string;
   record_audio?: boolean;
