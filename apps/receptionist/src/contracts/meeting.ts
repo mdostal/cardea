@@ -139,6 +139,12 @@ export interface MeetingHearingSample {
 
 const mediaBase = {
   onState: fn<(cb: (signal: MeetingStateSignal) => void) => void>(),
+  /**
+   * How many people are in the meeting besides the receptionist, told on listening when it is known and at every
+   * change, after the state signal of the same change (PANT-3281). A count and nothing else. Absent where the way
+   * in cannot count them.
+   */
+  onPeople: fn<(cb: (others: number) => void) => void>().optional(),
   close: fn<() => Promise<void>>(),
 };
 

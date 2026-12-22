@@ -47,6 +47,8 @@ export type PolicyReason = (typeof POLICY_REASONS)[number];
 
 onState: fn<(cb: (signal: MeetingStateSignal) => void) => void>(),
 
+onPeople: fn<(cb: (others: number) => void) => void>().optional(),
+
 close: fn<() => Promise<void>>(),
 
 pauseRoomSound: fn<(paused: boolean) => void>().optional(),

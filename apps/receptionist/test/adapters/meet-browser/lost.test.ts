@@ -73,7 +73,10 @@ describe('a bot that stops (J3.97)', () => {
   it('notices that it is alone, that somebody came, and that it was put out', async () => {
     const rig = browserRig();
     rig.bot.people = ['Example Desk (AI assistant) (You)'];
-    const { states } = await rig.inside();
+    const { media, states } = await rig.inside();
+    // How many are there besides itself: known on listening, and at every change (PANT-3281).
+    const counts: number[] = [];
+    media.onPeople?.((others) => void counts.push(others));
     await settle();
     expect(states).toEqual(['alone']);
     rig.bot.people = [...rig.bot.people, 'Example Person'];
@@ -82,6 +85,7 @@ describe('a bot that stops (J3.97)', () => {
     rig.bot.people = rig.bot.people.slice(0, 1);
     await rig.pass(15_000);
     expect(states).toEqual(['alone', 'participant_joined', 'alone']);
+    expect(counts).toEqual([0, 1, 0]);
     rig.bot.putOut();
     await rig.pass(45_000);
     expect(states.at(-1)).toBe('ended');

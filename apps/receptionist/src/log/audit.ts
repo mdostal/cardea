@@ -339,7 +339,7 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^meetings\.auto_join$/, z.enum(['trusted_organisers', 'anyone', 'off'])],
   [/^meetings\.select$/, z.enum(['attendee', 'every_event'])],
   [/^meetings\.listen$/, z.enum(['conversation', 'addressed'])],
-  [/^meetings\.stance$/, z.enum(['meeting', 'screen'])],
+  [/^meetings\.stance$/, z.enum(['auto', 'host', 'meeting', 'screen'])],
   [/^meetings\.record_audio$/, z.enum(BOOLEAN_VALUES)],
   [/^meetings\.ai_clients_may_join$/, z.enum(BOOLEAN_VALUES)],
   [/^meetings\.say_title$/, z.enum(BOOLEAN_VALUES)],

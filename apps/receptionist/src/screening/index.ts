@@ -67,6 +67,8 @@ export {
   deskSectionOf,
   FILLERS_RULES_SUFFIX,
   fixedRulesText,
+  hostingMannerText,
+  MEETING_HOST_RULES_SUFFIX,
   MEETING_RULES_SUFFIX,
   MEETING_STANCE_RULES_SUFFIX,
   mannerText,

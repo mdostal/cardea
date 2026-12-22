@@ -36,6 +36,8 @@ export interface ScriptedTextMedia extends TextMeetingMedia {
   chat(text: string, speaker?: string): void;
   /** The meeting reports a state. */
   signal(state: MeetingStateSignal): void;
+  /** The way in counts this many people besides the receptionist. */
+  people(others: number): void;
   /** When set, `speak` stays open until `interrupt` or `release`. */
   holdSpeech: boolean;
   /** Finishes a held speech. */
@@ -81,6 +83,7 @@ const ticks = () => new Promise<void>((resolve) => setImmediate(resolve));
 export function scriptedTextMedia(): ScriptedTextMedia {
   const utter: ((u: MeetingUtterance) => void)[] = [];
   const states: ((s: MeetingStateSignal) => void)[] = [];
+  const counts: ((others: number) => void)[] = [];
   let held: (() => void) | undefined;
   let closed = false;
   const media: ScriptedTextMedia = {
@@ -91,6 +94,7 @@ export function scriptedTextMedia(): ScriptedTextMedia {
     holdSpeech: false,
     onUtterance: (cb) => void utter.push(cb),
     onState: (cb) => void states.push(cb),
+    onPeople: (cb) => void counts.push(cb),
     async speak(text) {
       if (closed) return;
       media.spoken.push(text);
@@ -124,6 +128,9 @@ export function scriptedTextMedia(): ScriptedTextMedia {
     },
     signal(state) {
       for (const cb of [...states]) cb(state);
+    },
+    people(others) {
+      for (const cb of [...counts]) cb(others);
     },
   };
   return media;

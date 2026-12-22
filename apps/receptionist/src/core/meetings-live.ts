@@ -17,7 +17,7 @@ import { forwardReports, runtimeEventSink } from '../events/index.js';
 import { untrustedText } from '../events/types.js';
 import type { HomePath } from '../home/resolve.js';
 import { newOpaqueId } from '../log/audit.js';
-import { admission, bookedGuest, type GuestDecision } from '../meetings/admission.js';
+import { admission, bookedGuest, bookedRoom, type GuestDecision } from '../meetings/admission.js';
 import { companyFromAddress, type MeetingAbout, speakableTitle } from '../meetings/behaviour/about.js';
 import { createMeetingBehaviour } from '../meetings/behaviour/behaviour.js';
 import { SILENT_MS } from '../meetings/behaviour/leave-rules.js';
@@ -26,6 +26,7 @@ import type { MeetingSource } from '../meetings/contact.js';
 import { dialInCountries, type JoinerKinds, joinerChoices, meetingSpeech, openJoiners } from '../meetings/joiners.js';
 import { type AttachedIntro, attachIntroDrop } from '../meetings/networking/live.js';
 import { createMeetingNetworkingStore } from '../meetings/networking/store.js';
+import { organisedByAccount } from '../meetings/people.js';
 import {
   createMeetingRunner,
   type MeetingRun,
@@ -318,7 +319,10 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
           throw new MeetingRefusal(`${slug} has no usable screening rules; run the setup wizard for it.`);
         });
       // In a meeting the receptionist goes by its character's name when it has one (PANT-2801).
-      const receptionistName = meetingSpeakingName(ownName, readInstalledCharacter(home, slug));
+      const receptionistName = meetingSpeakingName(ownName, readInstalledCharacter(home, slug), {
+        answersFor: row.brand,
+        displayName: settings.display_name,
+      });
       const salt = await ensureContactSalt(store);
       const joiners = await openedJoiners(slug, runtime, document, warn);
       opened.push(joiners.close);
@@ -430,11 +434,17 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       ...(settings.opening_line === undefined ? {} : { openingLine: settings.opening_line }),
       ...(about === undefined ? {} : { about }),
     };
+    // Its own account's meeting: the invitation says so, or it booked the event this room belongs to (PANT-3281).
+    const organises =
+      settings.stance === 'auto' &&
+      (organisedByAccount(invitation?.organiser, settings) ||
+        (target.link !== undefined && (await bookedRoom(store, target.link).catch(() => false))));
     const behaviour = createMeetingBehaviour({
       names,
       clock,
       listen: settings.listen,
       stance: settings.stance,
+      organises,
       deafNoticeMs: settings.deaf_notice_seconds * 1000,
       kept: () => held?.recording.kept(id),
       ...(expected?.otherAttendees === undefined ? {} : { otherAttendees: expected.otherAttendees }),
@@ -467,7 +477,11 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
               facts: () => ({ id, leaveReason }),
               recordAudio: settings.record_audio,
               mayForward: expected?.operatorAttends !== true,
-              stance: settings.stance,
+              speakingName: receptionistName,
+              stance:
+                settings.stance === 'auto'
+                  ? () => (behaviour.stance() === 'host' ? 'host' : 'meeting')
+                  : settings.stance,
               openingLine: (mode) => behaviour.openingLine(mode),
               wrap: (inner) => behaviour.wrap(inner),
             },

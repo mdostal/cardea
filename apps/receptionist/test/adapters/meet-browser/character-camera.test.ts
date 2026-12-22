@@ -410,7 +410,7 @@ describe.skipIf(CHROMIUM === undefined)('PANT-2801 character on camera in a scri
         );
         await until(() => drawn.includes('speaking'), Boolean, 'speaking on camera');
         const opening = JSON.stringify(requests[0]);
-        expect(opening).toContain(`Hello, this is ${characterName}, an AI assistant answering for ${ANSWERS_FOR}.`);
+        expect(opening).toContain(`Hello, this is ${characterName}, the AI assistant for ${ANSWERS_FOR}.`);
 
         // Somebody speaks to it by the character's name; it listens, then answers.
         await until(

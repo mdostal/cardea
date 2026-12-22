@@ -101,6 +101,7 @@ export function createMeetBrowserJoiner(deps: MeetBrowserDeps): MeetBrowserJoine
     const reader = createTranscriptReader({ ownName, isEcho: echo.isEcho });
     const utter: ((utterance: MeetingUtterance) => void)[] = [];
     const states: ((signal: MeetingStateSignal) => void)[] = [];
+    const counters: ((others: number) => void)[] = [];
     let count = people;
     let over = false;
     let misses = 0;
@@ -161,6 +162,7 @@ export function createMeetBrowserJoiner(deps: MeetBrowserDeps): MeetBrowserJoine
       count = now;
       if (before !== undefined && now > before) signal('participant_joined');
       if (now === 1 && before !== 1) signal('alone');
+      if (now !== before && !over) for (const cb of [...counters]) cb(Math.max(0, now - 1));
     };
 
     /** One look at the bot. Two in a row without an answer and the meeting is lost. */
@@ -189,6 +191,10 @@ export function createMeetBrowserJoiner(deps: MeetBrowserDeps): MeetBrowserJoine
         states.push(cb);
         // Nobody else was there when it came in: said once somebody listens.
         if (count === 1) queueMicrotask(() => !over && count === 1 && cb('alone'));
+      },
+      onPeople(cb) {
+        counters.push(cb);
+        if (count !== undefined) cb(Math.max(0, count - 1));
       },
       async speak(text) {
         if (over) return;

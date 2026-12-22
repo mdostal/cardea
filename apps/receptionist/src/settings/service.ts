@@ -973,7 +973,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<MeetingSettings['order']>,
   'meetings.record_audio': meetingWord('record_audio', 'true or false', bool),
   'meetings.listen': meetingWord('listen', MEETING_LISTEN.join(' or '), oneOf(MEETING_LISTEN)),
-  'meetings.stance': meetingWord('stance', MEETING_STANCE.join(' or '), oneOf(MEETING_STANCE)),
+  'meetings.stance': meetingWord('stance', MEETING_STANCE.join(', '), oneOf(MEETING_STANCE)),
   'meetings.opening_line': meetingText('opening_line', MEETING_OPENING_LINE_MAX),
   'meetings.display_name': meetingText('display_name', MEETING_DISPLAY_NAME_MAX),
   'meetings.ai_clients_may_join': meetingWord('ai_clients_may_join', 'true or false', bool),

@@ -76,6 +76,9 @@ export function createVerdictLog(max = 1000): VerdictSink & { readonly records: 
   };
 }
 
+/** Every rules text the session may run under. */
+const rulesTextsOf = (info: HostSessionInfo): string[] => [info.rulesText, ...(info.otherRulesTexts ?? [])];
+
 export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
   const numbersOf = deps.numbers ?? targetNumbers;
 
@@ -112,14 +115,14 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
     guardFactory: (info: HostSessionInfo) =>
       createOutputGuard({
         ...(info.judgement ? { judgement: info.judgement } : {}),
-        ...guardOptions(info.config, [info.rulesText], deps.limits.maxOutputCharsPerTurn, info.neverSay),
+        ...guardOptions(info.config, rulesTextsOf(info), deps.limits.maxOutputCharsPerTurn, info.neverSay),
         ...(deps.sink ? { sink: deps.sink } : {}),
       }),
     guardOptions: (info: HostSessionInfo) => {
       // A Live session is set up with the speech form of the rules (PANT-3017): no reply may repeat either form.
       const { lines: _lines, ...options } = guardOptions(
         info.config,
-        [info.rulesText, speechRulesText(info.rulesText)],
+        rulesTextsOf(info).flatMap((text) => [text, speechRulesText(text)]),
         deps.limits.maxOutputCharsPerTurn,
         info.neverSay,
       );

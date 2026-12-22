@@ -411,6 +411,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             leaveWith(signal);
           } else if (signal === 'alone') {
             aloneSince ??= deps.clock.now();
+            behaviour.alone();
           } else {
             aloneSince = undefined;
             behaviour.participantJoined();
@@ -418,6 +419,8 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             (fallback ?? live)?.noteOutsideParty?.();
           }
         });
+
+        media.onPeople?.((others) => behaviour.people(others));
 
         const begin = async (mode: 'screen' | 'message_only'): Promise<LiveConversation> => {
           const begun = await host.begin({ channelSessionRef: meetingId, contact, mode });

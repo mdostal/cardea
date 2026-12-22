@@ -23,13 +23,13 @@ The quickest choice is `calendar.ics-feed`, the private feed address that most c
 
 Cardea only reads the calendar. It never accepts or declines anything, and it drops every event that does not invite that address.
 
-In a meeting the receptionist takes part by default: it answers what it is asked and keeps notes for you, and takes no message. For this walk, have it screen the meeting as it screens a call:
+By default the receptionist hosts a meeting with one other person and takes part in a bigger one (`meetings.stance` `auto`): it answers what it is asked and keeps notes for you. For this walk, have it screen the meeting as it screens a call:
 
 ```sh
 cardea settings set studio meetings.stance screen
 ```
 
-It changes the fixed rules the receptionist follows in a meeting, so you confirm it at the prompt. Set it back with `meetings.stance meeting` ([what each does](meetings.md#in-the-meeting)).
+It changes the fixed rules the receptionist follows in a meeting, so you confirm it at the prompt. Set it back with `meetings.stance auto` ([what each does](meetings.md#in-the-meeting)).
 
 ## 3. Start it
 

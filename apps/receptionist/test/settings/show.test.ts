@@ -62,7 +62,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'meetings.order                      dial_in, browser, hosted',
         'meetings.record_audio               false',
         'meetings.listen                     conversation',
-        'meetings.stance                     meeting',
+        'meetings.stance                     auto',
         'meetings.dial_in.allowed_countries  own',
         'meetings.dial_in.settle_seconds     8',
         'meetings.sync_minutes               5',
