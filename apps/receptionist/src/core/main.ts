@@ -11,13 +11,16 @@ import {
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { createHostedBots, type HostedBots } from '../adapters/channel/meet-hosted/bots.js';
 import { meetHostedDescriptor } from '../adapters/channel/meet-hosted/descriptor.js';
+import { bandwidthDescriptor } from '../adapters/channel/phone-bandwidth/descriptor.js';
 import { PLIVO } from '../adapters/channel/phone-plivo/adapter.js';
 import { plivoDescriptor } from '../adapters/channel/phone-plivo/descriptor.js';
 import { signalWireDescriptor } from '../adapters/channel/phone-signalwire/descriptor.js';
+import { telnyxDescriptor } from '../adapters/channel/phone-telnyx/descriptor.js';
 import { phoneTwilioDescriptor } from '../adapters/channel/phone-twilio/descriptor.js';
 import { type CallOwners, createCallOwners } from '../adapters/channel/phone-twilio/owners.js';
 import {
   ADAPTERS,
+  bandwidthUnwired,
   installChrome,
   livekitUnwired,
   loadMeetCamera,
@@ -28,6 +31,7 @@ import {
   phoneTwilioUnwired,
   plivoUnwired,
   signalWireUnwired,
+  telnyxUnwired,
 } from '../adapters/index.js';
 import { LLM_KEY_SECRET } from '../adapters/llm/descriptor-common.js';
 import { mnemosyneSpacesHere } from '../adapters/memory/mnemosyne/index.js';
@@ -1282,25 +1286,26 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       };
     },
   });
+  /** A Plivo-desk carrier wired to one receptionist: its own voice speaks, no shared lines. */
+  const desk = (carrier: string) => async (scope: Scope) => {
+    const origin = made.get(scope);
+    if (!origin) throw new Error(`Unknown ${carrier} scope`);
+    return {
+      ...(await wirePhone(scope)),
+      async resolveLine() {
+        return undefined;
+      },
+      async tts() {
+        const resolved = await origin.runtime.resolver.get(scope.id, 'tts');
+        return resolved.ok ? (resolved.instance as TtsAdapter) : undefined;
+      },
+    };
+  };
   const wired = new Map<AdapterDescriptor<string>, AdapterDescriptor<string>>([
     [phoneTwilioUnwired, wiredPhone],
-    [
-      signalWireUnwired,
-      signalWireDescriptor(async (scope) => {
-        const origin = made.get(scope);
-        if (!origin) throw new Error('Unknown SignalWire scope');
-        return {
-          ...(await wirePhone(scope)),
-          async resolveLine() {
-            return undefined;
-          },
-          async tts() {
-            const resolved = await origin.runtime.resolver.get(scope.id, 'tts');
-            return resolved.ok ? (resolved.instance as TtsAdapter) : undefined;
-          },
-        };
-      }),
-    ],
+    [signalWireUnwired, signalWireDescriptor(desk('SignalWire'))],
+    [telnyxUnwired, telnyxDescriptor(desk('Telnyx'))],
+    [bandwidthUnwired, bandwidthDescriptor(desk('Bandwidth'))],
     [plivoUnwired, wiredPlivo],
     [
       livekitUnwired,
