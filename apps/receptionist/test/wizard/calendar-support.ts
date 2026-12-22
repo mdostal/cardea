@@ -81,7 +81,14 @@ export async function calendarRig(extra: readonly AdapterDescriptor<string>[] = 
 }
 
 /** What a person types to use the fake calendar and have `DESK` invited. */
+/**
+ * A calendar ticked on the integrations checklist, and yes to joining meetings from it (PANT-3161): a
+ * new phone receptionist answers no by default and is not asked about invitations.
+ */
+export const MEETINGS_YES: Replies = { 'integrations.calendar': true, 'meetings.join': true };
+
 export const feedReplies = (url: string): Replies => ({
+  ...MEETINGS_YES,
   'adapters.calendar': CALENDAR_ICS_FEED_ID,
   [FEED_FIELD]: url,
   'meetings.invite_address': DESK,
@@ -100,6 +107,7 @@ export interface CaldavTyped {
 
 /** What a person types to use one calendar of a CalDAV account and have `DESK` invited. */
 export const caldavReplies = ({ server, username, password, calendar }: CaldavTyped): Replies => ({
+  ...MEETINGS_YES,
   'adapters.calendar': CALENDAR_CALDAV_ID,
   [caldavField('server')]: server,
   [caldavField('USERNAME')]: username,

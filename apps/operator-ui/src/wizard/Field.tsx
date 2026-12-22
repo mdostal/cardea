@@ -5,7 +5,8 @@
 //
 // A choice shows each option by its plain label, with what it is for and its cost and speed below it
 // (PANT-2740). The raw ids are behind a "Technical names" toggle, closed at first. Every value is
-// shown as text, never as markup.
+// shown as text, never as markup. A boolean marked `display: 'checkbox'` is one box instead, as in the
+// integrations checklist (PANT-3161).
 import { useId } from 'react';
 import type { WizardChoiceOption, WizardFieldView } from '../api/operations';
 
@@ -49,6 +50,32 @@ export function Field({ field, value, onChange, problem }: FieldProps) {
   const helpId = `${id}-help`;
   const problemId = `${id}-problem`;
   const described = [field.help ? helpId : '', problem ? problemId : ''].filter(Boolean).join(' ') || undefined;
+
+  if (field.kind === 'boolean' && field.display === 'checkbox') {
+    return (
+      <div className="wizard-field wizard-check" data-field={field.name} data-kind={field.kind}>
+        <label className="opt" htmlFor={id}>
+          <input
+            id={id}
+            type="checkbox"
+            checked={value === true}
+            onChange={(event) => onChange(event.currentTarget.checked)}
+            aria-describedby={described}
+            aria-invalid={problem ? true : undefined}
+          />
+          <span className="opt-text">
+            <span>{field.label}</span>
+            {field.help ? (
+              <span id={helpId} className="small muted opt-about">
+                {field.help}
+              </span>
+            ) : null}
+          </span>
+        </label>
+        <Problem id={problemId} text={problem} />
+      </div>
+    );
+  }
 
   if (field.kind === 'choice' || field.kind === 'boolean') {
     const options: {

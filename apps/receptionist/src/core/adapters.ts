@@ -427,7 +427,8 @@ export async function homeAdapterFindings(
               const stored = await receptionistSettings(home, row.slug);
               if (stored.ok) {
                 const meetings = meetingsOf(stored.settings.document);
-                if (meetings.select === 'attendee' && !meetings.invite_address) {
+                // A receptionist that joins no meetings needs no invite address (PANT-3161).
+                if (meetings.auto_join !== 'off' && meetings.select === 'attendee' && !meetings.invite_address) {
                   findings.push({
                     receptionist: row.slug,
                     adapter: adapter.id,
