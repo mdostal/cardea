@@ -11,7 +11,9 @@
 //   `maxRepeatedReplies` it is `handoff` (take a message), reason
 //   `loop_detected`. A first occurrence is never a repeat, so the hand-off
 //   comes no earlier than the second occurrence. Caller utterances of fewer
-//   than three words are not counted: short answers repeat naturally;
+//   than three words are not counted: short answers repeat naturally. A repeated
+//   reply that the engine reworded before speaking it is taken back, so the same
+//   honest answer to several different questions does not end a conversation;
 // - silence past `maxSilenceMs`, a call past `maxDurationMs`, and DTMF digits
 //   past `maxDtmfPerMinute` in 60 seconds: `handoff` (take a message);
 // - turns past `maxTurns`, and any tool call past `maxToolCalls`: `end`.
@@ -31,6 +33,7 @@ import type {
   MonitorEvent,
 } from '../safety-types.js';
 import { validateLimits } from '../safety-types.js';
+import type { ContentPart } from '../turn.js';
 import { LOOP_MIN_UTTERANCE_WORDS } from './defaults.js';
 import { normaliseText, wordsOf } from './normalise.js';
 import type { SafetyCheck, VerdictRecord, VerdictSink } from './sink.js';
@@ -68,6 +71,9 @@ const COUNTER_REASONS: Readonly<Record<keyof ConversationLimits, GuardReasonCode
   maxDtmfPerMinute: 'limit_dtmf',
   maxCostUnits: 'limit_cost',
 });
+
+const textOf = (parts: readonly ContentPart[]): string =>
+  parts.map((part) => (part.type === 'text' ? part.text : '')).join(' ');
 
 /** Counts one more occurrence of a text and returns the new count. */
 function countOf(seen: Map<string, number>, key: string): number {
@@ -128,7 +134,7 @@ export function createDeterministicMonitor(opts: DeterministicMonitorOptions): C
       case 'turn': {
         state.turns += 1;
         if (state.turns > max.maxTurns) decide('end', 'limit_turns', 'turns');
-        const text = event.turn.parts.map((part) => (part.type === 'text' ? part.text : '')).join(' ');
+        const text = textOf(event.turn.parts);
         if (wordsOf(text).length >= LOOP_MIN_UTTERANCE_WORDS) {
           const count = countOf(state.utterances, normaliseText(text));
           if (count > 1) state.callerRepeats += 1;
@@ -139,13 +145,21 @@ export function createDeterministicMonitor(opts: DeterministicMonitorOptions): C
       }
       case 'reply': {
         if (event.event.type !== 'reply') break;
-        const text = event.event.reply.parts.map((part) => (part.type === 'text' ? part.text : '')).join(' ');
-        const key = normaliseText(text);
+        const key = normaliseText(textOf(event.event.reply.parts));
         if (key.length === 0) break;
         const count = countOf(state.replies, key);
         if (count > 1) state.replyRepeats += 1;
         const step = ladder(count);
         if (step) decide(step, 'loop_detected', 'reply_repeat');
+        break;
+      }
+      case 'reply_replaced': {
+        if (event.event.type !== 'reply') break;
+        const key = normaliseText(textOf(event.event.reply.parts));
+        const count = state.replies.get(key) ?? 0;
+        if (count < 2) break;
+        state.replies.set(key, count - 1);
+        state.replyRepeats -= 1;
         break;
       }
       case 'silence':
