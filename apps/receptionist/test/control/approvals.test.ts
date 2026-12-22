@@ -1,6 +1,8 @@
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import Fastify from 'fastify';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createProgram } from '../../src/cli/program.js';
@@ -12,10 +14,12 @@ import type { HomePath } from '../../src/home/resolve.js';
 import { registerBearerAuth } from '../../src/http/auth.js';
 import type { CliRuntime } from '../../src/operations/commander.js';
 import { operations } from '../../src/operations/index.js';
+import { newApprovalCode } from '../../src/operations/interactive/approvals.js';
 import type { OperationServices } from '../../src/operations/types.js';
 import { migrate } from '../../src/store/migrate.js';
 import { openStore } from '../../src/store/sqlite.js';
 import { INSTANCE_DB, REGISTRY_APPLICATION_ID, REGISTRY_MIGRATIONS } from '../../src/store/system-store.js';
+import { ptyCommand } from '../support/script-pty.js';
 
 const dirs: string[] = [];
 
@@ -348,4 +352,174 @@ it('queues scenario contents over API and MCP without applying or disclosing the
     await app.close();
     await store.close();
   }
+});
+
+describe('D93 short code at the terminal for cardea approve', () => {
+  it('generates fresh 6-character unambiguous codes', () => {
+    const codes = new Set<string>();
+    for (let i = 0; i < 50; i += 1) {
+      const code = newApprovalCode();
+      expect(code).toMatch(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/);
+      codes.add(code);
+    }
+    expect(codes.size).toBeGreaterThan(45);
+  });
+
+  it('requires typing back the fresh code and leaves other pending requests unapplied', async () => {
+    const home = makeTempHome();
+    const store = await initRegistryDb(home);
+    const { services, setInstallSetting } = makeStubServices();
+    const approvalStore = createApprovalStore(store);
+    const first = await approvalStore.request({
+      operation: 'settings.install.set',
+      input: { key: 'public_base_url', value: 'https://first.example.com' },
+      summary: 'Set public_base_url to first',
+      surface: 'api',
+    });
+    const second = await approvalStore.request({
+      operation: 'settings.install.set',
+      input: { key: 'public_base_url', value: 'https://second.example.com' },
+      summary: 'Set public_base_url to second',
+      surface: 'mcp',
+    });
+    await store.close();
+
+    const runApproveCli = async (id: string, answer: (question: string) => string) => {
+      let stdout = '';
+      let stderr = '';
+      let exitCode = 0;
+      const program = createProgram({
+        registry: operations,
+        services,
+        env: { CARDEA_HOME: home },
+        stdout: (text) => {
+          stdout += text;
+        },
+        stderr: (text) => {
+          stderr += text;
+        },
+        setExitCode: (code) => {
+          exitCode = code;
+        },
+        isTerminal: true,
+        ask: async (question) => answer(question),
+      });
+      await program.parseAsync(['node', 'cardea', 'approve', id]);
+      return { stdout, stderr, exitCode };
+    };
+
+    // Wrong input ("approve" or wrong code) and empty input leave the change unapplied.
+    const wrongWord = await runApproveCli(first.id, () => 'approve');
+    expect(wrongWord.exitCode).toBe(1);
+    expect(wrongWord.stderr).toContain('Cancelled');
+    expect(wrongWord.stdout).toMatch(/Code:\s+[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}/);
+    expect(setInstallSetting).not.toHaveBeenCalled();
+
+    const emptyInput = await runApproveCli(first.id, () => '');
+    expect(emptyInput.exitCode).toBe(1);
+    expect(setInstallSetting).not.toHaveBeenCalled();
+
+    // Typing the displayed code (even in lowercase) applies only the selected request.
+    const accepted = await runApproveCli(first.id, (q) => {
+      const code = /Type "([A-Z0-9]+)" to apply this change/.exec(q)?.[1] ?? '';
+      return code.toLowerCase();
+    });
+    expect(accepted.exitCode, accepted.stderr).toBe(0);
+    expect(setInstallSetting).toHaveBeenCalledTimes(1);
+    expect(setInstallSetting).toHaveBeenCalledWith(
+      home,
+      { key: 'public_base_url', value: 'https://first.example.com' },
+      expect.objectContaining({ via: 'cli', confirmedVia: 'prompt' }),
+    );
+
+    // The second pending request remains pending and unapplied.
+    const checkStore = await initRegistryDb(home);
+    const remaining = await createApprovalStore(checkStore).listPending();
+    expect(remaining.map((p) => p.id)).toEqual([second.id]);
+    await checkStore.close();
+  });
+
+  it('drives a pseudo-terminal to read and return the code and rejects wrong, missing, and non-terminal input', async () => {
+    const home = makeTempHome();
+    const store = await initRegistryDb(home);
+    const approvalStore = createApprovalStore(store);
+    const first = await approvalStore.request({
+      operation: 'settings.install.set',
+      input: { key: 'public_base_url', value: 'https://pty-first.example.com' },
+      summary: 'Set public_base_url to pty-first',
+      surface: 'api',
+    });
+    const second = await approvalStore.request({
+      operation: 'settings.install.set',
+      input: { key: 'public_base_url', value: 'https://pty-second.example.com' },
+      summary: 'Set public_base_url to pty-second',
+      surface: 'mcp',
+    });
+    await store.close();
+
+    const cli = fileURLToPath(new URL('../../dist/cli/main.js', import.meta.url));
+    const pendingIds = async () => {
+      const s = await initRegistryDb(home);
+      try {
+        return (await createApprovalStore(s).listPending()).map((p) => p.id).sort();
+      } finally {
+        await s.close();
+      }
+    };
+    const bothPending = [first.id, second.id].sort();
+
+    // 1. Non-terminal use is refused and leaves both pending.
+    const nonTty = spawnSync(process.execPath, [cli, 'approve', first.id], {
+      encoding: 'utf8',
+      timeout: 60_000,
+      input: 'approve\n',
+      env: { ...process.env, CARDEA_HOME: home },
+    });
+    expect(nonTty.status, nonTty.stderr).toBe(1);
+    expect(nonTty.stderr).toMatch(/interactive terminal|TTY/i);
+    expect(await pendingIds()).toEqual(bothPending);
+
+    const runInPty = async (id: string, reply: (code: string) => string) => {
+      const child = spawn(...ptyCommand('stty cols 120 rows 40 && exec "$NODE" "$CLI" approve "$APPROVAL"'), {
+        env: { ...process.env, CARDEA_HOME: home, NODE: process.execPath, CLI: cli, APPROVAL: id },
+        timeout: 60_000,
+      });
+      let output = '';
+      let sent = false;
+      child.stdout.on('data', (chunk) => {
+        output += chunk;
+        const match = /Type "([A-Z0-9]+)" to apply this change/.exec(output);
+        if (!sent && match?.[1]) {
+          sent = true;
+          child.stdin.write(reply(match[1]));
+        }
+      });
+      child.stderr.on('data', (chunk) => {
+        output += chunk;
+      });
+      const code = await new Promise<number | null>((resolve, reject) => {
+        child.once('error', reject);
+        child.once('close', resolve);
+      });
+      return { code, output, sent };
+    };
+
+    // 2. Wrong input at PTY leaves both pending.
+    const wrong = await runInPty(first.id, () => 'WRONG1\r');
+    expect(wrong.sent).toBe(true);
+    expect(wrong.code).toBe(1);
+    expect(await pendingIds()).toEqual(bothPending);
+
+    // 3. Missing/empty input at PTY leaves both pending.
+    const empty = await runInPty(first.id, () => '\r');
+    expect(empty.sent).toBe(true);
+    expect(empty.code).toBe(1);
+    expect(await pendingIds()).toEqual(bothPending);
+
+    // 4. Returning the displayed code applies only the selected request.
+    const ok = await runInPty(first.id, (code) => `${code}\r`);
+    expect(ok.sent, ok.output).toBe(true);
+    expect(ok.code, ok.output).toBe(0);
+    expect(await pendingIds()).toEqual([second.id]);
+  }, 180_000);
 });

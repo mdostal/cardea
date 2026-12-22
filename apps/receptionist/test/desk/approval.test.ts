@@ -114,7 +114,7 @@ async function desk() {
         ask: async (question: string) => {
           asked.push(question);
           if (typed !== undefined) return typed;
-          return /Approval code: ([A-Z0-9]{3}-[A-Z0-9]{3})/.exec(question)?.[1]?.toLowerCase().replace('-', ' ') ?? '';
+          return /Type "([A-Z0-9]{6})"/.exec(question)?.[1]?.toLowerCase() ?? '';
         },
       })
       .then((res) => ({ ...res, asked }));
@@ -170,17 +170,17 @@ describe('S13.16 desk rules: propose on every surface, approve with the terminal
       ]);
 
       // A wrong code changes nothing, is audited, and leaves the approval open.
-      const wrong = await d.approve(id, 'AAA-AAA');
-      expect(wrong.asked[0]).toMatch(/Approval code: [A-Z0-9]{3}-[A-Z0-9]{3}\. Type it back/);
+      const wrong = await d.approve(id, 'AAAAA1');
+      expect(wrong.asked[0]).toMatch(/Type "[A-Z0-9]{6}" to apply this change/);
       expect(wrong.code).not.toBe(0);
-      expect(wrong.err).toContain('That is not the code shown');
+      expect(wrong.err).toContain('Cancelled; nothing changed.');
       expect((await readDeskRules(d.h.home)).revision).toBe(0);
       expect(await d.status(id)).toBe('pending');
       expect(await d.rejections()).toEqual([
         { approval_id: id, rejected_reason: 'wrong_code', operation: 'desk.rules.set' },
       ]);
 
-      // The word that approves other operations is not the code.
+      // A fixed word is not the code.
       expect((await d.approve(id, 'approve')).code).not.toBe(0);
       expect((await readDeskRules(d.h.home)).revision).toBe(0);
 

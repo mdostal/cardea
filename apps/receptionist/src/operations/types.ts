@@ -1060,8 +1060,8 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
    */
   installWide?: boolean;
   /**
-   * `cardea approve` shows a short one-time code and applies the call only when the person types it
-   * back (D93). The approval port refuses to apply it without that check.
+   * Every approval is typed back as a one-time code at the terminal (D93). For these operations the
+   * approval port itself also refuses to apply without that check, and a wrong code is audited.
    */
   terminalCode?: boolean;
   class?: 'approval_required';

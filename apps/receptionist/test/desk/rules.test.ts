@@ -1,7 +1,6 @@
 // S13.16 (PANT-3239, D103): the install desk rules are routing only, versioned, and validated.
 import { describe, expect, it } from 'vitest';
 import { checkDeskTargets, type DeskFacts, deskRulesSchema, matchDeskRule } from '../../src/desk/rules.js';
-import { approvalCode } from '../../src/operations/interactive/approvals.js';
 
 const RULES = deskRulesSchema.parse({
   rules: [
@@ -68,10 +67,5 @@ describe('S13.16 desk rule matching', () => {
     expect(checkDeskTargets(RULES, new Map([...here, ['studio', 'removing']]))).toMatchObject({
       code: 'foreign_destination',
     });
-  });
-
-  it('draws approval codes from the unambiguous alphabet', () => {
-    expect(approvalCode()).toMatch(/^[ACDEFGHJKMNPQRTUVWXY34679]{3}-[ACDEFGHJKMNPQRTUVWXY34679]{3}$/);
-    expect(approvalCode(() => 0)).toBe('AAA-AAA');
   });
 });
