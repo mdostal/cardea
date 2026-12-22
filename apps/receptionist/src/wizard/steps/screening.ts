@@ -56,6 +56,13 @@ export function screeningBlock(answers: Answers, receptionistName: string): Reco
 }
 
 /** Why the two steps' answers are not usable, in the operator's words, or `undefined`. */
+/** A refusal leads with the field's label; the answers key follows for answers files (PANT-3163). */
+function worded(field: string): string {
+  if (field.startsWith('forwardTargets')) return `What to call it (${FORWARD_LABEL_KEY})`;
+  if (field.startsWith('greeting')) return `Greeting (${GREETING_KEY})`;
+  return `Who should be put through (${FIT_CRITERIA_KEY})`;
+}
+
 function problem(answers: Answers, fields: readonly string[]): string | undefined {
   try {
     screeningBlock(answers, 'Example');
@@ -67,8 +74,8 @@ function problem(answers: Answers, fields: readonly string[]): string | undefine
     return mine
       .map((issue) =>
         issue.field.endsWith('e164')
-          ? `The number to forward to is ${issue.message}. ${numberFormatHint(homeCountry(answers))}`
-          : `${issue.field.startsWith('forwardTargets') ? 'What to call it' : issue.field.startsWith('greeting') ? 'Greeting' : 'Who should be put through'}: ${issue.message}.`,
+          ? `Number to forward to is ${issue.message} (${FORWARD_NUMBER_KEY}). ${numberFormatHint(homeCountry(answers))}`
+          : `${worded(issue.field)}: ${issue.message}.`,
       )
       .join(' ');
   }

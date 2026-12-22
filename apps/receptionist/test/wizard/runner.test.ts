@@ -181,7 +181,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
     expect(JSON.stringify(spy.calls[0])).not.toContain(FAKE_VALUE);
   });
 
-  it('a carrier key may be given later in a scripted run; any other key may not (PANT-2743)', async () => {
+  it('any key may be given later in a scripted run (PANT-2743, PANT-3163)', async () => {
     const chosen = { ...IDENTITY, ...RECORD, 'adapters.numbers': 'numbers.alpha', 'numbers.alpha.plan': 'national' };
     const spy = applySpy();
     const later = await runWizard({
@@ -194,7 +194,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
     expect(spy.calls[0]?.answers['numbers.alpha.ACCOUNT_KEY']).toBe('[later]');
     expect(spy.calls[0]?.secrets.size).toBe(0);
 
-    // A memory key is not the carrier's: it cannot wait, and the marker is refused like any inline value.
+    // A memory key is not the carrier's: it waits too, and the phone is not held back for it.
     const keyed = testAdapter('memory.keyed', [
       {
         id: 'space',
@@ -202,14 +202,25 @@ describe('R0.16 wizard runner (B6.2)', () => {
         fields: [{ name: 'SPACE_KEY', label: 'Space key', kind: 'secret', required: true }],
       },
     ]);
-    const refused = await runWizard({
+    const waits = await runWizard({
       registry: testRegistry([keyed]),
       scripted: true,
       answers: { ...IDENTITY, ...RECORD, 'adapters.memory': 'memory.keyed', 'memory.keyed.SPACE_KEY': '[later]' },
       apply: spy.apply,
     });
-    expect(refused.ok ? '' : refused.reason).toContain('memory.keyed.SPACE_KEY is a protected value');
-    expect(spy.calls).toHaveLength(1);
+    expect(waits.ok ? '' : waits.reason).toBe('');
+    expect(spy.calls[1]?.answers['memory.keyed.SPACE_KEY']).toBe('[later]');
+    expect(spy.calls[1]?.secrets.size).toBe(0);
+
+    // Any other value that is not a key file is still refused.
+    const inline = await runWizard({
+      registry: testRegistry([keyed]),
+      scripted: true,
+      answers: { ...IDENTITY, ...RECORD, 'adapters.memory': 'memory.keyed', 'memory.keyed.SPACE_KEY': 'inline' },
+      apply: spy.apply,
+    });
+    expect(inline.ok ? '' : inline.reason).toContain('memory.keyed.SPACE_KEY is a protected value');
+    expect(spy.calls).toHaveLength(2);
   });
 
   it('a carrier key left empty at the prompt is given later with the command named; the review says so (PANT-2743)', async () => {
@@ -228,6 +239,26 @@ describe('R0.16 wizard runner (B6.2)', () => {
     );
     expect(prompter.shown).toContain('Then finish the phone: cardea settings wizard studio phone');
     expect(spy.calls[0]?.answers['numbers.alpha.ACCOUNT_KEY']).toBe('[later]');
+    expect(spy.calls[0]?.secrets.size).toBe(0);
+  });
+
+  it('any other key left empty at the prompt waits too, without holding the phone back (PANT-3163)', async () => {
+    const keyed = testAdapter('memory.keyed', [
+      {
+        id: 'space',
+        title: 'Keyed memory',
+        fields: [{ name: 'SPACE_KEY', label: 'Space key', kind: 'secret', required: true }],
+      },
+    ]);
+    const spy = applySpy();
+    const prompter = scriptedPrompter({ ...IDENTITY, 'adapters.memory': 'memory.keyed' });
+    const result = await runWizard({ registry: testRegistry([keyed]), scripted: false, prompter, apply: spy.apply });
+    expect(result.ok ? '' : result.reason).toBe('');
+    expect(prompter.asked).toContain('memory.keyed.SPACE_KEY.later');
+    expect(prompter.shown).toContain('To give it later, run at this terminal: cardea settings wizard studio memory');
+    expect(prompter.shown.join('\n')).not.toContain('answers no phone calls');
+    expect(prompter.shown).not.toContain('Then finish the phone: cardea settings wizard studio phone');
+    expect(spy.calls[0]?.answers['memory.keyed.SPACE_KEY']).toBe('[later]');
     expect(spy.calls[0]?.secrets.size).toBe(0);
   });
 
