@@ -305,4 +305,15 @@ describe('wizard.next (UI.74, UI.75)', () => {
     })) as NextReply;
     expect(slugOf(reply)?.suggested).toBe('example-tax-desk-2');
   });
+
+  it('a refusal leads with the label and sits beside its field, without the answers key (PANT-3163)', async () => {
+    const ctx = createOperationContext({ home: scratchHome(), via: 'api', services: wizardServices() });
+    const reply = (await operations.invoke(ctx, 'wizard.next', {
+      answers: { brand: 'Example Studio', slug: '' },
+    })) as NextReply;
+    expect(reply.next?.id).toBe('identity');
+    const slug = reply.problems.find((problem) => problem.field === 'slug');
+    expect(slug?.message).toMatch(/^Short name for commands is required/);
+    expect(reply.problems.map((problem) => problem.message).join(' ')).not.toContain('(slug)');
+  });
 });

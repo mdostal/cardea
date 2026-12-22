@@ -10,7 +10,7 @@ import {
   type TypePreset,
 } from '../../src/wizard/plan.js';
 import { presetOf, TYPE_PRESETS } from '../../src/wizard/steps/core.js';
-import { IDENTITY, testRegistry, WHERE_DEFAULTS } from './support.js';
+import { IDENTITY, testAdapter, testRegistry, WHERE_DEFAULTS } from './support.js';
 
 const ids = (steps: readonly PlanStep[]) => steps.map((step) => step.id);
 const preset = (id: string): TypePreset => presetOf({ type: id });
@@ -291,5 +291,34 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
         'memory.builtin',
       );
     }
+  });
+});
+
+describe('PANT-3163 every key may wait; refusals lead with the label', () => {
+  const keyed = testAdapter('memory.keyed', [
+    {
+      id: 'space',
+      title: 'Keyed memory',
+      fields: [{ name: 'SPACE_KEY', label: 'Space key', kind: 'secret', required: true }],
+    },
+  ]);
+
+  it('during setup every required key names the command that gives it later; a settings run only the carrier', () => {
+    const registry = testRegistry([keyed]);
+    const answers = { ...CHOSEN, 'adapters.memory': 'memory.keyed' };
+    const setup = buildWizardPlan(registry, preset('incoming-calls'), answers);
+    expect(field(setup.steps, 'memory.keyed.SPACE_KEY')?.later).toBe('memory');
+    expect(field(setup.steps, 'numbers.alpha.ACCOUNT_KEY')?.later).toBe('numbers');
+
+    const settings = buildWizardPlan(registry, preset('incoming-calls'), answers, 'memory');
+    expect(field(settings.steps, 'memory.keyed.SPACE_KEY')).toMatchObject({ kind: 'secret' });
+    expect(field(settings.steps, 'memory.keyed.SPACE_KEY')?.later).toBeUndefined();
+  });
+
+  it('an empty required answer is refused by the words the person read, the key after', () => {
+    const slug = { name: 'slug', label: 'Short name for commands', kind: 'text', required: true } as const;
+    expect(fieldProblem(slug, '')).toBe('Short name for commands is required (slug).');
+    const asked = { name: 'meetings.invite_address', label: 'Invite address?', kind: 'text', required: true } as const;
+    expect(fieldProblem(asked, ' ')).toBe('Invite address is required (meetings.invite_address).');
   });
 });
