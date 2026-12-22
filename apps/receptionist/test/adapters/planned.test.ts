@@ -64,7 +64,7 @@ describe('PANT-3021: the planned list', () => {
       expect(entry.about.length, entry.id).toBeGreaterThan(20);
     }
     expect(plannedFor('numbers').map((entry) => entry.label)).toEqual(['A phone line from a SIP trunk company']);
-    expect(plannedFor(HOST_CAPABILITY)).toHaveLength(5);
+    expect(plannedFor(HOST_CAPABILITY)).toHaveLength(4);
   });
 
   it('a planned entry has no factory, and a planned id that is also built fails', () => {
