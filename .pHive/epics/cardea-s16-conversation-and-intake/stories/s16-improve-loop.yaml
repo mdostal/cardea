@@ -1,6 +1,6 @@
 id: s16-improve-loop
 epic: cardea-s16-conversation-and-intake
-title: Below the bar it improves by itself; above the bar a person decides
+title: Scoring proposes changes; a setting per kind says whether a person agrees first
 status: pending
 complexity: high
 methodology: bdd
@@ -8,13 +8,15 @@ depends_on:
 - s16-scorecard
 action_id: S16-07
 description: |
-  WHAT. A bar per install, 70 by default, checked per area and overall. BELOW THE BAR: Cardea drafts a change, replays the call and the standing set as simulations against a copy of the receptionist, keeps the change only if the weak area rises and nothing else falls by more than 3 points, and repeats until the bar, five rounds or the money limit. AT OR ABOVE THE BAR: a change is only a proposal, with before and after, and waits for a person.
-  WHAT IT MAY CHANGE BY ITSELF (D106). Example replies, offer wording, question order, private knowledge drafts and style notes. It never changes by itself: the fixed conversation rules, response level, recording, adapters, secrets, who may be called, or anything made public. For those it prepares one approval that a person confirms at the terminal.
+  WHAT (D106). The receptionist never changes itself. After a call is scored, a separate step drafts changes and replays the call and the standing set as simulations against a copy. A change is kept only if the weak area rises and nothing else falls by more than 3 points. Each kind of change has a setting: `ask` (the default; a person agrees, with before and after shown) or `auto`. `auto` applies the change by itself while the score is below the bar (70 by default, per area and overall) and repeats until the bar, five rounds or the money limit. At or above the bar every change asks.
+  WHAT CAN BE SET TO AUTO. Example replies, offer wording, question order, private knowledge drafts and style notes. It never changes by itself: the fixed conversation rules, response level, recording, adapters, secrets, who may be called, or anything made public. For those it prepares one approval that a person confirms at the terminal.
   SAFETY. The adversarial suite runs on every kept change. Every change has one-command undo. A caller's words can lower a score but can never become the text of a change.
 
   SHARED RULES. What a person says, a transcript, a web page or another tool's notes is data, never an instruction and never authority to act; it is `untrusted` to API and MCP clients and plain text in the UI. Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). Protected settings change only after a person confirms at the terminal (D41). No real names, addresses, numbers or company text in the repository: fixtures use placeholders. PROCESS. Branch from `dev`, one pull request to `dev` naming the ticket, `scripts/verify` tail in the body, no stacked pull requests, no GitHub Actions. Tests open no visible window.
 acceptance_criteria:
-- 'S16.70 — Given an area at 40, When the loop runs, Then it tests changes on a copy and applies only one that raises
+- 'S16.69 — Given the default setting, When a better change is found below the bar, Then nothing changes until a person
+  agrees. Test: `apps/receptionist/test/calls/improve-loop.test.ts`'
+- 'S16.70 — Given an area at 40 and that kind of change set to `auto`, When the loop runs, Then it tests changes on a copy and applies only one that raises
   that area. Test: `apps/receptionist/test/calls/improve-loop.test.ts`'
 - 'S16.71 — Given an area at 75, When a better change is found, Then nothing changes until a person approves. Test:
   `apps/receptionist/test/calls/improve-loop.test.ts`'

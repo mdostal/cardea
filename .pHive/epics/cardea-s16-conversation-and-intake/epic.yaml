@@ -87,7 +87,7 @@ stories:
   complexity: high
   depends_on: []
 - id: s16-improve-loop
-  title: Below the bar it improves by itself; above the bar a person decides
+  title: Scoring proposes changes; a setting per kind says whether a person agrees first
   complexity: high
   depends_on:
   - s16-scorecard
@@ -127,7 +127,7 @@ stories:
 grill:
 - challenge: The bar says "improve automatically below 70", but D41 says a person confirms protected settings. Which
     wins?
-  answer: Both. The loop tests anything on a copy, applies unprotected text by itself, and bundles protected changes
+  answer: Both. The loop tests anything on a copy, applies a kind of change by itself only where its setting is `auto`, and bundles protected changes
     into one approval (D106).
 - challenge: A model scoring a model can be flattered, or drift.
   answer: Code measures what it can, every deducted mark needs a quoted turn, the judge is never the speaking model,

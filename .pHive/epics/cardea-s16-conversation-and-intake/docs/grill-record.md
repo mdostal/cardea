@@ -3,7 +3,7 @@
 round_number: 1
 unresolved_count: 0
 
-1. **The bar says "improve automatically below 70", but D41 says a person confirms protected settings. Which wins?** Both. The loop tests anything on a copy, applies unprotected text by itself, and bundles protected changes into one approval (D106).
+1. **The bar says "improve automatically below 70", but D41 says a person confirms protected settings. Which wins?** Both. The loop tests anything on a copy, applies a kind of change by itself only where its setting is `auto`, and bundles protected changes into one approval (D106).
 2. **A model scoring a model can be flattered, or drift.** Code measures what it can, every deducted mark needs a quoted turn, the judge is never the speaking model, and a hand-scored real call anchors it.
 3. **Can a caller get somebody thrown out of a meeting?** No. Speech can send the receptionist away or start closing. Removing a person needs the operator on an authenticated surface (D104).
 4. **Ending for everybody could cut people off.** It is said out loud first, any "wait" stops it, and it exists only where the receptionist is host.

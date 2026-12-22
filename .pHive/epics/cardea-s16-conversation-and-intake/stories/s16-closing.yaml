@@ -8,7 +8,7 @@ depends_on:
 - s16-call-tools
 action_id: S16-03
 description: |
-  WHAT. A closing sequence owned by code. 1. Notice the call is over: a request to end it in ordinary words, or everybody saying goodbye. 2. One short recap with the next step and who does it. 3. Ask once: "Shall I end the call here?" 4. Say goodbye, end or leave, and confirm it. When people simply leave, skip to 4.
+  WHAT. A closing sequence owned by code. 1. Notice the call is over: a request to end it in ordinary words, or everybody saying goodbye. 2. One short recap with the next step and who does it. 3. Say goodbye and "I am ending the call now, unless there is something else." 4. After "okay", "bye" or five quiet seconds, end or leave, and confirm it. Anything else that is said goes on with the call. When people simply leave, skip to 4.
   WHY. "How about we just cancel this call", "do you know how to cancel the call" and "kick us all out" were each missed: `leave-phrase.ts` matches a fixed list. After the last person left, the receptionist stayed because two recording bots kept the head-count above one.
   IN SCOPE. An `end` intent from the model as a second way in; a spoken request can only end the call, never keep it open. Known recorders and other AI assistants do not count as people. It leaves within 30 seconds of the last person leaving. It does not say "I can't hear anyone" to an empty room.
 
