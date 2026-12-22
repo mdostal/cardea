@@ -4,7 +4,7 @@ import type { StreamingStt } from '../../contracts/meeting.js';
 import { resample } from '../../room-sound/pcm.js';
 
 export const googleStt = {
-  id: 'stt.google',
+  id: 'stt.google' as const,
   secrets: [{ name: 'API_KEY', required: true, purpose: 'Google Meet live transcription' }],
 };
 const endpoint =
