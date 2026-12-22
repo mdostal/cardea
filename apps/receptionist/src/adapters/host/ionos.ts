@@ -12,6 +12,7 @@ import type { HostAdapter, Offer } from '../../contracts/host.js';
 export const IONOS = 'host.ionos';
 export const location = z.string().regex(/^[a-z]{2}\/[a-z]{3}$/);
 export const datacenterId = z.string().uuid();
+export const cubePlan = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,79}$/);
 const cloud = 'https://api.ionos.com/cloudapi/v6';
 const billing = 'https://api.ionos.com/billing';
 /** Hours in a billing month, as IONOS prices Cubes by the hour. */
@@ -25,7 +26,7 @@ const locations = list(z.object({ id: z.string() }));
 const templates = list(
   z.object({
     id: z.string().uuid(),
-    properties: z.object({ name: z.string().min(1).max(80), cores: z.number(), ram: z.number() }),
+    properties: z.object({ name: cubePlan, cores: z.number(), ram: z.number() }),
   }),
 );
 const products = z.object({
