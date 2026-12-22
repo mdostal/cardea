@@ -302,6 +302,8 @@ Between the safety lines and these, it has the manner of a call ([screening.md](
 
 Answering from knowledge, "go on with the screening" reads "go back to listening", and an unanswered question ends with "say that you do not know." The same limit of one notes reminder applies even when several answers are missing.
 
+To check for repeated offers (PANT-3267), run `npm run build`, then `node scripts/research/meeting-manner.mjs gemini-3.5-flash-lite` with `GEMINI_API_KEY` in the environment. This sends 26 example turns to the model, including four added to the original 22-turn replay. Read the printed answers alongside the count. It matches common offer and notes phrases once per reply, so it can miss paraphrases or count a requested recap. Missing answers make the run fail.
+
 Screening the meeting (`screen`), the rules are those of a call ([screening.md](screening.md)) with the first line changed for a meeting. They have a version of their own, `+meeting/2` after the version of the call rules, and it is part of the rules hash on the record. The lines were reviewed one by one:
 
 | Line | Why it says that |

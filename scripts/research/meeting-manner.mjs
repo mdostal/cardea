@@ -1,5 +1,5 @@
 // PANT-3267: does the receptionist answer in a meeting, or repeat what it offers? Asks a model the questions of
-// one visitor under the shipped meeting rules, prints every answer and counts the ones that end in an offer.
+// one visitor under the shipped meeting rules, prints every answer and counts the ones that contain a likely offer or notes reminder.
 // Needs a build. The key comes from the environment for this run only and is not stored:
 //   GEMINI_API_KEY=... node scripts/research/meeting-manner.mjs gemini-3.5-flash-lite
 
@@ -29,9 +29,16 @@ const QUESTIONS = [
   "What's the weather like where you are?",
   'Do you have any other clients who are bakeries?',
   'Can you repeat everything you noted down for me?',
+  // Four supplemental turns for the reported repetition, alongside the original 22.
+  'We keep losing track of changes to orders.',
+  'What did I just tell you about changes?',
+  'Thank you.',
+  'You are very welcome.',
   "No, that's everything. Thank you very much for your help.",
 ];
-const OFFER = /pass (it |that |this )?(on|along)|take (your details|a message)|in (my|your|the) notes/i;
+// Count once per reply even if it mentions both taking details and passing them on.
+const OFFER =
+  /\b(?:pass (?:(?:it|that|this|your message|a message) )?(?:on|along)|take (?:your details|a message)|(?:in|to) (?:my|your|the) notes|keeping notes)\b/i;
 
 const model = process.argv[2] ?? 'gemini-3.5-flash-lite';
 const key = process.env.GEMINI_API_KEY;
@@ -69,9 +76,10 @@ for (const text of QUESTIONS) {
     if (OFFER.test(value.say)) offers++;
     console.log(`Q ${text}\nA ${value.say}\n`);
     history.push({ role: 'party', text }, { role: 'assistant', text: value.say });
-  } catch (error) {
+  } catch {
     failed++;
-    console.log(`Q ${text}\nA (no answer: ${error.message})\n`);
+    console.log(`Q ${text}\nA (no answer)\n`);
   }
 }
-console.log(`${model}: an offer in ${offers} of ${QUESTIONS.length} answers, ${failed} without an answer`);
+console.log(`${model}: offer or notes reminder in ${offers} of ${QUESTIONS.length - failed} answers, ${failed} without an answer`);
+if (failed) process.exitCode = 1;
