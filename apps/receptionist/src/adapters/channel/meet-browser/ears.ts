@@ -29,7 +29,7 @@ interface Receiver {
 
 // Meet emits stable deltas, whereas a recognizer final can span several deltas.
 // Keep only the unconsumed words, scoped to this meeting and speaker.
-function words(text: string) {
+export function words(text: string) {
   return text
     .toLowerCase()
     .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
@@ -245,8 +245,10 @@ export function meetingEars(
       for (const line of lines) {
         if (!covered(line, now)) waiting.push({ line, since: now });
       }
+      // Meet sends no sound until somebody else is in the call. Only their caption shows there was any to hear.
+      if (!waiting[0]) return;
       if (now - lastFrame >= 2500) fallback('no_audio');
-      else if (waiting[0] && now - waiting[0].since >= 3500) fallback('stt_failed');
+      else if (now - waiting[0].since >= 3500) fallback('stt_failed');
     },
     close() {
       closed = true;
