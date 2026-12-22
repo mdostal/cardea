@@ -338,7 +338,12 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       if (live !== undefined) return live.join(slug, wanted, by);
       // The service asks for the confirmation the operator gave here, in the same words.
       const confirm = handJoinConfirmation(slug, wanted.way);
-      return forwarded(home, 'meetings.join', { slug, way_in: wanted.text, confirm });
+      return forwarded(home, 'meetings.join', {
+        slug,
+        way_in: wanted.text,
+        ...(wanted.intake === undefined ? {} : { intake: wanted.intake }),
+        confirm,
+      });
     },
 
     async admit(home, slug, decision, by) {

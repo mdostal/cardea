@@ -21,7 +21,7 @@ import { admission, bookedGuest, bookedRoom, type GuestDecision } from '../meeti
 import { companyFromAddress, type MeetingAbout, speakableTitle } from '../meetings/behaviour/about.js';
 import { createMeetingBehaviour } from '../meetings/behaviour/behaviour.js';
 import { SILENT_MS } from '../meetings/behaviour/leave-rules.js';
-import { meetingLeavingLine, meetingTakeoverLines } from '../meetings/behaviour/lines.js';
+import { meetingAnnouncement, meetingLeavingLine, meetingTakeoverLines } from '../meetings/behaviour/lines.js';
 import type { MeetingSource } from '../meetings/contact.js';
 import { dialInCountries, type JoinerKinds, joinerChoices, meetingSpeech, openJoiners } from '../meetings/joiners.js';
 import { type AttachedIntro, attachIntroDrop } from '../meetings/networking/live.js';
@@ -170,6 +170,8 @@ interface Entering {
   expected?: { scheduledEnd: number; otherAttendees?: number; operatorAttends: boolean };
   /** This meeting's own invitation, for what the opening may say about it (PANT-3003); never another one's. */
   invitation?: { title?: string; organiser?: string };
+  /** The setup interview held there in place of a call (S16-09). */
+  intake?: string;
 }
 
 /**
@@ -343,7 +345,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
     }
   };
 
-  const begin = async (slug: Slug, { way: given }: HandJoin, by: ChangeBy): Promise<MeetingActionResult> => {
+  const begin = async (slug: Slug, { way: given, intake }: HandJoin, by: ChangeBy): Promise<MeetingActionResult> => {
     await assertInstallCapacity();
     const from = await openFor(slug);
     const { store, meetings, document, settings, joiners, opened } = from;
@@ -383,7 +385,12 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       return {
         ok: true,
         id,
-        state: await enter(slug, from, { id, source: sourceOf(way), target: way }),
+        state: await enter(slug, from, {
+          id,
+          source: sourceOf(way),
+          target: way,
+          ...(intake === undefined ? {} : { intake }),
+        }),
         changed: true,
       };
     } catch (error) {
@@ -398,7 +405,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
   const enter = async (
     slug: Slug,
     { store, meetings, document, settings, receptionistName, answersFor, salt, joiners, opened }: Opened,
-    { id, source, target, expected, invitation }: Entering,
+    { id, source, target, expected, invitation, intake }: Entering,
   ): Promise<StoredMeetingRunState> => {
     const runtime = deps.runtime();
     const warn = (error: unknown, message: string) => deps.warn(slug, error, message);
@@ -443,7 +450,8 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       names,
       clock,
       listen: settings.listen,
-      stance: settings.stance,
+      stance: intake === undefined ? settings.stance : 'host',
+      ...(intake === undefined ? {} : { interview: true }),
       organises,
       deafNoticeMs: settings.deaf_notice_seconds * 1000,
       kept: () => held?.recording.kept(id),
@@ -475,13 +483,17 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
             runtimeAudioRecording: recorder !== undefined,
             meeting: {
               facts: () => ({ id, leaveReason }),
-              recordAudio: settings.record_audio,
+              // An interview may hear a password before code takes it out of the text: its sound is never kept.
+              recordAudio: intake === undefined && settings.record_audio,
               mayForward: expected?.operatorAttends !== true,
               speakingName: receptionistName,
               stance:
-                settings.stance === 'auto'
-                  ? () => (behaviour.stance() === 'host' ? 'host' : 'meeting')
-                  : settings.stance,
+                intake !== undefined
+                  ? 'host'
+                  : settings.stance === 'auto'
+                    ? () => (behaviour.stance() === 'host' ? 'host' : 'meeting')
+                    : settings.stance,
+              announcement: () => meetingAnnouncement(names, held?.recording.kept(id)),
               openingLine: (mode) => behaviour.openingLine(mode),
               wrap: (inner) => behaviour.wrap(inner),
             },
@@ -502,7 +514,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
           },
         });
         held = await conversation;
-        return held.host.begin(init);
+        return held.host.begin(intake === undefined ? init : { ...init, intake });
       },
     };
     const occurrence = expected && target.link ? await meetings.get(id) : undefined;
@@ -518,13 +530,18 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       }),
     );
     const run = createMeetingRunner({
-      async duplex() {
-        const resolved = await runtime.resolver.get(slug, 'voice_runtime');
-        if (!resolved.ok || resolved.adapterId !== GEMINI_LIVE_RUNTIME_ID)
-          throw new Error('Meeting voice runtime unavailable');
-        speech = resolved.instance as GeminiLiveRuntime;
-        return meetingDuplex(speech, () => clock.now());
-      },
+      // An interview needs code between the voice and the model, so it hears captions and speaks by TTS.
+      ...(intake !== undefined
+        ? {}
+        : {
+            async duplex() {
+              const resolved = await runtime.resolver.get(slug, 'voice_runtime');
+              if (!resolved.ok || resolved.adapterId !== GEMINI_LIVE_RUNTIME_ID)
+                throw new Error('Meeting voice runtime unavailable');
+              speech = resolved.instance as GeminiLiveRuntime;
+              return meetingDuplex(speech, () => clock.now());
+            },
+          }),
       onRuntimeEvent: (id, event) => runtimeEventSink(live.bus, id)(event),
       onKnocks: guests.poll,
       scopeId: slug,

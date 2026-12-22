@@ -53,6 +53,8 @@ import type {
 } from '../contracts/index.js';
 import { composeEvents, emitSafely, type HostEventMeta, recordingReports, untrustedText } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
+import { createIntakeSession, type IntakeSession } from '../intake/session.js';
+import { createIntakeStore } from '../intake/store.js';
 import { levelSearchFor, publicKnowledgeFor, readableLevelIds } from '../knowledge/public-knowledge.js';
 import { writeAudit } from '../log/audit.js';
 import type { RecordingAccess } from '../operations/types.js';
@@ -134,6 +136,8 @@ export interface MeetingPath {
    * a function where that changes while the meeting runs (`meetings.stance` `auto`, PANT-3281).
    */
   stance?: MeetingStance | (() => 'host' | 'meeting');
+  /** What has to be said before a setup interview held in this meeting: what it is and what is kept (S16-09). */
+  announcement?(): string;
   /** Puts the meeting's rules around the engine's conversations (meetings/behaviour). */
   wrap(host: ConversationHost): ConversationHost;
 }
@@ -560,6 +564,16 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       message?: MessageRecord;
       summary?: string;
     }): void => {
+      // An interview fills a draft: no caller card, no search index, no contact offered.
+      if (interviews.delete(entry.sessionId)) {
+        const undo = store.run('delete from card_updates where call_id = ?', [entry.sessionId]).then(
+          () => {},
+          (error: unknown) => warn(error, 'an interview was left waiting for a caller card'),
+        );
+        const tracked = undo.finally(() => updates.delete(tracked));
+        updates.add(tracked);
+        return;
+      }
       const tasks: Promise<unknown>[] = [index.add(entry.sessionId), cards.run(entry.sessionId)];
       if (offersContacts && entry.contactId !== undefined && entry.outcome !== undefined) {
         tasks.push(
@@ -641,6 +655,8 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     /** The keypad filter of each live call, so that what it holds is published covered. */
     const filters = new Map<string, PairingFilter>();
     const elevationFilters = new Map<string, ElevationFilter>();
+    /** The setup interviews held here; what one says is a draft, not something to remember a caller by. */
+    const interviews = new Map<string, IntakeSession>();
     const { pairing } = deps;
 
     const trialOnly = (options: ConversationHostDeps): ConversationHostDeps =>
@@ -814,6 +830,20 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
                 data: { reason },
               }),
           },
+          intake: async ({ name, sessionId, contact }) => {
+            const drafts = createIntakeStore(store, now);
+            const { checklist, resumed } = await drafts.begin(name, contact.contactId);
+            const session = createIntakeSession({
+              checklist,
+              resumed,
+              clock,
+              save: (held, finished) => drafts.save(name, held, finished),
+              warn,
+            });
+            interviews.set(sessionId, session);
+            const announced = meeting?.announcement?.();
+            return { session, ...(announced === undefined ? {} : { announced }) };
+          },
           clock,
           newId: () => `c${clock.now().toString(36)}${(++nextId).toString(36)}${randomSuffix()}`,
           outcomeSink,
@@ -910,7 +940,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             (() => (deps.path.realtime === undefined ? { stt: deps.path.runtimeId, tts: deps.path.runtimeId } : {})),
           opening: deps.path.opening ?? ((line) => line),
           covered: (sessionId, turn) =>
-            elevationFilters.get(sessionId)?.mask(turn) ?? filters.get(sessionId)?.mask(turn),
+            interviews.get(sessionId)?.mask(turn) ??
+            elevationFilters.get(sessionId)?.mask(turn) ??
+            filters.get(sessionId)?.mask(turn),
           session: (sessionId, mode) => {
             const begun = started.get(sessionId);
             const kept = sessions.mode(sessionId);
@@ -1007,6 +1039,8 @@ function withoutCallers(options: ConversationHostDeps): ConversationHostDeps {
     booking: _booking,
     pairing: _pairing,
     elevation: _elevation,
+    // An interview is kept, and a try keeps nothing.
+    intake: _intake,
     // The summary of a call is for its record, and a try keeps none: no model call is spent on it.
     summaryLlm: _summaryLlm,
     ...kept

@@ -28,6 +28,7 @@ import { callRecordsFromStores } from '../calls/sqlite-store.js';
 import { mkdirPrivate, openPrivate } from '../home/guards.js';
 import type { HomePath } from '../home/resolve.js';
 import { createOperatorToken, readOperatorToken } from '../home/token.js';
+import { createIntakeStore, type IntakeStore } from '../intake/store.js';
 import { projectionIsCurrent, rebuildProjection } from '../knowledge/projection.js';
 import { publicKnowledgeFor } from '../knowledge/public-knowledge.js';
 import { newOpaqueId } from '../log/audit.js';
@@ -756,6 +757,7 @@ export async function listReceptionists(home: HomePath): Promise<ReceptionistSum
  * the named receptionist's own file is opened (D10).
  */
 export function createCallRecordsService(): Pick<OperationServices, 'callRecords'> & {
+  intakes(home: HomePath, slug: Slug): Promise<IntakeStore>;
   publicKnowledge(home: HomePath, slug: Slug): Promise<PublicKnowledgeReader>;
   /** Says which receptionist's public knowledge is not what its entries give; with `fix`, rebuilds each. */
   publicKnowledgeFindings(home: HomePath, opts?: { fix?: boolean }): Promise<DoctorFinding[]>;
@@ -776,6 +778,7 @@ export function createCallRecordsService(): Pick<OperationServices, 'callRecords
   };
   return {
     callRecords: async (home, slug) => callRecordsFromStores(await storesOf(home))(slug),
+    intakes: async (home, slug) => createIntakeStore(await (await storesOf(home)).get(slug)),
     publicKnowledge: async (home, slug) => publicKnowledgeFor(await (await storesOf(home)).get(slug)),
     async publicKnowledgeFindings(home, { fix = false } = {}) {
       const stores = await storesOf(home);
@@ -839,10 +842,11 @@ export const { publicKnowledgeFindings } = records;
  */
 export const coreServices: Pick<
   OperationServices,
-  'listReceptionists' | 'callRecords' | 'publicKnowledge' | 'doctorFix'
+  'listReceptionists' | 'callRecords' | 'intakes' | 'publicKnowledge' | 'doctorFix'
 > = {
   listReceptionists,
   callRecords: records.callRecords,
+  intakes: records.intakes,
   publicKnowledge: records.publicKnowledge,
   doctorFix: (home) => records.publicKnowledgeFindings(home, { fix: true }),
 };

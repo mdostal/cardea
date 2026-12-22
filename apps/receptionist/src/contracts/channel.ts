@@ -30,6 +30,11 @@ export interface ConversationHost {
      * caller with `cardea talk --vouched` (PANT-3005). Absent when the assurance is the channel's own.
      */
     vouchedBy?: 'terminal';
+    /**
+     * Holds the setup interview of this name in place of a call (S16-09, D105): set by the operator who starts
+     * the conversation, never from what anybody says.
+     */
+    intake?: string;
   }): Promise<LiveConversation>;
 }
 

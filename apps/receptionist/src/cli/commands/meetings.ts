@@ -66,6 +66,11 @@ export function registerCommands(program: Command): void {
         description: 'a text file with the meeting link, or with the number and its digits; asked for without it',
         read: 'text',
       },
+      {
+        flags: '--intake <name>',
+        field: 'intake',
+        description: 'hold a setup interview there: ask what receptionists they want and draft them',
+      },
     ],
     ask: {
       field: 'way_in',

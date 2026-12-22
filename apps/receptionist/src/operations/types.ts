@@ -462,6 +462,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   rotateOperatorToken(home: HomePath, scope?: 'operator' | 'read' | 'mcp'): Promise<{ tokenId: string }>;
   /** The calls and messages of one registered receptionist; fails with a fix when it cannot open. */
   callRecords(home: HomePath, slug: Slug): Promise<CallRecordsAccess>;
+  /** The setup interviews one receptionist held (S16-09). */
+  intakes?(home: HomePath, slug: Slug): Promise<import('../intake/store.js').IntakeStore>;
   /**
    * The local talk sessions; only the long-running operator service holds them. Absent in a one-shot
    * CLI process, where the talk operations fail naming the fix.
@@ -890,6 +892,8 @@ export type MeetingSyncResult =
 
 /** The link, or number and digits, the operator gave for a join by hand, as the invitation parser read it. */
 export interface HandJoin {
+  /** Holds the setup interview of this name there, in place of a call (S16-09). */
+  intake?: string;
   /** What was typed or read from the file; it goes nowhere but to the running service. */
   text: string;
   way: HandWay;

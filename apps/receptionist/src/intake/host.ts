@@ -1,0 +1,120 @@
+// How the conversation host runs a setup interview in place of a call (S16-09). The same engine, guard,
+// monitor, recording and events as any conversation; none of the receptionist's own business: no
+// forwarding, booking, knowledge, caller memory or background brain, and nothing of its settings in the
+// rules. Speech-to-speech is refused, because there no code stands between the voice and the model.
+import type { ContactRef, ConversationLimits, Turn } from '@cardea/conversation';
+import { LlmError } from '@cardea/conversation';
+import { createCallHost } from '../calls/host.js';
+import type { ConversationHostDeps, HostedConversation, HostMode, HostSessionInfo } from '../channels/host.js';
+import type { EndHow, ScreeningConfig } from '../contracts/index.js';
+import { INTAKE_LINES } from './lines.js';
+import { intakeRules } from './rules-text.js';
+import { INTAKE_LIMITS, type IntakeSession } from './session.js';
+
+/** What the runtime hands the host for one interview. */
+export interface IntakeRun {
+  session: IntakeSession;
+  /** In a meeting: what it is and what is kept, said before the opening. */
+  announced?: string;
+}
+
+export const INTAKE_LIVE_REFUSAL =
+  'A setup interview does not run on a speech-to-speech voice: passwords read out could not be kept from it.';
+
+const noSummary = Object.freeze({
+  id: 'llm.none',
+  async generate(): Promise<never> {
+    throw new LlmError('unavailable', false, 'an interview has no written summary; its draft is the summary');
+  },
+});
+
+/** The receptionist's config with everything about its own callers left out. */
+const bare = (config: ScreeningConfig): ScreeningConfig => {
+  const { sellers: _sellers, persona: _persona, characterPersona: _character, desk: _desk, ...rest } = config;
+  return Object.freeze({ ...rest, operatorSegments: [], fitCriteria: [], forwardTargets: [] });
+};
+
+export async function beginIntake(
+  deps: ConversationHostDeps,
+  name: string,
+  init: { channelSessionRef: string; contact: ContactRef; mode: HostMode },
+): Promise<HostedConversation> {
+  const { channelSessionRef, contact, mode } = init;
+  if (deps.realtime !== undefined) throw new Error(INTAKE_LIVE_REFUSAL);
+  if (deps.intake === undefined) throw new Error('This way in does not run setup interviews.');
+  const config = bare(await deps.loadConfig());
+  const sessionId = deps.newId();
+  const limits: ConversationLimits = INTAKE_LIMITS;
+  const { session, announced } = await deps.intake({ name, sessionId, contact });
+  const recording = await deps.recording?.begin({
+    sessionId,
+    channelSessionRef,
+    cover: (turn: Turn) => session.mask(turn),
+  });
+  const model = session.model(await deps.llm());
+  const rules = intakeRules();
+  const info: HostSessionInfo = Object.freeze({
+    sessionId,
+    contact,
+    mode,
+    rulesText: rules.text,
+    config,
+    neverSay: [],
+    limits,
+    refusal: INTAKE_LINES.refusal,
+  });
+  const calls = createCallHost({
+    engine: {
+      rules,
+      onSignal: (signal) => deps.onSignal?.(sessionId, signal),
+      limits,
+      llm: recording ? recording.llm(model) : model,
+      guard: deps.guardFactory(info),
+      clock: deps.clock,
+      allowedTargets: [],
+      // The model has no action here: code ends the interview, and nothing else can be done in one.
+      gate: (action) => (action.type === 'end' ? action : null),
+      monitor: deps.monitorFactory(info),
+      scriptedLines: INTAKE_LINES,
+      protectedTexts: [rules.text],
+    },
+    finish: {
+      summary: { llm: noSummary },
+      sink: deps.outcomeSink,
+      newMessageId: deps.newId,
+      now: () => new Date(deps.clock.now()).toISOString(),
+    },
+    newSessionId: () => sessionId,
+  });
+  const live = await (deps.wrapEngine?.(calls) ?? calls).begin({ channelSessionRef, contact, mode });
+  const handler = session.handler(live.handler);
+  const openingLine = session.opening(announced);
+  return Object.freeze({
+    sessionId: live.sessionId,
+    handler: recording ? recording.handler(handler) : handler,
+    signal: live.signal,
+    tick: () => live.tick(),
+    outcome: () => live.outcome(),
+    noteInterrupted: (heard: string) => live.noteInterrupted?.(heard),
+    noteActivity: () => live.noteActivity?.(),
+    noteExchange: (line: Parameters<NonNullable<typeof live.noteExchange>>[0]) => live.noteExchange?.(line),
+    noteSpeaker: (label: string) => {
+      recording?.noteSpeaker(label);
+      live.noteSpeaker?.(label);
+    },
+    discard: (how?: EndHow) => {
+      live.discard?.(how);
+      void recording?.finish();
+    },
+    finish: async (how: EndHow) => {
+      try {
+        return await live.finish(how);
+      } finally {
+        await recording?.finish();
+      }
+    },
+    contact,
+    mode,
+    openingLine: recording ? recording.openingLine(openingLine) : openingLine,
+  }) as HostedConversation;
+}

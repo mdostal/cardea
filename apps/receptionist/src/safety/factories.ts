@@ -115,7 +115,13 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
     guardFactory: (info: HostSessionInfo) =>
       createOutputGuard({
         ...(info.judgement ? { judgement: info.judgement } : {}),
-        ...guardOptions(info.config, rulesTextsOf(info), deps.limits.maxOutputCharsPerTurn, info.neverSay),
+        ...guardOptions(
+          info.config,
+          rulesTextsOf(info),
+          (info.limits ?? deps.limits).maxOutputCharsPerTurn,
+          info.neverSay,
+        ),
+        ...(info.refusal === undefined ? {} : { lines: { refusal: info.refusal } }),
         ...(deps.sink ? { sink: deps.sink } : {}),
       }),
     guardOptions: (info: HostSessionInfo) => {
@@ -138,8 +144,12 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
         ...(deps.sink ? { sink: deps.sink } : {}),
       };
     },
-    monitorFactory: (_info: HostSessionInfo) =>
-      createDeterministicMonitor({ limits: deps.limits, clock: deps.clock, ...(deps.sink ? { sink: deps.sink } : {}) }),
+    monitorFactory: (info: HostSessionInfo) =>
+      createDeterministicMonitor({
+        limits: info.limits ?? deps.limits,
+        clock: deps.clock,
+        ...(deps.sink ? { sink: deps.sink } : {}),
+      }),
     withholds: (config: ScreeningConfig) => {
       // A stored field has its own caps; only what it holds matters here.
       const matcher = createOutputMatcher(guardOptions(config, [], Number.MAX_SAFE_INTEGER));

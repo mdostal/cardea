@@ -28,6 +28,7 @@ import type {
 import { surfaceOf } from '../types.js';
 import { adapterSettingsField, channelAdapterField } from './channels.js';
 import { slugField } from './fields.js';
+import { intakeNameField } from './intake.js';
 import { limitField, recordIdField } from './records.js';
 
 /** Who makes the change; the registry let it through only once its confirmation was given. */
@@ -235,7 +236,12 @@ const wayInField = z
     (text) => readHandJoin(text) !== undefined,
     'no meeting link and no number with its digits was found; write the number with + and its country code, then the digits, as in +14155550100,,0000000000#',
   );
-const joinInput = z.strictObject({ slug: slugField, way_in: wayInField });
+const joinInput = z.strictObject({
+  slug: slugField,
+  way_in: wayInField,
+  /** Holds the setup interview of this name there, in place of a call (S16-09). */
+  intake: intakeNameField.optional(),
+});
 
 /** Joins a meeting now. */
 export const meetingsJoinOperation: Operation<typeof joinInput, typeof actionOutput> = {
@@ -253,10 +259,14 @@ export const meetingsJoinOperation: Operation<typeof joinInput, typeof actionOut
     describe: ({ slug, way_in }) => handJoinConfirmation(slug, readHandJoin(way_in)),
     scriptable: true,
   },
-  async handler(ctx, { slug, way_in }) {
+  async handler(ctx, { slug, way_in, intake }) {
     await assertMcpMayJoin(ctx, slug);
     // The field's own check found one.
-    const wanted = { text: way_in, way: readHandJoin(way_in) as HandWay };
+    const wanted = {
+      text: way_in,
+      way: readHandJoin(way_in) as HandWay,
+      ...(intake === undefined ? {} : { intake }),
+    };
     return acted(await meetingsOf(ctx).join(ctx.home, slug, wanted, changedBy(ctx)));
   },
 };

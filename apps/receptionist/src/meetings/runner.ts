@@ -436,7 +436,8 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           }
           return {
             ...begun,
-            openingLine: behaviour.openingLine(mode),
+            // An interview opens with its own first question, after the announcement (S16-09).
+            openingLine: behaviour.interview === true ? begun.openingLine : behaviour.openingLine(mode),
             noteActivity() {
               quietSince = deps.clock.now();
               begun.noteActivity?.();

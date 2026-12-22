@@ -41,6 +41,7 @@ import {
   type ScreeningConfig,
 } from '../contracts/index.js';
 import type { InboundRoute } from '../contracts/recipient.js';
+import { beginIntake, type IntakeRun } from '../intake/host.js';
 import type { RecipientIdentity, SessionPolicy } from '../policy/index.js';
 import type { HostRecording } from '../recording/host.js';
 import {
@@ -90,6 +91,9 @@ export interface HostSessionInfo {
   config: ScreeningConfig;
   /** Phrases the operator never wants said (`response_rules.answers.never_say`). */
   neverSay: readonly string[];
+  /** This session's own limits and refusal line, where they are not the host's (a setup interview). */
+  limits?: ConversationLimits;
+  refusal?: string;
 }
 
 /** Everything the host needs; each session reads the config and builds its policy afresh. */
@@ -163,6 +167,8 @@ export interface ConversationHostDeps {
    * stop recording.
    */
   wrapEngine?(host: ConversationHost): ConversationHost;
+  /** Opens a setup interview (S16-09) by its name; absent where a path runs none. */
+  intake?(info: { name: string; sessionId: string; contact: ContactRef }): Promise<IntakeRun>;
   onSignal?(sessionId: string, signal: 'refused' | 'ask_again' | 'booked'): void;
   /** Optional booking session factory for offering free times and booking on a call or chat. */
   booking?(info: {
@@ -228,6 +234,8 @@ export interface HostedConversationHost extends ConversationHost {
     identity?: RecipientIdentity;
     /** How inbound triage routed the message the session opened on (PANT-2985); absent on a call. */
     inbound?: InboundRoute;
+    /** Holds a setup interview of this name in place of a call (S16-09). */
+    intake?: string;
   }): Promise<HostedConversation>;
 }
 
@@ -275,8 +283,9 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
   const makePolicy = deps.policy ?? createScreeningPolicy;
 
   return {
-    async begin({ channelSessionRef, contact, mode = 'screen', internalCall, identity, inbound }) {
+    async begin({ channelSessionRef, contact, mode = 'screen', internalCall, identity, inbound, intake }) {
       if (channelSessionRef.length === 0) throw new TypeError('a channel session needs a reference');
+      if (intake !== undefined) return beginIntake(deps, intake, { channelSessionRef, contact, mode });
       const config = await deps.loadConfig();
       const sessionId = deps.newId();
       const elevation =
