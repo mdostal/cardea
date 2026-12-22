@@ -81,6 +81,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'meetings.ai_clients_may_join        true',
         'meetings.say_title                  true',
         'meetings.greet_arrivals             true',
+        'meetings.wait_for_people            true',
         'meetings.networking.intro_text      none',
         'meetings.networking.intro_links     none',
         'meetings.networking.intro_post      ask',

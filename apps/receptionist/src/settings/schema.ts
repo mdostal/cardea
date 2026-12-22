@@ -505,6 +505,7 @@ const meetings = z.strictObject({
   ai_clients_may_join: flag('meetings.ai_clients_may_join').optional(),
   say_title: flag('meetings.say_title').optional(),
   greet_arrivals: flag('meetings.greet_arrivals').optional(),
+  wait_for_people: flag('meetings.wait_for_people').optional(),
   networking: z
     .strictObject({
       intro_text: z
@@ -824,6 +825,7 @@ export interface MeetingSettings {
   /** Whether the opening names the title of this meeting's invitation, when it reads as a plain title (PANT-3003). */
   say_title: boolean;
   greet_arrivals: boolean;
+  wait_for_people: boolean;
   /** Networking mode's intro (PANT-2766): the operator's own text, never anything from a meeting. */
   networking: {
     intro_text?: string;
@@ -881,6 +883,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     ai_clients_may_join: stored.ai_clients_may_join ?? true,
     say_title: stored.say_title ?? true,
     greet_arrivals: stored.greet_arrivals ?? true,
+    wait_for_people: stored.wait_for_people ?? true,
     networking: {
       ...(stored.networking?.intro_text === undefined ? {} : { intro_text: stored.networking.intro_text }),
       intro_links: stored.networking?.intro_links ?? [],

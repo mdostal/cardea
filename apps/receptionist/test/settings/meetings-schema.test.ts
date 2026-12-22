@@ -192,6 +192,7 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.record_audio': false,
       'meetings.say_title': true,
       'meetings.greet_arrivals': true,
+      'meetings.wait_for_people': true,
       'meetings.hearing': 'captions',
       'meetings.listen': 'conversation',
       'meetings.stance': 'meeting',
