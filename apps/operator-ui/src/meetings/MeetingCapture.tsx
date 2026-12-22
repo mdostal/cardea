@@ -2,9 +2,20 @@
 // machine with no bot in it. Room audio starts only once the operator says how they told everyone, and
 // after the confirmation; an objection or a removal keeps it off for good, leaving voice notes only.
 // Who spoke and what they said are outside text, shown as marked text and never as markup.
+//
+// The notetaker fallback (PANT-2763): one tap says the notetaker was removed or never invited, and an
+// offer of local capture stands until the operator starts a capture or says no. A tap never opens audio,
+// and a removal counts as an objection, so room audio stays off and voice notes remain.
 import { useCallback, useEffect, useId, useState } from 'react';
 import { type Confirm, OperationError } from '../api/client';
-import type { CaptureNotice, CaptureStatus, CaptureStopReason, CaptureTracks, Untrusted } from '../api/operations';
+import type {
+  CaptureNotice,
+  CaptureStatus,
+  CaptureStopReason,
+  CaptureTracks,
+  FallbackStatus,
+  Untrusted,
+} from '../api/operations';
 import { untrustedAt } from '../api/operations';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
@@ -24,13 +35,15 @@ const NOTICES: Record<CaptureNotice, string> = {
 
 const OBJECTED: Record<'objection' | 'removed', string> = {
   objection: 'Someone objected, so the room audio of this meeting is never captured again.',
-  removed: 'The receptionist was removed from this meeting or kept out of it, so its room audio is not captured.',
+  removed:
+    'The receptionist or the notetaker was removed from this meeting, or kept out of it, so its room audio is not captured.',
 };
 
 const SPEAKERS = { operator: 'You', unknown: 'Someone in the meeting' } as const;
 
 export function MeetingCapture({ slug, id }: { slug: string; id: string }) {
   const { client } = useServices();
+  const [fallback, setFallback] = useState<FallbackStatus | null>(null);
   const [shown, setShown] = useState<{ status: CaptureStatus; untrusted: Untrusted } | null>(null);
   const [notice, setNotice] = useState<CaptureNotice | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -44,7 +57,41 @@ export function MeetingCapture({ slug, id }: { slug: string; id: string }) {
     } catch (error) {
       setProblem(refusal(error, 'Local capture is not available now.'));
     }
+    try {
+      const result = await client.call('meetings.fallback.status', { slug, id });
+      if (result.kind === 'done') setFallback(result.data);
+    } catch {
+      // Without the fallback the capture controls still work; the one tap is just not offered.
+      setFallback(null);
+    }
   }, [client, slug, id]);
+
+  /** The one tap: the notetaker is out. It opens nothing. */
+  const report = async (what: 'removed' | 'not_invited') => {
+    if (busy) return;
+    setBusy(true);
+    setProblem(null);
+    try {
+      await client.call('meetings.fallback.report', { slug, id, what });
+    } catch (error) {
+      setProblem(refusal(error, 'That was not recorded; try again.'));
+    }
+    await load();
+    setBusy(false);
+  };
+
+  const dismiss = async () => {
+    if (busy) return;
+    setBusy(true);
+    setProblem(null);
+    try {
+      await client.call('meetings.fallback.dismiss', { slug, id });
+    } catch (error) {
+      setProblem(refusal(error, 'The offer was not dismissed; try again.'));
+    }
+    await load();
+    setBusy(false);
+  };
 
   useEffect(() => {
     void load();
@@ -111,6 +158,30 @@ export function MeetingCapture({ slug, id }: { slug: string; id: string }) {
         </>
       ) : (
         <>
+          {fallback?.offer ? (
+            <section className="meeting-fallback" aria-label="Notetaker out">
+              <StatusLine still tone="warn">
+                {fallback.objection
+                  ? 'Your notetaker is out of this meeting. Capture locally? A removal counts as an objection, so only your own voice notes can be kept.'
+                  : 'Your notetaker is not in this meeting. Capture locally? Nothing starts until you say so.'}
+              </StatusLine>
+              <p className="small">{fallback.offer}</p>
+              <div className="actions">
+                <Button variant="secondary" aria-disabled={busy} onClick={() => void dismiss()}>
+                  No local capture
+                </Button>
+              </div>
+            </section>
+          ) : fallback && fallback.signal === null ? (
+            <div className="actions">
+              <Button variant="secondary" aria-disabled={busy} onClick={() => void report('removed')}>
+                My notetaker was removed
+              </Button>
+              <Button variant="secondary" aria-disabled={busy} onClick={() => void report('not_invited')}>
+                My notetaker was not invited
+              </Button>
+            </div>
+          ) : null}
           {status.objected ? (
             <StatusLine still tone="warn">
               {OBJECTED[status.objected]} You can still keep your own voice notes.

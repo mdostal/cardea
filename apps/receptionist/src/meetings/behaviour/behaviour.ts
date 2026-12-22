@@ -9,6 +9,7 @@
 //
 // A speaker label is the meeting service's text. Here it is only counted: a second one means a group.
 import type { ContentPart, ReplyEvent, Turn } from '@cardea/conversation';
+import { tapRealtime } from '../../channels/realtime-taps.js';
 import type { ConversationHost, LiveConversation } from '../../contracts/channel.js';
 import { NAME_FACT } from '../../screening/policy.js';
 import { FOLLOW_UP_MS, isAddressed, isDirectQuestion, type OwnTurn } from './addressed.js';
@@ -289,6 +290,21 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
 
     return {
       ...inner,
+      ...(inner.realtime
+        ? {
+            realtime: tapRealtime(inner.realtime, {
+              heard() {
+                heard = true;
+                heardAt = clock.now();
+                deafSaid = false;
+              },
+              spoke(text) {
+                spokenTo = true;
+                said(text);
+              },
+            }),
+          }
+        : {}),
       handler,
       noteSpeaker(label) {
         speaker = label.trim() === '' ? undefined : label.trim();

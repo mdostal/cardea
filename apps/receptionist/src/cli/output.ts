@@ -157,7 +157,7 @@ export function answeringLine(slugs: readonly string[]): string {
 /**
  * What `start` prints once the service listens: the operator URL, the public URL when that listener
  * is on, one line per receptionist (`slug`, brand, `ready` or `blocked: <reason>`) and a last line
- * naming the receptionists that answer phone calls, or saying that none does.
+ * naming the receptionists that answer phone calls, or saying that none does, then any warnings.
  */
 export function formatStarted(service: {
   operatorUrl: string;
@@ -165,6 +165,8 @@ export function formatStarted(service: {
   receptionists: readonly { slug: string; brand: string; state: string; reason?: string }[];
   /** The slugs of the receptionists that answer phone calls. */
   answering?: readonly string[];
+  /** Lines to warn about, such as a receptionist that joins meetings by browser with no Chrome found. */
+  warnings?: readonly string[];
 }): string {
   const lines = [`Cardea is running at ${inert(service.operatorUrl)}`];
   if (service.publicUrl !== undefined) lines.push(`Public listener at ${inert(service.publicUrl)}`);
@@ -180,5 +182,6 @@ export function formatStarted(service: {
     for (const row of rows) lines.push(row.map((cell, i) => cell.padEnd(widths[i] ?? 0)).join('  '));
   }
   lines.push(service.answering?.length ? answeringLine(service.answering) : NO_CHANNEL_LINE);
+  for (const warning of service.warnings ?? []) lines.push(inert(warning));
   return `${lines.join('\n')}\n`;
 }

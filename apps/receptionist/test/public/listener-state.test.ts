@@ -68,6 +68,7 @@ describe('S1.76 the public listener and its limits', () => {
       'channel.phone-telnyx',
       'channel.phone-bandwidth',
       'channel.phone-plivo',
+      'channel.phone-sinch',
       'channel.phone-twilio',
       'channel.meet-hosted',
       'channel.slack',
