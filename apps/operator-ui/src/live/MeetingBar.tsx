@@ -87,6 +87,16 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
   const known = useListed(slug, told.length);
   const current = currentMeeting(told, known?.rows ?? []);
   const id = current?.meeting.id;
+  const usingCaptions = told.some(({ meetingId, data }) => {
+    const audio = data.audio;
+    return (
+      meetingId === id &&
+      typeof audio === 'object' &&
+      audio !== null &&
+      'fallback' in audio &&
+      ['stt_failed', 'stt_unavailable', 'capture_failed', 'no_audio'].includes(String(audio.fallback))
+    );
+  });
   const max = useMaxMinutes(slug, id !== undefined);
 
   const since = useMemo(() => {
@@ -187,6 +197,9 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
           </span>
         ) : null}
       </p>
+      {inside && usingCaptions && (
+        <StatusLine tone="warn">Audio transcription unavailable. Listening through Meet captions.</StatusLine>
+      )}
       <StatusLine tone={meeting.state === 'failed' ? 'bad' : meeting.state === 'operator_asked' ? 'warn' : 'info'}>
         {leaving && !meeting.over ? 'Leaving the meeting' : stateText(meeting.state)}
         {reason ? `: ${reason}` : null}

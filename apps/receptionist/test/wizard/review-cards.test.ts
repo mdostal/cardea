@@ -136,6 +136,13 @@ describe('the review as short decision cards', () => {
     expect(reply.review.length).toBeLessThan(70);
   });
 
+  it('reads back Google listening, which costs money, and not the captions it starts with', async () => {
+    const line = /^How to listen in Google Meet: /m;
+    expect((await browserReview(WALKTHROUGH)).reply.review.join('\n')).not.toMatch(line);
+    const google = await browserReview({ ...WALKTHROUGH, 'meetings.hearing': 'stt.google' });
+    expect(google.reply.review.join('\n')).toMatch(line);
+  });
+
   it('reads a character turned off as off, with no adapter line', async () => {
     const { reply } = await browserReview({ ...WALKTHROUGH, 'character.mode': 'none' });
     const character = reply.review_sections.find((card) => card.title === 'Character')?.lines ?? [];

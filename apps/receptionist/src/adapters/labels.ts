@@ -337,6 +337,20 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     },
     twilio: { label: 'Twilio', about: 'One account for the calls and the speech; nothing else to connect.' },
   },
+  'meetings.hearing': {
+    captions: {
+      label: 'Meet captions (recommended)',
+      about: 'Use the text from Meet without an extra transcription charge.',
+    },
+    'stt.google': {
+      label: 'Google listening',
+      about: 'Copy the Google model key and send participant audio to Google for paid transcription.',
+    },
+    voice_runtime: {
+      label: 'Configured voice runtime',
+      about: 'Use the voice provider and its rates for meeting audio.',
+    },
+  },
   'meetings.select': {
     attendee: {
       label: 'Only events that invite the receptionist (recommended)',
