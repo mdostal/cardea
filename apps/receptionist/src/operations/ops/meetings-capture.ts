@@ -60,10 +60,11 @@ const startOutput = z.strictObject({
 /** Starts hearing one meeting from this machine. */
 export const meetingsCaptureStartOperation: Operation<typeof startInput, typeof startOutput> = {
   name: 'meetings.capture.start',
-  description: `Hear one meeting from this machine, with no bot in it: what the meeting app plays (everyone else) and your microphone (you) are transcribed. Tell everyone first, then pass notice chat or aloud; without it the start is refused. The line to post or say: "${CAPTURE_NOTICE_LINE}" After an objection, or once the receptionist was removed from the meeting, only tracks mic (your own voice notes, no room audio) starts. Linux with PipeWire or PulseAudio; it needs the running service.`,
+  description:
+    'Hear one meeting from this machine, with no bot in it: what the meeting app plays (everyone else) and your microphone (you) are transcribed. Tell everyone first, then pass notice chat or aloud; without it the start is refused with the line to post or say (also in meetings.capture.status as notice_line). After an objection, or once the receptionist was removed from the meeting, only tracks mic (your own voice notes, no room audio) starts. Linux with PipeWire or PulseAudio; it needs the running service. Not on MCP.',
   input: startInput,
   output: startOutput,
-  surfaces: { cli: true, api: true, mcp: true },
+  surfaces: { cli: true, api: true, mcp: false },
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
