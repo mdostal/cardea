@@ -81,5 +81,7 @@ for (const text of QUESTIONS) {
     console.log(`Q ${text}\nA (no answer)\n`);
   }
 }
-console.log(`${model}: offer or notes reminder in ${offers} of ${QUESTIONS.length - failed} answers, ${failed} without an answer`);
+console.log(
+  `${model}: offer or notes reminder in ${offers} of ${QUESTIONS.length - failed} answers, ${failed} without an answer`,
+);
 if (failed) process.exitCode = 1;

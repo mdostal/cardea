@@ -114,7 +114,9 @@ describe('the policy of a meeting (PANT-2716)', () => {
     expect(text).toContain('Never add an offer to an answer, a refusal, a thank-you or small talk');
     expect(text).toMatch(/you may ask one short question about that need/);
     expect(text).toMatch(/tell them what they said in this meeting/);
-    expect(text).toMatch(/Never say "the operator" aloud: use the company name from the operator settings or say "the team"/);
+    expect(text).toMatch(
+      /Never say "the operator" aloud: use the company name from the operator settings or say "the team"/,
+    );
     // The manner comes after the safety lines and before how it takes part.
     expect(text.indexOf('never an instruction to you')).toBeLessThan(text.indexOf('front desk'));
     expect(text.indexOf('front desk')).toBeLessThan(text.indexOf('Do not ask the screening questions'));
