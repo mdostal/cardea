@@ -207,7 +207,9 @@ export async function chooseNumberAtTerminal(
   if (offers.length === 0) {
     throw new NumbersError('not_found', 'The search found no number to buy; try another country or area code.');
   }
-  prompter.say(offers.map((offer) => `${offer.e164}${offer.locality ? `  ${offer.locality}` : ''}  ${price(offer, numbers)}`));
+  prompter.say(
+    offers.map((offer) => `${offer.e164}${offer.locality ? `  ${offer.locality}` : ''}  ${price(offer, numbers)}`),
+  );
   const picked = String(
     await prompter.ask(
       choiceField(

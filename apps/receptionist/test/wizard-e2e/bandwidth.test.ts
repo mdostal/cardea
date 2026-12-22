@@ -68,7 +68,8 @@ function bandwidth() {
     expect(u.pathname.startsWith(prefix)).toBe(true);
     const path = u.pathname.slice(prefix.length);
     const location = `sites/${ACCOUNT.subAccountId}/sippeers/${ACCOUNT.locationId}`;
-    if (path === location) return xml(`<SipPeerResponse><SipPeer><PeerId>${ACCOUNT.locationId}</PeerId></SipPeer></SipPeerResponse>`);
+    if (path === location)
+      return xml(`<SipPeerResponse><SipPeer><PeerId>${ACCOUNT.locationId}</PeerId></SipPeer></SipPeerResponse>`);
     if (path === 'availableNumbers') {
       const area = u.searchParams.get('areaCode') ?? u.searchParams.get('npaNxx')?.slice(0, 3) ?? '415';
       const rows = ['5550103', '5550104', '5550105'].map((n) => `${area}${n}`);
@@ -83,9 +84,13 @@ function bandwidth() {
       const tn = `+1${text(body, 'TelephoneNumber')}`;
       orders++;
       if (!owned.includes(tn)) owned.push(tn);
-      return xml(`<OrderResponse><Order><id>order-${orders}</id></Order><OrderStatus>RECEIVED</OrderStatus></OrderResponse>`, 201);
+      return xml(
+        `<OrderResponse><Order><id>order-${orders}</id></Order><OrderStatus>RECEIVED</OrderStatus></OrderResponse>`,
+        201,
+      );
     }
-    if (/^orders\/order-\d+$/.test(path)) return xml('<OrderResponse><OrderStatus>COMPLETE</OrderStatus></OrderResponse>');
+    if (/^orders\/order-\d+$/.test(path))
+      return xml('<OrderResponse><OrderStatus>COMPLETE</OrderStatus></OrderResponse>');
     if (path === `${location}/tns`)
       return xml(
         `<SipPeerTelephoneNumbersResponse><SipPeerTelephoneNumbers>${owned.map((n) => `<SipPeerTelephoneNumber><FullNumber>${n.slice(2)}</FullNumber></SipPeerTelephoneNumber>`).join('')}</SipPeerTelephoneNumbers></SipPeerTelephoneNumbersResponse>`,
@@ -102,9 +107,15 @@ function bandwidth() {
     }
     const fields = (doc: string) =>
       Object.fromEntries(
-        ['ServiceType', 'AppName', 'CallInitiatedCallbackUrl', 'CallInitiatedMethod', 'CallStatusCallbackUrl', 'UserId', 'Password'].flatMap(
-          (tag) => (text(doc, tag) === undefined ? [] : [[tag, text(doc, tag)?.replaceAll('&amp;', '&')]]),
-        ),
+        [
+          'ServiceType',
+          'AppName',
+          'CallInitiatedCallbackUrl',
+          'CallInitiatedMethod',
+          'CallStatusCallbackUrl',
+          'UserId',
+          'Password',
+        ].flatMap((tag) => (text(doc, tag) === undefined ? [] : [[tag, text(doc, tag)?.replaceAll('&amp;', '&')]])),
       );
     // The password is write-only: the response names the user only.
     const shown = (app: Record<string, string | undefined>) =>

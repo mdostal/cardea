@@ -11,8 +11,8 @@ import {
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { createHostedBots, type HostedBots } from '../adapters/channel/meet-hosted/bots.js';
 import { meetHostedDescriptor } from '../adapters/channel/meet-hosted/descriptor.js';
-import { PLIVO } from '../adapters/channel/phone-plivo/adapter.js';
 import { bandwidthDescriptor } from '../adapters/channel/phone-bandwidth/descriptor.js';
+import { PLIVO } from '../adapters/channel/phone-plivo/adapter.js';
 import { plivoDescriptor } from '../adapters/channel/phone-plivo/descriptor.js';
 import { signalWireDescriptor } from '../adapters/channel/phone-signalwire/descriptor.js';
 import { telnyxDescriptor } from '../adapters/channel/phone-telnyx/descriptor.js';

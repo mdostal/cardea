@@ -110,7 +110,9 @@ export function bandwidthSocket(socket: PublicSocket, callId: string, ticket: st
           const frame = JSON.parse(text);
           if (!streamId) {
             const meta = frame.metadata;
-            const formats = Array.isArray(meta?.tracks) ? meta.tracks.map((t: { mediaFormat?: object }) => t.mediaFormat) : [];
+            const formats = Array.isArray(meta?.tracks)
+              ? meta.tracks.map((t: { mediaFormat?: object }) => t.mediaFormat)
+              : [];
             if (
               frame.eventType !== 'start' ||
               meta?.callId !== callId ||
@@ -124,11 +126,17 @@ export function bandwidthSocket(socket: PublicSocket, callId: string, ticket: st
             )
               return socket.close(1008);
             streamId = meta.streamId as string;
-            return cb(JSON.stringify({ event: 'start', start: { callId, streamId }, extra_headers: `ticket=${ticket}` }));
+            return cb(
+              JSON.stringify({ event: 'start', start: { callId, streamId }, extra_headers: `ticket=${ticket}` }),
+            );
           }
           if (frame.eventType === 'media' && typeof frame.payload === 'string')
             return cb(
-              JSON.stringify({ event: 'media', streamId, media: { track: frame.track ?? 'inbound', payload: frame.payload } }),
+              JSON.stringify({
+                event: 'media',
+                streamId,
+                media: { track: frame.track ?? 'inbound', payload: frame.payload },
+              }),
             );
           if (frame.eventType === 'stop') return cb(JSON.stringify({ event: 'stop', streamId }));
           if (frame.eventType === 'start') socket.close(1008);
@@ -144,7 +152,10 @@ export function bandwidthSocket(socket: PublicSocket, callId: string, ticket: st
         // 8000 mu-law bytes are one second.
         until = Math.max(until, now) + Buffer.from(frame.media.payload, 'base64').length / 8;
         socket.send(
-          JSON.stringify({ eventType: 'playAudio', media: { contentType: 'audio/pcmu', payload: frame.media.payload } }),
+          JSON.stringify({
+            eventType: 'playAudio',
+            media: { contentType: 'audio/pcmu', payload: frame.media.payload },
+          }),
         );
       } else if (frame.event === 'checkpoint') {
         const mark = setTimeout(

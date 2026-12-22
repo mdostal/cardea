@@ -27,7 +27,7 @@ const decode = (text: string) =>
     .replaceAll('&quot;', '"')
     .replaceAll('&apos;', "'")
     .replaceAll('&amp;', '&');
-const escape = (text: string) =>
+const xmlText = (text: string) =>
   text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 /** Every text value of `tag` in a flat XML document. */
 const all = (xml: string, tag: string) =>
@@ -156,7 +156,11 @@ export function bandwidthNumbers(account: BandwidthAccount): NumbersAdapter {
     async list() {
       const app = await application();
       return (await owned()).map(
-        (number): OwnedNumber => ({ numberId: number, e164: number, ...(app?.voiceUrl ? { boundTo: app.voiceUrl } : {}) }),
+        (number): OwnedNumber => ({
+          numberId: number,
+          e164: number,
+          ...(app?.voiceUrl ? { boundTo: app.voiceUrl } : {}),
+        }),
       );
     },
     async buy(offer, confirmation) {
@@ -165,7 +169,7 @@ export function bandwidthNumbers(account: BandwidthAccount): NumbersAdapter {
       const order = await request(
         'orders',
         'POST',
-        `<Order><Name>Cardea</Name><SiteId>${escape(subAccountId)}</SiteId><PeerId>${escape(locationId)}</PeerId><PartialAllowed>false</PartialAllowed><ExistingTelephoneNumberOrderType><TelephoneNumberList><TelephoneNumber>${offer.slice(2)}</TelephoneNumber></TelephoneNumberList></ExistingTelephoneNumberOrderType></Order>`,
+        `<Order><Name>Cardea</Name><SiteId>${xmlText(subAccountId)}</SiteId><PeerId>${xmlText(locationId)}</PeerId><PartialAllowed>false</PartialAllowed><ExistingTelephoneNumberOrderType><TelephoneNumberList><TelephoneNumber>${offer.slice(2)}</TelephoneNumber></TelephoneNumberList></ExistingTelephoneNumberOrderType></Order>`,
       );
       const id = one(order, 'id') ?? one(order, 'OrderId');
       if (!id || !/^[\w-]{1,64}$/.test(id)) throw failed();
@@ -190,8 +194,8 @@ export function bandwidthNumbers(account: BandwidthAccount): NumbersAdapter {
       if (!b.voiceUrl.startsWith('https://') || (b.statusUrl && !b.statusUrl.startsWith('https://')))
         throw new NumbersError('invalid', 'Use the public HTTPS address for the Bandwidth number.');
       // One application per location: every number in it rings the same place.
-      const fields = `<CallInitiatedCallbackUrl>${escape(b.voiceUrl)}</CallInitiatedCallbackUrl><CallInitiatedMethod>POST</CallInitiatedMethod>${
-        b.statusUrl ? `<CallStatusCallbackUrl>${escape(b.statusUrl)}</CallStatusCallbackUrl>` : ''
+      const fields = `<CallInitiatedCallbackUrl>${xmlText(b.voiceUrl)}</CallInitiatedCallbackUrl><CallInitiatedMethod>POST</CallInitiatedMethod>${
+        b.statusUrl ? `<CallStatusCallbackUrl>${xmlText(b.statusUrl)}</CallStatusCallbackUrl>` : ''
       }<CallbackCreds><UserId>${CALLBACK_USER}</UserId><Password>${password}</Password></CallbackCreds>`;
       const app = await application();
       if (!app) {

@@ -32,7 +32,9 @@ export const numbersBandwidth: AdapterDescriptor<'numbers'> = {
   async doctor(ctx) {
     for (const { name } of fields)
       if (!(await ctx.hasSecret(name)))
-        return [{ level: 'fail', message: `Missing Bandwidth ${name}`, fix: 'Run the Bandwidth account step in setup.' }];
+        return [
+          { level: 'fail', message: `Missing Bandwidth ${name}`, fix: 'Run the Bandwidth account step in setup.' },
+        ];
     return [{ level: 'ok', message: 'Bandwidth credentials are set (offline check).' }];
   },
   async create(scope, settings) {
