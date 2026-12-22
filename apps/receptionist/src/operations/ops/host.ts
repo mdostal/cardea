@@ -98,7 +98,7 @@ export const hostQuote: Operation<typeof quoteInput, typeof quoteOutput> = {
       const adapter = adapterFor(ctx, provider);
       if (provider === OVH) return offer.parse(await adapter.quote(region));
       if (!adapter.list) throw new OperationError('No project catalog available.');
-      return { offers: await adapter.list(credential(ctx, provider, false)) };
+      return quoteOutput.parse({ offers: await adapter.list(credential(ctx, provider, false)) });
     }),
 };
 export const hostRent: Operation<typeof rentInput, typeof rentOutput> = {
