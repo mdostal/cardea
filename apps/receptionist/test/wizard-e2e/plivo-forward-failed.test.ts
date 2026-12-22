@@ -11,6 +11,7 @@ import { TEST_PUBLIC_URL } from '../support/fake-carrier.js';
 import { loopbackTransport, waitFor } from '../support/fake-carrier-net.js';
 import { carrier, PLIVO_NUMBER, plivoAnswers, wsHeaders } from '../support/fake-plivo.js';
 import { CARRIER_TOKEN, FORWARD_NUMBER, fakeInstall, SLUG } from '../support/fake-providers.js';
+import { fakeDeepgramStt } from '../support/fake-stt.js';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -35,17 +36,14 @@ interface CallRow {
 /** A started Plivo install, one call screened up to its forward, and the dial Cardea answers with. */
 async function screenedToForward(run: (call: Awaited<ReturnType<typeof setUp>>) => Promise<void>) {
   const fake = carrier();
-  const h = fakeInstall();
-  const sockets: WebSocket[] = [];
   const lines = [...CALLER_LINES, MESSAGE_LINE];
+  // Callers are heard by `stt.deepgram`, which the wizard sets up on a Plivo line (PANT-2932).
+  const ears = fakeDeepgramStt(() => lines.shift());
+  const h = fakeInstall({ adapters: [ears.adapter] });
+  const sockets: WebSocket[] = [];
   vi.spyOn(speech, 'deepgram').mockImplementation(() => ({
-    listen(receive) {
-      return {
-        audio() {
-          receive(lines.shift() ?? '', true);
-        },
-        close() {},
-      };
+    listen() {
+      throw new Error('the line listens through its stt adapter');
     },
     async speak() {
       return Buffer.from([1, 2, 3]);
