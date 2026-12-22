@@ -22,9 +22,13 @@ import { captionReader, meetPage } from './meet-page.js';
 import { roomTracker } from './rooms.js';
 import { createEchoGuard } from './speech.js';
 
-/** The browser one meeting runs in: a launched context, or a Chrome attached to (attach.ts). */
+/**
+ * The browser one meeting runs in: a launched context, a Chrome attached to (attach.ts), or the operator's
+ * Chrome through the Cardea extension (D96), which opens the meeting itself (`openMeet`).
+ */
 export interface MeetBrowser {
   newPage(): Promise<Page>;
+  openMeet?(capture: boolean): { tab: Pick<Page, 'evaluate'>; page: Controls };
   close(): Promise<void>;
 }
 
@@ -290,8 +294,13 @@ export function googleMeet(
       if (authenticated && !(await authenticated(browser))) return { state: 'refused', reason: 'sign_in_required' };
       const stt = await resolveStt?.().catch(() => undefined);
       if (left.signal.aborted) return stopped;
-      const tab = await browser.newPage();
-      page = meetPage(tab, !!stt);
+      let tab: Pick<Page, 'evaluate'>;
+      if (browser.openMeet) ({ tab, page } = browser.openMeet(!!stt));
+      else {
+        const opened = await browser.newPage();
+        tab = opened;
+        page = meetPage(opened, !!stt);
+      }
       // Drop invitation query parameters including account selectors and redirect targets.
       const refusal = await page.enter(url.origin + url.pathname, target.displayName, onWaiting, camera);
       if (left.signal.aborted) return stopped;
