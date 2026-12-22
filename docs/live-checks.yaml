@@ -110,6 +110,20 @@ checks:
     evidence: null
     claims: [signalwire]
 
+  - id: sinch-calls
+    title: Sinch rent, stream and forwarding
+    criterion: >-
+      Verify a confirmed number rent, that attaching it to the Voice service sends its calls to the
+      service webhook, signed webhooks (including the webhook commands' own reports), 8 kHz PCM both
+      ways on the v2 stream (public preview), a dropped stream ending the call, the operator leg
+      placed from the line's number with whisper, press 1 and no answer, and the SAY voice.
+    where: Sinch project with a Voice v2 service, a rented US number and an operator phone
+    tickets: [PANT-3027]
+    status: not_run
+    date: null
+    evidence: null
+    claims: [sinch]
+
   - id: plivo-callbacks
     title: Plivo callbacks on a live call
     criterion: >-
