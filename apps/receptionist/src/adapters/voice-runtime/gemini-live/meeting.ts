@@ -1,5 +1,5 @@
 import { realtimeTurnText, tapRealtime } from '../../../channels/realtime-taps.js';
-import type { StreamingStt } from '../../../contracts/meeting.js';
+import { type StreamingStt, UNNAMED_SPEAKER } from '../../../contracts/meeting.js';
 import type { MeetingDuplex } from '../../../meetings/text-session.js';
 import { wavPcm } from '../phone-audio.js';
 import type { GeminiLiveRuntime } from './runtime.js';
@@ -79,7 +79,7 @@ export function meetingDuplex(runtime: GeminiLiveRuntime, now: () => number): Me
             track.last = now();
             if (active !== track && (!active || now() - active.last >= 150)) {
               active = track;
-              conversation.noteSpeaker?.(track.name ?? 'Participant');
+              conversation.noteSpeaker?.(track.name ?? UNNAMED_SPEAKER);
               convert = downsample();
             }
           }
@@ -108,7 +108,7 @@ export function meetingDuplex(runtime: GeminiLiveRuntime, now: () => number): Me
           // In addressed mode the local Meet caption is the admission check.
           // Never replay a buffer that might include an unrelated conversation.
           if (!open || held() || mayInterrupt() || !mayInterrupt(line.text, line.speaker)) return;
-          conversation.noteSpeaker?.(line.speaker ?? 'Participant');
+          conversation.noteSpeaker?.(line.speaker ?? UNNAMED_SPEAKER);
           address(line.text);
         },
         () => {

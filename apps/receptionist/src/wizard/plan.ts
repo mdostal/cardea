@@ -80,7 +80,7 @@ import {
 } from './steps/reach.js';
 import { MEETING_RECORDING_STEP, MEETING_RECORDING_UNSUPPORTED_NOTE, RECORDING_STEP } from './steps/recording.js';
 import { ROOM_SOUND_STEP } from './steps/room-sound.js';
-import { forwardTargetStep, SCREENING_STEP, screeningWithBrain } from './steps/screening.js';
+import { BRAIN_MODEL_KEY, forwardTargetStep, SCREENING_STEP, screeningWithBrain } from './steps/screening.js';
 import { soundStep } from './steps/sound.js';
 import {
   choiceConflict,
@@ -562,6 +562,8 @@ function storageStep(answers: Answers): CoreWizardStep {
 }
 
 export interface WizardPlanOptions {
+  /** Browser settings filters the full plan to one capability. */
+  readonly settings?: boolean;
   /**
    * True when a Mnemosyne server with install spaces answers on this machine: `memory.mnemosyne` is
    * then suggested first (M6-08). Otherwise it is not offered at all, because the adapter needs
@@ -571,9 +573,10 @@ export interface WizardPlanOptions {
   /** The short names (slugs) of the receptionists that exist: the suggested short name avoids them. */
   readonly takenSlugs?: readonly string[];
   /**
-   * A scripted run (an answers file, flags with --yes). It may leave out what only a person at the
-   * terminal may change on a receptionist that exists, such as the address invitations are sent to (D41,
-   * PANT-3220): that is kept as stored, so the run is never stopped for an answer it could not use.
+   * A scripted run (an answers file, flags with --yes). It never opts into a phone line by accepting
+   * defaults, and may leave out what only a person at the terminal may change on a receptionist that
+   * exists, such as the address invitations are sent to (D41, PANT-3220): that is kept as stored, so
+   * the run is never stopped for an answer it could not use.
    */
   readonly scripted?: boolean;
 }
@@ -592,6 +595,7 @@ function resolve(
     integrations: emptyGroup(),
     [CHARACTER_CAPABILITY]: emptyGroup(),
   };
+  const settings = only !== undefined || opts?.settings === true;
   const reach = groups.phone;
   /** The pieces "How it is built" asks, by capability: each choice followed by its adapter's steps. */
   const stack = emptyGroup();
@@ -684,7 +688,7 @@ function resolve(
       [
         ...(isInternalMemory ? ['Account records for an internal call centre live in the chosen memory adapter.'] : []),
         ...(bookingNote === undefined ? [] : [bookingNote]),
-        ...(withholdMnemosyne && offered.length < rawAdapters.length
+        ...(settings && withholdMnemosyne && offered.length < rawAdapters.length
           ? [
               `${optionLabel(adapterChoiceKey(ask.capability), MEMORY_MNEMOSYNE)} is unavailable. Cardea could not confirm that the server supports separate spaces.`,
             ]
@@ -707,6 +711,24 @@ function resolve(
             // Cal.com booking on the Cal.com calendar of this run: the account is asked once, on the calendar (PANT-3165).
             .filter(() => only !== undefined || sharedCalendar(chosen.id, answers) === undefined)
             .map((step) => adapterStep(chosen, step, preset.current, only === undefined));
+    for (const { view } of steps) {
+      if (chosen?.id === 'channel.phone-plivo' && (own.callers || own.menu || own.acceptFrom)) {
+        // Answers files from before the shared-number question already specify routing.
+        const shared = view.fields.find((field) => field.name === 'channel.phone-plivo.shared');
+        if (shared) shared.default = true;
+      }
+      if (settings) continue;
+      if (chosen?.id === 'voice_runtime.carrier_speech') {
+        if (phonePath.channel === 'channel.phone-plivo')
+          view.help = 'Deepgram turns Plivo calls into text and speaks replies unless you choose another voice.';
+        else if (phonePath.channel === 'channel.phone-twilio')
+          view.help = 'Twilio listens to callers and speaks replies.';
+        for (const field of view.fields) field.silent = true;
+      }
+      if (view.id === 'llm.google.model' && !choosesEachPiece(answers)) {
+        for (const field of view.fields) field.silent = true;
+      }
+    }
     if (inStack) {
       // Piece by piece: each choice, then the chosen adapter's own steps.
       stackSteps.set(ask.capability, [choice, ...steps]);
@@ -906,7 +928,9 @@ function resolve(
       coreStep(ROOM_SOUND_STEP),
       ...stackSection,
       coreStep(
-        answers[adapterChoiceKey(LLM_CAPABILITY)] && answers[adapterChoiceKey(LLM_CAPABILITY)] !== NO_ADAPTER
+        (choosesEachPiece(answers) || answers[BRAIN_MODEL_KEY] !== undefined) &&
+          answers[adapterChoiceKey(LLM_CAPABILITY)] &&
+          answers[adapterChoiceKey(LLM_CAPABILITY)] !== NO_ADAPTER
           ? screeningWithBrain()
           : SCREENING_STEP,
       ),

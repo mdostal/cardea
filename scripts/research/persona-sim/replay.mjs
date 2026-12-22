@@ -31,6 +31,9 @@ function reader(saved, registry) {
       if (field.kind === 'boolean' && field.required && field.default === undefined) {
         assert.equal(typeof saved[field.name], 'boolean', `Missing explicit decision for ${field.name}`);
       }
+      assert(!field.name.startsWith('voice_runtime.carrier_speech.'), 'Speech defaults should be silent');
+      if (field.name === 'channel.phone-plivo.shared') assert.equal(field.default, false);
+      if (field.name === 'reach.phone' && saved['phone.skip'] === false) assert.equal(field.suggested, true);
       unused.delete(field.name);
       return saved[field.name] ?? field.suggested ?? field.default ?? '';
     },
@@ -41,6 +44,7 @@ function reader(saved, registry) {
     reviewed(lines) {
       assert(lines.length > 0, 'Empty review');
       this.visible(lines.join('\n'));
+      if (saved['adapters.llm'] === 'llm.google') assert.match(lines.join('\n'), /Conversation model: Google Gemini/);
       // PANT-3164: the review says what the choices cost each month, or that nothing is paid.
       assert(/What\s+this\s+will\s+cost\s+you\s+each\s+month:/.test(lines.join('\n')), 'No monthly cost line');
       assert.deepEqual([...unused], [], 'Review skipped recorded answers');
@@ -59,6 +63,13 @@ async function browser(home, services, read) {
     }
     assert(!visited.has(step.id), `${step.id} refused: ${JSON.stringify(out.problems)}`);
     visited.add(step.id);
+    if (step.id === 'numbers.plivo.number') {
+      const account = step.fields.find((field) => field.kind === 'secret');
+      assert.equal(account?.label, 'Plivo Auth ID and Auth Token');
+      const handoff = out.protected_values.find((value) => value.field === account.name);
+      assert.equal(handoff?.after_apply, true);
+      assert.equal(handoff.command, `cardea settings wizard ${answers.slug} numbers`);
+    }
     for (const field of step.fields) {
       if (field.kind !== 'secret') answers[field.name] = read.answer(field);
     }
