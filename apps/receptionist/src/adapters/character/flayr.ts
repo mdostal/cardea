@@ -7,6 +7,7 @@ import { stringify } from 'yaml';
 import { z } from 'zod';
 import { saysAutomated } from '../../character/automated-line.js';
 import {
+  CHARACTER_IMAGE_MAX_DIMENSION,
   CHARACTER_MODEL_MAX_BYTES,
   CHARACTER_MODEL_MAX_COUNT,
   CHARACTER_WIKI_MAX_BYTES,
@@ -93,6 +94,10 @@ const bibleSchema = z.object({
 });
 const asset = z.object({
   role: z.string(),
+  id: z.unknown().optional(),
+  name: z.unknown().optional(),
+  width: z.unknown().optional(),
+  height: z.unknown().optional(),
   canonical: z.string().nullish(),
   approved: z.boolean(),
   url: z.string().nullable(),
@@ -208,7 +213,7 @@ function settings(bible: z.infer<typeof bibleSchema>) {
   };
 }
 
-async function copyImage(folder: string, label: string, url: string) {
+async function copyImage(folder: string, label: string, url: string, expected?: { width: number; height: number }) {
   let bytes: Buffer;
   try {
     bytes = await readAsset(url);
@@ -216,12 +221,45 @@ async function copyImage(folder: string, label: string, url: string) {
     return undefined;
   }
   const image = inspectImageBytes(bytes, label);
-  if (!image.ok) return undefined;
+  if (!image.ok || (expected && (image.width !== expected.width || image.height !== expected.height))) return undefined;
   const file = `${label}.${image.format}`;
   const full = join(folder, file);
   mkdirSync(dirname(full), { recursive: true, mode: 0o700 });
   writeFileSync(full, bytes, { mode: 0o600 });
   return file;
+}
+
+const background = z.object({
+  id,
+  name: z.string().trim().min(1),
+  width: z.int().min(1280).max(CHARACTER_IMAGE_MAX_DIMENSION),
+  height: z.int().min(720).max(CHARACTER_IMAGE_MAX_DIMENSION),
+  url: z.string(),
+});
+
+async function copyBackgrounds(folder: string, rows: z.infer<typeof asset>[]) {
+  const entries = new Map<string, string>();
+  const attempted = new Set<string>();
+  for (const row of rows) {
+    if (attempted.size >= caps.backgrounds) break;
+    const parsed = background.safeParse(row);
+    if (!parsed.success) continue;
+    const scene = parsed.data;
+    // Derive stable filenames without trusting remote IDs or display names as paths.
+    const token = createHash('sha256').update(scene.id).digest('hex').slice(0, 16);
+    const slug = scene.name
+      .slice(0, 128)
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, '-')
+      .replace(/^[-_]+|[-_]+$/g, '')
+      .slice(0, 32);
+    const key = slug && !entries.has(slug) ? slug : `scene-${token}`;
+    if (entries.has(key) || attempted.has(token)) continue;
+    attempted.add(token);
+    const path = await copyImage(folder, `backgrounds/bg-${token}`, scene.url, scene);
+    if (path) entries.set(key, path);
+  }
+  return entries.size ? Object.fromEntries(entries) : undefined;
 }
 
 // The download must match the size and SHA-256 Flayr lists, so a swapped or truncated file is skipped.
@@ -357,7 +395,8 @@ export function createFlayrAdapter(key: Secret): CharacterAdapter {
         images.data.characterId !== source
       )
         throw new Error('Invalid Flayr character data.');
-      const approved = images.data.assets.filter((a) => a.approved && a.url && a.ipCheck?.status !== 'block');
+      const eligible = images.data.assets.filter((a) => a.approved && a.url && a.ipCheck?.status !== 'block');
+      const approved = eligible.filter((a) => a.role !== 'background');
       const hero =
         approved.find((a) => a.canonical === 'hero') ?? approved.find((a) => a.role === 'hero' && !a.canonical);
       const folder = mkdtempSync(join(tmpdir(), 'cardea-flayr-'));
@@ -373,6 +412,10 @@ export function createFlayrAdapter(key: Secret): CharacterAdapter {
         const { voice, warning } = gatewayVoice(bible.data.bible.voice);
         const wiki = writeWikiPages(folder, bible.data.bible.wiki);
         const layers = await copyLayers(folder, approved);
+        const backgrounds = await copyBackgrounds(
+          folder,
+          eligible.filter((a) => a.role === 'background'),
+        );
         const models = await copyModels(folder, approved);
         writeFileSync(
           join(folder, 'character.yaml'),
@@ -381,6 +424,7 @@ export function createFlayrAdapter(key: Secret): CharacterAdapter {
             voice,
             states: { idle },
             expressions,
+            backgrounds,
             ...(wiki ? { wiki } : {}),
             ...(layers ? { layers } : {}),
             ...(models ? { models } : {}),

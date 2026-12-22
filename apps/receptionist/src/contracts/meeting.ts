@@ -92,7 +92,7 @@ export interface MeetingUtterance {
 }
 
 export const MeetingAudioMetricSchema = z.strictObject({
-  fallback: z.enum(['capture_failed', 'no_audio', 'stt_failed', 'stt_unavailable']).optional(),
+  fallback: z.enum(['capture_failed', 'no_audio', 'stt_failed', 'stt_unavailable', 'no_utterance']).optional(),
   replyMs: z.number().nonnegative().optional(),
   bargeMs: z.number().nonnegative().optional(),
 });
@@ -129,6 +129,8 @@ export const TextMeetingMediaSchema = z.object({
   kind: z.literal('text'),
   pauseRoomSound: fn<(paused: boolean) => void>().optional(),
   onUtterance: fn<(cb: (utterance: MeetingUtterance) => void) => void>(),
+  /** Duplex PCM is available only for a speech-to-speech selection. */
+  pcm: fn<() => MeetingPcm>().optional(),
   listen: fn<(mayInterrupt: () => boolean, report: (metric: MeetingAudioMetric) => void) => void>().optional(),
   speak: fn<(text: string, speechEnd?: number) => Promise<void>>(),
   interrupt: fn<() => void>(),
@@ -247,6 +249,19 @@ export type StreamingStt = (
   final: (text: string) => void,
   failed: () => void,
 ) => {
-  push(samples: Int16Array): void;
+  push(samples: Int16Array, frame?: { voiced: boolean; name?: string }): void;
   close(): void;
 };
+
+/** Per-receiver 24 kHz mono input, plus the same rate into the outgoing microphone. */
+export interface MeetingPcm {
+  listen(
+    stream: StreamingStt,
+    caption: (line: MeetingUtterance) => void,
+    interrupt: () => void,
+    report: (metric: MeetingAudioMetric) => void,
+  ): void;
+  play(bytes: Buffer): Promise<void>;
+  synthesize(text: string, signal: AbortSignal): Promise<Uint8Array>;
+  stop(): void;
+}

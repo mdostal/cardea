@@ -63,6 +63,9 @@ async function setup() {
   const prompter = scriptedPrompter({
     ...IDENTITY,
     'adapters.llm': 'llm.example',
+    // The picker sits under "More integrations" and opens only when its box is ticked.
+    'integrations.more': true,
+    'integrations.notes_source': true,
     'adapters.notes_source': 'notes_source.circleback',
     'notes_source.circleback.API_KEY': key,
   });

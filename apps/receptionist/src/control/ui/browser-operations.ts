@@ -64,6 +64,15 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // A saved meeting chat, imported as data and read back as text (PANT-2758).
   'meetings.chat.import': 'run',
   'meetings.chat.list': 'run',
+  // Local capture on the operator's own machine (PANT-2762, D97): the "Local capture" panel under a
+  // meeting's Details. Starting still needs the confirmation and, for room audio, the notice given.
+  'meetings.capture.start': 'run',
+  'meetings.capture.status': 'run',
+  'meetings.capture.stop': 'run',
+  // The notetaker fallback (PANT-2763): "My notetaker was removed" and the offer, in the same panel.
+  'meetings.fallback.dismiss': 'run',
+  'meetings.fallback.report': 'run',
+  'meetings.fallback.status': 'run',
   // Booking requests beside held meetings on the Meetings screen.
   'booking.list': 'run',
   'booking.approve': 'run',

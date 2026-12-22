@@ -56,6 +56,13 @@ export function screeningBlock(answers: Answers, receptionistName: string): Reco
 }
 
 /** Why the two steps' answers are not usable, in the operator's words, or `undefined`. */
+/** A refusal leads with the field's label; the answers key follows for answers files (PANT-3163). */
+function worded(field: string): string {
+  if (field.startsWith('forwardTargets')) return `What to call it (${FORWARD_LABEL_KEY})`;
+  if (field.startsWith('greeting')) return `Greeting (${GREETING_KEY})`;
+  return `Who should be put through (${FIT_CRITERIA_KEY})`;
+}
+
 function problem(answers: Answers, fields: readonly string[]): string | undefined {
   try {
     screeningBlock(answers, 'Example');
@@ -67,8 +74,8 @@ function problem(answers: Answers, fields: readonly string[]): string | undefine
     return mine
       .map((issue) =>
         issue.field.endsWith('e164')
-          ? `${FORWARD_NUMBER_KEY} is ${issue.message}. ${numberFormatHint(homeCountry(answers))}`
-          : `${issue.field.startsWith('forwardTargets') ? FORWARD_LABEL_KEY : issue.field.startsWith('greeting') ? GREETING_KEY : FIT_CRITERIA_KEY}: ${issue.message}.`,
+          ? `Number to forward to is ${issue.message} (${FORWARD_NUMBER_KEY}). ${numberFormatHint(homeCountry(answers))}`
+          : `${worded(issue.field)}: ${issue.message}.`,
       )
       .join(' ');
   }
@@ -116,7 +123,8 @@ export function screeningWithBrain(): CoreWizardStep {
 
 // The number format with an example in the operator's own country, and a number written as at home is
 // taken (PANT-2746, f16: ten of thirty simulated personas stopped at "international form").
-export function forwardTargetStep(country?: CountryCode): CoreWizardStep {
+/** `cost` is the carrier's own price for putting a caller through, when it has one. */
+export function forwardTargetStep(country?: CountryCode, cost?: string): CoreWizardStep {
   return {
     id: FORWARD_TARGET_STEP_ID,
     title: 'Where a fit caller is put through',
@@ -125,6 +133,7 @@ export function forwardTargetStep(country?: CountryCode): CoreWizardStep {
       `receptionist calls it ("the owner"). ${numberFormatHint(country)}`,
       'Leave the number empty to take a message from every caller. If you do not answer, the caller is',
       'asked for a message instead. Callers and the model never see the number.',
+      ...(cost ? [cost] : []),
     ].join('\n'),
     fields: [
       { name: FORWARD_NUMBER_KEY, label: 'Number to forward to (empty: messages only)', kind: 'text', required: false },

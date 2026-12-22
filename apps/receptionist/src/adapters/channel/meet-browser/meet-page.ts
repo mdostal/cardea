@@ -29,7 +29,7 @@ interface AudioSource {
   buffer: PageAudioBuffer;
   loop?: boolean;
   connect(destination: unknown): void;
-  start(): void;
+  start(when?: number): void;
   stop(): void;
   disconnect(): void;
   onended: () => void;
@@ -72,6 +72,8 @@ interface PageImage {
 }
 declare const AudioContext: new () => {
   createMediaStreamDestination(): { stream: PageStream };
+  currentTime: number;
+  createBuffer(channels: number, length: number, rate: number): PageAudioBuffer;
   createBufferSource(): AudioSource;
   createGain(): RoomGain;
   createAnalyser?(): PageAnalyser;
@@ -86,7 +88,6 @@ declare const navigator: {
 declare const location: { origin: string };
 declare const window: MeetWindow;
 interface CaptionElement {
-  getAttribute(name: string): string | null;
   textContent: string | null;
   getAttribute(name: string): string | null;
   querySelector(selector: string): CaptionElement | null;
@@ -394,7 +395,12 @@ export function installVoice(camera?: MeetCameraBoot) {
     const headroom = current ? Math.max(0, 1 - peak(current.buffer)) : 1;
     room.volume.gain.value = Math.min(1, headroom / room.peak);
   };
+  const queued = new Set<AudioSource>();
+  let next = 0;
   const stop = () => {
+    for (const source of queued) source.stop();
+    queued.clear();
+    next = 0;
     generation++;
     const playing = !!current;
     current?.stop();
@@ -442,6 +448,28 @@ export function installVoice(camera?: MeetCameraBoot) {
         limitRoom();
         source.start();
       },
+      async pcm(encoded: string) {
+        const token = generation;
+        await context.resume();
+        if (token !== generation) return;
+        const samples = new Int16Array(Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)).buffer);
+        const source = context.createBufferSource();
+        source.buffer = context.createBuffer(1, samples.length, 24000);
+        const data = source.buffer.getChannelData(0);
+        samples.forEach((value, i) => {
+          data[i] = value / 32768;
+        });
+        source.connect(output);
+        if (analyser) source.connect(analyser);
+        queued.add(source);
+        source.onended = () => {
+          queued.delete(source);
+          source.disconnect();
+        };
+        next = Math.max(next, context.currentTime);
+        source.start(next);
+        next += samples.length / 24000;
+      },
       async play(encoded: string) {
         stop();
         const token = generation;
@@ -488,6 +516,7 @@ export function installVoice(camera?: MeetCameraBoot) {
 interface MeetWindow {
   top: MeetWindow;
   cardeaVoice: {
+    pcm(encoded: string): Promise<void>;
     play(encoded: string): Promise<number | undefined>;
     stop(): number | undefined;
     roomSound(encoded: string): Promise<void>;
@@ -535,13 +564,14 @@ export function snapshot() {
     Array.from(document.querySelectorAll('button')).some((b) =>
       re.test((b.getAttribute('aria-label') ?? b.textContent ?? '').trim()),
     );
-  const captionsOn =
-    document.querySelector('[role="region"][aria-label="Captions"], [data-captions-region]') !== null ||
-    labelled(/^turn off captions/i);
+  const region = document.querySelector('[role="region"][aria-label="Captions"], [data-captions-region]');
+  const captionsOn = region !== null || labelled(/^turn off captions/i);
   const othersSpeaking = Array.from(document.querySelectorAll('[data-participant-id][data-speaking="true"]')).some(
     (tile) => tile.getAttribute('data-self') !== 'true',
   );
+  const unreadable = !!region?.textContent?.trim() && !captions.some((row) => row.text && row.speaker);
   return {
+    ...(unreadable ? { unreadable: true } : {}),
     captions,
     captionsOn,
     othersSpeaking,
@@ -574,7 +604,8 @@ export function captionReader() {
 export function meetPage(page: Page, capture = false) {
   const button = (name: RegExp) => page.getByRole('button', { name }).first();
   const hangup = button(/^leave call/i);
-  const join = button(/^(join now|ask to join)$/i);
+  // "Switch here" shows when a stopped service is still counted as in the call.
+  const join = button(/^(join now|ask to join|switch here)$/i);
   const guest = page.getByRole('textbox', { name: /your name/i }).first();
   const denied = page
     .getByText(/^(?:you can.t join this (?:video )?call|your request to join was denied|you weren.t let in)/i)
@@ -582,17 +613,26 @@ export function meetPage(page: Page, capture = false) {
   const signIn = page.getByText(/^sign in to join/i).first();
   const muted = button(/^turn on microphone/i);
   const captions = button(/^turn on captions/i);
+  const captionMenu = button(/^captions and translation/i);
 
   let admitted = false;
   let receive: ((packet: unknown) => void) | undefined;
   let installed = false;
   /** Captions are per call: on after joining, and again in every room. */
   const ensureCaptions = async () => {
-    await captions
-      .or(button(/^turn off captions/i))
-      .first()
-      .waitFor({ timeout: 10000 });
-    if (await captions.isVisible()) await captions.click({ timeout: 3000 });
+    const off = button(/^turn off captions/i);
+    await captions.or(off).or(captionMenu).first().waitFor({ timeout: 10000 });
+    if (await captions.isVisible()) return captions.click({ timeout: 3000 });
+    if (await off.isVisible()) return;
+    if (await page.locator('[role="region"][aria-label="Captions"], [data-captions-region]').count()) return;
+    // Meet's newer layout keeps the switch in its "Captions and translation" menu.
+    await captionMenu.click({ timeout: 3000 });
+    try {
+      await captions.click({ timeout: 5000 });
+    } finally {
+      if (await page.getByRole('dialog', { name: /^captions and translation/i }).count())
+        await page.keyboard.press('Escape');
+    }
   };
   return {
     async enter(
@@ -650,11 +690,12 @@ export function meetPage(page: Page, capture = false) {
       if (await signIn.isVisible()) return 'sign_in_required';
       admitted = true;
       if (await muted.isVisible()) await muted.click({ timeout: 3000 });
-      await ensureCaptions();
+      // It is in the meeting: captions that cannot be turned on yet are tried again while it reads them.
+      await ensureCaptions().catch(() => {});
     },
     async capture(cb?: (packet: unknown) => void) {
       receive = cb;
-      return installed && page.evaluate(toggleCapture, !!cb);
+      return installed && page.evaluate<boolean, boolean | 'pause'>(toggleCapture, cb ? true : 'pause');
     },
     ensureCaptions,
     /** What the tab shows about breakout rooms; with `act`, presses that prompt's button. */
@@ -663,6 +704,7 @@ export function meetPage(page: Page, capture = false) {
       if (!(await hangup.isVisible())) return undefined;
       return page.evaluate(snapshot);
     },
+    pcm: (audio: Buffer) => page.evaluate((data) => window.cardeaVoice.pcm(data), audio.toString('base64')),
     play: (audio: Uint8Array) =>
       page.evaluate((data) => window.cardeaVoice.play(data), Buffer.from(audio).toString('base64')),
     stop: () => page.evaluate(() => window.cardeaVoice.stop()),

@@ -41,6 +41,8 @@ function reader(saved, registry) {
     reviewed(lines) {
       assert(lines.length > 0, 'Empty review');
       this.visible(lines.join('\n'));
+      // PANT-3164: the review says what the choices cost each month, or that nothing is paid.
+      assert(/What\s+this\s+will\s+cost\s+you\s+each\s+month:/.test(lines.join('\n')), 'No monthly cost line');
       assert.deepEqual([...unused], [], 'Review skipped recorded answers');
     },
   };
@@ -93,6 +95,8 @@ async function terminal(registry, read, apply) {
           return answer;
         },
         async askSecret(field) {
+          // A recorded "[later]" is the persona pressing Enter at the masked prompt (PANT-3163).
+          if (read.answer(field) === '[later]') return undefined;
           return field.required ? Secret.of('fixture-only') : undefined;
         },
         problem(lines) {

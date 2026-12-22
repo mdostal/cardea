@@ -40,7 +40,7 @@ it('S11.25 Enter at "How it is built" sets the recommended adapter of every piec
   expect(asked.indexOf('stack.recommended')).toBeLessThan(asked.indexOf('screening.fit_criteria'));
   for (const piece of ['adapters.tts', 'adapters.embeddings', 'storage.adapter']) expect(asked).not.toContain(piece);
   // The step lists each piece with the recommended adapter marked, in the four groups.
-  expect(prompter.shown).toContain('How it is built');
+  expect(prompter.shown.some((line) => /^How it is built · step 1 of \d+$/.test(line))).toBe(true);
   expect(prompter.shown.join('\n')).toMatch(/Voice · Text to speech: None \(recommended\)/);
   expect(prompter.shown.join('\n')).toMatch(/Storing · Storage: This machine \(recommended\) — Cost: none/);
 

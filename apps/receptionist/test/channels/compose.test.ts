@@ -30,7 +30,7 @@ describe('C4.19 connected channels in the running service', () => {
     const person = {
       confirm: true,
       isTerminal: true,
-      ask: async (question: string) => (question.includes('"approve"') ? 'approve' : 'yes'),
+      ask: async (question: string) => /Type "([A-Z0-9]+)" to apply this change/.exec(question)?.[1] ?? 'yes',
       askSecret: async () => Secret.of(TYPED_TOKEN),
     };
     for (const id of [CHAT, OTHER]) {

@@ -61,6 +61,9 @@ it('S6.52 wizard keeps both keys only in secrets.env and resolves both providers
     b = 'fixture-heyreach-value';
   const prompter = scriptedPrompter({
     ...IDENTITY,
+    // The picker sits under "More integrations" and opens only when its box is ticked.
+    'integrations.more': true,
+    'integrations.outreach_check': true,
     'adapters.outreach_check': 'outreach_check.both',
     'outreach_check.both.INSTANTLY_KEY': a,
     'outreach_check.both.HEYREACH_KEY': b,
