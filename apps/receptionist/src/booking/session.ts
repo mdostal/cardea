@@ -28,6 +28,7 @@ import {
   formatSlotTakenLine,
   formatSlotTime,
   mentionsUnofferedTime,
+  spokenZone,
 } from './format.js';
 import {
   LINK_ALREADY_SENT,
@@ -38,7 +39,7 @@ import {
   LINK_VALID_HOURS,
   type LinkSender,
 } from './link.js';
-import { filterByNotice, pickAskedSlots, pickSpreadSlots } from './pick.js';
+import { filterByNotice, pickAskedSlots, pickSpreadSlots, withinWorkingHours } from './pick.js';
 import { createBookingService } from './service.js';
 import type { BookingStore, NewBookingRecord, StoredBooking } from './store.js';
 import { mayBeBooked } from './uncertain.js';
@@ -60,6 +61,7 @@ export interface OfferedOption {
 }
 
 export interface BookingSessionOptions {
+  /** In a meeting nothing is moved, and a held or booked time does not end the conversation. */
   inMeeting?: boolean;
   onSignal?(signal: 'booked' | 'ask_again'): void;
   adapter: BookingAdapter;
@@ -85,7 +87,8 @@ export interface BookingSessionOptions {
   guardLink?(url: string): string;
   /**
    * The calendar policy's say over the provider's free times (S13.6): hard blocks, approval-only windows,
-   * working hours and busy times across the listed calendars. Absent: every free time may be offered.
+   * working hours and busy times across the listed calendars. Absent: every free time the provider lists may be
+   * offered, inside ordinary working hours when the provider knows none (`everyHour`).
    */
   allowSlots?(slots: readonly BookingSlot[], signal: AbortSignal): Promise<BookingSlot[]>;
 }
@@ -115,6 +118,11 @@ type Pending = { kind: 'select'; optionId: string } | { kind: 'link' };
 
 const MAX_INITIAL_OFFERS = 3;
 const MAX_RETRY_OFFERS = 2;
+/** The most times held or booked in one meeting: enough for a few people, no way to fill a calendar. */
+const MAX_BOOKINGS = 3;
+/** Words that ask for a further booking after one is made. A day or a clock time asks for one as well. */
+const ASKS_FOR_MORE =
+  /\b(?:another|second|separate|different|also|one more|book|booking|schedule|set (?:up|something)|meeting|meet|appointment|slot)\b/i;
 const DEFAULT_NOTICE_HOURS = 4;
 /** How often the caller is asked for an address. After that the time is held without one, for the operator. */
 const MAX_EMAIL_ASKS = 2;
@@ -129,6 +137,9 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
   const callerZoneKnown = Boolean(opts.callerTimeZone);
   const displayTimeZone = opts.callerTimeZone ?? settings.time_zone;
   const noticeHours = settings.notice_hours ?? DEFAULT_NOTICE_HOURS;
+  // A meeting is not over because a time was found: the people in it may have more to say.
+  const stays = opts.inMeeting === true;
+  const andThen = stays ? ' Is there anything else I can help with?' : '';
   const mayMove =
     !opts.inMeeting &&
     !!adapter.reschedule &&
@@ -149,6 +160,10 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
   let readBack: string | undefined;
   let confirmed = opts.confirmedEmail;
   const refused = new Set<string>();
+  /** The times taken in this conversation: never offered in it again. */
+  const taken = new Set<number>();
+  /** A time was just taken: nothing is offered until somebody asks for a further, separate one. */
+  let resting = false;
 
   function assignOffers(slots: readonly BookingSlot[]): readonly OfferedOption[] {
     const existingByStart = new Map(currentOffers.map((o) => [o.slot.start, o]));
@@ -166,7 +181,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
   }
 
   function setOffers(slots: readonly BookingSlot[], maxCount: number): readonly OfferedOption[] {
-    availableSlots = filterByNotice(slots, opts.now(), noticeHours);
+    availableSlots = filterByNotice(slots, opts.now(), noticeHours).filter((s) => !taken.has(Date.parse(s.start)));
     return assignOffers(pickSpreadSlots(availableSlots, displayTimeZone, maxCount));
   }
 
@@ -185,7 +200,22 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
       },
       signal,
     );
-    return opts.allowSlots === undefined ? slots : opts.allowSlots(slots, signal);
+    if (opts.allowSlots !== undefined) return opts.allowSlots(slots, signal);
+    return adapter.everyHour ? withinWorkingHours(slots, settings.time_zone) : slots;
+  }
+
+  /**
+   * The chosen time is dealt with: nothing is offered or open any more. A call gets one time; the people in a
+   * meeting may ask for a further one, for themselves or for somebody else (PANT-3305).
+   */
+  function settled(slot: BookingSlot): void {
+    taken.add(Date.parse(slot.start));
+    currentOffers = [];
+    pending = undefined;
+    resting = stays && taken.size < MAX_BOOKINGS;
+    availableSlots = resting ? availableSlots.filter((s) => !taken.has(Date.parse(s.start))) : [];
+    emailAsks = 0;
+    declined = false;
   }
 
   /** The address to book with, undefined when there is none to be had, or what to say to get it. */
@@ -234,6 +264,10 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
           MAX_INITIAL_OFFERS,
         );
         if (asked) assignOffers(asked);
+        else if (resting && ASKS_FOR_MORE.test(line)) {
+          assignOffers(pickSpreadSlots(availableSlots, displayTimeZone, MAX_INITIAL_OFFERS));
+        }
+        if (currentOffers.length > 0) resting = false;
       }
     },
 
@@ -249,14 +283,19 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
       if (settings.mode === 'off' || currentOffers.length === 0) return [];
       const lines = currentOffers.map((o) => `- ${o.optionId}: ${o.label}`);
       const tzNote = callerZoneKnown
-        ? `Times are in the caller's time zone (${displayTimeZone}).`
-        : `Times are in the operator's time zone (${displayTimeZone}); state that clearly.`;
+        ? `Times are in the caller's time zone, ${spokenZone(displayTimeZone)}.`
+        : `Times are in ${spokenZone(displayTimeZone)}; say so once, in those words.`;
       return [
         systemNotice(
           [
             `${FREE_TIMES} (offer only these; never invent or state any other time, and never discuss anything else on the calendar):`,
             ...lines,
             tzNote,
+            ...(taken.size > 0
+              ? [
+                  'A time was already arranged in this conversation and stays as it is. These times are for a further, separate booking only, and only if somebody asks for one. First find out who it is for and, unless it is the same person, their name and email address; write both facts anew.',
+                ]
+              : []),
             'When the caller chooses one of these times for a new booking, respond with action { "type": "select", "optionId": "<id>" }.',
             ...(mayMove
               ? [
@@ -297,7 +336,6 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
           const replacement = formatOfferLine(
             currentOffers.map((o) => o.slot),
             displayTimeZone,
-            callerZoneKnown,
           );
           return {
             type: 'reply',
@@ -351,7 +389,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
         if (result.ok) {
           opts.onSignal?.('booked');
           return {
-            say: formatBookedLine(result.booking.slotStart, displayTimeZone, callerZoneKnown).replace(
+            say: formatBookedLine(result.booking.slotStart, displayTimeZone).replace(
               'You are booked',
               'Your appointment has been moved',
             ),
@@ -364,7 +402,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
       }
       opts.onRequested?.(request);
       return {
-        say: formatHeldLine(slot.start, displayTimeZone, callerZoneKnown).replace(
+        say: formatHeldLine(slot.start, displayTimeZone).replace(
           'I have requested',
           'I have requested a move to',
         ),
@@ -381,7 +419,6 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
               ? formatOfferLine(
                   currentOffers.map((o) => o.slot),
                   displayTimeZone,
-                  callerZoneKnown,
                 )
               : 'That option is not available. I can take a message instead.',
           end: false,
@@ -404,7 +441,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
         note: state.facts.reason?.trim() || state.facts.topic?.trim() || undefined,
         now: new Date(opts.now()).toISOString(),
       };
-      const held = { say: formatHeldLine(chosen.slot.start, displayTimeZone, callerZoneKnown), end: true };
+      const held = { say: `${formatHeldLine(chosen.slot.start, displayTimeZone)}${andThen}`, end: !stays };
 
       // Held for the operator: in `hold` mode, over the daily limit, and without an address to book with.
       const today = new Date(opts.now()).toISOString().slice(0, 10);
@@ -417,7 +454,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
       ) {
         const request = await store.create({ ...record, state: 'requested' });
         opts.onRequested?.(request);
-        currentOffers = [];
+        settled(chosen.slot);
         return held;
       }
 
@@ -440,8 +477,8 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
         );
         await store.finishBooking(id, booked.bookingId);
         opts.onSignal?.('booked');
-        currentOffers = [];
-        return { say: formatBookedLine(booked.start, displayTimeZone, callerZoneKnown), end: true };
+        settled(chosen.slot);
+        return { say: `${formatBookedLine(booked.start, displayTimeZone)}${andThen}`, end: !stays };
       } catch (error) {
         if (error instanceof BookingError && error.reason === 'slot_taken') {
           await store.dropClaim(id);
@@ -455,7 +492,6 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
             say: formatSlotTakenLine(
               offered.map((o) => o.slot),
               displayTimeZone,
-              callerZoneKnown,
             ),
             end: offered.length === 0,
           };
@@ -467,7 +503,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
           const request = await store.get(id);
           if (request?.state === 'requested') opts.onRequested?.(request);
         }
-        currentOffers = [];
+        settled(chosen.slot);
         return held;
       }
     },
