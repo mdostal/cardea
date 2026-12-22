@@ -169,11 +169,6 @@ export function openingLineStep(kept?: InvitationsAsk, brand?: string): CoreWiza
         label: 'How to listen in Google Meet',
         kind: 'choice',
         choices: [...MEETING_STT],
-        labels: {
-          captions: 'Meet captions',
-          'stt.google': 'Google listening (copy Google model key)',
-          voice_runtime: 'Configured voice runtime',
-        },
         required: false,
         default: kept?.stt ?? 'captions',
       },

@@ -365,8 +365,8 @@ export const MEETING_SELECT = ['attendee', 'every_event'] as const;
 /** The ways into a meeting, in the order they are tried by default (D33). */
 export const JOIN_KINDS = ['dial_in', 'browser', 'hosted'] as const;
 export type JoinKind = (typeof JOIN_KINDS)[number];
-/** What is a turn in a meeting: everything said, or only what is said to the receptionist. */
 export const MEETING_STT = ['captions', 'stt.google', 'voice_runtime'] as const;
+/** What is a turn in a meeting: everything said, or only what is said to the receptionist. */
 export const MEETING_LISTEN = ['conversation', 'addressed'] as const;
 /**
  * How the receptionist takes part in a meeting (PANT-2716): `meeting` answers the room and keeps notes, asking
