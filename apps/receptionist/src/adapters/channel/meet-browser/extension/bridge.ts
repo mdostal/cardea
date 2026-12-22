@@ -182,10 +182,10 @@ export async function openBridge(identity: ExtensionIdentity, host = '127.0.0.1'
       return {
         gone: entry.gone.signal,
         // biome-ignore lint/suspicious/noExplicitAny: values come back as the page call returned them.
-        evaluate: (fn: any, arg?: unknown) =>
-          entry.gone.signal.aborted
-            ? Promise.reject(new Error('Meet window closed'))
-            : (request({ t: 'call', tab, fn: callName(fn), arg }, 30_000) as Promise<never>),
+        evaluate: async (fn: any, arg?: unknown) => {
+          if (entry.gone.signal.aborted) throw new Error('Meet window closed');
+          return (await request({ t: 'call', tab, fn: callName(fn), arg }, 30_000)) as never;
+        },
         onFrame(cb) {
           entry.frame = cb;
         },
