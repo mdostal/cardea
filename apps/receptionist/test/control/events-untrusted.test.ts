@@ -106,6 +106,7 @@ describe('event text is untrusted data (UI.11)', () => {
       { path: 'events[].untrusted.operator[].text', source: 'operator' },
       { path: 'events[].untrusted.summary[].text', source: 'summary' },
       { path: 'events[].untrusted.translation[].text', source: 'translation' },
+      { path: 'events[].untrusted.brain[].text', source: 'brain' },
     ]);
   });
 });

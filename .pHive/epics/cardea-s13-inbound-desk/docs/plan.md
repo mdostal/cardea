@@ -116,3 +116,25 @@ Personal policy is imported from the operator's own file at run time; fixtures u
 ## Out of scope here
 
 Sending through SMTP; LinkedIn automation (the bridge only carries what another tool reads); CRM, funnel and campaign logic (D55, D87); GigRadar's own changes (gigradar#459).
+
+### S13.4 delivery boundary (PANT-2945)
+
+Use the one-turn paste adapter for signed posts and manual pastes. A dedicated terminal wizard sets or revokes a per-receptionist signing secret. Require a loopback peer, operator API authorization, a fresh signature covering the destination and all message fields, and an atomic replay check before drafting. A signed message still carries a claimed identity. Share normalized LinkedIn threads with paste, isolate other sources, respect quarantine and ownership, and prove Inbox visibility and manual-only delivery with fake providers. No public route or LinkedIn client.
+
+### S13.14 implementation checks (PANT-2949)
+
+Keep D58's single install space. Within it, bind each receptionist and layer
+separately. Verify with Mnemosyne #79's SDK that the owner plus slug forms
+the qualified name, calendar reads stay private, and persona cannot export
+conversation history. Permit only an optional, host-granted scam lookup for
+screening. Never route caller text to a foreign index automatically. Keep D9
+SQLite and the existing wizard defaults. Supply synthetic recall, isolation,
+freshness and source checks for #80. Reuse S13.2a's account connection flow.
+
+### S13.15 implementation checks (PANT-2950)
+
+Use dispatch.submit terminal approval for one call per distinct E.164 recipient. Only the running service with a responding receptionist and its own wizard-configured Plivo number can dial. Check cancellation, prior opt-outs and concurrent workers before spending. Fail closed on ambiguous carrier errors to prevent redials. Authenticate callbacks and correlate to the stored outbound request before speaking any approved text. Disclose automation first and screen by keypad. Distinguish a self-reported existing booking from creating a calendar event. Prove all four outcomes, replay handling and refusal paths with fakes. S13.2a remains covered by PANT-2937.
+
+## Shared intake proposal
+
+[Desk orchestration](orchestration.md) proposes an install router and per-item backlog (PANT-3215). The existing isolation rules remain in force pending approval.

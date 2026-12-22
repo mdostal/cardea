@@ -29,6 +29,7 @@ const SIGNAL_TEXT: Record<string, string> = {
   auth_failed: 'Mail authentication failed',
   seller: 'Seller',
   agency: 'Agency',
+  networking: 'Networking',
 };
 
 /** A signal's name in words; an unknown one shows as its id, still as text. */

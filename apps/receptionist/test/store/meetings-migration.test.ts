@@ -51,6 +51,8 @@ describe('migration 0011 (J3.28)', () => {
     expect(meetingTables.map((row) => row.name)).toEqual([
       'meeting_chat',
       'meeting_contacts',
+      'meeting_intro',
+      'meeting_networking',
       'meeting_states',
       'meeting_targets',
       'meetings',

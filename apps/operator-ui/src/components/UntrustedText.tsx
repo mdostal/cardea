@@ -12,6 +12,7 @@ export const UNTRUSTED_LABELS: Record<UntrustedSource, string> = {
   operator: 'Operator line, untrusted data',
   summary: 'Summary, untrusted data',
   translation: 'Translation, untrusted data',
+  brain: 'Background thought, untrusted data',
 };
 
 export interface UntrustedTextProps {

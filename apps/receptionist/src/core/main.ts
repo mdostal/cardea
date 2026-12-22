@@ -8,38 +8,52 @@ import {
   type Registry,
   type TtsAdapter,
 } from '@cardea/conversation';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { createHostedBots, type HostedBots } from '../adapters/channel/meet-hosted/bots.js';
 import { meetHostedDescriptor } from '../adapters/channel/meet-hosted/descriptor.js';
 import { PLIVO } from '../adapters/channel/phone-plivo/adapter.js';
 import { plivoDescriptor } from '../adapters/channel/phone-plivo/descriptor.js';
+import { signalWireDescriptor } from '../adapters/channel/phone-signalwire/descriptor.js';
 import { phoneTwilioDescriptor } from '../adapters/channel/phone-twilio/descriptor.js';
 import { type CallOwners, createCallOwners } from '../adapters/channel/phone-twilio/owners.js';
 import {
   ADAPTERS,
-  loadMeetCameraConfig,
+  installChrome,
+  livekitUnwired,
+  loadMeetCamera,
   meetBrowserDescriptor,
   meetBrowserUnwired,
   meetHostedUnwired,
+  openSignInView,
   phoneTwilioUnwired,
   plivoUnwired,
+  signalWireUnwired,
 } from '../adapters/index.js';
 import { LLM_KEY_SECRET } from '../adapters/llm/descriptor-common.js';
 import { mnemosyneSpacesHere } from '../adapters/memory/mnemosyne/index.js';
+import type { PlivoNumbers } from '../adapters/numbers/plivo/adapter.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
+import { roomSoundClips } from '../adapters/room-sound/clips.js';
 import { googleSpeech } from '../adapters/tts/google.js';
 import { takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
+import { livekitRuntimeDescriptor, SPEECH_KEY_SECRET } from '../adapters/voice-runtime/livekit/descriptor.js';
+import { phoneRooms } from '../adapters/voice-runtime/livekit/phone.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { respondingOf } from '../channels/autonomy.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
+import { LIVE_FACE_ID } from '../character/live-face/index.js';
 import { followCharacterState } from '../character/states.js';
 import { readInstalledCharacter } from '../character/store.js';
 import { meetingBotVoiceOf, withCharacterVoice, writeMeetingBotEnvFile } from '../character/voice.js';
+import { ROOM_SOUND_CAPABILITY, type RoomSoundAdapter, type RoomSoundBed } from '../contracts/room-sound.js';
 import { createApiPlugin } from '../control/api/plugin.js';
 import { createEventStream } from '../control/events-stream/index.js';
 import { allowedHostsFrom, registerGuards } from '../control/guards.js';
 import { createMcpHttpPlugin } from '../control/mcp/http.js';
 import { createOperatorUi } from '../control/ui/mount.js';
+import { onCall } from '../dispatch/calls.js';
+import { withDispatch } from '../dispatch/open.js';
+import { startDispatchTicker } from '../dispatch/ticker.js';
 import { type ConversationEventBus, createEventBus } from '../events/bus.js';
 import { createLiveJournal, LIVE_JOURNAL_DEFAULTS, type LiveJournal } from '../events/journal.js';
 import { askService } from '../home/ask-service.js';
@@ -47,11 +61,14 @@ import { removeRunFile, writeRunFile } from '../home/run-file.js';
 import { createTokenReader, createTokenResolver, secretsPath } from '../home/token.js';
 import { type Listeners, startListeners } from '../http/listeners.js';
 import { createPublicServer } from '../http/public.js';
+import { startNightlyStorageCopy } from '../lifecycle/storage-copy.js';
 import type { InstallAuditKind } from '../log/audit.js';
 import { createLogger, type Logger } from '../log/logger.js';
 import { storedHostedWiring } from '../meetings/hosted.js';
 import { buildJoinerKinds, type JoinerKinds } from '../meetings/joiners.js';
+import { harvestLine } from '../meetings/networking/live.js';
 import type { MeetingRunnerClock } from '../meetings/runner.js';
+import { dispatchSettings } from '../operations/dispatch-settings.js';
 import { operations } from '../operations/index.js';
 import type {
   AdapterServices,
@@ -60,15 +77,22 @@ import type {
   UiAuditKind,
   WizardServices,
 } from '../operations/types.js';
+import { addressCheckMount } from '../operator-address/check.js';
+import { createOperatorHosts } from '../operator-address/hosts.js';
+import { createOperatorAddressService } from '../operator-address/service.js';
 import { meetingDialDoctorFindings } from '../phone/meeting-dial.js';
 import { createPhoneSetup } from '../phone/setup.js';
 import { phoneDoctorFindings } from '../phone/setup-state.js';
 import { PUBLIC_BASE_URL_KEY, readInstallSetting, storedPhoneWiring } from '../phone/stored.js';
 import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
+import { publicRoutePath } from '../public/route-grammar.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
 import { createRepliesService } from '../replies/service.js';
-import { meetingsOf, repliesExpireDaysOf, sellersOf, textLimitsOf } from '../settings/schema.js';
+import { writeWav } from '../room-sound/pcm.js';
+import { DEFAULT_STORAGE_ADAPTER, installStorageChoice, openInstalledRegistry } from '../settings/install.js';
+import { systemStoreSettings } from '../settings/operator-address.js';
+import { meetingsOf, repliesExpireDaysOf, roomSoundOf, sellersOf, textLimitsOf } from '../settings/schema.js';
 import {
   createSettingsChooser,
   createSettingsServices,
@@ -76,9 +100,10 @@ import {
   receptionistSettings,
   storedMailConnections,
 } from '../settings/service.js';
-import { readReceptionistFile } from '../store/receptionist-store.js';
+import { openReceptionistFile, readReceptionistFile } from '../store/receptionist-store.js';
 import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
+import { claimReport, reportText, yesterday } from '../triage/report.js';
 import { readTunnelStatus } from '../tunnel/status.js';
 import { createWhereServices } from '../where/services.js';
 import { createSetupServices } from '../wizard/setup.js';
@@ -97,6 +122,7 @@ import {
 } from './adapters.js';
 import { agentChannelFindings, createAgentPeerServices, createAgentPeers } from './agent-peers.js';
 import { createBookingServices } from './booking.js';
+import { createCalendarBusy } from './calendar-busy.js';
 import { hasWaitingMemory, openCallerCards, startCardRetries } from './caller-cards.js';
 import { bookingNoticeFindings, createChannelsServices } from './channels-services.js';
 import { startComparisons } from './comparisons.js';
@@ -114,21 +140,26 @@ import {
   notInitialised,
   publicKnowledgeFindings,
 } from './init.js';
+import { openInstallStorage } from './install-storage.js';
 import { openKnowledge } from './knowledge.js';
 import { linkedinService } from './linkedin.js';
 import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } from './listen-config.js';
 import { createLiveRemoval } from './live-removal.js';
 import { createLiveSide, type LiveSide } from './live-side.js';
 import { meetingContacts } from './meeting-contacts.js';
+import { meetingDoctor } from './meeting-doctor.js';
 import { calendarDoctorFindings, createMeetingsServices, joinerDoctorFindings } from './meetings.js';
 import { createMeetingChatServices } from './meetings-chat.js';
 import { createLiveMeetings } from './meetings-live.js';
 import { createLiveMemory } from './memory.js';
 import { createPairingSide } from './pairing-side.js';
 import type { StoredSettingsAccess } from './receptionist-runtime.js';
+import { scopeFor } from './scopes.js';
+import type { MemoryProbe } from './seat-memory.js';
 import { channelFindings } from './service-view.js';
 import { runStartHooks, type StartHook, type StartHookContext, startHooks } from './start-hooks.js';
 import { receptionistStatus } from './status.js';
+import { createStorageServices } from './storage-services.js';
 import { createStoredTalk } from './stored-talk.js';
 import { createStoredTry } from './stored-try.js';
 import { openStoredVoice, storedVoiceHook, type VoiceOptions } from './stored-voice.js';
@@ -155,6 +186,8 @@ export interface StartServiceOptions {
   voice?: VoiceOptions;
   /** Test seam: the clock meetings are read, joined and limited by. */
   meetingsClock?: MeetingRunnerClock;
+  /** Test seam: the memory of the machine, read before a meeting is joined in a browser. */
+  memory?: MemoryProbe;
   /** Test seam: how often the connected channels read the settings again; 0 turns the poll off. */
   channelsPollMs?: number;
 }
@@ -267,6 +300,12 @@ export function instanceServices(
   });
   // Where Cardea runs: this machine's user service, a move over SSH, the local model's check call.
   const where = createWhereServices({ open: mechanism.open, adapters: mechanism.registry, env, version });
+  // The trusted https address a phone reaches the operator listener on (D92).
+  const operatorAddress = createOperatorAddressService({
+    store: systemStoreSettings,
+    env,
+    onSignInUrl: (url) => process.stderr.write(`Sign in to Tailscale at ${url}\n`),
+  });
   return {
     ...coreServices,
     receptionistStatus,
@@ -276,9 +315,11 @@ export function instanceServices(
       open: mechanism.open,
       phone,
       where,
+      operatorAddress,
       mnemosyneSpaces: () => mnemosyneSpacesHere(env),
     }),
     where,
+    operatorAddress,
     async finishPhoneSetup(home, slug, by) {
       const outcome = await phone.finish(home, slug, by);
       if (outcome.state === 'none') return { ok: false, reason: outcome.lines.join(' ') };
@@ -326,6 +367,7 @@ export function instanceServices(
       open: (home) => mechanism.open(home),
     }),
     contactLinks: createContactLinksServices({ registry: mechanism.registry }),
+    storage: createStorageServices({ env }),
     agentPeers: createAgentPeerServices(),
     // Without the running side: joining and leaving are asked of the running service.
     meetings: createMeetingsServices({
@@ -336,6 +378,7 @@ export function instanceServices(
     }),
     meetingChat: createMeetingChatServices(),
     meetingContacts: meetingContacts(mechanism),
+    calendarBusy: createCalendarBusy({ open: (home) => mechanism.open(home) }),
     booking: createBookingServices({
       open: (home) => mechanism.open(home),
     }),
@@ -351,7 +394,16 @@ export function instanceServices(
         return answer === undefined ? undefined : answer.ok ? { ok: true } : answer;
       },
     }),
+    // A CLI process holds no mail connection: it asks the running service to draft what waits (PANT-2939).
+    dispatch: {
+      async nudge(home, slug) {
+        const answer = await askService(home, 'dispatch.work', { slug }, SEND_ANSWER_MS);
+        return answer?.ok === true;
+      },
+    },
     recordUiAudit,
+    meetingDoctor: (home, slug) => meetingDoctor(home, slug, mechanism),
+    setupChrome: installChrome,
     async doctor(home: HomePath, probeModel?: boolean): Promise<DoctorFinding[]> {
       const findings = await runDoctor({ home, env });
       // An uninitialised home has no receptionists; the instance checks already say to run init.
@@ -369,6 +421,8 @@ export function instanceServices(
         findings.push(...(await recordingDoctorFindings(home)));
         // A phone path whose number was never found, bought or bound cannot take a call.
         findings.push(...(await phoneDoctorFindings(home)));
+        // The operator address, and whether the nonce check still passes through it.
+        findings.push(...(await operatorAddress.doctor(home)));
         // Dialling into meetings needs the number and its carrier account; a note says which is missing.
         findings.push(
           ...(await meetingDialDoctorFindings(home, (slug, secret) =>
@@ -553,6 +607,16 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     kinds: mechanism.joinerKinds,
     warn: warnFor,
     ...(opts.meetingsClock === undefined ? {} : { clock: opts.meetingsClock }),
+    ...(opts.memory === undefined ? {} : { memory: opts.memory }),
+    // Networking mode (PANT-2766): the intro ask and the follow-up packet go to the operator's channels.
+    notify: async (slug, text) => notices?.tell(slug, text),
+    async harvest(slug, id) {
+      const { added, incomplete } = await meetingContacts(mechanism).extract(home, slug, id, {
+        actor: 'system',
+        via: 'cli',
+      });
+      await notices?.tell(slug, harvestLine(slug, id, added, incomplete));
+    },
   });
   const baseServices = instanceServices(env, mechanism);
   const services: OperationServices = {
@@ -573,6 +637,36 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     ...(connected === undefined
       ? {}
       : {
+          // The running service holds the mail connections, so it prepares a dispatch's mail drafts (PANT-2939).
+          dispatch: {
+            async dial(slug, from, to) {
+              const row = await bindingStore?.getReceptionist(slug);
+              const base = await readInstallSetting(home, PUBLIC_BASE_URL_KEY);
+              if (!bindingStore || row?.state !== 'ready' || !base?.startsWith('https://'))
+                throw new Error('Phone service unavailable');
+              const runtime = openedHome();
+              const numbers = await runtime.resolver.get(slug, 'numbers');
+              const channel = await runtime.resolver.get(slug, 'channel');
+              if (!numbers.ok || numbers.adapterId !== 'numbers.plivo' || !channel.ok || channel.adapterId !== PLIVO)
+                throw new Error('Plivo unavailable');
+              const { routeId } = await createRouteBindings(bindingStore).bindRoute({ receptionistId: row.id }, PLIVO);
+              return (numbers.instance as PlivoNumbers).dial(
+                from.slice(1),
+                to.slice(1),
+                base.replace(/\/+$/, '') + publicRoutePath('http', routeId, 'outbound'),
+              );
+            },
+            mail: {
+              has: (slug, connection) => connected.get(slug)?.instance(connection)?.compose !== undefined,
+              async compose(slug, connection, message) {
+                const instance = connected.get(slug)?.instance(connection);
+                if (instance?.compose === undefined)
+                  throw new Error(`Channel ${connection} is not running for ${slug}.`);
+                const made = await instance.compose(message);
+                return { thread: made.thread, replyId: made.held };
+              },
+            },
+          },
           replies: createRepliesService({
             deliver: async (slug, reply, text) => {
               const instance = connected.get(slug)?.instance(reply.channelId);
@@ -637,6 +731,18 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       : createNoticeDispatcher({
           bus,
           channelsOf: (slug) => connected.get(slug),
+          daily: {
+            slugs: () => connected.views().map((v) => v.slug),
+            async claim(slug) {
+              const file = await openReceptionistFile(home, slug as Slug);
+              try {
+                const report = await claimReport(file.store, yesterday());
+                return report && reportText(report, operatorUrl);
+              } finally {
+                await file.close();
+              }
+            },
+          },
           async includeSummary(slug) {
             const { document } = await readReceptionistFile(home, slug as Slug, readSettings);
             return document.notices?.include_summary === true;
@@ -695,9 +801,13 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       });
     }
     try {
+      // The stored operator address and a check in progress pass the host guard (D92).
+      const operatorHosts = createOperatorHosts(home, { readStored: systemStoreSettings.read });
+      await operatorHosts.refresh();
+      const extraHosts = (request: FastifyRequest) => operatorHosts.hosts(request);
       const controlPlugin = Object.assign(
         async (app: FastifyInstance) => {
-          registerGuards(app, { bindHost: config.operator.host, env });
+          registerGuards(app, { bindHost: config.operator.host, env, extraHosts });
           await app.register(createApiPlugin(operations, { home, services }));
           if (env.CARDEA_MCP_HTTP === '1') {
             await app.register(
@@ -705,7 +815,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
                 operations,
                 { home, services },
                 {
-                  policy: { bindHost: config.operator.host, allowedHosts: allowedHostsFrom(env) },
+                  policy: { bindHost: config.operator.host, allowedHosts: allowedHostsFrom(env), extraHosts },
                 },
               ),
             );
@@ -723,13 +833,16 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         // The operator API, guards (skip-override) and optional MCP Streamable HTTP, on the operator listener only.
         control: controlPlugin,
         ui: createOperatorUi({
+          openSignIn: async (slug) => openSignInView(scopeFor(home, slug, 'channel.meet-browser')),
           home,
           env,
           bindHost: config.operator.host,
+          extraHosts,
           audit: (kind) => recordUiAudit(home, kind),
           ...(opts.uiDist === undefined ? {} : { dist: opts.uiDist }),
         }),
         events: streams,
+        addressCheck: addressCheckMount(home),
         ...(mount === undefined ? {} : { mount }),
       });
     } catch (error) {
@@ -811,6 +924,30 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     open: (slug) => openDataHandling(mechanism, home, slug),
     log: logger,
   });
+  // Every night at 03:00, a copy of every receptionist to the install storage adapter, when one other
+  // than this machine is chosen (PANT-2887: storage.restic sends it off-site, encrypted).
+  // The choice is read each night, so connecting backups while this runs needs no restart.
+  const nightly = startNightlyStorageCopy({
+    home,
+    open: async () => (await openInstallStorage(home, { env })).storage,
+    adapterRegistry: mechanism.registry,
+    due: async () => (await installStorageAdapterId(home)) !== DEFAULT_STORAGE_ADAPTER,
+    onDone: (result) =>
+      logger.info(
+        { stamp: result.stamp, snapshot: result.snapshot, receptionists: result.receptionists.length },
+        'nightly backup sent to the install storage adapter',
+      ),
+    onError: (error) => logger.warn({ err: error }, 'nightly backup to the install storage adapter failed'),
+  });
+  // Holds the drafts and follow-ups of dispatches that wait, and delivers outcomes to a webhook (PANT-2939).
+  const dispatches = startDispatchTicker({
+    receptionists: () => receptionists.filter((r) => r.state === 'ready').map((r) => r.slug),
+    work: (slug) =>
+      withDispatch(home, slug as Slug, { ...(services.dispatch ?? {}) }, dispatchSettings, async (engine) => {
+        await engine.work();
+      }),
+    log: logger,
+  });
   // What the last run did not finish: calls that cannot be searched yet, and card updates.
   const comparisons = startComparisons(
     mechanism,
@@ -843,7 +980,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         removeRunFile(home, process.pid);
         streams.dispose();
         live.close();
-        await Promise.all([retention.stop(), cardRetries.stop(), comparisons.stop()]);
+        nightly.stop();
+        await Promise.all([retention.stop(), cardRetries.stop(), comparisons.stop(), dispatches.stop()]);
         await stopHooks();
         await Promise.all([listeners.operator.close(), listeners.public?.close()]);
         // Open test conversations are hung up and written like any other call.
@@ -909,6 +1047,16 @@ async function usingRoutedAdapter(
 }
 
 /** The install settings as a start hook reads and writes them: keys and values, each write audited without its value. */
+/** The install storage adapter id the install settings name. */
+async function installStorageAdapterId(home: HomePath): Promise<string> {
+  const registry = await openInstalledRegistry(home);
+  try {
+    return installStorageChoice(await registry.installSettings()).adapter;
+  } finally {
+    await registry.close();
+  }
+}
+
 function installSettingsOf(store: SystemStore): NonNullable<StartHookContext['install']> {
   return {
     read: () => store.installSettings(),
@@ -919,6 +1067,8 @@ function installSettingsOf(store: SystemStore): NonNullable<StartHookContext['in
 }
 
 export interface AdapterMechanismOptions {
+  /** Supplied by the service bootstrap. Without speech support Meet uses captions. */
+  loadMeetingSpeech?: () => Promise<typeof import('./meeting-speech.js')>;
   /** The process environment; secrets and nothing else are read from it. */
   env?: Env;
   /** Where a failed audit write is reported. Without it the failure is dropped. */
@@ -974,6 +1124,29 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     bySlug.set(slug, owners);
     return owners;
   };
+  /** The rate of the loop handed to the meeting page, which resamples it to its own. */
+  const MEET_ROOM_SOUND_RATE = 16000;
+  /**
+   * The room sound of one call or meeting of a receptionist (D79): its stored choice, played by the
+   * room sound adapter chosen for it, or by this build's own when none is. Undefined for none.
+   */
+  const roomSoundFor = async (
+    home: HomePath,
+    slug: string,
+    sampleRate: number,
+    runtime?: HomeRuntime,
+  ): Promise<RoomSoundBed | undefined> => {
+    try {
+      const { document } = await readReceptionistFile(home, slug as Slug, readSettings);
+      const settings = roomSoundOf(document);
+      if (settings.choice === 'none') return undefined;
+      const chosen = await runtime?.resolver.get(slug, ROOM_SOUND_CAPABILITY);
+      const adapter = chosen?.ok ? (chosen.instance as RoomSoundAdapter) : roomSoundClips;
+      return adapter.open({ home, settings, sampleRate });
+    } catch {
+      return undefined;
+    }
+  };
   const wirePhone = async (scope: Scope) => {
     const origin = made.get(scope);
     if (origin === undefined || stored === undefined) {
@@ -995,7 +1168,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   const wiredPhone = phoneTwilioDescriptor(async (scope) => {
     const wiring = await wirePhone(scope);
     // Stored wiring refuses a raw-stream runtime off the Plivo path; this says so to the type checker too.
-    if (takesMedia(wiring.runtime)) throw new Error(`${phoneTwilioUnwired.id}: Gemini Live answers Plivo lines only`);
+    if (takesMedia(wiring.runtime)) throw new Error(`${phoneTwilioUnwired.id}: this runtime answers Plivo lines only`);
     return { ...wiring, runtime: wiring.runtime };
   });
   const wiredPlivo = plivoDescriptor(async (scope) => {
@@ -1003,6 +1176,11 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     if (!origin) throw new Error('Unknown Plivo scope');
     return {
       ...(await wirePhone(scope)),
+      outbound: (event) =>
+        withDispatch(origin.home, scope.id as Slug, {}, dispatchSettings, (engine, store) =>
+          onCall(engine, store, event),
+        ),
+      roomSound: async () => (await roomSoundFor(origin.home, scope.id, 8000, origin.runtime))?.mixer,
       async resolveLine(target) {
         const row = (await origin.runtime.access.receptionists()).find((r) => r.slug === target && r.state === 'ready');
         if (!row || (await origin.runtime.choose(row.slug, 'channel'))?.adapterId !== PLIVO) return;
@@ -1032,6 +1210,17 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     return storedHostedWiring({ home, slug: scope.id as Slug, runtime, bots: botsOf(runtime, scope.id) });
   });
   const wiredBrowser = meetBrowserDescriptor({
+    async stt(scope) {
+      const runtime = made.get(scope)?.runtime;
+      if (!runtime || !opts.loadMeetingSpeech || process.env.CARDEA_TEST === '1') return;
+      const choice = await runtime.choose(scope.id, 'voice_runtime');
+      const descriptor = livekitRuntimeDescriptor();
+      if (choice?.adapterId !== descriptor.id) return;
+      const key = await runtime.access.secretsFor(scope.id, descriptor).get(SPEECH_KEY_SECRET);
+      if (!key) return;
+      const { meetingSpeech } = await opts.loadMeetingSpeech();
+      return meetingSpeech(key, choice.settings);
+    },
     async tts(scope) {
       const result = await made.get(scope)?.runtime.resolver.get(scope.id, 'tts');
       return result?.ok ? (result.instance as TtsAdapter) : undefined;
@@ -1046,10 +1235,12 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       const envFile = writeMeetingBotEnvFile(home, scope.id, apiKey);
       return { ...spec, envFile };
     },
-    camera(scope) {
+    camera(scope, mode) {
       const origin = made.get(scope);
       if (origin === undefined) return undefined;
-      return loadMeetCameraConfig(origin.home, scope.id);
+      return loadMeetCamera(origin.home, scope.id, mode, (reason) =>
+        opts.logger?.warn({ receptionist: scope.id, reason }, `${LIVE_FACE_ID}: the camera stays on stills`),
+      );
     },
     async onChat(scope, id, lines) {
       const origin = made.get(scope);
@@ -1061,10 +1252,47 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       if (bus === undefined) return () => {};
       return followCharacterState(bus, scope.id, onState);
     },
+    roomSound(scope) {
+      const origin = made.get(scope);
+      if (origin === undefined) return undefined;
+      return {
+        // Read at each join, so a change of setting holds from the next meeting on.
+        async resolve() {
+          const bed = await roomSoundFor(origin.home, scope.id, MEET_ROOM_SOUND_RATE, origin.runtime);
+          return bed === undefined ? undefined : writeWav(bed.mixer.loop(), MEET_ROOM_SOUND_RATE);
+        },
+      };
+    },
   });
   const wired = new Map<AdapterDescriptor<string>, AdapterDescriptor<string>>([
     [phoneTwilioUnwired, wiredPhone],
+    [
+      signalWireUnwired,
+      signalWireDescriptor(async (scope) => {
+        const origin = made.get(scope);
+        if (!origin) throw new Error('Unknown SignalWire scope');
+        return {
+          ...(await wirePhone(scope)),
+          async resolveLine() {
+            return undefined;
+          },
+          async tts() {
+            const resolved = await origin.runtime.resolver.get(scope.id, 'tts');
+            return resolved.ok ? (resolved.instance as TtsAdapter) : undefined;
+          },
+        };
+      }),
+    ],
     [plivoUnwired, wiredPlivo],
+    [
+      livekitUnwired,
+      livekitRuntimeDescriptor({
+        phoneFor(scope) {
+          const origin = made.get(scope);
+          return origin ? phoneRooms(origin.runtime, scope.id) : undefined;
+        },
+      }),
+    ],
     [meetBrowserUnwired, wiredBrowser],
     [meetHostedUnwired, wiredHosted],
   ]);

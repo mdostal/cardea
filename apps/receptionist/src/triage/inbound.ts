@@ -126,8 +126,9 @@ export async function recordInbound(
   sessionId: string,
   now: Date = new Date(),
 ): Promise<void> {
-  await store.run(
-    `INSERT INTO inbound_threads (channel_id, thread_id, session_id, message_id, sender_address, sender_name, subject,
+  await store.transaction(async (tx) => {
+    const result = await tx.run(
+      `INSERT INTO inbound_threads (channel_id, thread_id, session_id, message_id, sender_address, sender_name, subject,
        preview, route, held, verified, seller, known_contact, signals_json, notes_json, received_at, triaged_at, messages)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
      ON CONFLICT(channel_id, thread_id) DO UPDATE SET
@@ -136,27 +137,34 @@ export async function recordInbound(
        held=excluded.held, verified=excluded.verified, seller=excluded.seller, known_contact=excluded.known_contact,
        signals_json=excluded.signals_json, notes_json=excluded.notes_json, received_at=excluded.received_at,
        triaged_at=excluded.triaged_at,
-       messages=inbound_threads.messages + (inbound_threads.message_id <> excluded.message_id OR excluded.message_id = '')`,
-    [
-      input.channel.id,
-      input.thread,
-      sessionId,
-      input.messageId ?? '',
-      clip(input.from.address, FIELD_MAX),
-      input.from.displayName === undefined ? null : clip(input.from.displayName, FIELD_MAX),
-      input.subject === undefined ? null : clip(input.subject, FIELD_MAX),
-      clip(input.body, INBOUND_PREVIEW_MAX),
-      decision.route,
-      decision.held ? 1 : 0,
-      decision.verified ? 1 : 0,
-      decision.seller ? 1 : 0,
-      input.contact === undefined ? 0 : 1,
-      JSON.stringify(decision.signals.map(({ signal, by, note }) => ({ signal, by, note }))),
-      JSON.stringify(decision.notes),
-      input.receivedAt,
-      now.toISOString(),
-    ],
-  );
+       messages=inbound_threads.messages + (inbound_threads.message_id <> excluded.message_id OR excluded.message_id = '') WHERE inbound_threads.message_id <> excluded.message_id OR excluded.message_id = ''`,
+      [
+        input.channel.id,
+        input.thread,
+        sessionId,
+        input.messageId ?? '',
+        clip(input.from.address, FIELD_MAX),
+        input.from.displayName === undefined ? null : clip(input.from.displayName, FIELD_MAX),
+        input.subject === undefined ? null : clip(input.subject, FIELD_MAX),
+        clip(input.body, INBOUND_PREVIEW_MAX),
+        decision.route,
+        decision.held ? 1 : 0,
+        decision.verified ? 1 : 0,
+        decision.seller ? 1 : 0,
+        input.contact === undefined ? 0 : 1,
+        JSON.stringify(decision.signals.map(({ signal, by, note }) => ({ signal, by, note }))),
+        JSON.stringify(decision.notes),
+        input.receivedAt,
+        now.toISOString(),
+      ],
+    );
+    if (result.changes)
+      await tx.run(
+        `INSERT INTO daily_routes VALUES(?,?,1)
+    ON CONFLICT(day,route) DO UPDATE SET total=total+1`,
+        [now.toISOString().slice(0, 10), decision.route],
+      );
+  });
 }
 
 async function latestQuarantine(store: Store, channelId: string, threadId: string) {
@@ -366,4 +374,31 @@ async function requarantine(
     );
   });
   return { ok: true, id, created: false };
+}
+
+/** One earlier thread from the same sender, for the pre-call cheatsheet (PANT-2946). */
+export interface EarlierThread {
+  receivedAt: string;
+  route: TriageRoute;
+  subject: string | null;
+}
+
+/**
+ * The sender's other threads, newest first, leaving out the one given. The address is compared without
+ * regard to case. Only the route, subject and date are returned: the cheatsheet shows no older bodies.
+ */
+export async function earlierThreadsFrom(
+  store: Store,
+  address: string,
+  except: { channelId: string; threadId: string },
+  limit = 5,
+): Promise<EarlierThread[]> {
+  if (address.trim() === '') return [];
+  const rows = await store.all<{ received_at: string; route: TriageRoute; subject: string | null }>(
+    `SELECT received_at, route, subject FROM inbound_threads
+     WHERE lower(sender_address) = lower(?) AND NOT (channel_id = ? AND thread_id = ?)
+     ORDER BY received_at DESC LIMIT ?`,
+    [address, except.channelId, except.threadId, limit],
+  );
+  return rows.map((row) => ({ receivedAt: row.received_at, route: row.route, subject: row.subject }));
 }

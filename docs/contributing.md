@@ -30,12 +30,14 @@ This page describes how a change gets from a branch into `dev` (decisions D11, D
 
 ## Tests never take over the desktop
 
-`scripts/verify`, the gate and every builder run without opening a window or taking focus, even when a desktop is present. A test that needs a visible window (for example the real-Chrome meeting join test) runs only when you set `CARDEA_DESKTOP_TESTS=1` yourself; otherwise it is skipped. `test/boundary/no-desktop-takeover.test.ts` fails when a test looks for a desktop or launches a headed browser without checking that flag.
+`scripts/verify`, the gate and every builder run without opening a window or taking focus, even when a desktop is present. A test that needs a visible window runs only when you set `CARDEA_DESKTOP_TESTS=1` yourself; otherwise it is skipped. `test/boundary/no-desktop-takeover.test.ts` fails when a test looks for a desktop or launches a headed browser without checking that flag, and when anything the Meet joiner starts could inherit the desktop's `DISPLAY`, Wayland, X authority, session bus or sound server. The real-Chrome meeting join test needs no desktop: it runs on Cardea's hidden display (gamescope headless or Xvfb) in its own verify step, `hidden-chrome` (`npm run test:hidden-chrome`), with one worker and only after that boundary test passes. Without a browser or a display program on the machine the step is skipped and says what to install.
 
 ## How a pull request merges
 
 - On merge, the Pantheon gate pulls the branch, runs the registered gate steps against the current `dev` and writes the gate summary into the pull request.
 - A reviewer agent posts a verdict. The Pantheon review closer merges, with a merge commit, only after an approved verdict and a passing, current gate block (base equal to the current `origin/dev`, head equal to the pull request head).
+- A current gate block is the gate result. The reviewer reviews the diff and gives its verdict without running the full `scripts/verify` again; it may run the tests of the files the pull request touches. A full run on a busy reviewer host times out on load and proves nothing about the change.
+- When the block is missing or stale (its base is not the current `origin/dev`, or its head is not the pull request head), the reviewer posts `GATE-RERUN-NEEDED: gate block stale` and the gate lane refreshes it. A stale block is not a reason to send the change back.
 - The operator never merges. Authors never merge their own pull requests.
 
 ## No GitHub Actions and no GitHub-side enforcement

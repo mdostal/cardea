@@ -30,7 +30,7 @@ describe('UI.91 install hint', () => {
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Install and alerts');
     const text = document.body.textContent ?? '';
-    expect(text).toContain('Installing Cardea and call notifications need an https address.');
+    expect(text).toContain('Adding the Cardea app and call notifications need an https address.');
     expect(text).toContain('On a phone, put an https address of your own in front of the operator listener.');
     expect(text).toContain('Over plain http this page works as it is');
     expect(screen.queryByRole('button', { name: /install/i })).toBeNull();
@@ -47,9 +47,9 @@ describe('UI.91 install hint', () => {
     const event = offerInstall();
     expect(event.defaultPrevented).toBe(true);
     renderApp({ path: '/install' });
-    await user.click(screen.getByRole('button', { name: 'Install Cardea' }));
+    await user.click(screen.getByRole('button', { name: 'Add the Cardea app' }));
     expect(event.prompt).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('button', { name: 'Install Cardea' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add the Cardea app' })).toBeNull();
     expect(screen.getByText(/Safari's Share button/)).toBeTruthy();
   });
 });

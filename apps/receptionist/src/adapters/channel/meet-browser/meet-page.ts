@@ -1,11 +1,33 @@
 import type { Page } from 'playwright-core';
 import { CHARACTER_DEFAULT_BACKGROUND, type CharacterState } from '../../../character/format.js';
+import type { FaceDriver, FrameBudget, FrameBudgetStats } from '../../../character/live-face/driver.js';
+import {
+  LIVE_FACE_BUDGET_MS,
+  LIVE_FACE_COOLDOWN_MS,
+  LIVE_FACE_MAX_FALLBACKS,
+  type LiveFaceKit,
+  type LiveFacePayload,
+  liveFaceKitScript,
+} from '../../../character/live-face/index.js';
+import type { FaceDocument, FaceRenderer } from '../../../character/live-face/renderer.js';
 import type { JoinRefusal, MeetingUtterance } from '../../../contracts/meeting.js';
 import type { MeetCameraConfig } from './camera.js';
+import { installReceivers, toggleCapture } from './remote-audio.js';
+import { readRooms } from './rooms.js';
 
 // These globals exist only inside the serialized page callbacks. Keep the server's Node types intact.
+interface PageAudioBuffer {
+  numberOfChannels: number;
+  getChannelData(channel: number): Float32Array;
+}
+interface RoomGain {
+  gain: { value: number };
+  connect(destination: unknown): void;
+  disconnect(): void;
+}
 interface AudioSource {
-  buffer: unknown;
+  buffer: PageAudioBuffer;
+  loop?: boolean;
   connect(destination: unknown): void;
   start(): void;
   stop(): void;
@@ -27,6 +49,7 @@ interface PageCanvasContext {
   fillRect(x: number, y: number, w: number, h: number): void;
   font: string;
   textAlign: string;
+  globalAlpha: number;
   fillText(text: string, x: number, y: number, maxWidth: number): void;
   drawImage(img: unknown, x: number, y: number, w: number, h: number): void;
   beginPath(): void;
@@ -50,9 +73,10 @@ interface PageImage {
 declare const AudioContext: new () => {
   createMediaStreamDestination(): { stream: PageStream };
   createBufferSource(): AudioSource;
+  createGain(): RoomGain;
   createAnalyser?(): PageAnalyser;
   resume(): Promise<void>;
-  decodeAudioData(data: ArrayBuffer): Promise<unknown>;
+  decodeAudioData(data: ArrayBuffer): Promise<PageAudioBuffer>;
 };
 declare const MediaStream: (new (tracks?: unknown[]) => PageStream) | undefined;
 declare const Image: (new () => PageImage) | undefined;
@@ -63,6 +87,7 @@ declare const location: { origin: string };
 declare const window: MeetWindow;
 interface CaptionElement {
   textContent: string | null;
+  getAttribute(name: string): string | null;
   querySelector(selector: string): CaptionElement | null;
 }
 declare const document: CaptionElement & {
@@ -70,8 +95,14 @@ declare const document: CaptionElement & {
   createElement?(tag: string): PageCanvas;
 };
 
+/** What the page script receives: the camera without the live-face model, which follows once Meet is open. */
+export type MeetCameraBoot = Omit<MeetCameraConfig, 'liveFace'> & {
+  displayName?: string;
+  faceBudget?: { budgetMs: number; cooldownMs: number; maxFallbacks: number };
+};
+
 // Serialized by Playwright before Meet's first script. Never fall back to a physical device.
-export function installVoice(camera?: MeetCameraConfig & { displayName?: string }) {
+export function installVoice(camera?: MeetCameraBoot) {
   if (location.origin !== 'https://meet.google.com' || window !== window.top) return;
   const context = new AudioContext();
   const output = context.createMediaStreamDestination();
@@ -84,6 +115,8 @@ export function installVoice(camera?: MeetCameraConfig & { displayName?: string 
   let cameraStream: PageStream | undefined;
   let cameraTimer: ReturnType<typeof setInterval> | undefined;
   let currentState = 'idle';
+  let loadFace: ((payload: LiveFacePayload) => boolean) | undefined;
+  let faceStats: (() => FrameBudgetStats | undefined) | undefined;
 
   if (camera && typeof document?.createElement === 'function') {
     try {
@@ -127,9 +160,36 @@ export function installVoice(camera?: MeetCameraConfig & { displayName?: string 
         const [name, ...parts] = (camera.displayName ?? '').split('·');
         const persona = name?.trim();
         const title = parts.join('·').trim();
+        // The live face (PANT-3170): the model drawn while frames keep to the budget, the stills otherwise.
+        let face: { renderer: FaceRenderer; driver: FaceDriver; budget: FrameBudget; notice?: string } | undefined;
+        let budget: FrameBudget | undefined;
+        loadFace = (payload) => {
+          const kit = window.cardeaLiveFaceKit;
+          const faceBudget = camera.faceBudget;
+          if (!kit || !faceBudget) return false;
+          const renderer = kit.createFaceRenderer(
+            document as unknown as FaceDocument,
+            payload,
+            canvas.width,
+            canvas.height,
+          );
+          if (!renderer) return false;
+          budget = kit.createFrameBudget(faceBudget);
+          face = {
+            renderer,
+            driver: kit.createFaceDriver(),
+            budget,
+            ...(payload.notice ? { notice: payload.notice } : {}),
+          };
+          return true;
+        };
+        faceStats = () => budget?.stats();
+
         let tick = 0;
         const draw = () => {
           tick++;
+          const now = performance.now();
+          face?.budget.tick(now);
           let level = 0;
           if (current && analyser && samples) {
             analyser.getByteTimeDomainData(samples);
@@ -149,8 +209,23 @@ export function installVoice(camera?: MeetCameraConfig & { displayName?: string 
             ctx.fillRect(0, 0, canvas.width, canvas.height);
           }
 
-          const bounce = Math.round(level * 12);
-          if (level > 0.04) {
+          let drewFace = false;
+          if (face?.budget.live(now)) {
+            const start = performance.now();
+            face.driver.setState(currentState);
+            face.driver.setLoudness(level);
+            if (face.renderer.draw(face.driver.update(now))) {
+              ctx.drawImage(face.renderer.canvas, 0, 0, canvas.width, canvas.height);
+              drewFace = true;
+              face.budget.record(now, performance.now() - start);
+            } else {
+              // The GL context is gone: stills for the rest of the meeting.
+              face = undefined;
+            }
+          }
+
+          const bounce = drewFace ? 0 : Math.round(level * 12);
+          if (level > 0.04 && !drewFace) {
             ctx.beginPath();
             ctx.strokeStyle = `rgba(255, 255, 255, ${(0.25 + level * 0.55).toFixed(2)})`;
             ctx.lineWidth = 6 + Math.round(level * 10);
@@ -159,7 +234,17 @@ export function installVoice(camera?: MeetCameraConfig & { displayName?: string 
           }
 
           const bodyLayer = images.get('__layer_body__');
-          if (bodyLayer?.complete && bodyLayer.naturalWidth > 0) {
+          if (drewFace) {
+            // Say on the camera when the face is a stand-in test model, not the character's own.
+            if (face?.notice) {
+              ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+              ctx.fillRect(640, 32, 608, 48);
+              ctx.fillStyle = '#fde68a';
+              ctx.font = 'bold 24px sans-serif';
+              ctx.textAlign = 'right';
+              ctx.fillText(face.notice, 1232, 64, 584);
+            }
+          } else if (bodyLayer?.complete && bodyLayer.naturalWidth > 0) {
             // Layered 2D compositing (D70): body -> brows -> eyes -> mouth (A-F, G, H, X).
             drawCentered(bodyLayer, bounce);
 
@@ -292,10 +377,41 @@ export function installVoice(camera?: MeetCameraConfig & { displayName?: string 
     throw new DOMException('No camera', 'NotFoundError');
   };
 
+  // Bound the sum for every loop position, even for an imported clip with isolated loud peaks.
+  // Measure after decoding/resampling. Only the room gain changes, never the voice or mouth signal.
+  const peak = (buffer: PageAudioBuffer) => {
+    let max = 0;
+    for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+      const samples = buffer.getChannelData(channel);
+      for (const sample of samples) max = Math.max(max, Math.abs(sample));
+    }
+    return max;
+  };
+  let room: { source: AudioSource; volume: RoomGain; peak: number } | undefined;
+  const limitRoom = () => {
+    if (!room?.peak) return;
+    const headroom = current ? Math.max(0, 1 - peak(current.buffer)) : 1;
+    room.volume.gain.value = Math.min(1, headroom / room.peak);
+  };
   const stop = () => {
     generation++;
+    const playing = !!current;
     current?.stop();
     current = undefined;
+    limitRoom();
+    return playing ? performance.now() : undefined;
+  };
+  // Room sound (D79): one looping source into the same output as the voice, never into the analyser
+  // (the character's mouth moves with the voice only). The clip arrives at its set, low level.
+  let roomGeneration = 0;
+  const stopRoomSound = () => {
+    roomGeneration++;
+    try {
+      room?.source.stop();
+      room?.source.disconnect();
+      room?.volume.disconnect();
+    } catch {}
+    room = undefined;
   };
   const stopCamera = () => {
     if (cameraTimer !== undefined) {
@@ -307,6 +423,24 @@ export function installVoice(camera?: MeetCameraConfig & { displayName?: string 
   Object.assign(window, {
     cardeaVoice: {
       stop,
+      stopRoomSound,
+      async roomSound(encoded: string) {
+        stopRoomSound();
+        const token = roomGeneration;
+        await context.resume();
+        const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+        const buffer = await context.decodeAudioData(bytes.buffer);
+        if (token !== roomGeneration) return;
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        const volume = context.createGain();
+        source.connect(volume);
+        volume.connect(output);
+        room = { source, volume, peak: peak(buffer) };
+        limitRoom();
+        source.start();
+      },
       async play(encoded: string) {
         stop();
         const token = generation;
@@ -319,11 +453,16 @@ export function installVoice(camera?: MeetCameraConfig & { displayName?: string 
         source.connect(output);
         if (analyser) source.connect(analyser);
         current = source;
-        await new Promise<void>((resolve) => {
+        limitRoom();
+        return new Promise<number>((resolve) => {
+          const started = performance.now();
           source.onended = () => {
             source.disconnect();
-            if (current === source) current = undefined;
-            resolve();
+            if (current === source) {
+              current = undefined;
+              limitRoom();
+            }
+            resolve(started);
           };
           source.start();
         });
@@ -337,6 +476,8 @@ export function installVoice(camera?: MeetCameraConfig & { displayName?: string 
             },
             state: () => currentState,
             stop: stopCamera,
+            loadFace: (payload: LiveFacePayload) => loadFace?.(payload) ?? false,
+            liveFace: () => faceStats?.(),
           },
         }
       : {}),
@@ -345,8 +486,22 @@ export function installVoice(camera?: MeetCameraConfig & { displayName?: string 
 
 interface MeetWindow {
   top: MeetWindow;
-  cardeaVoice: { play(encoded: string): Promise<void>; stop(): void };
-  cardeaCamera?: { setState(state: string): void; state(): string; stop(): void };
+  cardeaVoice: {
+    play(encoded: string): Promise<number | undefined>;
+    stop(): number | undefined;
+    roomSound(encoded: string): Promise<void>;
+    stopRoomSound(): void;
+  };
+  cardeaCamera?: {
+    setState(state: string): void;
+    state(): string;
+    stop(): void;
+    /** Starts drawing the live face; false when the page cannot (no WebGL, or no live face asked for). */
+    loadFace(payload: LiveFacePayload): boolean;
+    /** Frame times and fallbacks of the live face, once one is loaded. */
+    liveFace(): FrameBudgetStats | undefined;
+  };
+  cardeaLiveFaceKit?: LiveFaceKit;
   captionIds?: WeakMap<CaptionElement, number>;
   lastId?: number;
 }
@@ -368,7 +523,19 @@ export function snapshot() {
     };
   });
   const count = document.querySelector('.uGOf1d')?.textContent?.trim();
-  return { captions, count: count ? Number(count) : undefined };
+  // Whether it can hear (PANT-2804): captions are on when their region shows, or the button (named by its
+  // label or its text, as the role lookup that presses it names it) offers to turn them off; somebody else is speaking when a tile other than its own says so.
+  const labelled = (re: RegExp) =>
+    Array.from(document.querySelectorAll('button')).some((b) =>
+      re.test((b.getAttribute('aria-label') ?? b.textContent ?? '').trim()),
+    );
+  const captionsOn =
+    document.querySelector('[role="region"][aria-label="Captions"], [data-captions-region]') !== null ||
+    labelled(/^turn off captions/i);
+  const othersSpeaking = Array.from(document.querySelectorAll('[data-participant-id][data-speaking="true"]')).some(
+    (tile) => tile.getAttribute('data-self') !== 'true',
+  );
+  return { captions, count: count ? Number(count) : undefined, captionsOn, othersSpeaking };
 }
 
 export function captionReader() {
@@ -392,7 +559,7 @@ export function captionReader() {
   };
 }
 
-export function meetPage(page: Page) {
+export function meetPage(page: Page, capture = false) {
   const button = (name: RegExp) => page.getByRole('button', { name }).first();
   const hangup = button(/^leave call/i);
   const join = button(/^(join now|ask to join)$/i);
@@ -405,6 +572,16 @@ export function meetPage(page: Page) {
   const captions = button(/^turn on captions/i);
 
   let admitted = false;
+  let receive: ((packet: unknown) => void) | undefined;
+  let installed = false;
+  /** Captions are per call: on after joining, and again in every room. */
+  const ensureCaptions = async () => {
+    await captions
+      .or(button(/^turn off captions/i))
+      .first()
+      .waitFor({ timeout: 10000 });
+    if (await captions.isVisible()) await captions.click({ timeout: 3000 });
+  };
   return {
     async enter(
       url: string,
@@ -412,12 +589,38 @@ export function meetPage(page: Page) {
       waiting: () => void,
       camera?: MeetCameraConfig,
     ): Promise<JoinRefusal | undefined> {
+      const { liveFace, ...stills } = camera ?? { background: CHARACTER_DEFAULT_BACKGROUND, states: {} };
+      if (liveFace) await page.addInitScript({ content: liveFaceKitScript() });
       await page.addInitScript(installVoice, {
-        ...(camera ?? { background: CHARACTER_DEFAULT_BACKGROUND, states: {} }),
+        ...stills,
         displayName,
+        ...(liveFace
+          ? {
+              faceBudget: {
+                budgetMs: LIVE_FACE_BUDGET_MS,
+                cooldownMs: LIVE_FACE_COOLDOWN_MS,
+                maxFallbacks: LIVE_FACE_MAX_FALLBACKS,
+              },
+            }
+          : {}),
       });
+      if (capture) {
+        try {
+          await page.exposeBinding('cardeaFrame', ({ frame }, packet: unknown) => {
+            if (frame === page.mainFrame() && new URL(frame.url()).origin === 'https://meet.google.com')
+              receive?.(packet);
+          });
+          await page.addInitScript(installReceivers);
+          installed = true;
+        } catch {
+          /* Captions remain available. */
+        }
+      }
       await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
       if (new URL(page.url()).origin !== 'https://meet.google.com') return 'sign_in_required';
+      // The model is large, so it goes to the open Meet tab once rather than into every frame's script.
+      if (liveFace)
+        await page.evaluate((payload) => window.cardeaCamera?.loadFace(payload), liveFace).catch(() => false);
       await join.or(guest).or(denied).or(signIn).first().waitFor({ timeout: 30000 });
       if (await denied.isVisible()) return 'not_admitted';
       if ((await signIn.isVisible()) || !(await page.evaluate(() => Boolean(window.cardeaVoice))))
@@ -435,12 +638,15 @@ export function meetPage(page: Page) {
       if (await signIn.isVisible()) return 'sign_in_required';
       admitted = true;
       if (await muted.isVisible()) await muted.click({ timeout: 3000 });
-      await captions
-        .or(button(/^turn off captions/i))
-        .first()
-        .waitFor({ timeout: 10000 });
-      if (await captions.isVisible()) await captions.click({ timeout: 3000 });
+      await ensureCaptions();
     },
+    async capture(cb?: (packet: unknown) => void) {
+      receive = cb;
+      return installed && page.evaluate(toggleCapture, !!cb);
+    },
+    ensureCaptions,
+    /** What the tab shows about breakout rooms; with `act`, presses that prompt's button. */
+    rooms: (act?: 'join' | 'return') => page.evaluate(readRooms, act ?? ''),
     async read() {
       if (!(await hangup.isVisible())) return undefined;
       return page.evaluate(snapshot);
@@ -448,9 +654,14 @@ export function meetPage(page: Page) {
     play: (audio: Uint8Array) =>
       page.evaluate((data) => window.cardeaVoice.play(data), Buffer.from(audio).toString('base64')),
     stop: () => page.evaluate(() => window.cardeaVoice.stop()),
+    /** Starts the room sound: `wav` is one seamless loop at its level, played until stopped. */
+    roomSound: (wav: Uint8Array) =>
+      page.evaluate((data) => window.cardeaVoice.roomSound(data), Buffer.from(wav).toString('base64')),
+    stopRoomSound: () => page.evaluate(() => window.cardeaVoice.stopRoomSound()),
     setCameraState: (state: CharacterState) => page.evaluate((next) => window.cardeaCamera?.setState(next), state),
     async leave() {
       if (admitted && new URL(page.url()).origin === 'https://meet.google.com') {
+        await page.evaluate(() => window.cardeaVoice?.stopRoomSound()).catch(() => {});
         await page.evaluate(() => window.cardeaCamera?.stop()).catch(() => {});
         if (await hangup.isVisible()) await hangup.click({ timeout: 2000 });
       }

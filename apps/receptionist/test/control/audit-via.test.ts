@@ -127,6 +127,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { key: 'public_base_url', value: 'https://calls.example.com' },
     output: { setting: 'public_base_url', changed: true, next: 'cardea settings install show' },
   },
+  'setup.chrome': { input: {}, output: { message: 'Installed Google Chrome Stable.' } },
   'doctor.fix': {
     input: {},
     output: [{ level: 'ok', message: 'studio: the public knowledge was up to date (0 entries).' }],
@@ -167,6 +168,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       file: null,
       written: false,
       fixture: '{"name":"reviewed call call-1","caller":[],"model":[],"expect":{"outcome":"ended"}}\n',
+      replay: { met: true, failures: [] },
     },
   },
   'calls.live.say': {
@@ -304,6 +306,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       counts: { calls: 0, messages: 0, turns: 0, events: 0 },
       providerRecordings: 0,
       routeBindingsRemoved: 0,
+      contactProposalsRemoved: 0,
       secretsPurged: [],
       secretsKept: [],
       callsNotKept: [],
@@ -312,9 +315,55 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   },
   'outreach.mark': { input: { slug: 'studio', person: 'guest@example.com' }, output: { marked: true } },
   'outreach.unmark': { input: { slug: 'studio', person: 'guest@example.com' }, output: { marked: false } },
+  'dispatch.submit': {
+    input: {
+      slug: 'studio',
+      list: {
+        source: 'pipeline-one',
+        channel: 'email',
+        reason: 'A follow-up on the proposal we sent',
+        subject: 'The proposal',
+        wording: 'Hello {name}, a follow-up on the proposal.',
+        people: [{ ref: 'p1', name: 'Quinn Harper', address: 'quinn@northbridge-partners.example' }],
+      },
+    },
+    output: {
+      receptionist: 'studio',
+      dispatch: 'dsp_0123456789abcdef',
+      created: true,
+      people: 1,
+      work: { drafted: 0, follow_ups: 0, skipped: 0, waiting: 1, sent: 0, webhook_delivered: 0, webhook_failed: 0 },
+      next: 'cardea dispatch show studio dsp_0123456789abcdef',
+    },
+  },
+  'dispatch.cancel': {
+    input: { slug: 'studio', id: 'dsp_0123456789abcdef' },
+    output: { id: 'dsp_0123456789abcdef', cancelled: 1, dropped_drafts: 0 },
+  },
+  'dispatch.work': {
+    input: { slug: 'studio' },
+    output: { drafted: 0, follow_ups: 0, skipped: 0, waiting: 0, sent: 0, webhook_delivered: 0, webhook_failed: 0 },
+  },
+  'outcomes.add': {
+    input: { slug: 'studio', person: 'dit_0123456789abcdef', kind: 'booked' },
+    output: { person: 'dit_0123456789abcdef', kind: 'booked', recorded: true, state: 'closed' },
+  },
+  'dispatch.webhook.set': {
+    input: { slug: 'studio', url: 'https://hooks.example.com/cardea' },
+    output: { url: 'https://hooks.example.com/cardea', next: 'cardea dispatch webhook secret studio' },
+  },
+  'dispatch.webhook.clear': { input: { slug: 'studio' }, output: { cleared: true } },
   'threads.owner.set': {
     input: { slug: 'studio', thread: 'thread1', owner: 'operator' },
     output: { receptionist: 'studio', connection: 'channel.gmail', owner: 'operator', from: 'none', changed: true },
+  },
+  'trust.promote': {
+    input: { slug: 'studio', route: 'request_context_first', kind: 'text' },
+    output: { promoted: true },
+  },
+  'trust.demote': {
+    input: { slug: 'studio', route: 'request_context_first', kind: 'text' },
+    output: { promoted: false },
   },
   'quarantine.add': {
     input: { slug: 'studio', thread: 'thread1' },
@@ -497,13 +546,40 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       dropped_values: { count: 0, rows: [] },
     },
   },
+  'contacts.outbox.list': {
+    input: { slug: 'studio' },
+    output: {
+      receptionist: 'studio',
+      adapter: 'contacts_sink.none',
+      chosen: false,
+      auto_send: false,
+      counts: { waiting: 0, sent: 0, dropped: 0, failed: 0 },
+      proposals: [],
+      next: 'cardea contacts sink show studio',
+    },
+  },
+  'contacts.outbox.send': {
+    input: { slug: 'studio', id: 'all' },
+    output: {
+      receptionist: 'studio',
+      adapter: 'contacts_sink.none',
+      sent: 0,
+      failed: 0,
+      results: [],
+      next: 'cardea contacts outbox list studio',
+    },
+  },
+  'contacts.outbox.drop': {
+    input: { slug: 'studio', id: 'all' },
+    output: { receptionist: 'studio', dropped: 0, results: [], next: 'cardea contacts outbox list studio' },
+  },
   'contacts.sink.propose': {
     input: { slug: 'studio', name: 'Sam Example', email: 'sam@example.com' },
     output: {
       receptionist: 'studio',
       adapter: 'contacts_sink.none',
       status: 'not_kept',
-      record: null,
+      outbox_id: null,
       contact: 'ct_0123456789abcdef01234567',
       dedupe_ref: 'cardea:in_example:manual:manual-0123456789abcdef:ct_0123456789abcdef01234567',
       sent: { name: 'Sam Example', emails: ['sam@example.com'], phones: [] },
@@ -543,6 +619,21 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       notes: [],
     },
   },
+  'room_sound.set': {
+    input: { slug: 'studio', choice: 'office' },
+    output: {
+      receptionist: 'studio',
+      choice: 'office',
+      kinds: 'home',
+      level_dbfs: -30,
+      changed: ['room_sound.choice'],
+      next: 'cardea room_sound show studio',
+    },
+  },
+  'room_sound.add': {
+    input: { file: 'room.wav', kind: 'home' },
+    output: { kind: 'home', name: 'room.wav', seconds: 3, replaced: false, next: 'cardea room_sound show' },
+  },
   'retention.run': {
     input: { slug: 'studio' },
     output: {
@@ -571,6 +662,14 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       next: 'cardea channels list studio',
     },
   },
+  'storage.backup': {
+    input: {},
+    output: { stamp: '2026-12-18T03-00-00Z', backupsCopied: 1, recordingsCopied: 0, receptionists: ['studio'] },
+  },
+  'storage.connect': {
+    input: { repository: 's3:https://s3.example.com/bucket/cardea' },
+    output: { adapter: 'storage.restic', lines: [], next: 'cardea storage backup' },
+  },
   'channels.audience': {
     input: { slug: 'studio', adapter: 'channel.test-chat', audience: 'operator_only' },
     output: {
@@ -593,6 +692,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       next: 'cardea channels list studio',
     },
   },
+  'meetings.admit': {
+    input: { slug: 'studio', id: 'meeting-1', name: 'Guest' },
+    output: { id: 'meeting-1', state: 'in_meeting', changed: true },
+  },
   'meetings.approve': {
     input: { slug: 'studio', id: 'meeting-1' },
     output: { id: 'meeting-1', state: 'scheduled', changed: true },
@@ -608,6 +711,18 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   'meetings.leave': {
     input: { slug: 'studio', id: 'meeting-1' },
     output: { id: 'meeting-1', state: 'ended', changed: true },
+  },
+  'meetings.mode': {
+    input: { slug: 'studio', id: 'meeting-1', mode: 'networking' },
+    output: { id: 'meeting-1', mode: 'networking', changed: true },
+  },
+  'meetings.intro.approve': {
+    input: { slug: 'studio', id: 'meeting-1' },
+    output: { id: 'meeting-1', posted: true },
+  },
+  'meetings.intro.decline': {
+    input: { slug: 'studio', id: 'meeting-1' },
+    output: { id: 'meeting-1', posted: false },
   },
   'meetings.chat.live': {
     input: {
@@ -688,6 +803,20 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
         link_expires_at: null,
       },
     },
+  },
+  'dm.configure': { input: { slug: 'studio', mode: 'connect' }, output: { enabled: true } },
+  'dm.intake': {
+    input: {
+      slug: 'studio',
+      source: 'reader',
+      sender: 'example',
+      name: 'Example',
+      text: 'Hello',
+      id: 'one',
+      timestamp: 1,
+      signature: 'a'.repeat(64),
+    },
+    output: { reply: LINKEDIN_DRAFT },
   },
   'linkedin.paste': {
     input: { slug: 'studio', profile: 'linkedin.com/in/example-person', name: 'Riley Example', text: 'Hello' },
@@ -878,6 +1007,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       notice: null,
     },
   },
+  'meetings.joiners.sign_in': {
+    input: { slug: 'studio' },
+    output: { status: 'signed_out', checked_at: '2026-01-01T00:00:00Z' },
+  },
   'meetings.joiners.add': {
     input: { slug: 'studio', adapter: 'channel.test-meet' },
     output: {
@@ -1041,6 +1174,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio' },
     output: { receptionist: 'studio', removed: true, next: 'cardea settings show studio' },
   },
+  'operator_address.set': { input: { provider: 'none' }, output: { provider: 'none', url: null, lines: [] } },
   'where.service.install': {
     input: { kind: 'systemd' },
     output: {
@@ -1052,6 +1186,11 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   'where.service.remove': {
     input: {},
     output: { removed: true, lines: [] },
+  },
+  'host.rent': { input: { slug: 'studio', monthlyUsd: '10.00' }, output: { order: 1, installed: false, lines: [] } },
+  'host.release': {
+    input: { service: 'vps-test.vps.ovh.us' },
+    output: { termination: 'requested', next: 'Check email.' },
   },
   'where.move': {
     input: { slug: 'studio', host: 'server.example.org' },

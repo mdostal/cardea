@@ -247,12 +247,13 @@ export function createMeetBrowserJoiner(deps: MeetBrowserDeps): MeetBrowserJoine
 
   const canJoin = (target: MeetingJoinTarget) => target.link !== undefined && PLATFORMS.includes(target.platform);
 
-  async function join({ meetingId, target, signal, onWaiting }: JoinRequest): Promise<JoinResult> {
+  async function join(request: JoinRequest): Promise<JoinResult> {
+    const { meetingId, target, signal, onWaiting } = request;
     if (!canJoin(target)) return { state: 'failed', reason: 'bad_target' };
     if (signal.aborted) return STOPPED;
     if (target.platform === 'google_meet') {
       if (!deps.meet) return { state: 'failed', reason: 'unreachable' };
-      return deps.meet.enter({ meetingId, target, signal, onWaiting });
+      return deps.meet.enter(request);
     }
     let bot: BotConnection;
     try {

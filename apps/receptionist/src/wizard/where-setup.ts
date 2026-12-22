@@ -8,12 +8,14 @@
 //
 // A failure here never undoes the receptionist: it is reported with the command that retries it.
 import type { Answers } from '@cardea/conversation';
+import { OVH, regions } from '../adapters/host/ovh-us.js';
 import { slowModelWarning } from '../adapters/llm/latency.js';
 import { withApprovalsStore } from '../control/approvals/store.js';
 import type { HomePath } from '../home/resolve.js';
 import type { SetupBy } from '../operations/types.js';
 import type { Slug } from '../store/slug.js';
 import { moveSummary } from '../where/move.js';
+import { rentSummary } from '../where/rental.js';
 import type { ServiceKind } from '../where/service.js';
 import type { WhereServices } from '../where/services.js';
 import {
@@ -21,6 +23,7 @@ import {
   WHERE_HOST_KEY,
   WHERE_SERVICE_KEY,
   wantsOwnServer,
+  wantsRental,
   wantsServiceAtBoot,
 } from './steps/where.js';
 
@@ -37,6 +40,20 @@ export async function settleWhere(
   by: Pick<SetupBy, 'via'>,
 ): Promise<string[]> {
   const lines: string[] = [];
+  if (wantsRental(answers)) {
+    if (!where?.host || (answers['where.provider'] ?? OVH) !== OVH)
+      return ['No matching server provider available. Nothing rented.'];
+    try {
+      const input = { slug, ...(await where.host.quote(String(answers['where.region'] ?? regions[0]))) };
+      const summary = rentSummary(input);
+      const pending = await withApprovalsStore(home, (store) =>
+        store.request({ operation: 'host.rent', receptionistSlug: slug, input, summary, surface: by.via }),
+      );
+      return [summary, `Nothing rented yet. To approve at the terminal run cardea approve ${pending.id}`];
+    } catch {
+      return ['Could not prepare the rental. Nothing rented. Run cardea host quote to try again.'];
+    }
+  }
   if (wantsOwnServer(answers)) {
     const host = String(answers[WHERE_HOST_KEY] ?? '').trim();
     const input = { slug, host };

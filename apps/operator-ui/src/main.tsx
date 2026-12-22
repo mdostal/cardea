@@ -4,6 +4,7 @@ import { createOperationsClient } from './api/client';
 import { openEventStream } from './api/events';
 import { createBrowserSession, createMemorySession, type Session } from './api/session';
 import { App } from './app/App';
+import { createReachability } from './app/reachability';
 import type { Services } from './app/services';
 import { captureInstallPrompt } from './screens/InstallHint';
 import './styles/tokens.css';
@@ -20,9 +21,15 @@ const session: Session = import.meta.env.DEV
 const UI_BASE = '/ui';
 const base = window.location.pathname === UI_BASE || window.location.pathname.startsWith(`${UI_BASE}/`) ? UI_BASE : '';
 
+// The offline screen: shown while the install does not answer (S12.02). The app asks once at start
+// (an installed app opens from the service worker even away from its network), and again whenever a
+// call gets no answer at all.
+const reachability = createReachability();
+void reachability.check();
+
 const services: Services = {
   session,
-  client: createOperationsClient({ session }),
+  client: createOperationsClient({ session, onNetworkError: () => void reachability.check() }),
   openStream: (options) => openEventStream({ ...options, auth: session }),
 };
 
@@ -32,7 +39,7 @@ const root = document.getElementById('root');
 if (root) {
   createRoot(root).render(
     <StrictMode>
-      <App services={services} base={base} />
+      <App services={services} base={base} reachability={reachability} />
     </StrictMode>,
   );
 }

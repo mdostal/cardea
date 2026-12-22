@@ -29,6 +29,7 @@ export interface VoiceLog {
 }
 
 export interface VoiceSessionOptions {
+  phone?: boolean;
   contact: ContactRef;
   timers: VoiceTimers;
   onEvent(e: RuntimeEvent): void;
@@ -69,7 +70,7 @@ export function createVoiceSession(
   opts: VoiceSessionOptions,
 ): VoiceSession {
   const log = opts.log ?? quietLog;
-  const node = createEngineLlmNode(conversation, { contact: opts.contact, labelOf: opts.labelOf });
+  const node = createEngineLlmNode(conversation, { phone: opts.phone, contact: opts.contact, labelOf: opts.labelOf });
 
   let ended = false;
   let inFlight: AbortController | undefined;
@@ -117,7 +118,7 @@ export function createVoiceSession(
     const outcome = conversation.outcome();
     const reasonCode = outcome ? `${outcome.cause}:${outcome.action.type}` : 'engine_ended';
     const how: EndHow =
-      outcome?.action.type === 'forward'
+      !opts.phone && outcome?.action.type === 'forward'
         ? { by: 'forward_result', result: { targetId: outcome.action.targetId, mode: 'simulated', reached: 'unknown' } }
         : { by: 'engine' };
     // A conversation a limit or the monitor ended between turns had no turn to say its closing line from.

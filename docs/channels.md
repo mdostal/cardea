@@ -80,7 +80,7 @@ cardea channels connect studio channel.gmail --settings gmail.json
 cardea channels audience studio channel.gmail guests
 ```
 
-Enter the client secret at the prompt and open the consent link on the same computer. Cardea requests `gmail.readonly` and `gmail.compose`. Google includes sending in compose. Cardea writes drafts, and sends one only when you approve it on a connection in `approve_before_send` or `auto_screen` (see [Autonomy modes](#autonomy-modes)). The existing `channels.connect` and `channels.audience` operations accept these settings and audience changes on CLI, API and MCP. Connecting and widening require terminal approval. Browser consent and secret entry stay at that terminal.
+Enter the client secret at the prompt and open the consent link on the same computer. Cardea requests `gmail.readonly` and `gmail.compose`. Google includes sending in compose. Cardea sends approved drafts in `approve_before_send` or `auto_screen`. Only `auto_screen` can send promoted replies on its own (see [Autonomy modes](#autonomy-modes)). The existing `channels.connect` and `channels.audience` operations accept these settings and audience changes on CLI, API and MCP. Connecting and widening require terminal approval. Browser consent and secret entry stay at that terminal.
 
 Cardea reads the mailbox in every audience. On a connection's first run it reads back the last `rescan_days` days (1–365, default 7), then checks history every `poll_seconds` seconds (60–180, default 90), with up to a tenth either way of jitter. After the first run it never reads the label back again: if Gmail no longer knows the history cursor, Cardea resumes from the newest message, reads nothing older again, and keeps a gap note (the service log says so). Use a Gmail label ID to change the inbox filter and comma-separated addresses to exclude senders. Cardea skips automated notices, excluded senders and messages without usable inline plain text. Standard quote and signature blocks are removed. Cardea never opens links or attachments.
 
@@ -143,7 +143,7 @@ Each Gmail connection has one mode, `autonomy.<connection>`, which says what Car
 | `observe_only` | Every message joins its session; nothing is drafted or sent. |
 | `draft_only` | Cardea drafts replies and holds them in Gmail. It never sends one; you do, in Gmail. |
 | `approve_before_send` | Cardea drafts and holds. When you approve one held reply, Cardea sends that one draft with Gmail's `drafts.send`. |
-| `auto_screen` | As approve-before-send; Cardea also routes, quarantines and files mail by itself. Sending a kind of reply without an approval is an override you earn per route and reply kind later; no kind is promoted in this release, so every send still waits for your approval. |
+| `auto_screen` | Cardea routes, quarantines and files mail. It sends a new draft automatically only for a route and reply kind you promoted. Other drafts wait for approval. |
 
 A connection stored before modes existed keeps working as it did: `observe_only` while it serves the operator only, `draft_only` once it serves guests. The mode sits on top of the other switches and never widens them: anything past observe-only also needs the connection to serve guests (`cardea channels audience`) and the receptionist to be allowed to respond (`level` `responding` and `response_rules.may_respond` `true`). `cardea settings show` prints each connection's mode, and what holds it at observe-only when something does. The rollout modes of D3 map onto these: shadow is `observe_only`, hold is `draft_only`, active is `approve_before_send`.
 
@@ -222,7 +222,7 @@ The code never reaches the model, and it is not in the transcript, an event or t
 - Nothing written before is moved. What the account wrote earlier is not read through the link, and comes back if you unlink.
 - What is written during a link stays with the phone's contact after an unlink.
 - It never raises how far a contact is trusted. That is always what the channel of the conversation says.
-- It holds for one receptionist only. Cardea stores two derived ids, not the number or the account id.
+- It is a fact about the person, for the whole install (D58). With `callers.shared_memory` on (the default), a link made at one receptionist holds at every receptionist of the install: the account is the same person there too, with the same memory. If two receptionists link one account to different people, it is linked to nobody at the others until you unlink one. With `callers.shared_memory` off, a link holds only at the receptionist that made it. Cardea stores two derived ids, not the number or the account id.
 - Erasing a person (`cardea contacts forget`) erases their linked accounts too, with what they wrote before the link.
 
 ## Text limits
@@ -438,3 +438,39 @@ cardea replies list studio --state sent
 ```
 
 The operator API and write-enabled MCP expose `linkedin.paste` (slug, profile, name, text) and `linkedin.mark_sent` (slug, id). Read drafts from `untrusted` at `reply.draft_text`. Each paste runs one message turn. The thread uses the receptionist's salted profile ID and can recall up to six recent recorded messages with their confirmed replies. A pasted address is a claimed identity and grants no access to private contact memory.
+
+### Earned replies and desk reports
+
+Start with `cardea trust list studio`. Each receptionist tracks unchanged approvals, edited sends and drops by route across its accounts. The kind is `link` for drafts containing HTTP, HTTPS or www links and `text` otherwise. Five consecutive unchanged approvals suggest promotion. An edit or drop resets the streak. Automatic sends earn no credit.
+
+```sh
+cardea trust promote studio request_context_first text
+cardea settings set studio autonomy.channel.gmail:work auto_screen
+cardea trust demote studio request_context_first text
+cardea inbound report studio --day 2026-12-17
+```
+
+The CLI, API and MCP share `trust.list`, `trust.promote`, `trust.demote` and `inbound.report`. Promotion requires terminal confirmation even when requested remotely. Demotion takes effect immediately on every account for that receptionist. A changed Gmail draft or failed policy check leaves the draft waiting for review.
+
+Running operator-only channels with notifications receive escalations, known contacts in quarantine, policy refusals and handoff mismatches. The daily notice covers the previous UTC day and includes the current waiting and quarantine counts. With no notification channel, run the report directly. Its links are relative to the operator server.
+
+## Local direct messages
+
+The one-turn `channel.dm-bridge` adapter accepts text from a trusted local reader. Cardea never signs into a social network. Like `linkedin paste`, it runs on demand and has no background poller. A reader signature authenticates the tool only. Senders remain unverified.
+
+Run `cardea dm configure studio connect` at a terminal, confirm, and enter a fresh 32-byte random key as 64 lowercase hex digits at the masked prompt. Give the same key to the reader for this receptionist only. Repeat to rotate or run `cardea dm configure studio disconnect` to revoke it. Remote setup requests only queue an approval.
+
+POST JSON to `/api/v1/operations/dm.intake` on the loopback operator listener with a bearer token scoped to the receptionist and write access. Never proxy this route. Sign the exact fields before adding the signature. For example, with Node's `createHmac` and the key from the reader's secret store, use
+
+```js
+const slug = 'studio', source = 'linkedin', sender = 'linkedin.com/in/example-person';
+const name = 'Riley Example', text = 'Can we discuss a project?', id = 'message-7';
+const timestamp = Math.floor(Date.now() / 1000);
+const data = JSON.stringify(['channel.dm-bridge', slug, source, sender, name, text, id, timestamp]);
+const signature = createHmac('sha256', Buffer.from(key, 'hex')).update(data).digest('hex');
+const body = JSON.stringify({slug, source, sender, name, text, id, timestamp, signature});
+```
+
+Use a lowercase source label (up to 40 characters), a stable sender handle without spaces and an id unique per source (1–128 letters, digits, underscores or hyphens). Text is limited to 4,000 characters. LinkedIn uses a profile URL and shares its thread with manual paste. Other handles are scoped to their source. Timestamps must be within five minutes. Cardea reserves each authenticated id for a day before drafting, even if drafting fails. Check Inbox before resubmitting with a new id.
+
+Read the held draft as untrusted text in the response or in Waiting replies. Edit and save there, copy, send in the original app, then choose Mark sent or run `cardea linkedin mark-sent studio <reply-id>` for either kind of DM. Approval cannot transmit a DM.

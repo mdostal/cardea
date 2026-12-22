@@ -3,7 +3,9 @@
 // form; it is listed in operations/exclusions.ts. Trust rules: it runs only when stdout and stdin are
 // a terminal, so the code never lands in a file or a log; the code is printed once and only its
 // digest is stored; a new code replaces an unused one.
+
 import { createPairing, formatCode, PAIRING_TTL_MS } from '../../control/ui/pairing.js';
+import { approveView } from '../../control/ui/view-approval.js';
 import { resolveListenConfig } from '../../core/listen-config.js';
 import { resolveHome } from '../../home/resolve.js';
 import { UI_DEVICE_LABEL } from '../../home/token.js';
@@ -28,7 +30,7 @@ export function uiAddress(env: NodeJS.ProcessEnv): { url: string; everyAddress: 
 }
 
 export async function runUiPair(
-  opts: { home?: string; receptionist?: string[]; name?: string },
+  opts: { home?: string; approveJoinerSignIn?: string; receptionist?: string[]; name?: string },
   io: UiPairIo,
 ): Promise<void> {
   if (!io.isTerminal) {
@@ -42,6 +44,15 @@ export async function runUiPair(
   }
   const home = resolveHome({ flag: opts.home, env: io.env });
   const known = (await io.services.listReceptionists(home)).map((r) => String(r.slug));
+  if (opts.approveJoinerSignIn !== undefined) {
+    const slug = opts.approveJoinerSignIn;
+    if (opts.name || opts.receptionist || !known.includes(slug))
+      throw new Error('Specify one known receptionist with --approve-joiner-sign-in alone.');
+    io.write(
+      `Approve one remote Google sign-in for ${slug}. Enter this code only in the signed-in operator UI within five minutes.\n${approveView(home, slug)}\n`,
+    );
+    return;
+  }
   const chosen =
     opts.receptionist === undefined || opts.receptionist.length === 0 ? known : [...new Set(opts.receptionist)];
   const unknown = chosen.filter((slug) => !known.includes(slug));

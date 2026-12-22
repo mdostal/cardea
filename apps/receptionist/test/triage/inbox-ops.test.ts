@@ -25,6 +25,7 @@ import {
   type TriageInput,
   triageMessage,
 } from '../../src/triage/index.js';
+import { dailyReport } from '../../src/triage/report.js';
 import { bearer, captureLogger, TOKEN } from '../http/support.js';
 import { slug } from '../store/fixtures.js';
 import { type FakeInstall, fakeInstall, NO_PHONE, SLUG } from '../support/fake-providers.js';
@@ -100,6 +101,9 @@ const hold = (thread: string, channelId = 'channel.gmail', text = 'Thanks, Tuesd
 describe('the inbound record', () => {
   it('keeps one row per thread with its route and signals, in every route', async () => {
     await fourRoutes();
+    const report = await withStore((store) => dailyReport(store, '2026-12-14'));
+    expect(report.routes.map((row) => row.count)).toEqual([1, 1, 1, 1]);
+    expect(report.quarantined).toBe(1);
     const threads = await withStore((store) => listInbox(store));
     expect(threads.map((t) => [t.threadId, t.route, t.lane])).toEqual([
       ['thread-client', 'escalate_or_book', 'open'],
@@ -214,7 +218,7 @@ describe('quarantine by hand', () => {
 
 describe('inbox operations', () => {
   it('are on every surface with nothing excluded; list reads, add narrows with a confirmation', () => {
-    for (const name of ['inbound.list', 'quarantine.add']) {
+    for (const name of ['inbound.list', 'inbound.report', 'quarantine.add']) {
       expect(operations.get(name)?.surfaces).toEqual({ cli: true, api: true, mcp: true });
       expect(EXCLUSIONS.filter((e) => e.name === name)).toEqual([]);
     }
@@ -231,7 +235,12 @@ describe('inbox operations', () => {
       setExitCode: () => undefined,
     });
     const inbound = program.commands.find((c) => c.name() === 'inbound');
-    expect(inbound?.commands.map((c) => [c.name(), operationOf(c)])).toEqual([['list', 'inbound.list']]);
+    expect(inbound?.commands.map((c) => [c.name(), operationOf(c)])).toEqual(
+      expect.arrayContaining([
+        ['report', 'inbound.report'],
+        ['list', 'inbound.list'],
+      ]),
+    );
     const add = program.commands.find((c) => c.name() === 'quarantine')?.commands.find((c) => c.name() === 'add');
     expect(add && operationOf(add)).toBe('quarantine.add');
   });
