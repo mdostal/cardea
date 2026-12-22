@@ -26,11 +26,14 @@ import { type ChoiceOption, choiceOptions, labelChoices, optionLabel, plannedOpt
 import { ACCOUNTS_SECTION, type AccountsAsk, accountsStep } from './steps/accounts.js';
 import { ANSWERS_SECTION, type AnswersAsk, answeringEnabled, answersRulesStep, answersStep } from './steps/answers.js';
 import {
+  answersMeetings,
+  asksMeetings,
   CALENDAR_POLICY_NOTE,
   hasAddressStep,
   type InvitationsAsk,
   invitationsStep,
   inviteAddressStep,
+  joinMeetingsStep,
   openingLineStep,
   proposedInviteAddress,
 } from './steps/calendar.js';
@@ -45,6 +48,7 @@ import { CONTEXT_ASKS_NOW_STEP, CONTEXT_ASKS_STEP, writesContextAsksNow } from '
 import {
   APPLY_STEP,
   ASKED_LATER,
+  BRAND_KEY,
   CALENDAR_CAPABILITY,
   CHANNEL_CAPABILITY,
   choiceHeader,
@@ -62,6 +66,7 @@ import {
   VERIFY_STEP,
   VOICE_RUNTIME_CAPABILITY,
 } from './steps/core.js';
+import { integrationsStep, moreIntegrationsStep, showsMore, ticked } from './steps/integrations.js';
 import { existingNumbersStep, NUMBER_CHOICE_FIELD, PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
 import {
   LOCAL_VOICE_ADAPTER,
@@ -115,6 +120,8 @@ export interface PlanField extends WizardField {
   silent?: boolean;
   /** How the two answers of a `boolean` field read at the prompt. */
   labels?: { yes: string; no: string };
+  /** A `boolean` field a front end may draw as one checkbox, as in a checklist (PANT-3161). */
+  display?: 'checkbox';
   /**
    * How each of a `choice` field's choices reads, in their order (PANT-2740): a plain label, what it
    * is for and its cost and speed. The choice itself stays the raw id, shown only on request.
@@ -163,6 +170,38 @@ export interface PlanStep {
   fields: PlanField[];
   /** The stack, on the "How it is built" step only. */
   stack?: StackRow[];
+  /**
+   * Where the step stands in its section (PANT-3161): "Phone provider · step 3 of 9". Counts the steps
+   * the section shows with these answers; a step answered without a question is not counted.
+   */
+  section?: SectionProgress;
+}
+
+/** One step's place in its section: the section's title, this step's number and how many it shows. */
+export interface SectionProgress {
+  title: string;
+  step: number;
+  of: number;
+}
+
+/** A step's title with where it stands in its section, as the terminal shows it. */
+export function progressTitle(step: Pick<PlanStep, 'title' | 'section'>): string {
+  const section = step.section;
+  if (section === undefined) return step.title;
+  const lead = `${section.title} · step ${section.step} of ${section.of}`;
+  return step.title === section.title ? lead : `${lead} · ${step.title}`;
+}
+
+/** Whether a step is shown: one whose every question is answered silently is not (runner.ts does the same). */
+const shownStep = (step: PlanStep): boolean =>
+  step.fields.length === 0 || !step.fields.every((field) => field.silent === true && field.default !== undefined);
+
+/** Numbers the shown steps of one section, its title on each. */
+function numberSection(steps: readonly ResolvedStep[], title: string): void {
+  const shown = steps.filter((step) => shownStep(step.view));
+  shown.forEach((step, index) => {
+    step.view.section = { title, step: index + 1, of: shown.length };
+  });
 }
 
 /** One capability a receptionist type asks about during setup. */
@@ -561,6 +600,10 @@ function resolve(
   let stagesNumber = false;
   let needsPublicAddress = false;
   let hasCalendar = false;
+  /** Whether it joins online meetings from the calendar: asked once a calendar is chosen (PANT-3161). */
+  let joins = false;
+  /** The integrations this build can connect, in the type's order: the checklist's boxes. */
+  const integrations: string[] = [];
   for (const ask of preset.asks) {
     if (only !== undefined && ask.capability !== only) continue;
     const rawAdapters = setupAdapters(registry, ask.capability);
@@ -572,6 +615,11 @@ function resolve(
     // A stack piece is asked by its own section, by "How it is built", or not at all (skipped with its section).
     const home = only === undefined && isStackPiece(ask.capability) ? pieceHome(ask.capability, answers) : undefined;
     if (home === 'deferred' || (home === undefined && skipped(groupId))) continue;
+    // An integration's picker opens only when its box on the checklist is ticked (PANT-3161).
+    if (only === undefined && home === undefined && groupId === 'integrations') {
+      integrations.push(ask.capability);
+      if (!ticked(answers, ask.capability)) continue;
+    }
     const inStack = home === 'stack';
     const isInternalMemory = preset.id === 'internal-call-centre' && ask.capability === MEMORY_CAPABILITY;
     const bookingNote =
@@ -638,16 +686,27 @@ function resolve(
     else group.adapterSteps.push(...steps);
     if (chosen.id === 'booking.calcom' || chosen.id === 'booking.calendly')
       group.adapterSteps.push(coreStep(bookingStep));
-    // Whatever the calendar, the receptionist has to know which of its events are invitations.
+    // Whatever the calendar, it is asked once whether the receptionist joins meetings from it, no by
+    // default on the phone path (PANT-3161); which events are invitations follows a yes only.
     if (ask.capability === CALENDAR_CAPABILITY) {
       hasCalendar = true;
-      group.adapterSteps.push(coreStep(invitationsStep(preset.invitations)));
-      if (hasAddressStep(answers)) {
-        const proposed = proposedInviteAddress(answers, preset.invitations);
-        const optional = opts?.scripted === true && preset.invitations !== undefined;
-        group.adapterSteps.push(coreStep(inviteAddressStep(preset.invitations, proposed, optional)));
+      const kept = preset.invitations?.auto_join;
+      group.adapterSteps.push(
+        coreStep(joinMeetingsStep(kept !== undefined ? kept !== 'off' : answersMeetings(answers) || !byPhone)),
+      );
+      joins = asksMeetings(answers);
+      if (joins) {
+        group.adapterSteps.push(coreStep(invitationsStep(preset.invitations)));
+        if (hasAddressStep(answers)) {
+          const proposed = proposedInviteAddress(answers, preset.invitations);
+          const optional = opts?.scripted === true && preset.invitations !== undefined;
+          group.adapterSteps.push(coreStep(inviteAddressStep(preset.invitations, proposed, optional)));
+        }
+        const brand = answers[BRAND_KEY];
+        group.adapterSteps.push(
+          coreStep(openingLineStep(preset.invitations, typeof brand === 'string' ? brand : undefined)),
+        );
       }
-      group.adapterSteps.push(coreStep(openingLineStep(preset.invitations)));
     }
     if ((chosen.routes?.length ?? 0) > 0) needsPublicAddress = true;
     if (
@@ -678,11 +737,11 @@ function resolve(
     preset.invitations?.canRecord ??
     (byPhone || (typeof chosenChannel === 'string' && AUDIO_CAPABLE_CHANNELS.includes(chosenChannel)));
   const meetingRecording: ResolvedStep[] = [];
-  if (hasCalendar) {
+  if (joins) {
     if (canRecordMeetings) meetingRecording.push(coreStep(MEETING_RECORDING_STEP));
     else notes.push(MEETING_RECORDING_UNSUPPORTED_NOTE);
-    notes.push(CALENDAR_POLICY_NOTE);
   }
+  if (hasCalendar) notes.push(CALENDAR_POLICY_NOTE);
   const accounts = preset.id === 'internal-call-centre' ? [coreStep(accountsStep(preset.accounts))] : [];
   if (only === ANSWERS_SECTION) {
     return { steps: [...answering, coreStep(REVIEW_STEP), coreStep(APPLY_STEP)], unavailable, notes };
@@ -754,10 +813,14 @@ function resolve(
       ...(answers['operator_address.provider'] === 'own_url' ? [coreStep(ADDRESS_URL_STEP)] : []),
       ...details(groups.where),
     ],
-    integrations: details(groups.integrations),
+    integrations: [
+      ...(integrations.length === 0 ? [] : [coreStep(integrationsStep(integrations, answers))]),
+      ...(showsMore(answers, integrations) ? [coreStep(moreIntegrationsStep(integrations, answers))] : []),
+      ...details(groups.integrations),
+    ],
     [CHARACTER_CAPABILITY]: [
       ...details(groups[CHARACTER_CAPABILITY]),
-      coreStep(characterStep(registry.byCapability(CHARACTER_CAPABILITY), hasCalendar)),
+      coreStep(characterStep(registry.byCapability(CHARACTER_CAPABILITY), joins)),
       ...(answers[CHARACTER_MODE_KEY] === FLAYR
         ? registry
             .byCapability(CHARACTER_CAPABILITY)
@@ -767,7 +830,7 @@ function resolve(
       ...(wantsCharacterFolder(answers) ? [coreStep(CHARACTER_FOLDER_STEP)] : []),
     ],
   };
-  const characterNote = characterReviewNote(answers, hasCalendar);
+  const characterNote = characterReviewNote(answers, joins);
   if (characterNote !== undefined) notes.push(characterNote);
   preferLocalModel(
     sections.where.map((step) => step.view),
@@ -776,9 +839,9 @@ function resolve(
   const choices = SETUP_CHOICES.flatMap((choice, index) => {
     const header = coreStep(choiceHeader(choice));
     header.view.skipField = `${choice.id}.skip`;
-    header.view.title = `${index + 1} / ${SETUP_CHOICES.length} · ${choice.title}`;
     const section = skipped(choice.id) ? [header] : [header, ...sections[choice.id]];
     for (const step of section) step.view.choiceIndex = index;
+    numberSection(section, choice.title);
     return section;
   });
   // The fifth choice, after the four (D75): the recommended set unless each piece is chosen by hand.
@@ -798,6 +861,7 @@ function resolve(
     ...(needsStorageFolder(answers) ? [coreStep(STORAGE_FOLDER_STEP)] : []),
   ];
   for (const step of stackSection) step.view.choiceIndex = SETUP_CHOICES.length;
+  numberSection(stackSection, stackHead.view.title);
   return {
     steps: [
       coreStep(identityStep(answers, opts?.takenSlugs)),
