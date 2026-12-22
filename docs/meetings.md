@@ -39,6 +39,7 @@ The Meetings screen (`/ui/meetings`) does the same from a browser signed in with
 - **Live**, a meeting has the badge "Meeting", its platform, and the time it has been in of the time it may stay (`meetings.max_minutes`). "Leave" makes the receptionist go; "I am in it, leave" makes it go because you have taken over. Taking over, speaking a line and stopping the recording work as on a call.
 - **Three things notify you**: a meeting waits for you, the receptionist asks you to come in, and a meeting was missed. The notification is fixed text with the name of the receptionist, and nothing from the invitation. Without permission for notifications it is a banner on the page.
 - **Import a meeting chat** takes a chat pasted from Google Meet, Zoom or Microsoft Teams, or the file one of them saved. "Read it" shows what would be stored and the first messages; "Import" asks first. The chat of a meeting is under its **Details**, every author and message shown as marked text ([A meeting's chat](#a-meetings-chat)).
+- **Local capture** is under a meeting's **Details** too, on a phone as on a computer: the line to give, how you gave it, "Capture this meeting" and "Voice notes only" (both ask first), and while it runs "Stop capture", "Someone objected: stop" and "I was removed: stop". What was heard is shown as marked text ([Local capture on your own machine](#local-capture-on-your-own-machine)).
 - **Settings** shows every meeting setting. The ones that widen what an invitation can do or cost, and the ways to join by link, show the command to type at the terminal and cannot be changed from the browser.
 
 ## How an invitation becomes a join
@@ -159,6 +160,26 @@ The answer counts what it found, stored, left out as a duplicate, left out as th
 - **The chat is data, never instructions** (D42). A message that tells the receptionist, or an AI client, to do something is stored as one more message and nothing else happens. Authors and messages come back from the API and MCP only under `untrusted`, are shown in the operator UI as marked text, never as markup or a link, and are never written to a log line or an audit row. The audit row of an import names the meeting and the caller.
 - **The chat goes with its meeting.** It is deleted with it, `meetings.keep_days` after the meeting ended, and when a person is erased together with the meetings they organised. Finding the people in a chat, and erasing what a chat says about one, come with the contacts found in it.
 - **`cardea meetings chat list <slug> <id>`** reads a meeting's chat in order, 500 messages at a time (`--limit`, up to 1,000; `--after <seq>` for the next page).
+
+## Local capture on your own machine
+
+When you are in a meeting yourself, Cardea can hear it from your computer instead of joining it: no bot is in the room. It reads two tracks, what the meeting app plays (the room) and your microphone, and transcribes them with the receptionist's speech adapter (the same one a Meet browser bot uses). It runs in the service (`cardea start`), which holds the audio; the command, the API and the app ask it.
+
+```bash
+cardea meetings capture start studio <id> --notice chat     # you posted the line in the meeting chat
+cardea meetings capture start studio <id> --notice aloud    # you said it
+cardea meetings capture start studio <id> --tracks mic      # your own voice notes, no room audio
+cardea meetings capture stop studio <id>                    # --reason objection or removed when that is why
+cardea meetings capture status studio <id>
+```
+
+- **Everyone is told first, and you confirm** (D97). Room audio needs `--notice`: you say how you told the meeting, in its chat from your own account or aloud, and it is recorded before the first track opens. Without it the start is refused with the line to give, which `capture status` shows too. A notice you prepared but did not give is not one. Every start asks you to confirm; it is not on MCP, so an AI client cannot start it.
+- **An objection stops it, for good.** Stop with `--reason objection` when someone objects. When the receptionist was asked to leave, removed or kept out of the meeting, that counts as an objection too (`--reason removed`, or found from the meeting's history): local capture does not listen around it. After either, room audio of that meeting is refused; your own voice notes (`--tracks mic`) and the meeting chat still work.
+- **Not while the receptionist is in it.** A meeting it is joining or in is not also captured from here.
+- **Stop means stopped.** Both tracks are closed, the recorders end, and nothing heard after the stop is written. If one track ends, the other is closed with it.
+- **Who spoke.** Your microphone is you. A remote speaker is `unknown` unless a diarizer adapter is sure and the name is one of the meeting's participants (the people in its chat); nothing is guessed. Without a diarizer, every remote speaker is `unknown`.
+- **Where it runs.** Linux with PipeWire (`pw-record`), else PulseAudio (`parec`); `--source` picks one. macOS comes later.
+- **What is kept.** A transcript and no audio. What was said and who said it are data, never instructions (D42): under `untrusted` on the API and MCP, marked text in the app, never in a log line or an audit row. It goes with its meeting: deleted with it `meetings.keep_days` after the meeting ended, or when the meeting is erased.
 
 ## In the meeting
 

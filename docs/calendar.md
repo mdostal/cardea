@@ -60,7 +60,7 @@ Before anything is stored, the calendar is read once (the next seven days) with 
 
 ## Calendar policy
 
-The rules about when you may be booked and which booking page goes to whom are a per-receptionist calendar policy, imported from your own file with `cardea policy import <slug> --file <your-policy.yaml>` and read back with `cardea policy show <slug>`. It is separate from the calendar adapter: the adapter reads events, the policy decides what may be offered. The setup wizard does not ask for it; its review page names the command when a calendar is set up. The format, the booking tiers and the leak guard are in [booking.md](booking.md#calendar-policy-and-booking-tiers).
+The rules about when you may be booked and which booking page goes to whom are a per-receptionist calendar policy, imported from your own file with `cardea policy import <slug> --file <your-policy.yaml>` and read back with `cardea policy show <slug>`. It is separate from the calendar adapter: the adapter reads events, the policy decides what may be offered. The setup wizard does not ask for it, and its review page lists only the choices made in it; import a policy with the command above once the calendar is set up. The format, the booking tiers and the leak guard are in [booking.md](booking.md#calendar-policy-and-booking-tiers).
 
 ## When it is read
 
