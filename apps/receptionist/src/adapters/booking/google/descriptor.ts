@@ -9,6 +9,7 @@ import type { AdapterDescriptor, Answers, Secret, WizardStep } from '@cardea/con
 import { type BookingAdapter, BookingError } from '../../../contracts/booking.js';
 import { CalendarReadError } from '../../../contracts/calendar.js';
 import { type GrantSeams, requestGrant } from '../../calendar/google/grant.js';
+import { plusTagAddress } from '../../calendar/google/plus-tags.js';
 import {
   createGoogleSecondaryBookingAdapter,
   type GoogleSecondaryCalendar,
@@ -17,6 +18,7 @@ import {
 import { GOOGLE_CONCIERGE_SCOPE, isClientId } from '../../calendar/google/settings.js';
 import type { GoogleLimits } from '../../calendar/google/tokens.js';
 import {
+  BOOKING_GOOGLE_ACCOUNT_FIELD,
   BOOKING_GOOGLE_CALENDAR_FIELD,
   BOOKING_GOOGLE_CLIENT_FIELD,
   BOOKING_GOOGLE_CLIENT_SECRET,
@@ -24,6 +26,7 @@ import {
   BOOKING_GOOGLE_ID,
   BOOKING_GOOGLE_SLOT_FIELD,
   BookingGoogleSettingsSchema,
+  isConciergeAccount,
   isSecondaryCalendarId,
   slotMinutesProblem,
 } from './settings.js';
@@ -54,6 +57,9 @@ const ACCOUNT_STEP: WizardStep = {
     '5. Leave the calendar blank to have Cardea create one for this receptionist, or give the id of one',
     '   (Calendar settings -> Integrate calendar -> Calendar ID).',
     '',
+    "6. Give the concierge account's own address, so each booking also invites this receptionist's plus",
+    '   address there (account+<short name>@domain) and the receptionist joins the meeting it booked.',
+    '',
     'After the review, Cardea shows an address to open in a browser on this machine. Sign in as the concierge',
     'account and allow Cardea to manage its calendars.',
   ].join('\n'),
@@ -77,6 +83,12 @@ const ACCOUNT_STEP: WizardStep = {
       kind: 'text',
       required: false,
     },
+    {
+      name: BOOKING_GOOGLE_ACCOUNT_FIELD,
+      label: 'Concierge account address, without a + tag (for example concierge@example.com)',
+      kind: 'text',
+      required: false,
+    },
     { name: BOOKING_GOOGLE_GRANT_FIELD, label: 'Permission to manage calendars', kind: 'secret', required: false },
   ],
   check(answers: Answers) {
@@ -86,6 +98,10 @@ const ACCOUNT_STEP: WizardStep = {
     const calendar = String(answers[BOOKING_GOOGLE_CALENDAR_FIELD] ?? '').trim();
     if (calendar !== '' && !isSecondaryCalendarId(calendar)) {
       return `${BOOKING_GOOGLE_CALENDAR_FIELD} must be blank, or the id of a secondary calendar (not primary), which looks like an email address.`;
+    }
+    const account = String(answers[BOOKING_GOOGLE_ACCOUNT_FIELD] ?? '').trim();
+    if (account !== '' && !isConciergeAccount(account.toLowerCase())) {
+      return `${BOOKING_GOOGLE_ACCOUNT_FIELD} must be blank, or the concierge account's address without a + tag.`;
     }
     const slot = slotMinutesProblem(answers[BOOKING_GOOGLE_SLOT_FIELD]);
     return slot === undefined ? undefined : `${BOOKING_GOOGLE_SLOT_FIELD} ${slot}`;
@@ -177,6 +193,8 @@ export function bookingGoogleDescriptor(options: GoogleBookingOptions = {}): Ada
         calendarId: settings.calendar,
         receptionistSlug: scope.id,
         ...(settings.slotMinutes === undefined ? {} : { slotMinutes: settings.slotMinutes }),
+        // The receptionist's own plus address (D69), never the bare account shared by every receptionist.
+        ...(settings.account === undefined ? {} : { ownAddress: plusTagAddress(settings.account, scope.id) }),
       });
       return Object.freeze({ ...adapter, ...setup });
     },

@@ -46,6 +46,10 @@ export const REASONS: Record<string, string> = {
   unreachable: 'the meeting could not be reached',
   bad_target: 'the link or the number does not work',
   provider_error: 'the joining service failed',
+  chrome_missing: 'no Google Chrome was found',
+  no_display: 'Chrome has no hidden display to draw on',
+  profile_in_use: "the receptionist's Chrome profile is open in another window",
+  no_voice: 'the receptionist has no voice set',
   // why it left
   outcome: 'the conversation was finished',
   scheduled_end: 'its time was over',
@@ -73,6 +77,22 @@ const IN_STATE: Record<string, string> = {
   'ended cancelled': 'stopped before it was in',
   'left cancelled': 'stopped before it was in',
 };
+
+/**
+ * The one-line fix for a join failure whose cause Cardea knows; `<slug>` stands for the receptionist.
+ * The same words as the server's JOIN_FIXES (src/meetings/join-fixes.ts), held together by a contract test.
+ */
+export const FIXES: Record<string, string> = {
+  chrome_missing:
+    'Run cardea setup chrome, or put google-chrome-stable on the PATH of the shell that starts Cardea, then restart it.',
+  no_display: 'Set display to auto and install Xvfb or gamescope, then run cardea doctor.',
+  profile_in_use: "Close the other Chrome window open on the receptionist's profile, then try again.",
+  no_voice: 'Choose a voice for the receptionist: run cardea settings wizard <slug> tts.',
+};
+
+/** How to fix why a meeting failed, or empty when Cardea does not know. */
+export const fixText = (reason: string | null | undefined, slug: string): string =>
+  reason && Object.hasOwn(FIXES, reason) ? (FIXES[reason] ?? '').replace('<slug>', slug) : '';
 
 export const stateText = (state: string): string => words(state, STATES);
 

@@ -30,13 +30,14 @@ import { ACCOUNTS_SECTION, type AccountsAsk, accountsStep } from './steps/accoun
 import { ANSWERS_SECTION, type AnswersAsk, answeringEnabled, answersRulesStep, answersStep } from './steps/answers.js';
 import {
   answersMeetings,
-  asksForAddress,
   asksMeetings,
+  hasAddressStep,
   type InvitationsAsk,
   invitationsStep,
   inviteAddressStep,
   joinMeetingsStep,
   openingLineStep,
+  proposedInviteAddress,
 } from './steps/calendar.js';
 import {
   CHARACTER_FOLDER_STEP,
@@ -428,6 +429,8 @@ function choiceStep(
           id !== 'channel.phone-telnyx' &&
           id !== 'numbers.bandwidth' &&
           id !== 'channel.phone-bandwidth' &&
+          id !== 'numbers.sinch' &&
+          id !== 'channel.phone-sinch' &&
           id !== 'numbers.plivo' &&
           id !== 'channel.phone-plivo',
       ).length === 1)
@@ -554,6 +557,12 @@ export interface WizardPlanOptions {
   readonly mnemosyneSpaces?: boolean;
   /** The short names (slugs) of the receptionists that exist: the suggested short name avoids them. */
   readonly takenSlugs?: readonly string[];
+  /**
+   * A scripted run (an answers file, flags with --yes). It may leave out what only a person at the
+   * terminal may change on a receptionist that exists, such as the address invitations are sent to (D41,
+   * PANT-3220): that is kept as stored, so the run is never stopped for an answer it could not use.
+   */
+  readonly scripted?: boolean;
 }
 
 function resolve(
@@ -590,10 +599,12 @@ function resolve(
   if (registry.get('numbers.signalwire') && registry.get('channel.phone-signalwire')) carriers.push('signalwire');
   if (registry.get('numbers.telnyx') && registry.get('channel.phone-telnyx')) carriers.push('telnyx');
   if (registry.get('numbers.bandwidth') && registry.get('channel.phone-bandwidth')) carriers.push('bandwidth');
+  if (registry.get('numbers.sinch') && registry.get('channel.phone-sinch')) carriers.push('sinch');
   const phonePath: Readonly<Record<string, string>> =
     answers['reach.carrier'] === 'signalwire' ||
     answers['reach.carrier'] === 'telnyx' ||
-    answers['reach.carrier'] === 'bandwidth'
+    answers['reach.carrier'] === 'bandwidth' ||
+    answers['reach.carrier'] === 'sinch'
       ? {
           ...PHONE_PATH_ADAPTERS,
           channel: `channel.phone-${answers['reach.carrier']}`,
@@ -703,7 +714,11 @@ function resolve(
       joins = asksMeetings(answers);
       if (joins) {
         group.adapterSteps.push(coreStep(invitationsStep(preset.invitations)));
-        if (asksForAddress(answers)) group.adapterSteps.push(coreStep(inviteAddressStep(preset.invitations)));
+        if (hasAddressStep(answers)) {
+          const proposed = proposedInviteAddress(answers, preset.invitations);
+          const optional = opts?.scripted === true && preset.invitations !== undefined;
+          group.adapterSteps.push(coreStep(inviteAddressStep(preset.invitations, proposed, optional)));
+        }
         const brand = answers[BRAND_KEY];
         group.adapterSteps.push(
           coreStep(openingLineStep(preset.invitations, typeof brand === 'string' ? brand : undefined)),

@@ -2,6 +2,10 @@
 // when a read is due, and settles the meetings whose time has come. A receptionist has its own loop over
 // its own calendar, file and joiners (D10). It needs no public address and no operator: choosing a
 // calendar is what turns it on, and settings are read again every time.
+import { openBookingStore } from '../booking/index.js';
+import { bookedEventsOf, withBookedEvents } from '../calendar/with-booked.js';
+import { BOOKING_CAPABILITY } from '../capabilities.js';
+import type { BookingAdapter } from '../contracts/booking.js';
 import type { CalendarReader } from '../contracts/calendar.js';
 import type { ConversationEventBus } from '../events/bus.js';
 import type { HomePath } from '../home/resolve.js';
@@ -49,15 +53,40 @@ export async function openMeetingWatch(deps: MeetingWatchDeps): Promise<MeetingW
   const rules = async () => joinRulesOf((await readSettings(store)).document, deps.kinds);
   let stopping: Promise<void> | undefined;
 
+  const bookings = await openBookingStore(store);
+
+  /**
+   * The booking adapter's events (PANT-3220), when it offers them. A booking adapter that cannot be
+   * opened takes nothing from the calendar read: it is said, and the calendar is read without it.
+   */
+  const bookedEvents = async () => {
+    const { choose, resolver } = deps.runtime();
+    if ((await choose(slug, BOOKING_CAPABILITY)) === null) return undefined;
+    const booking = await resolver
+      .get(slug, BOOKING_CAPABILITY)
+      .catch((error: unknown) => ({ ok: false, error }) as const);
+    if (!booking.ok) {
+      warn('error' in booking ? booking.error : new Error(booking.reason), 'the booked meetings were not read');
+      return undefined;
+    }
+    return bookedEventsOf(booking.instance as BookingAdapter);
+  };
+
   const earlier = await readSyncState(store);
   const sync = createCalendarSync({
     async reader() {
       const { choose, resolver } = deps.runtime();
-      if ((await choose(slug, 'calendar')) === null) return undefined;
-      const calendar = await resolver.get(slug, 'calendar');
-      if (!calendar.ok) throw new Error(calendar.reason);
-      return calendar.instance as CalendarReader;
+      let own: CalendarReader | undefined;
+      if ((await choose(slug, 'calendar')) !== null) {
+        const calendar = await resolver.get(slug, 'calendar');
+        if (!calendar.ok) throw new Error(calendar.reason);
+        own = calendar.instance as CalendarReader;
+      }
+      // Booked means joined: the calendar the booking adapter books on is read too, when it is another one.
+      return withBookedEvents(own, await bookedEvents());
     },
+    receptionist: slug,
+    booked: () => bookings.bookedEventIds(),
     store: meetings,
     rules,
     publish,

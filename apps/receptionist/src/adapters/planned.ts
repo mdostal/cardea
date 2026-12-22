@@ -35,13 +35,6 @@ export const PLANNED_ADAPTERS: readonly PlannedAdapter[] = Object.freeze([
     about: 'Calls reach Cardea over a SIP trunk, from Commio first, then Flowroute, DIDWW, voip.ms or Plivo Zentrunk.',
     ticket: 'PANT-3025',
   },
-  {
-    id: 'numbers.sinch',
-    capability: 'numbers',
-    label: 'Sinch',
-    about: 'A phone company account that holds your number.',
-    ticket: 'PANT-3027',
-  },
   // Servers to rent, for the "rent a server for me" choice of "Where it runs". Each is approval-required
   // when it is built (D41); OVH US is first.
   {
