@@ -110,9 +110,10 @@ export function existingNumbersFrom(
   return { ok: true, numbers };
 }
 
-// Your existing numbers (s11-one-phone). Old lines the operator keeps giving out: after setup each is
-// listed with its forwarding steps, and `cardea numbers existing verify` proves it rings through. The
-// numbers are the operator's own and stay in the receptionist's file on this machine.
+// Keep your current number? (s11-one-phone; titled "Your existing numbers" before PANT-3162). Old
+// lines the operator keeps giving out: after setup each is listed with its forwarding steps, and
+// `cardea numbers existing verify` proves it rings through. The numbers are the operator's own and stay
+// in the receptionist's file on this machine.
 //
 // In plain words (PANT-2746, f24 and f43: eleven of thirty simulated personas stopped at the commands,
 // "port" and "VoIP"; seven were refused for a number typed as at home). The commands are listed after
