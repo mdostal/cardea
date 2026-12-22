@@ -133,6 +133,12 @@ export function setupGroup(capability: string): SetupChoice {
 }
 
 /**
+ * The integrations the checklist lists first (PANT-3161): a calendar, booking and email. Every other one
+ * (translation, meeting notes, sales outreach, contact book) is under "More integrations", closed by default.
+ */
+export const MAIN_INTEGRATIONS: readonly string[] = Object.freeze([CALENDAR_CAPABILITY, 'booking', 'email']);
+
+/**
  * The stack pieces (D75) a main choice asks while it is set up: the voice runtime with the phone, the
  * model and memory with where it runs. Every other piece is asked by "How it is built".
  */

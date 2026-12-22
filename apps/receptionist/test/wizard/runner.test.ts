@@ -294,8 +294,8 @@ describe('R0.16 wizard runner (B6.2)', () => {
     expect(prompter.shown.join('\n')).not.toContain('not available in this version');
     expect(prompter.shown.join('\n')).not.toContain(FAKE_VALUE);
     expect(prompter.shown.join('\n')).not.toContain('handed-in-beforehand');
-    // An adapter step with nothing to ask is still shown.
-    expect(prompter.shown).toContain('Built-in memory');
+    // An adapter step with nothing to ask is still shown, with where it sits in its section.
+    expect(prompter.shown.some((line) => /· step \d+ of \d+ · Built-in memory$/.test(line))).toBe(true);
   });
 
   it('apply runs once after the review is confirmed; declining or a failing apply is reported', async () => {

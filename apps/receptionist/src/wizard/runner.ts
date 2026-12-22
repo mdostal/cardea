@@ -19,6 +19,7 @@ import {
   laterCommand,
   type PlanField,
   type PlanStep,
+  progressTitle,
   SECRET_LATER,
   SECRET_PROVIDED,
   stepProblems,
@@ -275,7 +276,7 @@ async function askStep(
   // A step whose every question is answered silently (an adapter the earlier answers already chose)
   // is not shown either: there is nothing for the person to read or decide.
   const silentOnly = step.fields.length > 0 && step.fields.every((f) => f.silent === true && f.default !== undefined);
-  if (!silentOnly) prompter.step(step.title, step.help);
+  if (!silentOnly) prompter.step(progressTitle(step), step.help);
   for (;;) {
     // One account's keys go together: once one is left for later, the others of the step wait with it.
     let later = false;

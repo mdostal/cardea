@@ -92,7 +92,7 @@ import {
   answeringEnabled,
   answersChange,
 } from './steps/answers.js';
-import { invitationsFrom } from './steps/calendar.js';
+import { invitationsFrom, joinsMeetings } from './steps/calendar.js';
 import {
   CHARACTER_DEFAULT_MODE,
   CHARACTER_FOLDER_KEY,
@@ -503,7 +503,7 @@ export function planSetup(
   // A receptionist that joins meetings gets the default character unless the operator chose none
   // (PANT-2801). A character is imported at the terminal only (D41), like the Flayr one above.
   let characterImport: CharacterImport | undefined;
-  const characterMode = characterModeOf(answers, !holdsCalendar && invitationsFrom(answers) !== undefined);
+  const characterMode = characterModeOf(answers, !holdsCalendar && joinsMeetings(answers));
   if (characterMode === CHARACTER_DEFAULT_MODE || characterMode === 'folder') {
     if (by?.via !== 'cli') {
       return refused(

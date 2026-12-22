@@ -312,7 +312,16 @@ export function Wizard({ slug, capability }: WizardProps) {
   const at = choices.length
     ? (shown?.choiceIndex ?? (all.slice(0, current).some((step) => step.skipField) ? choices.length : -1))
     : current;
-  const progressLabel = shown === null ? 'Review' : at < 0 ? 'Name and type' : (steps[at]?.title ?? 'Final settings');
+  const section = shown?.section;
+  const progressLabel =
+    shown === null
+      ? 'Review'
+      : section !== undefined
+        ? `${section.title} · step ${section.step} of ${section.of}`
+        : at < 0
+          ? 'Name and type'
+          : (steps[at]?.title ?? 'Final settings');
+  const total = plan?.progress.total ?? 0;
   const title = capability ? `Reconfigure ${capability}` : 'Set up a receptionist';
 
   return (
@@ -324,6 +333,14 @@ export function Wizard({ slug, capability }: WizardProps) {
           <p className="small muted wizard-progress">
             {choices.length ? progressLabel : `Step ${Math.min(at + 1, steps.length)} / ${steps.length}`}
           </p>
+          {total > 0 ? (
+            <progress
+              className="wizard-bar"
+              aria-label="Setup progress"
+              max={total}
+              value={shown === null ? total : Math.min(current, total)}
+            />
+          ) : null}
           <ol className="dots" aria-label="Progress">
             {steps.map((step, index) => (
               <li

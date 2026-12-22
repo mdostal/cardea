@@ -64,7 +64,7 @@ describe('one Cal.com key for calendar and booking', () => {
     const planned = planSetup(
       registry,
       { answers, secrets: new Map([['calendar.calcom.API_KEY', Secret.of(KEY)]]) },
-      { via: 'cli', confirmedVia: 'prompt' },
+      { actor: 'operator', via: 'cli', confirmedVia: 'prompt' },
     );
     expect(planned.ok, planned.ok ? '' : planned.reason).toBe(true);
     if (!planned.ok) return;
