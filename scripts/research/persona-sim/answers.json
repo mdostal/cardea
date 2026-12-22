@@ -706,7 +706,7 @@
     "meetings.select": "attendee",
     "meetings.invite_address": "desk@example.com",
     "meetings.opening_line": "Hello, this is {name}, an AI assistant answering for {answers_for}.",
-    "booking.calcom.baseUrl": "",
+    "calendar.calcom.baseUrl": "",
     "character.skip": false,
     "character.mode": "none",
     "stack.recommended": false,
