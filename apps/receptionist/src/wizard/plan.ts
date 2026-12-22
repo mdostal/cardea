@@ -65,7 +65,7 @@ import { existingNumbersStep, NUMBER_CHOICE_FIELD, PUBLIC_ADDRESS_STEP, phoneNum
 import {
   LOCAL_VOICE_ADAPTER,
   PHONE_PATH_ADAPTERS,
-  REACH_STEP,
+  reachStep,
   reachesByBrowserVoice,
   reachesByPhone,
 } from './steps/reach.js';
@@ -704,7 +704,7 @@ function resolve(
   const details = (group: StepGroup) => [...group.choices, ...group.adapterSteps];
   const sections: Record<SetupChoice, ResolvedStep[]> = {
     phone: [
-      coreStep(REACH_STEP),
+      coreStep(reachStep(answers)),
       ...(byPhone && hasPlivo
         ? [
             coreStep({
@@ -765,7 +765,11 @@ function resolve(
     answers,
   );
   const choices = SETUP_CHOICES.flatMap((choice, index) => {
-    const header = coreStep(choiceHeader(choice));
+    // A section the answers already answer part of is set up, not skipped, when its header is left out.
+    const answered = sections[choice.id].some((step) =>
+      step.view.fields.some((field) => answers[field.name] !== undefined),
+    );
+    const header = coreStep(choiceHeader(choice, answered));
     header.view.skipField = `${choice.id}.skip`;
     header.view.title = `${index + 1} / ${SETUP_CHOICES.length} · ${choice.title}`;
     const section = skipped(choice.id) ? [header] : [header, ...sections[choice.id]];
