@@ -7,6 +7,7 @@ import { CHARACTER_CAPABILITY } from '../../contracts/character.js';
 import { blurbField, brandField, slugField } from '../../operations/ops/fields.js';
 import { DEFAULT_TYPE as SETTINGS_DEFAULT_TYPE, TYPE_PRESETS as SETTINGS_PRESETS } from '../../settings/presets.js';
 import { TYPE_IDS } from '../../settings/schema.js';
+import { monthlyCostLine } from '../costs.js';
 import { optionWords } from '../options.js';
 import type { AnswerValue, CapabilityAsk, CoreWizardStep, PlanField, PlanStep, StackRow, TypePreset } from '../plan.js';
 import { suggestShortName } from '../short-name.js';
@@ -412,6 +413,10 @@ export interface ReviewSection {
 export const KEYS_SECTION_TITLE = 'Keys still needed';
 /** The review card of the stack; its first line names it ("How it is built: the recommended set"). */
 export const STACK_SECTION_TITLE = 'How it is built';
+/** The review's last card, in a full setup: what it costs a month (PANT-3164). Its line says what it is. */
+export const COST_SECTION_TITLE = 'What it costs';
+/** Cards whose first line already names them: the terminal does not print their titles as well. */
+const SELF_NAMED: ReadonlySet<string> = new Set([KEYS_SECTION_TITLE, STACK_SECTION_TITLE, COST_SECTION_TITLE]);
 
 /** The character's adapter: the review reads the character from the mode the operator chose instead. */
 const CHARACTER_CHOICE_KEY = `adapters.${CHARACTER_CAPABILITY}`;
@@ -496,18 +501,19 @@ export function reviewSections(
       lines.push(`${plainLabel(field.label)}: ${field.kind === 'secret' ? 'set' : shown(field, value)}`);
     }
   }
+  // What it costs a month, after what it is (PANT-3164).
+  const cost = monthlyCostLine(steps, answers);
+  if (cost !== undefined) sections.push({ title: COST_SECTION_TITLE, lines: [cost] });
   return sections.filter((section) => section.lines.length > 0);
 }
 
 /**
  * The review cards as the terminal prints them: each card's title on a line of its own, then its lines.
- * The keys and the stack cards open with a line that names them, so their titles are not repeated.
+ * The keys, the stack and the cost cards open with a line that names them, so their titles are not repeated.
  */
 export function reviewText(sections: readonly ReviewSection[]): string[] {
   return sections.flatMap((section) =>
-    section.title === KEYS_SECTION_TITLE || section.title === STACK_SECTION_TITLE
-      ? section.lines
-      : [section.title, ...section.lines],
+    SELF_NAMED.has(section.title) ? section.lines : [section.title, ...section.lines],
   );
 }
 
