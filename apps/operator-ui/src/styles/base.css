@@ -1204,6 +1204,18 @@ textarea.field {
   overflow-wrap: anywhere;
 }
 
+/* A meeting's follow-up packet (PANT-2767): one person per item, best fit first, quotes as marked text. */
+.meeting-followup-list {
+  margin: var(--space-2) 0 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.meeting-followup-list .untrusted:not(.inline) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .meeting-chat-import {
   display: grid;
   gap: var(--space-2);
