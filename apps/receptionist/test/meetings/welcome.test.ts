@@ -91,7 +91,8 @@ it('opens immediately after greeting the only guest and supports opting out', as
   const { run, media, count } = await room(1);
   await count(1);
   expect(media.spoken[0]).toContain('expecting anyone else');
-  expect(media.spoken[1]).toContain('I am here');
+  expect(media.spoken).toHaveLength(1);
+  expect(media.spoken[0]).toContain('I am here');
   await run.leave('operator');
   const off = await room(2, false);
   expect(off.media.spoken[0]).toContain('I am here');

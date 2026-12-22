@@ -46,7 +46,7 @@ export function welcomeRoom(
       check = () => {
         if (ready()) done();
       };
-      const poll = timers.setInterval(check, 1000);
+      const poll = timers.setInterval(check, 200);
       const deadline = timeout === undefined ? undefined : timers.setInterval(done, timeout);
       signal.addEventListener('abort', done, { once: true });
       if (signal.aborted) done();
@@ -69,18 +69,21 @@ export function welcomeRoom(
         if (!count()) continue;
         const present = count();
         const more = welcome.expected - present;
-        const question =
-          more > 0
-            ? `The invitation lists ${more === 1 ? 'one more person' : `${more} more people`}. Are we waiting for anyone? I can wait two minutes, or say "start now".`
-            : 'Are we expecting anyone else?';
-        await say(`${welcome.lines().notice} ${question}`);
-        welcome.greeted();
-        if (signal.aborted) return;
-        if (more > 0) {
-          waiting = true;
-          await until(() => start || !count() || count() >= welcome.expected, 120_000);
-          waiting = false;
+        const hello = welcome.lines();
+        if (more <= 0) {
+          await say(`${hello.notice} Are we expecting anyone else? ${hello.purpose}`);
+          if (!signal.aborted) welcome.started();
+          return;
         }
+        const missing = more === 1 ? 'one more person' : `${more} more people`;
+        await say(
+          `${hello.notice} The invitation lists ${missing}. Are we waiting for anyone? I can wait two minutes, or say "start now".`,
+        );
+        if (signal.aborted) return;
+        welcome.greeted();
+        waiting = true;
+        await until(() => start || !count() || count() >= welcome.expected, 120_000);
+        waiting = false;
         if (signal.aborted) return;
         if (!count()) {
           start = false;
