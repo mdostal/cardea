@@ -18,7 +18,8 @@ afterEach(() => vi.restoreAllMocks());
 
 // Flayr v2 response envelopes, at the HTTPS boundary so the real status,
 // redirect and streaming limits run without contacting a network.
-export function fakeFlayr() {
+// Files are served at images.example by path. Other image paths return the default PNG.
+export function fakeFlayr(files: Record<string, Buffer> = {}) {
   const png = readFileSync(join(defaultCharacterDir(), 'idle.png'));
   const characters = [
     { id: 'one', name: 'Example One' },
@@ -35,8 +36,6 @@ export function fakeFlayr() {
     { role: 'expression', approved: true, url: 'https://images.example/smile' },
     { role: 'expression', approved: false, url: 'https://images.example/draft' },
   ];
-  // Files served at images.example by path; anything else there is the PNG.
-  const files: Record<string, Buffer> = {};
   const requests: { path: string; headers: unknown; method: string }[] = [];
   const routes: Record<string, unknown> = {
     [base + '?status=all']: { characters },
