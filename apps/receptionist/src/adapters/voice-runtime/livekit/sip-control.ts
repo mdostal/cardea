@@ -1,7 +1,12 @@
 // The real SipControl (PANT-3025): LiveKit's SIP service on the local livekit-server, through livekit-server-sdk.
 // It lives here because the LiveKit packages stay inside this folder (S1.111); `channel.phone-sip` sees the port.
 import { type CreateSipOutboundTrunkOptions, RoomServiceClient, SipCallError, SipClient } from 'livekit-server-sdk';
-import { SIP_RING_SECONDS, type SipControl, type SipTransport, sipRoomPrefix } from '../../channel/phone-sip/control.js';
+import {
+  SIP_RING_SECONDS,
+  type SipControl,
+  type SipTransport,
+  sipRoomPrefix,
+} from '../../channel/phone-sip/control.js';
 
 const TRANSPORT: Record<SipTransport, number> = { udp: 1, tcp: 2, tls: 3 };
 

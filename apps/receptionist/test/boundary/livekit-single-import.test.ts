@@ -10,7 +10,9 @@ const appSrc = fileURLToPath(new URL('../../src', import.meta.url));
 const livekitDir = ['adapters', 'voice-runtime', 'livekit'];
 
 /** The application files allowed to import a LiveKit package (the page assets live outside `src`). */
-const ALLOWED = ['phone-leg.ts', 'runtime.ts', 'sip-control.ts', 'token.ts', 'worker.ts'].map((file) => [...livekitDir, file].join(sep));
+const ALLOWED = ['phone-leg.ts', 'runtime.ts', 'sip-control.ts', 'token.ts', 'worker.ts'].map((file) =>
+  [...livekitDir, file].join(sep),
+);
 
 const isLiveKit = (specifier: string) => specifier.startsWith('@livekit/') || specifier.startsWith('livekit-');
 
