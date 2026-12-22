@@ -4,8 +4,8 @@ export interface Welcome {
   guests(): number | undefined;
   expected: number;
   name: string;
-  notice: string;
-  purpose: string;
+  lines(): { notice: string; purpose: string };
+  greeted(): void;
   started(): void;
 }
 
@@ -16,7 +16,7 @@ export function asksToStart(text: string, name: string): boolean {
     .replace(/[.!?]+$/, '');
   const prefix = name.toLowerCase();
   const request =
-    words.startsWith(prefix + ' ') || words.startsWith(prefix + ',')
+    words.startsWith(`${prefix} `) || words.startsWith(`${prefix},`)
       ? words.slice(prefix.length).replace(/^[, ]+/, '')
       : words;
   return /^(?:please |let['’]s |we can |you can |can we |go ahead and )?(?:start|begin|get started|go ahead)(?: now| the meeting| please)?$|^(?:everyone(?:'s| is) here|that['’]s everyone|no one else|nobody else|just us|just me)$/.test(
@@ -67,12 +67,14 @@ export function welcomeRoom(
         await until(() => count() > 0);
         if (signal.aborted) return;
         if (!count()) continue;
-        const more = welcome.expected - count();
+        const present = count();
+        const more = welcome.expected - present;
         const question =
           more > 0
-            ? `The invitation lists ${more === 1 ? 'one more person' : more + ' more people'}. Are we waiting for anyone? I can wait two minutes, or say "start now".`
+            ? `The invitation lists ${more === 1 ? 'one more person' : `${more} more people`}. Are we waiting for anyone? I can wait two minutes, or say "start now".`
             : 'Are we expecting anyone else?';
-        await say(`${welcome.notice} ${question}`);
+        await say(`${welcome.lines().notice} ${question}`);
+        welcome.greeted();
         if (signal.aborted) return;
         if (more > 0) {
           waiting = true;
@@ -84,7 +86,10 @@ export function welcomeRoom(
           start = false;
           continue;
         }
-        await say(welcome.purpose);
+        // Guests arriving during the wait missed the disclosure. Use the current
+        // recording state in case someone has asked to stop in the meantime.
+        const { notice, purpose } = welcome.lines();
+        await say(count() > present ? `${notice} ${purpose}` : purpose);
         if (!signal.aborted) welcome.started();
         return;
       }

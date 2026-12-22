@@ -536,15 +536,21 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           publish('hearing_restored', { joinerId: entry.id });
         };
         let duplex: TextSessionDeps['duplex'];
-        const openText = (text: TextMeetingMedia, conversation: LiveConversation): TextSession =>
-          startTextSession({
-            ...(text.guests && deps.waitForPeople !== false
+        const openText = (text: TextMeetingMedia, conversation: LiveConversation): TextSession => {
+          const guests = deps.waitForPeople === false ? undefined : text.guests;
+          welcoming = !!guests;
+          return startTextSession({
+            ...(guests
               ? {
                   welcome: {
-                    guests: text.guests,
+                    guests,
                     name: receptionistName,
                     expected: deps.expectedGuests ?? 0,
-                    ...behaviour.welcomeLines(),
+                    lines: behaviour.welcomeLines,
+                    greeted() {
+                      quietSince = deps.clock.now();
+                      conversation.noteActivity?.();
+                    },
                     started() {
                       welcoming = false;
                       quietSince = deps.clock.now();
@@ -592,10 +598,10 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
               message: takeMessage,
             },
           });
+        };
         try {
           if (stopper.signal.aborted) throw new Error('stopped before the conversation began');
           if (media.kind === 'text' && media.pcm) duplex = await deps.duplex?.();
-          welcoming = media.kind === 'text' && !!media.guests && deps.waitForPeople !== false;
           const first = await begin('screen');
           live = first;
           if (media.kind === 'text') session = openText(media, first);
@@ -755,7 +761,6 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             return;
           }
           live = next;
-          welcoming = !!text.guests && deps.waitForPeople !== false;
           session = openText(text, next);
           changing = false;
           watch(session);
