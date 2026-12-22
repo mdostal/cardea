@@ -14,7 +14,8 @@ export interface JoinErrorInfo {
 }
 
 const MAX_MESSAGE = 200;
-const PLAYWRIGHT_CALL = /^(?:page|frame|locator|browser|browserType|browserContext|elementHandle|keyboard|mouse)\.[A-Za-z]+: /;
+const PLAYWRIGHT_CALL =
+  /^(?:page|frame|locator|browser|browserType|browserContext|elementHandle|keyboard|mouse)\.[A-Za-z]+: /;
 
 /** The reason a known cause gets, or `provider_error` for anything else. */
 export function joinFailureOf(error: unknown): JoinFailure {

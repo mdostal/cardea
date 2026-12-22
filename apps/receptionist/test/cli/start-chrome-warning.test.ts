@@ -8,8 +8,8 @@ import type { ReceptionistStatus } from '../../src/operations/types.js';
 import { readSettings } from '../../src/settings/service.js';
 import { openReceptionistFile } from '../../src/store/receptionist-store.js';
 import type { HomePath } from '../../src/store/slug.js';
-import { homeWith } from '../support/adapter-home.js';
 import { slug } from '../store/fixtures.js';
+import { homeWith } from '../support/adapter-home.js';
 
 const WARNING =
   'Warning: front-desk joins meetings by browser, and no Google Chrome was found. Run cardea setup chrome, or put google-chrome-stable on the PATH of the shell that starts Cardea, then restart it.';

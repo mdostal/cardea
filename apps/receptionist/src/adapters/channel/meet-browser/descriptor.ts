@@ -8,7 +8,6 @@ import type { LiveChatLine } from '../../../meetings/chat/types.js';
 import type { CheckedJoiner, JoinerCheck } from '../../../meetings/joiner-check.js';
 import { profileAccount } from './account.js';
 import { openAttachedChrome, proveDisplay } from './attach.js';
-import type { JoinErrorInfo } from './join-error.js';
 import type { MeetCameraConfig } from './camera.js';
 import { chromeForScope, openChrome, profileReady } from './chrome.js';
 import { connectBot, loopbackFetch, type OpenWire } from './client.js';
@@ -22,6 +21,7 @@ import {
   PLANNED_DISPLAY_ADAPTERS,
 } from './display.js';
 import { type GoogleMeetRoomSound, googleMeet } from './google-meet.js';
+import type { JoinErrorInfo } from './join-error.js';
 import {
   BOT_TOOLS,
   createMeetBrowserJoiner,
