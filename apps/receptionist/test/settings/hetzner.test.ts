@@ -60,7 +60,7 @@ it('host conformance with Hetzner through the terminal', async () => {
     'sample',
     '--monthly-usd',
     '7.00',
-    '--ssh-key',
+    '--ssh-id',
     '99',
   ];
   expect((await h.cli([...rent, '--yes'])).code).not.toBe(0);

@@ -31,7 +31,7 @@ export function registerCommands(program: Command): void {
       provider,
       region,
       { flags: '--plan <plan>', field: 'plan', description: 'Server type from quote' },
-      { flags: '--ssh-key <id>', field: 'sshKey', description: 'Hetzner project SSH key ID' },
+      { flags: '--ssh-id <id>', field: 'sshKey', description: 'Hetzner project SSH key ID' },
       {
         flags: '--monthly-usd <amount>',
         field: 'monthlyUsd',
