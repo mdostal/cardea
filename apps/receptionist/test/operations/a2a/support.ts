@@ -34,7 +34,7 @@ export async function surfacesOver(h: SettingsHome, more: Partial<OperationServi
     person: {
       isTerminal: true,
       confirm: async () => true,
-      ask: async (question: string) => (question.includes('"approve"') ? 'approve' : 'yes'),
+      ask: async (question: string) => /Type "([A-Z0-9]+)" to apply this change/.exec(question)?.[1] ?? 'yes',
     },
     api: (operation: string, payload: Record<string, unknown>) =>
       app.inject({ method: 'POST', url: `/api/v1/operations/${operation}`, headers: bearer(TOKEN), payload }),

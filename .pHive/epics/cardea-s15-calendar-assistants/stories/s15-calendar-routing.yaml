@@ -1,0 +1,36 @@
+id: s15-calendar-routing
+epic: cardea-s15-calendar-assistants
+title: Booking target and ways in per calendar
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s15-calendar-grants
+wave: S15-W4
+action_id: S15-07
+ticket: TBD
+description: |
+  WHAT. For a receptionist with several granted calendars: an ordered booking rule list `{ when, connection }` (same closed `when` conditions as pass rules plus meeting kind), first match wins, a default connection required once more than one has `book`; and a `join_kinds` order per `join` grant overriding the receptionist's default.
+  WHY. PANT-2554 ask 2.
+
+  IN SCOPE.
+  - How `book` is carried out follows operator question Q1 (booking adapter event type, Google secondary calendar, or a PANT-2553 write); the story is not started before Q1 is answered.
+  - Free times count the connections granted `free_busy` or `details`.
+
+  OUT OF SCOPE. Writing Cardea's own blocks (PANT-2553).
+
+  SHARED RULES. Text from outside (callers, transcripts, calendar event text, persona output) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Never commit personal names, real addresses, real numbers or secrets (D60). Providers, keys and numbers come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- 'S15.22 — Given two booking rules and a default, When callers of each kind book, Then each lands on the matching connection and an unmatched one on the default. Test: `apps/receptionist/test/calendar/booking-routing.test.ts`'
+- 'S15.23 — Given a work grant with `join_kinds` [browser] and a personal one with [dial_in], When invitations on each are joined, Then each uses its own way in. Test: `apps/receptionist/test/calendar/join-kinds-per-grant.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/settings/schema.ts
+  - apps/receptionist/src/contracts/booking.ts
+  - apps/receptionist/src/adapters/booking/google/settings.ts
+references:
+- .pHive/epics/cardea-s15-calendar-assistants/docs/plan.md
+- .pHive/epics/cardea-s15-calendar-assistants/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D10, D27, D41, D49, D57, D58, D61, D88)

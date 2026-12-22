@@ -14,6 +14,7 @@ import type { ContactsSinkAccess } from '../core/contacts-sink.js';
 import type { MeetingContactServices } from '../core/meeting-contacts.js';
 import type { MeetingCaptureServices } from '../core/meetings-capture.js';
 import type { MeetingChatServices } from '../core/meetings-chat.js';
+import type { MeetingFallbackServices } from '../core/meetings-fallback.js';
 import type { MemoryMoveAccess } from '../core/memory-move.js';
 import type { TrySessions } from '../core/stored-try.js';
 import type { DataHandlingAccess } from '../data-handling/types.js';
@@ -566,6 +567,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   meetingChat?: MeetingChatServices;
   /** Local capture of a meeting from the operator's machine (PANT-2762); absent in a process built without it. */
   meetingCapture?: MeetingCaptureServices;
+  /** The offer of local capture once the notetaker is out of a meeting (PANT-2763). */
+  meetingFallback?: MeetingFallbackServices;
   meetingContacts?: MeetingContactServices;
   /**
    * The busy times of one receptionist's calendar over a window (PANT-2946), read across the calendars the

@@ -1,13 +1,16 @@
-// In-call knowledge elevation and re-lock filter (PANT-2677).
+// In-call passphrase unlock and re-lock filter (PANT-2677), limited to one contact's own records (D94).
 // Sits between recording/channel and the conversation engine, outside the model:
-// - Passphrase checks run in constant time against a Secret from the secret store.
-//   The model never sees the passphrase, and `mask(turn)` hides it from transcripts/events.
-// - On a match, `currentContact()` returns `assurance: 'verified'` for this session only.
-// - An internal call (every party is a verified install contact) starts elevated when enabled.
-// - When an outside party is present or joins, `noteOutsideParty()` drops the session back to
-//   the caller's own assurance and announces the re-lock.
-// - Wrong passphrase attempts are limited (default 3), emit a security event on every attempt,
-//   and end/hand off the call on lockout.
+// - The passphrase is read from the secret store as the session starts; only its digest is kept. Every
+//   comparison runs in constant time. The model never sees the phrase, and `mask(turn)` hides any turn
+//   that carries an attempt from transcripts and events, synchronously, before anything keeps the turn.
+// - On a match, `recordsContact()` returns the same contact with `assurance: 'verified'` for this session
+//   only. The host passes it to the reads of that contact's own records and to nothing else: every other
+//   access and every action keeps the channel's assurance (D94).
+// - An internal call (every party is a verified install contact) starts unlocked when enabled.
+// - When anyone else is present or joins, `noteOutsideParty()` re-locks and announces it; no unlock is
+//   offered for the rest of the session.
+// - At most three passphrase attempts per session, never reset: the third failure ends the call, and any
+//   attempt after it is masked and refused, even a correct one.
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { ContactRef, ReplyEvent, Secret, Turn, TurnHandler } from '@cardea/conversation';
 import type { EventData } from '../events/types.js';
@@ -21,18 +24,21 @@ export interface ElevationConfig {
 /** Secret key for the per-receptionist elevation passphrase in the secret store. */
 export const ELEVATION_PASSPHRASE_SECRET = 'elevation.passphrase';
 
-/** Maximum wrong passphrase attempts before the call ends/hands off. */
+/** Maximum wrong passphrase attempts before the call ends/hands off (D94). */
 export const ELEVATION_MAX_ATTEMPTS = 3;
+
+/** What is published or kept of a turn that carried a passphrase attempt. */
+export const PASSPHRASE_REDACTED = '[passphrase redacted]';
 
 export type ElevationEventData = EventData<'elevation.state'>;
 
 /** Fixed lines spoken outside the model; none contains any passphrase or caller text. */
 export const ELEVATION_LINES = Object.freeze({
-  unlocked: 'Passphrase accepted. Internal knowledge is now unlocked for this call.',
+  unlocked: 'Passphrase accepted. I can now go over your own records with you on this call.',
   wrong: 'That passphrase is not right.',
   lockedOut: 'Too many wrong passphrase attempts. I am ending this call now.',
-  relocked: 'An outside party has joined, so internal knowledge is now locked for the rest of this call.',
-  refusedOutsideParty: 'Internal knowledge cannot be unlocked while an outside party is present.',
+  relocked: 'Someone else has joined, so your records are locked again for the rest of this call.',
+  refusedOutsideParty: 'Your records cannot be unlocked while someone else is on the call.',
 });
 
 export interface PartyPresence {
@@ -46,32 +52,39 @@ export function isInternalCall(parties: readonly PartyPresence[]): boolean {
 
 export interface ElevationFilter {
   handler(inner: TurnHandler): TurnHandler;
-  /** The contact ref for this session right now: `verified` while elevated, else the original contact. */
-  currentContact(): ContactRef;
-  /** True while the session is currently elevated. */
+  /**
+   * The contact for reads of this contact's own records: `verified` while unlocked, else the original
+   * contact. The contact id never changes. Never use it for any other access or for an action (D94).
+   */
+  recordsContact(): ContactRef;
+  /** True while the session is currently unlocked. */
   isElevated(): boolean;
   /**
-   * Called when a meeting gains an unverified party or a channel event reports an outside party.
-   * Drops elevation back to the caller's own levels and returns the fixed re-lock announcement
-   * when the session was elevated.
+   * Called when anyone else is present or joins (a meeting participant, another speaker). Re-locks,
+   * refuses any later unlock, and returns the fixed re-lock announcement when the session was unlocked.
    */
   noteOutsideParty(): string | undefined;
-  /** Masks any turn that carried a passphrase attempt so it never appears in clear. */
+  /** Covers any turn that carries a passphrase attempt so the phrase never appears in clear. */
   mask(turn: Turn): string | undefined;
   /** True when the last line spoken was this filter's. */
   spokeLast(): boolean;
 }
 
-const SPOKEN_PREFIX = /^(?:passphrase|access\s+code|secret\s+code|unlock\s+code|code)\s*[:-]?\s+(.+)$/i;
+// A spoken attempt names itself ("passphrase ...", "my code is ..."). A wrong phrase said with no such cue is
+// ordinary speech: nothing can tell it from any other line, so it is neither counted nor covered.
+const SPOKEN_PREFIX =
+  /^(?:my\s+)?(?:passphrase|pass\s+phrase|access\s+code|secret\s+code|unlock\s+code|code)(?:\s+is)?\s*[:-]?\s+(.+)$/i;
 
+/** Letters and digits only, case-folded: "Cedar-bridge 42." and "cedar bridge 42" are the same phrase. */
 function normalise(text: string): string {
-  return text.trim().replace(/\s+/g, ' ').toLowerCase();
+  return text
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '');
 }
 
-function constantTimeEquals(a: string, b: string): boolean {
-  const hashA = createHash('sha256').update(a, 'utf8').digest();
-  const hashB = createHash('sha256').update(b, 'utf8').digest();
-  return timingSafeEqual(hashA, hashB);
+function digestOf(text: string): Buffer {
+  return createHash('sha256').update(text, 'utf8').digest();
 }
 
 function dtmfOf(turn: Turn): string | undefined {
@@ -102,25 +115,36 @@ function said(sessionId: string, text: string): ReplyEvent {
   };
 }
 
+/** A turn read for the passphrase: an attempt, and whether it matched. */
+interface Attempt {
+  readonly matched: boolean;
+}
+
 export function createElevationFilter(deps: {
   contact: ContactRef;
   settings: ElevationConfig;
-  loadPassphrase?: () => Promise<Secret | undefined>;
+  /** The passphrase as read from the secret store when the session started; only its digest is kept. */
+  passphrase?: Secret | undefined;
   internalCall?: boolean;
+  /** Others may be present from the start (a meeting): no passphrase unlock is offered at all. */
+  sharedRoom?: boolean;
   maxAttempts?: number;
   onEvent?: (data: ElevationEventData) => void;
   onLockout?: () => void;
 }): ElevationFilter {
-  const { contact, settings, loadPassphrase, onEvent, onLockout } = deps;
+  const { contact, settings, onEvent, onLockout } = deps;
   const maxAttempts = deps.maxAttempts ?? ELEVATION_MAX_ATTEMPTS;
+  const phrase = settings.passphrase ? normalise(deps.passphrase?.reveal() ?? '') : '';
+  const expected = phrase.length > 0 ? digestOf(phrase) : undefined;
+  const phraseLength = phrase.length;
 
   let elevated = false;
-  let outsidePartyPresent = false;
+  let outsidePartyPresent = deps.sharedRoom === true;
   let pendingRelockAnnouncement = false;
   let failedAttempts = 0;
   let lockedOut = false;
   let mine = false;
-  const maskedTurns = new WeakSet<Turn>();
+  const read = new WeakMap<Turn, Attempt | null>();
 
   const emit = (data: ElevationEventData): void => {
     onEvent?.(data);
@@ -131,7 +155,41 @@ export function createElevationFilter(deps: {
     emit({ state: 'elevated', method: 'internal_call' });
   }
 
-  const currentContact = (): ContactRef =>
+  const equalsPhrase = (candidate: string): boolean =>
+    expected !== undefined && timingSafeEqual(digestOf(candidate), expected);
+
+  /** Every window of the phrase's length is compared, so a phrase inside a sentence is found too. */
+  const containsPhrase = (text: string): boolean => {
+    if (expected === undefined || text.length < phraseLength) return false;
+    let found = false;
+    for (let at = 0; at + phraseLength <= text.length; at++) {
+      if (equalsPhrase(text.slice(at, at + phraseLength))) found = true;
+    }
+    return found;
+  };
+
+  /** Synchronous, so the recording and the event stream can cover the turn before anything keeps it. */
+  const attemptOf = (turn: Turn): Attempt | undefined => {
+    const known = read.get(turn);
+    if (known !== undefined) return known ?? undefined;
+    let attempt: Attempt | undefined;
+    if (expected !== undefined) {
+      const dtmf = dtmfOf(turn);
+      if (dtmf !== undefined) {
+        const candidate = normalise(stripDtmfDelimiters(dtmf));
+        if (candidate.length > 0) attempt = { matched: equalsPhrase(candidate) };
+      } else {
+        const text = partyTextOf(turn);
+        const prefixed = SPOKEN_PREFIX.exec(text);
+        if (containsPhrase(normalise(text))) attempt = { matched: true };
+        else if (prefixed?.[1] && normalise(prefixed[1]).length > 0) attempt = { matched: false };
+      }
+    }
+    read.set(turn, attempt ?? null);
+    return attempt;
+  };
+
+  const recordsContact = (): ContactRef =>
     elevated ? Object.freeze({ contactId: contact.contactId, assurance: 'verified' }) : contact;
 
   const noteOutsideParty = (): string | undefined => {
@@ -143,58 +201,27 @@ export function createElevationFilter(deps: {
     return ELEVATION_LINES.relocked;
   };
 
-  async function checkPassphraseTurn(
+  function checkPassphraseTurn(
     turn: Turn,
-  ): Promise<{ intercepted: false } | { intercepted: true; line: string; end?: boolean }> {
-    if (!settings.passphrase || !loadPassphrase || lockedOut) return { intercepted: false };
+  ): { intercepted: false } | { intercepted: true; line: string; end?: boolean } {
+    if (!settings.passphrase) return { intercepted: false };
+    const attempt = attemptOf(turn);
+    // Ordinary conversation, not a passphrase attempt.
+    if (attempt === undefined) return { intercepted: false };
 
-    const dtmf = dtmfOf(turn);
-    const text = dtmf === undefined ? partyTextOf(turn) : '';
-
-    let candidate: string | undefined;
-    let explicitAttempt = false;
-
-    if (dtmf !== undefined) {
-      candidate = stripDtmfDelimiters(dtmf);
-      explicitAttempt = candidate.length > 0;
-    } else if (text.length > 0) {
-      const prefixed = SPOKEN_PREFIX.exec(text);
-      if (prefixed?.[1]) {
-        candidate = prefixed[1];
-        explicitAttempt = true;
-      } else {
-        candidate = text;
-        explicitAttempt = false;
-      }
-    }
-
-    if (candidate === undefined || candidate.length === 0) return { intercepted: false };
-
-    const secret = await loadPassphrase();
-    const expected = secret?.reveal();
-    if (expected === undefined || expected.length === 0) {
-      return { intercepted: false };
-    }
-
-    const matched = constantTimeEquals(normalise(candidate), normalise(expected));
-
-    if (!matched && !explicitAttempt) {
-      // Ordinary spoken conversation, not a passphrase attempt.
-      return { intercepted: false };
-    }
-
-    // Either matched or an explicit attempt (DTMF or prefixed spoken code): never let it reach the model.
-    maskedTurns.add(turn);
+    // From here on the turn never reaches the model, and `mask` covers it.
+    if (lockedOut) return { intercepted: true, line: ELEVATION_LINES.lockedOut, end: true };
 
     if (outsidePartyPresent) {
       emit({ state: 'refused', method: 'outside_party' });
       return { intercepted: true, line: ELEVATION_LINES.refusedOutsideParty };
     }
 
-    if (matched) {
-      elevated = true;
-      failedAttempts = 0;
-      emit({ state: 'elevated', method: 'passphrase' });
+    if (attempt.matched) {
+      if (!elevated) {
+        elevated = true;
+        emit({ state: 'elevated', method: 'passphrase' });
+      }
       return { intercepted: true, line: ELEVATION_LINES.unlocked };
     }
 
@@ -220,7 +247,7 @@ export function createElevationFilter(deps: {
       }
     }
 
-    const check = await checkPassphraseTurn(turn);
+    const check = checkPassphraseTurn(turn);
     if (check.intercepted) {
       if (!signal.aborted) {
         mine = true;
@@ -240,13 +267,12 @@ export function createElevationFilter(deps: {
 
   return {
     handler: (inner) => (turn, signal) => handle(inner, turn, signal),
-    currentContact,
+    recordsContact,
     isElevated: () => elevated,
     noteOutsideParty,
     mask(turn) {
-      if (maskedTurns.has(turn)) return '[passphrase redacted]';
-      const text = partyTextOf(turn);
-      if (SPOKEN_PREFIX.test(text)) return '[passphrase redacted]';
+      if (settings.passphrase && attemptOf(turn) !== undefined) return PASSPHRASE_REDACTED;
+      if (SPOKEN_PREFIX.test(partyTextOf(turn))) return PASSPHRASE_REDACTED;
       return undefined;
     },
     spokeLast: () => mine,
