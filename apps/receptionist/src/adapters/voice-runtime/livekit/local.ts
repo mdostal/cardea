@@ -12,7 +12,8 @@ import type { CallOutcome, ConversationHost, ForwardTargetResolver } from '../..
 import { deriveContactId } from '../../../contracts/index.js';
 import { serverRedisConfig, sipBridgeConfigBody, startSipBridge } from '../../channel/phone-sip/bridge.js';
 import type { SipLine } from '../../channel/phone-sip/calls.js';
-import { livekitSipControl, type SipControl } from '../../channel/phone-sip/control.js';
+import type { SipControl } from '../../channel/phone-sip/control.js';
+import { livekitSipControl } from './sip-control.js';
 import type { SipBridgeSettings } from '../../channel/phone-sip/descriptor.js';
 import type { LiveKitSettings } from './descriptor.js';
 import { createLinkServer, type LinkServer } from './link.js';

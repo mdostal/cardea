@@ -1,7 +1,7 @@
 // The slice of LiveKit's SIP service the SIP trunk channel uses (PANT-3025): the trunks and the dispatch rule
 // that put each call to the operator's numbers in its own `sip-<slug>-` room, who called, and the forward.
-// The real one talks to the local livekit-server; livekit-sip does the SIP and RTP. Tests use a fake.
-import { type CreateSipOutboundTrunkOptions, RoomServiceClient, SipCallError, SipClient } from 'livekit-server-sdk';
+// The real one (`voice-runtime/livekit/sip-control.ts`) talks to the local livekit-server; livekit-sip does the
+// SIP and RTP. Tests use a fake.
 
 export const SIP_TRANSPORTS = ['udp', 'tcp', 'tls'] as const;
 export type SipTransport = (typeof SIP_TRANSPORTS)[number];
@@ -54,79 +54,3 @@ export function sipRoomPrefix(slug: string): string {
 
 /** How long a forward rings before it counts as not answered. */
 export const SIP_RING_SECONDS = 25;
-
-const TRANSPORT: Record<SipTransport, number> = { udp: 1, tcp: 2, tls: 3 };
-
-/** The SIP attribute livekit-sip puts the caller's number in. */
-const CALLER_NUMBER = 'sip.phoneNumber';
-/** The identity the dialled leg of a bridged forward joins under. */
-const FORWARD_LEG = 'forward';
-
-export function livekitSipControl(httpUrl: string, apiKey: string, apiSecret: string): SipControl {
-  const sip = new SipClient(httpUrl, apiKey, apiSecret);
-  const rooms = new RoomServiceClient(httpUrl, apiKey, apiSecret);
-  return {
-    async provision(spec) {
-      const name = `cardea-${spec.slug}`;
-      const numbers = [...spec.numbers];
-      const inbound = await sip.createSipInboundTrunk(name, numbers, {
-        allowedAddresses: [...spec.allowedAddresses],
-        authUsername: spec.username,
-        authPassword: spec.password,
-      });
-      const outbound = await sip.createSipOutboundTrunk(name, spec.host, numbers, {
-        transport: TRANSPORT[spec.transport] as CreateSipOutboundTrunkOptions['transport'],
-        authUsername: spec.username,
-        authPassword: spec.password,
-      });
-      const rule = await sip.createSipDispatchRule(
-        { type: 'individual', roomPrefix: sipRoomPrefix(spec.slug) },
-        { name, trunkIds: [inbound.sipTrunkId] },
-      );
-      return {
-        inboundTrunkId: inbound.sipTrunkId,
-        outboundTrunkId: outbound.sipTrunkId,
-        dispatchRuleId: rule.sipDispatchRuleId,
-      };
-    },
-    async release(provisioned) {
-      await Promise.allSettled([
-        sip.deleteSipDispatchRule(provisioned.dispatchRuleId),
-        sip.deleteSipTrunk(provisioned.inboundTrunkId),
-        sip.deleteSipTrunk(provisioned.outboundTrunkId),
-      ]);
-    },
-    async caller(room) {
-      const found = (await rooms.listParticipants(room)).find(
-        (p) => p.identity !== FORWARD_LEG && p.attributes?.[CALLER_NUMBER] !== undefined,
-      );
-      if (!found) return undefined;
-      const number = found.attributes[CALLER_NUMBER];
-      return { identity: found.identity, ...(number ? { number } : {}) };
-    },
-    async refer(room, identity, e164) {
-      await sip.transferSipParticipant(room, identity, `tel:${e164}`);
-    },
-    async dial(room, outboundTrunkId, e164, from) {
-      try {
-        await sip.createSipParticipant(outboundTrunkId, e164, room, {
-          ...(from ? { fromNumber: from } : {}),
-          participantIdentity: FORWARD_LEG,
-          waitUntilAnswered: true,
-          ringingTimeout: SIP_RING_SECONDS,
-        });
-        return 'answered';
-      } catch (error) {
-        // A busy, declined or unanswered call is an answer of its own; anything else is a failure.
-        if (error instanceof SipCallError) return 'not_answered';
-        throw error;
-      }
-    },
-    async bridged(room) {
-      const present = await rooms.listParticipants(room);
-      const caller = present.some((p) => p.identity !== FORWARD_LEG && p.attributes?.[CALLER_NUMBER] !== undefined);
-      return caller && present.some((p) => p.identity === FORWARD_LEG);
-    },
-    deleteRoom: (room) => rooms.deleteRoom(room),
-  };
-}
