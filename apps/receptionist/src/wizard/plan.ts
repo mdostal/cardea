@@ -11,6 +11,7 @@ import { ADDRESS_STEP, ADDRESS_URL_STEP } from './steps/operator-address.js';
 import type { AdapterDescriptor, Answers, Registry, WizardField, WizardStep } from '@cardea/conversation';
 import { FLAYR } from '../adapters/character/flayr.js';
 import { plannedRefusal } from '../adapters/planned.js';
+import { carrierPriceLine, PRICES_AS_OF } from '../adapters/prices.js';
 import { STACK_ASK_ORDER, stackPiece } from '../adapters/stack.js';
 import { BOOKING_CAPABILITY } from '../capabilities.js';
 import { channelKindOf } from '../channels/kind.js';
@@ -802,6 +803,9 @@ function resolve(
                 'Phone companies charge for the number each month and for each minute of calls.',
                 'Choose Plivo to share a number or compare lower rates. It needs a separate speech service.',
                 'Choose Twilio if you prefer one account for both calls and speech.',
+                // Figures before the first spend (PANT-3164); the table and its sources are in adapters/prices.ts.
+                `Typical prices as of ${PRICES_AS_OF}, billed by the phone company and the speech service, not Cardea:`,
+                ...carriers.flatMap((carrier) => carrierPriceLine(carrier) ?? []),
               ].join('\n'),
               fields: [
                 {
