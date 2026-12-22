@@ -185,7 +185,7 @@ cardea meetings capture status studio <id>
 
 When the bot that takes your notes is kept out of a meeting, removed from it, or was never invited, Cardea offers local capture instead (PANT-2763, D97). It never switches to it by itself.
 
-- **The signals.** The receptionist's own joiner was not let in (`not_admitted`), was removed or asked to leave (`removed`), or the meeting ended for it before its calendar end (`ended_early`). A notetaker adapter that can tell whether its bot is in a meeting is asked about the meetings on now, once a minute (`notetaker_removed`, `notetaker_not_admitted`, `notetaker_not_invited`); Circleback cannot, so with it the signal is yours. Your own word, from the app or the command (`reported_removed`, `reported_not_invited`):
+- **The signals.** The receptionist's own joiner was not let in (`not_admitted`), was removed or asked to leave (`removed`), or the meeting ended for it before its calendar end (`ended_early`), or its connection dropped and the one rejoin did not get back in (`dropped`, see [Removed or dropped](#removed-or-dropped)). A notetaker adapter that can tell whether its bot is in a meeting is asked about the meetings on now, once a minute (`notetaker_removed`, `notetaker_not_admitted`, `notetaker_not_invited`); Circleback cannot, so with it the signal is yours. Your own word, from the app or the command (`reported_removed`, `reported_not_invited`):
 
   ```bash
   cardea meetings fallback report studio <id>                      # my notetaker was removed
@@ -196,7 +196,7 @@ When the bot that takes your notes is kept out of a meeting, removed from it, or
 
 - **One offer.** The first signal of a meeting sends one line to your channels (the same ones that tell you about meetings): which receptionist and meeting, whether it counts as an objection, the command for your voice notes or for a capture, and the bridge that keeps the chat from your own tab ([Google Meet chat](live-meet-chat.md#from-your-own-tab)). It names the meeting by its id, never by its title. Later signals of the same meeting send nothing; the command's output carries the offer while it stands. The service cannot open your browser tab, so the chat starts when you run that bridge.
 - **Nothing opens from a signal.** Audio starts only from `meetings.capture.start`, which asks you to confirm, and room audio only after you told everyone. Without a bot you are asked each time.
-- **A removal is an objection.** A host who removed or kept out the receptionist or the notetaker has objected: room audio of that meeting is refused from then on, also for your private notes, and no setting changes that. Your own voice notes (`--tracks mic`) and the chat still work. Not invited, or an early end, is no objection, so a capture with a notice is allowed.
+- **A removal is an objection.** A host who removed or kept out the receptionist or the notetaker has objected: room audio of that meeting is refused from then on, also for your private notes, and no setting changes that. Your own voice notes (`--tracks mic`) and the chat still work. Not invited, a dropped connection, or an early end, is no objection, so a capture with a notice is allowed.
 - **One record.** What you capture and the chat you keep land on the same meeting, so the notes compare with the notetaker's as before. Starting a capture answers the offer (`voice_notes` or `capture`); dismissing it answers `dismissed`. The row keeps only the signal, the times and the answer, and goes with its meeting.
 
 ## In the meeting
@@ -275,7 +275,15 @@ Nobody in the meeting is ever taken for you, whatever they say or call themselve
 | Your limit | `meetings.max_minutes` after it came in | `max_minutes` |
 | Nobody says anything, or nobody is left | Five minutes | `silent` |
 | You ended it | `cardea meetings leave`, or the live view | `operator`, `handed_over` |
-| It was put out, the meeting was closed, or the line went | At once; it does not come back | `removed`, `ended`, `lost` |
+| It was put out, or the meeting was closed | At once; it does not come back | `removed`, `ended` |
+| The line went | When the one rejoin did not get back in (below) | `lost` |
+
+#### Removed or dropped
+
+Being removed and losing the connection are told apart (PANT-2764):
+
+- **Removed.** The host put it out. That is the host's decision, so it never rejoins by itself. The meeting ends `removed`, the live view shows `left` with that reason, and you get the [notetaker fallback offer](#when-the-notetaker-is-out) once, as an objection: your own voice notes and the chat, no room audio.
+- **Dropped.** The joiner reported the connection lost (`lost`). It joins once more, with the same joiner, within `meetings.rejoin_seconds` (30 by default; 0 turns rejoining off). The live view shows `rejoining` with the reason `lost`, then `in_meeting` again with a new conversation. A second drop is not rejoined. When the rejoin does not get back in within that time, the meeting ends `lost` and you get the offer with the signal `dropped`, which is no objection. If the meeting refuses it at the door, it ends `not_admitted`, which is.
 
 Wherever it can still speak, it says that it is leaving. The limits are code and a clock: nothing that is said moves them. One conversation has at most two answers for every minute of `meetings.max_minutes`; talk that is not meant for the receptionist does not count. Anybody in the meeting can send it away. The phrases are English and fixed, and are matched against what was said, so a sentence like "I have to leave at noon" or "I think we're gonna drop" is not one. In a group, "you can leave now" is not taken as a request, because people say it to each other; with its name it is. A phrase that is missing from the list goes to the model, which cannot end the conversation in a meeting: then you or the host remove it.
 
@@ -572,6 +580,7 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 | `meetings.late_join_minutes` | 10 | 0 to 60 | no | How long after the start it still joins; after that the meeting is missed. |
 | `meetings.admit_wait_seconds` | 300 | 30 to 900 | no | How long it waits to be let in. |
 | `meetings.operator_wait_seconds` | 120 | 30 to 600 | no | How long it waits for you after asking you to join. |
+| `meetings.rejoin_seconds` | 30 | 0 to 300 | no | How long the one rejoin after a dropped connection may take; 0 never rejoins. A removal is never rejoined. |
 | `meetings.max_minutes` | 60 | 1 to 240 | yes | The longest it stays in one meeting. |
 | `meetings.max_joins_per_day` | 8 | 1 to 50 | yes | The most meetings it joins in a day. |
 | `meetings.keep_days` | 30 | 1 to 3650 | no, but a shorter period deletes sooner and needs a confirmation | How long a past meeting is kept. |
@@ -744,7 +753,8 @@ A channel adapter that puts a receptionist into a meeting implements `MeetingJoi
 6. Looks once a second whether a leave rule applies (`behaviour/leave-rules.ts`) or the announcement is due again. What is heard passes through `createMeetingBehaviour` (`behaviour/behaviour.ts`) before the conversation: the request to leave, then whether the receptionist is spoken to.
 7. Follows a text media that reports breakout rooms (`onRoom`): `moving` ends the room's conversation without leaving and publishes `changing_room`; `moved` begins the next room's conversation with the opening line and publishes `in_room` with the room's number; `failed` leaves with `room_failed`. The meeting keeps one record, with one conversation per room.
 8. Follows a text media that reports what it can hear (`onHearing`, a look of `captionsOn`, `othersSpeaking` and `othersCaptioned`) through `createHearingMonitor` (`hearing.ts`): publishes `hearing_lost` with `captions_off` or `speech_not_captioned`, says `meetingCannotHearLine` once a meeting, publishes `hearing_restored` when words come through again, and does not count time somebody is shown speaking as silence.
-9. Publishes `meeting.state` events under `meetingId` (never entering the live-call journal or live-call list), with `data` holding ids and enums only.
+9. Rejoins **at most once** after the joiner reports `lost` (never after `removed`): publishes `rejoining` with the reason `lost`, stores `joining`, and joins with the same joiner, bounded by `rejoin_seconds`. A rejoin that does not get in ends `lost` (`not_admitted` when refused at the door).
+10. Publishes `meeting.state` events under `meetingId` (never entering the live-call journal or live-call list), with `data` holding ids and enums only.
 
 ### Conformance suite and adding a joiner
 
