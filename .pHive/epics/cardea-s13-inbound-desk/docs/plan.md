@@ -134,3 +134,7 @@ freshness and source checks for #80. Reuse S13.2a's account connection flow.
 ### S13.15 implementation checks (PANT-2950)
 
 Use dispatch.submit terminal approval for one call per distinct E.164 recipient. Only the running service with a responding receptionist and its own wizard-configured Plivo number can dial. Check cancellation, prior opt-outs and concurrent workers before spending. Fail closed on ambiguous carrier errors to prevent redials. Authenticate callbacks and correlate to the stored outbound request before speaking any approved text. Disclose automation first and screen by keypad. Distinguish a self-reported existing booking from creating a calendar event. Prove all four outcomes, replay handling and refusal paths with fakes. S13.2a remains covered by PANT-2937.
+
+## Shared intake proposal
+
+[Desk orchestration](orchestration.md) proposes an install router and per-item backlog (PANT-3215). The existing isolation rules remain in force pending approval.
