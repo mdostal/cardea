@@ -41,7 +41,7 @@ import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twil
 import { roomSoundClips } from '../adapters/room-sound/clips.js';
 import { googleListening, googleStt } from '../adapters/stt/google.js';
 import { googleSpeech } from '../adapters/tts/google.js';
-import { takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
+import { GEMINI_LIVE_RUNTIME_ID, takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
 import { livekitRuntimeDescriptor, SPEECH_KEY_SECRET } from '../adapters/voice-runtime/livekit/descriptor.js';
 import { phoneRooms } from '../adapters/voice-runtime/livekit/phone.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
@@ -1259,8 +1259,10 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       }
       // Only an explicit voice runtime selection delegates listening to the runtime.
       const runtime = made.get(scope)?.runtime;
-      if (!runtime || !opts.loadMeetingSpeech || process.env.CARDEA_TEST === '1') return;
+      if (!runtime) return;
       const choice = await runtime.choose(scope.id, 'voice_runtime');
+      if (choice?.adapterId === GEMINI_LIVE_RUNTIME_ID) return 'realtime';
+      if (!opts.loadMeetingSpeech || process.env.CARDEA_TEST === '1') return;
       const descriptor = livekitRuntimeDescriptor();
       if (choice?.adapterId !== descriptor.id) return;
       const key = await runtime.access.secretsFor(scope.id, descriptor).get(SPEECH_KEY_SECRET);

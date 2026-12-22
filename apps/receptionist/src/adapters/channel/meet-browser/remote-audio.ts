@@ -50,7 +50,7 @@ declare const window: {
     addEventListener(event: 'track', fn: (event: { track: Track; streams: Stream[] }) => void): void;
   };
   cardeaFrame(packet: unknown): Promise<void>;
-  cardeaCapture?: (enabled: boolean) => void;
+  cardeaCapture?: (enabled: boolean | 'pause') => void;
 };
 
 export function installReceivers() {
@@ -72,6 +72,10 @@ export function installReceivers() {
   };
   window.cardeaCapture = (on) => {
     if (!on) return stop();
+    if (on === 'pause') {
+      enabled = false;
+      return;
+    }
     enabled = true;
     if (failed) return fail();
     void context.resume().catch(fail);
@@ -173,7 +177,7 @@ export function installReceivers() {
   });
 }
 
-export function toggleCapture(on: boolean) {
+export function toggleCapture(on: boolean | 'pause') {
   if (!window.cardeaCapture) return false;
   window.cardeaCapture(on);
   return true;
