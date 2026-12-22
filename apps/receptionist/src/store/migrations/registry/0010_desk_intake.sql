@@ -1,7 +1,8 @@
 -- Shared LinkedIn intake through the install desk (S13.17, PANT-3240, D103).
 -- Forward-only: never edit this file after it ships; add the next number instead.
 
--- One enrolled connection per provider account (the lease). `generation` is the fence: it goes up at each
+-- The install's enrolled connection per provider (the lease): one active row per provider, so a second
+-- enrollment is refused rather than registered twice. `generation` is the fence: it goes up at each
 -- enrollment, and every item records the generation it was admitted under. A drained connection keeps its
 -- row and its items; only an active one admits arrivals.
 create table desk_connections (
@@ -13,7 +14,7 @@ create table desk_connections (
   created_at integer not null,
   updated_at integer not null
 ) strict;
-create unique index desk_connections_one_lease on desk_connections (provider, account) where state = 'active';
+create unique index desk_connections_one_lease on desk_connections (provider) where state = 'active';
 
 -- One row per arrival, deduplicated by connection and stable provider item id (or a manual paste's
 -- submission id). `staged_json` holds the current item only, until the destination has it or it is held.
@@ -25,7 +26,7 @@ create table desk_items (
   source text not null,
   thread_key text not null,
   revision integer not null,
-  state text not null check (state in ('received', 'assigned', 'delivered', 'held', 'quarantined')),
+  state text not null check (state in ('received', 'assigned', 'delivered', 'held')),
   rule text,
   destination text,
   category text,
@@ -35,6 +36,8 @@ create table desk_items (
   hold_reason text,
   reply_id text,
   staged_json text,
+  -- A worker's claim on the item until this time (ms); a crashed worker's claim simply runs out.
+  lease_until integer,
   received_at integer not null,
   updated_at integer not null,
   unique (connection_id, dedupe_key)
