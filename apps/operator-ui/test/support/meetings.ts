@@ -2,6 +2,8 @@
 // server does: every input is checked with the operation's own schema, a confirmed operation asks for
 // its exact text, and what an action changed is what the next `meetings.list` says. Placeholder titles,
 // example domains, invented links and the fictional number range only.
+
+import { followUpShow } from '../../../receptionist/src/operations/ops/meeting-contacts.ts';
 import {
   meetingsAdmitOperation,
   meetingsApproveOperation,
@@ -35,6 +37,7 @@ export const MEETING_OPERATIONS = {
   meetingsSyncOperation,
   meetingsChatImportOperation,
   meetingsChatListOperation,
+  followUpShow,
 };
 const byName = new Map(Object.values(MEETING_OPERATIONS).map((op) => [op.name as string, op]));
 
@@ -69,6 +72,17 @@ export interface FakeChatLine {
 }
 
 /** What the invitation of a meeting says, by the meeting's id. */
+/** One person of a fake follow-up packet, best fit first; names, quotes and lines are outside text. */
+export interface FakeFollowUp {
+  name: string;
+  state?: 'draft' | 'approved' | 'rejected';
+  fit: number;
+  segments?: string[];
+  offer?: { text: string; source: 'chat' | 'transcript' };
+  need?: { text: string; source: 'chat' | 'transcript' };
+  draft?: string;
+}
+
 export type Says = Record<string, { title?: string; organiser?: string }>;
 
 export interface MeetingsServer {
@@ -89,6 +103,8 @@ export interface MeetingsServer {
   settings: { setting: string; value: string | number | boolean }[];
   /** The chat of each meeting; an import of a new meeting adds `m-chat`. */
   chats: Record<string, FakeChatLine[]>;
+  /** The follow-up packet of each meeting (PANT-2767). */
+  followups: Record<string, FakeFollowUp[]>;
 }
 
 const json = (status: number, body: unknown) =>
@@ -193,6 +209,33 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
         const next = last !== undefined && last < all.length ? last : null;
         return { data: { meeting: input.id, total: all.length, messages, next }, untrusted };
       }
+      case 'meetings.followup.show': {
+        const all = server.followups[String(input.id)] ?? [];
+        const quote = (q: FakeFollowUp['offer'], i: number) =>
+          q ? { source: q.source, message: `chat-${i + 1}` } : null;
+        const people = all.map((p, i) => ({
+          rank: i + 1,
+          contact: `person-${i + 1}`,
+          state: p.state ?? 'draft',
+          fit: p.fit,
+          segments: (p.segments ?? []).map((_, j) => ({ number: j + 1 })),
+          offer: quote(p.offer, i),
+          need: quote(p.need, i),
+          ...(p.draft === undefined ? { draft: null } : {}),
+        }));
+        const untrusted: Untrusted = {};
+        all.forEach((p, i) => {
+          untrusted[`people[${i}].name`] = outside(p.name);
+          (p.segments ?? []).forEach((text, j) => {
+            untrusted[`people[${i}].segments[${j}].text`] = { text, source: 'operator', truncated: false };
+          });
+          if (p.offer) untrusted[`people[${i}].offer.text`] = outside(p.offer.text);
+          if (p.need) untrusted[`people[${i}].need.text`] = outside(p.need.text);
+          if (p.draft !== undefined)
+            untrusted[`people[${i}].draft`] = { text: p.draft, source: 'summary', truncated: false };
+        });
+        return { data: { built_at: all.length ? minutes(-30) : null, people }, untrusted };
+      }
       case 'meetings.open':
         return row?.way_in === 'dial_in'
           ? { data: { id: input.id }, untrusted: { number: outside(NUMBER), digits: outside(DIGITS) } }
@@ -213,6 +256,7 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
     broken: false,
     settings: [{ setting: 'meetings.max_minutes', value: 60 }],
     chats: {},
+    followups: {},
     refuse: (name, message) => refusals.set(name, message),
     fetch: (async (url: string, init: RequestInit) => {
       if (server.offline) throw new TypeError('fetch failed');
@@ -261,7 +305,9 @@ export const clientOf = (server: MeetingsServer) =>
 
 /** The operations that did something, in order, without the reads. */
 export const actions = (server: MeetingsServer): Ran[] =>
-  server.ran.filter(({ name }) => !['meetings.list', 'meetings.show', 'meetings.chat.list'].includes(name));
+  server.ran.filter(
+    ({ name }) => !['meetings.list', 'meetings.show', 'meetings.chat.list', 'meetings.followup.show'].includes(name),
+  );
 
 let seq = 5_000;
 /** A `meeting.state` as it comes off the stream: no session, ids and codes only. */
