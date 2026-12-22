@@ -70,11 +70,17 @@ export interface ElevationFilter {
   spokeLast(): boolean;
 }
 
-const SPOKEN_PREFIX = /^(?:passphrase|access\s+code|secret\s+code|unlock\s+code|code)\s*[:-]?\s+(.+)$/i;
+// A spoken attempt names itself ("passphrase ...", "my code is ..."). A wrong phrase said with no such cue is
+// ordinary speech: nothing can tell it from any other line, so it is neither counted nor covered.
+const SPOKEN_PREFIX =
+  /^(?:my\s+)?(?:passphrase|pass\s+phrase|access\s+code|secret\s+code|unlock\s+code|code)(?:\s+is)?\s*[:-]?\s+(.+)$/i;
 
 /** Letters and digits only, case-folded: "Cedar-bridge 42." and "cedar bridge 42" are the same phrase. */
 function normalise(text: string): string {
-  return text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  return text
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '');
 }
 
 function digestOf(text: string): Buffer {
@@ -195,7 +201,9 @@ export function createElevationFilter(deps: {
     return ELEVATION_LINES.relocked;
   };
 
-  function checkPassphraseTurn(turn: Turn): { intercepted: false } | { intercepted: true; line: string; end?: boolean } {
+  function checkPassphraseTurn(
+    turn: Turn,
+  ): { intercepted: false } | { intercepted: true; line: string; end?: boolean } {
     if (!settings.passphrase) return { intercepted: false };
     const attempt = attemptOf(turn);
     // Ordinary conversation, not a passphrase attempt.
