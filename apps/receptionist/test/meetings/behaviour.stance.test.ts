@@ -105,9 +105,20 @@ describe('the receptionist takes part in a meeting (PANT-2716)', () => {
     expect(h.spoken().at(-1)).not.toContain('Goodbye');
     await h.pass(1);
     expect(h.spoken().at(-1)).toContain('Goodbye');
+    await h.pass(3500);
     expect(await h.say('Wait, hold on.')).toEqual(["I'm still here. Go ahead."]);
     await h.pass(6000);
     expect(await h.say('Please note the new deadline.')).toEqual(['I have that.']);
+    expect(h.link.leaveCalls).toHaveLength(0);
+  });
+
+  it('cancels the check on wait before it says goodbye', async () => {
+    h = await behaviourHome({ decisions: [GOODBYE] });
+    await h.arrive();
+    await h.say('That concludes the review.');
+    expect(await h.say('Wait!')).toEqual(["I'm still here. Go ahead."]);
+    await h.pass(11000);
+    expect(h.spoken().join(' ')).not.toContain('Goodbye');
     expect(h.link.leaveCalls).toHaveLength(0);
   });
 
@@ -116,7 +127,7 @@ describe('the receptionist takes part in a meeting (PANT-2716)', () => {
     await h.arrive();
     await h.say('That concludes the review.');
     await h.pass(5000);
-    await h.pass(1500);
+    await h.pass(5000);
     expect(await h.over()).toEqual(['ended', 'outcome']);
     expect(h.link.leaveCalls).toHaveLength(1);
   });

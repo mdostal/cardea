@@ -241,7 +241,8 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
       let timer: unknown;
       await new Promise<void>((resolve) => {
         wake = resolve;
-        timer = timers.setInterval(kick, phase === 'check' ? 5000 : 1500);
+        // Meet can take 3.5 seconds to fall back from speech recognition to a caption.
+        timer = timers.setInterval(kick, 5000);
       });
       timers.clearInterval(timer);
     }

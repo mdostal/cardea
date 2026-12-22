@@ -49,7 +49,7 @@ describe('the operator in a meeting (J3.89)', () => {
     // Held by a person or not, it leaves when somebody asks it to.
     await take(h);
     expect(await h.say('Please leave the meeting.')).toEqual([LEAVING]);
-    await h.pass(1500);
+    await h.pass(5000);
     expect(await h.over()).toEqual(['ended', 'asked_to_leave']);
     const { lines } = await h.record();
     expect(lines.map(({ role, text }) => [role, text])).toEqual(
