@@ -20,7 +20,15 @@ import {
   NoDisplayError,
   PLANNED_DISPLAY_ADAPTERS,
 } from './display.js';
-import { type GoogleMeetRoomSound, googleMeet } from './google-meet.js';
+import { writeExtension } from './extension/bundle.js';
+import {
+  ExtensionMissingError,
+  extensionSteps,
+  openExtensionChrome,
+  signInSteps,
+  type ExtensionChrome,
+} from './extension/chrome.js';
+import { type GoogleMeetRoomSound, googleMeet, type MeetBrowser } from './google-meet.js';
 import {
   BOT_TOOLS,
   createMeetBrowserJoiner,
@@ -70,6 +78,8 @@ export interface MeetBrowserOptions {
   holdDisplay?: typeof holdDisplay;
   /** Test seam: how a display is proved by starting Chrome on it (`proveDisplay`). */
   proveDisplay?: typeof proveDisplay;
+  /** Test seam: how extension mode opens the receptionist's Chrome (`openExtensionChrome`). */
+  openExtensionChrome?: typeof openExtensionChrome;
 }
 
 /** What `cardea doctor` says about the display the Meet Chrome draws on. */
@@ -182,6 +192,13 @@ export async function checkBot(
 
 /** What the operator reads about how Cardea opens Google Meet. */
 export function meetChromeText(mode: GoogleMeetChromeMode): string[] {
+  if (mode === 'extension')
+    return [
+      "Google Meet joins through the Cardea extension in the receptionist's own Chrome profile: an ordinary Chrome with no automation, test or debugging switch.",
+      'Sign in to the Google account once in that profile, and load the Cardea extension there once (cardea doctor prints the folder and the steps). Your Google sign-in stays in Chrome; Cardea never reads it.',
+      'The extension can only open and act in Google Meet windows it opened for Cardea, and talks only to Cardea on this machine (127.0.0.1).',
+      'Leave the receptionist\'s Chrome window closed before a meeting; Cardea starts it and closes it again.',
+    ];
   return mode === 'attach'
     ? [
         'For each meeting, Cardea opens that same Chrome itself: an ordinary Chrome window, not a test browser.',
@@ -219,8 +236,8 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
         id: 'bot',
         title: 'Joining meetings by link',
         help: [
-          'For Meet set google_account and bind joiner.google_password for hidden sign-in.',
-          ...meetChromeText('attach'),
+          ...meetChromeText('extension'),
+          'In attach mode (google_meet_chrome attach) set google_account and bind joiner.google_password for hidden sign-in.',
           '',
           'For Zoom and Teams:',
           setupText(DEFAULT_BOT_URL),
@@ -252,6 +269,7 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
         meet_camera: cameraMode,
         display: choice,
         display_existing_ok: existingOk,
+        extension_port: port,
       } = MeetBrowserSettingsSchema.parse(settings ?? {});
       const { openWire, clock = realClock, resolveVoice, env = process.env } = opts;
       const prove = opts.proveDisplay ?? proveDisplay;
@@ -261,12 +279,37 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
       const display: DisplayHold = (opts.holdDisplay ?? holdDisplay)({ choice, existingOk, env });
       const voice = await resolveVoice?.(scope);
       const tts = async () => opts.tts?.(scope);
-      const accountStatus = profileAccount(
+      const openExtension = (dir: string) =>
+        (opts.openExtensionChrome ?? openExtensionChrome)(dir, { port, display });
+      // The folder the operator loads, written before anything asks for it.
+      const extensionFolder = mode === 'extension' && scope.dir ? writeExtension(scope.dir, port).folder : undefined;
+      const attachedAccount = profileAccount(
         scope.dir,
         mode === 'attach' && choice !== 'desktop' ? account : undefined,
         () => openAttachedChrome(scope.dir, display),
         () => scope.secrets.get('GOOGLE_PASSWORD'),
       );
+      /** In extension mode the profile's sign-in is read from Meet by the extension; D102 is attach only. */
+      async function extensionAccount(_signIn: boolean, current?: MeetBrowser) {
+        let chrome = current as ExtensionChrome | undefined;
+        let status: 'signed_in' | 'signed_out' | 'unknown' = 'unknown';
+        try {
+          chrome ??= await openExtension(scope.dir);
+          status = await chrome.account();
+        } catch {
+          /* unknown */
+        } finally {
+          if (!current) await chrome?.close().catch(() => {});
+        }
+        return { status, checked_at: new Date().toISOString() };
+      }
+      const accountStatus = mode === 'extension' ? extensionAccount : attachedAccount;
+      const opener =
+        mode === 'launch'
+          ? openChrome
+          : mode === 'extension'
+            ? openExtension
+            : (dir: string) => openAttachedChrome(dir, display);
       const joiner = createMeetBrowserJoiner({
         botUrl,
         clock,
@@ -274,9 +317,9 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
           scope.dir,
           tts,
           clock,
-          mode === 'launch' ? openChrome : (dir) => openAttachedChrome(dir, display),
+          opener,
           {
-            ...(mode === 'attach' && opts.onChat
+            ...(mode !== 'launch' && opts.onChat
               ? { onChat: async (id: string, lines: LiveChatLine[]) => opts.onChat?.(scope, id, lines) }
               : {}),
             resolveCamera: () => opts.camera?.(scope, cameraMode),
@@ -286,7 +329,9 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
           },
           opts.roomSound?.(scope),
           async () => opts.stt?.(scope),
-          async (browser) => (await accountStatus(true, browser)).status === 'signed_in',
+          mode === 'extension'
+            ? async (browser) => (await extensionAccount(false, browser)).status !== 'signed_out'
+            : async (browser) => (await accountStatus(true, browser)).status === 'signed_in',
         ),
         ...(openWire === undefined ? {} : { openWire }),
       });
@@ -305,7 +350,8 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
         setup: () =>
           [
             'For Meet, approve sign-in after adding the browser joiner.',
-            scope.dir && login(),
+            mode === 'extension' ? scope.dir && signInSteps(scope.dir) : scope.dir && login(),
+            ...(extensionFolder ? [extensionSteps(scope.dir, extensionFolder)] : []),
             ...meetChromeText(mode),
             'For Zoom and Teams only, use joinly.',
             setupText(botUrl, voice),
@@ -314,6 +360,41 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
           if (account && mode === 'attach' && choice !== 'desktop' && depth !== 'reachable') return { ok: true };
           const ready = scope.dir && profileReady(scope.dir);
           const chrome = scope.dir && chromeForScope(scope.dir);
+          if (ready && chrome && mode === 'extension' && depth !== 'reachable') {
+            // Starts the receptionist's Chrome as a meeting would: the extension must connect from it, and
+            // Meet must show the profile signed in. Each failure says what the operator does about it.
+            const meet = await openExtension(scope.dir).then(
+              async (opened) => {
+                try {
+                  return (await opened.account()) === 'signed_out'
+                    ? {
+                        ok: false as const,
+                        reason: "the receptionist's Chrome profile is signed out of Google, so Google Meet would not let it in.",
+                        fix: signInSteps(scope.dir),
+                      }
+                    : { ok: true as const };
+                } finally {
+                  await opened.close();
+                }
+              },
+              (error: unknown) =>
+                error instanceof ExtensionMissingError
+                  ? { ok: false as const, reason: `${error.message}.`, fix: error.fix }
+                  : error instanceof NoDisplayError
+                    ? { ok: false as const, reason: `Google Meet has no display for Chrome: ${error.reason}`, fix: error.fix }
+                    : {
+                        ok: false as const,
+                        reason: "the receptionist's Chrome did not start.",
+                        fix: 'Run google-chrome-stable --version to check Chrome runs on this machine, then run cardea doctor again.',
+                      },
+            );
+            if (!meet.ok) return meet;
+            if ((await tts())?.formats.length)
+              return {
+                ok: true,
+                says: 'Google Meet has the receptionist\'s signed-in Chrome with the Cardea extension, and a voice. Zoom and Teams need joinly separately.',
+              };
+          }
           if (ready && chrome && mode === 'attach') {
             // Google Meet is set up here. The display is proved by starting Chrome on it, not by finding
             // a program: a throwaway profile, closed again. Nothing is installed or changed.
@@ -349,7 +430,10 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
           if (bot.ok || !scope.dir) return bot;
           return {
             ...bot,
-            fix: `For Google Meet, set up TTS and approve hidden sign-in: ${login()} For Zoom or Teams: ${bot.fix}`,
+            fix:
+              mode === 'extension'
+                ? `For Google Meet, set up TTS and sign in once: ${signInSteps(scope.dir)} For Zoom or Teams: ${bot.fix}`
+                : `For Google Meet, set up TTS and approve hidden sign-in: ${login()} For Zoom or Teams: ${bot.fix}`,
           };
         },
         run: () => Promise.reject(new Error(ONLY_MEETINGS)),

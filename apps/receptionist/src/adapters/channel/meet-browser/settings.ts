@@ -39,8 +39,12 @@ function isBotAddress(value: string): boolean {
   return isLoopbackUrl(url) && url.pathname === '/' && url.search === '' && url.hash === '';
 }
 
-/** `attach`: a normal Chrome Cardea steers over a loopback port. `launch`: a Chrome under test control. */
-export const GOOGLE_MEET_CHROME_MODES = ['attach', 'launch'] as const;
+/**
+ * `extension`: the receptionist's ordinary Chrome, signed in once by the operator, joins through the Cardea
+ * extension (D96). `attach`: a normal Chrome Cardea steers over a loopback port. `launch`: a Chrome under
+ * test control.
+ */
+export const GOOGLE_MEET_CHROME_MODES = ['extension', 'attach', 'launch'] as const;
 export type GoogleMeetChromeMode = (typeof GOOGLE_MEET_CHROME_MODES)[number];
 
 /** What the Google Meet camera draws: the character's images, or its live 3D face. */
@@ -56,11 +60,15 @@ export const MeetBrowserSettingsSchema = z.strictObject({
     .refine(isBotAddress, 'must be an http loopback address of this machine, such as http://127.0.0.1:8765')
     .default(DEFAULT_BOT_URL),
   /**
-   * How Google Meet is opened. `attach` (the default): Cardea opens the receptionist's own Google Chrome,
-   * an ordinary one with no test switches, and steers it through a control port only this machine can
-   * reach. `launch`: Chrome is started under test control, which Google turns away; for tests only.
+   * How Google Meet is opened. `extension` (the default, D96): Cardea starts the receptionist's own Google
+   * Chrome, an ordinary one with no automation, test or debugging switch, and the Cardea extension the
+   * operator loaded in it once joins the meeting with the profile's own sign-in. `attach`: Cardea steers
+   * that Chrome through a control port only this machine can reach (PANT-2851). `launch`: Chrome is started
+   * under test control, which Google turns away; for tests only.
    */
-  google_meet_chrome: z.enum(GOOGLE_MEET_CHROME_MODES).default('attach'),
+  google_meet_chrome: z.enum(GOOGLE_MEET_CHROME_MODES).default('extension'),
+  /** The loopback port the Cardea extension connects to Cardea on, in extension mode. One per receptionist. */
+  extension_port: z.number().int().min(1024).max(65_535).default(47_831),
   /**
    * What the Google Meet camera draws. `stills` (the default): the character's images for each state.
    * `character.live-face`: the character's own rigged 3D model, moved by the conversation state and the
