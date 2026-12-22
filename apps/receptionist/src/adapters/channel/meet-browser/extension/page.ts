@@ -15,6 +15,7 @@ import {
   type DoorView,
   frameShim,
   meetDoor,
+  voicePcm,
   voicePlay,
   voiceRoomSound,
   voiceStop,
@@ -105,6 +106,10 @@ export function extensionMeetPage(link: ExtensionLink, capture = false, pause = 
     async read() {
       if (!(await door()).inside) return undefined;
       return current().evaluate(snapshot);
+    },
+    /** Queues raw 24 kHz 16-bit mono PCM on the page's audio clock (live voice runtimes). */
+    pcm: async (audio: Buffer) => {
+      await current().evaluate(voicePcm, audio.toString('base64'));
     },
     play: async (audio: Uint8Array) =>
       optional(await current().evaluate(voicePlay, Buffer.from(audio).toString('base64'))),
