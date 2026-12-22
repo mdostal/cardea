@@ -95,8 +95,8 @@ describe('call notes (s7-call-notes)', () => {
     expect(notes).toEqual({
       state: 'written',
       topics: [
-        { title: 'Kitchen project', points: ['Wants a quote for a walnut table.'] },
-        { title: 'Timing', points: ['Needs it before March.'] },
+        { title: 'Kitchen project', points: [{ text: 'Wants a quote for a walnut table.' }] },
+        { title: 'Timing', points: [{ text: 'Needs it before March.' }] },
       ],
       actions: [
         { owner: 'operator', owner_name: null, text: 'Send a quote by Friday.' },
@@ -108,6 +108,8 @@ describe('call notes (s7-call-notes)', () => {
     });
     const envelope = buildUntrustedEnvelope(callsNotesOperation.output, notes);
     expect(envelope.untrusted['topics[0].title']?.text).toBe('Kitchen project');
+    expect(envelope.untrusted['topics[1].points[0].text']?.text).toBe('Needs it before March.');
+    expect(envelope.data).toMatchObject({ topics: [{ points: [{}] }, { points: [{}] }] });
     expect(envelope.untrusted['actions[2].owner_name']?.text).toBe('Sam Example');
     expect(JSON.stringify(envelope.data)).not.toContain('walnut');
     expect(JSON.stringify(envelope.data)).not.toContain('Sam Example');

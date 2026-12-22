@@ -217,7 +217,9 @@ export const callsCompareOperation: Operation<typeof compareInput, typeof compar
 const notesInput = z.strictObject({ id: recordIdField, slug: slugField.optional() });
 const notesOutput = z.strictObject({
   state: z.enum(['unavailable', 'waiting', 'written', 'failed']),
-  topics: z.array(z.strictObject({ title: summaryText(), points: z.array(summaryText()) })).optional(),
+  topics: z
+    .array(z.strictObject({ title: summaryText(), points: z.array(z.strictObject({ text: summaryText() })) }))
+    .optional(),
   actions: z
     .array(z.strictObject({ owner: z.enum(ACTION_OWNERS), owner_name: summaryText().nullable(), text: summaryText() }))
     .optional(),
@@ -250,7 +252,7 @@ export const callsNotesOperation: Operation<typeof notesInput, typeof notesOutpu
     const notes = JSON.parse(row.result) as CallNotes;
     return {
       state: 'written',
-      topics: notes.topics,
+      topics: notes.topics.map((t) => ({ title: t.title, points: t.points.map((text) => ({ text })) })),
       actions: notes.actions.map((a) => ({ owner: a.owner, owner_name: a.ownerName, text: a.text })),
     };
   },
