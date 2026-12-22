@@ -12,8 +12,10 @@ const fixtures = {
   chooser: `Choose an account<button data-identifier="${email}" onclick="location.href='/password'">Desk</button>`,
   identifier: `<input id="identifierId"><button id="identifierNext" onclick="if(identifierId.value==='${email}')location.href='/password'">Next</button>`,
   password: `<span id="displayIdentifier">${email}</span><input type="password" name="Passwd"><button id="passwordNext" onclick="if(document.querySelector('input').value)location.href='https://myaccount.google.com/'">Next</button>`,
-  success: `<button aria-label="Google Account: Desk (${email})">Desk</button>`,
-  wrong: '<button aria-label="Google Account: Other (other@example.invalid)">Other</button>',
+  // As the real page: its own links carry "Google Account" labels before the account button.
+  success: `<a href="#" aria-label="Google Account settings">Home</a><button aria-label="Google Account: Desk  \n(${email})">Desk</button>`,
+  wrong:
+    '<a href="#" aria-label="Google Account settings">Home</a><button aria-label="Google Account: Other (other@example.invalid)">Other</button>',
   phone: 'Check your phone',
   code: 'Enter the code',
   captcha: 'I am not a robot',
