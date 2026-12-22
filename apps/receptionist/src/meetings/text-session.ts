@@ -72,6 +72,8 @@ export interface TextSessionDeps {
   held?(): boolean;
   onEvent?(event: import('../contracts/index.js').RuntimeEvent): void;
   media: TextMeetingMedia;
+  closing?(): 'check' | 'goodbye' | undefined;
+  cancelEnd?(): void;
   mayInterrupt?(text?: string, speaker?: string): boolean;
   onAudio?(metric: MeetingAudioMetric): void;
   conversation: LiveConversation;
@@ -230,6 +232,24 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
     }
   }
 
+  // Playback may have been interrupted before the final caption reached the queue.
+  // Wait from the end of playback, waking immediately on speech or an external stop.
+  async function listenBeforeLeaving(stop: AbortSignal) {
+    const phase = deps.closing?.();
+    if (!phase || stop.aborted) return;
+    if (!queue.length) {
+      let timer: unknown;
+      await new Promise<void>((resolve) => {
+        wake = resolve;
+        timer = timers.setInterval(kick, phase === 'check' ? 5000 : 1500);
+      });
+      timers.clearInterval(timer);
+    }
+    if (phase === 'check' ? queue.length : queue.some(({ text }) => /\b(?:wait|hold on)\b/i.test(text))) {
+      deps.cancelEnd?.();
+    }
+  }
+
   /** Hands what is heard to the conversation, one turn at a time, until `stop` or `over`. */
   async function turns(stop: AbortSignal, over: () => boolean): Promise<void> {
     stop.addEventListener('abort', kick, { once: true });
@@ -256,6 +276,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
             reply: true,
             speechEnd,
           });
+          await listenBeforeLeaving(stop);
           speechEnd = undefined;
         } else if (event.type === 'end') {
           endEvent = true;

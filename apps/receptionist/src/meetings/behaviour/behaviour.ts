@@ -27,6 +27,7 @@ import {
   meetingRecordingAnswer,
   type Stance,
 } from './lines.js';
+import { plain } from './text.js';
 import {
   asks,
   asksAboutRecording,
@@ -80,6 +81,9 @@ export interface MeetingBehaviourDeps {
 export interface MeetingBehaviour {
   readonly names: MeetingNames;
   readonly stance: Stance;
+  proposeEnd(): void;
+  closing(): 'check' | 'goodbye' | undefined;
+  cancelEnd(): void;
   /** Raw audio has no words yet. In a group, wait for the address matcher. */
   mayInterrupt(text?: string, speaker?: string): boolean;
   /** The rules around the engine of every conversation held in this meeting. */
@@ -119,6 +123,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     deps.listen === 'addressed' || deps.operatorAttends === true || (deps.otherAttendees ?? 0) > CONVERSATION_PEOPLE;
   let reportsParticipants = true;
   /** Somebody was heard: from then on a repeated announcement does not open the conversation again. */
+  let proposed = false;
+  let closing: 'check' | 'goodbye' | undefined;
   let heard = false;
   let spokenTo = false;
   let announcedAt = Number.NEGATIVE_INFINITY;
@@ -208,6 +214,33 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       if (last !== undefined) last.until = Math.max(last.until, clock.now() + FOLLOW_UP_MS);
     }
 
+    async function* goodbye(signal: AbortSignal, check: boolean): AsyncGenerator<ReplyEvent> {
+      try {
+        if (check) {
+          closing = 'check';
+          const question = "I'll end the meeting now unless there's anything else.";
+          inner.noteExchange?.({ said: question });
+          yield* answer(question);
+          if (signal.aborted) return;
+          if (!closing) {
+            yield* answer("I'm still here. Go ahead.");
+            return;
+          }
+        }
+        closing = 'goodbye';
+        yield line(meetingLeavingLine(names.receptionistName, names.openingLine !== undefined));
+        if (signal.aborted) return;
+        if (!closing) {
+          yield* answer("I'm still here. Go ahead.");
+          return;
+        }
+        leaving = true;
+        yield { type: 'end', sessionId, reason: check ? 'meeting_complete' : ASKED_TO_LEAVE };
+      } finally {
+        closing = undefined;
+      }
+    }
+
     /** The name the engine recorded, as it may be read back. */
     const nameNow = (): string | undefined => readableName(inner.facts?.()[NAME_FACT]);
 
@@ -223,9 +256,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       deafSaid = false;
 
       if (asksToLeave(text, { receptionistName: names.receptionistName, group: onlyAddressed })) {
-        leaving = true;
-        yield line(meetingLeavingLine(names.receptionistName, names.openingLine !== undefined));
-        yield { type: 'end', sessionId, reason: ASKED_TO_LEAVE };
+        yield* goodbye(signal, false);
         return;
       }
       // Decided already (the operator was asked to come): nothing is answered, and nothing is counted.
@@ -256,6 +287,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       const nameBefore = nameNow();
 
       let reply: string | undefined;
+      proposed = false;
       let ended = false;
       for await (const event of inner.handler(whole, signal)) {
         if (event.type === 'reply') {
@@ -281,6 +313,11 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       if (ended || signal.aborted) return;
 
       // A name given now is read back once: the captions mishear names. A correction is taken as it is.
+      // Someone leaving individually is not a decision to close the room (PANT-2716).
+      if (proposed && reply === undefined && !/\b(?:drop(?:ping)?(?: off)?|wrapping up|leaving)\b/.test(plain(text))) {
+        yield* goodbye(signal, true);
+        return;
+      }
       const given = nameNow();
       if (name === 'correcting' && given !== undefined && given !== nameBefore) name = 'confirmed';
       let out = reply === undefined ? '' : shape(reply, false);
@@ -323,7 +360,15 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   return {
     names,
     stance,
+    proposeEnd() {
+      proposed = true;
+    },
+    closing: () => closing,
+    cancelEnd() {
+      closing = undefined;
+    },
     mayInterrupt(text, speaker) {
+      if (closing && text !== undefined && /\b(?:wait|hold on)\b/.test(plain(text))) return true;
       const label = speaker?.trim();
       const group = onlyAddressed || (label && label !== UNNAMED_SPEAKER && voices.size > 0 && !voices.has(label));
       // Words that are not answered would leave silence where the reply was: "..., to be honest."

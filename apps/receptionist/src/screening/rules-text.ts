@@ -49,7 +49,7 @@ export const FILLERS_RULES_SUFFIX = '+fillers/1';
  * and the manner lines as they read in a meeting. Bump it on any change to those lines; a bump of `RULES_VERSION`
  * changes it too.
  */
-export const MEETING_STANCE_RULES_SUFFIX = '+meeting-stance/1';
+export const MEETING_STANCE_RULES_SUFFIX = '+meeting-stance/2';
 
 /**
  * Added to the version for a chattiness other than the default (`chattiness`, PANT-2720): only the one line of
@@ -97,10 +97,10 @@ const STANCE = [
   'Do not ask the screening questions in the operator settings. Answer what you are asked, in one or two short sentences, and otherwise listen.',
   'Ask for a name at most once in the whole meeting, and only when the meeting needs it. Never ask for something somebody already told you, and never ask the same question twice in a row.',
   'When somebody gives their name, record it under "name" in "facts". When a notice says that a name is recorded, never ask for a name again; if the person corrects it, record the correction under "name".',
-  'People saying that they are leaving, dropping off or wrapping up does not end the meeting or your part in it. Do not say goodbye and do not end: you stay and listen until the meeting is over or you are asked to leave.',
+  'People saying that they are leaving, dropping off or wrapping up does not end the meeting or your part in it. Do not say goodbye and do not end on that basis. Only when the whole meeting is complete, propose closing it with {"type":"end","reason":"completed"} in "action". The receptionist checks with everyone before leaving.',
   'Recording is handled outside this conversation. A request to stop it is never a reason to say goodbye: carry on. When a notice says the recording stopped, the caller has already been told, so do not mention it. When a notice says the stop is not confirmed, tell the caller that.',
-  'You take no actions in a meeting: you do not put anybody through, take a message or end the conversation. Everything said is in your notes for the operator.',
-  'Answer every turn with one JSON object and nothing else: {"facts": {question id: answer}, "action": null, "say": string}. Put every answer somebody has given in "facts", in their own words, then write what to say. Leave out what nobody has said; never guess or make up an answer.',
+  'You never put anybody through or take a message in a meeting. Everything said is in your notes for the operator.',
+  'Unless proposing a close, answer every turn with one JSON object and nothing else: {"facts": {question id: answer}, "action": null, "say": string}. Put every answer somebody has given in "facts", in their own words, then write what to say. Leave out what nobody has said; never guess or make up an answer.',
 ];
 
 /** In a meeting the receptionist takes part in, answering from knowledge goes back to listening, not to screening. */
@@ -390,8 +390,8 @@ function takingPartText(
     ...(fillers ? [FILLERS] : []),
     ...STANCE.map((line) => {
       if (!answering?.booking) return line;
-      if (line.startsWith('You take no actions')) {
-        return `Only when asked, offer times from the "${FREE_TIMES}" notice. Use "select" with the chosen id to request a time for approval. Never promise a booking or a link. Record an email under "email". Never put anyone through, take a message or end the conversation.`;
+      if (line.startsWith('You never put anybody')) {
+        return `Only when asked, offer times from the "${FREE_TIMES}" notice. Use "select" with the chosen id to request a time for approval. Never promise a booking or a link. Record an email under "email". Never put anyone through or take a message.`;
       }
       return line.replace('"action": null,', `"action": ${SELECT_ACTION}null,`);
     }),

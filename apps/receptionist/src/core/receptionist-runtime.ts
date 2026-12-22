@@ -129,6 +129,7 @@ export interface MeetingPath {
   openingLine(mode: 'screen' | 'message_only'): string;
   /** `meetings.stance`: take part in the meeting (the default), or screen it as a call (PANT-2716). */
   stance?: MeetingStance;
+  proposeEnd?(): void;
   /** Puts the meeting's rules around the engine's conversations (meetings/behaviour). */
   wrap(host: ConversationHost): ConversationHost;
 }
@@ -864,7 +865,13 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           ...(takeover === undefined && meeting === undefined ? {} : { wrapEngine: steered }),
           ...(meeting === undefined
             ? {}
-            : { policy: meetingScreeningPolicy((mode) => meeting.openingLine(mode), meeting.stance ?? 'meeting') }),
+            : {
+                policy: meetingScreeningPolicy(
+                  (mode) => meeting.openingLine(mode),
+                  meeting.stance ?? 'meeting',
+                  meeting.proposeEnd,
+                ),
+              }),
         }),
       );
 

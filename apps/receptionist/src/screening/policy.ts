@@ -51,19 +51,25 @@ export function createScreeningPolicy(config: ScreeningConfig, answering?: Answe
 export function meetingScreeningPolicy(
   openingLine: (mode: 'screen' | 'message_only') => string,
   stance: MeetingStance,
+  proposeEnd?: () => void,
 ): (config: ScreeningConfig, answering?: AnsweringRules) => ScreeningPolicyHandle {
   return (config, answering) => {
     const handle = policyOver(config, createMeetingRulesProvider(config, answering, stance), openingLine);
     const { gate: screening } = handle;
+    const withholdEnd = () => {
+      proposeEnd?.();
+      return null;
+    };
     if (stance === 'screen') {
       const gate = (action: DecisionAction, state: ConversationState, known?: ReadonlySet<string>) =>
-        action.type === 'end' ? null : screening(action, state, known);
+        action.type === 'end' ? withholdEnd() : screening(action, state, known);
       return Object.freeze({ ...handle, gate: Object.assign(gate, { check: screening.check }) });
     }
     return Object.freeze({
       ...handle,
       gate: Object.assign(
         (action: DecisionAction, state: ConversationState, known?: ReadonlySet<string>) => {
+          if (action.type === 'end') return withholdEnd();
           if (!answering?.booking || action.type !== 'select') return null;
           const checked = screening(action, state, known);
           return checked?.type === 'select' ? checked : null;

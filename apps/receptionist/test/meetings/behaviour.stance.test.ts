@@ -95,6 +95,41 @@ describe('the receptionist takes part in a meeting (PANT-2716)', () => {
     expect(h.modelRequests()).toHaveLength(4);
   });
 
+  it.each(['meeting', 'screen'])('checks before a model end in %s and can resume', async (stance) => {
+    h = await behaviourHome({ settings: { 'meetings.stance': stance }, decisions: [GOODBYE, talk('I have that.')] });
+    await h.arrive();
+    expect(await h.say('That concludes the review.')).toEqual([
+      "I'll end the meeting now unless there's anything else.",
+    ]);
+    await h.pass(4999);
+    expect(h.spoken().at(-1)).not.toContain('Goodbye');
+    await h.pass(1);
+    expect(h.spoken().at(-1)).toContain('Goodbye');
+    expect(await h.say('Wait, hold on.')).toEqual(["I'm still here. Go ahead."]);
+    await h.pass(6000);
+    expect(await h.say('Please note the new deadline.')).toEqual(['I have that.']);
+    expect(h.link.leaveCalls).toHaveLength(0);
+  });
+
+  it('leaves once after an unanswered check and goodbye', async () => {
+    h = await behaviourHome({ decisions: [GOODBYE] });
+    await h.arrive();
+    await h.say('That concludes the review.');
+    await h.pass(5000);
+    await h.pass(1500);
+    expect(await h.over()).toEqual(['ended', 'outcome']);
+    expect(h.link.leaveCalls).toHaveLength(1);
+  });
+
+  it('hears an unnamed hold on after an explicit group goodbye', async () => {
+    h = await behaviourHome({ settings: { 'meetings.listen': 'addressed' } });
+    await h.arrive();
+    await h.say('Please leave the meeting.');
+    expect(await h.say('Hold on.')).toEqual(["I'm still here. Go ahead."]);
+    await h.pass(6000);
+    expect(h.link.leaveCalls).toHaveLength(0);
+  });
+
   it('stays when people say they are dropping off: no goodbye, no end', async () => {
     h = await behaviourHome({
       decisions: [

@@ -544,6 +544,8 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
               heard = true;
               quietSince = deps.clock.now();
             },
+            closing: behaviour.closing,
+            cancelEnd: behaviour.cancelEnd,
             mayInterrupt: behaviour.mayInterrupt,
             onAudio: (audio) => {
               if (audio.fallback === 'no_utterance') {

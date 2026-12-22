@@ -469,6 +469,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
               recordAudio: settings.record_audio,
               mayForward: expected?.operatorAttends !== true,
               stance: settings.stance,
+              proposeEnd: behaviour.proposeEnd,
               openingLine: (mode) => behaviour.openingLine(mode),
               wrap: (inner) => behaviour.wrap(inner),
             },
