@@ -15,7 +15,13 @@ import { applySpy, IDENTITY, scriptedPrompter, testAdapter, testRegistry } from 
 
 const calendarRegistry = () =>
   testRegistry([testAdapter('calendar.test', [{ id: 'setup', title: 'Calendar', fields: [] }])]);
-const MEETINGS = { 'adapters.calendar': 'calendar.test', 'meetings.select': 'every_event', 'reach.phone': false };
+// The calendar ticked on the integrations checklist (PANT-3161), so an interactive run opens its picker.
+const MEETINGS = {
+  'integrations.calendar': true,
+  'adapters.calendar': 'calendar.test',
+  'meetings.select': 'every_event',
+  'reach.phone': false,
+};
 
 const characterField = (answers: Record<string, string | boolean>) =>
   buildWizardPlan(calendarRegistry(), presetOf(answers), answers)
