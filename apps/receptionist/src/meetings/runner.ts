@@ -424,7 +424,8 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             : result.state === 'refused' && result.reason === 'not_admitted'
               ? 'not_admitted'
               : 'lost';
-        await entry.joiner.leave(meetingId, reason).catch(() => {});
+        // As on the first way in: only a join that was stopped part way has anything to leave.
+        if (result.state === 'stopped') await entry.joiner.leave(meetingId, reason).catch(() => {});
         return end(reason);
       }
 

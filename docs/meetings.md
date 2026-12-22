@@ -488,7 +488,7 @@ You confirm it, and the command prints what to start: one `docker run` line with
 4. The people are counted, not listed: their number says whether the receptionist is alone or somebody came.
 5. The bot's chat is not read, and nothing is written to it. The bot is told the link, the receptionist's name and the words to say, and nothing else.
 
-**When the bot stops**, Cardea notices within 20 seconds. The meeting ends with the reason `lost`, leaving is tried once, and nothing joins again by itself. When the meeting ends or the receptionist is put out, the list of people is gone, and it leaves within a minute with the reason `ended`.
+**When the bot stops**, Cardea notices within 20 seconds and reports `lost`. Leaving is tried once, then the one rejoin after a dropped connection (see [Removed or dropped](#removed-or-dropped)) gets `meetings.rejoin_seconds`. When that does not get in, the meeting ends with the reason `lost` and nothing joins again by itself. When the meeting ends or the receptionist is put out, the list of people is gone, and it leaves within a minute with the reason `ended`.
 
 | What the bot says | Result of the join |
 |---|---|
