@@ -11,7 +11,7 @@ import { IDENTITY, scriptedPrompter } from '../wizard/support.js';
 
 const REVIEW = [
   'How it is built: the recommended set',
-  'Voice · Listening and speaking: None (recommended)',
+  'Voice · Listening and speaking: not set (Phone provider skipped)',
   'Voice · Speech to text: None (recommended)',
   'Voice · Text to speech: None (recommended)',
   'Thinking · Conversation model: Google Gemini (recommended)',
