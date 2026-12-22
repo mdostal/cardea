@@ -101,6 +101,8 @@ What a browser session can never do:
 - **Handle tokens.** `token.rotate` and every other `admin` operation answers `403` `approval_required`; the rest of the operations not listed above answer `403` `forbidden`.
 - **Leave the operator listener.** The public listener has none of these routes, and `/mcp` refuses a browser session.
 
+A phone is a browser session too: there is no `devices.*` operation and no pairing over the API or MCP (`ui pair` stays terminal only, by its exclusion in `apps/receptionist/src/operations/exclusions.ts`). `ui.sessions.list` shows for each session `installed` (reported by the app when it signed in, display only) and `push` (whether a push subscription exists; the subscription itself is never returned). `ui.sessions.revoke`, and a session's expiry, delete its push subscription in the same write.
+
 The guards above apply to each of these calls and to the stream: Host, `Origin` and `Sec-Fetch-Site`, JSON only, the rate limit, and a fresh look at the session record on every request. A session that reaches every receptionist of the install may add one with the wizard and then reaches it too; a session limited to some may not add any.
 
 ## Messages and calls

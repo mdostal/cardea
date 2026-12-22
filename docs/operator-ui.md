@@ -201,22 +201,30 @@ page naming `npm run build --workspace @cardea/operator-ui`. The public listener
 - **Signing in.** Signed out, the app shows the sign-in screen (`src/screens/SignIn.tsx`). Run
   `cardea ui pair` at the terminal of the machine running Cardea (`--receptionist <slug>`, repeatable,
   limits the receptionists; `--name <label>` names the device); it prints the address and an
-  eight-character code once. The screen posts `{code, device, remember}` as JSON to
+  eight-character code once. When an operator address is set (see "A phone on the network" below),
+  it also prints that address for a phone and a QR code of the address only, never of the code: scan
+  it, then type the code on the phone's sign-in screen. Without an address the printout is unchanged.
+  The screen posts `{code, device, remember}` as JSON to
   `POST /api/v1/ui/session`, the one route without a bearer. That route accepts only a same-origin
   JSON request with a Host the listener answers to, is rate limited, and answers every failure with
   a fixed message. The code is used once and lasts five minutes; five wrong codes in a minute lock
   pairing for that minute. The answer is `{token, id, expires_at, scopes, receptionists}`: a `ui`
   token with `read`, `read_sensitive` and `write` for the paired receptionists. The code never goes
-  in an address; `test/screens/sign-in.test.tsx` (UI.34) checks it.
+  in an address; `test/screens/sign-in.test.tsx` (UI.34) checks it. An app opened from the home
+  screen also sends `installed: true`, which the Devices page shows and nothing else uses. A phone is
+  a browser session like any other: there is one pairing model and no separate device operations
+  (`test/operations/one-pairing-model.test.ts`).
 - **Staying signed in.** `src/api/session.ts` keeps the token in memory and in `sessionStorage`
   (12 hours, gone when the tab closes). With "stay signed in on this device" ticked it uses
   `localStorage` instead and the token lasts 30 days. The server re-reads the token's record on every
   request, so expiry and revocation take effect at once.
 - **Revoking a device.** "Sign out" in the top bar calls `ui.sessions.revoke` for this browser's own
   session, then forgets the token. The "Devices" page (`/devices`, linked from the top bar;
-  `src/screens/Devices.tsx`) lists the signed-in browsers (`ui.sessions.list`) and signs any of them
-  out after the exact confirmation text. At the terminal: `cardea ui sessions list` and
-  `cardea ui sessions revoke <id>`.
+  `src/screens/Devices.tsx`) lists the signed-in browsers and phones (`ui.sessions.list`), each as
+  "Installed app" or "Browser tab" and with or without notifications, and signs any of them out after
+  the exact confirmation text. At the terminal: `cardea ui sessions list` and
+  `cardea ui sessions revoke <id>`. Revoking a session, or its expiry, deletes its push subscription
+  in the same write, so a signed-out phone gets no further notifications.
 - **A phone on the network.** The default is this computer only. To connect over Tailscale,
   join the phone to the same tailnet and choose Tailscale in setup. Cardea finds the client
   or downloads a verified Linux x64 or arm64 CLI. The Tailscale daemon must be running.
@@ -228,7 +236,9 @@ page naming `npm run build --workspace @cardea/operator-ui`. The public listener
   Run `cardea operator-address show` for the address and `cardea doctor` to check it again.
   Change it with `cardea operator-address set --provider tailscale`, `--provider own_url --url
   https://desk.home.example` or `--provider none`. The API and MCP expose `operator_address.get`
-  and `operator_address.set`. Changes require approval at the terminal.
+  and `operator_address.set`. Changes require approval at the terminal. Once an address is set,
+  `cardea ui pair` prints `<address>/ui/` and its QR code; pairing itself stays at the terminal and
+  is never offered over the API or MCP.
 - **What a signed-in browser may call.** The operations these screens use and nothing else, for the
   paired receptionists only; the list is `apps/receptionist/src/control/ui/browser-operations.ts` and
   [control-surfaces.md](control-surfaces.md#browser-sessions) explains it. A screen that needs another
