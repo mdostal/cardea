@@ -9,6 +9,7 @@ import {
   MEETING_ADDRESS,
   MEETING_OPENING_LINE_MAX,
   MEETING_SELECT,
+  MEETING_STT,
   type MeetingSettings,
 } from '../../settings/schema.js';
 import type { CoreWizardStep } from '../plan.js';
@@ -35,6 +36,7 @@ export const JOIN_MEETINGS_KEY = 'meetings.join';
 /** What an existing receptionist uses now; Enter keeps it. */
 export type InvitationsAsk = Pick<MeetingSettings, 'select' | 'invite_address' | 'opening_line'> & {
   /** Whether it joins meetings now: Enter keeps it ('off' means it does not). */
+  stt?: MeetingSettings['stt'];
   auto_join?: MeetingSettings['auto_join'];
   /** Whether at least one configured meeting joiner can record audio. */
   canRecord?: boolean;
@@ -157,9 +159,24 @@ export function openingLineStep(kept?: InvitationsAsk, brand?: string): CoreWiza
       'places, such as the EU. {name} and {answers_for} are filled in for you. What is being recorded is',
       'always said after this line.',
       // The line as it will be heard, the name filled in (PANT-3161).
+      'Captions (default) use Meet text with no extra transcription cost. Google listening copies your Google model key and sends participant audio and the receptionist and company names to Gemini Transcribe Live (about US$0.009 per audio minute, check your plan). If unavailable, Meet captions take over.',
+      'Both send words to your usual model under the same rules and reply charges. Voice runtime uses your configured voice provider and its rates.',
       `It will sound like: "${openingLinePreview(line, brand)}"`,
     ].join('\n'),
     fields: [
+      {
+        name: 'meetings.stt',
+        label: 'How to listen in Google Meet',
+        kind: 'choice',
+        choices: [...MEETING_STT],
+        labels: {
+          captions: 'Meet captions',
+          'stt.google': 'Google listening (copy Google model key)',
+          voice_runtime: 'Configured voice runtime',
+        },
+        required: false,
+        default: kept?.stt ?? 'captions',
+      },
       {
         name: OPENING_LINE_KEY,
         label: 'Opening line',
@@ -169,6 +186,8 @@ export function openingLineStep(kept?: InvitationsAsk, brand?: string): CoreWiza
       },
     ],
     check(answers) {
+      if (answers['meetings.stt'] !== undefined && !MEETING_STT.some((v) => v === answers['meetings.stt']))
+        return 'Choose a listed way to listen.';
       const raw = answers[OPENING_LINE_KEY];
       if (raw === undefined || raw === '') return undefined;
       const line = typeof raw === 'string' ? raw.trim() : '';
@@ -185,12 +204,14 @@ export function invitationsFrom(answers: Answers): InvitationsChoice | undefined
   if (answers[JOIN_MEETINGS_KEY] === false) return { join: false };
   const select = MEETING_SELECT.find((value) => value === answers[INVITATIONS_SELECT_KEY]);
   if (select === undefined) return undefined;
+  const stt = MEETING_STT.find((v) => v === answers['meetings.stt']);
   const rawOpening = typeof answers[OPENING_LINE_KEY] === 'string' ? answers[OPENING_LINE_KEY].trim() : '';
   const opening_line = rawOpening !== '' && rawOpening !== DEFAULT_MEETING_OPENING_LINE ? rawOpening : undefined;
   const record_audio =
     typeof answers[MEETING_RECORD_AUDIO_KEY] === 'boolean' ? answers[MEETING_RECORD_AUDIO_KEY] : undefined;
   return {
     ...(answers[JOIN_MEETINGS_KEY] === true ? { join: true } : {}),
+    ...(stt ? { stt } : {}),
     select,
     ...(asksForAddress(answers) ? { invite_address: addressOf(answers[INVITE_ADDRESS_KEY]) } : {}),
     ...(opening_line === undefined ? {} : { opening_line }),

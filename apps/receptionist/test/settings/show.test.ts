@@ -61,6 +61,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'meetings.joiners                    none',
         'meetings.order                      dial_in, browser, hosted',
         'meetings.record_audio               false',
+        'meetings.stt                        captions',
         'meetings.listen                     conversation',
         'meetings.stance                     meeting',
         'meetings.dial_in.allowed_countries  own',

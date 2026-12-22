@@ -54,6 +54,7 @@ describe('the calendar setup command (J3.24, J3.25, J3.131)', { timeout: 120_000
       'meetings.join',
       'meetings.select',
       'meetings.invite_address',
+      'meetings.stt',
       'meetings.opening_line',
     ]);
 
@@ -236,6 +237,7 @@ describe('the calendar setup command (J3.24, J3.25, J3.131)', { timeout: 120_000
       'meetings.join',
       'meetings.select',
       'meetings.invite_address',
+      'meetings.stt',
       'meetings.opening_line',
     ]);
     expect(await calendarOf(rig)).toEqual({ id: 'calendar.other', settings: {} });
