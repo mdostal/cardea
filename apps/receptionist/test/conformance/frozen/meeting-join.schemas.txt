@@ -47,6 +47,7 @@
                   },
                   "pauseRoomSound": {},
                   "onUtterance": {},
+                  "pcm": {},
                   "listen": {},
                   "speak": {},
                   "interrupt": {},
@@ -190,7 +191,8 @@
           "capture_failed",
           "no_audio",
           "stt_failed",
-          "stt_unavailable"
+          "stt_unavailable",
+          "no_utterance"
         ]
       },
       "replyMs": {
@@ -312,6 +314,7 @@
           },
           "pauseRoomSound": {},
           "onUtterance": {},
+          "pcm": {},
           "listen": {},
           "speak": {},
           "interrupt": {},
@@ -416,6 +419,7 @@
       },
       "pauseRoomSound": {},
       "onUtterance": {},
+      "pcm": {},
       "listen": {},
       "speak": {},
       "interrupt": {},

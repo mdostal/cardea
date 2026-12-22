@@ -79,6 +79,10 @@ export async function rig(opts: { adapters?: Parameters<typeof createAdapterMech
         isTerminal: true,
         ask: async (question) => {
           result.asked.push(question);
+          if (answer === 'approve') {
+            const code = /Type "([A-Z0-9]+)" to apply this change/.exec(question)?.[1];
+            if (code !== undefined) return code;
+          }
           return answer;
         },
         confirm: async (question) => {
