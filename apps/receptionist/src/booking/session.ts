@@ -402,10 +402,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
       }
       opts.onRequested?.(request);
       return {
-        say: formatHeldLine(slot.start, displayTimeZone).replace(
-          'I have requested',
-          'I have requested a move to',
-        ),
+        say: formatHeldLine(slot.start, displayTimeZone).replace('I have requested', 'I have requested a move to'),
         end: true,
       };
     },

@@ -39,10 +39,7 @@ export function formatHeldLine(isoUtc: string, timeZone: string): string {
 }
 
 /** Fixed text when the chosen slot was taken meanwhile, offering up to two other times. */
-export function formatSlotTakenLine(
-  alternatives: readonly { start: string }[],
-  timeZone: string,
-): string {
+export function formatSlotTakenLine(alternatives: readonly { start: string }[], timeZone: string): string {
   if (alternatives.length === 0) {
     return 'That time was just taken, and there are no other open times right now. I can take a message instead.';
   }
@@ -51,10 +48,7 @@ export function formatSlotTakenLine(
 }
 
 /** Fixed text offering 2 or 3 free times from the list. */
-export function formatOfferLine(
-  slots: readonly { start: string }[],
-  timeZone: string,
-): string {
+export function formatOfferLine(slots: readonly { start: string }[], timeZone: string): string {
   const labels = slots.slice(0, 3).map((s) => formatSlotTime(s.start, timeZone));
   return `Here are the available times, in ${spokenZone(timeZone)}: ${labels.join(', ')}. Which one works for you?`;
 }
