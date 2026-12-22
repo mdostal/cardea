@@ -172,22 +172,67 @@ it('discards pending captions and late finals across a breakout room move', () =
   expect(deliver).toHaveBeenCalledWith(expect.objectContaining({ text: 'new room', speaker: 'Participant' }));
 });
 
-it('reports 20 seconds of audio without words only once until hearing returns', () => {
+function hearingProbe(addressed = false) {
   const clock = meetingClock();
   const report = vi.fn();
+  const caption = vi.fn();
   const ears = meetingEars(clock, vi.fn(), vi.fn(), report, vi.fn());
   let transcript!: (s: string) => void;
-  ears.start((final) => {
-    transcript = final;
-    return { push: vi.fn(), close: vi.fn() };
-  });
+  ears.start(
+    (final) => {
+      transcript = final;
+      return { push: vi.fn(), close: vi.fn() };
+    },
+    addressed ? caption : undefined,
+  );
   const audio = Buffer.from(new Int16Array(512).fill(1400).buffer).toString('base64');
-  for (let i = 0; i < 23; i++) {
-    ears.frame({ id: 1, at: clock.now(), audio });
-    if (i < 20) expect(report).not.toHaveBeenCalled();
-    clock.elapse(1000);
+  function speak(frames: number, speakers = 1) {
+    for (let i = 0; i < frames; i++) {
+      clock.elapse(512 / 24);
+      for (let id = 1; id <= speakers; id++) ears.frame({ id, at: clock.now(), audio });
+    }
   }
+  return { ears, clock, speak, report, caption, final: () => transcript('Here') };
+}
+
+it('reports 20 seconds of audio without words only once until hearing returns', () => {
+  const { ears, speak, report, final } = hearingProbe();
+  speak(937);
+  expect(report).not.toHaveBeenCalled();
+  speak(150);
   expect(report.mock.calls).toEqual([[{ fallback: 'no_utterance' }]]);
-  transcript('Here');
+  final();
+  speak(937);
+  expect(report).toHaveBeenCalledOnce();
+  speak(1);
+  expect(report).toHaveBeenCalledTimes(2);
+  ears.close();
+});
+
+it('counts voiced time across pauses without counting silence or overlapping voices twice', () => {
+  const { ears, clock, speak, report } = hearingProbe();
+  for (let turn = 0; turn < 4; turn++) {
+    speak(234, 2);
+    clock.elapse(3000);
+    ears.frame({ id: 1, at: clock.now(), audio: Buffer.alloc(1024).toString('base64') });
+  }
+  expect(report).not.toHaveBeenCalled();
+  speak(2);
+  expect(report.mock.calls).toEqual([[{ fallback: 'no_utterance' }]]);
+  ears.close();
+});
+
+it('counts delivered captions as hearing during unaddressed talk in addressed mode', () => {
+  const { ears, speak, report, caption } = hearingProbe(true);
+  for (let turn = 0; turn < 5; turn++) {
+    speak(235);
+    ears.captions([{ speaker: 'Participant', text: 'Still discussing the agenda.' }]);
+  }
+  expect(caption).toHaveBeenCalledTimes(5);
+  expect(report).not.toHaveBeenCalled();
+  speak(500);
+  ears.captions([]);
+  speak(438);
+  expect(report.mock.calls).toEqual([[{ fallback: 'no_utterance' }]]);
   ears.close();
 });
