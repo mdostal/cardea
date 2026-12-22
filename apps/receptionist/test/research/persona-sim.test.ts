@@ -39,7 +39,7 @@ const textOf = (req: LlmRequest<unknown>, origin: string): string =>
 
 /** The number of the browser question with this label, so the fake can answer by label. */
 function questionNumber(screen: string, label: string): number | undefined {
-  const match = screen.match(new RegExp(`Question (\\d+): ${label}`));
+  const match = screen.match(new RegExp(`Question (\\d+): ${label}`, 'm'));
   return match ? Number(match[1]) : undefined;
 }
 
@@ -57,6 +57,8 @@ const fake = {
     const data = textOf(req, 'party');
     const slug = questionNumber(screen, 'Short name for commands');
     const brand = questionNumber(screen, 'Name callers hear');
+    // After "Set up now" the phone is preselected (PANT-3162), so the carrier's number choice is reached.
+    const number = questionNumber(screen, 'Number$');
     const example = screen.match(EXAMPLE)?.[1];
     const lines = data.split('\n').filter((line) => /^n\d{3} \|/.test(line));
     const byStep = new Map<string, string[]>();
@@ -70,6 +72,7 @@ const fake = {
         answers: [
           ...(slug ? [{ question: slug, value: 'example-desk' }] : []),
           ...(brand ? [{ question: brand, value: 'Example Desk' }] : []),
+          ...(number ? [{ question: number, value: 'Buy a new number' }] : []),
         ],
         button: 'Set up now',
         notes: screen.includes('What kind of receptionist')

@@ -165,6 +165,27 @@ export function wantsLocalModel(answers: Answers): boolean {
   return answers[WHERE_MODELS_KEY] === 'local';
 }
 
+/**
+ * True once "Where it runs" is set up with a model from a provider: the model choice then suggests the
+ * recommended model, since without one the receptionist cannot hold a conversation (PANT-3162, walkthrough #2).
+ * Skipped, the section leaves the model unset and asks for no key (B6.6); a script still takes its default.
+ */
+export function setsUpHostedModel(answers: Answers): boolean {
+  return answers['where.skip'] === false && answers[WHERE_MODELS_KEY] === 'hosted';
+}
+
+/** True when the answers set up a phone number (the phone section is not skipped and the phone is chosen). */
+function setsUpPhone(answers: Answers): boolean {
+  return answers['phone.skip'] !== true && answers['reach.phone'] === true;
+}
+
+// A phone line that stays silent after a restart until someone runs `cardea start` looks broken, so with a
+// phone number "start at boot" is suggested (PANT-3162, walkthrough #19). A script still takes its default.
+function bootStep(answers: Answers): CoreWizardStep {
+  if (!setsUpPhone(answers)) return BOOT_STEP;
+  return { ...BOOT_STEP, fields: BOOT_STEP.fields.map((field) => ({ ...field, suggested: true })) };
+}
+
 /** The "where it runs" questions that apply to these answers, before the model and memory choices. */
 export function whereSteps(answers: Answers): CoreWizardStep[] {
   // IONOS prices need the account token, which only the terminal takes (D41), so setup stops at the choice.
@@ -180,7 +201,7 @@ export function whereSteps(answers: Answers): CoreWizardStep[] {
     ];
   if (wantsRental(answers)) return [PLACE_STEP, RENT_STEP, MODELS_STEP];
   if (wantsOwnServer(answers)) return [PLACE_STEP, HOST_STEP, MODELS_STEP];
-  return [PLACE_STEP, BOOT_STEP, ...(answers[WHERE_BOOT_KEY] === true ? [SERVICE_STEP] : []), MODELS_STEP];
+  return [PLACE_STEP, bootStep(answers), ...(answers[WHERE_BOOT_KEY] === true ? [SERVICE_STEP] : []), MODELS_STEP];
 }
 
 /**

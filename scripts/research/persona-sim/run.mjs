@@ -337,7 +337,7 @@ function shownFields(step) {
 
 /** One question of the terminal wizard, as the line prompter writes it. */
 export function terminalScreen(header, field, said, refused) {
-  const initial = field.default ?? field.suggested;
+  const initial = field.suggested ?? field.default;
   let prompt;
   if (field.kind === 'boolean') {
     const start = typeof initial === 'boolean' ? initial : true;
@@ -415,12 +415,12 @@ function toChoice(field, value, numbered = false) {
   )?.value;
 }
 
-/** The answer a field starts from in the browser: the earlier one, the default, else the suggestion. */
+/** The answer a field starts from in the browser: the earlier one, the suggestion, else the default. */
 function starts(step, answers) {
   const next = { ...answers };
   for (const field of step.fields) {
     if (field.kind === 'secret' || next[field.name] !== undefined) continue;
-    const start = field.default ?? (field.silent ? undefined : field.suggested);
+    const start = (field.silent ? undefined : field.suggested) ?? field.default;
     if (start !== undefined) next[field.name] = start;
   }
   return next;
@@ -428,8 +428,8 @@ function starts(step, answers) {
 
 /** A value the run puts in when a persona cannot get past a step: what a person would end up choosing. */
 function fallback(field) {
-  if (field.default !== undefined) return field.default;
   if (field.suggested !== undefined) return field.suggested;
+  if (field.default !== undefined) return field.default;
   if (field.kind === 'boolean') return false;
   if (field.kind === 'choice') return field.choices?.[0] ?? '';
   return field.required ? 'example' : '';
@@ -566,7 +566,7 @@ async function terminalRun({ persona, deps, run }) {
           refused = choiceOptionsOf(field).map((option, index) => `  ${index + 1}. ${option.value}`);
           continue;
         }
-        const initial = field.default ?? field.suggested;
+        const initial = field.suggested ?? field.default;
         let answer;
         if (field.kind === 'boolean') {
           answer = typed === '' ? (typeof initial === 'boolean' ? initial : true) : toBoolean(field, typed);
