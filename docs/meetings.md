@@ -185,7 +185,7 @@ cardea meetings capture status studio <id>
 
 What the receptionist does once it is in a meeting is the same whichever way it came in. `meetings.stance` decides how it is there:
 
-- **`meeting`** (the default): it takes part. It answers what it is asked, keeps notes for you and otherwise listens. It asks none of the screening questions, asks for a name at most once and only when the meeting needs it, and avoids phone actions. It puts nobody through, takes no message and does not end the conversation. With `booking.hold_in_meetings` enabled, it can request an offered time for approval. People speak in fragments, the captions mishear, and a phone script run at the room only gets in the way.
+- **`meeting`** (the default): it takes part. It answers what it is asked, keeps notes for you and otherwise listens. It asks none of the screening questions, asks for a name at most once and only when the meeting needs it, and avoids phone actions. It puts nobody through, takes no message and does not end the conversation. When booking is configured, it can request an offered time for your approval by default. Set `booking.hold_in_meetings` to `false` to disable requests. People speak in fragments, the captions mishear, and a phone script run at the room only gets in the way.
 - **`screen`**: it screens the meeting as a call, to find out what the meeting is about and pass it on to you, with the same screening rules and the same outcomes as on a call.
 
 Phone calls always screen. In either stance, code (not the model) keeps it from talking like a phone script:

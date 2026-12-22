@@ -89,7 +89,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'booking.daily_limit                 10',
         'booking.notice_hours                4',
         'booking.time_zone                   UTC',
-        'booking.hold_in_meetings            false',
+        'booking.hold_in_meetings            true',
         'booking.meet_link                   true',
         'booking.create_mode                 hold',
         'booking.reschedule_mode             hold',
