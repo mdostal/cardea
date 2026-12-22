@@ -665,8 +665,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           const reason = leavingFor ?? wanted;
           // The joiner reported the connection dropped, nothing else was ending it, and the one rejoin is
           // still unused: it is joined once more (PANT-2764). A removal is the host's decision and never is.
-          const drop =
-            reason === 'lost' && over === 'lost' && rejoinMs > 0 && !rejoined && stopReason === undefined;
+          const drop = reason === 'lost' && over === 'lost' && rejoinMs > 0 && !rejoined && stopReason === undefined;
           result = (async (): Promise<StayResult> => {
             deps.clock.clearInterval(rules);
             stopWaiting();
