@@ -70,14 +70,14 @@ import {
   VOICE_RUNTIME_CAPABILITY,
 } from './steps/core.js';
 import { integrationsStep, moreIntegrationsStep, showsMore, ticked } from './steps/integrations.js';
-import { existingNumbersStep, NUMBER_CHOICE_FIELD, PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
+import { existingNumbersStep, NUMBER_CHOICE_FIELD, PUBLIC_ADDRESS_STEP, phoneNumberStep } from './steps/phone.js';
 import {
   LOCAL_VOICE_ADAPTER,
   legacyTwilio,
   PHONE_PATH_ADAPTERS,
-  REACH_STEP,
   reachesByBrowserVoice,
   reachesByPhone,
+  reachStep,
 } from './steps/reach.js';
 import { MEETING_RECORDING_STEP, MEETING_RECORDING_UNSUPPORTED_NOTE, RECORDING_STEP } from './steps/recording.js';
 import { ROOM_SOUND_STEP } from './steps/room-sound.js';
@@ -99,7 +99,7 @@ import {
   withCurrent,
 } from './steps/stack.js';
 import { needsStorageFolder, STORAGE_ADAPTER_CHOICES, STORAGE_FOLDER_STEP, STORAGE_STEP } from './steps/storage.js';
-import { preferLocalModel, whereSteps } from './steps/where.js';
+import { preferLocalModel, setsUpHostedModel, whereSteps } from './steps/where.js';
 
 /** One value of an answers document. */
 export type AnswerValue = Answers[string];
@@ -112,7 +112,10 @@ export interface PlanField extends WizardField {
   help?: string;
   /** Taken when nothing else is given: Enter at the prompt, or a scripted run that leaves the field out. */
   default?: string | boolean;
-  /** Preselected at the prompt only. A scripted run never takes it: the field must be answered. */
+  /**
+   * Preselected at the prompt and in the browser, ahead of `default`. A scripted run never takes it: it takes
+   * the default, or the field must be answered.
+   */
   suggested?: string | boolean;
   /**
    * The field of the same step that `suggested` is made from. A front end that shows both at once asks
@@ -160,7 +163,7 @@ export interface StackRow {
   from?: string;
   /** What the adapter is known to cost and how fast it is. */
   note?: string;
-  /** The adapter and the recommended one as the operator reads them ("not set" when skipped, "None"). */
+  /** The adapter and the recommended one as the operator reads them ("not set" when skipped, "None", "Not needed"). */
   adapterLabel: string;
   recommendedLabel: string;
 }
@@ -450,6 +453,13 @@ function choiceStep(
   // and speed; the ids are shown only on request (PANT-2740).
   const recommended = piece ? recommendedFor(ask.capability, context.answers) : null;
   const marked = recommended !== null && ids.includes(recommended) ? recommended : null;
+  if (
+    ask.capability === LLM_CAPABILITY &&
+    field.default === NO_ADAPTER &&
+    marked !== null &&
+    setsUpHostedModel(context.answers)
+  )
+    field.suggested = marked;
   // The planned adapters of the capability follow the built ones, greyed and never a choice (PANT-3021).
   field.options = [...choiceOptions(field, marked), ...plannedOptions(ask.capability)];
   const why = stackPiece(ask.capability)?.recommended === recommended ? stackPiece(ask.capability)?.why : undefined;
@@ -471,7 +481,10 @@ function choiceStep(
     ...(marked !== null
       ? [`Not sure? ${optionLabel(field.name, marked)} is recommended${why === undefined ? '.' : `: ${why}`}`]
       : []),
-    ...(ask.required || !words.known ? [] : [`Optional: leave it on ${none} if you do not need it.`]),
+    // Not for the model: without one the receptionist cannot hold a conversation (PANT-3162, walkthrough #2).
+    ...(ask.required || !words.known || ask.capability === LLM_CAPABILITY
+      ? []
+      : [`Optional: leave it on ${none} if you do not need it.`]),
     ...unsafe,
     ...(extraHelp ? [extraHelp] : []),
   ];
@@ -612,6 +625,7 @@ function resolve(
         : PHONE_PATH_ADAPTERS;
   /** The phone path's own steps apply once its adapters are chosen. */
   let stagesNumber = false;
+  let numberChoice: Answers[string] | undefined;
   let needsPublicAddress = false;
   /** Whether it joins online meetings from the calendar: asked once a calendar is chosen (PANT-3161). */
   let joins = false;
@@ -730,6 +744,7 @@ function resolve(
       own[NUMBER_CHOICE_FIELD] !== 'skip'
     ) {
       stagesNumber = true;
+      numberChoice = own[NUMBER_CHOICE_FIELD];
     }
   }
   for (const capability of [
@@ -785,7 +800,7 @@ function resolve(
   const details = (group: StepGroup) => [...group.choices, ...group.adapterSteps];
   const sections: Record<SetupChoice, ResolvedStep[]> = {
     phone: [
-      coreStep(REACH_STEP),
+      coreStep(reachStep(answers)),
       ...(byPhone && hasPlivo
         ? [
             coreStep({
@@ -820,7 +835,9 @@ function resolve(
       ...browserVoiceSteps,
       ...reach.choices,
       ...reach.adapterSteps,
-      ...(stagesNumber ? [coreStep(PHONE_NUMBER_STEP), coreStep(existingNumbersStep(homeCountry(answers)))] : []),
+      ...(stagesNumber
+        ? [coreStep(phoneNumberStep(numberChoice)), coreStep(existingNumbersStep(homeCountry(answers)))]
+        : []),
       ...(needsPublicAddress ? [coreStep(PUBLIC_ADDRESS_STEP)] : []),
     ],
     where: [
@@ -853,7 +870,7 @@ function resolve(
     answers,
   );
   const choices = SETUP_CHOICES.flatMap((choice, index) => {
-    const header = coreStep(choiceHeader(choice));
+    const header = coreStep(choiceHeader(choice, byPhone));
     header.view.skipField = `${choice.id}.skip`;
     const section = skipped(choice.id) ? [header] : [header, ...sections[choice.id]];
     for (const step of section) step.view.choiceIndex = index;

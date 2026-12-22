@@ -31,10 +31,13 @@ const typed = {
   slug: SLUG,
   brand: 'Example Studio',
   blurb: 'Design consulting.',
+  'where.skip': false,
   'adapters.llm': 'llm.openai',
   'llm.openai.API_KEY': MODEL_KEY,
   'screening.fit_criteria': FIT_CRITERIA,
   'forward.number': FORWARD_NUMBER,
+  // Enter skips the phone section (B6.6); this person sets it up (PANT-3162).
+  'phone.skip': false,
   'reach.phone': true,
   'reach.carrier': 'twilio',
   'numbers.twilio.ACCOUNT_SID': '',

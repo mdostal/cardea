@@ -160,16 +160,20 @@ it('terminal shows Plivo prices before typed confirmation', async () => {
       slug: SLUG,
       brand: 'Example Studio',
       blurb: 'Design consulting.',
+      'where.skip': false,
       'adapters.llm': 'llm.openai',
       'llm.openai.API_KEY': MODEL_KEY,
       'screening.fit_criteria': FIT_CRITERIA,
       'forward.number': FORWARD_NUMBER,
+      // Enter skips the phone section (B6.6); this person sets it up (PANT-3162).
+      'phone.skip': false,
       'reach.phone': true,
       'numbers.plivo.AUTH_ID': CARRIER_SID,
       'numbers.plivo.AUTH_TOKEN': CARRIER_TOKEN,
       'numbers.plivo.number_choice': 'search_and_buy',
       'stt.deepgram.DEEPGRAM_API_KEY': SPEECH_KEY,
-      'phone.number': ['', `+${number}`],
+      // "Buy a new number" asks for no number before the review (PANT-3162); it is picked from the list.
+      'phone.number': `+${number}`,
       'phone.confirm': `+${number}`,
     });
     const init = await h.run(['init'], {

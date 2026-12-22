@@ -26,6 +26,7 @@ const FEED_STEP: WizardStep = {
   title: 'Calendar feed',
   help: [
     'Paste the private iCalendar (.ics) feed address for the calendar.',
+    'In Google Calendar: open Settings, choose the calendar on the left and copy "Secret address in iCal format".',
     'The address is treated as a secret of this receptionist only and is never printed or logged.',
     'It must use https. An address on this machine or a private network is used only when you confirm it.',
   ].join('\n'),

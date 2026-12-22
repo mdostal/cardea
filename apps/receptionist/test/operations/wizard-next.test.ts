@@ -80,6 +80,8 @@ function wizardServices(opts: { receptionists?: string[]; held?: string[] } = {}
 }
 
 const REPLIES = {
+  // A person who chooses a carrier sets the phone up first; Enter would skip it (PANT-3162).
+  'phone.skip': false,
   'adapters.numbers': 'numbers.alpha',
   'numbers.alpha.ACCOUNT_KEY': 'placeholder-account-key',
   'numbers.alpha.plan': 'local',
@@ -176,7 +178,7 @@ describe('wizard.next (UI.74, UI.75)', () => {
         // The secret is typed at a terminal; the browser sends nothing for it.
         if (field.kind === 'secret') continue;
         const typed = (REPLIES as Record<string, string | boolean>)[field.name];
-        answers[field.name] = typed ?? field.default ?? field.suggested ?? '';
+        answers[field.name] = typed ?? field.suggested ?? field.default ?? '';
       }
     }
     expect(reply?.next).toBeNull();

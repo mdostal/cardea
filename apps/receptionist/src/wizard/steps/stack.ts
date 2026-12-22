@@ -35,7 +35,7 @@ import {
   shownAdapter as shown,
   VOICE_RUNTIME_CAPABILITY,
 } from './core.js';
-import { LOCAL_VOICE_ADAPTER, onPlivo, reachesByBrowserVoice, reachesByPhone } from './reach.js';
+import { LOCAL_VOICE_ADAPTER, onPlivo, PHONE_PATH_ADAPTERS, reachesByBrowserVoice, reachesByPhone } from './reach.js';
 import { STORAGE_ADAPTER_KEY } from './storage.js';
 
 export const STACK_STEP_ID = 'choice.stack';
@@ -103,13 +103,27 @@ export function stackHeader(rows: readonly StackRow[]): CoreWizardStep {
   };
 }
 
+/** The pieces the phone company's speech covers when it hears and speaks: the rest of the voice group. */
+const CARRIER_COVERS: readonly string[] = STACK_GROUPS.filter((group) => group.id === 'voice').flatMap((group) =>
+  group.pieces.map((piece) => piece.capability).filter((capability) => capability !== VOICE_RUNTIME_CAPABILITY),
+);
+
+/**
+ * What a piece best left empty reads as. "None (recommended)" looked broken on a phone receptionist
+ * (PANT-3162, walkthrough #12), so it says why the piece is empty.
+ */
+function emptyLabel(capability: string, carrierSpeaks: boolean): string {
+  return carrierSpeaks && CARRIER_COVERS.includes(capability) ? 'Handled by the phone company' : 'Not needed';
+}
+
 /**
  * The stack for these answers, one row per piece: what each piece is set to or will be, whether that
  * is the recommendation, and the section that decided it. `available` lists the adapters setup offers
- * per capability; a piece with none in this build is shown as "none".
+ * per capability; a piece with none in this build is shown as "none", or as not needed when none is
+ * what is recommended.
  */
 export function stackRows(answers: Answers, available: (capability: string) => readonly string[]): StackRow[] {
-  return STACK_GROUPS.flatMap((group) =>
+  const rows = STACK_GROUPS.flatMap((group) =>
     group.pieces.map((piece): StackRow => {
       const recommended = recommendedFor(piece.capability, answers);
       const key = piece.capability === STORAGE_PIECE ? STORAGE_ADAPTER_KEY : `adapters.${piece.capability}`;
@@ -148,6 +162,14 @@ export function stackRows(answers: Answers, available: (capability: string) => r
       };
     }),
   );
+  const carrierSpeaks = rows.some(
+    (row) => row.capability === VOICE_RUNTIME_CAPABILITY && row.adapter === PHONE_PATH_ADAPTERS.voice_runtime,
+  );
+  return rows.map((row) => {
+    if (row.recommended !== null || row.state === 'skipped') return row;
+    const empty = emptyLabel(row.capability, carrierSpeaks);
+    return { ...row, recommendedLabel: empty, ...(row.adapter === null ? { adapterLabel: empty } : {}) };
+  });
 }
 
 /** The adapter chosen for `capability` in these answers, `none` when none, or undefined when not answered. */
