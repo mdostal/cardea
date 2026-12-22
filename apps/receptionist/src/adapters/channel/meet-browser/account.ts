@@ -29,8 +29,11 @@ export function inspectAccount(expected: string) {
   const visible = (selector: string) =>
     Array.from(document.querySelectorAll(selector)).filter((el) => el.getClientRects().length);
   if (location.origin === 'https://myaccount.google.com') {
-    const label = visible('[aria-label*="Google Account"]')[0]?.getAttribute('aria-label') ?? '';
-    return label.trim().toLowerCase().endsWith(`(${expected})`) ? 'success' : label ? 'wrong' : 'loading';
+    // The page also labels its own links "Google Account settings"; only the account button names an address.
+    const labels = visible('[aria-label*="Google Account"]')
+      .map((el) => (el.getAttribute('aria-label') ?? '').trim().toLowerCase())
+      .filter((label) => /\([^()\s]+@[^()\s]+\)$/.test(label));
+    return labels.some((label) => label.endsWith(`(${expected})`)) ? 'success' : labels.length ? 'wrong' : 'loading';
   }
   if (location.origin !== 'https://accounts.google.com') return 'wrong';
   // biome-ignore lint/performance/useDomNodeTextContent: hidden challenge instructions do not count.

@@ -598,7 +598,8 @@ export function captionReader() {
 export function meetPage(page: Page, capture = false) {
   const button = (name: RegExp) => page.getByRole('button', { name }).first();
   const hangup = button(/^leave call/i);
-  const join = button(/^(join now|ask to join)$/i);
+  // "Switch here" shows when a stopped service is still counted as in the call.
+  const join = button(/^(join now|ask to join|switch here)$/i);
   const guest = page.getByRole('textbox', { name: /your name/i }).first();
   const denied = page
     .getByText(/^(?:you can.t join this (?:video )?call|your request to join was denied|you weren.t let in)/i)
@@ -606,17 +607,26 @@ export function meetPage(page: Page, capture = false) {
   const signIn = page.getByText(/^sign in to join/i).first();
   const muted = button(/^turn on microphone/i);
   const captions = button(/^turn on captions/i);
+  const captionMenu = button(/^captions and translation/i);
 
   let admitted = false;
   let receive: ((packet: unknown) => void) | undefined;
   let installed = false;
   /** Captions are per call: on after joining, and again in every room. */
   const ensureCaptions = async () => {
-    await captions
-      .or(button(/^turn off captions/i))
-      .first()
-      .waitFor({ timeout: 10000 });
-    if (await captions.isVisible()) await captions.click({ timeout: 3000 });
+    const off = button(/^turn off captions/i);
+    await captions.or(off).or(captionMenu).first().waitFor({ timeout: 10000 });
+    if (await captions.isVisible()) return captions.click({ timeout: 3000 });
+    if (await off.isVisible()) return;
+    if (await page.locator('[role="region"][aria-label="Captions"], [data-captions-region]').count()) return;
+    // Meet's newer layout keeps the switch in its "Captions and translation" menu.
+    await captionMenu.click({ timeout: 3000 });
+    try {
+      await captions.click({ timeout: 5000 });
+    } finally {
+      if (await page.getByRole('dialog', { name: /^captions and translation/i }).count())
+        await page.keyboard.press('Escape');
+    }
   };
   return {
     async enter(
@@ -674,7 +684,8 @@ export function meetPage(page: Page, capture = false) {
       if (await signIn.isVisible()) return 'sign_in_required';
       admitted = true;
       if (await muted.isVisible()) await muted.click({ timeout: 3000 });
-      await ensureCaptions();
+      // It is in the meeting: captions that cannot be turned on yet are tried again while it reads them.
+      await ensureCaptions().catch(() => {});
     },
     async capture(cb?: (packet: unknown) => void) {
       receive = cb;
