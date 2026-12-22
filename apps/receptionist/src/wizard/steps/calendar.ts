@@ -150,6 +150,8 @@ export function openingLineStep(kept?: InvitationsAsk, brand?: string): CoreWiza
       'Not sure? Keep the standard line: it says the receptionist is an AI, which the law asks for in some',
       'places, such as the EU. {name} and {answers_for} are filled in for you. What is being recorded is',
       'always said after this line.',
+      'After this disclosure, Google Meet participant audio goes to Google with Gemini Live or to OpenAI',
+      'with LiveKit speech recognition. In addressed mode Gemini receives only addressed captions and follow-ups.',
       // The line as it will be heard, the name filled in (PANT-3161).
       `It will sound like: "${openingLinePreview(line, brand)}"`,
     ].join('\n'),
