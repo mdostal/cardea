@@ -45,6 +45,7 @@ import { LIVE_FACE_ID } from '../character/live-face/index.js';
 import { followCharacterState } from '../character/states.js';
 import { readInstalledCharacter } from '../character/store.js';
 import { meetingBotVoiceOf, withCharacterVoice, writeMeetingBotEnvFile } from '../character/voice.js';
+import type { StreamingStt } from '../contracts/meeting.js';
 import { ROOM_SOUND_CAPABILITY, type RoomSoundAdapter, type RoomSoundBed } from '../contracts/room-sound.js';
 import { createApiPlugin } from '../control/api/plugin.js';
 import { createEventStream } from '../control/events-stream/index.js';
@@ -64,6 +65,7 @@ import { createPublicServer } from '../http/public.js';
 import { startNightlyStorageCopy } from '../lifecycle/storage-copy.js';
 import type { InstallAuditKind } from '../log/audit.js';
 import { createLogger, type Logger } from '../log/logger.js';
+import { createProcessCaptureSource, pickCaptureSource } from '../meetings/capture/sources.js';
 import { storedHostedWiring } from '../meetings/hosted.js';
 import { buildJoinerKinds, type JoinerKinds } from '../meetings/joiners.js';
 import { harvestLine } from '../meetings/networking/live.js';
@@ -149,6 +151,7 @@ import { createLiveSide, type LiveSide } from './live-side.js';
 import { meetingContacts } from './meeting-contacts.js';
 import { meetingDoctor } from './meeting-doctor.js';
 import { calendarDoctorFindings, createMeetingsServices, joinerDoctorFindings } from './meetings.js';
+import { createMeetingCaptureServices } from './meetings-capture.js';
 import { createMeetingChatServices } from './meetings-chat.js';
 import { createLiveMeetings } from './meetings-live.js';
 import { createLiveMemory } from './memory.js';
@@ -377,6 +380,7 @@ export function instanceServices(
       open: (home) => mechanism.open(home),
     }),
     meetingChat: createMeetingChatServices(),
+    meetingCapture: createMeetingCaptureServices(),
     meetingContacts: meetingContacts(mechanism),
     calendarBusy: createCalendarBusy({ open: (home) => mechanism.open(home) }),
     booking: createBookingServices({
@@ -618,12 +622,23 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       await notices?.tell(slug, harvestLine(slug, id, added, incomplete));
     },
   });
+  // Local capture (PANT-2762): the running service holds the audio of every capture.
+  const capture = createMeetingCaptureServices({
+    live: {
+      source(wanted) {
+        const id = pickCaptureSource(wanted);
+        return id === undefined ? undefined : createProcessCaptureSource(id);
+      },
+      speech: (slug) => mechanism.captureSpeech(openedHome(), slug),
+    },
+  });
   const baseServices = instanceServices(env, mechanism);
   const services: OperationServices = {
     ...baseServices,
     linkedin: linkedinService(mechanism, linkedinPolicy, live),
     ...live.services,
     meetingChat: createMeetingChatServices({ bus }),
+    meetingCapture: capture,
     ...(talk === undefined ? {} : { talk }),
     ...(tryIt === undefined ? {} : { tryIt }),
     meetings: createMeetingsServices({
@@ -978,6 +993,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     close() {
       closing ??= (async () => {
         removeRunFile(home, process.pid);
+        capture.closeAll();
         streams.dispose();
         live.close();
         nightly.stop();
@@ -1103,6 +1119,8 @@ export interface AdapterMechanism {
   open(home: HomePath, live?: LiveSide): HomeRuntime;
   /** The adapter findings and install-default notes of every receptionist, for `doctor`. */
   doctor(home: HomePath, probeModel?: boolean): Promise<AdapterFinding[]>;
+  /** A receptionist's streaming speech adapter, for local capture; undefined when it has none. */
+  captureSpeech(runtime: HomeRuntime, slug: Slug): Promise<StreamingStt | undefined>;
 }
 
 /**
@@ -1361,6 +1379,17 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     services: { ...createAdapterServices(core), wizard },
     open,
     doctor: (home, probeModel) => homeAdapterFindings(core, home, probeModel),
+    // Local capture (PANT-2762) transcribes with the same speech adapter as a Meet browser bot.
+    async captureSpeech(runtime, slug) {
+      if (!opts.loadMeetingSpeech || process.env.CARDEA_TEST === '1') return;
+      const choice = await runtime.choose(slug, 'voice_runtime');
+      const descriptor = livekitRuntimeDescriptor();
+      if (choice?.adapterId !== descriptor.id) return;
+      const key = await runtime.access.secretsFor(slug, descriptor).get(SPEECH_KEY_SECRET);
+      if (!key) return;
+      const { meetingSpeech } = await opts.loadMeetingSpeech();
+      return meetingSpeech(key, choice.settings);
+    },
   };
 }
 

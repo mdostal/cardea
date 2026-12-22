@@ -4,7 +4,7 @@
 // never interpreted here, never logged.
 import { newOpaqueId } from '../../log/audit.js';
 import type { Store } from '../../store/sqlite.js';
-import type { CaptureNotice, CaptureStopReason, CapturedSegment, CaptureTrack, CaptureTrackSet } from './types.js';
+import type { CapturedSegment, CaptureNotice, CaptureStopReason, CaptureTrack, CaptureTrackSet } from './types.js';
 
 export interface StoredCapture {
   id: string;
@@ -96,22 +96,19 @@ export function createMeetingCaptureStore(db: Store, now: () => number = Date.no
         stop_reason: null,
         audio_kept: start.audioKept ? 1 : 0,
       };
-      await db.run(
-        `insert into meeting_captures (${COLUMNS}, created_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          row.id,
-          row.meeting_id,
-          row.tracks,
-          row.source,
-          row.notice,
-          row.notice_at,
-          row.started_at,
-          row.stopped_at,
-          row.stop_reason,
-          row.audio_kept,
-          at,
-        ],
-      );
+      await db.run(`insert into meeting_captures (${COLUMNS}, created_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+        row.id,
+        row.meeting_id,
+        row.tracks,
+        row.source,
+        row.notice,
+        row.notice_at,
+        row.started_at,
+        row.stopped_at,
+        row.stop_reason,
+        row.audio_kept,
+        at,
+      ]);
       return toCapture(row);
     },
     async end(id, reason) {

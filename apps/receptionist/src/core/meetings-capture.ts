@@ -16,7 +16,6 @@
 import type { StreamingStt } from '../contracts/meeting.js';
 import { askService } from '../home/ask-service.js';
 import type { HomePath } from '../home/resolve.js';
-import { createMeetingChatStore } from '../meetings/chat/store.js';
 import { type CaptureSession, openCaptureSession } from '../meetings/capture/session.js';
 import { noDiarizer } from '../meetings/capture/speakers.js';
 import { createMeetingCaptureStore, type StoredCapture, type StoredSegment } from '../meetings/capture/store.js';
@@ -25,12 +24,12 @@ import {
   type CaptureNotice,
   type CaptureSource,
   type CaptureSourceId,
-  type CaptureStopReason,
   type CaptureTrack,
   type CaptureTrackSet,
   type Diarizer,
   type OperatorStopReason,
 } from '../meetings/capture/types.js';
+import { createMeetingChatStore } from '../meetings/chat/store.js';
 import { createMeetingStore, type StoredMeeting } from '../meetings/store.js';
 import type { ChangeBy } from '../operations/types.js';
 import type { Slug } from '../store/slug.js';
@@ -142,14 +141,19 @@ async function objectionOf(
   return stopped === 'objection' || stopped === 'removed' ? stopped : null;
 }
 
-export function createMeetingCaptureServices(deps: { live?: CaptureLive; now?: () => number } = {}): MeetingCaptureServices {
+export function createMeetingCaptureServices(
+  deps: { live?: CaptureLive; now?: () => number } = {},
+): MeetingCaptureServices {
   const now = deps.now ?? Date.now;
   const sessions = new Map<string, { capture: string; session: CaptureSession }>();
 
   const asked = async (home: HomePath, operation: string, body: Record<string, unknown>) => {
     const answer = await askService(home, operation, body, SERVICE_ANSWER_MS).catch(() => 'silent' as const);
     if (answer === 'silent') {
-      return { ok: false as const, reason: 'The running Cardea service did not answer; run cardea meetings capture status.' };
+      return {
+        ok: false as const,
+        reason: 'The running Cardea service did not answer; run cardea meetings capture status.',
+      };
     }
     return answer;
   };
