@@ -105,7 +105,7 @@ it('opens a window and runs page calls by name, and fails them all when the exte
   ext.send({ id: failed.id, ok: false, error: 'not allowed' });
   await expect(failing).rejects.toThrow('not allowed');
   // Code that is not one of the extension's page calls never leaves Cardea.
-  await expect(tab.evaluate(() => document.cookie)).rejects.toThrow(/not a Meet page call/);
+  await expect(tab.evaluate(() => process.env)).rejects.toThrow(/not a Meet page call/);
 
   const frames: unknown[] = [];
   tab.onFrame((packet) => frames.push(packet));

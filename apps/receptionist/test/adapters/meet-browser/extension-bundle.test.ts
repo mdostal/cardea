@@ -72,9 +72,19 @@ function loadWorker() {
   let nextTab = 1;
   const chrome = {
     scripting: {
-      executeScript: async ({ target, world, func, args }: Record<string, never>) => {
-        const { tabId } = target as { tabId: number };
-        const name = (func as { name: string }).name;
+      executeScript: async ({
+        target,
+        world,
+        func,
+        args,
+      }: {
+        target: { tabId: number };
+        world: string;
+        func: { name: string };
+        args: unknown[];
+      }) => {
+        const { tabId } = target;
+        const { name } = func;
         ran.push({ tabId, world, name, args });
         return [{ result: `ran ${name}` }];
       },
