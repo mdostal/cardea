@@ -67,8 +67,8 @@ function problem(answers: Answers, fields: readonly string[]): string | undefine
     return mine
       .map((issue) =>
         issue.field.endsWith('e164')
-          ? `${FORWARD_NUMBER_KEY} is ${issue.message}. ${numberFormatHint(homeCountry(answers))}`
-          : `${issue.field.startsWith('forwardTargets') ? FORWARD_LABEL_KEY : issue.field.startsWith('greeting') ? GREETING_KEY : FIT_CRITERIA_KEY}: ${issue.message}.`,
+          ? `The number to forward to is ${issue.message}. ${numberFormatHint(homeCountry(answers))}`
+          : `${issue.field.startsWith('forwardTargets') ? 'What to call it' : issue.field.startsWith('greeting') ? 'Greeting' : 'Who should be put through'}: ${issue.message}.`,
       )
       .join(' ');
   }

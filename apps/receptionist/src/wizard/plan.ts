@@ -830,7 +830,8 @@ export function fieldProblem(field: PlanField, value: AnswerValue): string | und
   if (value === undefined) return `${field.name} has no answer (${field.label}).`;
   const empty = typeof value === 'string' && value.trim() === '';
   if (empty && field.kind !== 'boolean') {
-    return field.required ? `${field.name} is required (${field.label}).` : undefined;
+    // Led by the words the person read (PANT-3163); the key follows for an answers document.
+    return field.required ? `${fieldWords(field.label)} is required (${field.name}).` : undefined;
   }
   switch (field.kind) {
     case 'secret':
@@ -855,6 +856,11 @@ export function fieldProblem(field: PlanField, value: AnswerValue): string | und
     default:
       return typeof value === 'string' ? undefined : `${field.name} must be text.`;
   }
+}
+
+/** A field's label as words in a sentence: no closing "?" or ":", no trailing note in brackets. */
+export function fieldWords(label: string): string {
+  return label.replace(/\s*\([^()]*\)\s*$/, '').replace(/[?:]\s*$/, '');
 }
 
 /** A choice that offers "other" takes the name itself in the answer beside it; say which one. */

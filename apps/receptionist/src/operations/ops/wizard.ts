@@ -12,6 +12,7 @@ import {
   adapterChoiceKey,
   adapterTitles,
   buildWizardPlan,
+  fieldWords,
   type PlanField,
   type PlanStep,
   SECRET_PROVIDED,
@@ -159,6 +160,9 @@ function capabilitySteps(registry: Registry, capability: string, steps: readonly
 function attribute(step: PlanStep, problem: string): { field: string | null; message: string } {
   const named = step.fields.find((field) => problem.startsWith(`${field.name} `));
   if (named !== undefined) return { field: named.name, message: problem };
+  // A refusal led by the label (PANT-3163) is shown beside its field without the answers key.
+  const worded = step.fields.find((field) => problem.startsWith(`${fieldWords(field.label)} `));
+  if (worded !== undefined) return { field: worded.name, message: problem.replace(` (${worded.name})`, '') };
   const own = `${step.id}: `;
   const message = problem.startsWith(own) ? problem.slice(own.length) : problem;
   return { field: step.fields.length === 1 ? (step.fields[0]?.name ?? null) : null, message };
