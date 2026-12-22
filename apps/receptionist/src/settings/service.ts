@@ -263,7 +263,8 @@ function withInvitations(
 ): { document: SettingsDocument; changed: InvitationChange[] } {
   const now = meetingsOf(document);
   // A no turns joining off; a yes turns it back on only where it was off, so a narrower choice stands.
-  const autoJoin = choice?.join === false ? 'off' : choice?.join === true && now.auto_join === 'off' ? 'anyone' : undefined;
+  const autoJoin =
+    choice?.join === false ? 'off' : choice?.join === true && now.auto_join === 'off' ? 'anyone' : undefined;
   const newAutoJoin = autoJoin !== undefined && autoJoin !== now.auto_join;
   const newSelect = choice?.select !== undefined && choice.select !== now.select;
   const newAddress = choice?.invite_address !== undefined && choice.invite_address !== now.invite_address;

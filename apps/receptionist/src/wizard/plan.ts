@@ -43,12 +43,6 @@ import {
   characterStep,
   wantsCharacterFolder,
 } from './steps/character.js';
-import {
-  integrationsStep,
-  isMainIntegration,
-  MORE_INTEGRATIONS_KEY, moreIntegrationsStep,
-  ticked,
-} from './steps/integrations.js';
 import { CONTEXT_ASKS_NOW_STEP, CONTEXT_ASKS_STEP, writesContextAsksNow } from './steps/context-asks.js';
 import {
   APPLY_STEP,
@@ -71,6 +65,13 @@ import {
   VERIFY_STEP,
   VOICE_RUNTIME_CAPABILITY,
 } from './steps/core.js';
+import {
+  integrationsStep,
+  isMainIntegration,
+  MORE_INTEGRATIONS_KEY,
+  moreIntegrationsStep,
+  ticked,
+} from './steps/integrations.js';
 import { existingNumbersStep, NUMBER_CHOICE_FIELD, PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
 import {
   LOCAL_VOICE_ADAPTER,
