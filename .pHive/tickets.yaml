@@ -269,3 +269,9 @@ tickets:
   PANT-3275:
     kind: test
     why: "Extend the packaging test timeout on CPU-limited builders."
+  PANT-2553:
+    kind: plan
+    why: "Planned S14 calendar blocks across several calendars and recorded the grill decisions."
+  PANT-3212:
+    kind: test
+    why: "Allow 60 seconds per operator API call in the channels acceptance test helper."

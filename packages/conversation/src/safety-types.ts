@@ -62,6 +62,8 @@ export interface GuardVerdict {
 export type MonitorEvent =
   | { type: 'turn'; sessionId: string; turn: Turn }
   | { type: 'reply'; sessionId: string; event: ReplyEvent }
+  /** The last reply was reworded before it was spoken: the other party never heard that text again. */
+  | { type: 'reply_replaced'; sessionId: string; event: ReplyEvent }
   | { type: 'silence'; sessionId: string; silentMs: number }
   | { type: 'dtmf'; sessionId: string; digits: string }
   | { type: 'tool_call'; sessionId: string; tool: string }
@@ -115,6 +117,8 @@ export type LimitEvent =
   | { type: 'turn' }
   | { type: 'elapsed'; ms: number }
   | { type: 'reply'; text: string }
+  /** A repeated reply was reworded before it was spoken. */
+  | { type: 'reply_replaced'; text: string }
   | { type: 'silence'; ms: number }
   | { type: 'tokens'; count: number }
   | { type: 'tool_call'; tool: string }

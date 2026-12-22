@@ -1,0 +1,39 @@
+id: s14-blocks-google
+epic: cardea-s14-calendar-blocks
+title: Blocks in Google calendars
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s14-block-contract
+wave: S14-W4
+action_id: S14-05
+description: |
+  WHAT. `blocks.google` writes blocks to a Google connection: the mark in `extendedProperties.private`, `visibility: private`, `transparency: opaque`, no attendees, no reminders, `sendUpdates=none`. Also the terminal wizard step that gives write permission again for that account.
+  WHY. PANT-2553 ask 2, Google first.
+
+  IN SCOPE.
+  - Write permission is given per account, only in the terminal; the browser, API, MCP and approvals never start a consent flow. Use the narrowest scope that allows writing events in calendars the operator owns: check `calendar.events.owned` against `calendar.events` and record which in `docs/calendar.md` (not verified yet).
+  - An account with only the read scope stays `can_write: false` and can only be a source. `cardea doctor` says how to give write permission.
+  - The wizard and `docs/calendar.md` say that private hides details from "see all event details" viewers, not from people with edit rights (grill G18; from the provider's documentation, not verified here).
+  - Passes the calendar_blocks suite against a recorded-response fake.
+
+  OUT OF SCOPE. The sync (s14-sync-engine).
+
+  SHARED RULES. Text from outside (calendar event titles, descriptions, attendees, organisers) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line, an event or a block mark. Never commit personal names, real addresses, calendar ids or URLs, or secrets (D60). Accounts, clients and keys come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- 'S14.16 — Given the Google fake, When the calendar_blocks suite runs against `blocks.google`, Then it passes. Test: `apps/receptionist/test/adapters/blocks/google.test.ts`'
+- 'S14.17 — Given a block request, When it is sent, Then it has `visibility: private`, `transparency: opaque`, no attendees, `sendUpdates=none`, and the mark only in `extendedProperties.private`. Test: `apps/receptionist/test/adapters/blocks/google-request.test.ts`'
+- 'S14.18 — Given an account with the read scope, When a rule names its calendar as a target, Then the rule is refused with `target_read_only`, and doctor names the wizard command. Test: `apps/receptionist/test/adapters/blocks/google-read-only.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/calendar/google/
+  - apps/receptionist/src/wizard/
+  - docs/calendar.md
+references:
+- .pHive/epics/cardea-s14-calendar-blocks/docs/plan.md
+- .pHive/epics/cardea-s14-calendar-blocks/docs/grill-record.md
+- docs/calendar.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D27, D41, D49, D57, D60, D88)

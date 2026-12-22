@@ -15,6 +15,7 @@ import { bandwidthDescriptor } from '../adapters/channel/phone-bandwidth/descrip
 import { PLIVO } from '../adapters/channel/phone-plivo/adapter.js';
 import { plivoDescriptor } from '../adapters/channel/phone-plivo/descriptor.js';
 import { signalWireDescriptor } from '../adapters/channel/phone-signalwire/descriptor.js';
+import { sinchDescriptor } from '../adapters/channel/phone-sinch/descriptor.js';
 import { telnyxDescriptor } from '../adapters/channel/phone-telnyx/descriptor.js';
 import { phoneTwilioDescriptor } from '../adapters/channel/phone-twilio/descriptor.js';
 import { type CallOwners, createCallOwners } from '../adapters/channel/phone-twilio/owners.js';
@@ -31,11 +32,13 @@ import {
   phoneTwilioUnwired,
   plivoUnwired,
   signalWireUnwired,
+  sinchUnwired,
   telnyxUnwired,
 } from '../adapters/index.js';
 import { LLM_KEY_SECRET } from '../adapters/llm/descriptor-common.js';
 import { mnemosyneSpacesHere } from '../adapters/memory/mnemosyne/index.js';
 import type { PlivoNumbers } from '../adapters/numbers/plivo/adapter.js';
+import type { SinchNumbers } from '../adapters/numbers/sinch/adapter.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
 import { roomSoundClips } from '../adapters/room-sound/clips.js';
 import { googleSpeech } from '../adapters/tts/google.js';
@@ -1352,6 +1355,19 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     [telnyxUnwired, telnyxDescriptor(desk('Telnyx'))],
     [bandwidthUnwired, bandwidthDescriptor(desk('Bandwidth'))],
     [plivoUnwired, wiredPlivo],
+    [
+      sinchUnwired,
+      sinchDescriptor(async (scope) => ({
+        ...(await desk('Sinch')(scope)),
+        // The Sinch account comes from the receptionist's numbers adapter: one key for both.
+        async sinch() {
+          const resolved = await made.get(scope)?.runtime.resolver.get(scope.id, 'numbers');
+          return resolved?.ok && resolved.adapterId === 'numbers.sinch'
+            ? (resolved.instance as SinchNumbers)
+            : undefined;
+        },
+      })),
+    ],
     [
       livekitUnwired,
       livekitRuntimeDescriptor({
