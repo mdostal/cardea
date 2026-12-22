@@ -16,7 +16,7 @@ function renderReview(reply: (body: Record<string, unknown>) => Reply) {
   const { client, seen: all } = clientOver({ 'settings.wizard': reply });
   const apply = (confirm: Confirm) =>
     client.call('settings.wizard', { slug: 'front-desk', capability: 'llm', tone: 'plain' }, { confirm });
-  const rendered = renderScreen(<Review lines={LINES} unavailable={['calendar']} label="Apply" apply={apply} />, {
+  const rendered = renderScreen(<Review cards={[{ title: 'Model', lines: LINES }]} label="Apply" apply={apply} />, {
     services: fakeServices({ client }),
   });
   return {
@@ -33,8 +33,10 @@ describe('UI.78 review', () => {
 
     // What will be created or changed, then success.
     const done = renderReview(() => ok({ receptionist: 'front-desk', next: 'cardea doctor' }));
-    const changes = within(screen.getByRole('list', { name: 'Changes' })).getAllByRole('listitem');
-    expect(changes.map((item) => item.textContent)).toEqual([...LINES, 'calendar: not available in this build']);
+    // One card per section; a capability no adapter serves is no decision and is not listed (PANT-3165).
+    const changes = within(screen.getByRole('region', { name: 'Changes' }));
+    expect(changes.getByRole('region', { name: 'Model' })).toBeTruthy();
+    expect(changes.getAllByRole('listitem').map((item) => item.textContent)).toEqual(LINES);
     await user.click(screen.getByRole('button', { name: 'Apply' }));
     expect((await screen.findByText(/Applied\./)).textContent).toContain('Next: cardea doctor');
     expect(done.seen).toHaveLength(1);
