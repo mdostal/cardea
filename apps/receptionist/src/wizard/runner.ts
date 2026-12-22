@@ -346,8 +346,8 @@ async function runInteractive(opts: WizardRunOptions, prompter: WizardPrompter):
       prompter.step(step.title, step.help);
       prompter.say([
         ...reviewLines(plan.steps, answers, adapterTitles(opts.registry)),
+        // A capability no adapter serves is not a decision, so the review leaves it out (PANT-3165).
         ...(plan.notes ?? []),
-        ...unavailableLines(plan.unavailable),
       ]);
       const question =
         opts.scope === undefined ? 'Create this receptionist?' : `Change ${opts.scope.capability} like this?`;
