@@ -25,7 +25,7 @@ export interface AnswerSettings {
 
 export interface AnswersDeps {
   levelSearch?: LevelSearch;
-  publicKnowledge: Pick<Required<PublicKnowledgeReader>, 'search'>;
+  publicKnowledge: Pick<Required<PublicKnowledgeReader>, 'list' | 'search'>;
   /** The settings as stored now. A read that fails answers nothing. */
   settings(): Promise<AnswerSettings>;
 }
@@ -66,6 +66,32 @@ const COMMON_WORDS: ReadonlySet<string> = new Set(
   ).split(' '),
 );
 
+/** Said around a question without naming a subject: "so what do you guys actually do?" */
+const FILLER_WORDS: ReadonlySet<string> = new Set(
+  'actually basically exactly folks guys hey really uh um well'.split(' '),
+);
+
+/** Which kinds say most about the operator as a whole, first. */
+const OVERVIEW_ORDER: readonly string[] = ['info', 'offer', 'faq'];
+
+/**
+ * True for a question about the operator that names no subject, such as "what do you do?". It holds
+ * only common words, so a search finds nothing, and yet it is what most people ask first (PANT-3284).
+ */
+export function asksForOverview(turn: Turn): boolean {
+  const said = turn.parts
+    .map((part) => (part.type === 'text' && part.origin === 'party' ? part.text : ''))
+    .join(' ')
+    .slice(0, QUERY_MAX_CHARS)
+    .toLowerCase();
+  const subject = searchWords(turn)
+    .split(' ')
+    .filter((word) => word !== '' && !FILLER_WORDS.has(word.toLowerCase()));
+  if (subject.length > 0) return false;
+  const asked = said.replace(/\bhow are you\b/g, ' ');
+  return /\b(what|who|how|tell)\b/.test(asked) && /\b(you|your|they|this)\b/.test(asked);
+}
+
 /** True when the stored settings let the receptionist answer callers. */
 export const isAnswering = (settings: AnswerSettings): boolean => activeRules(settings) !== undefined;
 
@@ -103,14 +129,22 @@ export function createAnswersProvider(deps: AnswersDeps): AnswersProvider {
     async context(turn: Turn, protect?: (text: string) => void) {
       const rules = activeRules(await stored());
       if (rules === undefined) return [];
+      const overview = asksForOverview(turn);
       const words = searchWords(turn);
-      if (words === '') return [];
+      if (words === '' && !overview) return [];
       // Best match first across every source, so generic entries cannot take the few places before the
       // entries that answer the question (PANT-2678).
-      const found: readonly AnswerEntry[] = byRelevance(words, [
-        ...(await deps.publicKnowledge.search(words, { limit: PUBLIC_SEARCH_MAX_LIMIT })),
-        ...((await deps.levelSearch?.(words, turn.contact)) ?? []),
-      ]);
+      const found: readonly AnswerEntry[] = overview
+        ? byRelevance(
+            'about',
+            [...(await deps.publicKnowledge.list())].sort(
+              (a, b) => OVERVIEW_ORDER.indexOf(a.kind) - OVERVIEW_ORDER.indexOf(b.kind),
+            ),
+          )
+        : byRelevance(words, [
+            ...(await deps.publicKnowledge.search(words, { limit: PUBLIC_SEARCH_MAX_LIMIT })),
+            ...((await deps.levelSearch?.(words, turn.contact)) ?? []),
+          ]);
       const parts: ContentPart[] = [];
       let left = ANSWERS_MAX_CHARS;
       for (const entry of found) {
