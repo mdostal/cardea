@@ -19,18 +19,17 @@ export const isMainIntegration = (capability: string): boolean => MAIN_INTEGRATI
 /** The checkbox of one integration. */
 export const integrationKey = (capability: string): string => `integrations.${capability}`;
 
-/** An earlier answer that chose an adapter ticks its box, so an answers file or Back keeps it. */
-const chosenBefore = (answers: Answers, capability: string): boolean => {
-  const choice = answers[`adapters.${capability}`];
-  return typeof choice === 'string' && choice !== '' && choice !== 'none';
-};
+/** Whether the integration's picker has an answer, "none" included: answers written before the checklist. */
+const pickerAnswered = (answers: Answers, capability: string): boolean =>
+  answers[`adapters.${capability}`] !== undefined;
 
 /**
  * Whether the checklist has this integration ticked; its picker opens only then. A box not answered
- * reads as the earlier answers say, so answers written before the checklist keep their adapters.
+ * reads as the earlier answers say: a picker answered without the checklist stays a question, so
+ * answers written before it, or a calendar setup turned to "none", are not refused as strays.
  */
 export function ticked(answers: Answers, capability: string): boolean {
-  const chosen = chosenBefore(answers, capability);
+  const chosen = pickerAnswered(answers, capability);
   if (!isMainIntegration(capability) && answers[MORE_INTEGRATIONS_KEY] !== undefined) {
     if (answers[MORE_INTEGRATIONS_KEY] !== true) return false;
   }
@@ -43,7 +42,7 @@ export function showsMore(answers: Answers, capabilities: readonly string[]): bo
   const more = capabilities.filter((capability) => !isMainIntegration(capability));
   if (more.length === 0) return false;
   const own = answers[MORE_INTEGRATIONS_KEY];
-  return own === undefined ? more.some((capability) => chosenBefore(answers, capability)) : own === true;
+  return own === undefined ? more.some((capability) => pickerAnswered(answers, capability)) : own === true;
 }
 
 function box(capability: string, answers: Answers) {
@@ -54,7 +53,7 @@ function box(capability: string, answers: Answers) {
     ...(words.purpose === '' ? {} : { help: words.purpose }),
     kind: 'boolean' as const,
     required: true,
-    default: chosenBefore(answers, capability),
+    default: pickerAnswered(answers, capability),
     labels: { yes: 'connect', no: 'not now' },
     display: 'checkbox' as const,
   };
@@ -79,7 +78,7 @@ export function integrationsStep(capabilities: readonly string[], answers: Answe
               help: `Also show: ${more.map((capability) => choiceWords(capability).name.toLowerCase()).join(', ')}.`,
               kind: 'boolean' as const,
               required: true,
-              default: more.some((capability) => chosenBefore(answers, capability)),
+              default: more.some((capability) => pickerAnswered(answers, capability)),
               labels: { yes: 'show them', no: 'not now' },
               display: 'checkbox' as const,
             },
