@@ -26,5 +26,7 @@ it.each([
   Response.json({ id: 42, serverLiveInfo: { state: token.reveal() } }),
   new Response(token.reveal(), { status: 401 }),
 ])('rejects unverifiable state without disclosing provider data', async (response) => {
-  await expect(netcup(async () => response).inspect('42', token)).rejects.toThrow(/^Could not verify Netcup server state\.$/);
+  await expect(netcup(async () => response).inspect('42', token)).rejects.toThrow(
+    /^Could not verify Netcup server state\.$/,
+  );
 });

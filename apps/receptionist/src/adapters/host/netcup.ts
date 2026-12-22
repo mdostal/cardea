@@ -5,7 +5,17 @@ import type { HostAdapter } from '../../contracts/host.js';
 const server = z.object({
   id: z.number().int(),
   serverLiveInfo: z.object({
-    state: z.enum(['NOSTATE', 'RUNNING', 'BLOCKED', 'PAUSED', 'SHUTDOWN', 'SHUTOFF', 'CRASHED', 'PMSUSPENDED', 'DISK_SNAPSHOT']),
+    state: z.enum([
+      'NOSTATE',
+      'RUNNING',
+      'BLOCKED',
+      'PAUSED',
+      'SHUTDOWN',
+      'SHUTOFF',
+      'CRASHED',
+      'PMSUSPENDED',
+      'DISK_SNAPSHOT',
+    ]),
   }),
 });
 
