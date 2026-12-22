@@ -72,7 +72,7 @@ import {
 } from './steps/reach.js';
 import { MEETING_RECORDING_STEP, MEETING_RECORDING_UNSUPPORTED_NOTE, RECORDING_STEP } from './steps/recording.js';
 import { ROOM_SOUND_STEP } from './steps/room-sound.js';
-import { forwardTargetStep, SCREENING_STEP, screeningWithBrain } from './steps/screening.js';
+import { BRAIN_MODEL_KEY, forwardTargetStep, SCREENING_STEP, screeningWithBrain } from './steps/screening.js';
 import { soundStep } from './steps/sound.js';
 import {
   choiceConflict,
@@ -830,7 +830,7 @@ function resolve(
       coreStep(ROOM_SOUND_STEP),
       ...stackSection,
       coreStep(
-        choosesEachPiece(answers) &&
+        (choosesEachPiece(answers) || answers[BRAIN_MODEL_KEY] !== undefined) &&
           answers[adapterChoiceKey(LLM_CAPABILITY)] &&
           answers[adapterChoiceKey(LLM_CAPABILITY)] !== NO_ADAPTER
           ? screeningWithBrain()

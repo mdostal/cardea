@@ -131,6 +131,8 @@ describe('R0.16 wizard runner (B6.2)', () => {
       const prompter = scriptedPrompter({
         ...IDENTITY,
         ...RECORD,
+        'phone.skip': false,
+        'reach.phone': false,
         'numbers.alpha.ACCOUNT_KEY': FAKE_VALUE,
         ...replies,
       });
@@ -216,6 +218,8 @@ describe('R0.16 wizard runner (B6.2)', () => {
     const spy = applySpy();
     const prompter = scriptedPrompter({
       ...IDENTITY,
+      'phone.skip': false,
+      'reach.phone': false,
       'adapters.numbers': 'numbers.alpha',
       'numbers.alpha.plan': 'national',
     });

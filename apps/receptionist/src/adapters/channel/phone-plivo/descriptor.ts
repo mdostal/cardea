@@ -72,19 +72,19 @@ export function plivoDescriptor(wire?: (scope: Scope) => Promise<PlivoWiring>): 
             name: 'callers',
             kind: 'text',
             required: false,
-            label: 'callers sent to another receptionist by short name (e.g. +14155550123=sales)',
+            label: 'Callers sent to another receptionist by short name (e.g. +14155550123=sales)',
           },
           {
             name: 'menu',
             kind: 'text',
             required: false,
-            label: 'keypad menu to other receptionists by short name (e.g. 1=sales,2=support)',
+            label: 'Keypad menu to other receptionists by short name (e.g. 1=sales,2=support)',
           },
           {
             name: 'acceptFrom',
             kind: 'text',
             required: false,
-            label: 'short name of the receptionist that owns the number',
+            label: 'Short name of the receptionist that owns the number',
           },
         ],
         check(answers) {
