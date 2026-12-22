@@ -5,13 +5,11 @@
 import type { Answers } from '@cardea/conversation';
 import { choiceWords } from '../choice-words.js';
 import type { CoreWizardStep } from '../plan.js';
+import { MAIN_INTEGRATIONS } from './core.js';
 
 export const INTEGRATIONS_STEP_ID = 'integrations_connect';
 export const MORE_INTEGRATIONS_STEP_ID = 'integrations_more';
 export const MORE_INTEGRATIONS_KEY = 'integrations.more';
-
-/** The integrations listed first; every other one is under "More integrations". */
-export const MAIN_INTEGRATIONS: readonly string[] = Object.freeze(['calendar', 'booking', 'email']);
 
 /** Whether an integration is listed first rather than under "More integrations". */
 export const isMainIntegration = (capability: string): boolean => MAIN_INTEGRATIONS.includes(capability);
