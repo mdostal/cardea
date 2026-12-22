@@ -316,7 +316,9 @@ describe.skipIf(skipped !== undefined)(
       // Synthetic meSpeak en-us recording of "Can you take a message?"
       const question = readFileSync(new URL('./gemini-live/question.wav', import.meta.url)).toString('base64');
       const end = await fixture.evaluate((f, data) => f.question(data), question);
-      expect(live.audioFrames()).toBeGreaterThan(10);
+      // PANT-3276: the page has finished playing the question, but on a busy machine its last frames can still be
+      // on their way through WebRTC and the joiner. Wait for them; audio that is really lost still fails.
+      await expect.poll(() => live.audioFrames(), { interval: 20, timeout: 5000 }).toBeGreaterThan(10);
       live.hear('Can you take a message?');
       const data = Buffer.from(tone(900)).subarray(44).toString('base64');
       live.send({
