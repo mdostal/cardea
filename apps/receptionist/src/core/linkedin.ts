@@ -11,6 +11,7 @@ import {
 } from '../adapters/channel/dm-bridge.js';
 import { draftMessage, LINKEDIN, type Paste } from '../adapters/channel/linkedin-paste.js';
 import type { RecallHook } from '../calls/recall.js';
+import { activeDeskConnection, DeskHoldError } from '../desk/intake.js';
 import { TEXT_CONVERSATION_LIMITS } from '../channels/text/limits.js';
 import { deriveContactId } from '../contracts/contact.js';
 import type { SellersConfig } from '../contracts/index.js';
@@ -62,7 +63,17 @@ export function linkedinService(
   readPolicy: (store: Store) => Promise<{ sellers: SellersConfig; expireDays: number }>,
   live?: LiveSide,
 ) {
-  async function draft(home: HomePath, slug: Slug, input: DirectMessage | SignedMessage) {
+  // `desk` is set when the install desk hands this receptionist an item (S13.17): the reply is filed under
+  // the item's reference, an existing one is returned as is, and a refusal the operator must look at is a
+  // DeskHoldError so the desk holds the item instead of retrying it.
+  async function draft(
+    home: HomePath,
+    slug: Slug,
+    input: DirectMessage | SignedMessage,
+    desk?: { ref: string },
+  ) {
+    const refuse = (message: string) =>
+      desk === undefined ? new RefusedOperationError(message) : new DeskHoldError('destination_refused');
     const sender = party(input);
     if (!sender) throw new RefusedOperationError('Expected a LinkedIn profile address.');
     const { kind, profile } = sender;
@@ -73,8 +84,19 @@ export function linkedinService(
       if ((await runtime.access.receptionist(slug))?.state !== 'ready') {
         throw new RefusedOperationError('This receptionist is not ready. Run cardea doctor.');
       }
+      // Once the install desk owns LinkedIn, a receptionist's own LinkedIn intake is a second registration.
+      if (desk === undefined && kind === 'linkedin' && (await activeDeskConnection(home)) !== undefined)
+        throw new RefusedOperationError('This install routes LinkedIn through the desk: use cardea desk paste.');
       const file = await openReceptionistFile(home, slug);
       try {
+        if (desk !== undefined) {
+          const existing = await file.store.get<{ id: string }>(
+            'SELECT id FROM held_replies WHERE channel_id = ? AND in_reply_to IN (?, ?)',
+            [channelId, desk.ref, `pitch:${desk.ref}`],
+          );
+          const reply = existing && (await getHeldReply(file.store, existing.id));
+          if (reply) return reply;
+        }
         if ('signature' in input) {
           const key = await runtime.access.secretsFor(slug, bridge).get(SIGNING_KEY);
           const receipt = key && signedReceipt(slug, input, key.reveal());
@@ -119,15 +141,15 @@ export function linkedinService(
           const decision = await decideTriage({ store: file.store, triage }, inbound);
           if (decision.route === 'quarantine_scam') {
             await recordTriage({ store: file.store }, inbound, decision);
-            throw new RefusedOperationError('Message quarantined. See Inbox.');
+            throw refuse('Message quarantined. See Inbox.');
           }
           const check = outreachGuard(runtime, slug, file.store, channelId);
           const guard = async () => {
             const owner = await getThreadOwner(file.store, channelId, threadId);
             if ((owner && owner.owner !== 'cardea') || (await threadQuarantined(file.store, channelId, threadId)))
-              throw new RefusedOperationError('Thread taken over or quarantined.');
+              throw refuse('Thread taken over or quarantined.');
             if (kind === 'linkedin' && (await check(profile, threadId)))
-              throw new RefusedOperationError('Outreach check stopped this reply. See Waiting replies.');
+              throw refuse('Outreach check stopped this reply. See Waiting replies.');
           };
           await guard();
           const count = await file.store.get<{ n: number }>(
@@ -135,7 +157,7 @@ export function linkedinService(
             [channelId, threadId],
           );
           state.kept = count?.n ?? 0;
-          const draft = await draftMessage(opened.host, opened.salt, input);
+          const draft = await draftMessage(opened.host, opened.salt, input, desk?.ref);
           await guard();
 
           const result = await holdReply(file.store, {
@@ -159,7 +181,7 @@ export function linkedinService(
         await file.close();
       }
     } catch (error) {
-      if (error instanceof RefusedOperationError) throw error;
+      if (error instanceof RefusedOperationError || error instanceof DeskHoldError) throw error;
       throw new RefusedOperationError(
         'Could not draft a direct reply. Check model and recording setup with cardea doctor.',
       );
@@ -173,6 +195,10 @@ export function linkedinService(
     },
     intake(home: HomePath, slug: Slug, input: SignedMessage) {
       return draft(home, slug, input);
+    },
+    /** The install desk's hand-off of one LinkedIn item to this receptionist; idempotent by `ref`. */
+    deliver(home: HomePath, slug: Slug, { profile, name, text }: Paste, ref: string) {
+      return draft(home, slug, { source: 'linkedin', sender: profile, name, text }, { ref });
     },
     async configure(home: HomePath, slug: Slug, key: Secret | undefined, disable: boolean) {
       const runtime = mechanism.open(home);

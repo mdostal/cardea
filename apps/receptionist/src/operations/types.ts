@@ -588,6 +588,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   storage?: StorageServices;
   /** Held replies waiting for operator approval; absent in a process built without them. */
   linkedin?: ReturnType<typeof import('../core/linkedin.js').linkedinService>;
+  /** The install desk's shared LinkedIn intake (S13.17); absent in a process built without it. */
+  desk?: import('../core/desk.js').DeskServices;
   replies?: RepliesServices;
   /** What dispatches need from the running service (PANT-2939); absent in a process built without them. */
   dispatch?: DispatchServices;

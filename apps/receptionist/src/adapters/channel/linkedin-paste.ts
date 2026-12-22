@@ -22,6 +22,8 @@ export async function draftMessage(
   host: ConversationHost,
   salt: string,
   message: DirectMessage,
+  /** A stable reference for the message, so a retried hand-off finds its reply (S13.17); else a new one. */
+  messageRef: string = randomUUID(),
 ): Promise<HeldReplyDraft> {
   const sender = party(message);
   if (!sender) throw new Error('Expected a LinkedIn profile address.');
@@ -35,7 +37,7 @@ export async function draftMessage(
       await sink({
         type: 'message',
         thread,
-        messageRef: randomUUID(),
+        messageRef,
         direct: true,
         attachments: 0,
         author: { id: profile, displayName: message.name },
