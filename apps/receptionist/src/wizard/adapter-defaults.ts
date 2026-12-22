@@ -48,6 +48,8 @@ export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<str
     }),
     'numbers.signalwire': Object.freeze({ country: 'US' }),
     'channel.phone-signalwire': Object.freeze({ codec: 'PCMU@8000h' }),
+    'numbers.telnyx': Object.freeze({ country: 'US' }),
+    'channel.phone-telnyx': Object.freeze({ codec: 'PCMU@8000h' }),
     'numbers.plivo': Object.freeze({ country: 'US' }),
     'channel.phone-plivo': Object.freeze({ same_account_as_number: true }),
     'numbers.twilio': Object.freeze({ country: 'US' }),

@@ -6,6 +6,9 @@ import type { Dialect } from '../phone-plivo/dialect.js';
 // 8 kHz mu-law both ways (L16 is a Call Control API option, not a TeXML one).
 export const TELNYX_CODECS = ['PCMU@8000h'] as const;
 export type TelnyxCodec = (typeof TELNYX_CODECS)[number];
+export const TELNYX_TIER =
+  'Telnyx says "This is an automated call generated on the Telnyx platform" before machine voice on Trial and Paid accounts. Its Verified tier (an identity check in the portal) removes the line.';
+export const TELNYX_TRANSFER = 'Telnyx charges $0.10 for each transfer, so every forwarded call costs $0.10 on top of the minutes.';
 /** How old a signed request may be, as Telnyx's own libraries allow. */
 const TOLERANCE_SECONDS = 300;
 const SPKI_ED25519 = Buffer.from('302a300506032b6570032100', 'hex');

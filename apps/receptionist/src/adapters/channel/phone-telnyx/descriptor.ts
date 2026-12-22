@@ -2,14 +2,11 @@ import type { AdapterDescriptor, Scope } from '@cardea/conversation';
 import { z } from 'zod';
 import { type PlivoWiring, plivoChannel, settingsSchema } from '../phone-plivo/adapter.js';
 import { deepgram } from '../phone-plivo/media.js';
-import { TELNYX_CODECS, telnyx } from './protocol.js';
+import { TELNYX_CODECS, TELNYX_TIER, TELNYX_TRANSFER, telnyx } from './protocol.js';
 
 const settings = settingsSchema
   .pick({ numberE164: true, maxConcurrentCalls: true })
   .extend({ codec: z.enum(TELNYX_CODECS).default(TELNYX_CODECS[0]) });
-export const TELNYX_TIER =
-  'Telnyx says "This is an automated call generated on the Telnyx platform" before machine voice on Trial and Paid accounts. Its Verified tier (an identity check in the portal) removes the line.';
-export const TELNYX_TRANSFER = 'Telnyx charges $0.10 for each transfer, so every forwarded call costs $0.10 on top of the minutes.';
 const fields = [
   { name: 'PUBLIC_KEY', label: 'Telnyx public key' },
   { name: 'DEEPGRAM_API_KEY', label: 'Deepgram API key' },
