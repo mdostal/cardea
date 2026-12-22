@@ -3,9 +3,10 @@
 import { describe, expect, it } from 'vitest';
 import { MeetingPlatformSchema } from '../../../receptionist/src/contracts/meeting.ts';
 import { MEETING_STATE_REASONS, MEETING_STATES } from '../../../receptionist/src/events/types.ts';
+import { JOIN_FIXES } from '../../../receptionist/src/meetings/join-fixes.ts';
 import { MEETING_STORE_STATES } from '../../../receptionist/src/meetings/store.ts';
 import PROTECTED from '../../../receptionist/src/settings/protected.ts?raw';
-import { PLATFORMS, REASONS, reasonText, STATES, stateText } from '../../src/meetings/text';
+import { FIXES, fixText, PLATFORMS, REASONS, reasonText, STATES, stateText } from '../../src/meetings/text';
 import { isTerminalOnly, JOINERS, terminalCommands } from '../../src/settings/meetings';
 
 describe('the words of the Meetings screen', () => {
@@ -13,6 +14,14 @@ describe('the words of the Meetings screen', () => {
     expect(Object.keys(STATES).sort()).toEqual([...new Set([...MEETING_STORE_STATES, ...MEETING_STATES])].sort());
     expect(Object.keys(PLATFORMS).sort()).toEqual([...MeetingPlatformSchema.options].sort());
     expect(MEETING_STATE_REASONS.filter((reason) => !Object.hasOwn(REASONS, reason))).toEqual([]);
+  });
+
+  it("give every join failure Cardea knows the cause of the server's one-line fix", () => {
+    expect(FIXES).toEqual(JOIN_FIXES);
+    expect(fixText('no_voice', 'front-desk')).toBe(
+      'Choose a voice for the receptionist: run cardea settings wizard front-desk tts.',
+    );
+    expect([fixText('provider_error', 'front-desk'), fixText(null, 'front-desk')]).toEqual(['', '']);
   });
 
   it('read differently where the same reason means something else', () => {

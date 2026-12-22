@@ -7,7 +7,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 // These tests install the packed tarballs with npm, which fetches every dependency it does not have
 // cached. The limit is an install's time on a busy machine, not a measure of Cardea (PANT-2998).
-const INSTALL_LIMIT_MS = 300_000;
+// Only a guard against a hang: on a builder held to 6 CPUs these installs took up to 10.5 minutes.
+const INSTALL_LIMIT_MS = 1_200_000;
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const dryRunScript = join(repoRoot, 'scripts/release-dry-run');

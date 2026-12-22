@@ -1,0 +1,36 @@
+id: s14-block-notes
+epic: cardea-s14-calendar-blocks
+title: The operator-only note on each block
+status: pending
+complexity: small
+methodology: bdd
+depends_on:
+- s14-sync-engine
+wave: S14-W5
+action_id: S14-09
+ticket: TBD
+description: |
+  WHAT. `note_mode` per rule: `link` (the description is `Cardea block <short id>`, resolved by `cardea blocks show <id>` and the operator UI only) or `none` (no description).
+  WHY. PANT-2553 ask 4. Grill G2, G12: no source text on a calendar that is not the companion calendar (D4).
+
+  IN SCOPE.
+  - There is no mode that writes the source's name or title onto the calendar.
+  - `blocks.show` returns the source title only in the `untrusted` field and only to the CLI and an operator-UI session. An MCP client with `read` scope gets times, rule and connection ids only.
+
+  OUT OF SCOPE. Resolving a link from outside the operator listener.
+
+  SHARED RULES. Text from outside (calendar event titles, descriptions, attendees, organisers) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line, an event or a block mark. Never commit personal names, real addresses, calendar ids or URLs, or secrets (D60). Accounts, clients and keys come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- 'S14.37 — Given `link` mode and a canary source title, When a block is written, Then its description holds only the short id, and `blocks.show <id>` on the CLI returns the title in `untrusted`. Test: `apps/receptionist/test/blocks/notes-link.test.ts`'
+- 'S14.38 — Given an MCP client with `read` scope, When it calls `blocks.show` or `blocks.list`, Then the canary title is in no field of the answer. Test: `apps/receptionist/test/operations/blocks-show-mcp.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/operations/ops/
+  - apps/receptionist/src/control/untrusted.ts
+references:
+- .pHive/epics/cardea-s14-calendar-blocks/docs/plan.md
+- .pHive/epics/cardea-s14-calendar-blocks/docs/grill-record.md
+- docs/calendar.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D27, D41, D49, D57, D60, D88)

@@ -136,15 +136,28 @@ export async function until(check: () => Promise<boolean>, timeoutMs = 15_000): 
   }
 }
 
+/**
+ * How long one operator API call may take. A call answers in milliseconds, but on a saturated build host
+ * (load 70) one took longer than 15 s (PANT-3212); this only catches a hang, under the test timeout.
+ */
+const API_CALL_MS = 60_000;
+
 export function operatorClient(operatorUrl: string, bearer: string): Pick<LivePhone, 'api' | 'confirmed'> {
   const api = async (name: string, input: Record<string, unknown>, token = bearer): Promise<ApiAnswer> => {
-    const response = await fetch(`${operatorUrl}/api/v1/operations/${name}`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-      body: JSON.stringify(input),
-      signal: AbortSignal.timeout(15_000),
-    });
-    return { status: response.status, body: await response.json() };
+    const signal = AbortSignal.timeout(API_CALL_MS);
+    try {
+      const response = await fetch(`${operatorUrl}/api/v1/operations/${name}`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: JSON.stringify(input),
+        signal,
+      });
+      return { status: response.status, body: await response.json() };
+    } catch (error) {
+      // fetch rejects with the bare abort reason, which has no stack: name the call that waited.
+      if (signal.aborted) throw new Error(`${name} did not answer within ${API_CALL_MS} ms`, { cause: error });
+      throw error;
+    }
   };
   return {
     api,

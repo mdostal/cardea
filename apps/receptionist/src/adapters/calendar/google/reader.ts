@@ -68,6 +68,9 @@ function pageUrl(calendar: string, window: CalendarWindow, page: string | undefi
   return url;
 }
 
+/** What a reader of one Google calendar is known by, so that one calendar read through two adapters is read once. */
+export const googleSource = (calendar: string): string => `google:${calendar.toLowerCase()}`;
+
 export function createGoogleReader(options: GoogleReaderOptions): CalendarReader & CalendarGrant {
   const { settings, timeoutMs, maxBytes, fetchImpl } = options;
   const limits: GoogleLimits = { timeoutMs, maxBytes, fetchImpl };
@@ -107,6 +110,8 @@ export function createGoogleReader(options: GoogleReaderOptions): CalendarReader
   };
 
   return Object.freeze({
+    source: googleSource(settings.calendar),
+
     async list(window, signal): Promise<CalendarListResult> {
       const events: CalendarEvent[] = [];
       let skipped = 0;

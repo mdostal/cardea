@@ -84,7 +84,7 @@ describe('the wizard plan with the S1 steps (S1.124)', () => {
     const choice = (id: string) => plan.steps.find((step) => step.id === id)?.fields[0];
     expect(choice('carrier')).toMatchObject({
       default: 'plivo',
-      choices: ['plivo', 'twilio', 'signalwire', 'telnyx', 'bandwidth'],
+      choices: ['plivo', 'twilio', 'signalwire', 'telnyx', 'bandwidth', 'sinch'],
     });
     expect(choice('adapters.channel')).toMatchObject({ default: 'channel.phone-plivo', silent: true });
     expect(choice('adapters.numbers')).toMatchObject({ default: 'numbers.plivo', silent: true });

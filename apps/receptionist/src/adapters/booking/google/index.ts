@@ -1,5 +1,6 @@
 export { bookingGoogleDescriptor, type GoogleBookingOptions, type GoogleBookingSetup } from './descriptor.js';
 export {
+  BOOKING_GOOGLE_ACCOUNT_FIELD,
   BOOKING_GOOGLE_CALENDAR_FIELD,
   BOOKING_GOOGLE_CLIENT_FIELD,
   BOOKING_GOOGLE_CLIENT_SECRET,
@@ -9,6 +10,7 @@ export {
   BOOKING_GOOGLE_SLOT_FIELD,
   type BookingGoogleSettings,
   BookingGoogleSettingsSchema,
+  isConciergeAccount,
   isSecondaryCalendarId,
   slotMinutesProblem,
 } from './settings.js';

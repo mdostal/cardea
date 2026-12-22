@@ -90,6 +90,14 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Phone line through Bandwidth',
     about: 'Answers calls to your Bandwidth number and asks you to press 1 to accept.',
   },
+  'numbers.sinch': {
+    label: 'Sinch',
+    about: 'A phone company account that holds your number. US prices are on request from Sinch.',
+  },
+  'channel.phone-sinch': {
+    label: 'Phone line through Sinch',
+    about: 'Answers calls to your Sinch number and asks you to press 1 to accept. Its audio streams are a preview.',
+  },
   'numbers.plivo': {
     label: 'Plivo',
     about: 'A phone company account that holds your number; often a lower price per minute.',
@@ -154,7 +162,8 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
   },
   'calendar.ics-feed': {
     label: 'Private calendar link',
-    about: 'A private link to your calendar that most calendar apps can give you. Read only; no sign-up.',
+    about:
+      'A private link to your calendar that most calendar apps can give you, Google Calendar too (its secret address in iCal format). Read only; no sign-up.',
   },
   'calendar.calcom': { label: 'Cal.com', about: 'Reads your Cal.com bookings with a key from Cal.com. Read only.' },
   'calendar.caldav': {
@@ -162,8 +171,9 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     about: 'For calendars such as Fastmail or Nextcloud: your user name and an app password. Read only.',
   },
   'calendar.google': {
-    label: 'Google Calendar',
-    about: 'Reads one Google calendar. Needs a Google Cloud sign-in client you set up first. Read only.',
+    label: 'Google Calendar, advanced',
+    about:
+      'For people who already use Google Cloud: you create a client there first. Using Google Calendar without that? Choose Private calendar link. Read only.',
   },
   'calendar.calendly': {
     label: 'Calendly',
@@ -172,9 +182,9 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
   'booking.calcom': { label: 'Cal.com', about: 'Offers your free times on Cal.com and books them.' },
   'booking.calendly': { label: 'Calendly', about: 'Offers your free times on Calendly and books them.' },
   'booking.google': {
-    label: 'Google Calendar',
+    label: 'Google Calendar, advanced',
     about:
-      'Books meetings on a calendar of its own in your Google account, sends the invitations and adds a Meet link.',
+      'Books meetings on a calendar of its own in your Google account, sends the invitations and adds a Meet link. Needs a client you create in Google Cloud first; Cal.com and Calendly need none.',
   },
   'channel.meet-browser': {
     label: 'Meetings by link, from this machine',
@@ -193,6 +203,7 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     about: 'Lets another AI agent leave a message, with a token you give it.',
   },
   'host.ovh-us': { label: 'OVH (United States)', about: 'A US server billed monthly after your approval.' },
+  'host.ionos': { label: 'IONOS', about: 'An IONOS Cloud server billed by the hour after your approval.' },
   'storage.local': {
     label: 'This machine',
     about: 'Backups, exports and recordings stay in the Cardea folder here.',
@@ -302,6 +313,11 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
   },
   'reach.carrier': {
     // Deepgram named for what it is (PANT-2746, f22).
+    sinch: {
+      label: 'Sinch',
+      about:
+        'Uses Deepgram for speech. Prices are on request, and its call audio streams are in preview: if one drops, the call ends.',
+    },
     signalwire: {
       label: 'SignalWire',
       about: 'Uses Deepgram for speech. Ask SignalWire for vetting before forwarding.',
@@ -395,6 +411,15 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     search_and_buy: {
       label: 'Buy a new number',
       about: 'Search numbers in your country and buy the one you pick; the phone company charges it monthly.',
+    },
+    use_existing: { label: 'Use a number the account already has' },
+    skip: { label: 'No number for now', about: 'The terminal and browser voice still work.' },
+  },
+  'numbers.sinch.number_choice': {
+    search_and_buy: {
+      label: 'Buy a new number',
+      about:
+        'Search numbers in your country and buy the one you pick; Sinch charges it monthly at the price it quotes.',
     },
     use_existing: { label: 'Use a number the account already has' },
     skip: { label: 'No number for now', about: 'The terminal and browser voice still work.' },

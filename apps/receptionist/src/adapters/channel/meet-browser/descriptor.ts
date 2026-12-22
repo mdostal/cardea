@@ -31,6 +31,7 @@ import {
   signInSteps,
 } from './extension/chrome.js';
 import { type GoogleMeetRoomSound, googleMeet, type MeetBrowser } from './google-meet.js';
+import type { JoinErrorInfo } from './join-error.js';
 import {
   BOT_TOOLS,
   createMeetBrowserJoiner,
@@ -82,6 +83,8 @@ export interface MeetBrowserOptions {
   proveDisplay?: typeof proveDisplay;
   /** Test seam: how extension mode opens the receptionist's Chrome (`openExtensionChrome`). */
   openExtensionChrome?: typeof openExtensionChrome;
+  /** Told once about a Google Meet join that failed for a cause Cardea does not know: class and cleaned message. */
+  onJoinError?: (scope: Scope, info: JoinErrorInfo) => void;
 }
 
 /** What `cardea doctor` says about the display the Meet Chrome draws on. */
@@ -335,6 +338,7 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
           mode === 'extension'
             ? async (browser) => (await extensionAccount(false, browser)).status !== 'signed_out'
             : async (browser) => (await accountStatus(true, browser)).status === 'signed_in',
+          (info) => opts.onJoinError?.(scope, info),
         ),
         ...(openWire === undefined ? {} : { openWire }),
       });

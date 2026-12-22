@@ -369,6 +369,31 @@ export interface CaptureStarted {
   audio_kept: boolean;
 }
 
+/** The notetaker fallback (PANT-2763): which signal said the notetaker is out of a meeting. */
+export type FallbackSignal =
+  | 'not_admitted'
+  | 'removed'
+  | 'ended_early'
+  | 'notetaker_removed'
+  | 'notetaker_not_admitted'
+  | 'notetaker_not_invited'
+  | 'reported_removed'
+  | 'reported_not_invited';
+
+/** `meetings.fallback.*`: the offer of local capture once the notetaker is out, and its answer. */
+export interface FallbackStatus {
+  id: string;
+  signal: FallbackSignal | null;
+  /** A removal or a refusal at the door: room audio of this meeting is never captured. */
+  objection: boolean;
+  offered_at: string | null;
+  answer: 'voice_notes' | 'capture' | 'dismissed' | null;
+  answered_at: string | null;
+  /** The offer, while it stands unanswered. Cardea's own fixed text. */
+  offer: string | null;
+  offered: boolean;
+}
+
 /** One captured segment; `name` and `text` arrive in `untrusted` (`recent[<i>].name`, `.text`). */
 export interface CaptureSegmentRow {
   seq: number;
@@ -804,6 +829,9 @@ export interface Operations {
     output: { id: string; capture: string | null; stopped: boolean; reason: CaptureStopReason };
   };
   'meetings.capture.status': { input: MeetingRef & { limit?: number }; output: CaptureStatus };
+  'meetings.fallback.report': { input: MeetingRef & { what?: 'removed' | 'not_invited' }; output: FallbackStatus };
+  'meetings.fallback.dismiss': { input: MeetingRef; output: FallbackStatus };
+  'meetings.fallback.status': { input: MeetingRef; output: FallbackStatus };
   'meetings.sync': {
     input: { slug: string };
     output: { read_at: string; complete: boolean; changed: number; meetings: Partial<Record<MeetingState, number>> };

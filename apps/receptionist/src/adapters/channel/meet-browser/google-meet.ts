@@ -17,6 +17,7 @@ import { knockDialog } from './admission.js';
 import type { MeetCameraConfig } from './camera.js';
 import { panelReader, panelWriter } from './chat.js';
 import { meetingEars } from './ears.js';
+import { describeJoinError, type JoinErrorInfo, joinFailureOf } from './join-error.js';
 import type { JoinerClock } from './joiner.js';
 import { captionReader, meetPage } from './meet-page.js';
 import { roomTracker } from './rooms.js';
@@ -278,6 +279,7 @@ export function googleMeet(
   roomSound?: GoogleMeetRoomSound,
   resolveStt?: () => Promise<StreamingStt | 'realtime' | undefined>,
   authenticated?: (browser: MeetBrowser) => Promise<boolean>,
+  onJoinError?: (info: JoinErrorInfo) => void,
 ) {
   let active: { id: string; close: () => Promise<void> } | undefined;
   const stopped: JoinResult = { state: 'refused', reason: 'not_admitted' };
@@ -317,7 +319,7 @@ export function googleMeet(
     try {
       const voice = await resolveVoice();
       if (left.signal.aborted) return stopped;
-      if (!voice) return { state: 'failed', reason: 'provider_error' };
+      if (!voice) return { state: 'failed', reason: 'no_voice' };
       const camera = await cameraOpts?.resolveCamera?.();
       if (left.signal.aborted) return stopped;
       browser = await open(dir);
@@ -384,8 +386,16 @@ export function googleMeet(
         media.pauseRoomSound = (paused) => play(!paused);
       }
       return { state: 'joined', media };
-    } catch {
-      return left.signal.aborted ? stopped : { state: 'failed', reason: 'provider_error' };
+    } catch (error) {
+      if (left.signal.aborted) return stopped;
+      const reason = joinFailureOf(error);
+      // An unknown cause is logged once, by class and cleaned message, never with the link or page text.
+      if (reason === 'provider_error') {
+        try {
+          onJoinError?.(describeJoinError(error));
+        } catch {}
+      }
+      return { state: 'failed', reason };
     } finally {
       clock.clearTimeout(deadline);
       signal.removeEventListener('abort', abort);

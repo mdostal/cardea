@@ -138,6 +138,7 @@ export function createBookingService(
             ...(existing.title ? { title: existing.title } : {}),
             ...(existing.guests.length > 0 ? { guests: existing.guests } : {}),
             meetingLink: existing.meetingLink ?? settings.meet_link,
+            reference: existing.id,
           },
           signal,
         );

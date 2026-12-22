@@ -78,6 +78,20 @@ export const PHONE_NUMBER_STEP: CoreWizardStep = {
 };
 
 /**
+ * The number step for the carrier's number choice. After "Buy a new number" it asks nothing: the number is
+ * picked from a list after the review (PANT-3162, walkthrough #9). A script may still name one.
+ */
+export function phoneNumberStep(choice: Answers[string] | undefined): CoreWizardStep {
+  if (choice !== 'search_and_buy') return PHONE_NUMBER_STEP;
+  return {
+    ...PHONE_NUMBER_STEP,
+    fields: PHONE_NUMBER_STEP.fields.map((field) =>
+      field.name === PHONE_NUMBER_KEY ? { ...field, silent: true, default: '' } : field,
+    ),
+  };
+}
+
+/**
  * The numbers in `value` (separated by commas, semicolons or spaces between numbers), in international
  * form and without repeats, or the first entry that is not a number.
  */
@@ -96,9 +110,10 @@ export function existingNumbersFrom(
   return { ok: true, numbers };
 }
 
-// Your existing numbers (s11-one-phone). Old lines the operator keeps giving out: after setup each is
-// listed with its forwarding steps, and `cardea numbers existing verify` proves it rings through. The
-// numbers are the operator's own and stay in the receptionist's file on this machine.
+// Keep your current number? (s11-one-phone; titled "Your existing numbers" before PANT-3162). Old
+// lines the operator keeps giving out: after setup each is listed with its forwarding steps, and
+// `cardea numbers existing verify` proves it rings through. The numbers are the operator's own and stay
+// in the receptionist's file on this machine.
 //
 // In plain words (PANT-2746, f24 and f43: eleven of thirty simulated personas stopped at the commands,
 // "port" and "VoIP"; seven were refused for a number typed as at home). The commands are listed after
@@ -106,8 +121,11 @@ export function existingNumbersFrom(
 export function existingNumbersStep(country?: CountryCode): CoreWizardStep {
   return {
     id: EXISTING_NUMBERS_STEP_ID,
-    title: 'Your existing numbers',
+    // Not "Your existing numbers": right after "Use a number the account already has" it read as the same
+    // question (PANT-3162, walkthrough #9).
+    title: 'Keep your current number? (optional)',
     help: [
+      "For example, send your office line's calls on to the receptionist.",
       'Numbers people already call you on, like an old mobile or your office line. Separate several with',
       `commas, or leave this empty if there are none; you can add them later. ${numberFormatHint(country)}`,
       'After setup, Cardea shows for each one how to send its calls on to the receptionist, and a test',

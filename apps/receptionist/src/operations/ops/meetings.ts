@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { MeetingPlatformSchema } from '../../contracts/meeting.js';
 import { untrusted } from '../../control/untrusted.js';
 import { guestConfirmation, guestKey } from '../../meetings/admission.js';
+import { joinFixOf } from '../../meetings/join-fixes.js';
 import { MEETING_STORE_STATES, type StoredMeeting } from '../../meetings/store.js';
 import { HAND_JOIN_MAX, type HandWay, handJoinConfirmation, maskedWay, readHandJoin } from '../../meetings/ways.js';
 import { RefusedOperationError } from '../registry.js';
@@ -56,6 +57,8 @@ const meetingFields = {
   state: z.enum(MEETING_STORE_STATES),
   /** Why it is in that state; docs/meetings.md lists the reasons. */
   reason: z.string().nullable(),
+  /** The one-line fix for a reason Cardea knows the cause of (no Chrome, no display, ...); else null. */
+  fix: z.string().nullable(),
   platform: MeetingPlatformSchema,
   way_in: z.enum(['link', 'dial_in', 'both', 'none']),
   /** The joiner that was tried last. */
@@ -64,13 +67,14 @@ const meetingFields = {
   organiser: outside(),
 };
 
-const row = (meeting: StoredMeeting) => ({
+const row = (slug: string) => (meeting: StoredMeeting) => ({
   id: meeting.id,
   origin: meeting.origin,
   starts_at: meeting.startsAt,
   ends_at: meeting.endsAt,
   state: meeting.state,
   reason: meeting.reason,
+  fix: joinFixOf(meeting.reason, slug),
   platform: meeting.platform,
   way_in: meeting.wayIn,
   joiner: meeting.joinerId,
@@ -93,7 +97,7 @@ export const meetingsListOperation: Operation<typeof listInput, typeof listOutpu
   scopes: ['read'],
   mutates: false,
   async handler(ctx, { slug, limit }) {
-    return { meetings: (await meetingsOf(ctx).list(ctx.home, slug, limit)).map(row) };
+    return { meetings: (await meetingsOf(ctx).list(ctx.home, slug, limit)).map(row(slug)) };
   },
 };
 
@@ -128,7 +132,7 @@ export const meetingsShowOperation: Operation<typeof oneInput, typeof showOutput
     const found = await meetingsOf(ctx).show(ctx.home, slug, id);
     if (found === undefined) throw noSuchMeeting(slug);
     const { meeting, history, target } = found;
-    return { meeting: { ...row(meeting), ...maskedWay(meeting.platform, target), history } };
+    return { meeting: { ...row(slug)(meeting), ...maskedWay(meeting.platform, target), history } };
   },
 };
 

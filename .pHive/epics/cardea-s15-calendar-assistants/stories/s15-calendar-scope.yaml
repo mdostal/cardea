@@ -1,0 +1,42 @@
+id: s15-calendar-scope
+epic: cardea-s15-calendar-assistants
+title: Scoped calendar reader per receptionist
+status: pending
+complexity: large
+methodology: bdd
+depends_on:
+- PANT-2553 calendar connections
+wave: S15-W3
+action_id: S15-05
+ticket: TBD
+description: |
+  WHAT. Every calendar consumer of a receptionist reads through one scoped reader built from its grants (grants stored here; their operations are s15-calendar-grants). A `free_busy` grant exposes only `busy()` (bare intervals; no `list()`, so no uid or sequence; G4). A grant on a shared connection (the concierge account) carries a required filter, the plus tag, applied inside the reader (G3).
+  WHY. PANT-2554 ask 1; the trust boundary between receptionists of one install (D58).
+
+  IN SCOPE.
+  - Consumers moved onto the scoped reader, each with a leak test: meetings watcher (`core/meetings-watch.ts:56`), `status` (`core/status.ts:21`), booking `allowSlots`, the busy read in `receptionist-runtime.ts:636`, and any other found by a search for `'calendar'` resolver use (G5).
+  - Migration: each receptionist's single `calendar` adapter becomes one connection plus one grant with today's permissions; `busy_calendars` (`policy/schema.ts:162-166`) folds into `free_busy` grants and the policy key is removed with a migration (G1). No-op on a home with none.
+  - `join` requires `details`; `book` requires a booking target (s15-calendar-routing).
+
+  OUT OF SCOPE. Grant operations and approvals (s15-calendar-grants).
+
+  SHARED RULES. Text from outside (callers, transcripts, calendar event text, persona output) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Never commit personal names, real addresses, real numbers or secrets (D60). Providers, keys and numbers come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- 'S15.16 — Given a `free_busy` grant, When the receptionist''s reader is built, Then it has `busy()` and no `list()` at the type level and at runtime. Test: `apps/receptionist/test/calendar/scoped-reader.test.ts`'
+- 'S15.17 — Given a calendar event with a canary title, attendee and link on a connection granted `free_busy` only, When each listed consumer runs, Then none of the canary strings reaches its output. Test: `apps/receptionist/test/calendar/scoped-consumers.test.ts`'
+- 'S15.18 — Given alpha and beta both granted the shared concierge connection with `details`, When alpha''s reader lists events, Then it sees only invitations to alpha''s plus tag and never beta''s. Test: `apps/receptionist/test/calendar/shared-connection-filter.test.ts`'
+- 'S15.19 — Given an install with a single calendar adapter and `busy_calendars` set, When the migration runs, Then the receptionist has one grant with today''s permissions plus `free_busy` grants for the busy calendars, and its free times are unchanged. Test: `apps/receptionist/test/calendar/grants-migration.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/contracts/calendar.ts
+  - apps/receptionist/src/core/meetings-watch.ts
+  - apps/receptionist/src/core/status.ts
+  - apps/receptionist/src/core/receptionist-runtime.ts
+  - apps/receptionist/src/policy/schema.ts
+  - apps/receptionist/src/adapters/calendar/google/plus-tags.ts
+references:
+- .pHive/epics/cardea-s15-calendar-assistants/docs/plan.md
+- .pHive/epics/cardea-s15-calendar-assistants/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D10, D27, D41, D49, D57, D58, D61, D88)
