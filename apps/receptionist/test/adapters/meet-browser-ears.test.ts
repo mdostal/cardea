@@ -236,3 +236,47 @@ it('counts delivered captions as hearing during unaddressed talk in addressed mo
   expect(report.mock.calls).toEqual([[{ fallback: 'no_utterance' }]]);
   ears.close();
 });
+
+it('takes a caption that wrote the words a little differently as the same turn, whichever came first', () => {
+  const clock = meetingClock();
+  const heard = vi.fn();
+  const report = vi.fn();
+  const ears = meetingEars(clock, heard, vi.fn(), report, vi.fn());
+  const finals: ((text: string) => void)[] = [];
+  ears.start((final) => {
+    finals.push(final);
+    return { push: vi.fn(), close: vi.fn() };
+  });
+  const frame = (value: number) =>
+    ears.frame({
+      id: 1,
+      at: clock.now(),
+      audio: Buffer.from(new Int16Array(512).fill(value).buffer).toString('base64'),
+    });
+  const wait = (ms: number) => {
+    for (let passed = 0; passed < ms; passed += 200) {
+      clock.elapse(200);
+      frame(0);
+      ears.captions([]);
+    }
+  };
+  frame(1500);
+  ears.captions([{ speaker: 'Guest A', text: 'Amber, this is a test. What can you do?' }]);
+  finals[0]?.('Hi Ember, this is a test. What can you do?');
+  wait(4000);
+  finals[0]?.('Could you help with online ordering?');
+  ears.captions([{ speaker: 'Guest A', text: 'Could you help' }]);
+  ears.captions([{ speaker: 'Guest A', text: 'with on line ordering?' }]);
+  wait(4000);
+  expect(heard.mock.calls.map(([line]) => [line.speaker, line.text])).toEqual([
+    ['Guest A', 'Hi Ember, this is a test. What can you do?'],
+    ['Participant', 'Could you help with online ordering?'],
+  ]);
+  expect(report).not.toHaveBeenCalled();
+  // Other words are another turn: the captions carry on when the recognizer missed it.
+  ears.captions([{ speaker: 'Guest A', text: 'My number is on the website.' }]);
+  wait(4000);
+  expect(report.mock.calls).toEqual([[{ fallback: 'stt_failed' }]]);
+  expect(heard).toHaveBeenLastCalledWith(expect.objectContaining({ text: 'My number is on the website.' }));
+  ears.close();
+});
