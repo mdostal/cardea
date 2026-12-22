@@ -33,6 +33,7 @@ import { googleEmbeddings } from './embeddings/google.js';
 import { openaiEmbeddings } from './embeddings/openai.js';
 import { openaiCompatibleEmbeddings } from './embeddings/openai-compatible.js';
 import { hetznerDescriptor } from './host/hetzner.js';
+import { ionosDescriptor } from './host/ionos.js';
 import { ovhDescriptor } from './host/ovh-us.js';
 import { anthropicLlm } from './llm/anthropic.js';
 import { googleLlm } from './llm/google.js';
@@ -161,6 +162,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   contactsSinkGigRadar,
   ovhDescriptor,
   hetznerDescriptor,
+  ionosDescriptor,
 ]);
 
 export { proveDisplay } from './channel/meet-browser/attach.js';

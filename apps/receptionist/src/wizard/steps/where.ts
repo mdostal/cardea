@@ -7,6 +7,7 @@
 // `host.rent` or `where.move`, which a person approves at the terminal (D41).
 import type { Answers } from '@cardea/conversation';
 import { HETZNER } from '../../adapters/host/hetzner.js';
+import { IONOS } from '../../adapters/host/ionos.js';
 import { OVH, regions } from '../../adapters/host/ovh-us.js';
 import { HOST_CAPABILITY } from '../../adapters/planned.js';
 import { sshHostProblem } from '../../where/host.js';
@@ -63,11 +64,11 @@ const RENT_STEP: CoreWizardStep = {
       name: 'where.provider',
       kind: 'choice',
       label: 'Server provider',
-      choices: [OVH, HETZNER],
+      choices: [OVH, HETZNER, IONOS],
       default: OVH,
       required: true,
       options: [
-        ...choiceOptions({ name: 'where.provider', choices: [OVH, HETZNER] }),
+        ...choiceOptions({ name: 'where.provider', choices: [OVH, HETZNER, IONOS] }),
         ...plannedOptions(HOST_CAPABILITY),
       ],
     },
@@ -167,12 +168,14 @@ export function wantsLocalModel(answers: Answers): boolean {
 
 /** The "where it runs" questions that apply to these answers, before the model and memory choices. */
 export function whereSteps(answers: Answers): CoreWizardStep[] {
-  if (wantsRental(answers) && answers['where.provider'] === HETZNER)
+  // Hetzner and IONOS prices need the account token, which only the terminal takes (D41), so setup stops at the choice.
+  const provider = answers['where.provider'];
+  if (wantsRental(answers) && (provider === HETZNER || provider === IONOS))
     return [
       PLACE_STEP,
       {
         ...RENT_STEP,
-        help: 'Continue with cardea host quote --provider host.hetzner at the terminal.',
+        help: `Continue with cardea host quote --provider ${provider} at the terminal.`,
         fields: RENT_STEP.fields.slice(0, 1),
       },
       MODELS_STEP,

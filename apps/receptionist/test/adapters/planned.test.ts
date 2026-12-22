@@ -34,7 +34,6 @@ const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 const TICKETS: Readonly<Record<string, string>> = {
   'numbers.sip-trunk': 'PANT-3025',
   'host.netcup': 'PANT-3028',
-  'host.ionos': 'PANT-3029',
   'host.contabo': 'PANT-3030',
   'host.vultr': 'PANT-3032',
   'host.digitalocean': 'PANT-3033',
@@ -119,6 +118,7 @@ describe('PANT-3021: adapters list shows them on the CLI, API and MCP', () => {
     expect(host.adapters.map((row) => row.adapter)).toEqual([
       'host.ovh-us',
       'host.hetzner',
+      'host.ionos',
       ...plannedFor('host').map((entry) => entry.id),
     ]);
 
@@ -326,12 +326,12 @@ describe('PANT-3021: the wizard lists them after the built choices', () => {
     const place = plan.steps.find((step) => step.id === 'where.place')?.fields[0];
     expect(place?.choices).toEqual(['this-machine', 'own-server', 'rent-server']);
     const field = plan.steps.find((step) => step.id === 'where.provider')?.fields[0] as PlanField;
-    expect(field.choices).toEqual(['host.ovh-us', 'host.hetzner']);
+    expect(field.choices).toEqual(['host.ovh-us', 'host.hetzner', 'host.ionos']);
     expect((field.options ?? []).map((option) => option.label)).toEqual([
       'OVH (United States)',
       'Hetzner',
-      'Netcup',
       'IONOS',
+      'Netcup',
       'Contabo',
       'Vultr',
       'DigitalOcean',

@@ -82,3 +82,14 @@ Register your SSH public key in the project. Run `cardea host rent <slug> --prov
 Keep the numeric server ID. Run `cardea host inspect <id> --provider host.hetzner`. After verifying the fingerprint in the console and preparing a non-root account with Podman, use the own-server move above. Run `cardea host release <id> --provider host.hetzner` to approve permanent deletion. Check completion in the console.
 
 Fake API acceptance covers quote, approval, price changes, inspection and deletion. Live rental remains unverified.
+### IONOS (PANT-3029)
+
+IONOS sells its monthly VPS without an ordering API, so `host.ionos` rents an IONOS Cloud Cube instead, billed by the hour. Choose IONOS under **Rent a server for me**: setup rents nothing and points you to the terminal, because IONOS prices are only shown to an account and the token is entered there only.
+
+Run `cardea host quote --provider host.ionos` and enter an IONOS Cloud API token at the hidden prompt. Cardea reads the locations, the Cube templates with at least 2 cores and 4 GB, and their hourly USD price from the contract's Billing API, and lists every Cube in every location with a monthly price (hourly price × 730). Nothing is hard-coded; every quote and every rental reads them again. `--json` gives the offers to copy.
+
+Request the rental with `cardea host rent <slug> --provider host.ionos --region us/las --plan "<plan>" --monthly-usd <amount>` and approve it at the terminal with `cardea approve <id>`, entering the token again. A changed price stops the rental before anything is created. Cardea creates a data center named `cardea-<location>` with a public LAN and one Cube running the latest public Debian image, with the public key `id_ed25519.pub` from your SSH directory installed for root. It returns the contract number and the data center ID; keep both. Cardea does not install itself on a Cube: find the address in the IONOS console, log in as root, prepare a non-root account with Podman, then run `cardea where move <slug> --host <user>@<address>`.
+
+`cardea host inspect <data center ID> --provider host.ionos` shows the server state. `cardea host release <data center ID> --provider host.ionos` deletes the whole data center (server, disk and LAN) after terminal approval; check in the IONOS console that it is gone, since billing stops only then.
+
+Not proven live yet (live check `host-rent-ionos`): that the Billing API meter for a Cube names its template and is priced per hour, and that the public Debian image carries the `debian:latest` alias in each location. Acceptance runs the host conformance suite against a fake IONOS API.

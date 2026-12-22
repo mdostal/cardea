@@ -23,7 +23,7 @@ A capability is one kind of outside service. The engine (`packages/conversation/
 | `email` | application | Sending and reading mail. | none |
 | `translation` | application | Translating what is said, for the operator or the other party. | `translation.llm` |
 | `room_sound` | application | A quiet looping room sound under the voice (see [room-sound.md](room-sound.md)). | `room_sound.clips` |
-| `host` | application | Install-level server rental and release with terminal approval. | `host.ovh-us`, `host.hetzner` (see [Where it runs](where-it-runs.md)) |
+| `host` | application | Install-level server rental and release with terminal approval. | `host.ovh-us`, `host.hetzner`, `host.ionos` (see [Where it runs](where-it-runs.md)) |
 | `storage` | application | Install-level file store for recordings, exports and backups. | `storage.local`, `storage.folder`, `storage.restic` (encrypted off-site backups, see [restore-drill.md](restore-drill.md)) |
 | `contacts_sink` | application | Where the people a receptionist meets are offered (a contact book). Skipping this step selects `contacts_sink.none`, which keeps nothing. See [Contacts sink](#contacts-sink-contacts_sink). | `contacts_sink.none`, `contacts_sink.rolodex`, `contacts_sink.gigradar` |
 
@@ -131,9 +131,9 @@ Every option a study recommends gets an adapter. Until it is built, the menus sh
 | What | Planned entries |
 |---|---|
 | Phone carriers (`numbers`, from `docs/research/carriers.md`) | A SIP trunk (Commio first, then Flowroute, DIDWW, voip.ms, Plivo Zentrunk; PANT-3025) |
-| Servers to rent (`host`) | Netcup (PANT-3028), IONOS (PANT-3029), Contabo (PANT-3030), Hetzner (PANT-3031), Vultr (PANT-3032), DigitalOcean (PANT-3033) |
+| Servers to rent (`host`) | Netcup (PANT-3028), Contabo (PANT-3030), Hetzner (PANT-3031), Vultr (PANT-3032), DigitalOcean (PANT-3033) |
 
-- **`adapters list`** (CLI, API and MCP) lists them after the built adapters of their capability with the state `planned`, the `ticket` and the `about` line, and no `choose` command. OVH US and Hetzner are selectable under `host`. The other server providers remain planned. `adapters show` of a planned id says it is planned and names the ticket.
+- **`adapters list`** (CLI, API and MCP) lists them after the built adapters of their capability with the state `planned`, the `ticket` and the `about` line, and no `choose` command. OVH US, Hetzner and IONOS are selectable under `host`. The other server providers remain planned. `adapters show` of a planned id says it is planned and names the ticket.
 - **The terminal wizard** lists them after the built choices, dimmed with "planned" and their ticket, unnumbered and skipped by the cursor. Typing one is refused with its ticket. Planned carriers follow Plivo and Twilio in "Carrier"; planned servers follow "A server of yours" in "Where Cardea runs".
 - **The operator UI** shows them after the built choices of the same fields, greyed, with `aria-disabled` and no way to select them, and the ticket beside each. Their words are text, never markup.
 - **Refused by id.** An answers file or `--answers` run, a typed answer and `cardea settings adapter` that name a planned id (`numbers.sip-trunk`, or `sip-trunk` for the carrier field) are refused with "<label> is planned, not built yet (<ticket>)"; over the API and MCP the input is refused before an approval is created, and nothing is created or changed.
