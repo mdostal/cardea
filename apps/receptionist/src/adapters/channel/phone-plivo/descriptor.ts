@@ -1,4 +1,5 @@
 import type { AdapterDescriptor, Answers, Scope } from '@cardea/conversation';
+import { deepgramPriceLine } from '../../prices.js';
 import { PLIVO, type PlivoWiring, plivoChannel, settingsSchema } from './adapter.js';
 import { deepgram } from './media.js';
 
@@ -54,6 +55,8 @@ export function plivoDescriptor(wire?: (scope: Scope) => Promise<PlivoWiring>): 
         // In plain words, and the shared-line fields marked as such (PANT-2746, f37, f45, f13).
         help: [
           'Plivo carries the call; Deepgram, a speech service, turns what callers say into text. Create a Deepgram key at https://console.deepgram.com/ (English speech). Replies use this receptionist’s voice when one is set, otherwise Deepgram’s. Cardea keeps only the written words of the call.',
+          // What the key costs, before it is asked for (PANT-3164).
+          deepgramPriceLine(),
           'The last three questions are only for a number shared by several receptionists. For a number of its own, leave them empty.',
         ].join('\n'),
         fields: [
