@@ -187,7 +187,8 @@ export function createLinePrompter(streams: { input: Readable; output: Writable 
       write(`${plain(lines)}\n`);
     },
     async ask(field, validate) {
-      const initial = field.default ?? field.suggested;
+      // A suggestion is what a person is offered; the default is what a script takes (PANT-3162).
+      const initial = field.suggested ?? field.default;
       if (field.kind === 'boolean') {
         return yesNo(label(field), typeof initial === 'boolean' ? initial : true, field.labels?.yes, field.labels?.no);
       }
@@ -207,7 +208,7 @@ export function createLinePrompter(streams: { input: Readable; output: Writable 
       write(
         `${label(field)}: a protected value is typed at a terminal or named as a file in an answers file; this input is not a terminal.\n`,
       );
-      // A carrier key may wait (PANT-2743): the wizard asks next whether it is given later.
+      // A key that may wait (PANT-2743, PANT-3163): the wizard asks next whether it is given later.
       if (field.required && field.later === undefined) throw new WizardCancelled();
       write(`${label(field)} is left empty.\n`);
       return undefined;
@@ -225,7 +226,7 @@ export function createPrompter(streams: PromptStreams = {}): WizardPrompter {
     return createLinePrompter({ input: process.stdin, output: streams.output ?? process.stdout });
   }
   const io = { input: streams.input, output: streams.output };
-  const preselected = (field: PlanField) => field.default ?? field.suggested;
+  const preselected = (field: PlanField) => field.suggested ?? field.default;
 
   return {
     step(title, help) {
@@ -293,7 +294,7 @@ export function createPrompter(streams: PromptStreams = {}): WizardPrompter {
       );
     },
     async askSecret(field) {
-      // A carrier key may be left empty (PANT-2743): the wizard asks next whether it is given later.
+      // A key that may wait is left empty with Enter (PANT-2743, PANT-3163); the wizard asks next whether it is given later.
       const mayWait = field.later !== undefined;
       const value = answered(
         await password({

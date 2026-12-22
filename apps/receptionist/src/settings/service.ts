@@ -152,6 +152,7 @@ import {
   MEETING_OPENING_LINE_MAX,
   MEETING_SELECT,
   MEETING_STANCE,
+  MEETING_STT,
   type MeetingNumberKey,
   type MeetingSettings,
   meetingNumberAllowed,
@@ -248,6 +249,7 @@ async function writeSettings(tx: Store, document: SettingsDocument): Promise<num
 interface InvitationChange {
   key:
     | 'meetings.auto_join'
+    | 'meetings.hearing'
     | 'meetings.select'
     | 'meetings.invite_address'
     | 'meetings.opening_line'
@@ -268,11 +270,14 @@ function withInvitations(
   const newAutoJoin = autoJoin !== undefined && autoJoin !== now.auto_join;
   const newSelect = choice?.select !== undefined && choice.select !== now.select;
   const newAddress = choice?.invite_address !== undefined && choice.invite_address !== now.invite_address;
+  const newHearing = choice?.hearing !== undefined && choice.hearing !== now.hearing;
   const newOpening = choice?.opening_line !== undefined && choice.opening_line !== now.opening_line;
   const newRecordAudio = choice?.record_audio !== undefined && choice.record_audio !== now.record_audio;
-  if (!newAutoJoin && !newSelect && !newAddress && !newOpening && !newRecordAudio) return { document, changed: [] };
+  if (!newHearing && !newAutoJoin && !newSelect && !newAddress && !newOpening && !newRecordAudio)
+    return { document, changed: [] };
   return {
     document: withMeetings(document, {
+      ...(newHearing ? { hearing: choice.hearing } : {}),
       ...(newAutoJoin ? { auto_join: autoJoin } : {}),
       ...(newSelect ? { select: choice.select } : {}),
       ...(newAddress ? { invite_address: choice.invite_address } : {}),
@@ -280,6 +285,7 @@ function withInvitations(
       ...(newRecordAudio ? { record_audio: choice.record_audio } : {}),
     }),
     changed: [
+      ...(newHearing ? [{ key: 'meetings.hearing' as const, from: now.hearing, to: choice.hearing }] : []),
       ...(newAutoJoin ? [{ key: 'meetings.auto_join' as const, from: now.auto_join, to: autoJoin }] : []),
       ...(newSelect ? [{ key: 'meetings.select' as const, from: now.select, to: choice.select }] : []),
       ...(newAddress ? [{ key: 'meetings.invite_address' as const }] : []),
@@ -609,7 +615,16 @@ const meetingAddress = (key: 'invite_address' | 'operator_address'): Settable<st
 
 /** A meeting key that holds one of a closed set of words, or a flag. */
 const meetingWord = <
-  K extends 'auto_join' | 'select' | 'listen' | 'stance' | 'record_audio' | 'ai_clients_may_join' | 'say_title',
+  K extends
+    | 'auto_join'
+    | 'select'
+    | 'hearing'
+    | 'listen'
+    | 'stance'
+    | 'record_audio'
+    | 'ai_clients_may_join'
+    | 'say_title'
+    | 'greet_arrivals',
 >(
   key: K,
   allowed: string,
@@ -972,6 +987,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     write: (document, value) => withMeetings(document, { order: [...value] }),
   } satisfies Settable<MeetingSettings['order']>,
   'meetings.record_audio': meetingWord('record_audio', 'true or false', bool),
+  'meetings.hearing': meetingWord('hearing', MEETING_STT.join(' or '), oneOf(MEETING_STT)),
   'meetings.listen': meetingWord('listen', MEETING_LISTEN.join(' or '), oneOf(MEETING_LISTEN)),
   'meetings.stance': meetingWord('stance', MEETING_STANCE.join(' or '), oneOf(MEETING_STANCE)),
   'meetings.opening_line': meetingText('opening_line', MEETING_OPENING_LINE_MAX),
@@ -979,6 +995,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'meetings.ai_clients_may_join': meetingWord('ai_clients_may_join', 'true or false', bool),
   // The opening names this meeting's own invitation title (PANT-3003): who hears it is the meeting.
   'meetings.say_title': meetingWord('say_title', 'true or false', bool),
+  'meetings.greet_arrivals': meetingWord('greet_arrivals', 'true or false', bool),
   // Networking mode's intro (PANT-2766): operator text posted to a meeting chat, and whether it waits for the operator.
   'meetings.networking.intro_text': {
     allowed: `1 to ${INTRO_TEXT_MAX} characters on one line, or none`,
@@ -1379,6 +1396,7 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.joiners', value: list(meetings.joiners.map((joiner) => joiner.id)) },
     { setting: 'meetings.order', value: list(meetings.order) },
     { setting: 'meetings.record_audio', value: meetings.record_audio },
+    { setting: 'meetings.hearing', value: meetings.hearing },
     { setting: 'meetings.listen', value: meetings.listen },
     { setting: 'meetings.stance', value: meetings.stance },
     {
@@ -1393,6 +1411,7 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.display_name', value: meetings.display_name ?? 'default' },
     { setting: 'meetings.ai_clients_may_join', value: meetings.ai_clients_may_join },
     { setting: 'meetings.say_title', value: meetings.say_title },
+    { setting: 'meetings.greet_arrivals', value: meetings.greet_arrivals },
     { setting: 'meetings.networking.intro_text', value: meetings.networking.intro_text ?? 'none' },
     { setting: 'meetings.networking.intro_links', value: list(meetings.networking.intro_links) },
     { setting: 'meetings.networking.intro_post', value: meetings.networking.intro_post },
@@ -1598,7 +1617,13 @@ export async function invitationsNeedAPerson(
   const read = await receptionistSettings(home, slug);
   if (!read.ok) return read;
   const [first] = withInvitations(read.settings.document, choice).changed;
-  return first === undefined || isPerson(by) ? { ok: true } : { ok: false, reason: needsAPerson(first.key).message };
+  if (first === undefined || isPerson(by)) return { ok: true };
+  // Said in full, so that an answers file run with --yes knows what to do next (PANT-3220).
+  const next =
+    by.via === 'cli'
+      ? ` Run the same command without --yes and confirm at the prompt, or leave ${first.key} out of the answers to keep it as it is.`
+      : '';
+  return { ok: false, reason: `${needsAPerson(first.key).message}${next}` };
 }
 
 export interface SettingsCore {

@@ -56,6 +56,13 @@ export function screeningBlock(answers: Answers, receptionistName: string): Reco
 }
 
 /** Why the two steps' answers are not usable, in the operator's words, or `undefined`. */
+/** A refusal leads with the field's label; the answers key follows for answers files (PANT-3163). */
+function worded(field: string): string {
+  if (field.startsWith('forwardTargets')) return `What to call it (${FORWARD_LABEL_KEY})`;
+  if (field.startsWith('greeting')) return `Greeting (${GREETING_KEY})`;
+  return `Who should be put through (${FIT_CRITERIA_KEY})`;
+}
+
 function problem(answers: Answers, fields: readonly string[]): string | undefined {
   try {
     screeningBlock(answers, 'Example');
@@ -67,8 +74,8 @@ function problem(answers: Answers, fields: readonly string[]): string | undefine
     return mine
       .map((issue) =>
         issue.field.endsWith('e164')
-          ? `${FORWARD_NUMBER_KEY} is ${issue.message}. ${numberFormatHint(homeCountry(answers))}`
-          : `${issue.field.startsWith('forwardTargets') ? FORWARD_LABEL_KEY : issue.field.startsWith('greeting') ? GREETING_KEY : FIT_CRITERIA_KEY}: ${issue.message}.`,
+          ? `Number to forward to is ${issue.message} (${FORWARD_NUMBER_KEY}). ${numberFormatHint(homeCountry(answers))}`
+          : `${worded(issue.field)}: ${issue.message}.`,
       )
       .join(' ');
   }
@@ -103,7 +110,7 @@ export function screeningWithBrain(): CoreWizardStep {
       '\nA second model at the same provider can check notes while the receptionist talks. It receives the conversation and may cost extra. Leave blank to keep it off.',
     fields: [
       ...SCREENING_STEP.fields,
-      { name: BRAIN_MODEL_KEY, label: 'Background model name (optional)', kind: 'text', required: false },
+      { name: BRAIN_MODEL_KEY, label: 'Background model name', kind: 'text', required: false },
     ],
     check: (answers) => {
       const model = text(answers[BRAIN_MODEL_KEY]);

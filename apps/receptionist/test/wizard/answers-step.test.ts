@@ -45,6 +45,7 @@ describe('M5.46 wizard: answering', { timeout: 120_000 }, () => {
     const given = {
       ...plainAnswers('studio'),
       type: 'full',
+      'where.skip': false,
       'adapters.llm': 'llm.openai-compatible',
       'llm.openai-compatible.baseUrl': 'http://127.0.0.1:9/v1',
       'llm.openai-compatible.model': 'llama3.2',

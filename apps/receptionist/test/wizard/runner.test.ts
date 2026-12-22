@@ -131,6 +131,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
       const prompter = scriptedPrompter({
         ...IDENTITY,
         ...RECORD,
+        'phone.skip': false,
         'numbers.alpha.ACCOUNT_KEY': FAKE_VALUE,
         ...replies,
       });
@@ -181,7 +182,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
     expect(JSON.stringify(spy.calls[0])).not.toContain(FAKE_VALUE);
   });
 
-  it('a carrier key may be given later in a scripted run; any other key may not (PANT-2743)', async () => {
+  it('any key may be given later in a scripted run (PANT-2743, PANT-3163)', async () => {
     const chosen = { ...IDENTITY, ...RECORD, 'adapters.numbers': 'numbers.alpha', 'numbers.alpha.plan': 'national' };
     const spy = applySpy();
     const later = await runWizard({
@@ -194,7 +195,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
     expect(spy.calls[0]?.answers['numbers.alpha.ACCOUNT_KEY']).toBe('[later]');
     expect(spy.calls[0]?.secrets.size).toBe(0);
 
-    // A memory key is not the carrier's: it cannot wait, and the marker is refused like any inline value.
+    // A memory key is not the carrier's: it waits too, and the phone is not held back for it.
     const keyed = testAdapter('memory.keyed', [
       {
         id: 'space',
@@ -202,20 +203,32 @@ describe('R0.16 wizard runner (B6.2)', () => {
         fields: [{ name: 'SPACE_KEY', label: 'Space key', kind: 'secret', required: true }],
       },
     ]);
-    const refused = await runWizard({
+    const waits = await runWizard({
       registry: testRegistry([keyed]),
       scripted: true,
       answers: { ...IDENTITY, ...RECORD, 'adapters.memory': 'memory.keyed', 'memory.keyed.SPACE_KEY': '[later]' },
       apply: spy.apply,
     });
-    expect(refused.ok ? '' : refused.reason).toContain('memory.keyed.SPACE_KEY is a protected value');
-    expect(spy.calls).toHaveLength(1);
+    expect(waits.ok ? '' : waits.reason).toBe('');
+    expect(spy.calls[1]?.answers['memory.keyed.SPACE_KEY']).toBe('[later]');
+    expect(spy.calls[1]?.secrets.size).toBe(0);
+
+    // Any other value that is not a key file is still refused.
+    const inline = await runWizard({
+      registry: testRegistry([keyed]),
+      scripted: true,
+      answers: { ...IDENTITY, ...RECORD, 'adapters.memory': 'memory.keyed', 'memory.keyed.SPACE_KEY': 'inline' },
+      apply: spy.apply,
+    });
+    expect(inline.ok ? '' : inline.reason).toContain('memory.keyed.SPACE_KEY is a protected value');
+    expect(spy.calls).toHaveLength(2);
   });
 
   it('a carrier key left empty at the prompt is given later with the command named; the review says so (PANT-2743)', async () => {
     const spy = applySpy();
     const prompter = scriptedPrompter({
       ...IDENTITY,
+      'phone.skip': false,
       'adapters.numbers': 'numbers.alpha',
       'numbers.alpha.plan': 'national',
     });
@@ -231,10 +244,37 @@ describe('R0.16 wizard runner (B6.2)', () => {
     expect(spy.calls[0]?.secrets.size).toBe(0);
   });
 
+  it('any other key left empty at the prompt waits too, without holding the phone back (PANT-3163)', async () => {
+    const keyed = testAdapter('memory.keyed', [
+      {
+        id: 'space',
+        title: 'Keyed memory',
+        fields: [{ name: 'SPACE_KEY', label: 'Space key', kind: 'secret', required: true }],
+      },
+    ]);
+    const spy = applySpy();
+    const prompter = scriptedPrompter({
+      ...IDENTITY,
+      'stack.recommended': false,
+      'adapters.memory': 'memory.keyed',
+    });
+    const result = await runWizard({ registry: testRegistry([keyed]), scripted: false, prompter, apply: spy.apply });
+    expect(result.ok ? '' : result.reason).toBe('');
+    expect(prompter.asked).toContain('memory.keyed.SPACE_KEY.later');
+    expect(prompter.shown).toContain('To give it later, run at this terminal: cardea settings wizard studio memory');
+    expect(prompter.shown.join('\n')).not.toContain('answers no phone calls');
+    expect(prompter.shown).not.toContain('Then finish the phone: cardea settings wizard studio phone');
+    expect(spy.calls[0]?.answers['memory.keyed.SPACE_KEY']).toBe('[later]');
+    expect(spy.calls[0]?.secrets.size).toBe(0);
+  });
+
   it('an interactive run: three answers, Enter through the rest, a protected value typed unseen', async () => {
     const spy = applySpy();
     const prompter = scriptedPrompter({
       ...IDENTITY,
+      // Both sections are set up; Enter would skip them (PANT-3162).
+      'phone.skip': false,
+      'where.skip': false,
       'adapters.numbers': 'numbers.alpha',
       'numbers.alpha.ACCOUNT_KEY': FAKE_VALUE,
       'numbers.alpha.plan': 'national',
@@ -261,6 +301,8 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'where.skip',
       'where.place',
       'where.start_at_boot',
+      // With a phone, Enter takes "start at boot", so how it starts is asked (PANT-3162, walkthrough #19).
+      'where.service',
       'where.models',
       'operator_address.provider',
       'adapters.memory',
@@ -282,6 +324,8 @@ describe('R0.16 wizard runner (B6.2)', () => {
     expect(spy.calls[0]?.answers).toMatchObject({
       type: 'incoming-calls',
       'adapters.memory': 'memory.builtin',
+      'reach.phone': true,
+      'where.start_at_boot': true,
       'numbers.alpha.ACCOUNT_KEY': '[provided]',
       'recording.audio_default': true,
       'recording.announce': true,
@@ -290,7 +334,8 @@ describe('R0.16 wizard runner (B6.2)', () => {
     // The review page lists what was answered and says only that the protected value is set.
     expect(prompter.shown).toContain('Name callers hear: Example Studio');
     expect(prompter.shown).toContain('Account key: set');
-    expect(prompter.shown).toContain('llm: not available in this version');
+    // A capability no adapter serves is no decision: the review leaves it out (PANT-3165).
+    expect(prompter.shown.join('\n')).not.toContain('not available in this version');
     expect(prompter.shown.join('\n')).not.toContain(FAKE_VALUE);
     expect(prompter.shown.join('\n')).not.toContain('handed-in-beforehand');
     // An adapter step with nothing to ask is still shown, with where it sits in its section.

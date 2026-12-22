@@ -14,9 +14,9 @@ The operator alone can read the combined decision history.
 
 [Register](../../../../docs/deep-dive/02-decisions-and-open-questions.md)
 lines 156–188 account for D82–85, D86–92, D93–96 (PANT-2810) and D97–101
-(PANT-2757). D102 is a candidate only. After operator approval, S13.16 must
-fetch dev, check pending reservations with both planners, record this text
-under the next free number and link it from plan.md before enabling shared intake.
+(PANT-2757); D102 was taken by PANT-3219. S13.16 (PANT-3239) checked dev and
+the open branches for reservations and recorded the routing-only decision as
+D103, linked from plan.md.
 
 ## Build order and acceptance
 

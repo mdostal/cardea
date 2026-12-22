@@ -17,6 +17,8 @@ it('S10.06 stops active playback before transcription, keeps the interrupting tu
   });
   const media = mediaFor(
     {
+      pcm: vi.fn(),
+      drained: vi.fn(),
       enter: vi.fn(),
       rooms: vi.fn(),
       ensureCaptions: vi.fn(),

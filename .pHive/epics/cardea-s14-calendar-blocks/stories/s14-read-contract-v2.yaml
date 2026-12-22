@@ -1,0 +1,43 @@
+id: s14-read-contract-v2
+epic: cardea-s14-calendar-blocks
+title: Read contract fields the sync needs
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s14-connections
+wave: S14-W2
+action_id: S14-03
+ticket: TBD
+description: |
+  WHAT. Optional non-text fields on `CalendarEvent` (`provider_id`, `block_mark`, `all_day`, `transparency`, `self_response`), all-day events opt-in on `list`, a `rate_limited` read error, and receptionist-facing readers that drop marked blocks from `list()`.
+  WHY. PANT-2553 asks 3 and 5. Grill G1, G2, G5: the read contract today cannot carry the loop guard or the counts.
+
+  IN SCOPE.
+  - All-day events come back only with `list(window, { all_day: true })`; the meetings watcher and every current caller see exactly what they see today.
+  - Google maps 429 and 403 `rateLimitExceeded`/`quotaExceeded` to `rate_limited`; CalDAV and ICS fill the fields they can.
+  - A reader given to a receptionist drops this install's marked blocks from `list()` and keeps them in `busy()`.
+  - Check whether Google returns `extendedProperties.private` to another OAuth client or account and record the answer in `docs/calendar.md` (not verified yet).
+  - The calendar conformance suite gains a case per field and keeps `exposes no write method`.
+
+  OUT OF SCOPE. Writing (s14-block-contract).
+
+  SHARED RULES. Text from outside (calendar event titles, descriptions, attendees, organisers) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line, an event or a block mark. Never commit personal names, real addresses, calendar ids or URLs, or secrets (D60). Accounts, clients and keys come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- 'S14.09 — Given the Google fake with an all-day event, a free event, a tentative answer and a marked block, When `list` runs with all-day opted in, Then each field is filled; When it runs without, Then the result equals today''s. Test: `apps/receptionist/test/adapters/calendar/google-v2-fields.test.ts`'
+- 'S14.10 — Given a 403 `rateLimitExceeded` answer, When the reader runs, Then the error reason is `rate_limited`. Test: `apps/receptionist/test/adapters/calendar/google-rate-limited.test.ts`'
+- 'S14.11 — Given a receptionist reader over a calendar holding a block, When `list` and `busy` run, Then the block is in `busy` and not in `list`. Test: `apps/receptionist/test/calendar/receptionist-reader-blocks.test.ts`'
+- 'S14.12 — Given every reader adapter, When the calendar conformance suite runs, Then it passes with the new cases. Test: `apps/receptionist/test/conformance/calendar.suite.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/contracts/calendar.ts
+  - apps/receptionist/src/adapters/calendar/google/events.ts
+  - apps/receptionist/src/adapters/calendar/google/reader.ts
+  - apps/receptionist/test/conformance/calendar.suite.ts
+references:
+- .pHive/epics/cardea-s14-calendar-blocks/docs/plan.md
+- .pHive/epics/cardea-s14-calendar-blocks/docs/grill-record.md
+- docs/calendar.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D27, D41, D49, D57, D60, D88)

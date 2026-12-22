@@ -3,7 +3,11 @@
   "DIAL_DIGITS_PATTERN": "/^[0-9*#,w]{1,64}$/",
   "FALLBACK_FAILURES": [
     "unreachable",
-    "provider_error"
+    "provider_error",
+    "chrome_missing",
+    "no_display",
+    "profile_in_use",
+    "no_voice"
   ],
   "JoinFailureSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11,7 +15,11 @@
     "enum": [
       "unreachable",
       "bad_target",
-      "provider_error"
+      "provider_error",
+      "chrome_missing",
+      "no_display",
+      "profile_in_use",
+      "no_voice"
     ]
   },
   "JoinRefusalSchema": {
@@ -47,6 +55,7 @@
                   },
                   "pauseRoomSound": {},
                   "onUtterance": {},
+                  "pcm": {},
                   "listen": {},
                   "speak": {},
                   "interrupt": {},
@@ -127,7 +136,11 @@
             "enum": [
               "unreachable",
               "bad_target",
-              "provider_error"
+              "provider_error",
+              "chrome_missing",
+              "no_display",
+              "profile_in_use",
+              "no_voice"
             ]
           }
         },
@@ -190,7 +203,8 @@
           "capture_failed",
           "no_audio",
           "stt_failed",
-          "stt_unavailable"
+          "stt_unavailable",
+          "no_utterance"
         ]
       },
       "replyMs": {
@@ -312,6 +326,7 @@
           },
           "pauseRoomSound": {},
           "onUtterance": {},
+          "pcm": {},
           "listen": {},
           "speak": {},
           "interrupt": {},
@@ -416,6 +431,7 @@
       },
       "pauseRoomSound": {},
       "onUtterance": {},
+      "pcm": {},
       "listen": {},
       "speak": {},
       "interrupt": {},
@@ -431,5 +447,6 @@
       "speak",
       "interrupt"
     ]
-  }
+  },
+  "UNNAMED_SPEAKER": "Participant"
 }

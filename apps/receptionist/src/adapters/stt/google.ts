@@ -1,0 +1,111 @@
+import type { Secret } from '@cardea/conversation';
+import WebSocket from 'ws';
+import { z } from 'zod';
+import type { StreamingStt } from '../../contracts/meeting.js';
+
+export const googleStt = {
+  id: 'stt.google' as const,
+  secrets: [{ name: 'API_KEY', required: true, purpose: 'Google Meet live transcription' }],
+};
+const endpoint =
+  'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
+
+/** A pause this long ends a turn. Google's own default waits about twice as long. */
+const PAUSE_MS = 400;
+/** Somebody reading out a number pauses between its parts: words that end in a digit wait this long for more. */
+const NUMBER_PAUSE_MS = 1200;
+const READY_MS = 5000;
+/** Audio kept while the socket opens, and the most that may wait to be sent: ten seconds of 24 kHz samples. */
+const HELD_BYTES = 480_000;
+
+const messageSchema = z.object({
+  error: z.unknown().optional(),
+  setupComplete: z.unknown().optional(),
+  voiceActivity: z.object({ type: z.string().optional() }).optional(),
+  serverContent: z.object({ inputTranscription: z.object({ text: z.string().optional() }).optional() }).optional(),
+});
+
+// One receiver per connection. Only what Google wrote down crosses the meeting boundary, one turn at a
+// time: a sentence can arrive in several messages, and it is whole when Google hears the voice stop.
+export function googleListening(key: Secret, vocabulary: string[], url = endpoint): StreamingStt {
+  return (final, failed) => {
+    const socket = new WebSocket(url, { headers: { 'x-goog-api-key': key.reveal() }, maxPayload: 65536 });
+    let ready = false;
+    let closed = false;
+    let words = '';
+    let number: ReturnType<typeof setTimeout> | undefined;
+    const waiting: string[] = [];
+    let waitingBytes = 0;
+    const opening = setTimeout(fail, READY_MS);
+    function close() {
+      if (closed) return;
+      closed = true;
+      clearTimeout(opening);
+      clearTimeout(number);
+      waiting.length = 0;
+      socket.terminate();
+    }
+    function fail() {
+      if (closed) return;
+      close();
+      failed();
+    }
+    function finish() {
+      clearTimeout(number);
+      const text = words.trim();
+      words = '';
+      if (text) final(text);
+    }
+    socket.on('error', fail).on('close', fail);
+    socket.on('open', () => {
+      socket.send(
+        JSON.stringify({
+          setup: {
+            model: 'models/gemini-3.5-transcribe-live',
+            inputAudioTranscription: { customVocabulary: vocabulary },
+            realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: PAUSE_MS } },
+          },
+        }),
+      );
+    });
+    socket.on('message', (raw) => {
+      if (closed) return;
+      let message: z.infer<typeof messageSchema>;
+      try {
+        message = messageSchema.parse(JSON.parse(raw.toString()));
+      } catch {
+        return fail();
+      }
+      // `goAway` only announces that the socket will close: what is being said is still written down.
+      if (message.error !== undefined) return fail();
+      if (message.setupComplete !== undefined) {
+        clearTimeout(opening);
+        ready = true;
+        for (const frame of waiting.splice(0)) socket.send(frame);
+      }
+      words += message.serverContent?.inputTranscription?.text ?? '';
+      const activity = message.voiceActivity?.type;
+      if (activity === 'ACTIVITY_START') clearTimeout(number);
+      if (activity !== 'ACTIVITY_END') return;
+      clearTimeout(number);
+      if (/\d\W*$/.test(words)) number = setTimeout(finish, NUMBER_PAUSE_MS);
+      else finish();
+    });
+    return {
+      close,
+      push(samples) {
+        if (closed) return;
+        const data = Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength).toString('base64');
+        const frame = JSON.stringify({ realtimeInput: { audio: { mimeType: 'audio/pcm;rate=24000', data } } });
+        if (ready) {
+          if (socket.bufferedAmount > HELD_BYTES) return fail();
+          socket.send(frame);
+          return;
+        }
+        waitingBytes += samples.byteLength;
+        if (waitingBytes > HELD_BYTES) return fail();
+        waiting.push(frame);
+      },
+    };
+  };
+}

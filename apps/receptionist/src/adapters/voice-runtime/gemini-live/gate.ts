@@ -47,12 +47,13 @@ export class ResponseGate {
   constructor(
     readonly responseId: string,
     readonly mode: GateMode,
+    private readonly bytesPerMs: number = MULAW_BYTES_PER_MS,
   ) {}
 
-  push(mulaw: Buffer): void {
-    if (mulaw.length === 0) return;
-    this.chunks.push(mulaw);
-    this.received += mulaw.length;
+  push(audio: Buffer): void {
+    if (audio.length === 0) return;
+    this.chunks.push(audio);
+    this.received += audio.length;
   }
 
   guard(chars: number): void {
@@ -70,7 +71,7 @@ export class ResponseGate {
   /** The most bytes the gate lets out in all, now. */
   releasable(): number {
     if (this.mode === 'cut' || this.whole) return this.received;
-    return Math.min(this.received, coveredBytes(this.guardedChars));
+    return Math.min(this.received, this.guardedChars * GATE_MS_PER_CHAR * this.bytesPerMs);
   }
 
   /** Up to `max` more bytes the gate lets out now; empty when it holds the rest back. */
@@ -107,7 +108,7 @@ export class ResponseGate {
    */
   heard(): string {
     if (this.released <= 0 || this.received <= 0) return '';
-    const byRate = Math.floor(this.released / (GATE_MS_PER_CHAR * MULAW_BYTES_PER_MS));
+    const byRate = Math.floor(this.released / (GATE_MS_PER_CHAR * this.bytesPerMs));
     const byShare = Math.floor((this.text.length * Math.min(this.released, this.received)) / this.received);
     return wholeWordsOf(this.text, Math.min(byRate, byShare));
   }

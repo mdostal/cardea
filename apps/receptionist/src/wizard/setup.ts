@@ -154,7 +154,7 @@ async function requestCalendar(
 ): Promise<CalendarSetupNote> {
   const read = await receptionistSettings(home, slug);
   if (!read.ok) throw new Error(read.reason);
-  const scoped = capabilityScope(core.registry, read.settings.document, CALENDAR_CAPABILITY);
+  const scoped = capabilityScope(core.registry, read.settings.document, CALENDAR_CAPABILITY, [], slug);
   if (!scoped.ok) throw new Error(scoped.reason);
   const plan = buildWizardPlan(core.registry, scoped.scope.preset, held.answers, CALENDAR_CAPABILITY);
   const fields = plan.steps.flatMap((step) => step.fields);
@@ -569,7 +569,7 @@ async function collectCapability(
     }
   }
   const sayable = capability === ANSWERS_SECTION ? await sayableEntries(scope.home, slug.slug) : [];
-  const scoped = capabilityScope(opts.registry, read.settings.document, capability, sayable);
+  const scoped = capabilityScope(opts.registry, read.settings.document, capability, sayable, slug.slug);
   if (!scoped.ok) return scoped;
   let collected: WizardApplyInput | undefined;
   const result = await runWizard({

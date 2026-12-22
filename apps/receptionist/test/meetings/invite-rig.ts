@@ -1,6 +1,7 @@
 // One receptionist's calendar sync and scheduler over a real store, a calendar in memory, and a clock a
 // test sets by hand (J3-08 tests). A join is only written down here; the whole way into a meeting is in
 // test/e2e/meeting-headline.test.ts.
+import type { CalendarReader } from '../../src/contracts/calendar.js';
 import { createEventBus } from '../../src/events/bus.js';
 import type { MeetingStateEvent } from '../../src/events/types.js';
 import { joinRulesOf } from '../../src/meetings/rules.js';
@@ -23,6 +24,11 @@ export interface InviteRigOptions {
   db?: ReceptionistStore;
   calendar?: ReturnType<typeof calendarDouble>;
   start?: number;
+  /** Read in place of the calendar double (PANT-3220: the calendar and the booking calendar together). */
+  reader?: CalendarReader;
+  /** The receptionist the sync runs for, and the events its own booking store holds as booked. */
+  receptionist?: string;
+  booked?: () => Promise<ReadonlySet<string>>;
 }
 
 export async function inviteRig(opts: InviteRigOptions = {}) {
@@ -47,7 +53,9 @@ export async function inviteRig(opts: InviteRigOptions = {}) {
   const publish = meetingPublisher('studio', bus);
   const joins: StoredMeeting[] = [];
   const sync = createCalendarSync({
-    reader: async () => calendar.reader,
+    reader: async () => opts.reader ?? calendar.reader,
+    ...(opts.receptionist === undefined ? {} : { receptionist: opts.receptionist }),
+    ...(opts.booked === undefined ? {} : { booked: opts.booked }),
     store,
     rules,
     publish,

@@ -89,6 +89,11 @@ export interface LiveConversation {
    */
   noteInterrupted?(heardText: string): void;
   /**
+   * Somebody else is present or joined (a meeting participant): a passphrase unlock re-locks, and is
+   * not offered again in this session (D94). Returns the re-lock announcement when it was unlocked.
+   */
+  noteOutsideParty?(): string | undefined;
+  /**
    * Somebody is speaking right now, the receptionist or the caller, so the silence limit counts from
    * here. A runtime that speaks calls it for as long as either side does. Optional for hosts
    * without an engine behind them.

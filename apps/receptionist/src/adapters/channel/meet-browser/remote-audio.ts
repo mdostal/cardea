@@ -49,8 +49,13 @@ declare const window: {
   ) => {
     addEventListener(event: 'track', fn: (event: { track: Track; streams: Stream[] }) => void): void;
   };
+  AudioWorkletNode?: new (
+    context: { createMediaStreamDestination(): { stream: Stream } },
+    name: string,
+    options?: unknown,
+  ) => Node;
   cardeaFrame(packet: unknown): Promise<void>;
-  cardeaCapture?: (enabled: boolean) => void;
+  cardeaCapture?: (enabled: boolean | 'pause') => void;
 };
 
 export function installReceivers() {
@@ -60,6 +65,9 @@ export function installReceivers() {
   let enabled = false;
   let failed = false;
   let serial = 0;
+  let decodes = false;
+  // Frames on their way to Cardea, about five seconds of them. A busy machine is late for a moment; it is not deaf.
+  const lateFrames = 240;
   const stop = () => {
     enabled = false;
     failed = true;
@@ -72,6 +80,10 @@ export function installReceivers() {
   };
   window.cardeaCapture = (on) => {
     if (!on) return stop();
+    if (on === 'pause') {
+      enabled = false;
+      return;
+    }
     enabled = true;
     if (failed) return fail();
     void context.resume().catch(fail);
@@ -100,7 +112,7 @@ export function installReceivers() {
       .slice(0, 120);
   }
 
-  function tap(track: Track, streams: Stream[]) {
+  function tap(track: Track, streams: Stream[], decoded = false) {
     if (failed || track.kind !== 'audio' || tracks.has(track)) return;
     const id = ++serial;
     const stream = new MediaStream([track]);
@@ -124,9 +136,10 @@ export function installReceivers() {
     let name: string | undefined;
     let refresh = 0;
     processor.onaudioprocess = ({ inputBuffer }) => {
-      if (!enabled) return;
+      // Once the page decodes for itself, the receivers' own tracks are silent or a duplicate.
+      if (!enabled || (decodes && !decoded)) return;
       try {
-        if (pending >= 12) return fail();
+        if (pending >= lateFrames) return fail();
         const at = performance.now();
         const pcm = Int16Array.from(inputBuffer.getChannelData(0), (x) =>
           Math.round(Math.max(-1, Math.min(1, x)) * 32767),
@@ -158,6 +171,24 @@ export function installReceivers() {
       if (enabled) void window.cardeaFrame({ id, ended: true }).catch(fail);
     });
   }
+  // Meet takes the encoded audio off its receivers (createEncodedStreams) and decodes it in an audio
+  // worklet of its own, so their tracks carry only silence. Listen where that decoder puts the sound.
+  if (window.AudioWorkletNode)
+    window.AudioWorkletNode = new Proxy(window.AudioWorkletNode, {
+      construct(target, args, newTarget) {
+        const node = Reflect.construct(target, args, newTarget);
+        if (args[1] === 'neteq-processor')
+          try {
+            const out = args[0].createMediaStreamDestination();
+            node.connect(out);
+            decodes = true;
+            for (const track of out.stream.getAudioTracks()) tap(track, [], true);
+          } catch {
+            fail();
+          }
+        return node;
+      },
+    });
   window.RTCPeerConnection = new Proxy(window.RTCPeerConnection, {
     construct(target, args, newTarget) {
       const peer = Reflect.construct(target, args, newTarget);
@@ -173,7 +204,7 @@ export function installReceivers() {
   });
 }
 
-export function toggleCapture(on: boolean) {
+export function toggleCapture(on: boolean | 'pause') {
   if (!window.cardeaCapture) return false;
   window.cardeaCapture(on);
   return true;

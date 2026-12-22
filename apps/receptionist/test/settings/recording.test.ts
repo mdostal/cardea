@@ -162,7 +162,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
     // so do the phone wiring, for dialling into a meeting, the hosted bot's wiring, and the start hook, which asks
     // whether a receptionist needs the public address for that bot or for other agents. Booking reads the
     // `booking` block, and so does a meeting chat import (its time zone) beside `meetings.keep_days`. The check of the agent
-    // channel reads the `channels` block.
+    // channel reads the `channels` block. The start warning about a missing Chrome reads the `meetings` block.
     const importers = outside
       .filter((file) =>
         collectModuleReferences(parseFile(file)).some(
@@ -211,6 +211,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'receptionist-runtime.ts'),
       // Reads only the default of the install setting `meeting_seat_mb` (PANT-2888).
       join('core', 'seat-memory.ts'),
+      join('core', 'start-warnings.ts'),
       // Connecting off-site backups writes the install storage settings (PANT-2887).
       join('core', 'storage-services.ts'),
       // A try-it conversation reads how it sounds now: `persona.fillers` and `chattiness` (PANT-3007).

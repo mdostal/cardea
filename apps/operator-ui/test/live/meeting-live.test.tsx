@@ -34,6 +34,8 @@ describe('J3.115 a meeting on the live panel', () => {
       expect(bar().querySelector('[data-elapsed]')?.textContent).toMatch(/^1[12]:\d\d of 60 min at most$/),
     );
     expect(bar().textContent).toContain('Quarterly review');
+    push(services, [meetingState('m-1', 'in_meeting', { audio: { fallback: 'stt_failed' } })]);
+    expect(bar().textContent).toContain('Listening through Meet captions');
 
     // The panel says that it is a meeting, with the controls of any call.
     expect(screen.getByText('Live meeting')).toBeTruthy();
