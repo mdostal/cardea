@@ -9,7 +9,7 @@ import { LINK_TARGET, MEETING_ID, meetingRig, settle } from './rig.js';
 
 const JOINER = 'channel.meeting-a';
 
-function start(steps: Parameters<typeof scriptedJoiner>[0]['steps'], rejoinSeconds?: number) {
+function start(steps: NonNullable<Parameters<typeof scriptedJoiner>[0]>['steps'], rejoinSeconds?: number) {
   const joiner = scriptedJoiner({ id: JOINER, steps });
   const second = scriptedJoiner({ id: 'channel.meeting-b' });
   const rig = meetingRig(
