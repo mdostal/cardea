@@ -19,7 +19,7 @@ Set up the phone provider and answer yes to “Answer a phone number?” so the 
 cardea settings wizard studio calendar
 ```
 
-The quickest choice is `calendar.ics-feed`, the private feed address that most calendars show in their settings. [calendar.md](calendar.md#setting-it-up) has the other two, which see a late invitation sooner. Then type the address people will invite. It has to be an address whose invitations arrive in this calendar.
+The quickest choice is `calendar.ics-feed`, the private feed address that most calendars show in their settings. [calendar.md](calendar.md#setting-it-up) has the other two, which see a late invitation sooner. Answer yes to “Online meetings” (on the phone path Enter says no), then type the address people will invite. It has to be an address whose invitations arrive in this calendar.
 
 Cardea only reads the calendar. It never accepts or declines anything, and it drops every event that does not invite that address.
 

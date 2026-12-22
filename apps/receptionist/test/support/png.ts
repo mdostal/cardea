@@ -13,11 +13,6 @@ function chunk(type: string, data: Buffer): Buffer {
 
 /** A `size`×`size` PNG with a disc of `rgb` in the middle; `mark` adds a bar across it to tell frames apart. */
 export function discPng(size: number, rgb: readonly [number, number, number], mark = 0): Buffer {
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(size, 0);
-  header.writeUInt32BE(size, 4);
-  header[8] = 8; // bit depth
-  header[9] = 6; // RGBA
   const rows: Buffer[] = [];
   const centre = (size - 1) / 2;
   const radius = size * 0.42;
@@ -35,6 +30,22 @@ export function discPng(size: number, rgb: readonly [number, number, number], ma
     }
     rows.push(row);
   }
+  return rgbaPng(size, size, rows);
+}
+
+/** Solid rectangular background for meeting camera tests. */
+export function solidPng(width: number, height: number, rgb: readonly [number, number, number]): Buffer {
+  const row = Buffer.alloc(1 + width * 4);
+  row.fill(Buffer.from([...rgb, 255]), 1);
+  return rgbaPng(width, height, Array(height).fill(row));
+}
+
+function rgbaPng(width: number, height: number, rows: Buffer[]): Buffer {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8; // bit depth
+  header[9] = 6; // RGBA
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk('IHDR', header),
