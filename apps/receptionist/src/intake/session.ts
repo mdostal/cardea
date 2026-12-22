@@ -44,8 +44,10 @@ import {
   isBareNo,
   isNothing,
   isPlainYes,
+  isUnsure,
   namesZone,
   sentences,
+  takesLeave,
   unfiledIn,
   wantsAgain,
   zoneIn,
@@ -365,7 +367,7 @@ export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
   const corrected = (list: Checklist, given: IntakeDecision, text: string): Note[] => {
     const notes = fileTelling(given.notes, text, list.company.may_say?.state !== 'known').filter(
       ({ item, value, quote, sure }) => {
-        if (item === 'other') return !isNothing(text);
+        if (item === 'other') return !isNothing(text) && !agreesTo(quote) && !isUnsure(quote);
         if (item !== 'time_zone') return true;
         // Working hours alone say nothing about the zone; a yes does when one was suggested.
         const offer = offered.some(({ gap }) => gap.item === 'time_zone');
@@ -386,7 +388,7 @@ export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
       const value = whom?.value ?? before?.value ?? '';
       const choice = whom?.choice ?? before?.choice ?? null;
       const has = new Set(plain(value).split(' '));
-      if (!insider.words.every((word) => has.has(word))) {
+      if (!insider.words.every((word) => has.has(word)) && !(insider.onlyMessage && /\bmessages?\b/i.test(value))) {
         const full: Note = {
           item: 'levels',
           about: whom?.about ?? only?.id ?? COMPANY,
@@ -460,12 +462,16 @@ export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
   const decide = (list: Checklist, given: IntakeDecision): TurnDecision => {
     const text = now.text;
     const before = new Map(linesOf(list).map(({ id, text: line }) => [id, line]));
-    const notes = corrected(list, given, text);
-    const noted = applyNotes(list, { notes, drop: given.drop }, said);
+    // A plain yes to what was read out says nothing new: notes made from it would replace their own words.
+    const onlyYes = list.pending.length > 0 && agreesTo(text);
+    const notes = onlyYes ? [] : corrected(list, given, text);
+    const noted = applyNotes(list, { notes, drop: onlyYes ? [] : given.drop }, said);
     settle(list, notes, text);
     const follows = answered(list, before, text, given.agrees);
 
-    const spokenBefore = sentences(withoutSecrets(given.say.replace(/\s+/g, ' ').trim()).text);
+    const spokenBefore = sentences(withoutSecrets(given.say.replace(/\s+/g, ' ').trim()).text).filter(
+      (one) => !takesLeave(one),
+    );
     const reaction = now.removed ? SECRET_LINE : spokenBefore.filter((one) => !asksSomething(one)).join(' ');
     const join = (first: string, then: string, words = SAY_MAX): string => {
       const whole = `${first} ${then}`.trim();

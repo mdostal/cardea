@@ -153,7 +153,8 @@ export const ITEMS: Readonly<Record<ItemId, ItemText>> = Object.freeze({
     fallback: 'It says it does not know and takes a message',
   },
   tone: {
-    about: 'how it sounds, in their words, and one of casual, polished or brief',
+    about:
+      'how it sounds, in their words, and one of casual (relaxed, friendly, warm or calm), polished (formal) or brief (to the point)',
     ask: 'How should it sound: relaxed, polished, or short and to the point?',
     again: "I'd make it relaxed and friendly. Good with you?",
     fallback: 'Relaxed and friendly',

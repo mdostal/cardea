@@ -33,6 +33,8 @@ const HEARS = {
 
 const bare = (text: string): string => text.trim().replace(/[.\s]+$/, '');
 const sayable = (text: string): string => lower(bare(text));
+/** Without the words the line itself starts with: "It never talks about: never say anything about …". */
+const NEVER = /^(?:it )?(?:must |should |may )?(?:never|not) (?:(?:say|tell|share|mention|discuss|talk about)\s+)?/i;
 
 /** One line, or several when it is too long to say in one breath. */
 function split(line: Line): Line[] {
@@ -62,7 +64,13 @@ export function linesOf(list: Checklist): Line[] {
   };
   const company = (item: ItemId, before: string, after = '') => {
     const held = value(item);
-    if (held !== undefined) add(item, COMPANY, [{ item, about: COMPANY }], `${before} ${sayable(held)}.${after}`);
+    if (held !== undefined)
+      add(
+        item,
+        COMPANY,
+        [{ item, about: COMPANY }],
+        `${before} ${sayable(item === 'never_say' ? held.replace(NEVER, '') : held)}.${after}`,
+      );
   };
   const name = value('company_name');
   const business = value('business');

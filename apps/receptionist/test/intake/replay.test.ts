@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { type Checklist, emptyChecklist } from '../../src/intake/checklist.js';
 import { draftFile, draftsOf, NEEDS_A_PERSON, openQuestionsOf } from '../../src/intake/draft.js';
-import { insiderRule, toldIn, unfiledIn } from '../../src/intake/hearing.js';
+import { insiderRule, isUnsure, takesLeave, toldIn, unfiledIn } from '../../src/intake/hearing.js';
 import type { ItemId } from '../../src/intake/items.js';
 import { FINISHED_LINE, wordsIn } from '../../src/intake/lines.js';
 import { linesOf } from '../../src/intake/readback.js';
@@ -420,6 +420,34 @@ describe('the interview somebody held with a real model, replayed', () => {
       ],
     ]);
     expect(draftsOf(list).map(({ id, label }) => [id, label])).toEqual([['r1', 'Repair line']]);
+  });
+
+  it('a yes to what was read out adds nothing, and no goodbye comes before the end', async () => {
+    const yes: Turn = [
+      'Ok.',
+      {
+        agrees: true,
+        notes: [
+          note('other', 'agreed to the read-back', 'Ok.'),
+          note('business', 'a small dental practice, two dentists and a hygienist', 'Ok.'),
+        ],
+        say: 'We are all done, and thank you for your time! Have a wonderful day!',
+      },
+    ];
+    const run = await interview([...PRACTICE, ...READ, yes, yes, yes, yes]);
+    expect(run.list.company.other?.value ?? '').not.toContain('agreed');
+    expect(run.list.company.business?.quote).not.toBe('Ok.');
+    for (const reply of run.replies.slice(0, -1))
+      expect(reply).not.toMatch(/all done|wonderful day|thank you for your time/i);
+  });
+
+  it('hears that somebody is unsure, and that the model says goodbye', () => {
+    expect(isUnsure("Hmm, I don't know, what would you suggest?")).toBe(true);
+    expect(isUnsure('I know what I want.')).toBe(false);
+    expect(takesLeave('Have a wonderful day!')).toBe(true);
+    expect(takesLeave("We're all set.")).toBe(true);
+    expect(takesLeave('That sounds like a busy day.')).toBe(false);
+    expect(takesLeave('Monday is a busy day for everybody.')).toBe(false);
   });
 
   it('tells apart what may be told, a rule for their own people, and a phone number', () => {

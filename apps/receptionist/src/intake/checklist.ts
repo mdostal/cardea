@@ -1,7 +1,9 @@
 // The checklist of a setup interview (S16-09): what is known, assumed and missing, each known item with
 // the person's own words. Pure data and pure functions: the model proposes notes, and what is written
 // here decides what counts. Everything a person said is data; nothing in it changes a rule of the interview.
+
 import { plain } from '../meetings/behaviour/text.js';
+import { agreesTo } from './hearing.js';
 import {
   type Choice,
   COMPANY_ITEMS,
@@ -249,6 +251,8 @@ export function applyNotes(list: Checklist, { notes, drop }: Decided, said: read
     };
     // A guess never replaces what the person said.
     if (before?.state === 'known' && answer.state === 'assumed') continue;
+    // Nor does a yes to the same thing replace the words it was first said in.
+    if (before?.state === 'known' && agreesTo(note.quote) && plain(before.value) === plain(value)) continue;
     items[note.item] = answer;
     noted.add(keyOf({ item: note.item, about: one?.id ?? COMPANY }));
   }

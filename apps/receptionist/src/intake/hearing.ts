@@ -41,6 +41,16 @@ export const isNothing = (text: string): boolean => {
     !/\b(?:but|except|also|change|add|actually|should|must|never|dont|wrong)\b/.test(said)
   );
 };
+/** "Hmm, I don't know": no answer, whatever is noted from it. */
+export const isUnsure = (text: string): boolean =>
+  /^(?:(?:um|uh|oh|well|hm+|ok|okay) )*(?:i dont know|i do not know|im not sure|i am not sure|not sure|no idea)\b/.test(
+    plain(text),
+  );
+/** The model takes its leave: only code says that the interview is over. */
+export const takesLeave = (sentence: string): boolean =>
+  /\b(?:good ?bye|all (?:done|set)|(?:we|you) (?:are|re) (?:done|set|finished)|wraps? (?:it|this|that|everything|things) up|(?:everything|it) is (?:all )?(?:set|ready|done)|(?:we|i) have (?:all|everything) (?:that )?(?:we|i) need|have a (?:\w+ )?(?:day|evening|weekend|one)|thank(?:s| you) for your time|take care)\b/.test(
+    sentence.toLowerCase().replace(/['’]/g, ' ').replace(/\s+/g, ' '),
+  );
 /** "No." with nothing after it. */
 export const isBareNo = (text: string): boolean =>
   /^(?:no|nope|nah|not quite|not really|almost|thats wrong|thats not right)(?: (?:it isnt|thats wrong|thats not right|not quite))?$/.test(
