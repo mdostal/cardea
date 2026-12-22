@@ -242,12 +242,12 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
   },
   type: {
     'incoming-calls': {
-      label: 'Take messages',
-      about: 'Answers calls and takes a message. Choose it to start simply.',
+      label: 'Take messages and put chosen callers through',
+      about: 'Puts callers who fit your rules through to you. Takes messages for everyone else.',
     },
     full: {
       label: 'Screen my calls',
-      about: 'Talks with each caller, then puts the ones who fit through to you or books a time.',
+      about: 'Can also answer callers’ questions from your public knowledge when you turn that on.',
     },
     'internal-call-centre': {
       label: 'Answer for a team',
