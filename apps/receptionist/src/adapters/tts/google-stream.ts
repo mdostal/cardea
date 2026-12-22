@@ -45,15 +45,23 @@ export async function* googleSpeechSamples(
   let line = '';
   let odd = Buffer.alloc(0);
   const text = new TextDecoder();
-  for await (const bytes of response.body) {
-    const lines = (line + text.decode(bytes, { stream: true })).split('\n');
-    line = lines.pop() ?? '';
-    for (const event of lines) {
-      const samples = Buffer.concat([odd, ...audioOf(event)]);
-      const whole = samples.length - (samples.length % 2);
-      odd = samples.subarray(whole);
-      if (whole > 0) yield samples.subarray(0, whole);
+  const reader = response.body.getReader();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const lines = (line + text.decode(value, { stream: true })).split('\n');
+      line = lines.pop() ?? '';
+      for (const event of lines) {
+        const samples = Buffer.concat([odd, ...audioOf(event)]);
+        const whole = samples.length - (samples.length % 2);
+        odd = samples.subarray(whole);
+        if (whole > 0) yield samples.subarray(0, whole);
+      }
     }
+  } finally {
+    // A caller that stops early (somebody spoke) closes the connection too.
+    await reader.cancel().catch(() => {});
   }
 }
 
