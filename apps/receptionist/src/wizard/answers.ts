@@ -144,7 +144,7 @@ function knownFields(registry: Registry): Map<string, PlanField> {
     joinMeetingsStep(false),
     IDENTITY_STEP,
     TYPE_STEP,
-    ...SETUP_CHOICES.map(choiceHeader),
+    ...SETUP_CHOICES.map((choice) => choiceHeader(choice)),
     stackHeader([]),
     STORAGE_STEP,
     SCREENING_STEP,

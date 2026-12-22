@@ -305,10 +305,12 @@ it('the terminal says prices are on request and streams are a preview, then buys
       slug: SLUG,
       brand: 'Example Studio',
       blurb: 'Design consulting.',
+      'where.skip': false,
       'adapters.llm': 'llm.openai',
       'llm.openai.API_KEY': MODEL_KEY,
       'screening.fit_criteria': FIT_CRITERIA,
       'forward.number': FORWARD_NUMBER,
+      // Enter skips the phone section (B6.6); this person sets it up (PANT-3162).
       'phone.skip': false,
       'reach.phone': true,
       'reach.carrier': 'sinch',
@@ -318,7 +320,8 @@ it('the terminal says prices are on request and streams are a preview, then buys
       'numbers.sinch.SERVICE_ID': SINCH_KEYS.serviceId,
       'numbers.sinch.number_choice': 'search_and_buy',
       'channel.phone-sinch.DEEPGRAM_API_KEY': SPEECH_KEY,
-      'phone.number': ['', SINCH_NUMBER],
+      // "Buy a new number" asks for no number before the review (PANT-3162); it is picked from the list.
+      'phone.number': SINCH_NUMBER,
       'phone.confirm': SINCH_NUMBER,
     });
     const init = await h.run(['init'], {

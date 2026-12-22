@@ -73,10 +73,13 @@ export function StepForm({
   const goText = step.skipField ? (capitalized(skipLabels?.no) ?? 'Set up now') : 'Next';
   // With a stack list, the help's first line introduces it; the rest is the same list as text.
   const help = step.stack ? step.help?.split('\n')[0] : step.help;
+  // On "How it is built" the recommended set is the primary button and what Enter takes; choosing each
+  // piece is the expert path (PANT-3162, walkthrough #12).
+  const recommendedFirst = step.stack !== undefined && step.skipField !== undefined;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    onNext();
+    onNext(recommendedFirst ? true : undefined);
   };
 
   return (
@@ -124,8 +127,12 @@ export function StepForm({
           <span />
         )}
         {step.skipField ? (
-          <Button variant="secondary" disabled={busy} onClick={() => onNext(true)}>
-            {skipText}
+          <Button
+            variant="secondary"
+            disabled={busy || (recommendedFirst && secretMissing)}
+            onClick={() => onNext(recommendedFirst ? undefined : true)}
+          >
+            {recommendedFirst ? goText : skipText}
           </Button>
         ) : null}
         {onReview ? (
@@ -133,8 +140,8 @@ export function StepForm({
             Skip to review
           </Button>
         ) : null}
-        <Button type="submit" disabled={busy || secretMissing}>
-          {goText}
+        <Button type="submit" disabled={busy || (!recommendedFirst && secretMissing)}>
+          {recommendedFirst ? skipText : goText}
         </Button>
       </div>
     </form>

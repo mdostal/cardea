@@ -155,6 +155,7 @@ describe('D51 wizard recording questions (D4.27, D4.28, D4.29)', () => {
       [RECORDING_AUDIO_KEY]: true,
       'adapters.calendar': 'calendar.test',
       'meetings.select': 'every_event',
+      'phone.skip': false,
       'reach.phone': true,
     };
     const meetingResult = await runWizard({

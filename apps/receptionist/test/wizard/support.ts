@@ -99,7 +99,7 @@ export interface ScriptedPrompter extends WizardPrompter {
 
 /**
  * A prompter that answers from `replies`, keyed by field; a list is used up one reply per time the
- * field is asked. A field with no reply takes what Enter would give: its default, or its suggestion.
+ * field is asked. A field with no reply takes what Enter would give: its suggestion, or its default.
  */
 export function scriptedPrompter(
   replies: Record<string, string | boolean | (string | boolean)[]> = {},
@@ -110,7 +110,7 @@ export function scriptedPrompter(
   );
   const reply = (field: PlanField): string | boolean | undefined => {
     const queue = queues.get(field.name);
-    if (queue === undefined) return field.default ?? field.suggested;
+    if (queue === undefined) return field.suggested ?? field.default;
     return queue.length > 1 ? queue.shift() : queue[0];
   };
   const prompter: ScriptedPrompter = {

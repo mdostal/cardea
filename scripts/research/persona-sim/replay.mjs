@@ -33,9 +33,9 @@ function reader(saved, registry) {
       }
       assert(!field.name.startsWith('voice_runtime.carrier_speech.'), 'Speech defaults should be silent');
       if (field.name === 'channel.phone-plivo.shared') assert.equal(field.default, false);
-      if (field.name === 'reach.phone' && saved['phone.skip'] === false) assert.equal(field.default, true);
+      if (field.name === 'reach.phone' && saved['phone.skip'] === false) assert.equal(field.suggested, true);
       unused.delete(field.name);
-      return saved[field.name] ?? field.default ?? field.suggested ?? '';
+      return saved[field.name] ?? field.suggested ?? field.default ?? '';
     },
     visible(text) {
       for (const id of ids)
