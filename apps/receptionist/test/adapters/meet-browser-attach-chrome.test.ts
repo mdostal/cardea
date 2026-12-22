@@ -324,7 +324,15 @@ describe.skipIf(skipped !== undefined)(
       });
       await rig.advance(20);
       const start = Date.now();
-      const audible = () => fixture.evaluate((f) => (Math.abs(f.reply() - 900) < 35 ? performance.now() : 0));
+      // The page itself notes when the reply is first heard: it lasts 0.6 s, which polling from here can miss.
+      await fixture.evaluate((f) => {
+        const page = globalThis as unknown as { firstHeard: number };
+        page.firstHeard = 0;
+        setInterval(() => {
+          if (!page.firstHeard && Math.abs(f.reply() - 900) < 35) page.firstHeard = performance.now();
+        }, 10);
+      });
+      const audible = () => page.evaluate(() => (globalThis as unknown as { firstHeard: number }).firstHeard);
       await new Promise((resolve) => setTimeout(resolve, 200));
       expect(await audible()).toBe(0);
       live.send({

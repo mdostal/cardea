@@ -164,6 +164,15 @@ export const ADAPTER_ANSWERS: Readonly<Record<string, AdapterAnswers>> = Object.
   'embeddings.openai-compatible': embeddings('openai-compatible'),
   'numbers.signalwire': numbersTwilio,
   'channel.phone-signalwire': (own) => ({ ok: true, settings: { codec: own.codec } }),
+  'numbers.telnyx': numbersTwilio,
+  'channel.phone-telnyx': (own) => ({ ok: true, settings: { codec: own.codec } }),
+  'numbers.bandwidth': numbersTwilio,
+  // The callback password is derived from the numbers step's client secret.
+  'channel.phone-bandwidth': (own) => ({
+    ok: true,
+    settings: { codec: own.codec },
+    copies: [{ name: 'CLIENT_SECRET', from: 'numbers.bandwidth.CLIENT_SECRET' }],
+  }),
   'numbers.plivo': numbersTwilio,
   'channel.phone-plivo': (own) => {
     const parsed = routing(own);

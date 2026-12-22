@@ -119,6 +119,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0040',
       '0041',
       '0042',
+      '0043',
     ]);
     expect(await tables(store)).toEqual([
       'a2a_peers',
@@ -161,6 +162,8 @@ describe('R0.4 forward migrations on an existing home', () => {
       'kg_public_fts_data',
       'kg_public_fts_docsize',
       'kg_public_fts_idx',
+      'meeting_capture_segments',
+      'meeting_captures',
       'meeting_chat',
       'meeting_contacts',
       'meeting_intro',
