@@ -57,7 +57,7 @@ palette: {background: "#123", accent: "#abc"}
         stdout: () => {},
         stderr: () => {},
         setExitCode: () => {},
-        ask: async () => 'approve',
+        ask: async (question) => /Type "([A-Z0-9]+)" to apply this change/.exec(question)?.[1] ?? '',
       },
     );
     expect(read()?.defaultBackground).toBe(path);
