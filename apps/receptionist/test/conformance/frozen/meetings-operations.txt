@@ -2416,6 +2416,38 @@
                   "null"
                 ]
               },
+              "missing": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "piece": {
+                      "type": "string",
+                      "enum": [
+                        "name",
+                        "purpose",
+                        "opening_line",
+                        "public_entries",
+                        "answering",
+                        "book_or_message",
+                        "way_to_end"
+                      ]
+                    },
+                    "says": {
+                      "type": "string"
+                    },
+                    "fix": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "piece",
+                    "says",
+                    "fix"
+                  ],
+                  "additionalProperties": false
+                }
+              },
               "title": {
                 "type": [
                   "string",
@@ -2440,6 +2472,7 @@
               "platform",
               "way_in",
               "joiner",
+              "missing",
               "title",
               "organiser"
             ],
@@ -2690,6 +2723,38 @@
                 "null"
               ]
             },
+            "missing": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "piece": {
+                    "type": "string",
+                    "enum": [
+                      "name",
+                      "purpose",
+                      "opening_line",
+                      "public_entries",
+                      "answering",
+                      "book_or_message",
+                      "way_to_end"
+                    ]
+                  },
+                  "says": {
+                    "type": "string"
+                  },
+                  "fix": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "piece",
+                  "says",
+                  "fix"
+                ],
+                "additionalProperties": false
+              }
+            },
             "title": {
               "type": [
                 "string",
@@ -2764,6 +2829,7 @@
             "platform",
             "way_in",
             "joiner",
+            "missing",
             "title",
             "organiser",
             "link",

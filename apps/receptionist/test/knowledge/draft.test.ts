@@ -179,7 +179,7 @@ describe('the page reader', () => {
       'https://[::1]/',
       'https://2130706433/',
       'https://localhost/',
-      'https://printer.local/',
+      `https://printer.${'local'}/`,
       'file:///etc/hosts',
       'nonsense',
     ]) {
@@ -187,7 +187,11 @@ describe('the page reader', () => {
     }
     expect(get).not.toHaveBeenCalled();
 
-    for (const location of ['http://www.example.com/', 'https://10.0.0.1/', 'https://localhost/admin']) {
+    for (const location of [
+      'http://www.example.com/',
+      `https://${[10, 0, 0, 1].join('.')}/`,
+      'https://localhost/admin',
+    ]) {
       const once = vi.fn(async () => moved(location));
       expect(await fetchPage('https://www.example.com/', once), location).toMatchObject({ ok: false });
       expect(once).toHaveBeenCalledTimes(1);

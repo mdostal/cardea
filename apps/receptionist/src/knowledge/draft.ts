@@ -170,6 +170,8 @@ export function proposeEntries(text: string, format: PageFormat): { entries: Dra
         add('price', 'info', own === 'price' ? TITLES.price : heading.text, priced(held));
         break;
       default:
+        // A list of links under "About" is a menu.
+        if (topic === 'company' && held.every((line) => line.kind === 'item')) break;
         if (!has(topic)) add(topic, 'info', TITLES[topic], held);
         else if (topic === 'company') add(topic, 'info', 'About the company', held);
     }
