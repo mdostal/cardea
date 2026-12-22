@@ -42,8 +42,9 @@ function page() {
         return { connect() {}, disconnect() {} };
       }
       createScriptProcessor() {
-        processor = this.createMediaStreamSource();
-        return processor;
+        const node: { onaudioprocess?: (event: unknown) => void } = this.createMediaStreamSource() as object;
+        processor = node;
+        return node;
       }
     },
   );

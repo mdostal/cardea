@@ -20,6 +20,7 @@ import { generateSpeech, NoSpeechGeneratedError, type SpeechModel } from 'ai';
 import { classifySdkError } from '../llm/ai-sdk.js';
 import type { LlmFailure } from '../llm/errors.js';
 import { googleSpeechSamples } from './google-stream.js';
+import { withSecondTry } from './second-try.js';
 
 /** How long to wait before each further attempt; their number is the number of retries. */
 export const SPEECH_RETRY_DELAYS_MS: readonly number[] = Object.freeze([250, 1000]);
@@ -160,7 +161,8 @@ function createSpeechAdapter(
               const instructions = req.instructions ?? opts.instructions;
               const full = instructions === undefined ? req : { ...req, instructions };
               const either = AbortSignal.any([req.signal, deadline]);
-              for await (const bytes of samples(opts.apiKey.reveal(), full, either)) {
+              const key = opts.apiKey.reveal();
+              for await (const bytes of withSecondTry((stop) => samples(key, full, stop), either)) {
                 if (req.signal.aborted) throw failed('cancelled');
                 if (bytes.length === 0) continue;
                 heard = true;
