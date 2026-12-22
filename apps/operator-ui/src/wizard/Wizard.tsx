@@ -163,6 +163,23 @@ export function Wizard({ slug, capability }: WizardProps) {
     }, SUGGEST_DELAY_MS);
   };
 
+  /**
+   * The following fields the person has not changed, filled from the suggestions of `fresh` (the same
+   * step as the plan returned it). `undefined` when none was filled: nothing to ask again with.
+   */
+  const suggestedFill = (fresh: WizardStepView, given: WizardAnswers): WizardAnswers | undefined => {
+    const updates: WizardAnswers = {};
+    for (const field of fresh.fields) {
+      if (field.suggestedFrom === undefined || typeof field.suggested !== 'string' || field.suggested === '') continue;
+      const now = given[field.name];
+      if (now !== undefined && now !== '' && now !== filled.current[field.name]) continue;
+      if (now === field.suggested) continue;
+      filled.current[field.name] = field.suggested;
+      updates[field.name] = field.suggested;
+    }
+    return Object.keys(updates).length > 0 ? { ...given, ...updates } : undefined;
+  };
+
   /** Leaving a step drops a suggestion still on its way: it was made for the step left behind. */
   const stopFollowing = () => {
     clearTimeout(suggestTimer.current);
@@ -185,11 +202,17 @@ export function Wizard({ slug, capability }: WizardProps) {
   const next = async (skip = false) => {
     if (shown === null || !plan) return;
     stopFollowing();
-    const given = answered(shown, answers, skip);
+    let given = answered(shown, answers, skip);
     setBusy(true);
     setFailed(null);
     try {
-      const data = await ask(given);
+      let data = await ask(given);
+      // Next pressed before a suggestion arrived (PANT-3163): the refusal carries it; fill and ask once more.
+      const fill = data.next?.id === shown.id ? suggestedFill(data.next, given) : undefined;
+      if (fill !== undefined) {
+        given = fill;
+        data = await ask(given);
+      }
       if (data.next?.id === shown.id) {
         // The same step again: the plan's rules did not take these answers; say why beside each field.
         setPlan(data);
