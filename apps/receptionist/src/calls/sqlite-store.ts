@@ -28,6 +28,7 @@ import type {
   StoredMessage,
   StoredTurn,
 } from './records.js';
+import { listUsage } from './usage.js';
 
 /** What the call host knows about a call besides its outcome; gathered in memory while it runs. */
 export interface CallFacts {
@@ -427,6 +428,7 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
         turns: turns.map(({ speaker, ...turn }) => (speaker === null ? turn : { ...turn, speaker })),
       };
     },
+    listUsage: ({ limit }) => listUsage(store, limit),
     async listEvents(callId, afterSeq, limit) {
       const row = await store.get<{ id: string }>('select id from calls where id = ?', [callId]);
       if (row === undefined) return undefined;

@@ -165,12 +165,17 @@ describe('a browser signed in with a pairing code', () => {
       'settings.adapter': { slug: SLUG, capability: 'memory', adapter: 'none' },
       'status.get': {},
       'doctor.run': {},
+      'setup.chrome': {},
       'token.rotate': { confirm: 'rotate the operator token' },
       'trust.promote': { slug: SLUG, route: 'request_context_first', kind: 'text' },
       'numbers.buy': { slug: SLUG, number: '+14155550100' },
       'tunnel.status': {},
       'operator_address.get': {},
       'operator_address.set': { provider: 'none' },
+      'host.quote': {},
+      'host.rent': { slug: SLUG, monthlyUsd: '10.00' },
+      'host.inspect': { service: 'vps-test.vps.ovh.us' },
+      'host.release': { service: 'vps-test.vps.ovh.us' },
       'where.show': {},
       'where.service.install': {},
       'where.service.remove': {},
@@ -223,6 +228,10 @@ describe('a browser signed in with a pairing code', () => {
       'handover.in',
       'handover.out',
       'handover.show',
+      'host.inspect',
+      'host.quote',
+      'host.release',
+      'host.rent',
       // The pre-call cheatsheet (PANT-2946) is on the CLI, API and MCP; the Inbox cards show it later (S13.12).
       'inbound.cheatsheet',
       'knowledge.add',
@@ -242,6 +251,8 @@ describe('a browser signed in with a pairing code', () => {
       'meetings.intro.approve',
       'meetings.intro.decline',
       'meetings.joiners.remove',
+      'meetings.joiners.sign_in',
+      'meetings.joiners.status',
       'meetings.mode',
       'memory.account.import',
       'memory.account.set',
@@ -271,10 +282,14 @@ describe('a browser signed in with a pairing code', () => {
       'receptionist.remove',
       'receptionist.restore',
       'retention.run',
+      'room_sound.add',
+      'room_sound.set',
+      'room_sound.show',
       'scenario.apply',
       'settings.adapter',
       'settings.rules.set',
       'settings.rules.show',
+      'setup.chrome',
       'status.get',
       'storage.backup',
       'storage.backups',
@@ -283,6 +298,7 @@ describe('a browser signed in with a pairing code', () => {
       'token.rotate',
       'trust.promote',
       'tunnel.status',
+      'usage.list',
       'where.model.check',
       'where.move',
       'where.receive',
@@ -291,8 +307,10 @@ describe('a browser signed in with a pairing code', () => {
       'where.show',
       'wizard.stack',
     ]);
-    for (const op of closed) {
-      const answer = await browser.confirmed(op.name, inputs[op.name] ?? { slug: SLUG });
+    // The exclusion list now fills a 120-request token bucket. Use two equally scoped sessions.
+    const other = await signInBrowser(p);
+    for (const [index, op] of closed.entries()) {
+      const answer = await (index % 2 === 0 ? browser : other).confirmed(op.name, inputs[op.name] ?? { slug: SLUG });
       expect(answer.status, op.name).toBe(403);
       expect(answer.body.error.code, op.name).toBe(op.scopes.includes('admin') ? 'approval_required' : 'forbidden');
     }

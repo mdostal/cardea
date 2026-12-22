@@ -72,6 +72,11 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Twilio',
     about: 'A phone company account that holds your number. It also handles the speech on calls.',
   },
+  'numbers.signalwire': { label: 'SignalWire', about: 'Search for a number or connect one in your SignalWire Space.' },
+  'channel.phone-signalwire': {
+    label: 'Phone line through SignalWire',
+    about: 'Answers calls to your SignalWire number and asks you to press 1 to accept.',
+  },
   'numbers.plivo': {
     label: 'Plivo',
     about: 'A phone company account that holds your number; often a lower price per minute.',
@@ -95,6 +100,10 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
   'voice_runtime.livekit': {
     label: 'Voice in a browser on this machine',
     about: 'Talk to the receptionist in a browser to try it out. Runs a voice program on this machine.',
+  },
+  'room_sound.clips': {
+    label: 'Background sound clips',
+    about: 'Plays a short clip on repeat behind the receptionist’s voice on calls and in meetings.',
   },
   'translation.llm': {
     label: 'Translate with your conversation model',
@@ -120,6 +129,10 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Keep contacts in Cardea only',
     about:
       'Offers the people it meets to no contact book. Each contact’s level, the basic lists and handovers stay here.',
+  },
+  'contacts_sink.gigradar': {
+    label: 'Rolodex with GigRadar',
+    about: 'Offers people to Rolodex and records approved meeting opportunities in GigRadar.',
   },
   'contacts_sink.rolodex': {
     label: 'Rolodex',
@@ -168,6 +181,7 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Other AI agents',
     about: 'Lets another AI agent leave a message, with a token you give it.',
   },
+  'host.ovh-us': { label: 'OVH (United States)', about: 'A US server billed monthly after your approval.' },
   'storage.local': {
     label: 'This machine',
     about: 'Backups, exports and recordings stay in the Cardea folder here.',
@@ -223,10 +237,18 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
       label: 'This machine',
       about: 'Runs here, as now. It can start by itself when the machine does.',
     },
+    'rent-server': {
+      label: 'Rent a server for me',
+      about: 'Compare a monthly price and approve a new server at the terminal.',
+    },
     'own-server': {
       label: 'A server of yours',
       about: 'A server you already log in to from here. You approve the move at the terminal first.',
     },
+  },
+  'where.region': {
+    'US-EAST-VA': { label: 'Virginia', about: 'Eastern United States.' },
+    'US-WEST-OR': { label: 'Oregon', about: 'Western United States.' },
   },
   'where.service': {
     systemd: {
@@ -269,6 +291,10 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
   },
   'reach.carrier': {
     // Deepgram named for what it is (PANT-2746, f22).
+    signalwire: {
+      label: 'SignalWire',
+      about: 'Uses Deepgram for speech. Ask SignalWire for vetting before forwarding.',
+    },
     plivo: {
       label: 'Plivo',
       about:
@@ -293,6 +319,16 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     },
     verified: { label: 'The caller is verified', about: 'Only callers who proved who they are.' },
   },
+  'room_sound.choice': {
+    none: { label: 'No room sound', about: 'Keep the background silent.' },
+    home: { label: 'At home', about: 'A fan and a computer hum in the background.' },
+    coffee_shop: { label: 'Quiet coffee shop', about: 'People talk softly and cups clink now and then.' },
+    traffic: { label: 'Light traffic', about: 'Cars pass outside a closed window.' },
+    music: { label: 'Soft music', about: 'Slow chords and a few bell notes play very quietly.' },
+    office: { label: 'Quiet office', about: 'A few people chat and type nearby.' },
+    call_centre: { label: 'Busy call centre', about: 'Many voices overlap in the background.' },
+    random: { label: 'Pick at random', about: 'Choose one of the sounds you selected for each call or meeting.' },
+  },
   'character.mode': {
     none: { label: 'No character', about: 'A plain, neutral manner. You can add one later.' },
     default: { label: 'Cardea’s plain character', about: 'The simple character that comes with Cardea.' },
@@ -303,6 +339,18 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     custom: { label: 'Choose each piece' },
   },
   'numbers.twilio.number_choice': {
+    search_and_buy: {
+      label: 'Buy a new number',
+      about: 'Search numbers in your country and buy the one you pick; the phone company charges it monthly.',
+    },
+    use_existing: { label: 'Use a number the account already has' },
+    skip: { label: 'No number for now', about: 'The terminal and browser voice still work.' },
+  },
+  'channel.phone-signalwire.codec': {
+    'PCMU@8000h': { label: 'Standard phone audio (PCMU, 8 kHz)' },
+    'L16@16000h': { label: 'Linear audio (L16, 16 kHz)' },
+  },
+  'numbers.signalwire.number_choice': {
     search_and_buy: {
       label: 'Buy a new number',
       about: 'Search numbers in your country and buy the one you pick; the phone company charges it monthly.',

@@ -113,6 +113,7 @@ Each operation reads only the named receptionist's own file (D10).
 | `messages.show` | `cardea messages show <slug> <id>` | `read_sensitive` | One message |
 | `messages.mark_read` | `cardea messages read <slug> <id>` | `write` | `read_at` and whether this call changed it; the first change writes a `message_read` audit row |
 | `calls.list` | `cardea calls list <slug>` | `read` | Calls, newest first: ids, times, channel, runtime and model ids, outcome, the message id, recording state, `recording_mode` (`audio` or `transcript_only`) and `vouched_by` (`channel` when the channel vouched for the caller, `terminal` when the operator did with `cardea talk --vouched`, null for a claim) |
+| `usage.list` | `cardea usage list <slug> [--limit <n>]` | `read` | Finished calls and meetings, newest first, each with its usage facts per adapter: carrier and STT time in `ms`, TTS `chars`, model `input_tokens` and `output_tokens`. Amounts only, no prices ([usage](usage.md)) |
 | `calls.show` | `cardea calls show <slug> <id>` | `read` (`read_sensitive` for summary and transcript) | One call with its counters and `recording_mode`; with `read_sensitive`, also its summary, transcript and the carrier's audio recording ids |
 | `calls.recording.stop` | `cardea calls recording-stop <slug> <session-id>` | `write`, with a confirmation (`--yes` on the CLI) | Stops the recording of a live call (`docs/recording.md`): `recording: "stopped"` and whether this call changed it. A call that is not live fails with `call_not_live` |
 | `calls.recording.start` | `cardea calls recording-start <slug> <session-id>` | `write`, with a confirmation; not on MCP | Speaks the recording announcement to the caller, then starts the audio recording of a live call: `recording: "recording"`. Refused once the caller asked to stop, and where the channel cannot record audio |
@@ -298,7 +299,7 @@ No operation returns a token. `cardea a2a peers token <slug> <peer-id>` makes on
 
 ## Meetings
 
-The meetings of a receptionist ([meetings.md](meetings.md)). All twenty-one are on the CLI and the operator API. [Meeting contact review](meeting-contacts.md) needs full MCP scope. On MCP, `meetings.list`, `meetings.show` and `meetings.chat.list` are on every scope, `meetings.chat.live` and `meetings.mode` need write scope, `meetings.chat.import` needs `full`, `meetings.sync`, `meetings.approve`, `meetings.join` (when `meetings.ai_clients_may_join` is true, the default) and the two `meetings.joiners` operations need `full`, and `meetings.decline`, `meetings.intro.approve`, `meetings.intro.decline`, `meetings.leave` and `meetings.open` are excluded (see [Exclusion list](#exclusion-list)).
+The meetings of a receptionist ([meetings.md](meetings.md)). All twenty-two are on the CLI and the operator API. [Meeting contact review](meeting-contacts.md) needs full MCP scope. On MCP, `meetings.list`, `meetings.show` and `meetings.chat.list` are on every scope, `meetings.chat.live` and `meetings.mode` need write scope, `meetings.chat.import` needs `full`, `meetings.sync`, `meetings.approve`, `meetings.join` (when `meetings.ai_clients_may_join` is true, the default) and the two `meetings.joiners` operations need `full`, and `meetings.admit`, `meetings.decline`, `meetings.intro.approve`, `meetings.intro.decline`, `meetings.leave` and `meetings.open` are excluded (see [Exclusion list](#exclusion-list)).
 
 | Operation | CLI | Class and scope | Notes |
 |---|---|---|---|
@@ -309,6 +310,7 @@ The meetings of a receptionist ([meetings.md](meetings.md)). All twenty-one are 
 | `meetings.approve` | `cardea meetings approve <slug> <id>` | confirmed (`--yes` on the CLI); `write` | Runs with `confirm` equal to its description. On MCP, allowed when `meetings.ai_clients_may_join` is true |
 | `meetings.decline` | `cardea meetings decline <slug> <id>` | confirmed; `write`; not on MCP | Runs with `confirm` equal to its description; the link is deleted |
 | `meetings.join` | `cardea meetings join <slug> [--from <file>]` | confirmed; `write` | Joins now, in the service that serves the API. `way_in` is the link, or the number and digits; the description to confirm names only the platform or the number. On MCP, allowed when `meetings.ai_clients_may_join` is true |
+| `meetings.admit` | `cardea meetings admit <slug> <name> [--id <id>] [--deny or --expect]` | confirmed, `write`, excluded from MCP | Admit, deny or allow one future knock |
 | `meetings.leave` | `cardea meetings leave <slug> <id> [--handed-over]` | plain; `write`; not on MCP | Leaves now; asking again changes nothing |
 | `meetings.joiners.add` | `cardea meetings joiners add <slug> <adapter> [--settings <file>]` | approval-required; `admin` | Only a pending approval (`202`). Its secrets are typed, and what it needs is started, at the terminal by the person who runs `cardea approve <id>` |
 | `meetings.joiners.remove` | `cardea meetings joiners remove <slug> <adapter>` | confirmed; `admin` | Runs with `confirm` equal to its description; its secrets are deleted |
@@ -325,6 +327,10 @@ The meetings of a receptionist ([meetings.md](meetings.md)). All twenty-one are 
 | `meetings.contacts.edit` | `cardea meetings contacts edit <slug> <id> <contact> <field> --from <file>` | confirmed; `write` | Correct a field and hold again |
 
 `settings.set` refuses the `meetings.joiners` key on every surface: only these operations write it.
+
+## Room sound
+
+`room_sound.show`, `room_sound.set` and `room_sound.add` are on all three surfaces. `room_sound.add` reads a file on the operator's machine and is approval-required. See [room-sound.md](room-sound.md).
 
 ## Character voices
 
@@ -412,6 +418,7 @@ Safety-critical operations belong to the `approval_required` class (D41): settin
 | `meetings.decline` (MCP only) | Not excluded there. | Declining or dismissing a meeting is a person decision; an AI client stays out of it. |
 | `meetings.intro.approve` (MCP only) | Not excluded there. | It posts into a meeting in the operator's name; that is the operator's word, never an AI client's. |
 | `meetings.intro.decline` (MCP only) | Not excluded there. | It answers an ask made of the operator; an AI client stays out of it. |
+| `meetings.admit` (MCP only) | Available on the CLI and API. | Only the operator decides who comes in. |
 | `meetings.leave` (MCP only) | Not excluded there. | A live meeting is steered by a person; an AI client can be misled by what is said in it. |
 | `meetings.open` (MCP only) | Not excluded there. | It returns the way into a private meeting, which a misled client could pass on. |
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Copies the non-TypeScript assets that ship in a package (today the `.sql` migrations) from
+// Copies the non-TypeScript assets that ship in a package (the `.sql` migrations, the default character, the room sound clips and their NOTICE) from
 // `src/` to the same place under `dist/`; `npm run build` runs it after `tsc -b`.
 // A `.sql` file under `dist/` whose source is gone is removed, so a renamed migration does not ship
 // twice and run twice (PANT-3076). Other files in `dist/` are left alone: a bundler may write them.
@@ -8,7 +8,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:f
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ASSET = /\.(sql|yaml|png)$/;
+const ASSET = /(?:\.(?:sql|yaml|png|wav)|^NOTICE)$/;
 /** The assets only this script writes into dist, so a stale one is safe to remove. */
 const PRUNED = /\.sql$/;
 const root = fileURLToPath(new URL('..', import.meta.url));

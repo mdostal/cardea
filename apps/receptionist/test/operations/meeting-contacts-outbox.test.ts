@@ -6,7 +6,9 @@
 //   - a second extraction holds nobody twice; rejecting drops a person, editing revises them;
 //   - with no contact book chosen nothing is held;
 //   - a person's proposal goes when their review row goes: with the transcript turns it came from, with
-//     the meeting in the retention sweep, and with the meeting in an organiser erase, sent or not.
+//     the meeting in the retention sweep, and with the meeting in an organiser erase, sent or not;
+//   - erasing a person by email removes their review row, the lines it came from and their proposal,
+//     sent or not, while the meeting stays, and a later extraction does not propose them again (PANT-3069).
 // Placeholder names and example domains only.
 import { describe, expect, it } from 'vitest';
 import { forgetGoneMeetingPeople } from '../../src/contacts-outbox/meeting-forget.js';
@@ -234,5 +236,66 @@ describe('a meeting review and the contacts outbox (PANT-2884)', () => {
       await access.close();
     }
     expect(await outbox(h)).toEqual([]);
+  });
+
+  it('erasing a person by email removes their proposal, and extracting again does not bring them back', async () => {
+    const h = await sinkHome();
+    await h.choose();
+    const id = await fixtureMeeting(h);
+    // Dana's address ends with Avery's: a different person, who stays.
+    await withFile(h, async ({ store }) => {
+      const at = '2027-03-02T12:32:00.000Z';
+      const text = 'Hello, my email is dana.avery@example.com';
+      await createMeetingChatStore(store).add(id, [
+        {
+          meetingId: id,
+          author: 'Dana Other',
+          at,
+          text,
+          source: 'import' as const,
+          dedupeKey: chatDedupeKey({ author: 'Dana Other', at, text }),
+        },
+      ]);
+    });
+    const contacts = meetingContacts(h.mechanism);
+    expect((await contacts.extract(h.home, STUDIO, id, CLI)).added).toBe(4);
+    // Avery's proposal is the first held; it was sent before the erase.
+    await sendOne(h);
+    expect((await outbox(h)).find((row) => row.state === 'sent')?.proposal.untrusted.name).toBe('Avery Example');
+
+    const access = await dataHandling(h);
+    try {
+      const counts = await access.count({ email: 'Avery@Example.com' });
+      expect(counts).toMatchObject({ meetings: 0, messages: 1, turns: 1 });
+      const result = await access.forget({ email: 'Avery@Example.com' }, CLI);
+      expect(result.found).toBe(true);
+      expect(result.erased).toMatchObject({ meetings: 0, messages: 1, turns: 1 });
+    } finally {
+      await access.close();
+    }
+
+    const names = async () => (await review(h, id)).map((row) => row.fields.find((f) => f.field === 'name')?.value);
+    expect(await names()).not.toContain('Avery Example');
+    expect((await outbox(h)).map((row) => row.proposal.untrusted.name)).not.toContain('Avery Example');
+    await withFile(h, async ({ store }) => {
+      const chat = await store.all<{ author: string }>('select author from meeting_chat where meeting_id = ?', [id]);
+      expect(chat.map((row) => row.author)).not.toContain('Avery Example');
+      expect(chat.map((row) => row.author)).toContain('Dana Other');
+      const turns = await store.all<{ speaker: string }>("select speaker from call_turns where call_id = 'call-1'");
+      expect(turns.map((row) => row.speaker)).toEqual(['Celeste Placeholder']);
+    });
+
+    // The meeting stays, and the next extraction finds nobody new.
+    expect((await contacts.extract(h.home, STUDIO, id, CLI)).added).toBe(0);
+    expect(await names()).not.toContain('Avery Example');
+    const left = await outbox(h);
+    expect(left.map((row) => row.proposal.untrusted.name).sort()).toEqual([
+      'Bram Sample',
+      'Celeste Placeholder',
+      'Dana Other',
+    ]);
+    expect(await names()).toContain('Dana Other');
+    expect(JSON.stringify(left)).not.toMatch(/Avery Example|"avery@example\.com"/);
+    expect(JSON.stringify(left)).toContain('dana.avery@example.com');
   });
 });

@@ -13,6 +13,37 @@ afterEach(async () => {
 });
 
 describe('listening only (J3.81)', () => {
+  it('S10.06 ignores raw sound and side conversations during playback until addressed', async () => {
+    const home = await behaviourHome({
+      settings: { 'meetings.listen': 'addressed' },
+      decisions: [talk('I can pass a message on.'), talk('I will wait.')],
+    });
+    h = home;
+    let barge!: () => boolean;
+    const join = home.link.join.bind(home.link);
+    home.link.join = async (request) => {
+      const result = await join(request);
+      if (result.state === 'joined' && result.media.kind === 'text') {
+        result.media.listen = (allowed) => {
+          barge = allowed;
+        };
+      }
+      return result;
+    };
+    await home.arrive();
+    const media = home.media();
+    media.holdSpeech = true;
+    expect(await home.say('Example Studio, can you help?', 'Guest A')).toEqual(['I can pass a message on.']);
+    expect(barge()).toBe(false);
+    media.hear('The proofs are ready.', 'Guest B');
+    expect(media.interrupts).toBe(0);
+    media.holdSpeech = false;
+    expect(await home.say('Example Studio, please wait.', 'Guest A')).toEqual(['I will wait.']);
+    expect(media.interrupts).toBe(1);
+    expect(home.modelRequests()).toHaveLength(2);
+    await home.leave();
+  });
+
   it('speaks only when addressed', async () => {
     h = await behaviourHome({
       settings: { 'meetings.listen': 'addressed' },

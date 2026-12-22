@@ -123,6 +123,7 @@ import {
 } from './steps/phone.js';
 import { LOCAL_VOICE_RULE, LOCAL_VOICE_RULE_VERSION } from './steps/reach.js';
 import { type RecordingChoice, recordingFromAnswers } from './steps/recording.js';
+import { roomSoundFromAnswers } from './steps/room-sound.js';
 import { BRAIN_MODEL_KEY, screeningBlock } from './steps/screening.js';
 import { ALWAYS_OFFER_KEY, SOUND_KEY, soundIsDefault, soundOf } from './steps/sound.js';
 import { type StorageWizardChoice, storageFromAnswers } from './steps/storage.js';
@@ -374,6 +375,9 @@ export function planSetup(
     if (recording === undefined) return refused('the recording question is not answered.');
   }
 
+  const roomSound = roomSoundFromAnswers(answers);
+  if (!roomSound.ok) return refused(roomSound.reason);
+
   const modelAnswer = answers[BRAIN_MODEL_KEY];
   const brainModel = typeof modelAnswer === 'string' ? modelAnswer.trim() : '';
   const enableBrain = brainModel !== '' && brainModel !== 'off';
@@ -462,6 +466,11 @@ export function planSetup(
     }
   }
 
+  if (
+    (answers['adapters.channel'] === 'channel.phone-signalwire') !==
+    (answers['adapters.numbers'] === 'numbers.signalwire')
+  )
+    return refused('Choose SignalWire for both calls and numbers.');
   if ((answers['adapters.channel'] === 'channel.phone-plivo') !== (answers['adapters.numbers'] === 'numbers.plivo'))
     return refused('Choose Plivo for both calls and numbers.');
   if (answers[CHARACTER_MODE_KEY] === FLAYR) {
@@ -566,6 +575,7 @@ export function planSetup(
         adapters,
         ...(invitations ? { invitations } : {}),
         rules,
+        room_sound: roomSound.choice,
         ...(sound.choice.fillers === undefined && sound.choice.offers.length === 0
           ? {}
           : {

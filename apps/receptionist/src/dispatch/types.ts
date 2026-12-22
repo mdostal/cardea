@@ -11,7 +11,7 @@
 import { z } from 'zod';
 import { normaliseProfile } from '../channels/text/linkedin-profile.js';
 
-/** The ways a dispatch reaches a person. `call` is reserved for the outbound calls story (PANT-2950). */
+/** The ways a dispatch reaches a person. `call` uses Plivo (PANT-2950). */
 export const DISPATCH_CHANNELS = ['email', 'linkedin', 'call'] as const;
 export type DispatchChannel = (typeof DISPATCH_CHANNELS)[number];
 
@@ -19,7 +19,7 @@ export type DispatchChannel = (typeof DISPATCH_CHANNELS)[number];
 export const DEFAULT_CONNECTION: Readonly<Record<DispatchChannel, string>> = {
   email: 'channel.gmail',
   linkedin: 'channel.linkedin-paste',
-  call: 'channel.phone-twilio',
+  call: 'channel.phone-plivo',
 };
 
 /**
@@ -108,7 +108,7 @@ export function normaliseAddress(channel: DispatchChannel, address: string): str
     return parsed.success ? parsed.data : undefined;
   }
   if (channel === 'linkedin') return normaliseProfile(address) ?? undefined;
-  return undefined;
+  return /^\+[1-9]\d{6,14}$/.test(address) ? address : undefined;
 }
 
 export const dispatchList = z
@@ -141,6 +141,15 @@ export const dispatchList = z
     people: z.array(person).min(1).max(MAX_PEOPLE),
   })
   .superRefine((list, ctx) => {
+    if (list.channel === 'call') {
+      if (list.follow_up || !list.list_ref || new Set(list.people.map((p) => p.address)).size !== list.people.length)
+        ctx.addIssue({ code: 'custom', message: 'Calls require a list_ref, distinct numbers and no follow-up.' });
+      for (const p of list.people) {
+        const spoken = fillWording(list.wording, p.name);
+        if (spoken.length > 1000 || /[\p{Cc}\p{Cf}]|https?:\/\//iu.test(spoken))
+          ctx.addIssue({ code: 'custom', message: 'Use up to 1000 characters of plain speech without links.' });
+      }
+    }
     const seen = new Set<string>();
     for (const [at, p] of list.people.entries()) {
       if (seen.has(p.ref))
@@ -148,11 +157,16 @@ export const dispatchList = z
       seen.add(p.ref);
     }
     for (const [at, p] of list.people.entries()) {
-      if (list.channel !== 'call' && normaliseAddress(list.channel, p.address) === undefined) {
+      if (normaliseAddress(list.channel, p.address) === undefined) {
         ctx.addIssue({
           code: 'custom',
           path: ['people', at, 'address'],
-          message: list.channel === 'email' ? 'an email address' : 'a LinkedIn profile address',
+          message:
+            list.channel === 'call'
+              ? 'an E.164 telephone number'
+              : list.channel === 'email'
+                ? 'an email address'
+                : 'a LinkedIn profile address',
         });
       }
     }
@@ -168,5 +182,5 @@ export function fillWording(wording: string, name: string | undefined): string {
     .replace(/[\p{C}\s]+/gu, ' ')
     .trim()
     .slice(0, 80);
-  return wording.replaceAll('{name}', clean === '' ? 'there' : clean);
+  return wording.replaceAll('{name}', () => (clean === '' ? 'there' : clean));
 }

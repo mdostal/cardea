@@ -30,3 +30,5 @@ describe('livekit conformance', () => {
     expect(failed).toEqual([]);
   });
 });
+describe('LiveKit on Plivo', () =>
+  voiceRuntimeConformance({ id: 'voice_runtime.livekit', create: async () => liveKitDriver({}, true) }, vitest));

@@ -11,7 +11,7 @@
 import type { ConversationEventBus } from '../../events/bus.js';
 import type { LiveJournal } from '../../events/journal.js';
 import { type CallEvent, isKept } from '../../events/sqlite-event-store.js';
-import type { ConversationEvent, MeetingChatEvent, MeetingStateEvent } from '../../events/types.js';
+import type { ConversationEvent, MeetingChatEvent, MeetingKnockEvent, MeetingStateEvent } from '../../events/types.js';
 import { type FrameEvent, formatFrame, heartbeat, resetFrame } from './frames.js';
 
 /** Where a stream's bytes go. `plugin.ts` implements it over the raw HTTP response. */
@@ -156,7 +156,7 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
       let closed = false;
       let following = false;
       let lastSeq = req.afterSeq ?? 0;
-      const held: (ConversationEvent | MeetingStateEvent | MeetingChatEvent)[] = [];
+      const held: (ConversationEvent | MeetingStateEvent | MeetingChatEvent | MeetingKnockEvent)[] = [];
 
       const entry = { tokenId: req.tokenId, scopeId: req.scopeId, close: () => stop(false) };
 
@@ -186,6 +186,13 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
               else if (!closed) held.push(event);
             })
           : () => {};
+      const unsubscribeKnock =
+        req.sessionId === undefined
+          ? deps.bus.subscribeKnock({ scopeId: req.scopeId }, (event) => {
+              if (following) send(event);
+              else if (!closed) held.push(event);
+            })
+          : () => {};
       const unsubscribeChat =
         req.sessionId === undefined
           ? deps.bus.subscribeChat({ scopeId: req.scopeId }, (event) => {
@@ -205,6 +212,7 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
         unsubscribe();
         unsubscribeMeetings();
         unsubscribeChat();
+        unsubscribeKnock();
         clock.clearInterval(beat);
         held.length = 0;
         open.delete(entry);
