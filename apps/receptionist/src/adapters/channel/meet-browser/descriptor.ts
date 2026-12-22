@@ -20,7 +20,7 @@ import {
   NoDisplayError,
   PLANNED_DISPLAY_ADAPTERS,
 } from './display.js';
-import { type GoogleMeetRoomSound, googleMeet } from './google-meet.js';
+import { type GoogleMeetLiveKit, type GoogleMeetRoomSound, googleMeet } from './google-meet.js';
 import type { JoinErrorInfo } from './join-error.js';
 import {
   BOT_TOOLS,
@@ -34,6 +34,7 @@ import {
   DEFAULT_BOT_URL,
   type GoogleMeetChromeMode,
   MEET_BROWSER_ID,
+  MEET_SPEECH_MODES,
   MEETING_BOT_VERSION,
   MeetBrowserSettingsSchema,
   type MeetCameraMode,
@@ -65,6 +66,11 @@ export interface MeetBrowserOptions {
   subscribeCharacterState?: (scope: Scope, onState: (state: CharacterState) => void) => () => void;
   /** Optional hook that gives the receptionist's room sound for a Google Meet (D79). */
   roomSound?: (scope: Scope) => GoogleMeetRoomSound | undefined;
+  /**
+   * Optional hook that gives the receptionist's LiveKit meeting rooms (`speech: voice_runtime`,
+   * s1-livekit-meetings); undefined when LiveKit is not the receptionist's voice runtime.
+   */
+  liveKit?: (scope: Scope) => GoogleMeetLiveKit | undefined;
   /** The service environment the display reads PATH and DISPLAY from. Test seam; default process.env. */
   env?: NodeJS.ProcessEnv;
   /** Test seam: how the service's display is held. Production shares one display (`holdDisplay`). */
@@ -81,6 +87,25 @@ export function displayText(adapter: DisplayAdapterId): string {
     ? 'Chrome opened on this desktop (display is desktop), where its window shows.'
     : `Chrome opened on the service's hidden display (${adapter}), which never shows on this screen.`;
 }
+
+/** How a Google Meet is heard and spoken: Meet's captions and the character voice, or the voice runtime. */
+export const SPEECH_STEP = {
+  id: 'speech',
+  title: 'How the receptionist hears and speaks in Google Meet',
+  help: [
+    '- captions (the default): it reads Meet\'s captions and speaks with the character voice.',
+    "- voice_runtime: it hears and speaks through the receptionist's voice runtime (LiveKit). The Meet tab joins a LiveKit room of this machine, sends it what the other people in the meeting say and plays the answer; the receptionist never hears itself. Without LiveKit running, the meeting falls back to captions.",
+  ].join('\n'),
+  fields: [
+    {
+      name: 'speech',
+      label: 'Speech in Google Meet',
+      kind: 'choice',
+      required: false,
+      choices: MEET_SPEECH_MODES,
+    },
+  ],
+} as const satisfies AdapterDescriptor<'channel'>['wizardSteps'][number];
 
 /** The wizard step of the `display` capability: one choice, with every adapter and the planned ones (D90). */
 export const DISPLAY_STEP = {
@@ -238,12 +263,17 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
         ],
       },
       DISPLAY_STEP,
+      SPEECH_STEP,
     ],
     async doctor() {
       return [
         {
           level: 'ok',
           message: `${MEET_BROWSER_ID}: Google sign-in is checked per profile; the bot itself is checked apart.`,
+        },
+        {
+          level: 'ok',
+          message: `${MEET_BROWSER_ID}: with speech voice_runtime a Google Meet is heard and spoken through LiveKit, room sound included; without LiveKit running it uses captions.`,
         },
       ];
     },
@@ -255,6 +285,7 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
         meet_camera: cameraMode,
         display: choice,
         display_existing_ok: existingOk,
+        speech,
       } = MeetBrowserSettingsSchema.parse(settings ?? {});
       const { openWire, clock = realClock, resolveVoice, env = process.env } = opts;
       const prove = opts.proveDisplay ?? proveDisplay;
@@ -291,6 +322,7 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
           async () => opts.stt?.(scope),
           async (browser) => (await accountStatus(true, browser)).status === 'signed_in',
           (info) => opts.onJoinError?.(scope, info),
+          speech === 'voice_runtime' ? opts.liveKit?.(scope) : undefined,
         ),
         ...(openWire === undefined ? {} : { openWire }),
       });
