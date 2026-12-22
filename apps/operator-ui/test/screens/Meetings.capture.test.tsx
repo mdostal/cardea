@@ -4,7 +4,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { actions, HOSTILE, meeting, meetingsServer, NOTICE_LINE } from '../support/meetings';
+import { actions, HOSTILE, meeting, meetingsServer, NOTICE_LINE, OFFER_LINE } from '../support/meetings';
 import { card, pressed, renderMeetings } from '../support/meetings-screen';
 import { SLUG } from '../support/screens';
 
@@ -106,5 +106,60 @@ describe('local capture from the Meetings screen (PANT-2762)', () => {
     expect(region.textContent).toContain(HOSTILE.organiser);
     expect(region.querySelector('img, script, a')).toBeNull();
     for (const shown of region.querySelectorAll('.untrusted')) expect(shown.querySelector('.tag')).not.toBeNull();
+  });
+});
+
+describe('the notetaker fallback from the Meetings screen (PANT-2763)', () => {
+  it('one tap says the notetaker was removed: an offer stands, nothing opens, and room audio stays off', async () => {
+    const server = meetingsServer([meeting('m-1', -5, { state: 'in_meeting', reason: 'operator' })]);
+    await renderMeetings(server);
+    const region = await panel('m-1');
+    await userEvent.click(await within(region).findByRole('button', { name: 'My notetaker was removed' }));
+    await waitFor(() =>
+      expect(actions(server)).toEqual([
+        { name: 'meetings.fallback.report', input: { slug: SLUG, id: 'm-1', what: 'removed' } },
+      ]),
+    );
+    const offer = await within(region).findByRole('region', { name: 'Notetaker out' });
+    expect(within(offer).getByText(OFFER_LINE)).toBeTruthy();
+    expect(offer.textContent).toContain('counts as an objection');
+    expect(within(region).queryByRole('button', { name: 'My notetaker was removed' })).toBeNull();
+    expect(within(region).queryByRole('button', { name: 'Capture this meeting' })).toBeNull();
+    expect(within(region).getByRole('button', { name: 'Voice notes only' })).toBeTruthy();
+    // The tap started nothing.
+    expect(actions(server).filter(({ name }) => name.startsWith('meetings.capture'))).toEqual([]);
+
+    await userEvent.click(within(region).getByRole('button', { name: 'Voice notes only' }));
+    await confirmIt(/microphone only/);
+    await waitFor(() => expect(within(region).queryByRole('region', { name: 'Notetaker out' })).toBeNull());
+    expect(server.fallbacks['m-1']).toMatchObject({ answer: 'voice_notes', objection: true });
+  });
+
+  it('not invited is no objection, and the offer can be dismissed', async () => {
+    const server = meetingsServer([meeting('m-1', -5, { state: 'scheduled', reason: 'operator' })]);
+    await renderMeetings(server);
+    const region = await panel('m-1');
+    await userEvent.click(await within(region).findByRole('button', { name: 'My notetaker was not invited' }));
+    const offer = await within(region).findByRole('region', { name: 'Notetaker out' });
+    expect(offer.textContent).toContain('Nothing starts until you say so');
+    expect(within(region).getByRole('button', { name: 'Capture this meeting' })).toBeTruthy();
+    await userEvent.click(within(offer).getByRole('button', { name: 'No local capture' }));
+    await waitFor(() => expect(within(region).queryByRole('region', { name: 'Notetaker out' })).toBeNull());
+    expect(actions(server)).toEqual([
+      { name: 'meetings.fallback.report', input: { slug: SLUG, id: 'm-1', what: 'not_invited' } },
+      { name: 'meetings.fallback.dismiss', input: { slug: SLUG, id: 'm-1' } },
+    ]);
+    expect(within(region).queryByRole('button', { name: 'My notetaker was removed' })).toBeNull();
+  });
+
+  it("an offer made by Cardea's own signal is shown without a tap", async () => {
+    const server = meetingsServer([meeting('m-1', -5, { state: 'ended', reason: 'removed' })]);
+    server.fallbacks['m-1'] = { signal: 'removed', objection: true, answer: null };
+    await renderMeetings(server);
+    const region = await panel('m-1');
+    const offer = await within(region).findByRole('region', { name: 'Notetaker out' });
+    expect(within(offer).getByText(OFFER_LINE)).toBeTruthy();
+    expect(await within(region).findByText(/notetaker was removed from this meeting/)).toBeTruthy();
+    expect(actions(server)).toEqual([]);
   });
 });

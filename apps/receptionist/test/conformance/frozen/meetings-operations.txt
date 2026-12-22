@@ -1473,6 +1473,347 @@
     }
   },
   {
+    "name": "meetings.fallback.dismiss",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        }
+      },
+      "required": [
+        "slug",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "signal": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "not_admitted",
+                "removed",
+                "ended_early",
+                "notetaker_removed",
+                "notetaker_not_admitted",
+                "notetaker_not_invited",
+                "reported_removed",
+                "reported_not_invited"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "objection": {
+          "type": "boolean"
+        },
+        "offered_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "answer": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "voice_notes",
+                "capture",
+                "dismissed"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "answered_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "offer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "offered": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "signal",
+        "objection",
+        "offered_at",
+        "answer",
+        "answered_at",
+        "offer",
+        "offered"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.fallback.report",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "what": {
+          "default": "removed",
+          "type": "string",
+          "enum": [
+            "removed",
+            "not_invited"
+          ]
+        }
+      },
+      "required": [
+        "slug",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "signal": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "not_admitted",
+                "removed",
+                "ended_early",
+                "notetaker_removed",
+                "notetaker_not_admitted",
+                "notetaker_not_invited",
+                "reported_removed",
+                "reported_not_invited"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "objection": {
+          "type": "boolean"
+        },
+        "offered_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "answer": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "voice_notes",
+                "capture",
+                "dismissed"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "answered_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "offer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "offered": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "signal",
+        "objection",
+        "offered_at",
+        "answer",
+        "answered_at",
+        "offer",
+        "offered"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.fallback.status",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "read"
+    ],
+    "mutates": false,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        }
+      },
+      "required": [
+        "slug",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "signal": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "not_admitted",
+                "removed",
+                "ended_early",
+                "notetaker_removed",
+                "notetaker_not_admitted",
+                "notetaker_not_invited",
+                "reported_removed",
+                "reported_not_invited"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "objection": {
+          "type": "boolean"
+        },
+        "offered_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "answer": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "voice_notes",
+                "capture",
+                "dismissed"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "answered_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "offer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "offered": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "signal",
+        "objection",
+        "offered_at",
+        "answer",
+        "answered_at",
+        "offer",
+        "offered"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "meetings.intro.approve",
     "surfaces": {
       "cli": true,

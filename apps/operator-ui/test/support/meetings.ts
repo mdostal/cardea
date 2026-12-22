@@ -21,6 +21,11 @@ import {
   meetingsChatImportOperation,
   meetingsChatListOperation,
 } from '../../../receptionist/src/operations/ops/meetings-chat.ts';
+import {
+  meetingsFallbackDismissOperation,
+  meetingsFallbackReportOperation,
+  meetingsFallbackStatusOperation,
+} from '../../../receptionist/src/operations/ops/meetings-fallback.ts';
 import { meetingsSyncOperation } from '../../../receptionist/src/operations/ops/meetings-sync.ts';
 import { createOperationsClient } from '../../src/api/client';
 import type { StreamEvent } from '../../src/api/events';
@@ -43,6 +48,9 @@ export const MEETING_OPERATIONS = {
   meetingsCaptureStartOperation,
   meetingsCaptureStopOperation,
   meetingsCaptureStatusOperation,
+  meetingsFallbackReportOperation,
+  meetingsFallbackDismissOperation,
+  meetingsFallbackStatusOperation,
 };
 const byName = new Map(Object.values(MEETING_OPERATIONS).map((op) => [op.name as string, op]));
 
@@ -85,6 +93,16 @@ export interface FakeCapture {
   heard: { speaker: 'operator' | 'unknown' | 'named'; name?: string; text: string }[];
 }
 
+/** The notetaker fallback of one meeting as the fake listener keeps it (PANT-2763). */
+export interface FakeFallback {
+  signal: string;
+  objection: boolean;
+  answer: 'voice_notes' | 'capture' | 'dismissed' | null;
+}
+
+/** The offer the fake listener makes while it stands. */
+export const OFFER_LINE = 'An offer of local capture for the test.';
+
 /** The line the operator posts or says before room audio is opened. */
 export const NOTICE_LINE = 'A notice line for the test.';
 
@@ -111,6 +129,8 @@ export interface MeetingsServer {
   chats: Record<string, FakeChatLine[]>;
   /** Local capture, by meeting id. */
   captures: Record<string, FakeCapture>;
+  /** The notetaker fallback, by meeting id. */
+  fallbacks: Record<string, FakeFallback>;
 }
 
 const json = (status: number, body: unknown) =>
@@ -122,6 +142,19 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
 
   const textOf = (id: string, at: string): Untrusted =>
     Object.fromEntries(Object.entries(says[id] ?? {}).map(([field, text]) => [`${at}.${field}`, outside(text)]));
+  const fallbackOf = (id: string, offered: boolean) => {
+    const held = server.fallbacks[id];
+    return {
+      id,
+      signal: held?.signal ?? null,
+      objection: held?.objection ?? false,
+      offered_at: held === undefined ? null : minutes(0),
+      answer: held?.answer ?? null,
+      answered_at: held?.answer ? minutes(0) : null,
+      offer: held !== undefined && held.answer === null ? OFFER_LINE : null,
+      offered,
+    };
+  };
   const moved = (id: unknown, state: MeetingRow['state'], reason: string | null = 'operator') => {
     server.meetings = server.meetings.map((row) => (row.id === id ? { ...row, state, reason } : row));
     return { data: { id, state, changed: true }, untrusted: {} };
@@ -219,6 +252,10 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
         const tracks = input.tracks === 'mic' ? 'mic' : 'room_and_mic';
         const was = server.captures[String(input.id)];
         server.captures[String(input.id)] = { tracks, capturing: true, objected: was?.objected ?? null, heard: [] };
+        const fallback = server.fallbacks[String(input.id)];
+        if (fallback !== undefined && fallback.answer === null) {
+          fallback.answer = tracks === 'mic' ? 'voice_notes' : 'capture';
+        }
         const notice = input.notice ?? null;
         const data = {
           id: input.id,
@@ -268,7 +305,7 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
           started_at: null,
           stopped_at: null,
           stop_reason: null,
-          objected: held?.objected ?? null,
+          objected: held?.objected ?? (server.fallbacks[String(input.id)]?.objection ? 'removed' : null),
           open: null,
           samples: null,
           transcribing: null,
@@ -279,6 +316,26 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
         };
         return { data, untrusted };
       }
+      case 'meetings.fallback.report': {
+        const at = String(input.id);
+        const removed = input.what !== 'not_invited';
+        const was = server.fallbacks[at];
+        if (was === undefined) {
+          server.fallbacks[at] = {
+            signal: removed ? 'reported_removed' : 'reported_not_invited',
+            objection: removed,
+            answer: null,
+          };
+        } else if (removed) was.objection = true;
+        return { data: fallbackOf(at, was === undefined), untrusted: {} };
+      }
+      case 'meetings.fallback.dismiss': {
+        const held = server.fallbacks[String(input.id)];
+        if (held !== undefined && held.answer === null) held.answer = 'dismissed';
+        return { data: fallbackOf(String(input.id), false), untrusted: {} };
+      }
+      case 'meetings.fallback.status':
+        return { data: fallbackOf(String(input.id), false), untrusted: {} };
       case 'meetings.open':
         return row?.way_in === 'dial_in'
           ? { data: { id: input.id }, untrusted: { number: outside(NUMBER), digits: outside(DIGITS) } }
@@ -300,6 +357,7 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
     settings: [{ setting: 'meetings.max_minutes', value: 60 }],
     chats: {},
     captures: {},
+    fallbacks: {},
     refuse: (name, message) => refusals.set(name, message),
     fetch: (async (url: string, init: RequestInit) => {
       if (server.offline) throw new TypeError('fetch failed');
@@ -349,7 +407,14 @@ export const clientOf = (server: MeetingsServer) =>
 /** The operations that did something, in order, without the reads. */
 export const actions = (server: MeetingsServer): Ran[] =>
   server.ran.filter(
-    ({ name }) => !['meetings.list', 'meetings.show', 'meetings.chat.list', 'meetings.capture.status'].includes(name),
+    ({ name }) =>
+      ![
+        'meetings.list',
+        'meetings.show',
+        'meetings.chat.list',
+        'meetings.capture.status',
+        'meetings.fallback.status',
+      ].includes(name),
   );
 
 let seq = 5_000;

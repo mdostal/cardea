@@ -73,6 +73,8 @@ export interface LiveMeetingsDeps {
   notify?(slug: Slug, text: string): Promise<void>;
   /** After a networking meeting: extracts held contact drafts from its chat and transcript (PANT-2759). */
   harvest?(slug: Slug, meetingId: string): Promise<void>;
+  /** After any run: how it left may be a notetaker fallback signal, which offers local capture (PANT-2763). */
+  fallback?(slug: Slug, meetingId: string): Promise<void>;
 }
 
 /** A join refused because the install is full: by its meeting limit, or by the memory a browser needs. */
@@ -594,6 +596,10 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
             .catch(() => 'standard' as const);
           if (mode === 'networking')
             await deps.harvest(slug, id).catch((error: unknown) => warn(error, 'contacts could not be harvested'));
+        }
+        // Kept out, removed, or ended early: the operator is offered local capture, once (PANT-2763).
+        if (deps.fallback !== undefined) {
+          await deps.fallback(slug, id).catch((error: unknown) => warn(error, 'the fallback offer could not be made'));
         }
         await closeAll(slug, opened);
         runs.delete(id);
