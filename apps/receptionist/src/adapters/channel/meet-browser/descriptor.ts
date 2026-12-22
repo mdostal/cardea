@@ -8,6 +8,7 @@ import type { LiveChatLine } from '../../../meetings/chat/types.js';
 import type { CheckedJoiner, JoinerCheck } from '../../../meetings/joiner-check.js';
 import { profileAccount } from './account.js';
 import { openAttachedChrome, proveDisplay } from './attach.js';
+import type { JoinErrorInfo } from './join-error.js';
 import type { MeetCameraConfig } from './camera.js';
 import { chromeForScope, openChrome, profileReady } from './chrome.js';
 import { connectBot, loopbackFetch, type OpenWire } from './client.js';
@@ -70,6 +71,8 @@ export interface MeetBrowserOptions {
   holdDisplay?: typeof holdDisplay;
   /** Test seam: how a display is proved by starting Chrome on it (`proveDisplay`). */
   proveDisplay?: typeof proveDisplay;
+  /** Told once about a Google Meet join that failed for a cause Cardea does not know: class and cleaned message. */
+  onJoinError?: (scope: Scope, info: JoinErrorInfo) => void;
 }
 
 /** What `cardea doctor` says about the display the Meet Chrome draws on. */
@@ -287,6 +290,7 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
           opts.roomSound?.(scope),
           async () => opts.stt?.(scope),
           async (browser) => (await accountStatus(true, browser)).status === 'signed_in',
+          (info) => opts.onJoinError?.(scope, info),
         ),
         ...(openWire === undefined ? {} : { openWire }),
       });

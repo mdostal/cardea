@@ -1242,6 +1242,12 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
         opts.logger?.warn({ receptionist: scope.id, reason }, `${LIVE_FACE_ID}: the camera stays on stills`),
       );
     },
+    onJoinError(scope, { errorClass, message }) {
+      opts.logger?.warn(
+        { receptionist: scope.id, errorClass, error: message },
+        'channel.meet-browser: a Google Meet join failed',
+      );
+    },
     async onChat(scope, id, lines) {
       const origin = made.get(scope);
       if (!origin?.live) return;
