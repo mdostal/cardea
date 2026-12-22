@@ -33,7 +33,6 @@ const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 /** The build tickets named in PANT-3021's comment, by planned id. */
 const TICKETS: Readonly<Record<string, string>> = {
   'numbers.telnyx': 'PANT-3024',
-  'numbers.sip-trunk': 'PANT-3025',
   'numbers.bandwidth': 'PANT-3026',
   'numbers.sinch': 'PANT-3027',
   'host.netcup': 'PANT-3028',
@@ -70,7 +69,6 @@ describe('PANT-3021: the planned list', () => {
     }
     expect(plannedFor('numbers').map((entry) => entry.label)).toEqual([
       'Telnyx',
-      'A phone line from a SIP trunk company',
       'Bandwidth',
       'Sinch',
     ]);
@@ -109,8 +107,8 @@ describe('PANT-3021: adapters list shows them on the CLI, API and MCP', () => {
     }
     // After the built ones of their capability.
     const numbers = rows.filter((row) => row.capability === 'numbers').map((row) => row.state);
-    expect(numbers.indexOf(PLANNED)).toBe(numbers.length - 4);
-    expect(numbers.slice(0, -4).every((state) => state !== PLANNED)).toBe(true);
+    expect(numbers.indexOf(PLANNED)).toBe(numbers.length - 3);
+    expect(numbers.slice(0, -3).every((state) => state !== PLANNED)).toBe(true);
   };
 
   it('on the CLI, with one capability filter', async () => {
@@ -283,27 +281,26 @@ describe('PANT-3021: choosing a planned id is refused with its ticket', () => {
 describe('PANT-3021: the wizard lists them after the built choices', () => {
   const phone = { 'phone.skip': false, 'reach.phone': true } as const;
 
-  it('the carrier choice: three built choices, then four planned, none of them a choice', () => {
+  it('the carrier choice: four built choices, then three planned, none of them a choice', () => {
     const plan = buildWizardPlan(registry, presetOf(phone), phone);
     const field = plan.steps.flatMap((step) => step.fields).find((one) => one.name === 'reach.carrier') as PlanField;
-    expect(field.choices).toEqual(['plivo', 'twilio', 'signalwire']);
+    expect(field.choices).toEqual(['plivo', 'twilio', 'signalwire', 'sip-trunk']);
     const options = field.options ?? [];
     expect(options.map((option) => option.label)).toEqual([
       'Plivo',
       'Twilio',
       'SignalWire',
+      'A SIP trunk (Commio, Flowroute, DIDWW, voip.ms, Plivo Zentrunk)',
       'Telnyx',
-      'A phone line from a SIP trunk company',
       'Bandwidth',
       'Sinch',
     ]);
     expect(options.filter((option) => option.planned).map((option) => option.planned?.ticket)).toEqual([
       'PANT-3024',
-      'PANT-3025',
       'PANT-3026',
       'PANT-3027',
     ]);
-    expect(options.slice(0, 3).every((option) => option.planned === undefined)).toBe(true);
+    expect(options.slice(0, 4).every((option) => option.planned === undefined)).toBe(true);
     // The planned ones are never an answer: refused naming the ticket, by id or by the short name.
     expect(fieldProblem(field, 'numbers.telnyx')).toContain('PANT-3024');
     expect(fieldProblem(field, 'telnyx')).toContain('planned, not built yet');
@@ -318,9 +315,12 @@ describe('PANT-3021: the wizard lists them after the built choices', () => {
     const plan = buildWizardPlan(registry, preset, {}, 'numbers');
     const field = plan.steps.find((step) => step.id === 'adapters.numbers')?.fields[0] as PlanField;
     const labels = (field.options ?? []).map((option) => option.label);
-    expect(labels.slice(-4)).toEqual(['Telnyx', 'A phone line from a SIP trunk company', 'Bandwidth', 'Sinch']);
+    expect(labels.slice(-3)).toEqual(['Telnyx', 'Bandwidth', 'Sinch']);
     expect(field.choices?.some((choice) => choice.startsWith('numbers.') && plannedAdapter(choice))).toBe(false);
-    expect(fieldProblem(field, 'numbers.sip-trunk')).toContain('PANT-3025');
+    // PANT-3025 built the SIP trunk: a choice now, no longer planned.
+    expect(field.choices).toContain('numbers.sip-trunk');
+    expect(fieldProblem(field, 'numbers.sip-trunk')).toBeUndefined();
+    expect(fieldProblem(field, 'numbers.telnyx')).toContain('PANT-3024');
   });
 
   it('"Where it runs": this machine and your server, then the servers to rent', () => {
@@ -351,15 +351,16 @@ describe('PANT-3021: the wizard lists them after the built choices', () => {
     output.on('data', (chunk: Buffer) => {
       screen += chunk.toString('utf8');
     });
-    input.end(['4', 'Sinch', 'numbers.telnyx', 'Twilio'].map((line) => `${line}\n`).join(''));
+    input.end(['5', 'Sinch', 'numbers.telnyx', 'Twilio'].map((line) => `${line}\n`).join(''));
     const prompter = createLinePrompter({ input, output });
     expect(await prompter.ask(field, () => undefined)).toBe('twilio');
     expect(screen).toContain('  1. Plivo');
     expect(screen).toContain('  2. Twilio');
     expect(screen).toContain('  3. SignalWire');
+    expect(screen).toContain('  4. A SIP trunk');
     expect(screen).toContain('  -  Sinch (planned, PANT-3027)');
-    expect(screen).not.toContain('  4. ');
-    expect(screen).toContain('Choose one of the numbers 1 to 3.');
+    expect(screen).not.toContain('  5. ');
+    expect(screen).toContain('Choose one of the numbers 1 to 4.');
     expect(screen).toContain('Sinch is planned, not built yet (PANT-3027)');
     expect(screen).toContain('Telnyx is planned, not built yet (PANT-3024)');
   });

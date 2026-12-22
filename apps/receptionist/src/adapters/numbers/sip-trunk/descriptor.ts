@@ -1,7 +1,7 @@
 // The numbers of a SIP trunk (PANT-3025). The number lives with the SIP trunk company: the operator buys it
 // in the company's portal and types it into the SIP trunk channel's setup, which is where the calls to it are
 // taken. Buying one from setup is per company and planned; until then this adapter has nothing to search,
-// buy or bind, and the wizard asks no number step for it.
+// buy or bind, and its one wizard step only says where the number comes from.
 import type { AdapterDescriptor } from '@cardea/conversation';
 import { z } from 'zod';
 import { type NumbersAdapter, NumbersError } from '../../../contracts/numbers.js';
@@ -44,7 +44,14 @@ export const numbersSipTrunk: AdapterDescriptor<'numbers'> = {
   settingsVersion: 1,
   settingsSchema: SipTrunkNumbersSettingsSchema,
   secrets: [],
-  wizardSteps: [],
+  wizardSteps: [
+    {
+      id: 'numbers',
+      title: 'SIP trunk numbers',
+      help: 'Buy the number in your SIP trunk company’s portal and point it at your trunk; you type it into the SIP trunk channel’s setup.',
+      fields: [],
+    },
+  ],
   async doctor() {
     return [{ level: 'ok', message: 'The SIP trunk numbers are set in the SIP trunk channel.' }];
   },
