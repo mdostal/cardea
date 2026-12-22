@@ -157,3 +157,19 @@ checks:
     claims:
       - rent a server
       - OVH US
+
+  - id: sip-trunk-calls
+    title: A call over a real SIP trunk
+    criterion: >-
+      With livekit-server and livekit-sip on a reachable host and a trunk at a real SIP company (Commio
+      first), a call to the trunk's number is answered, screened and forwarded both by bridging the
+      target in and by REFER, the trunk credentials and the forward caller ID are accepted by the
+      company, and the audio is clear both ways.
+    where: docs/adapters.md (SIP trunk); test/adapters/channel/phone-sip/calls.test.ts covers the fake path
+    tickets: [PANT-3025]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - sip trunk
+      - livekit sip
