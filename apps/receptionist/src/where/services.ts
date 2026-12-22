@@ -4,6 +4,7 @@
 
 import { fileURLToPath } from 'node:url';
 import type { LlmAdapter, Registry } from '@cardea/conversation';
+import {hetzner} from '../adapters/host/hetzner.js';
 import { ovhUs } from '../adapters/host/ovh-us.js';
 import { checkLocalModel, type ModelCheck } from '../adapters/llm/latency.js';
 import type { HostAdapter } from '../contracts/host.js';
@@ -34,6 +35,7 @@ export interface ModelCheckResult {
 
 export interface WhereServices {
   host?: HostAdapter;
+  hetzner?: HostAdapter;
   prepareServer?(host: string): void;
   /** The Cardea user service of this machine, or null when there is none. */
   serviceState(home: HomePath): Promise<ServiceView | null>;
@@ -49,6 +51,7 @@ export interface WhereServices {
 
 export interface WhereDeps {
   host?: HostAdapter;
+  hetzner?: HostAdapter;
   prepareServer?(host: string): void;
   /** This machine; default `localShell()`. */
   local?: HostShell;
@@ -106,6 +109,7 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
 
   return {
     ...(deps.host ? { host: deps.host } : testing ? {} : { host: ovhUs() }),
+    ...(deps.hetzner ? {hetzner:deps.hetzner}:testing?{}:{hetzner:hetzner()}),
     ...(deps.prepareServer ? { prepareServer: deps.prepareServer } : testing ? {} : { prepareServer }),
     async serviceState() {
       const kind = await installedKind(local);
