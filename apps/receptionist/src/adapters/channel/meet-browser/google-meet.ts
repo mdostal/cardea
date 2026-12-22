@@ -70,6 +70,7 @@ export function mediaFor(
   const echo = createEchoGuard(clock.now);
   const rooms = roomTracker();
   let reads = 0;
+  let roster: Set<string> | undefined;
   let captioning = false;
   let unreadable = false;
   let listening = false;
@@ -122,6 +123,7 @@ export function mediaFor(
         read = captionReader();
         theirs.clear();
         people = undefined;
+        roster = undefined;
         await page.ensureCaptions().catch(() => {});
       }
       moved(signal);
@@ -140,11 +142,14 @@ export function mediaFor(
         timer = clock.setTimeout(poll, 200);
         return;
       }
-      if (sample.count && sample.count !== people) {
-        if (sample.count === 1) emit('alone');
-        else if (people !== undefined && sample.count > people) emit('participant_joined');
-        people = sample.count;
-      }
+      // A departure can mask an arrival. Compare consecutive lists, baseline after a
+      // missing panel, and keep the headcount fallback for tabs without a roster.
+      const previous = roster;
+      const arrival = previous && sample.roster?.some((key) => !previous.has(key));
+      roster = sample.roster && new Set(sample.roster);
+      if (sample.count === 1 && people !== 1) emit('alone');
+      else if (arrival || (sample.count && people !== undefined && sample.count > people)) emit('participant_joined');
+      if (sample.count) people = sample.count;
       ears.captions(read(sample.captions, clock.now()));
       if (!left.aborted && !rooms.moving()) {
         const { captionsOn, othersSpeaking } = sample;
@@ -185,6 +190,20 @@ export function mediaFor(
     },
     { once: true },
   );
+  /** Plays speech as it arrives; false when none of it did. */
+  async function stream(speech: NonNullable<TtsAdapter['stream']>, text: string, signal: AbortSignal) {
+    let heard = false;
+    try {
+      for await (const samples of speech({ text, signal, timeoutMs: 30000 })) {
+        if (signal.aborted) break;
+        await page.pcm(Buffer.from(samples));
+        heard = true;
+      }
+    } catch (error) {
+      if (heard || signal.aborted) throw error;
+    }
+    return heard;
+  }
   return {
     kind: 'text',
     ...(stt === 'realtime'
@@ -253,9 +272,13 @@ export function mediaFor(
       speaking = task;
       const end = echo.begin(text);
       try {
-        const { audio } = await voice.speak({ text, format, signal: task.signal, timeoutMs: 30000 });
+        // Heard while it is still being made. A stream that gives nothing leaves it to the finished audio.
+        const streamed = voice.stream ? await stream(voice.stream.bind(voice), text, task.signal) : false;
+        const whole = streamed
+          ? undefined
+          : (await voice.speak({ text, format, signal: task.signal, timeoutMs: 30000 })).audio;
         if (!task.signal.aborted) {
-          const started = await page.play(audio);
+          const started = whole ? await page.play(whole) : await page.drained();
           if (!left.aborted && started !== undefined && speechEnd !== undefined && started >= speechEnd)
             report({ replyMs: Math.round(started - speechEnd) });
         }
@@ -328,7 +351,11 @@ export function googleMeet(
         return stopped;
       }
       if (authenticated && !(await authenticated(browser))) return { state: 'refused', reason: 'sign_in_required' };
-      const stt = await resolveStt?.().catch(() => undefined);
+      let unavailable = false;
+      const stt = await resolveStt?.().catch(() => {
+        unavailable = true;
+        return undefined;
+      });
       if (left.signal.aborted) return stopped;
       let tab: Pick<Page, 'evaluate'>;
       if (browser.openMeet) ({ tab, page } = browser.openMeet(!!stt));
@@ -375,7 +402,7 @@ export function googleMeet(
       // Room sound never holds up or fails a join; it stops while a person has the conversation.
       const bed = await Promise.resolve(roomSound?.resolve()).catch(() => undefined);
       const chat = panelWriter(tab, url.pathname.split('/')[1] ?? '');
-      const media = mediaFor(page, voice, clock, close, left.signal, chat, stt, !!resolveStt);
+      const media = mediaFor(page, voice, clock, close, left.signal, chat, stt, unavailable);
       if (bed !== undefined && !left.signal.aborted) {
         const joinedPage = page;
         const play = (on: boolean) => {

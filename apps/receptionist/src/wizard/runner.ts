@@ -140,6 +140,7 @@ function plannedProblem(answers: Answers): string | undefined {
 
 function planOptions(opts: WizardRunOptions): WizardPlanOptions {
   return {
+    scripted: opts.scripted,
     ...(opts.takenSlugs === undefined ? {} : { takenSlugs: opts.takenSlugs }),
     ...(opts.mnemosyneSpaces === undefined ? {} : { mnemosyneSpaces: opts.mnemosyneSpaces }),
     ...(opts.scripted === true ? { scripted: true } : {}),
