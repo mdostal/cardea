@@ -36,7 +36,10 @@ it.each(['final', 'close', 'refuse'])('Google listening with a real loopback soc
     if (action === 'final') {
       expect(frames.join('')).not.toContain('test-key');
       expect(JSON.parse(frames[0] ?? '')).toMatchObject({
-        setup: { model: 'models/gemini-3.5-transcribe-live', inputAudioTranscription: { customVocabulary: ['Ada', 'Example'] } },
+        setup: {
+          model: 'models/gemini-3.5-transcribe-live',
+          inputAudioTranscription: { customVocabulary: ['Ada', 'Example'] },
+        },
       });
       const audio = JSON.parse(frames[1] ?? '').realtimeInput.audio;
       expect(audio.mimeType).toBe('audio/pcm;rate=16000');
