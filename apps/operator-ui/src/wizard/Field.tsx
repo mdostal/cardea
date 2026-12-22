@@ -74,7 +74,9 @@ export function Field({ field, value, onChange, problem }: FieldProps) {
       <fieldset data-field={field.name} data-kind={field.kind} aria-describedby={described}>
         <legend>
           {field.label}
-          {field.required ? null : <span className="small muted"> (optional)</span>}
+          {field.required || /\(optional\)/i.test(field.label) ? null : (
+            <span className="small muted"> (optional)</span>
+          )}
         </legend>
         <Help id={helpId} text={field.help} />
         {options.map((option) =>
@@ -129,7 +131,7 @@ export function Field({ field, value, onChange, problem }: FieldProps) {
     <div className="wizard-field" data-field={field.name} data-kind={field.kind}>
       <label className="lbl" htmlFor={id}>
         {field.label}
-        {field.required ? null : <span className="small muted"> (optional)</span>}
+        {field.required || /\(optional\)/i.test(field.label) ? null : <span className="small muted"> (optional)</span>}
       </label>
       <Help id={helpId} text={field.help} />
       <input
