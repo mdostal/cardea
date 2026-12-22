@@ -92,6 +92,13 @@ export function asksForOverview(turn: Turn): boolean {
   return /\b(what|who|how|tell)\b/.test(asked) && /\b(you|your|they|this)\b/.test(asked);
 }
 
+/** An entry that calls itself "About …" first, then the kinds in order; equal places keep the order they came in. */
+const overviewOrder = (entries: readonly PublicEntry[]): readonly PublicEntry[] => {
+  const place = (entry: PublicEntry): number =>
+    (/\babout\b/i.test(entry.title) ? 0 : OVERVIEW_ORDER.length) + OVERVIEW_ORDER.indexOf(entry.kind);
+  return [...entries].sort((a, b) => place(a) - place(b));
+};
+
 /** True when the stored settings let the receptionist answer callers. */
 export const isAnswering = (settings: AnswerSettings): boolean => activeRules(settings) !== undefined;
 
@@ -135,12 +142,7 @@ export function createAnswersProvider(deps: AnswersDeps): AnswersProvider {
       // Best match first across every source, so generic entries cannot take the few places before the
       // entries that answer the question (PANT-2678).
       const found: readonly AnswerEntry[] = overview
-        ? byRelevance(
-            'about',
-            [...(await deps.publicKnowledge.list())].sort(
-              (a, b) => OVERVIEW_ORDER.indexOf(a.kind) - OVERVIEW_ORDER.indexOf(b.kind),
-            ),
-          )
+        ? overviewOrder(await deps.publicKnowledge.list())
         : byRelevance(words, [
             ...(await deps.publicKnowledge.search(words, { limit: PUBLIC_SEARCH_MAX_LIMIT })),
             ...((await deps.levelSearch?.(words, turn.contact)) ?? []),
