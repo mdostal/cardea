@@ -133,8 +133,9 @@ export interface CommandOptionSpec {
   /**
    * `json-file`: the option names a file holding a JSON object, which becomes the field's value.
    * `text`: the option names a UTF-8 file whose text becomes the field's value.
+   * `url-or-file`: a web address is passed on as typed; anything else names a UTF-8 file, passed as `{ name, text }`.
    */
-  read?: 'json-file' | 'text';
+  read?: 'json-file' | 'text' | 'url-or-file';
   /** Turns the typed text into the field's value; `previous` makes a repeatable option (`--attendee`). */
   parse?: (value: string, previous: unknown) => unknown;
 }
@@ -271,7 +272,10 @@ export function registerOperationCommand(parent: Command, wrapped: AnyOperation,
         const value = opts[option.attributeName() as keyof typeof opts];
         if (value === undefined) continue;
         if (read === 'json-file') input[field] = jsonFile(option, value);
-        else input[field] = read === 'text' ? textFile(option.long ?? option.flags, value).text : value;
+        else if (read === 'text') input[field] = textFile(option.long ?? option.flags, value).text;
+        else if (read === 'url-or-file' && !/^[a-z][a-z0-9+.-]*:\/\//i.test(String(value)))
+          input[field] = textFile(option.long ?? option.flags, value);
+        else input[field] = value;
       }
 
       if (runtime.registry.get(operation.name) !== operation) {
@@ -515,7 +519,8 @@ async function confirmation(
   let description = confirm.describe(parsed.data);
   if (confirm.preview !== undefined) {
     const ctx = createOperationContext({ home, via: 'cli', services: runtime.services });
-    description = `${description}\n${await confirm.preview(ctx, parsed.data)}\n`;
+    const preview = await confirm.preview(ctx, parsed.data);
+    if (preview !== '') description = `${description}\n${preview}\n`;
   }
   const scriptable = isScriptable(confirm, parsed.data);
   if (yes && scriptable) return 'yes-flag';

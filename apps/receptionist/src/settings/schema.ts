@@ -373,6 +373,9 @@ export const MEETING_LISTEN = ['conversation', 'addressed'] as const;
  */
 export const MEETING_STANCE = ['meeting', 'screen'] as const;
 
+/** What becomes of a meeting whose receptionist is not ready (PANT-3284): `join` tells the operator and goes in. */
+export const WHEN_NOT_READY = ['join', 'hold'] as const;
+
 export const TRUSTED_ORGANISERS_MAX = 100;
 export const JOINERS_MAX = 8;
 export const DIAL_IN_COUNTRIES_MAX = 20;
@@ -501,6 +504,8 @@ const meetings = z.strictObject({
     .optional(),
   ai_clients_may_join: flag('meetings.ai_clients_may_join').optional(),
   say_title: flag('meetings.say_title').optional(),
+  when_not_ready: meetingChoice('when_not_ready', WHEN_NOT_READY),
+  few_entries_ok: flag('meetings.few_entries_ok').optional(),
   networking: z
     .strictObject({
       intro_text: z
@@ -817,6 +822,10 @@ export interface MeetingSettings {
   ai_clients_may_join: boolean;
   /** Whether the opening names the title of this meeting's invitation, when it reads as a plain title (PANT-3003). */
   say_title: boolean;
+  /** What happens to a meeting the receptionist is not ready for (PANT-3284): joined all the same, or held. */
+  when_not_ready: (typeof WHEN_NOT_READY)[number];
+  /** The operator's waiver: fewer public entries than the readiness check asks for are enough. */
+  few_entries_ok: boolean;
   /** Networking mode's intro (PANT-2766): the operator's own text, never anything from a meeting. */
   networking: {
     intro_text?: string;
@@ -872,6 +881,8 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     ...(stored.display_name === undefined ? {} : { display_name: stored.display_name }),
     ai_clients_may_join: stored.ai_clients_may_join ?? true,
     say_title: stored.say_title ?? true,
+    when_not_ready: stored.when_not_ready ?? 'join',
+    few_entries_ok: stored.few_entries_ok ?? false,
     networking: {
       ...(stored.networking?.intro_text === undefined ? {} : { intro_text: stored.networking.intro_text }),
       intro_links: stored.networking?.intro_links ?? [],

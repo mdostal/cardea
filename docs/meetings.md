@@ -97,6 +97,25 @@ The decision is one pure function (`apps/receptionist/src/meetings/policy.ts`). 
 
 **The organiser of an invitation is a claim.** A calendar entry does not prove who sent it, so anybody can write a trusted address into one. The list is a convenience for people you already expect invitations from. What bounds a forged one is the daily cap, the number policy, the announcement the receptionist opens with, and that it only knows what its own receptionist knows. Addresses are compared exactly: another case folding, a look-alike letter or a `+tag` is another address.
 
+### Ready before it is sent in
+
+Before every meeting Cardea checks that the receptionist can hold the conversation (PANT-3284). It needs:
+
+| Piece | Is there when |
+|---|---|
+| `name` | Its rules hold a name |
+| `purpose` | `persona.purpose` says what it is there for |
+| `opening_line` | `meetings.opening_line` is written by you |
+| `public_entries` | At least five public entries, or your waiver `meetings.few_entries_ok` |
+| `answering` | Answering is on ([response-rules.md](response-rules.md)) |
+| `book_or_message` | It can book in meetings (`booking.hold_in_meetings`, with a booking adapter and an event type), or takes a question along for you (`when_unknown` is `take_message`, or the stance is `screen`) |
+| `way_to_end` | It has a joiner, or a phone channel that dials in, which takes it in and out again |
+
+What is missing, each with the command that adds it, is on the meeting (`cardea meetings list` and `show`, and the Meetings screen), in `cardea doctor`, and in the question `meetings join` and `meetings approve` ask. From ten minutes before the start the running service tells you once per meeting on your notice channels. Then, by `meetings.when_not_ready`:
+
+- `join` (the default): the receptionist joins all the same. A notice that cannot be sent delays it by five seconds at most, and a check that fails keeps it out of nothing.
+- `hold`: the meeting is `held` with the reason `not_ready` until you approve it, and a join by hand is refused with what is missing. Once the receptionist is ready, the next read of the calendar schedules it again.
+
 ### The states of a meeting
 
 | State | Means | Can move to |
@@ -594,6 +613,8 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 | `meetings.display_name` | default | 1 to 120 characters on one line, or `default` | yes | The name the receptionist joins meetings under. When set, "(AI assistant)" is not added. Unset, it is the character's name (or the receptionist's, without a character) with "(AI assistant)". |
 | `meetings.ai_clients_may_join` | `true` | `true`, `false` | yes | Whether an MCP client with write access may run `meetings.approve` and `meetings.join`. |
 | `meetings.say_title` | `true` | `true`, `false` | yes | Whether the opening names the title of this meeting's own invitation, when it reads as a plain title (PANT-3003). Off, it says "this meeting". |
+| `meetings.when_not_ready` | `join` | `join`, `hold` | yes | Whether a receptionist that is [not ready](#ready-before-it-is-sent-in) joins all the same, or the meeting waits for you. |
+| `meetings.few_entries_ok` | `false` | `true`, `false` | yes | Your waiver: fewer than five public entries are enough. |
 | `meetings.networking.intro_text` | none | 1 to 500 characters on one line | yes | The intro posted in a [networking meeting](networking-mode.md) when the room is invited to introduce itself. |
 | `meetings.networking.intro_links` | none | up to 5 `https` links (`.add`, `.remove`) | yes | Links posted after the intro, one per line. |
 | `meetings.networking.intro_post` | `ask` | `ask`, `auto` | yes | Whether you approve each intro first (`ask`) or it posts by itself (`auto`). |

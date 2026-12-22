@@ -545,6 +545,9 @@ export type MeetingState = (typeof MEETING_STATES)[number];
 export const HEARING_CAUSES = ['captions_off', 'speech_not_captioned'] as const;
 export type HearingCause = (typeof HEARING_CAUSES)[number];
 
+/** The operator chose that a meeting waits while its receptionist is not ready for it (PANT-3284). */
+export const NOT_READY = 'not_ready';
+
 /**
  * Every reason a meeting state can carry: the refusals, failures and leave reasons of plan section 4.1,
  * and why the join policy held it or keeps out of it (4.7).
@@ -556,6 +559,7 @@ export const MEETING_STATE_REASONS = [
     ...LeaveReasonSchema.options,
     ...POLICY_REASONS,
     ...HEARING_CAUSES,
+    NOT_READY,
   ]),
 ] as [string, ...string[]];
 
@@ -571,7 +575,7 @@ export const MEETING_STATE_SCHEMAS = {
 };
 
 export type MeetingStateData = z.infer<typeof MEETING_STATE_SCHEMAS.data> & {
-  reason?: JoinRefusal | JoinFailure | LeaveReason | PolicyReason | HearingCause;
+  reason?: JoinRefusal | JoinFailure | LeaveReason | PolicyReason | HearingCause | typeof NOT_READY;
 };
 
 /** A meeting state before the bus numbers and stamps it. */

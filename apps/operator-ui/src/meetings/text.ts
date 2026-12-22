@@ -65,6 +65,8 @@ export const REASONS: Record<string, string> = {
   // why it cannot hear the meeting
   captions_off: 'the captions are off, so nothing anybody says reaches it',
   speech_not_captioned: 'somebody is speaking but none of their words reach it',
+  // why it waits although it would be joined
+  not_ready: 'the receptionist is not ready for it, and you chose that it waits',
   // a meeting made to hold a chat the operator imported
   imported: 'its chat was imported',
 };

@@ -49,7 +49,7 @@ export async function withKnowledge<T>(
 }
 
 /** Approval-required changes run only once a person approved them at the terminal (D41). */
-function requireTerminalApproval(ctx: OperationContext, what: string): void {
+export function requireTerminalApproval(ctx: OperationContext, what: string): void {
   if (ctx.via === 'cli' && ctx.confirmedVia === 'prompt') return;
   throw new RefusedOperationError(
     `${what} is approval-required: a person approves it at the terminal (cardea approvals, or the cardea command at a terminal). Nothing was changed.`,

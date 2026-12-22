@@ -25,6 +25,8 @@ const PROTECTED: Readonly<Record<string, string>> = {
   'meetings.ai_clients_may_join': 'true|false',
   'meetings.stance': 'meeting|screen',
   'meetings.say_title': 'true|false',
+  'meetings.when_not_ready': 'join|hold',
+  'meetings.few_entries_ok': 'true|false',
   'meetings.networking.intro_text': '<intro>',
   [INTRO_LINKS]: '<https link>',
   'meetings.networking.intro_post': 'ask|auto',
