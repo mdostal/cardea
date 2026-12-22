@@ -26,6 +26,7 @@ import {
   type CaptureSourceId,
   type CaptureTrack,
   type CaptureTrackSet,
+  captureConfirmation,
   type Diarizer,
   type OperatorStopReason,
 } from '../meetings/capture/types.js';
@@ -106,12 +107,6 @@ export interface CaptureLive {
 }
 
 /** The confirmation of a start: what is opened, in which meeting, and that the operator told everyone. */
-export function captureConfirmation(slug: string, id: string, tracks: CaptureTrackSet): string {
-  return tracks === 'mic'
-    ? `Have ${slug} transcribe your microphone only, as your own voice notes for meeting ${id}. No room audio is opened.`
-    : `Have ${slug} capture meeting ${id} from this machine: what the meeting plays and your microphone are transcribed. You have told everyone in the meeting.`;
-}
-
 export const NOTICE_FIRST = `Tell everyone in the meeting first, then start again with --notice chat (you posted it in the meeting chat from your own account) or --notice aloud (you said it). The line: "${CAPTURE_NOTICE_LINE}"`;
 
 const OBJECTED_TEXT = {

@@ -11,7 +11,7 @@
 // Start and stop need the running service, which holds the audio; another process asks it.
 import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';
-import { captureConfirmation, type MeetingCaptureServices } from '../../core/meetings-capture.js';
+import type { MeetingCaptureServices } from '../../core/meetings-capture.js';
 import {
   CAPTURE_NOTICE_LINE,
   CAPTURE_NOTICES,
@@ -19,6 +19,7 @@ import {
   CAPTURE_STOP_REASONS,
   CAPTURE_TRACK_SETS,
   CAPTURE_TRACKS,
+  captureConfirmation,
   OPERATOR_STOP_REASONS,
 } from '../../meetings/capture/types.js';
 import { RefusedOperationError } from '../registry.js';

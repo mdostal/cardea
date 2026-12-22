@@ -36,6 +36,13 @@ export const CAPTURE_SAMPLE_RATE = 24_000;
 export const CAPTURE_NOTICE_LINE =
   'Heads up: I am taking notes of this meeting on my own computer with Cardea, an AI note-taker that transcribes what is said. Tell me if you would rather I did not, and I will stop.';
 
+/** The exact text the operator confirms before a capture starts; it names the meeting and what is opened. */
+export function captureConfirmation(slug: string, id: string, tracks: CaptureTrackSet): string {
+  return tracks === 'mic'
+    ? `Have ${slug} transcribe your microphone only, as your own voice notes for meeting ${id}. No room audio is opened.`
+    : `Have ${slug} capture meeting ${id} from this machine: what the meeting plays and your microphone are transcribed. You have told everyone in the meeting.`;
+}
+
 /** One open track. `close` releases it: after it returns, no more samples arrive. */
 export interface CaptureStream {
   close(): void;
