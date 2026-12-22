@@ -1,7 +1,7 @@
 id: s12-phone-pairing
 epic: cardea-s12-app
 title: "Pair a phone the way any browser signs in: `cardea ui pair` at the terminal"
-status: pending
+status: in_review
 complexity: small
 methodology: bdd
 depends_on:
