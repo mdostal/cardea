@@ -10,6 +10,10 @@
 // captured afterwards, and D51 has no override. A signal never opens audio: it only sends the offer.
 // The operator answers by starting a capture (meetings.capture.start) or dismissing the offer.
 
+import type { NotetakerPresence } from '../../contracts/notes-source.js';
+
+export type { NotetakerPresence };
+
 export const FALLBACK_SIGNALS = [
   'not_admitted',
   'removed',
@@ -40,9 +44,6 @@ export type FallbackReport = (typeof FALLBACK_REPORTS)[number];
 /** What the operator did with an offer: started their voice notes, started a full capture, or dismissed it. */
 export const FALLBACK_ANSWERS = ['voice_notes', 'capture', 'dismissed'] as const;
 export type FallbackAnswer = (typeof FALLBACK_ANSWERS)[number];
-
-/** What a notetaker adapter knows of its bot in one meeting; `unknown` when its provider does not say. */
-export type NotetakerPresence = 'present' | 'removed' | 'not_admitted' | 'not_invited' | 'unknown';
 
 /** The signal a notetaker adapter's answer gives, if any. */
 export function presenceSignal(presence: NotetakerPresence): FallbackSignal | undefined {

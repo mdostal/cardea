@@ -42,6 +42,8 @@ export interface MeetingFallbackStore {
   get(meetingId: string): Promise<StoredFallback | undefined>;
   /** Whether a signal of this meeting was an objection: room audio of it is never captured. */
   objected(meetingId: string): Promise<boolean>;
+  /** The meetings on at `at` with no signal yet, that a notetaker adapter is asked about. */
+  unsignalled(at: string): Promise<{ id: string; startsAt: string; endsAt: string }[]>;
 }
 
 export function createMeetingFallbackStore(db: Store, now: () => number = Date.now): MeetingFallbackStore {
@@ -79,6 +81,15 @@ export function createMeetingFallbackStore(db: Store, now: () => number = Date.n
     get,
     async objected(meetingId) {
       return (await get(meetingId))?.objection === true;
+    },
+    async unsignalled(at) {
+      return db.all<{ id: string; startsAt: string; endsAt: string }>(
+        `select m.id as id, m.starts_at as startsAt, m.ends_at as endsAt from meetings m
+           where m.starts_at <= ? and m.ends_at > ? and m.state not in ('cancelled', 'joining', 'in_meeting')
+             and not exists (select 1 from meeting_fallbacks f where f.meeting_id = m.id)
+           order by m.starts_at limit 50`,
+        [at, at],
+      );
     },
   };
 }
