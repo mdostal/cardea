@@ -394,7 +394,13 @@ export const clientOf = (server: MeetingsServer) =>
 export const actions = (server: MeetingsServer): Ran[] =>
   server.ran.filter(
     ({ name }) =>
-      !['meetings.list', 'meetings.show', 'meetings.chat.list', 'meetings.followup.show', 'meetings.capture.status'].includes(name),
+      ![
+        'meetings.list',
+        'meetings.show',
+        'meetings.chat.list',
+        'meetings.followup.show',
+        'meetings.capture.status',
+      ].includes(name),
   );
 
 let seq = 5_000;
