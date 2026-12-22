@@ -90,11 +90,16 @@ it('runs a new phone desk through the built CLI', async () => {
       'Name callers hear': 'Studio',
       'What it is for, in one line': 'Design consulting',
       Type: down,
+      // Enter skips the phone section, the first one asked; this person sets it up (PANT-3162). With a phone,
+      // Enter then sets up "Where it runs".
       'Skip for now?': 'n',
+      'Answer a phone number?': 'y',
       Carrier: down,
       'Account SID (Enter: give it later)': SENTINEL_SID,
       'Auth Token (Enter: give it later)': TEST_AUTH_TOKEN,
       'Area code': '415',
+      // Suggested with a phone; this machine has no service manager to start it.
+      'Start Cardea when this computer turns on?': 'n',
       'Where the model runs': down,
       'Endpoint address': `\x15${model.url}/v1`,
       'Who should be put through (separate with ";")': 'Has a project starting within three months',
