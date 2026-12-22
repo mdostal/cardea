@@ -1,0 +1,1210 @@
+[
+ {
+  "id": "n001",
+  "persona": "p01",
+  "step": "install",
+  "kind": "unclear_word",
+  "severity": "blocker",
+  "text": "I do not know what terminal, npm, git, or cloned mean. This looks like computer code instead of a simple app installation."
+ },
+ {
+  "id": "n002",
+  "persona": "p01",
+  "step": "install",
+  "kind": "expected_else",
+  "severity": "blocker",
+  "text": "I expected to enter my business name and phone number on a normal sign-up screen, not copy lines of code."
+ },
+ {
+  "id": "n003",
+  "persona": "p01",
+  "step": "identity",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected the first screen to ask for my phone number since this is a phone service, not a folder name."
+ },
+ {
+  "id": "n004",
+  "persona": "p01",
+  "step": "identity",
+  "kind": "unclear_word",
+  "severity": "minor",
+  "text": "I did not understand what commands or files on this machine mean in question 2, so I just ignored it."
+ },
+ {
+  "id": "n005",
+  "persona": "p01",
+  "step": "type",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "The first option was pre-selected, but I want my calls filtered during tax season. I had to stop and switch it to screen my calls."
+ },
+ {
+  "id": "n006",
+  "persona": "p01",
+  "step": "choice.phone",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected to just type in my business phone number on this step. I am not sure what a phone provider means here."
+ },
+ {
+  "id": "n007",
+  "persona": "p01",
+  "step": "reach",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected to just type in my business phone number here, but it defaulted to 'not now' for answering phone numbers."
+ },
+ {
+  "id": "n008",
+  "persona": "p01",
+  "step": "reach",
+  "kind": "hesitated",
+  "severity": "minor",
+  "text": "I hesitated because all the text about slug, speech providers, and terminals was confusing, so I just looked for the main options."
+ },
+ {
+  "id": "n009",
+  "persona": "p01",
+  "step": "carrier",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I do not know what Plivo or Twilio are because my phone is with a regular mobile carrier. I picked Twilio because it said nothing else to connect."
+ },
+ {
+  "id": "n010",
+  "persona": "p01",
+  "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+  "kind": "unclear_word",
+  "severity": "slowed",
+  "text": "I did not understand what Deepgram or text-to-speech adapter meant in the top paragraph."
+ },
+ {
+  "id": "n011",
+  "persona": "p01",
+  "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+  "kind": "skipped",
+  "severity": "minor",
+  "text": "I skipped reading the whole paragraph at the top because it looked like technical jargon and was not in bold."
+ },
+ {
+  "id": "n012",
+  "persona": "p01",
+  "step": "numbers.twilio.number",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected to just type in my own phone number here so callers could reach me, but it wants to search and buy a new one."
+ },
+ {
+  "id": "n013",
+  "persona": "p01",
+  "step": "channel.phone-twilio.calls",
+  "kind": "unclear_word",
+  "severity": "slowed",
+  "text": "I do not know what a Twilio Auth Token is or why I need to check incoming calls with it."
+ },
+ {
+  "id": "n014",
+  "persona": "p01",
+  "step": "channel.phone-twilio.calls",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I paused at the box for calls answered at once because I only want one call coming to me at a time on my line."
+ },
+ {
+  "id": "n015",
+  "persona": "p01",
+  "step": "phone_number",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I wasn't sure if I should type my personal cell phone number here or leave it empty to buy a new one for the business."
+ },
+ {
+  "id": "n016",
+  "persona": "p01",
+  "step": "existing_numbers",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was confused by all the talk about international forms and commands to run tests later. I just typed my regular cell number so callers can reach me."
+ },
+ {
+  "id": "n017",
+  "persona": "p01",
+  "step": "existing_numbers",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I got a red error message because the example text '[number removed]' was invalid, so I just cleared the box completely to keep moving."
+ },
+ {
+  "id": "n018",
+  "persona": "p01",
+  "step": "existing_numbers",
+  "kind": "unclear_word",
+  "severity": "minor",
+  "text": "I did not understand what VoIP line meant or what --how port was talking about."
+ },
+ {
+  "id": "n019",
+  "persona": "p01",
+  "step": "choice.where",
+  "kind": "unclear_word",
+  "severity": "slowed",
+  "text": "I do not know what a hosted or local model means."
+ },
+ {
+  "id": "n020",
+  "persona": "p01",
+  "step": "choice.where",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I read the bold words which said to skip to use built-in memory without a model, so I just used skip."
+ },
+ {
+  "id": "n021",
+  "persona": "p01",
+  "step": "choice.integrations",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I had to pause because I want to connect my Google Calendar, but this page just lists integrations in general instead of asking for calendar details directly."
+ },
+ {
+  "id": "n022",
+  "persona": "p01",
+  "step": "adapters.calendar",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I looked for Google Calendar right away, but the option that said Google Calendar explicitly warned me to choose 'Private calendar link' instead unless I use Google Cloud."
+ },
+ {
+  "id": "n023",
+  "persona": "p01",
+  "step": "adapters.booking",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected to see normal Google Calendar here instead of an advanced option that talks about Google Cloud."
+ },
+ {
+  "id": "n024",
+  "persona": "p01",
+  "step": "adapters.booking",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was confused by the technical setup needed for Google Calendar, so I kept it set to None."
+ },
+ {
+  "id": "n025",
+  "persona": "p01",
+  "step": "adapters.outreach_check",
+  "kind": "hesitated",
+  "severity": "minor",
+  "text": "I do not do sales outreach campaigns, so I did not know what these tools were for. I just kept None selected since the text said it was optional."
+ },
+ {
+  "id": "n026",
+  "persona": "p01",
+  "step": "adapters.contacts_sink",
+  "kind": "unclear_word",
+  "severity": "slowed",
+  "text": "I do not understand what 'handovers' or 'contact book' mean in this context when I just want callers put through to my phone."
+ },
+ {
+  "id": "n027",
+  "persona": "p01",
+  "step": "adapters.contacts_sink",
+  "kind": "expected_else",
+  "severity": "minor",
+  "text": "I expected to connect my Google contacts or type my phone number instead of picking between keeping contacts in Cardea or None."
+ },
+ {
+  "id": "n028",
+  "persona": "p01",
+  "step": "calendar.ics-feed.feed",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "The box told me to run a command in the terminal instead of pasting the link. I do not know how to use a terminal so I just hit Next to skip it."
+ },
+ {
+  "id": "n029",
+  "persona": "p01",
+  "step": "calendar.ics-feed.feed",
+  "kind": "unclear_word",
+  "severity": "minor",
+  "text": "I do not know what iCalendar or iCal format means."
+ },
+ {
+  "id": "n030",
+  "persona": "p01",
+  "step": "invitations",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was confused by what 'inviting the receptionist' means since I am just setting up a phone service for myself."
+ },
+ {
+  "id": "n031",
+  "persona": "p01",
+  "step": "invite_address",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected the app to ask for my business phone number instead of another email address."
+ },
+ {
+  "id": "n032",
+  "persona": "p01",
+  "step": "invite_address",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was not sure what email to put here, so I just typed an example style email for my business."
+ },
+ {
+  "id": "n033",
+  "persona": "p01",
+  "step": "meeting_opening_line",
+  "kind": "unclear_word",
+  "severity": "slowed",
+  "text": "I was confused by the curly brackets like {name} and didn't know what to type there, so I just put my business name in."
+ },
+ {
+  "id": "n034",
+  "persona": "p01",
+  "step": "meeting_opening_line",
+  "kind": "expected_else",
+  "severity": "minor",
+  "text": "It mentions joining meetings, but I just want this to answer my telephone calls."
+ },
+ {
+  "id": "n035",
+  "persona": "p01",
+  "step": "choice.character",
+  "kind": "skipped",
+  "severity": "minor",
+  "text": "I skimmed the text and saw it says skip if not sure, so I clicked skip."
+ },
+ {
+  "id": "n036",
+  "persona": "p01",
+  "step": "choice.stack",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "There are so many technical choices listed here like speech to text, embeddings, and conversation model. I do not know what any of those mean so I just hit the recommended button."
+ },
+ {
+  "id": "n037",
+  "persona": "p01",
+  "step": "screening",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I had to stop and read the small text to figure out how to specify who gets transferred to my phone."
+ },
+ {
+  "id": "n038",
+  "persona": "p01",
+  "step": "forward_target",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I had to stop and figure out how to format my phone number because it asks for international form."
+ },
+ {
+  "id": "n039",
+  "persona": "p01",
+  "step": "sound",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I skimmed the choices and almost left casual selected, but I don't want an automated system saying 'uh' to my tax clients."
+ },
+ {
+  "id": "n040",
+  "persona": "p01",
+  "step": "sound",
+  "kind": "skipped",
+  "severity": "minor",
+  "text": "I skipped the second question because it said optional and I don't know what else it needs to offer besides taking calls."
+ },
+ {
+  "id": "n041",
+  "persona": "p01",
+  "step": "answers",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I got confused by the mention of running a script at the terminal. I do not use the terminal or know what a slug is, so I just kept it set to no and clicked Next."
+ },
+ {
+  "id": "n042",
+  "persona": "p01",
+  "step": "recording",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I had to read through a huge wall of text about recording rules and consent when I just wanted to pick an option."
+ },
+ {
+  "id": "n043",
+  "persona": "p01",
+  "step": "meeting_recording",
+  "kind": "expected_else",
+  "severity": "minor",
+  "text": "I already turned off recording on the earlier call recording screen, so I did not expect another question asking about recording meeting audio."
+ },
+ {
+  "id": "n044",
+  "persona": "p01",
+  "step": "review",
+  "kind": "unclear_word",
+  "severity": "blocker",
+  "text": "I do not know what Terminal is or how to type commands in a window outside the browser."
+ },
+ {
+  "id": "n045",
+  "persona": "p01",
+  "step": "review",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "Seeing that three keys are still needed and it will answer no calls until I do technical steps makes me hesitate to click finish."
+ },
+ {
+  "id": "n046",
+  "persona": "p14",
+  "step": "install",
+  "kind": "unclear_word",
+  "severity": "slowed",
+  "text": "I was not sure what Node 24.15 or git meant, so I had to read carefully to see if I needed to buy something."
+ },
+ {
+  "id": "n047",
+  "persona": "p14",
+  "step": "install",
+  "kind": "hesitated",
+  "severity": "minor",
+  "text": "I stopped at the long box of terminal commands because it looked complicated, but I felt relieved seeing it says nothing is bought."
+ },
+ {
+  "id": "n048",
+  "persona": "p14",
+  "step": "identity",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I paused to make sure changing the caller name didn't incur any hidden service fees or paid account requirement."
+ },
+ {
+  "id": "n049",
+  "persona": "p14",
+  "step": "reach",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I want people to reach Cardea by phone, but it selected 'not now' by default so I had to stop and change it back to yes."
+ },
+ {
+  "id": "n050",
+  "persona": "p14",
+  "step": "carrier",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "Plivo says it needs a Deepgram key too, which sounds like it might cost extra or take another setup step. I switched to Twilio so I don't have to manage extra paid keys."
+ },
+ {
+  "id": "n051",
+  "persona": "p14",
+  "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I read the text at the top to see if Twilio or Deepgram would add any hidden extra costs for speech."
+ },
+ {
+  "id": "n052",
+  "persona": "p14",
+  "step": "numbers.twilio.number",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I paused because buying a number says the phone company charges monthly, and I am trying to keep this at no cost."
+ },
+ {
+  "id": "n053",
+  "persona": "p14",
+  "step": "numbers.twilio.number",
+  "kind": "skipped",
+  "severity": "minor",
+  "text": "I chose 'No number for now' to avoid monthly charges, so I left country and area code blank."
+ },
+ {
+  "id": "n054",
+  "persona": "p14",
+  "step": "channel.phone-twilio.calls",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I wasn't sure if leaving the text box empty kept the default of 3 calls, so I typed 3 to be safe."
+ },
+ {
+  "id": "n055",
+  "persona": "p14",
+  "step": "choice.where",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I had to stop and read carefully to make sure setting up now wouldn't automatically charge me for an external model service."
+ },
+ {
+  "id": "n056",
+  "persona": "p14",
+  "step": "where.place",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I read the top text saying Cardea is installed on a server, but 'This machine' was already selected below. I kept 'This machine' because it matches the donated laptop I am setting this up on."
+ },
+ {
+  "id": "n057",
+  "persona": "p14",
+  "step": "where.models",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I stopped to compare the options because the recommended one said it costs money per call, while the computer option said nothing per call."
+ },
+ {
+  "id": "n058",
+  "persona": "p14",
+  "step": "adapters.llm",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I hesitated because Gemini was recommended as the lowest cost hosted option, but running it on my own computer costs nothing per call."
+ },
+ {
+  "id": "n059",
+  "persona": "p14",
+  "step": "llm.openai-compatible.base_url",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I had to stop and read the long technical description about JSON-schema structured output to make sure this local setup was still free."
+ },
+ {
+  "id": "n060",
+  "persona": "p14",
+  "step": "llm.openai-compatible.model",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I paused to see if any of these models cost money or if running them locally means they are completely free."
+ },
+ {
+  "id": "n061",
+  "persona": "p14",
+  "step": "adapters.calendar",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was looking for Google Calendar right away, but the option labeled Google Calendar said 'advanced' and told me to pick Private calendar link if I didn't have Google Cloud set up."
+ },
+ {
+  "id": "n062",
+  "persona": "p14",
+  "step": "adapters.booking",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I checked Google Calendar advanced, but it said I need a client in Google Cloud first which sounds complicated and might cost money, so I stayed on None."
+ },
+ {
+  "id": "n063",
+  "persona": "p14",
+  "step": "adapters.contacts_sink",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was confused by the difference between 'Keep contacts in Cardea only' and 'None' since both sound like not using an external contact book."
+ },
+ {
+  "id": "n064",
+  "persona": "p14",
+  "step": "calendar.ics-feed.feed",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I tried to paste my calendar link into the box, but it says I have to use the terminal instead of the browser."
+ },
+ {
+  "id": "n065",
+  "persona": "p14",
+  "step": "calendar.ics-feed.feed",
+  "kind": "skipped",
+  "severity": "minor",
+  "text": "I skipped adding the calendar for now because it says setup goes on without it and I can run the command later."
+ },
+ {
+  "id": "n066",
+  "persona": "p14",
+  "step": "invite_address",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was not sure what email address to put here, so I just copied the example email shown on the page."
+ },
+ {
+  "id": "n067",
+  "persona": "p14",
+  "step": "meeting_opening_line",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was not sure if I should leave {answers_for} in the box or replace it with our actual name Example Helping Hands."
+ },
+ {
+  "id": "n068",
+  "persona": "p14",
+  "step": "choice.character",
+  "kind": "skipped",
+  "severity": "minor",
+  "text": "I clicked Skip for now because it says it is optional and can be added later, so I do not need to figure out another tool right now."
+ },
+ {
+  "id": "n069",
+  "persona": "p14",
+  "step": "choice.stack",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I stopped to check the cost of each item listed to make sure nothing would charge me per call."
+ },
+ {
+  "id": "n070",
+  "persona": "p14",
+  "step": "screening",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I wasn't sure if I should put something in the greeting box, but it said pressing Enter gives the standard greeting so I left it empty."
+ },
+ {
+  "id": "n071",
+  "persona": "p14",
+  "step": "forward_target",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I wasn't sure if forwarding calls would incur a cost or if leaving it blank was safer, but I want to be reached by phone so I entered my number."
+ },
+ {
+  "id": "n072",
+  "persona": "p14",
+  "step": "sound",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I stopped to think about what extra services to type out so volunteer callers know what the receptionist can help with."
+ },
+ {
+  "id": "n073",
+  "persona": "p14",
+  "step": "recording",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I had to read carefully to see if recording call audio costs extra money with our carrier, so I decided not to record audio just to be safe and free."
+ },
+ {
+  "id": "n074",
+  "persona": "p14",
+  "step": "meeting_recording",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I checked whether meeting recording costs extra or brings legal issues. Since I turned off call recording earlier to be safe and simple, I decided to turn this off too."
+ },
+ {
+  "id": "n075",
+  "persona": "p14",
+  "step": "review",
+  "kind": "unclear_word",
+  "severity": "slowed",
+  "text": "I got confused seeing 'Terminal' mentioned so many times for entering keys, as I am not sure how to open or use command prompt windows easily."
+ },
+ {
+  "id": "n076",
+  "persona": "p14",
+  "step": "review",
+  "kind": "expected_else",
+  "severity": "minor",
+  "text": "I expected to paste my calendar link and phone details directly into boxes on this browser page instead of running terminal commands after."
+ },
+ {
+  "id": "n077",
+  "persona": "p19",
+  "step": "install",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected a web page setup wizard with buttons, but this shows commands to copy into a terminal."
+ },
+ {
+  "id": "n078",
+  "persona": "p19",
+  "step": "install",
+  "kind": "unclear_word",
+  "severity": "minor",
+  "text": "I do not know what 'cloned' or 'npm ci' means in this context."
+ },
+ {
+  "id": "n079",
+  "persona": "p19",
+  "step": "type",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I almost missed that it defaulted to 'Take messages', which isn't what I want. I had to stop and click 'Screen my calls' instead."
+ },
+ {
+  "id": "n080",
+  "persona": "p19",
+  "step": "reach",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected this to just ask for my phone number or carrier info directly since I just clicked 'Set up now' for phone provider."
+ },
+ {
+  "id": "n081",
+  "persona": "p19",
+  "step": "reach",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "The default answer was 'not now' for answering a phone number, so I had to stop and change it back to 'yes' so clients can reach me."
+ },
+ {
+  "id": "n082",
+  "persona": "p19",
+  "step": "carrier",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was confused by Plivo mentioning needing a Deepgram key. I switched to Twilio because it says it handles speech itself without extra things to connect."
+ },
+ {
+  "id": "n083",
+  "persona": "p19",
+  "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+  "kind": "skipped",
+  "severity": "minor",
+  "text": "I skimmed right past the top text about Deepgram and speech adapters. It sounded like technical jargon that didn't apply to me since I picked Twilio earlier."
+ },
+ {
+  "id": "n084",
+  "persona": "p19",
+  "step": "numbers.twilio.number",
+  "kind": "hesitated",
+  "severity": "minor",
+  "text": "I wasn't sure if I needed to type an area code or if leaving it blank was fine since it says optional twice."
+ },
+ {
+  "id": "n085",
+  "persona": "p19",
+  "step": "channel.phone-twilio.calls",
+  "kind": "unclear_word",
+  "severity": "slowed",
+  "text": "I was not sure what the Twilio Auth Token check meant since I am not a developer. I just left it on Yes."
+ },
+ {
+  "id": "n086",
+  "persona": "p19",
+  "step": "channel.phone-twilio.calls",
+  "kind": "skipped",
+  "severity": "minor",
+  "text": "I skipped typing a number for simultaneous calls because it was optional and already defaults to 3."
+ },
+ {
+  "id": "n087",
+  "persona": "p19",
+  "step": "phone_number",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I wasn't sure if leaving it empty would actually trigger the search list or just fail, because the box is marked optional."
+ },
+ {
+  "id": "n088",
+  "persona": "p19",
+  "step": "existing_numbers",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I had to stop and figure out what format international form meant for my mobile phone number."
+ },
+ {
+  "id": "n089",
+  "persona": "p19",
+  "step": "existing_numbers",
+  "kind": "skipped",
+  "severity": "minor",
+  "text": "I skipped reading all the technical instructions about running command-line verification tests."
+ },
+ {
+  "id": "n090",
+  "persona": "p19",
+  "step": "choice.where",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I hesitated because the title says 'Where it runs' but the description talks about hosted versus local models and memory. I just want to make sure I pick the hosted option since this is running on my laptop."
+ },
+ {
+  "id": "n091",
+  "persona": "p19",
+  "step": "where.start_at_boot",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I had to stop and think about whether I want to start it by hand every time I turn on my laptop. I definitely want it to just run automatically whenever my laptop starts."
+ },
+ {
+  "id": "n092",
+  "persona": "p19",
+  "step": "adapters.calendar",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I looked for a simple 'Google Calendar' option right away and was confused by seeing 'Google Calendar, advanced' alongside a recommendation to pick 'Private calendar link'."
+ },
+ {
+  "id": "n093",
+  "persona": "p19",
+  "step": "adapters.booking",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected a standard Google Calendar option here since I set up an ics-feed earlier. The only Google option listed requires setting up something in Google Cloud first, which sounds like too much work."
+ },
+ {
+  "id": "n094",
+  "persona": "p19",
+  "step": "adapters.contacts_sink",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected to see standard contact tools like Google Contacts here, but only saw Cardea only or None."
+ },
+ {
+  "id": "n095",
+  "persona": "p19",
+  "step": "calendar.ics-feed.feed",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was looking for a box to paste my Google Calendar link into, but it says I have to run a command in a terminal instead."
+ },
+ {
+  "id": "n096",
+  "persona": "p19",
+  "step": "calendar.ics-feed.feed",
+  "kind": "skipped",
+  "severity": "minor",
+  "text": "I skipped setting up the calendar link right now because it said setup goes on without it and I can run the command later."
+ },
+ {
+  "id": "n097",
+  "persona": "p19",
+  "step": "invite_address",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I wasn't sure if I was supposed to make up an email address or use my own business email here."
+ },
+ {
+  "id": "n098",
+  "persona": "p19",
+  "step": "choice.character",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was not sure what a 'character' meant here or what external tool I would need to make one. Since I want to get this set up quickly, I just skipped it."
+ },
+ {
+  "id": "n099",
+  "persona": "p19",
+  "step": "screening",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I had to read the example carefully to figure out how to phrase my rule so actual clients get transferred to me."
+ },
+ {
+  "id": "n100",
+  "persona": "p19",
+  "step": "screening",
+  "kind": "skipped",
+  "severity": "minor",
+  "text": "I left the greeting field blank because I just want whatever standard greeting it already has."
+ },
+ {
+  "id": "n101",
+  "persona": "p19",
+  "step": "forward_target",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I wasn't sure if I needed to include a plus sign or spaces based on the example prompt."
+ },
+ {
+  "id": "n102",
+  "persona": "p19",
+  "step": "sound",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I had to stop and think about what I specifically wanted the AI to tell people it can do instead of just relying on the default."
+ },
+ {
+  "id": "n103",
+  "persona": "p19",
+  "step": "sound",
+  "kind": "unclear_word",
+  "severity": "minor",
+  "text": "I wasn't sure what the 'Technical names' toggle underneath the sound options was supposed to change."
+ },
+ {
+  "id": "n104",
+  "persona": "p19",
+  "step": "answers",
+  "kind": "unclear_word",
+  "severity": "minor",
+  "text": "I do not know what a slug is in this context."
+ },
+ {
+  "id": "n105",
+  "persona": "p19",
+  "step": "answers",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "It says I cannot turn this on here anyway and have to use a terminal command later, so I just kept it set to no and moved on."
+ },
+ {
+  "id": "n106",
+  "persona": "p19",
+  "step": "recording",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I skimmed the long text about laws and consent since I just want recordings enabled for candidate calls."
+ },
+ {
+  "id": "n107",
+  "persona": "p19",
+  "step": "review",
+  "kind": "expected_else",
+  "severity": "blocker",
+  "text": "I expected to finish setup inside the web browser, but now it tells me to open Terminal and type command lines to add my keys."
+ },
+ {
+  "id": "n108",
+  "persona": "p19",
+  "step": "review",
+  "kind": "unclear_word",
+  "severity": "slowed",
+  "text": "I do not know what Terminal or Account SID means in this context."
+ },
+ {
+  "id": "n109",
+  "persona": "p26",
+  "step": "install",
+  "kind": "missing",
+  "severity": "blocker",
+  "text": "I was looking for a simple web page or install button, but this shows computer code commands that need to be run in a terminal."
+ },
+ {
+  "id": "n110",
+  "persona": "p26",
+  "step": "install",
+  "kind": "unclear_word",
+  "severity": "slowed",
+  "text": "I do not know what terms like Node, git, npm ci, or cloned mean."
+ },
+ {
+  "id": "n111",
+  "persona": "p26",
+  "step": "identity",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I wasn't sure if I needed to edit the short name box manually or just let it type itself."
+ },
+ {
+  "id": "n112",
+  "persona": "p26",
+  "step": "type",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I wasn't sure if 'Screen my calls' or 'Answer for a team' was right for taking room queries and transferring calls to me at night. I picked screening because it mentioned putting calls through or booking."
+ },
+ {
+  "id": "n113",
+  "persona": "p26",
+  "step": "choice.phone",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I wasn't sure if I should skip this to get through faster, but I need night calls answered on the phone so I clicked to set it up now."
+ },
+ {
+  "id": "n114",
+  "persona": "p26",
+  "step": "reach",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I already said I wanted to set up the phone on the last screen, so I did not expect it to ask me again with 'not now' pre-selected."
+ },
+ {
+  "id": "n115",
+  "persona": "p26",
+  "step": "carrier",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was confused by Plivo mentioning needing a Deepgram key. I don't want to look up extra keys or set up another account."
+ },
+ {
+  "id": "n116",
+  "persona": "p26",
+  "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+  "kind": "unclear_word",
+  "severity": "slowed",
+  "text": "I had no idea what 'text-to-speech adapter' or 'Deepgram' meant in the top paragraph. I just ignored that section and looked straight at the questions."
+ },
+ {
+  "id": "n117",
+  "persona": "p26",
+  "step": "numbers.twilio.number",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was confused about whether I needed to type an area code to buy a number, but it says optional so I left it blank."
+ },
+ {
+  "id": "n118",
+  "persona": "p26",
+  "step": "channel.phone-twilio.calls",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was not sure if I needed to type 3 in the text box for calls answered at once, since the prompt said default 3 but the box was totally empty."
+ },
+ {
+  "id": "n119",
+  "persona": "p26",
+  "step": "channel.phone-twilio.calls",
+  "kind": "unclear_word",
+  "severity": "minor",
+  "text": "I do not know what a Twilio Auth Token is, so I just left that question on Yes."
+ },
+ {
+  "id": "n120",
+  "persona": "p26",
+  "step": "phone_number",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I wasn't sure if I needed to type a number here or leave it blank, but the text says leaving it empty lets me choose from a list later."
+ },
+ {
+  "id": "n121",
+  "persona": "p26",
+  "step": "existing_numbers",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was confused by all the terminal commands listed in the instructions when I'm using a setup page in my web browser."
+ },
+ {
+  "id": "n122",
+  "persona": "p26",
+  "step": "existing_numbers",
+  "kind": "unclear_word",
+  "severity": "minor",
+  "text": "I didn't really understand what '--how port' or '--from' meant in this context."
+ },
+ {
+  "id": "n123",
+  "persona": "p26",
+  "step": "existing_numbers",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I didn't know how to write my hotel phone number in the international form with country codes, so I deleted the text."
+ },
+ {
+  "id": "n124",
+  "persona": "p26",
+  "step": "existing_numbers",
+  "kind": "unclear_word",
+  "severity": "minor",
+  "text": "I don't know what VoIP line or porting a number means here."
+ },
+ {
+  "id": "n125",
+  "persona": "p26",
+  "step": "public_address",
+  "kind": "skipped",
+  "severity": "minor",
+  "text": "I skipped the text box asking for a web address because it says it is only for your own address and optional."
+ },
+ {
+  "id": "n126",
+  "persona": "p26",
+  "step": "choice.where",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "The title says 'Where it runs' but the description talks about models and memory. I had to pause to make sure this was where I pick my AI setup."
+ },
+ {
+  "id": "n127",
+  "persona": "p26",
+  "step": "where.start_at_boot",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I wasn't sure what 'user service' meant here. I changed it to start at boot anyway so I don't have to remember to turn it on every morning."
+ },
+ {
+  "id": "n128",
+  "persona": "p26",
+  "step": "adapters.llm",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I almost left this on None because it said optional, but the introduction paragraph said without a model it cannot hold a conversation."
+ },
+ {
+  "id": "n129",
+  "persona": "p26",
+  "step": "choice.integrations",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I wasn't sure if I should connect my calendar right now or skip it since I just want to finish the setup quickly."
+ },
+ {
+  "id": "n130",
+  "persona": "p26",
+  "step": "adapters.calendar",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I almost clicked the Google option because we use Google Calendar, but the description told me to pick Private calendar link unless I use Google Cloud."
+ },
+ {
+  "id": "n131",
+  "persona": "p26",
+  "step": "adapters.booking",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was confused why it asked for a booking service after I already selected my calendar earlier. I do not want to set up Google Cloud stuff right now so I am leaving it on None."
+ },
+ {
+  "id": "n132",
+  "persona": "p26",
+  "step": "adapters.contacts_sink",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was confused by having both 'Keep contacts in Cardea only' and 'None' as choices since they sound like the same thing."
+ },
+ {
+  "id": "n133",
+  "persona": "p26",
+  "step": "calendar.ics-feed.feed",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I expected a simple box to paste my calendar link into, but it says I have to run a terminal command instead."
+ },
+ {
+  "id": "n134",
+  "persona": "p26",
+  "step": "calendar.ics-feed.feed",
+  "kind": "skipped",
+  "severity": "minor",
+  "text": "I skipped the calendar link step for now because it said setup can go on without it and I don't want to open a terminal."
+ },
+ {
+  "id": "n135",
+  "persona": "p26",
+  "step": "invite_address",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was not sure what email to put here since I do not have a separate address set up for the bot, so I just typed the example address."
+ },
+ {
+  "id": "n136",
+  "persona": "p26",
+  "step": "meeting_opening_line",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I was confused by why it talks about joining meetings when I just need it to answer night phone calls."
+ },
+ {
+  "id": "n137",
+  "persona": "p26",
+  "step": "meeting_opening_line",
+  "kind": "hesitated",
+  "severity": "minor",
+  "text": "I wasn't sure what {name} and {answers_for} meant, so I just typed the hotel name instead."
+ },
+ {
+  "id": "n138",
+  "persona": "p26",
+  "step": "choice.character",
+  "kind": "skipped",
+  "severity": "minor",
+  "text": "I clicked skip because I do not have a character made in another tool and I want to finish setting this up quickly."
+ },
+ {
+  "id": "n139",
+  "persona": "p26",
+  "step": "choice.stack",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "There are a lot of technical items listed here like speech to text, embeddings, and rtimes. I just want to click the button to accept the recommended ones so I do not have to figure them out."
+ },
+ {
+  "id": "n140",
+  "persona": "p26",
+  "step": "screening",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was confused by 'active project' or 'asking for a quote' since we are a hotel, so I had to stop and figure out what fits a hotel night desk."
+ },
+ {
+  "id": "n141",
+  "persona": "p26",
+  "step": "screening",
+  "kind": "skipped",
+  "severity": "minor",
+  "text": "I skipped the greeting box because it says Enter gives the standard greeting and it is optional."
+ },
+ {
+  "id": "n142",
+  "persona": "p26",
+  "step": "forward_target",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I had to stop and figure out what format the phone number needed to be in since it asked for international form."
+ },
+ {
+  "id": "n143",
+  "persona": "p26",
+  "step": "sound",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I almost left it on casual, but the thought of an AI saying 'uh' on night calls sounded unprofessional for the hotel, so I switched to Polished."
+ },
+ {
+  "id": "n144",
+  "persona": "p26",
+  "step": "sound",
+  "kind": "skipped",
+  "severity": "minor",
+  "text": "I skipped the second question about what it should always offer because it said pressing Enter just uses what is turned on."
+ },
+ {
+  "id": "n145",
+  "persona": "p26",
+  "step": "answers",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I was confused by the text saying I had to run terminal commands to turn this on, even though there's a simple 'yes' or 'no' option right below it."
+ },
+ {
+  "id": "n146",
+  "persona": "p26",
+  "step": "answers",
+  "kind": "unclear_word",
+  "severity": "minor",
+  "text": "I don't know what a 'slug' means in this context."
+ },
+ {
+  "id": "n147",
+  "persona": "p26",
+  "step": "answers_rules",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I had to stop and figure out what phrases to put in the 'Never say' box because I do not want it telling people we are closed or full without checking."
+ },
+ {
+  "id": "n148",
+  "persona": "p26",
+  "step": "recording",
+  "kind": "hesitated",
+  "severity": "slowed",
+  "text": "I had to stop and skim through all the paragraphs about consent and audio retention to make sure recording wouldn't cause legal issues for the hotel."
+ },
+ {
+  "id": "n149",
+  "persona": "p26",
+  "step": "meeting_recording",
+  "kind": "expected_else",
+  "severity": "slowed",
+  "text": "I was confused why it was asking about meeting audio recording after already asking about phone call recording. I do not host meetings, so I turned it off."
+ },
+ {
+  "id": "n150",
+  "persona": "p26",
+  "step": "review",
+  "kind": "expected_else",
+  "severity": "blocker",
+  "text": "I expected setup to finish in the web browser, but now it tells me to open Terminal and type scary technical commands to enter four different keys."
+ },
+ {
+  "id": "n151",
+  "persona": "p26",
+  "step": "review",
+  "kind": "unclear_word",
+  "severity": "slowed",
+  "text": "I do not know what a Terminal or an Account SID is, and I did not want to look anything up."
+ }
+]

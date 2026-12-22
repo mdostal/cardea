@@ -16,9 +16,11 @@ import {
   TtsError,
   type TtsErrorKind,
 } from '@cardea/conversation';
-import { generateSpeech, NoSpeechGeneratedError, type SpeechModel } from 'ai';
+import { APICallError, generateSpeech, NoSpeechGeneratedError, type SpeechModel } from 'ai';
 import { classifySdkError } from '../llm/ai-sdk.js';
 import type { LlmFailure } from '../llm/errors.js';
+import { googleSpeechSamples } from './google-stream.js';
+import { withSecondTry } from './second-try.js';
 
 /** How long to wait before each further attempt; their number is the number of retries. */
 export const SPEECH_RETRY_DELAYS_MS: readonly number[] = Object.freeze([250, 1000]);
@@ -87,6 +89,7 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
 function createSpeechAdapter(
   opts: OpenAiSpeechOptions,
   buildModel: (apiKey: string, fetchImpl?: typeof fetch) => SpeechModel,
+  samples?: (apiKey: string, req: Omit<SpeechRequest, 'format'>, signal: AbortSignal) => AsyncIterable<Uint8Array>,
 ): TtsAdapter {
   const { id, voice, formats, maxChars } = opts;
   const delays = opts.retryDelaysMs ?? SPEECH_RETRY_DELAYS_MS;
@@ -144,6 +147,34 @@ function createSpeechAdapter(
         if (either.aborted) throw failed(req.signal.aborted ? 'cancelled' : 'timeout');
       }
     },
+    ...(samples === undefined
+      ? {}
+      : {
+          async *stream(req: Omit<SpeechRequest, 'format'>) {
+            if (req.signal.aborted) throw failed('cancelled');
+            if (req.text.trim() === '') throw failed('empty_text');
+            if (req.text.length > maxChars) throw failed('too_long');
+            if (opts.apiKey === undefined) throw failed('auth');
+            const deadline = AbortSignal.timeout(req.timeoutMs);
+            let heard = false;
+            try {
+              const instructions = req.instructions ?? opts.instructions;
+              const full = instructions === undefined ? req : { ...req, instructions };
+              const either = AbortSignal.any([req.signal, deadline]);
+              const key = opts.apiKey.reveal();
+              for await (const bytes of withSecondTry((stop) => samples(key, full, stop), either)) {
+                if (req.signal.aborted) throw failed('cancelled');
+                if (bytes.length === 0) continue;
+                heard = true;
+                yield bytes;
+              }
+            } catch (error) {
+              if (error instanceof TtsError) throw error;
+              throw failed(kindOf(classifySdkError(error, req.signal, deadline)));
+            }
+            if (!heard) throw failed('invalid_output');
+          },
+        }),
   });
 }
 
@@ -156,7 +187,13 @@ export function createOpenAiSpeech(opts: OpenAiSpeechOptions): TtsAdapter {
 
 /** Builds a `TtsAdapter` over Google Gemini speech models (WAV output). */
 export function createGoogleSpeech(opts: OpenAiSpeechOptions): TtsAdapter {
-  return createSpeechAdapter(opts, (apiKey, fetchImpl) =>
-    createGoogleGenerativeAI({ apiKey, fetch: fetchImpl }).speech(opts.model),
+  return createSpeechAdapter(
+    opts,
+    (apiKey, fetchImpl) => createGoogleGenerativeAI({ apiKey, fetch: fetchImpl }).speech(opts.model),
+    (apiKey, req, signal) => googleSpeechSamples({ ...opts, apiKey, refused }, req, signal),
   );
 }
+
+/** A refused speech stream as the SDK's own error, so `classifySdkError` reads it like any other call. */
+const refused = (statusCode: number, url: string) =>
+  new APICallError({ message: 'speech stream refused', url, requestBodyValues: {}, statusCode });
