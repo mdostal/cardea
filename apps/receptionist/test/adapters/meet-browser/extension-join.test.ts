@@ -223,3 +223,25 @@ it('says sign in when Google sent the window off Meet, and not admitted when Mee
     await denied.win.happyDOM.close();
   }
 });
+
+it('queues live microphone PCM in the page through the voicePcm page call', async () => {
+  const x = extension(PREJOIN);
+  try {
+    await x.page.enter(link, 'Example Desk', () => {});
+    const queued: string[] = [];
+    Object.assign(x.win, {
+      cardeaVoice: {
+        play: async () => undefined,
+        stop: async () => undefined,
+        pcm: async (d: string) => void queued.push(d),
+      },
+    });
+    const samples = Buffer.from(new Int16Array([0, 1000, -1000, 32767]).buffer);
+    await x.page.pcm(samples);
+    expect(x.calls.at(-1)).toBe('voicePcm');
+    expect(queued).toEqual([samples.toString('base64')]);
+  } finally {
+    await x.page.leave();
+    await x.win.happyDOM.close();
+  }
+});
