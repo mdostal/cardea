@@ -57,6 +57,7 @@ export function mediaFor(
   chat: (text: string) => Promise<void>,
   stt?: StreamingStt | 'realtime',
   configured = false,
+  initialCount?: number,
 ): TextMeetingMedia {
   const states = new Set<(event: MeetingStateSignal) => void>();
   const listeners = new Set<(line: MeetingUtterance) => void>();
@@ -72,7 +73,7 @@ export function mediaFor(
   let listening = false;
   /** Somebody else's caption rows as last seen, to tell words still coming through. */
   let theirs = new Map<number, string>();
-  let people: number | undefined;
+  let people = initialCount;
   let speaking: AbortController | undefined;
   let timer: unknown;
   const emit = (event: MeetingStateSignal) => {
@@ -394,7 +395,11 @@ export function googleMeet(
       // Room sound never holds up or fails a join; it stops while a person has the conversation.
       const bed = await Promise.resolve(roomSound?.resolve()).catch(() => undefined);
       const chat = panelWriter(tab, url.pathname.split('/')[1] ?? '');
-      const media = mediaFor(page, voice, clock, close, left.signal, chat, stt, unavailable);
+      // A guest already present at admission will never send a join event.
+      // Only take the count here. The caption loop starts separately.
+      const initial = await page.read().catch(() => undefined);
+      if (left.signal.aborted) return stopped;
+      const media = mediaFor(page, voice, clock, close, left.signal, chat, stt, unavailable, initial?.count);
       if (bed !== undefined && !left.signal.aborted) {
         const joinedPage = page;
         const play = (on: boolean) => {
