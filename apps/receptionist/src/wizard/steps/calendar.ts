@@ -76,11 +76,13 @@ export function joinMeetingsStep(join: boolean): CoreWizardStep {
 }
 
 /** Whether the answers say yes to joining meetings; answers written before the question are read as yes. */
-export const asksMeetings = (answers: Answers): boolean => answers[JOIN_MEETINGS_KEY] === true;
+export const asksMeetings = (answers: Answers): boolean =>
+  answers[JOIN_MEETINGS_KEY] === undefined ? answersMeetings(answers) : answers[JOIN_MEETINGS_KEY] === true;
 
 /** Whether answers written before the meetings question carry any of its follow-ups. */
-export const answersMeetings = (answers: Answers): boolean =>
-  Object.keys(answers).some((key) => key.startsWith('meetings.') && key !== JOIN_MEETINGS_KEY);
+export function answersMeetings(answers: Answers): boolean {
+  return Object.keys(answers).some((key) => key.startsWith('meetings.') && key !== JOIN_MEETINGS_KEY);
+}
 
 /**
  * The opening line as it will be heard (PANT-3161): both names are the receptionist's name given at the

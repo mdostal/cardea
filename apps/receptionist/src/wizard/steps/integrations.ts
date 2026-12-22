@@ -25,10 +25,25 @@ const chosenBefore = (answers: Answers, capability: string): boolean => {
   return typeof choice === 'string' && choice !== '' && choice !== 'none';
 };
 
-/** Whether the checklist has this integration ticked; its picker opens only then. */
+/**
+ * Whether the checklist has this integration ticked; its picker opens only then. A box not answered
+ * reads as the earlier answers say, so answers written before the checklist keep their adapters.
+ */
 export function ticked(answers: Answers, capability: string): boolean {
-  if (!isMainIntegration(capability) && answers[MORE_INTEGRATIONS_KEY] !== true) return false;
-  return answers[integrationKey(capability)] === true;
+  const chosen = chosenBefore(answers, capability);
+  if (!isMainIntegration(capability) && answers[MORE_INTEGRATIONS_KEY] !== undefined) {
+    if (answers[MORE_INTEGRATIONS_KEY] !== true) return false;
+  }
+  const own = answers[integrationKey(capability)];
+  return own === undefined ? chosen : own === true;
+}
+
+/** Whether the "More integrations" screen is shown: ticked, or not answered and one of them chosen before. */
+export function showsMore(answers: Answers, capabilities: readonly string[]): boolean {
+  const more = capabilities.filter((capability) => !isMainIntegration(capability));
+  if (more.length === 0) return false;
+  const own = answers[MORE_INTEGRATIONS_KEY];
+  return own === undefined ? more.some((capability) => chosenBefore(answers, capability)) : own === true;
 }
 
 function box(capability: string, answers: Answers) {

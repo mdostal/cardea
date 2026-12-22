@@ -65,13 +65,7 @@ import {
   VERIFY_STEP,
   VOICE_RUNTIME_CAPABILITY,
 } from './steps/core.js';
-import {
-  integrationsStep,
-  isMainIntegration,
-  MORE_INTEGRATIONS_KEY,
-  moreIntegrationsStep,
-  ticked,
-} from './steps/integrations.js';
+import { integrationsStep, moreIntegrationsStep, showsMore, ticked } from './steps/integrations.js';
 import { existingNumbersStep, NUMBER_CHOICE_FIELD, PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
 import {
   LOCAL_VOICE_ADAPTER,
@@ -810,9 +804,7 @@ function resolve(
     ],
     integrations: [
       ...(integrations.length === 0 ? [] : [coreStep(integrationsStep(integrations, answers))]),
-      ...(answers[MORE_INTEGRATIONS_KEY] === true && integrations.some((capability) => !isMainIntegration(capability))
-        ? [coreStep(moreIntegrationsStep(integrations, answers))]
-        : []),
+      ...(showsMore(answers, integrations) ? [coreStep(moreIntegrationsStep(integrations, answers))] : []),
       ...details(groups.integrations),
     ],
     [CHARACTER_CAPABILITY]: [
