@@ -44,7 +44,7 @@ function reader(saved, registry) {
     reviewed(lines) {
       assert(lines.length > 0, 'Empty review');
       this.visible(lines.join('\n'));
-      if (saved['adapters.llm'] === 'llm.google') assert.match(lines.join('\n'), /Model: gemini-/i);
+      if (saved['adapters.llm'] === 'llm.google') assert.match(lines.join('\n'), /Conversation model: Google Gemini/);
       // PANT-3164: the review says what the choices cost each month, or that nothing is paid.
       assert(/What\s+this\s+will\s+cost\s+you\s+each\s+month:/.test(lines.join('\n')), 'No monthly cost line');
       assert.deepEqual([...unused], [], 'Review skipped recorded answers');
