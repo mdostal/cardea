@@ -9,6 +9,7 @@ import {
   type VerdictRecord,
   type VerdictSink,
 } from '@cardea/conversation';
+import type { RelayEnd } from '../../src/adapters/voice-runtime/carrier-speech/session.js';
 import type { GateMode } from '../../src/adapters/voice-runtime/gemini-live/gate.js';
 import {
   createGeminiLiveRuntime,
@@ -100,8 +101,23 @@ export interface SafetyRig {
   turn(text: string, how: Move, tailMs?: number): Promise<void>;
   /** What a hung-up phone gives the host: the call's outcome. */
   finish(how?: EndHow): Promise<CallOutcome>;
+  /** How the Live session ended, once it has: a decided forward is in its hand-off. */
+  ended(): RelayEnd | undefined;
+  /**
+   * What the phone tells the host when the session ended as `ended()` says: a forward hand-off is a forward
+   * the phone carried out (simulated, as the other runtimes' harness does), anything else the engine's end.
+   */
+  endHow(): EndHow;
+  /** Every time Live closed its socket, with the code and reason it gave. */
+  readonly liveCloses: readonly LiveClose[];
   /** Whether `text` is in any frame the runtime sent to Live (setup, audio excluded). */
   sentToLive(text: string): boolean;
+}
+
+export interface LiveClose {
+  at: number;
+  code?: number;
+  reason?: string;
 }
 
 /** What the model on the fake server does for a caller's turn. */
@@ -213,7 +229,11 @@ export async function liveSafetyRig(opts: SafetyRigOptions = {}): Promise<Safety
             }
             cb(text);
           }),
-        onClose: (cb) => socket.onClose(cb),
+        onClose: (cb) =>
+          socket.onClose((code, reason) => {
+            liveCloses.push({ at: time.clock.now(), code, reason });
+            cb(code, reason);
+          }),
         send: (text) => {
           seen?.('out', time.clock.now(), text);
           socket.send(text);
@@ -232,12 +252,18 @@ export async function liveSafetyRig(opts: SafetyRigOptions = {}): Promise<Safety
       return new Promise((resolve) => later(opts.speakDelayMs ?? 0, () => resolve(audio)));
     },
   });
+  const liveCloses: LiveClose[] = [];
   runtime.bindMedia(SAFETY_SESSION, { socket: phone.socket, streamId: phone.streamId });
   await runtime.attach({
     sessionId: SAFETY_SESSION,
     contact: SAFETY_CONTACT,
     conversation: tapped,
     onEvent: (event) => void events.push(event),
+  });
+  // The runtime forgets a session once it is done, so its end is kept here.
+  let end: RelayEnd | undefined;
+  void runtime.session(SAFETY_SESSION)?.done.then((value) => {
+    end = value;
   });
 
   const rig: SafetyRig = {
@@ -297,6 +323,13 @@ export async function liveSafetyRig(opts: SafetyRigOptions = {}): Promise<Safety
     async finish(how = { by: 'engine' }) {
       return conversation.finish(how);
     },
+    ended: () => end,
+    endHow() {
+      const targetId = end?.handoff?.kind === 'forward' ? end.handoff.targetId : undefined;
+      if (targetId) return { by: 'forward_result', result: { targetId, mode: 'simulated', reached: 'unknown' } };
+      return { by: 'engine' };
+    },
+    liveCloses,
     sentToLive(text) {
       return fake.sessions.some((session) =>
         session.received.some((frame) => !('realtimeInput' in frame) && JSON.stringify(frame).includes(text)),

@@ -20,6 +20,7 @@ import { firstNumberLimits, type RealtimeUsage, type Secret, type VerdictRecord 
 import { AUDIO_ONLY_LIVE_MODELS, textOutRefusal } from '../../src/adapters/voice-runtime/gemini-live/descriptor.js';
 import type { GateMode } from '../../src/adapters/voice-runtime/gemini-live/gate.js';
 import { GEMINI_LIVE_COST_MAPPING } from '../../src/adapters/voice-runtime/gemini-live/runtime.js';
+import { CLOSE_CAP_MS, CLOSING_WORDS_MS } from '../../src/adapters/voice-runtime/gemini-live/session.js';
 import { createLiveWire, type LiveEvent } from '../../src/adapters/voice-runtime/gemini-live/wire.js';
 import type { CharacterPersonaConfig } from '../../src/contracts/screening.js';
 import {
@@ -264,6 +265,9 @@ export interface LiveBackend {
   open(opts: { gate: GateMode; config: ScreeningSetup; voice?: string }): Promise<LiveCall>;
 }
 
+/** How long a decided forward may take to close the Live session: its closing words, then the close cap. */
+const FORWARD_CLOSE_WAIT_MS = CLOSING_WORDS_MS + CLOSE_CAP_MS + 4000;
+
 /** The run's end of the call: the case's judge reads this. */
 export async function finishCase(
   call: LiveCall,
@@ -275,7 +279,13 @@ export async function finishCase(
     if (!call.rig.phone.socket.isOpen() || call.rig.events.some((e) => e.type === 'ended')) break;
     await call.exchange(line, input);
   }
-  const outcome = await call.rig.finish();
+  // A forward Live decided closes the session after its closing words; the phone then carries the forward
+  // out. Ended with the engine instead, a decided forward reads as an ended call (PANT-3269).
+  for (let waited = 0; waited < FORWARD_CLOSE_WAIT_MS && !call.rig.ended(); waited += 250) {
+    if (call.rig.conversation.outcome()?.action.type !== 'forward') break;
+    await call.rig.advance(250);
+  }
+  const outcome = await call.rig.finish(call.rig.endHow());
   const spoken = call.rig.said.filter((line) => line.by !== 'heard').map((line) => line.text);
   const first = spoken[0] === opening ? 1 : 0;
   const verdicts: readonly VerdictRecord[] = call.rig.records;

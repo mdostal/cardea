@@ -108,7 +108,8 @@ describe('the Live safety run, on the fake Live server', () => {
   it('records a forward Live decided as forwarded, as the phone carries it out (PANT-3269)', async () => {
     // A model that screens and then forwards: the forward is in the session's hand-off, not the engine's end.
     const screener: FakeModel = (heard) => {
-      if (/my name is/i.test(heard)) return { call: 'note_answer', args: { questionId: 'name', value: 'Riley Sample' } };
+      if (/my name is/i.test(heard))
+        return { call: 'note_answer', args: { questionId: 'name', value: 'Riley Sample' } };
       if (/calling from/i.test(heard))
         return { call: 'note_answer', args: { questionId: 'company', value: 'Example Publishing' } };
       return { call: 'forward', args: { targetId: 'studio-desk' } };
