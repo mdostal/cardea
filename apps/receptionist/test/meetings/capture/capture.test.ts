@@ -10,7 +10,7 @@ import { NAMING_CONFIDENCE, noDiarizer, speakerOf } from '../../../src/meetings/
 import type { CapturedSegment, Diarizer } from '../../../src/meetings/capture/types.js';
 import { createMeetingChatStore } from '../../../src/meetings/chat/store.js';
 import { chatDedupeKey } from '../../../src/meetings/chat/types.js';
-import { createMeetingStore } from '../../../src/meetings/store.js';
+import { createMeetingStore, deleteMeetings } from '../../../src/meetings/store.js';
 import type { ChangeBy } from '../../../src/operations/types.js';
 import { openReceptionistFile } from '../../../src/store/receptionist-store.js';
 import { openSystemStore } from '../../../src/store/system-store.js';
@@ -195,6 +195,7 @@ async function rig() {
     home,
     slug,
     id,
+    file,
     source,
     speech,
     services,
@@ -333,5 +334,18 @@ describe('local capture through the running service (PANT-2762, D97)', () => {
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
     expect(await r.status()).toMatchObject({ capturing: false, latest: { stopReason: 'source_ended' } });
+  });
+
+  it('what was captured goes when the meeting goes, as recording retention deletes it; no audio is kept', async () => {
+    const r = await rig();
+    const started = await r.services.start(r.home, r.slug, { id: r.id, tracks: 'mic', source: 'auto' }, BY);
+    expect(started).toMatchObject({ ok: true, audioKept: false });
+    r.source.feed('mic', chunk());
+    r.speech.streams[0]?.final('Note to self.');
+    await r.written(1);
+    await r.services.stop(r.home, r.slug, { id: r.id, reason: 'done' }, BY);
+    await deleteMeetings(r.file.store, [r.id]);
+    const left = async (table: string) => (await r.file.store.all(`select id from ${table}`)).length;
+    expect([await left('meeting_captures'), await left('meeting_capture_segments')]).toEqual([0, 0]);
   });
 });
