@@ -49,6 +49,16 @@ describe('PANT-3162 recommended answers', () => {
     expect(reach({ ...IDENTITY, 'phone.skip': true })?.suggested).toBeUndefined();
   });
 
+  it('#2 and #3: with a phone set up, "Where it runs" is suggested set up, so Enter leaves a model to talk with', () => {
+    const where = stepOf(PHONE, 'choice.where')?.fields[0];
+    expect(where?.suggested).toBeUndefined();
+    expect(where?.default).toBe(false);
+    // "Answer a phone number?" left on no: the section is suggested skipped as before.
+    expect(
+      stepOf({ ...IDENTITY, 'phone.skip': false, [REACH_PHONE_KEY]: false }, 'choice.where')?.fields[0],
+    ).toMatchObject({ suggested: true });
+  });
+
   it('#9: buying a number asks for no number; the existing numbers step reads as optional, with an example', () => {
     const numbers = (choice: string) => ({
       ...PHONE,

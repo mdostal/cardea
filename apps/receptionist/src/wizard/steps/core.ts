@@ -98,7 +98,12 @@ export type SetupChoice = (typeof SETUP_CHOICES)[number]['id'];
  */
 export const SKIPPED_BY_DEFAULT: readonly SetupChoice[] = ['phone', 'where'];
 
-export function choiceHeader(choice: (typeof SETUP_CHOICES)[number]): CoreWizardStep {
+/**
+ * The header of a section. `phoneSetUp`: the answers set up a phone number, so "Where it runs" is suggested
+ * set up, not skipped: skipped, it leaves the receptionist no model to talk with callers (PANT-3162).
+ */
+export function choiceHeader(choice: (typeof SETUP_CHOICES)[number], phoneSetUp = false): CoreWizardStep {
+  const skipSuggested = SKIPPED_BY_DEFAULT.includes(choice.id) && !(choice.id === 'where' && phoneSetUp);
   return {
     id: `choice.${choice.id}`,
     title: choice.title,
@@ -110,7 +115,7 @@ export function choiceHeader(choice: (typeof SETUP_CHOICES)[number]): CoreWizard
         kind: 'boolean',
         required: true,
         default: false,
-        ...(SKIPPED_BY_DEFAULT.includes(choice.id) ? { suggested: true } : {}),
+        ...(skipSuggested ? { suggested: true } : {}),
         labels: { yes: 'skip for now', no: 'set up now' },
       },
     ],

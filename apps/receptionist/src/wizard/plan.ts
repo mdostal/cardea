@@ -780,7 +780,7 @@ function resolve(
     answers,
   );
   const choices = SETUP_CHOICES.flatMap((choice, index) => {
-    const header = coreStep(choiceHeader(choice));
+    const header = coreStep(choiceHeader(choice, byPhone));
     header.view.skipField = `${choice.id}.skip`;
     header.view.title = `${index + 1} / ${SETUP_CHOICES.length} · ${choice.title}`;
     const section = skipped(choice.id) ? [header] : [header, ...sections[choice.id]];
