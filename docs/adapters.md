@@ -131,7 +131,7 @@ Every option a study recommends gets an adapter. Until it is built, the menus sh
 | What | Planned entries |
 |---|---|
 | Phone carriers (`numbers`, from `docs/research/carriers.md`) | A SIP trunk (Commio first, then Flowroute, DIDWW, voip.ms, Plivo Zentrunk; PANT-3025) |
-| Servers to rent (`host`) | Netcup (PANT-3028), Contabo (PANT-3030), Hetzner (PANT-3031), Vultr (PANT-3032) |
+| Servers to rent (`host`) | Netcup (PANT-3028), Contabo (PANT-3030), Hetzner (PANT-3031) |
 
 - **`adapters list`** (CLI, API and MCP) lists them after the built adapters of their capability with the state `planned`, the `ticket` and the `about` line, and no `choose` command. OVH US, IONOS, Vultr and DigitalOcean are selectable under `host`. The other server providers remain planned. `adapters show` of a planned id says it is planned and names the ticket.
 - **The terminal wizard** lists them after the built choices, dimmed with "planned" and their ticket, unnumbered and skipped by the cursor. Typing one is refused with its ticket. Planned carriers follow Plivo and Twilio in "Carrier"; planned servers follow "A server of yours" in "Where Cardea runs".
