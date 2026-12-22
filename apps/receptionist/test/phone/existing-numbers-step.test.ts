@@ -1,4 +1,5 @@
-// s11-one-phone: the wizard's "Your existing numbers" step. It follows the number step on the phone
+// s11-one-phone: the wizard's "Keep your current number? (optional)" step (titled "Your existing
+// numbers" until PANT-3162, walkthrough #9). It follows the number step on the phone
 // path, checks what it is given, and the old lines it names are carried into the phone intent.
 import { describe, expect, it } from 'vitest';
 import {
@@ -14,8 +15,11 @@ const OLD = '+12025550142';
 const OTHER = '+442079460999';
 
 describe('the existing numbers wizard step', () => {
-  it('is titled as the story names it and is optional', () => {
-    expect(EXISTING_NUMBERS_STEP.title).toBe('Your existing numbers');
+  it('is titled as a question about keeping the current number, with an example, and is optional', () => {
+    expect(EXISTING_NUMBERS_STEP.title).toBe('Keep your current number? (optional)');
+    expect(EXISTING_NUMBERS_STEP.help?.split('\n')[0]).toBe(
+      "For example, send your office line's calls on to the receptionist.",
+    );
     expect(EXISTING_NUMBERS_STEP.fields.map((f) => [f.name, f.required])).toEqual([[EXISTING_NUMBERS_KEY, false]]);
     expect(EXISTING_NUMBERS_STEP.check?.({})).toBeUndefined();
   });
