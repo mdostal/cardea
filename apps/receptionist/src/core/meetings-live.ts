@@ -7,6 +7,8 @@
 //
 // One receptionist's meetings only (D10): a meeting is left by the slug it was joined under.
 import { type ConversationLimits, firstNumberLimits, type Registry } from '@cardea/conversation';
+import { meetingDuplex } from '../adapters/voice-runtime/gemini-live/meeting.js';
+import { GEMINI_LIVE_RUNTIME_ID, type GeminiLiveRuntime } from '../adapters/voice-runtime/gemini-live/runtime.js';
 import { meetingSpeakingName } from '../character/meeting-name.js';
 import { readInstalledCharacter } from '../character/store.js';
 import type { ConversationHost } from '../contracts/channel.js';
@@ -418,6 +420,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
     };
     let conversation: Promise<ReceptionistRuntime> | undefined;
     let held: ReceptionistRuntime | undefined;
+    let speech: GeminiLiveRuntime | undefined;
     const about = meetingAbout(document, settings, invitation);
     const names = {
       receptionistName,
@@ -450,7 +453,8 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
           store,
           path: {
             channelId: joinerId,
-            runtimeId: 'meeting',
+            runtimeId: speech?.runtimeId ?? 'meeting',
+            ...(speech ? { realtime: { costMapping: speech.costMapping } } : {}),
             speech: () =>
               meetingSpeech(joinerId, deps.kinds(joinerId), target.platform, async () => {
                 const voice = await runtime.resolver.get(slug, 'tts');
@@ -498,6 +502,14 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       }),
     );
     const run = createMeetingRunner({
+      async duplex() {
+        const resolved = await runtime.resolver.get(slug, 'voice_runtime');
+        if (!resolved.ok || resolved.adapterId !== GEMINI_LIVE_RUNTIME_ID)
+          throw new Error('Meeting voice runtime unavailable');
+        speech = resolved.instance as GeminiLiveRuntime;
+        return meetingDuplex(speech, () => clock.now());
+      },
+      onRuntimeEvent: (id, event) => runtimeEventSink(live.bus, id)(event),
       onKnocks: guests.poll,
       scopeId: slug,
       receptionistName,
