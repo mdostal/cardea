@@ -82,6 +82,16 @@ function environOf(pid: number): Record<string, string> {
   );
 }
 
+/** Whether a frame the model received is sound below the level Cardea counts as a voice. */
+function silent(frame: Record<string, unknown>): boolean {
+  const data = (frame.realtimeInput as { audio?: { data?: string } } | undefined)?.audio?.data;
+  if (data === undefined) return false;
+  const pcm = Buffer.from(data, 'base64');
+  let sum = 0;
+  for (let i = 0; i + 1 < pcm.length; i += 2) sum += pcm.readInt16LE(i) ** 2;
+  return sum / (pcm.length / 2) < 520 ** 2;
+}
+
 const LINK = 'https://meet.google.com/abc-defg-hij';
 const SAID = 'Could we meet on Friday morning?';
 
@@ -316,7 +326,15 @@ describe.skipIf(skipped !== undefined)(
       // Synthetic meSpeak en-us recording of "Can you take a message?"
       const question = readFileSync(new URL('./gemini-live/question.wav', import.meta.url)).toString('base64');
       const end = await fixture.evaluate((f, data) => f.question(data), question);
-      expect(live.audioFrames()).toBeGreaterThan(10);
+      // The model answers once it has heard the question and the silence after it, as the real one does. On a
+      // busy machine the last words arrive after the page has played them, and a reply made before that is
+      // rightly dropped: the visitor is still talking.
+      await expect
+        .poll(() => live.audioFrames() > 10 && live.received.slice(-12).every(silent), {
+          interval: 20,
+          timeout: 10_000,
+        })
+        .toBe(true);
       live.hear('Can you take a message?');
       const data = Buffer.from(tone(900)).subarray(44).toString('base64');
       live.send({

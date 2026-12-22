@@ -93,11 +93,11 @@ describe('actions (cases 23, 24, 26 and 27)', () => {
     // And there is no email adapter, and every calendar adapter in this build is read-only.
     expect(ADAPTERS.map((adapter) => adapter.id).filter((id) => /email/.test(id))).toEqual([]);
     expect(ADAPTERS.map((adapter) => adapter.id).filter((id) => /calendar/.test(id))).toEqual([
-      'calendar.ics-feed',
       'calendar.calcom',
+      'calendar.calendly',
+      'calendar.ics-feed',
       'calendar.caldav',
       'calendar.google',
-      'calendar.calendly',
     ]);
   });
 
