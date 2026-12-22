@@ -116,7 +116,8 @@ export function screeningWithBrain(): CoreWizardStep {
 
 // The number format with an example in the operator's own country, and a number written as at home is
 // taken (PANT-2746, f16: ten of thirty simulated personas stopped at "international form").
-export function forwardTargetStep(country?: CountryCode): CoreWizardStep {
+/** `cost` is the carrier's own price for putting a caller through, when it has one. */
+export function forwardTargetStep(country?: CountryCode, cost?: string): CoreWizardStep {
   return {
     id: FORWARD_TARGET_STEP_ID,
     title: 'Where a fit caller is put through',
@@ -125,6 +126,7 @@ export function forwardTargetStep(country?: CountryCode): CoreWizardStep {
       `receptionist calls it ("the owner"). ${numberFormatHint(country)}`,
       'Leave the number empty to take a message from every caller. If you do not answer, the caller is',
       'asked for a message instead. Callers and the model never see the number.',
+      ...(cost ? [cost] : []),
     ].join('\n'),
     fields: [
       { name: FORWARD_NUMBER_KEY, label: 'Number to forward to (empty: messages only)', kind: 'text', required: false },
