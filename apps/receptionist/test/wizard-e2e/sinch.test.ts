@@ -7,13 +7,17 @@ import * as vitest from 'vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import * as speech from '../../src/adapters/channel/phone-plivo/media.js';
+import { SINCH_STREAM_PREVIEW } from '../../src/adapters/channel/phone-sinch/descriptor.js';
 import { sinchSignature } from '../../src/adapters/channel/phone-sinch/protocol.js';
 import { sinchNumbers } from '../../src/adapters/numbers/sinch/adapter.js';
+import { SINCH_PRICES } from '../../src/adapters/numbers/sinch/descriptor.js';
+import { collectAnswers } from '../../src/wizard/setup.js';
 import { fixtureDecisions } from '../adapters/phone/helpers.js';
 import { numbersConformance } from '../conformance/numbers.suite.js';
 import { loopbackTransport, waitFor } from '../support/fake-carrier-net.js';
-import { FORWARD_NUMBER, fakeInstall, SLUG } from '../support/fake-providers.js';
+import { FIT_CRITERIA, FORWARD_NUMBER, fakeInstall, MODEL_KEY, SLUG, SPEECH_KEY } from '../support/fake-providers.js';
 import { SINCH_KEYS, SINCH_NUMBER, sinchAnswers, sinchServer, sinchWebhook, ulid } from '../support/fake-sinch.js';
+import { scriptedPrompter } from '../wizard/support.js';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -291,4 +295,41 @@ describe('Sinch calls', () => {
       expect((await post('voice', 'call.incoming', { session: ulid() })).status).toBe(200);
     });
   });
+});
+
+it('the terminal says prices are on request and streams are a preview, then buys only the typed number', async () => {
+  const fake = sinchServer().stub();
+  const h = fakeInstall();
+  try {
+    const prompter = scriptedPrompter({
+      slug: SLUG,
+      brand: 'Example Studio',
+      blurb: 'Design consulting.',
+      'adapters.llm': 'llm.openai',
+      'llm.openai.API_KEY': MODEL_KEY,
+      'screening.fit_criteria': FIT_CRITERIA,
+      'forward.number': FORWARD_NUMBER,
+      'reach.phone': true,
+      'reach.carrier': 'sinch',
+      'numbers.sinch.PROJECT_ID': SINCH_KEYS.projectId,
+      'numbers.sinch.KEY_ID': SINCH_KEYS.keyId,
+      'numbers.sinch.KEY_SECRET': SINCH_KEYS.keySecret,
+      'numbers.sinch.SERVICE_ID': SINCH_KEYS.serviceId,
+      'numbers.sinch.number_choice': 'search_and_buy',
+      'channel.phone-sinch.DEEPGRAM_API_KEY': SPEECH_KEY,
+      'phone.number': ['', SINCH_NUMBER],
+      'phone.confirm': SINCH_NUMBER,
+    });
+    const init = await h.run(['init'], {
+      collect: (answers) => collectAnswers({ registry: h.registry, prompter, answers }),
+    });
+    expect(init.err).toBe('');
+    const shown = prompter.shown.join(' ');
+    expect(shown).toContain(SINCH_PRICES);
+    expect(shown).toContain(SINCH_STREAM_PREVIEW);
+    expect(init.out).toContain('phone: ready');
+    expect([...fake.active.keys()]).toEqual([SINCH_NUMBER]);
+  } finally {
+    await h.close();
+  }
 });
