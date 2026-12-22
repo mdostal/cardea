@@ -300,7 +300,7 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     },
     twilio: { label: 'Twilio', about: 'One account for the calls and the speech; nothing else to connect.' },
   },
-  'meetings.stt': {
+  'meetings.hearing': {
     captions: {
       label: 'Meet captions (recommended)',
       about: 'Use the text from Meet without an extra transcription charge.',

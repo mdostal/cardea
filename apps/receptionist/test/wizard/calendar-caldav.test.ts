@@ -50,7 +50,7 @@ it('one chosen calendar, one window', async () => {
     'meetings.join',
     'meetings.select',
     'meetings.invite_address',
-    'meetings.stt',
+    'meetings.hearing',
     'meetings.opening_line',
     CALENDAR_CHOICE_FIELD,
   ]);

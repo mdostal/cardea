@@ -49,7 +49,7 @@ try {
   const rows = files.map((_, i) => ({ question: i + 1 }));
   for (const mode of ['captions', 'stt.google', 'voice_runtime']) {
     await input.question(
-      `Keep the visitor in this room. Set meetings.stt to ${mode}, rejoin with the receptionist and press Enter after its greeting. `,
+      `Keep the visitor in this room. Set meetings.hearing to ${mode}, rejoin with the receptionist and press Enter after its greeting. `,
     );
     for (const [i, file] of files.entries()) {
       rows[i][mode] = await measure(file);

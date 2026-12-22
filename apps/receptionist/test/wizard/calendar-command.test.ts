@@ -46,10 +46,10 @@ describe('the calendar setup command (J3.24, J3.25, J3.131)', { timeout: 120_000
       mode: 0o600,
       flag: 'a',
     });
-    const run = await rig.atTerminal(CALENDAR_WIZARD, { ...feedReplies(server.url), 'meetings.stt': 'stt.google' });
+    const run = await rig.atTerminal(CALENDAR_WIZARD, { ...feedReplies(server.url), 'meetings.hearing': 'stt.google' });
     expect(run.err).toBe('');
     expect(run.code).toBe(0);
-    expect(await meetingsOf(rig)).toMatchObject({ stt: 'stt.google' });
+    expect(await meetingsOf(rig)).toMatchObject({ hearing: 'stt.google' });
     expect(secretsEnv(setup.home)).toContain(`CARDEA_SECRET__STUDIO__STT_PGOOGLE__API_KEY=${key}`);
     expect(holding(setup.home, key)).toEqual(['secrets.env']);
     expect(run.out + run.prompter.shown.join(' ')).not.toContain(key);
@@ -71,7 +71,7 @@ describe('the calendar setup command (J3.24, J3.25, J3.131)', { timeout: 120_000
       'meetings.join',
       'meetings.select',
       'meetings.invite_address',
-      'meetings.stt',
+      'meetings.hearing',
       'meetings.opening_line',
     ]);
 
@@ -254,7 +254,7 @@ describe('the calendar setup command (J3.24, J3.25, J3.131)', { timeout: 120_000
       'meetings.join',
       'meetings.select',
       'meetings.invite_address',
-      'meetings.stt',
+      'meetings.hearing',
       'meetings.opening_line',
     ]);
     expect(await calendarOf(rig)).toEqual({ id: 'calendar.other', settings: {} });

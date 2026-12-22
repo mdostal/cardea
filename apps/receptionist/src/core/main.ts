@@ -1219,7 +1219,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       if (!origin) return;
       const { home } = origin;
       const { document } = await readReceptionistFile(home, scope.id as Slug, readSettings);
-      const mode = meetingsOf(document).stt;
+      const mode = meetingsOf(document).hearing;
       if (mode === 'captions') return;
       if (mode === 'stt.google') {
         const key =

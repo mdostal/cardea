@@ -26,14 +26,14 @@ const joiners = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `chann
 describe('J3.129 settings: the meetings block', () => {
   it('switches Meet listening with terminal confirmation on the same install', async () => {
     const h = await settingsHome();
-    const command = ['settings', 'set', 'studio', 'meetings.stt'];
+    const command = ['settings', 'set', 'studio', 'meetings.hearing'];
     expect((await h.run([...command, 'stt.google', '--yes'])).code).toBe(1);
     for (const mode of ['stt.google', 'voice_runtime', 'captions']) {
       const changed = await h.run([...command, mode], { confirm: async () => true });
       expect(changed.err).toBe('');
       expect(changed.code).toBe(0);
       expect((await h.run(['settings', 'show', 'studio'])).out).toContain(
-        `meetings.stt                        ${mode}`,
+        `meetings.hearing                    ${mode}`,
       );
     }
   });
@@ -191,7 +191,7 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.order': 'dial_in, browser, hosted',
       'meetings.record_audio': false,
       'meetings.say_title': true,
-      'meetings.stt': 'captions',
+      'meetings.hearing': 'captions',
       'meetings.listen': 'conversation',
       'meetings.stance': 'meeting',
       'meetings.dial_in.allowed_countries': 'own',

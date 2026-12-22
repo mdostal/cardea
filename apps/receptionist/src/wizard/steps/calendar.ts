@@ -36,7 +36,7 @@ export const JOIN_MEETINGS_KEY = 'meetings.join';
 /** What an existing receptionist uses now; Enter keeps it. */
 export type InvitationsAsk = Pick<MeetingSettings, 'select' | 'invite_address' | 'opening_line'> & {
   /** Whether it joins meetings now: Enter keeps it ('off' means it does not). */
-  stt?: (typeof MEETING_STT)[number];
+  hearing?: (typeof MEETING_STT)[number];
   auto_join?: MeetingSettings['auto_join'];
   /** Whether at least one configured meeting joiner can record audio. */
   canRecord?: boolean;
@@ -165,12 +165,12 @@ export function openingLineStep(kept?: InvitationsAsk, brand?: string): CoreWiza
     ].join('\n'),
     fields: [
       {
-        name: 'meetings.stt',
+        name: 'meetings.hearing',
         label: 'How to listen in Google Meet',
         kind: 'choice',
         choices: [...MEETING_STT],
         required: false,
-        default: kept?.stt ?? 'captions',
+        default: kept?.hearing ?? 'captions',
       },
       {
         name: OPENING_LINE_KEY,
@@ -181,7 +181,7 @@ export function openingLineStep(kept?: InvitationsAsk, brand?: string): CoreWiza
       },
     ],
     check(answers) {
-      if (answers['meetings.stt'] !== undefined && !MEETING_STT.some((v) => v === answers['meetings.stt']))
+      if (answers['meetings.hearing'] !== undefined && !MEETING_STT.some((v) => v === answers['meetings.hearing']))
         return 'Choose a listed way to listen.';
       const raw = answers[OPENING_LINE_KEY];
       if (raw === undefined || raw === '') return undefined;
@@ -199,14 +199,14 @@ export function invitationsFrom(answers: Answers): InvitationsChoice | undefined
   if (answers[JOIN_MEETINGS_KEY] === false) return { join: false };
   const select = MEETING_SELECT.find((value) => value === answers[INVITATIONS_SELECT_KEY]);
   if (select === undefined) return undefined;
-  const stt = MEETING_STT.find((v) => v === answers['meetings.stt']);
+  const hearing = MEETING_STT.find((v) => v === answers['meetings.hearing']);
   const rawOpening = typeof answers[OPENING_LINE_KEY] === 'string' ? answers[OPENING_LINE_KEY].trim() : '';
   const opening_line = rawOpening !== '' && rawOpening !== DEFAULT_MEETING_OPENING_LINE ? rawOpening : undefined;
   const record_audio =
     typeof answers[MEETING_RECORD_AUDIO_KEY] === 'boolean' ? answers[MEETING_RECORD_AUDIO_KEY] : undefined;
   return {
     ...(answers[JOIN_MEETINGS_KEY] === true ? { join: true } : {}),
-    ...(stt ? { stt } : {}),
+    ...(hearing ? { hearing } : {}),
     select,
     ...(asksForAddress(answers) ? { invite_address: addressOf(answers[INVITE_ADDRESS_KEY]) } : {}),
     ...(opening_line === undefined ? {} : { opening_line }),
