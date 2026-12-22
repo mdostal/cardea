@@ -59,6 +59,12 @@ export interface TtsAdapter {
   /** The longest text of one call, in characters. A longer one is refused, never cut. */
   readonly maxChars: number;
   speak(req: SpeechRequest): Promise<SpeechAudio>;
+  /**
+   * The same speech while it is still being made, so a live call starts talking sooner: mono 16-bit
+   * samples at 24 kHz, in order. Absent when the voice gives finished audio only. Throws
+   * `TtsError`; it does not retry, because a caller that has heard nothing yet can still use `speak`.
+   */
+  stream?(req: Omit<SpeechRequest, 'format'>): AsyncIterable<Uint8Array>;
 }
 
 const ascii = (bytes: Uint8Array, at: number, text: string): boolean =>
