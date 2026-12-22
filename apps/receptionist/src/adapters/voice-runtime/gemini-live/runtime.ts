@@ -16,6 +16,7 @@ import {
   type LiveConnect,
   type LiveSocket,
   type MediaSocket,
+  type PcmMedia,
   type RealtimeSetupSource,
 } from './session.js';
 import type { LiveWire } from './wire.js';
@@ -49,9 +50,9 @@ export const GEMINI_LIVE_COST_MAPPING: RealtimeCostMapping = Object.freeze({
 const TRY_AGAIN_LATER = 1013;
 
 /** The phone's media stream for one call, and the channel's own speech for when Live is closed. */
-export interface LiveMedia {
+export interface LiveMedia<T = MediaSocket> {
   roomSound?: () => Promise<RoomSoundMixer | undefined>;
-  socket: MediaSocket;
+  socket: T;
   streamId: string;
   /** The channel's speech provider: lines are spoken with it when no TTS voice is set, and it transcribes a held call. */
   speech?: { speak(text: string, signal: AbortSignal): Promise<Buffer>; listen: CallerListen };
@@ -73,7 +74,7 @@ export interface GeminiLiveDeps {
 export interface GeminiLiveRuntime extends VoiceRuntimeAdapter {
   readonly costMapping: RealtimeCostMapping;
   /** Hands over the phone's media stream for a session id; `attach` with the same id starts the call on it. */
-  bindMedia(sessionId: string, media: LiveMedia): void;
+  bindMedia(sessionId: string, media: LiveMedia<MediaSocket | PcmMedia>): void;
   session(sessionId: string): LiveCallSession | undefined;
   handOff(sessionId: string, targetId: string, opts?: { speak?: string }): Promise<void>;
   /** An operator holds the call: Live is closed until `release`. */
@@ -122,7 +123,7 @@ export const wsConnect: LiveConnect = (url, headers) => {
 };
 
 export function createGeminiLiveRuntime(deps: GeminiLiveDeps): GeminiLiveRuntime {
-  const pending = new Map<string, LiveMedia>();
+  const pending = new Map<string, LiveMedia<MediaSocket | PcmMedia>>();
   const sessions = new Map<string, LiveCallSession>();
   const holds = new Set<Promise<void>>();
   let draining = false;
@@ -167,7 +168,7 @@ export function createGeminiLiveRuntime(deps: GeminiLiveDeps): GeminiLiveRuntime
         throw new Error(`${GEMINI_LIVE_RUNTIME_ID} needs a conversation with a realtime governor`);
       }
       pending.delete(sessionId);
-      const speak = speakLines ?? media.speech?.speak;
+      const speak = 'onInput' in media.socket ? media.socket.synthesize : (speakLines ?? media.speech?.speak);
       if (speak === undefined) throw new Error(`${GEMINI_LIVE_RUNTIME_ID} needs a voice for its fixed lines`);
       const session = createLiveCallSession({
         streamId: media.streamId,

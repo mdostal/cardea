@@ -29,7 +29,7 @@ interface AudioSource {
   buffer: PageAudioBuffer;
   loop?: boolean;
   connect(destination: unknown): void;
-  start(): void;
+  start(when?: number): void;
   stop(): void;
   disconnect(): void;
   onended: () => void;
@@ -72,6 +72,8 @@ interface PageImage {
 }
 declare const AudioContext: new () => {
   createMediaStreamDestination(): { stream: PageStream };
+  currentTime: number;
+  createBuffer(channels: number, length: number, rate: number): PageAudioBuffer;
   createBufferSource(): AudioSource;
   createGain(): RoomGain;
   createAnalyser?(): PageAnalyser;
@@ -393,7 +395,12 @@ export function installVoice(camera?: MeetCameraBoot) {
     const headroom = current ? Math.max(0, 1 - peak(current.buffer)) : 1;
     room.volume.gain.value = Math.min(1, headroom / room.peak);
   };
+  const queued = new Set<AudioSource>();
+  let next = 0;
   const stop = () => {
+    for (const source of queued) source.stop();
+    queued.clear();
+    next = 0;
     generation++;
     const playing = !!current;
     current?.stop();
@@ -441,6 +448,28 @@ export function installVoice(camera?: MeetCameraBoot) {
         limitRoom();
         source.start();
       },
+      async pcm(encoded: string) {
+        const token = generation;
+        await context.resume();
+        if (token !== generation) return;
+        const samples = new Int16Array(Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)).buffer);
+        const source = context.createBufferSource();
+        source.buffer = context.createBuffer(1, samples.length, 24000);
+        const data = source.buffer.getChannelData(0);
+        samples.forEach((value, i) => {
+          data[i] = value / 32768;
+        });
+        source.connect(output);
+        if (analyser) source.connect(analyser);
+        queued.add(source);
+        source.onended = () => {
+          queued.delete(source);
+          source.disconnect();
+        };
+        next = Math.max(next, context.currentTime);
+        source.start(next);
+        next += samples.length / 24000;
+      },
       async play(encoded: string) {
         stop();
         const token = generation;
@@ -487,6 +516,7 @@ export function installVoice(camera?: MeetCameraBoot) {
 interface MeetWindow {
   top: MeetWindow;
   cardeaVoice: {
+    pcm(encoded: string): Promise<void>;
     play(encoded: string): Promise<number | undefined>;
     stop(): number | undefined;
     roomSound(encoded: string): Promise<void>;
@@ -529,13 +559,19 @@ export function snapshot() {
     Array.from(document.querySelectorAll('button')).some((b) =>
       re.test((b.getAttribute('aria-label') ?? b.textContent ?? '').trim()),
     );
-  const captionsOn =
-    document.querySelector('[role="region"][aria-label="Captions"], [data-captions-region]') !== null ||
-    labelled(/^turn off captions/i);
+  const region = document.querySelector('[role="region"][aria-label="Captions"], [data-captions-region]');
+  const captionsOn = region !== null || labelled(/^turn off captions/i);
   const othersSpeaking = Array.from(document.querySelectorAll('[data-participant-id][data-speaking="true"]')).some(
     (tile) => tile.getAttribute('data-self') !== 'true',
   );
-  return { captions, count: count ? Number(count) : undefined, captionsOn, othersSpeaking };
+  const unreadable = !!region?.textContent?.trim() && !captions.some((row) => row.text && row.speaker);
+  return {
+    ...(unreadable ? { unreadable: true } : {}),
+    captions,
+    count: count ? Number(count) : undefined,
+    captionsOn,
+    othersSpeaking,
+  };
 }
 
 export function captionReader() {
@@ -562,7 +598,8 @@ export function captionReader() {
 export function meetPage(page: Page, capture = false) {
   const button = (name: RegExp) => page.getByRole('button', { name }).first();
   const hangup = button(/^leave call/i);
-  const join = button(/^(join now(?: without camera)?|ask to join)$/i);
+  // "Switch here" shows when a stopped service is still counted as in the call.
+  const join = button(/^(join now(?: without camera)?|ask to join|switch here)$/i);
   const guest = page.getByRole('textbox', { name: /your name/i }).first();
   const denied = page
     .getByText(/^(?:you can.t join this (?:video )?call|your request to join was denied|you weren.t let in)/i)
@@ -573,7 +610,15 @@ export function meetPage(page: Page, capture = false) {
   const allow = button(/^allow microphone(?: and camera)?$/i);
   const problem = button(/^(microphone problem|show more info about microphone permission)/i);
   const recoverMic = async () => {
-    await live.or(muted).or(problem).or(allow).first().waitFor({ timeout: 3000 });
+    const control = live.or(muted).or(problem).or(allow).first();
+    // A page that shows no microphone control has nothing to recover.
+    if (
+      !(await control.waitFor({ timeout: 3000 }).then(
+        () => true,
+        () => false,
+      ))
+    )
+      return;
     if (await live.isVisible()) return;
     const recovering = (await problem.isVisible()) || (await allow.isVisible());
     if (recovering) {
@@ -602,17 +647,25 @@ export function meetPage(page: Page, capture = false) {
     const off = button(/^turn on captions/i)
       .or(item(/^turn on captions/i))
       .first();
-    const menu = item(/^captions and translation$/i);
+    // Meet's newer layout keeps the switch in its "Captions and translation" menu, on the bar or under "More options".
+    const menu = button(/^captions and translation/i)
+      .or(item(/^captions and translation$/i))
+      .first();
     const more = button(/^more options/i);
     await off.or(on).or(menu).or(more).first().waitFor({ timeout: 10000 });
+    if (await off.isVisible()) return off.click({ timeout: 3000 });
     if (await on.isVisible()) return;
-    if (!(await off.isVisible())) {
-      if (!(await menu.isVisible())) await more.click({ timeout: 3000 });
-      await menu.or(off).or(on).first().waitFor({ timeout: 3000 });
+    if (await page.locator('[role="region"][aria-label="Captions"], [data-captions-region]').count()) return;
+    if (!(await menu.isVisible())) await more.click({ timeout: 3000 });
+    await menu.or(off).or(on).first().waitFor({ timeout: 3000 });
+    try {
       if (await menu.isVisible()) await menu.click({ timeout: 3000 });
-      await off.or(on).first().waitFor({ timeout: 3000 });
+      await off.or(on).first().waitFor({ timeout: 5000 });
+      if (await off.isVisible()) await off.click({ timeout: 3000 });
+    } finally {
+      if (await page.getByRole('dialog', { name: /^captions and translation/i }).count())
+        await page.keyboard.press('Escape');
     }
-    if (await off.isVisible()) await off.click({ timeout: 3000 });
   };
   return {
     admitted: () => admitted,
@@ -667,14 +720,16 @@ export function meetPage(page: Page, capture = false) {
       await join.click({ timeout: 5000 });
       if (/ask to join/i.test(knock)) waiting();
       await hangup.or(denied).or(signIn).first().waitFor({ timeout: 300000 });
-      admitted = await hangup.isVisible();
-      if (!admitted) return (await signIn.isVisible()) ? 'sign_in_required' : 'not_admitted';
+      if (await denied.isVisible()) return 'not_admitted';
+      if (await signIn.isVisible()) return 'sign_in_required';
+      admitted = true;
       await recoverMic();
-      await ensureCaptions();
+      // It is in the meeting: captions that cannot be turned on yet are tried again while it reads them.
+      await ensureCaptions().catch(() => {});
     },
     async capture(cb?: (packet: unknown) => void) {
       receive = cb;
-      return installed && page.evaluate(toggleCapture, !!cb);
+      return installed && page.evaluate<boolean, boolean | 'pause'>(toggleCapture, cb ? true : 'pause');
     },
     ensureCaptions,
     /** What the tab shows about breakout rooms; with `act`, presses that prompt's button. */
@@ -689,6 +744,7 @@ export function meetPage(page: Page, capture = false) {
       }
       return page.evaluate(snapshot);
     },
+    pcm: (audio: Buffer) => page.evaluate((data) => window.cardeaVoice.pcm(data), audio.toString('base64')),
     play: (audio: Uint8Array) =>
       page.evaluate((data) => window.cardeaVoice.play(data), Buffer.from(audio).toString('base64')),
     stop: () => page.evaluate(() => window.cardeaVoice.stop()),

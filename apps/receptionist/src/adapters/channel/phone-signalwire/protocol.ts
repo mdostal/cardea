@@ -1,5 +1,6 @@
 import type { PublicRequest, PublicSocket } from '../../../contracts/public-routes.js';
 import { mulaw8kToPcm16k, pcmToMulaw8k } from '../../voice-runtime/phone-audio.js';
+import type { Dialect } from '../phone-plivo/dialect.js';
 import { verifyTwilioRequest } from '../phone-twilio/signature.js';
 
 export type Codec = 'PCMU@8000h' | 'L16@16000h';
@@ -78,5 +79,20 @@ export function streamSocket(socket: PublicSocket, codec: Codec, callId: string,
         socket.send(JSON.stringify({ event: 'mark', streamSid, mark: { name: frame.name } }));
       else if (frame.event === 'clearAudio') socket.send(JSON.stringify({ event: 'clear', streamSid }));
     },
+  };
+}
+
+export function signalWire(codec: Codec): Dialect {
+  return {
+    codec,
+    form: signedForm,
+    callId: /^[-a-f\d]{32,36}$/i,
+    stream: (url, ticket) =>
+      `<Connect><Stream url="${url}" codec="${codec}" authorizationBearerToken="${ticket}"/></Connect>`,
+    ticket(req) {
+      const header = req.headers.authorization;
+      return typeof header === 'string' ? /^Bearer ([a-f\d]{48})$/.exec(header)?.[1] : undefined;
+    },
+    socket: (socket, callId, ticket) => streamSocket(socket, codec, callId, ticket),
   };
 }

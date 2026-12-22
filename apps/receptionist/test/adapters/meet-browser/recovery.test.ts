@@ -107,8 +107,10 @@ describe.skipIf(!executablePath)('PANT-2805 synthetic Meet pages in Chromium', (
     const run = rig.runner.start({ meetingId: MEETING_ID, source: { eventUid: 'example' }, target });
     try {
       if (exit === 'broken') {
-        expect(await run.done).toMatchObject({ state: 'ended', reason: 'lost' });
-        expect(page.isClosed()).toBe(true);
+        // No captions switch: it stays in the call it was let into, and keeps trying.
+        await expect.poll(() => rig.store.latest(MEETING_ID)?.state, { timeout: 30000 }).toBe('in_meeting');
+        expect(await page.evaluate('window.knocks')).toBe(1);
+        expect(page.isClosed()).toBe(false);
         return;
       }
       await expect.poll(() => rig.store.latest(MEETING_ID)?.state, { timeout: 12000 }).toBe('in_meeting');

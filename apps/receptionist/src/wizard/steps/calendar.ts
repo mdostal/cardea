@@ -16,12 +16,6 @@ import { MEETING_RECORD_AUDIO_KEY } from './recording.js';
 
 export const INVITATIONS_STEP_ID = 'invitations';
 
-/**
- * On the review page of any setup with a calendar (S13.5, D16): the calendar policy is the operator's own
- * file, imported after setup with a command a person approves at the terminal.
- */
-export const CALENDAR_POLICY_NOTE =
-  'Calendar policy (hard blocks, booking tiers and their pages, fallbacks): not asked here. Write it in a file like examples/calendar-policy.example.yaml, then run: cardea policy import <slug> --file <your-policy.yaml> (you confirm it at the terminal).';
 export const INVITE_ADDRESS_STEP_ID = 'invite_address';
 export const JOIN_MEETINGS_STEP_ID = 'meetings_join';
 export const OPENING_LINE_STEP_ID = 'meeting_opening_line';
@@ -156,6 +150,8 @@ export function openingLineStep(kept?: InvitationsAsk, brand?: string): CoreWiza
       'Not sure? Keep the standard line: it says the receptionist is an AI, which the law asks for in some',
       'places, such as the EU. {name} and {answers_for} are filled in for you. What is being recorded is',
       'always said after this line.',
+      'After this disclosure, Google Meet participant audio goes to Google with Gemini Live or to OpenAI',
+      'with LiveKit speech recognition. In addressed mode Gemini receives only addressed captions and follow-ups.',
       // The line as it will be heard, the name filled in (PANT-3161).
       `It will sound like: "${openingLinePreview(line, brand)}"`,
     ].join('\n'),
