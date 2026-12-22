@@ -251,7 +251,7 @@ export function meetingContacts(mechanism: AdapterMechanism) {
             rank: i + 1,
             contact: row.id,
             state: row.state,
-            name: decode(row).find((v) => v.field === 'name')?.value ?? '',
+            name: (JSON.parse(row.evidence) as Evidence[]).find((v) => v.field === 'name')?.value ?? '',
             fit: row.fit,
             // A segment removed since the build no longer counts.
             segments: (JSON.parse(row.segments) as number[]).flatMap((n) => {
