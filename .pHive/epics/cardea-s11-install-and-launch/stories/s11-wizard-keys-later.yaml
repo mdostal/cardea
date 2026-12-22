@@ -1,0 +1,9 @@
+id: s11-wizard-keys-later
+epic: cardea-s11-install-and-launch
+title: Finish setup before entering provider keys
+status: done
+ticket: PANT-3163
+proof:
+- apps/receptionist/test/wizard-e2e/key-later.test.ts
+acceptance_criteria:
+- Show how to supply missing keys and keep calls disabled until the keys are configured.

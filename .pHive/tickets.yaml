@@ -260,3 +260,12 @@ tickets:
   PANT-3215:
     kind: plan
     why: "Planned shared desk routing, scam screening and decision history for cardea-s13-inbound-desk (docs/orchestration.md); .pHive only."
+  PANT-2554:
+    kind: plan
+    why: "Planned calendar assistants in cardea-s15-calendar-assistants and recorded D103."
+  PANT-3261:
+    kind: test
+    why: "Wait for the URL change in the cloudflared restart test."
+  PANT-3275:
+    kind: test
+    why: "Extend the packaging test timeout on CPU-limited builders."
