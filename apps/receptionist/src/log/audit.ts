@@ -338,6 +338,7 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   // Meetings (meetings plan 4.6). An address (invite_address, operator_address, trusted_organisers) is never recorded.
   [/^meetings\.auto_join$/, z.enum(['trusted_organisers', 'anyone', 'off'])],
   [/^meetings\.select$/, z.enum(['attendee', 'every_event'])],
+  [/^meetings\.hearing$/, z.enum(['captions', 'stt.google', 'voice_runtime'])],
   [/^meetings\.listen$/, z.enum(['conversation', 'addressed'])],
   [/^meetings\.stance$/, z.enum(['auto', 'host', 'meeting', 'screen'])],
   [/^meetings\.record_audio$/, z.enum(BOOLEAN_VALUES)],

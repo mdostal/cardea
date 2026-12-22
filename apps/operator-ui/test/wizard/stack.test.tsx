@@ -148,8 +148,9 @@ it('S11.29 lists the stack with the recommended pieces marked, and one click kee
   // The help's own copy of the list is not shown beside it.
   expect(screen.queryByText(/chosen in Where it runs; recommended/)).toBeNull();
 
-  // Both ways on are offered; one click keeps the recommended set.
-  expect(screen.getByRole('button', { name: 'Choose each piece' })).toBeTruthy();
+  // Both ways on are offered; the recommended set is the primary button, so Enter takes it (PANT-3162, #12).
+  expect(screen.getByRole('button', { name: 'Choose each piece' }).getAttribute('type')).not.toBe('submit');
+  expect(screen.getByRole('button', { name: 'Use the recommended set' }).getAttribute('type')).toBe('submit');
   await click('Use the recommended set');
   expect(await screen.findByText(review)).toBeTruthy();
   expect(calls.at(-1)?.input).toEqual({

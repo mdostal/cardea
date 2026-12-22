@@ -567,6 +567,11 @@ export function planSetup(
   }
 
   const invitations = holdsCalendar ? undefined : invitationsFrom(answers);
+  if (invitations?.hearing === 'stt.google') {
+    const copy = meetingKey(slug.slug, input);
+    if (!copy) return refused('Google listening needs your Google model key. Set it first or choose captions.');
+    secrets.push(copy);
+  }
   if (holdsCalendar) {
     const adapterId = calendar?.adapter ?? undefined;
     const own = fields.filter((field) => isCalendarKey(field.name, adapterId));
@@ -914,6 +919,10 @@ export async function heldForCopies(
   read: (key: SecretKey) => Promise<string | undefined>,
 ): Promise<ReadonlyMap<string, Secret>> {
   const held = new Map<string, Secret>();
+  if (capability === CALENDAR_CAPABILITY && answers['meetings.hearing'] === 'stt.google') {
+    const key = await read(secretKey(slug, 'llm.google', 'API_KEY'));
+    if (key) held.set('llm.google.API_KEY', Secret.of(key));
+  }
   const chosen = String(answers[adapterChoiceKey(capability)] ?? '');
   const prefix = adapterFieldKey(chosen, '');
   const own = Object.fromEntries(
@@ -928,6 +937,18 @@ export async function heldForCopies(
     if (value !== undefined) held.set(from, Secret.of(value));
   }
   return held;
+}
+
+function meetingKey(slug: Slug, input: WizardApplyInput): PlannedSecret | undefined {
+  const field = 'llm.google.API_KEY';
+  const value = input.secrets.get(field) ?? input.held?.get(field);
+  if (value)
+    return {
+      field: 'meetings.hearing',
+      key: secretKey(slug, 'stt.google', 'API_KEY'),
+      entry: 'stt.google/API_KEY',
+      value,
+    };
 }
 
 /** Works out, from complete answers of one capability's steps, the adapter choice and the values to store. Pure. */
@@ -961,5 +982,10 @@ export function planCapability(
   const unconfirmed = privateCalendarProblem(answers, by);
   if (unconfirmed !== undefined) return refused(unconfirmed);
   const invitations = invitationsFrom(answers);
+  if (invitations?.hearing === 'stt.google') {
+    const copy = meetingKey(slug, input);
+    if (!copy) return refused('Google listening needs your Google model key. Set it first or choose captions.');
+    setup.secrets.push(copy);
+  }
   return invitations === undefined ? setup : { ...setup, invitations };
 }
