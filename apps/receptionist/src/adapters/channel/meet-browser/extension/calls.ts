@@ -32,6 +32,7 @@ export const PAGE_CALLS = Object.freeze({
   meetAccount,
   meetDoor,
   readPanel,
+  writePanel,
   readRooms,
   snapshot,
   toggleCapture,
