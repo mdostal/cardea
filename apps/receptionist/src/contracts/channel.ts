@@ -122,6 +122,12 @@ export interface LiveConversation {
    */
   hold?(held: boolean): void;
   /**
+   * When the call-length limit (`maxDurationMs`) ends the conversation, in milliseconds on the
+   * engine's clock (PANT-3304). The operator holding the call is warned ahead of it. Optional for
+   * hosts without an engine behind them.
+   */
+  endsAt?(): number;
+  /**
    * What the engine counted so far (PANT-2889): the model's tokens in and out, and the characters of
    * the operator's lines (they reach the engine, not the event decorator, during a takeover). Facts
    * only, for the conversation's usage record. Optional for hosts without an engine behind them.
