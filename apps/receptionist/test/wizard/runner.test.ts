@@ -253,7 +253,11 @@ describe('R0.16 wizard runner (B6.2)', () => {
       },
     ]);
     const spy = applySpy();
-    const prompter = scriptedPrompter({ ...IDENTITY, 'adapters.memory': 'memory.keyed' });
+    const prompter = scriptedPrompter({
+      ...IDENTITY,
+      'stack.recommended': false,
+      'adapters.memory': 'memory.keyed',
+    });
     const result = await runWizard({ registry: testRegistry([keyed]), scripted: false, prompter, apply: spy.apply });
     expect(result.ok ? '' : result.reason).toBe('');
     expect(prompter.asked).toContain('memory.keyed.SPACE_KEY.later');
