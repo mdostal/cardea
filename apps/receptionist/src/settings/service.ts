@@ -246,7 +246,12 @@ async function writeSettings(tx: Store, document: SettingsDocument): Promise<num
 
 /** One protected meeting setting that setup changed, as its audit row says it: an address or line is never a value of one. */
 interface InvitationChange {
-  key: 'meetings.select' | 'meetings.invite_address' | 'meetings.opening_line' | 'meetings.record_audio';
+  key:
+    | 'meetings.auto_join'
+    | 'meetings.select'
+    | 'meetings.invite_address'
+    | 'meetings.opening_line'
+    | 'meetings.record_audio';
   from?: string;
   to?: string;
 }
@@ -257,19 +262,24 @@ function withInvitations(
   choice: InvitationsChoice | undefined,
 ): { document: SettingsDocument; changed: InvitationChange[] } {
   const now = meetingsOf(document);
-  const newSelect = choice !== undefined && choice.select !== now.select;
+  // A no turns joining off; a yes turns it back on only where it was off, so a narrower choice stands.
+  const autoJoin = choice?.join === false ? 'off' : choice?.join === true && now.auto_join === 'off' ? 'anyone' : undefined;
+  const newAutoJoin = autoJoin !== undefined && autoJoin !== now.auto_join;
+  const newSelect = choice?.select !== undefined && choice.select !== now.select;
   const newAddress = choice?.invite_address !== undefined && choice.invite_address !== now.invite_address;
   const newOpening = choice?.opening_line !== undefined && choice.opening_line !== now.opening_line;
   const newRecordAudio = choice?.record_audio !== undefined && choice.record_audio !== now.record_audio;
-  if (!newSelect && !newAddress && !newOpening && !newRecordAudio) return { document, changed: [] };
+  if (!newAutoJoin && !newSelect && !newAddress && !newOpening && !newRecordAudio) return { document, changed: [] };
   return {
     document: withMeetings(document, {
+      ...(newAutoJoin ? { auto_join: autoJoin } : {}),
       ...(newSelect ? { select: choice.select } : {}),
       ...(newAddress ? { invite_address: choice.invite_address } : {}),
       ...(newOpening ? { opening_line: choice.opening_line } : {}),
       ...(newRecordAudio ? { record_audio: choice.record_audio } : {}),
     }),
     changed: [
+      ...(newAutoJoin ? [{ key: 'meetings.auto_join' as const, from: now.auto_join, to: autoJoin }] : []),
       ...(newSelect ? [{ key: 'meetings.select' as const, from: now.select, to: choice.select }] : []),
       ...(newAddress ? [{ key: 'meetings.invite_address' as const }] : []),
       ...(newOpening ? [{ key: 'meetings.opening_line' as const }] : []),

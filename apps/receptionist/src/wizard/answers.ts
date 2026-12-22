@@ -30,7 +30,17 @@ import {
 } from './plan.js';
 import { answersRulesStep, answersStep } from './steps/answers.js';
 import { CONTEXT_ASKS_NOW_STEP, CONTEXT_ASKS_STEP } from './steps/context-asks.js';
-import { choiceHeader, IDENTITY_STEP, isSetupCapability, presetOf, SETUP_CHOICES, TYPE_STEP } from './steps/core.js';
+import { joinMeetingsStep } from './steps/calendar.js';
+import {
+  choiceHeader,
+  IDENTITY_STEP,
+  isSetupCapability,
+  presetOf,
+  SETUP_CHOICES,
+  setupGroup,
+  TYPE_STEP,
+} from './steps/core.js';
+import { integrationsStep, moreIntegrationsStep } from './steps/integrations.js';
 import { ADDRESS_STEP, ADDRESS_URL_STEP } from './steps/operator-address.js';
 import { EXISTING_NUMBERS_STEP, PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
 import { REACH_STEP } from './steps/reach.js';
@@ -38,7 +48,14 @@ import { RECORDING_STEP } from './steps/recording.js';
 import { ROOM_SOUND_STEP } from './steps/room-sound.js';
 import { FORWARD_TARGET_STEP, SCREENING_STEP } from './steps/screening.js';
 import { soundStep } from './steps/sound.js';
-import { normalizeStackAnswers, STACK_KEY, STACK_RECOMMENDED_KEY, STORAGE_PIECE, stackHeader } from './steps/stack.js';
+import {
+  isStackPiece,
+  normalizeStackAnswers,
+  STACK_KEY,
+  STACK_RECOMMENDED_KEY,
+  STORAGE_PIECE,
+  stackHeader,
+} from './steps/stack.js';
 import { STORAGE_ADAPTER_KEY, STORAGE_STEP } from './steps/storage.js';
 
 /** The largest file a `*_FILE` reference may name: a single key or token fits many times over. */
@@ -113,7 +130,18 @@ export function isTokenShaped(value: string): boolean {
 /** Every key an answers file may hold: the wizard's own fields and those of every registered adapter. */
 function knownFields(registry: Registry): Map<string, PlanField> {
   const fields = new Map<string, PlanField>();
+  // The integrations checklist's boxes (PANT-3161): one per integration this build can connect.
+  const integrations = registry.capabilities.filter(
+    (capability) =>
+      isSetupCapability(capability) &&
+      setupGroup(capability) === 'integrations' &&
+      !isStackPiece(capability) &&
+      setupAdapters(registry, capability).length > 0,
+  );
   for (const step of [
+    integrationsStep(integrations, {}),
+    moreIntegrationsStep(integrations, {}),
+    joinMeetingsStep(false),
     IDENTITY_STEP,
     TYPE_STEP,
     ...SETUP_CHOICES.map(choiceHeader),

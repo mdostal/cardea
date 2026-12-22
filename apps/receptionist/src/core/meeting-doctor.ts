@@ -153,7 +153,7 @@ export async function meetingDoctor(home: HomePath, slug: Slug, core: Pick<Adapt
       linkage(
         Boolean(booked && read && booked.calendar === read.calendar),
         !!reader,
-        meetings.select === 'attendee' && !meetings.invite_address,
+        meetings.auto_join !== 'off' && meetings.select === 'attendee' && !meetings.invite_address,
       ),
     );
     const answered = await attempt(async () => {
