@@ -84,6 +84,7 @@ import {
   setupAdapters,
 } from './plan.js';
 import type { WizardApplyInput, WizardScope } from './runner.js';
+import { sharedCalendar, withSharedAccount } from './shared-account.js';
 import {
   ANSWERS_ENABLED_KEY,
   ANSWERS_SECTION,
@@ -439,8 +440,19 @@ export function planSetup(
     }
     const adapter = registered.find((candidate) => candidate.id === chosen);
     if (adapter === undefined) return refused(`${adapterChoiceKey(ask.capability)} names no adapter of this version.`);
-    const own = fields.filter((field) => field.name.startsWith(adapterFieldKey(adapter.id, '')));
-    const setup = adapterSetup(adapter, slug.slug, own, input);
+    // Cal.com booking on this run's Cal.com calendar takes the calendar's account (PANT-3165): a held key waits (D41).
+    const shares = sharedCalendar(adapter.id, answers) !== undefined;
+    const own = shares
+      ? adapter.wizardSteps.flatMap((step) =>
+          step.fields.map((field) => ({ ...field, name: adapterFieldKey(adapter.id, field.name) })),
+        )
+      : fields.filter((field) => field.name.startsWith(adapterFieldKey(adapter.id, '')));
+    const setup = adapterSetup(
+      adapter,
+      slug.slug,
+      own,
+      shares ? { ...input, ...withSharedAccount(answers, input.secrets, holdsCalendar) } : input,
+    );
     if (!setup.ok) return setup;
     if (ask.capability === CALENDAR_CAPABILITY && holdsCalendar) {
       adapters[ask.capability] = null;
@@ -620,7 +632,15 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
 
   if (input.answers['adapters.booking'] && ctx.by.via !== 'cli' && input.answers['booking.event_type'] !== undefined)
     return refused('Set up booking at the terminal.');
-  const event = await checkBookingEvent(ctx.registry, input.answers, input.secrets, slug);
+  // A calendar key held for approval is not used to list the booking events (D41).
+  const event = await checkBookingEvent(
+    ctx.registry,
+    input.answers,
+    input.secrets,
+    slug,
+    undefined,
+    ctx.by.via !== 'cli',
+  );
   if (!event.ok) return refused(event.reason);
   // A held calendar is read when it is approved, never before: nothing of it is used until then.
   const tried = await tryCalendar(

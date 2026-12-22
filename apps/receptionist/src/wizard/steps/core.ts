@@ -27,6 +27,12 @@ export const SLUG_KEY = 'slug';
  */
 export const SECRET_LATER = '[later]';
 
+/**
+ * What an answers document holds for a `secret` field once its value is held elsewhere: typed at the
+ * prompt, or read by the answers loader from a file. The value itself is never an answer.
+ */
+export const SECRET_PROVIDED = '[provided]';
+
 /** True when the answers leave a carrier key for later: the phone path then waits for it. */
 export function keysLeftForLater(answers: Answers, prefix = ''): boolean {
   return Object.entries(answers).some(([key, value]) => value === SECRET_LATER && key.startsWith(prefix));
