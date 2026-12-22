@@ -56,9 +56,18 @@ export type DoorAction = '' | 'join' | 'unmute' | 'captions' | 'leave';
 
 /** Reads the way in and, with `act`, presses that one button. Returns what showed before the press. */
 export function meetDoor(act: DoorAction): DoorView {
-  const off: DoorView = { meet: false, inside: false, guest: false, denied: false, signIn: false, muted: false, voice: false };
+  const off: DoorView = {
+    meet: false,
+    inside: false,
+    guest: false,
+    denied: false,
+    signIn: false,
+    muted: false,
+    voice: false,
+  };
   if (location.origin !== 'https://meet.google.com' || window !== window.top) return off;
-  const shown = (el: DoorElement) => (typeof el.checkVisibility === 'function' ? el.checkVisibility({ visibilityProperty: true }) : true);
+  const shown = (el: DoorElement) =>
+    typeof el.checkVisibility === 'function' ? el.checkVisibility({ visibilityProperty: true }) : true;
   const name = (el: DoorElement) => (el.getAttribute('aria-label') ?? el.textContent ?? '').replace(/\s+/g, ' ').trim();
   const buttons = Array.from(document.querySelectorAll('button, [role="button"]')).filter(shown);
   const button = (re: RegExp) => buttons.find((b) => re.test(name(b)));

@@ -3,7 +3,8 @@
 // Requests name a page call from the extension's table; no code crosses this link.
 import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
-import WebSocket, { WebSocketServer } from 'ws';
+import type WebSocket from 'ws';
+import { WebSocketServer } from 'ws';
 import type { ExtensionIdentity } from './bundle.js';
 import { callName } from './calls.js';
 
@@ -54,7 +55,9 @@ export async function openBridge(identity: ExtensionIdentity, host = '127.0.0.1'
     path: BRIDGE_PATH,
     maxPayload: 1 << 20,
     verifyClient: ({ origin: from, req }: { origin: string; req: IncomingMessage }) =>
-      from === origin && req.socket.remoteAddress !== undefined && /^(127\.|::1$|::ffff:127\.)/.test(req.socket.remoteAddress),
+      from === origin &&
+      req.socket.remoteAddress !== undefined &&
+      /^(127\.|::1$|::ffff:127\.)/.test(req.socket.remoteAddress),
   });
   await new Promise<void>((resolve, reject) => {
     server.once('listening', resolve);

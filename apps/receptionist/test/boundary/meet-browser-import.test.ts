@@ -39,14 +39,18 @@ describe('the meeting bot behind its adapter (J3.99)', () => {
       '@cardea/conversation',
       CLIENT,
       'node:child_process',
+      'node:crypto',
       'node:fs',
       'node:fs/promises',
+      'node:http',
       'node:net',
       'node:os',
       'node:path',
       'node:stream/promises',
       'node:util',
       'playwright-core',
+      // The extension's loopback link (D96).
+      'ws',
       'zod',
     ]);
     // And nobody but the adapter list reaches into it.

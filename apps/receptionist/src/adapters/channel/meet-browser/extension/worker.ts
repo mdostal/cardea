@@ -45,8 +45,7 @@ export function extensionWorker(config: WorkerConfig, CALLS: Table, RELAY: Table
   /** The tabs this extension opened for Cardea, with what runs in each on every load. */
   const tabs = new Map<number, { inject: { fn: string; arg: unknown }[]; relay: boolean }>();
   let socket: InstanceType<typeof WebSocket> | undefined;
-  const has = (table: Table, name: unknown): name is string =>
-    typeof name === 'string' && Object.hasOwn(table, name);
+  const has = (table: Table, name: unknown): name is string => typeof name === 'string' && Object.hasOwn(table, name);
   const send = (message: unknown) => {
     if (socket?.readyState === 1) socket.send(JSON.stringify(message));
   };
@@ -77,8 +76,8 @@ export function extensionWorker(config: WorkerConfig, CALLS: Table, RELAY: Table
       let value: unknown;
       if (message.t === 'open') {
         if (typeof message.url !== 'string' || !ROOM.test(message.url)) throw new Error('not a Meet room');
-        const inject = (Array.isArray(message.inject) ? message.inject : []).filter(
-          (step: { fn?: unknown }) => has(CALLS, step?.fn),
+        const inject = (Array.isArray(message.inject) ? message.inject : []).filter((step: { fn?: unknown }) =>
+          has(CALLS, step?.fn),
         );
         const tab = await open(message.url);
         tabs.set(tab, { inject, relay: message.relay === true });
@@ -142,14 +141,18 @@ export function extensionWorker(config: WorkerConfig, CALLS: Table, RELAY: Table
     if (!tab || details.frameId !== 0 || new URL(details.url).origin !== MEET) return;
     // Before Meet's own scripts ask for a microphone: the receptionist's voice and ears, as Playwright's
     // init scripts did, on every load of this tab only.
-    for (const step of tab.inject) await run(details.tabId, 'MAIN', CALLS[step.fn] as Table[string], step.arg).catch(() => {});
+    for (const step of tab.inject)
+      await run(details.tabId, 'MAIN', CALLS[step.fn] as Table[string], step.arg).catch(() => {});
     if (tab.relay) await run(details.tabId, 'ISOLATED', RELAY.frameRelay as Table[string], undefined).catch(() => {});
   });
   chrome.tabs.onRemoved.addListener((tab: number) => {
     if (tabs.delete(tab)) send({ t: 'gone', tab });
   });
   chrome.runtime.onMessage.addListener(
-    (message: { t?: unknown; packet?: unknown }, sender: { tab?: { id?: number }; frameId?: number; origin?: string }) => {
+    (
+      message: { t?: unknown; packet?: unknown },
+      sender: { tab?: { id?: number }; frameId?: number; origin?: string },
+    ) => {
       const tab = sender.tab?.id;
       if (message?.t !== 'frame' || tab === undefined || !tabs.get(tab)?.relay) return;
       if (sender.frameId !== 0 || sender.origin !== MEET) return;

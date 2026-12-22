@@ -45,7 +45,11 @@ describe('meetings.joiners (J3.34)', () => {
   });
   it('stores the receptionist password only at terminal approval and keeps it out of settings, replies and doctor', async () => {
     h = await meetingsHome({ realJoiners: true });
-    const input = { slug: SLUG, adapter: 'channel.meet-browser', settings: { google_account: 'desk@example.invalid' } };
+    const input = {
+      slug: SLUG,
+      adapter: 'channel.meet-browser',
+      settings: { google_meet_chrome: 'attach', google_account: 'desk@example.invalid' },
+    };
     const pending = await h.api('meetings.joiners.add', input);
     expect(pending.status).toBe(202);
     const approval = await h.run(['approve', pending.body.data.pending_approval.id], {

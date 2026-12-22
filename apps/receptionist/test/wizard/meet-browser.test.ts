@@ -92,7 +92,8 @@ describe('setting up the browser bot (J3.94)', () => {
         id: MEET_BROWSER_ID,
         settings: {
           loopback_url: served.url,
-          google_meet_chrome: 'attach',
+          google_meet_chrome: 'extension',
+          extension_port: 47831,
           meet_camera: 'stills',
           display: 'auto',
           display_existing_ok: false,

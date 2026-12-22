@@ -1,7 +1,8 @@
 // A Google Meet join through the Cardea extension (D96, PANT-3236): the same steps as meetPage, in the
 // operator's signed-in Chrome, read and pressed by the extension's page calls instead of Playwright.
-import type { JoinRefusal } from '../../../../contracts/meeting.js';
+
 import { CHARACTER_DEFAULT_BACKGROUND, type CharacterState } from '../../../../character/format.js';
+import type { JoinRefusal } from '../../../../contracts/meeting.js';
 import type { MeetCameraConfig } from '../camera.js';
 import { installVoice, snapshot } from '../meet-page.js';
 import { installReceivers, toggleCapture } from '../remote-audio.js';
@@ -50,7 +51,8 @@ export function extensionMeetPage(link: ExtensionLink, capture = false, pause = 
       await pause(250);
     }
     // Google sent the tab off Meet (to sign in), where the extension has no access at all.
-    if (/cannot access|permission/i.test(String((last as Error | undefined)?.message))) return { meet: false } as DoorView;
+    if (/cannot access|permission/i.test(String((last as Error | undefined)?.message)))
+      return { meet: false } as DoorView;
     return undefined;
   }
   const ensureCaptions = async () => {

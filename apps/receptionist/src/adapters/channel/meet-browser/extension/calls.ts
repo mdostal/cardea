@@ -1,7 +1,8 @@
 // The only functions the Cardea extension runs in a Meet tab (D96). They are written into the extension
 // when Cardea writes it, and Cardea asks for one by name: nothing sent over the bridge is ever run as code.
-import { readPanel, writePanel } from '../chat.js';
+
 import { knockDialog } from '../admission.js';
+import { readPanel, writePanel } from '../chat.js';
 import { installVoice, snapshot } from '../meet-page.js';
 import { installReceivers, toggleCapture } from '../remote-audio.js';
 import { readRooms } from '../rooms.js';
