@@ -88,9 +88,9 @@ function bridge(comes: LinkState, already = false) {
 }
 
 it('starts an ordinary Chrome: no automation, test or debugging switch, no extension loaded from the command line', () => {
-  const { args } = extensionCommand('/srv/desk', '/usr/bin/google-chrome-stable');
+  const { args } = extensionCommand('/opt/cardea/desk', '/usr/bin/google-chrome-stable');
   for (const arg of args) for (const forbidden of FORBIDDEN_SWITCHES) expect(arg).not.toMatch(forbidden);
-  expect(args).toContain(`--user-data-dir=${profileOf('/srv/desk')}`);
+  expect(args).toContain(`--user-data-dir=${profileOf('/opt/cardea/desk')}`);
 });
 
 it('connects to the extension in the Chrome it started on the display, and stops that Chrome on close', async () => {
