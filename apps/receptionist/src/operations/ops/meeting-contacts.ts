@@ -122,4 +122,63 @@ export const editContact: Operation<typeof edit, typeof changed> = {
   handler: (ctx, { slug, id, contact, field, value }) =>
     service(ctx).decide(ctx.home, slug, id, contact, { action: 'edit', field, value }, changedBy(ctx)),
 };
-export const MEETING_CONTACT_OPERATIONS = [extract, list, approve, reject, editContact] as const;
+const built = z.strictObject({ people: z.number().int(), fits: z.number().int(), incomplete: z.boolean() });
+const quote = z
+  .strictObject({
+    text: untrusted(z.string(), { source: 'party' }),
+    source: z.enum(['chat', 'transcript']),
+    message: z.string(),
+  })
+  .nullable();
+const packet = z.strictObject({
+  built_at: z.string().nullable(),
+  people: z.array(
+    z.strictObject({
+      rank: z.number().int(),
+      contact: z.string(),
+      state,
+      name: untrusted(z.string(), { source: 'party' }),
+      fit: z.number().int(),
+      segments: z.array(z.strictObject({ number: z.number().int(), text: untrusted(z.string(), { source: 'operator' }) })),
+      offer: quote,
+      need: quote,
+      draft: untrusted(z.string(), { source: 'summary' }).nullable(),
+    }),
+  ),
+});
+
+export const followUpBuild: Operation<typeof meeting, typeof built> = {
+  ...write,
+  name: 'meetings.followup.build',
+  description:
+    'Build the follow-up packet of a meeting from its reviewed contacts with the configured model: offers and needs with their sources, a rank by fit to the operator segments, and one draft line each. Sends nothing; drafts are for the outreach product.',
+  input: meeting,
+  output: built,
+  confirm: {
+    required: () => true,
+    scriptable: true,
+    describe: ({ slug, id }) => `Build the follow-up packet with the configured model for ${slug}, meeting ${id}.`,
+  },
+  handler: (ctx, { slug, id }) => service(ctx).followUp(ctx.home, slug, id, changedBy(ctx)),
+};
+export const followUpShow: Operation<typeof meeting, typeof packet> = {
+  ...shared,
+  name: 'meetings.followup.show',
+  description:
+    'Show the follow-up packet of a meeting, best fit first. Names, quotes and drafts are untrusted; drafts are suggestions that Cardea never sends.',
+  input: meeting,
+  output: packet,
+  scopes: ['read_sensitive'],
+  mutates: false,
+  outputByteCap: 1024 * 1024,
+  handler: (ctx, { slug, id }) => service(ctx).packet(ctx.home, slug, id),
+};
+export const MEETING_CONTACT_OPERATIONS = [
+  extract,
+  list,
+  approve,
+  reject,
+  editContact,
+  followUpBuild,
+  followUpShow,
+] as const;
