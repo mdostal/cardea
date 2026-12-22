@@ -93,6 +93,8 @@ async function terminal(registry, read, apply) {
           return answer;
         },
         async askSecret(field) {
+          // A recorded "[later]" is the persona pressing Enter at the masked prompt (PANT-3163).
+          if (read.answer(field) === '[later]') return undefined;
           return field.required ? Secret.of('fixture-only') : undefined;
         },
         problem(lines) {
