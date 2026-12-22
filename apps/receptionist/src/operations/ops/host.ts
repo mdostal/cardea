@@ -62,7 +62,13 @@ const ionosToken = { name: 'ionosToken', label: 'IONOS Cloud API token', require
 const vultrKey = { name: 'vultrApiKey', label: 'Vultr API key', required: true };
 const doToken = { name: 'digitaloceanToken', label: 'DigitalOcean API token', required: true };
 function field(provider: string) {
-  return provider === IONOS ? ionosToken : provider === VULTR ? vultrKey : provider === DIGITALOCEAN ? doToken : tokenField;
+  return provider === IONOS
+    ? ionosToken
+    : provider === VULTR
+      ? vultrKey
+      : provider === DIGITALOCEAN
+        ? doToken
+        : tokenField;
 }
 const protectedCall = {
   surfaces,
@@ -248,8 +254,8 @@ export const hostRelease: Operation<typeof target, typeof releaseOutput> = {
             : provider === DIGITALOCEAN
               ? 'Check in the DigitalOcean console that the Droplet is gone; billing stops then.'
               : termination === 'confirmed'
-              ? 'Check the termination date at OVH.'
-              : `Check the administrator email and run cardea host release ${service} with the confirmation token.`,
+                ? 'Check the termination date at OVH.'
+                : `Check the administrator email and run cardea host release ${service} with the confirmation token.`,
     };
   },
 };

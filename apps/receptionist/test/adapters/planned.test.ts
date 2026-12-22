@@ -39,7 +39,6 @@ const TICKETS: Readonly<Record<string, string>> = {
   'host.netcup': 'PANT-3028',
   'host.contabo': 'PANT-3030',
   'host.hetzner': 'PANT-3031',
-  'host.digitalocean': 'PANT-3033',
 };
 
 interface ListRow {
@@ -72,7 +71,7 @@ describe('PANT-3021: the planned list', () => {
       'Bandwidth',
       'Sinch',
     ]);
-    expect(plannedFor(HOST_CAPABILITY)).toHaveLength(4);
+    expect(plannedFor(HOST_CAPABILITY)).toHaveLength(3);
   });
 
   it('a planned entry has no factory, and a planned id that is also built fails', () => {
@@ -127,6 +126,7 @@ describe('PANT-3021: adapters list shows them on the CLI, API and MCP', () => {
       'host.ovh-us',
       'host.ionos',
       'host.vultr',
+      'host.digitalocean',
       ...plannedFor('host').map((entry) => entry.id),
     ]);
 
@@ -328,17 +328,17 @@ describe('PANT-3021: the wizard lists them after the built choices', () => {
     const place = plan.steps.find((step) => step.id === 'where.place')?.fields[0];
     expect(place?.choices).toEqual(['this-machine', 'own-server', 'rent-server']);
     const field = plan.steps.find((step) => step.id === 'where.provider')?.fields[0] as PlanField;
-    expect(field.choices).toEqual(['host.ovh-us', 'host.ionos', 'host.vultr']);
+    expect(field.choices).toEqual(['host.ovh-us', 'host.ionos', 'host.vultr', 'host.digitalocean']);
     expect((field.options ?? []).map((option) => option.label)).toEqual([
       'OVH (United States)',
       'IONOS',
       'Vultr',
+      'DigitalOcean',
       'Netcup',
       'Contabo',
       'Hetzner',
-      'DigitalOcean',
     ]);
-    expect(fieldProblem(field, 'host.digitalocean')).toContain('PANT-3033');
+    expect(fieldProblem(field, 'host.hetzner')).toContain('PANT-3031');
     expect(fieldProblem(field, 'host.ovh-us')).toBeUndefined();
   });
 

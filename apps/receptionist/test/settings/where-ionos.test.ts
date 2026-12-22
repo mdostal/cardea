@@ -64,7 +64,11 @@ describe('PANT-3029 IONOS rental', () => {
     const rented = await h.cli([...rent, '--monthly-usd', '20.00', '--json']);
     expect(rented.err).toBe('');
     expect(rented.out).not.toContain(IONOS_TOKEN);
-    expect(JSON.parse(rented.out.slice(rented.out.indexOf('\n{') + 1))).toMatchObject({ order: ionos.contract, service: ionos.service, installed: false });
+    expect(JSON.parse(rented.out.slice(rented.out.indexOf('\n{') + 1))).toMatchObject({
+      order: ionos.contract,
+      service: ionos.service,
+      installed: false,
+    });
 
     expect((await h.cli(['host', 'inspect', ionos.service, ...IONOS, '--json'])).out).toContain('running');
     expect((await h.cli(['host', 'release', ionos.service, ...IONOS, '--json'])).out).toContain('confirmed');

@@ -24,7 +24,8 @@ export function registerCommands(program: Command): void {
   const region = {
     flags: '--region <region>',
     field: 'region',
-    description: 'US-EAST-VA (default) or US-WEST-OR; an IONOS location such as us/las; a Vultr region such as ewr; a DigitalOcean region such as nyc3',
+    description:
+      'US-EAST-VA (default) or US-WEST-OR; an IONOS location such as us/las; a Vultr region such as ewr; a DigitalOcean region such as nyc3',
   };
   const serviceName = {
     name: 'service',

@@ -82,7 +82,8 @@ export function digitalocean(send: typeof fetch = fetch, options: DigitalOceanOp
     const offers: Offer[] = [];
     for (const s of await all('/sizes', 'sizes', size, token)) {
       if (!s.available || s.vcpus < MIN_CPUS || s.memory < MIN_MEMORY_MB) continue;
-      // GPU sizes start with "gpu-"; they and anything else outside the slug pattern are skipped.
+      // GPU Droplets ("gpu-…") are billed and imaged differently; they are not offered.
+      if (s.slug.startsWith('gpu-')) continue;
       if (!doSize.safeParse(s.slug).success || !Number.isFinite(s.price_monthly) || s.price_monthly <= 0) continue;
       const monthlyUsd = s.price_monthly.toFixed(2);
       if (!/^\d{1,5}\.\d{2}$/.test(monthlyUsd)) continue;
@@ -122,7 +123,9 @@ export function digitalocean(send: typeof fetch = fetch, options: DigitalOceanOp
       const key = (await (options.publicKey ?? defaultKey)()).trim();
       if (!/^ssh-ed25519 [A-Za-z0-9+/=]+( [^\n]*)?$/.test(key)) throw new Error('No Ed25519 public key to install.');
       // The newest Debian DigitalOcean offers in this region, by the major version in its slug ("debian-13-x64").
-      const debian = (await all('/images?type=distribution', 'images', image.extend({ regions: z.array(z.string()) }), token))
+      const debian = (
+        await all('/images?type=distribution', 'images', image.extend({ regions: z.array(z.string()) }), token)
+      )
         .filter((i) => i.distribution === 'Debian' && i.regions.includes(offer.region))
         .map((i) => ({ slug: i.slug, version: Number(/^debian-(\d+)-x64$/.exec(i.slug ?? '')?.[1] ?? 0) }))
         .filter((i) => i.version > 0)
