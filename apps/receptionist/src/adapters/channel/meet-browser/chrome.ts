@@ -72,8 +72,18 @@ export function launchOptions(dir: string, executablePath: string) {
   };
 }
 
+/** Thrown when no Google Chrome Stable is found: none set up by Cardea, none on the service's PATH. */
+export class ChromeMissingError extends Error {
+  constructor() {
+    super('no Google Chrome Stable found for the Meet browser');
+    this.name = 'ChromeMissingError';
+  }
+}
+
 export async function openChrome(dir: string) {
   const binary = chromeForScope(dir);
-  if (!binary || !profileReady(dir) || process.env.CARDEA_TEST === '1') throw new Error('Meet profile unavailable');
+  if (process.env.CARDEA_TEST === '1') throw new Error('Meet profile unavailable');
+  if (!binary) throw new ChromeMissingError();
+  if (!profileReady(dir)) throw new Error('Meet profile unavailable');
   return chromium.launchPersistentContext(profileOf(dir), launchOptions(dir, binary));
 }

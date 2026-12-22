@@ -819,6 +819,7 @@ export async function createConversation(
       ) {
         return yield* say(redirect);
       }
+      const unsaid = { text, event };
       text = rewrite.say;
       spoken = rewrite;
       event = replyEvent(text);
@@ -840,6 +841,13 @@ export async function createConversation(
         if (stop) return yield* close(stop.line, stop.action, 'guard', checked);
         return yield* say(redirect);
       }
+      // The other party hears the new words, never the repeat, so the repeat is not counted against the
+      // conversation: the same honest answer to several questions is no loop (PANT-3273).
+      counter.note({ type: 'reply_replaced', text: unsaid.text });
+      counters.repeatedReplies = counter.totals().repeats;
+      const failed = observe({ type: 'reply_replaced', sessionId, event: unsaid.event });
+      const stop = failed && closing(failed);
+      if (stop) return yield* close(stop.line, stop.action, 'guard', failed);
     }
 
     // 6. One reply; when an action ends the session, the end event names it.

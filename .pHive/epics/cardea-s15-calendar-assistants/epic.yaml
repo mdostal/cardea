@@ -1,0 +1,27 @@
+name: cardea-s15-calendar-assistants
+title: 'The right assistant for each calendar: calendar grants, templates, pause and resume, a roster screen, and passing contacts by rule'
+status: planned   # planned 2026-12-20 under PANT-2554; round 1 grill answered (docs/grill-record.md); operator questions Q1-Q6 in docs/plan.md section 6
+ticket: PANT-2554
+target_codebase: .
+methodology: bdd
+depends_on_epic: none for track A; track B needs the calendar connections of PANT-2553 (s14 is left for that epic)
+version_bump: minor
+decisions: [D10, D17, D27, D41, D49, D57, D58, D61, D69, D88]
+done_when:
+  A: >-
+    A personal receptionist added from its template (one command, answers file) and another from the roster form; paused from
+    the roster, a call to its number is busy with no model turn, also after a restart, and invitations are not joined; on resume
+    its data is byte-for-byte unchanged and its channels start without a restart. A contact passes between receptionists only by
+    an operator rule, carrying the pass record and none of the first one's memory (canary test).
+  B: >-
+    With three connections, a screens-strangers receptionist from its template books into the public calendar and reads only
+    busy() of the private one; no canary title, attendee or link reaches any consumer; two receptionists sharing the concierge
+    connection never see each other's invitations.
+tracks:
+  A:
+    name: Now (no new calendar code needed)
+    stories: [s15-pause-resume, s15-templates, s15-roster-ui, s15-pass-rules]
+  B:
+    name: After PANT-2553 calendar connections
+    stories: [s15-calendar-scope, s15-calendar-grants, s15-calendar-routing, s15-templates-calendars, s15-roster-calendars]
+critical_path: [s15-calendar-scope, s15-calendar-grants, s15-calendar-routing]

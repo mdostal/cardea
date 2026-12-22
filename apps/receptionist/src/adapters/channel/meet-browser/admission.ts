@@ -1,4 +1,5 @@
 interface Button {
+  textContent: string | null;
   getAttribute(name: string): string | null;
   disabled: boolean;
   closest(selector: string): unknown;
@@ -24,14 +25,28 @@ export function knockDialog({
     !Array.from(document.querySelectorAll('button[aria-label="Host controls"]')).some((b) => visible(b) && !b.disabled)
   )
     return null;
-  const buttons = Array.from(document.querySelectorAll('[role="dialog"] button[aria-label]')).filter(
-    (b) => visible(b) && !b.disabled,
-  );
+  // Meet lists waiting guests in a pop-up, or in the People panel under "Waiting to be admitted".
+  const buttons = Array.from(
+    document.querySelectorAll(
+      '[role="dialog"] button[aria-label],[role="region"][aria-label^="Waiting to be admitted"] button[aria-label]',
+    ),
+  ).filter((b) => visible(b) && !b.disabled);
   const names = buttons.flatMap((b) => {
     const label = b.getAttribute('aria-label');
     return label?.startsWith('Admit ') && !/^Admit all(?:\s|$)/iu.test(label) ? [label.slice(6)] : [];
   });
-  if (!action) return names;
+  if (!action) {
+    // The panel is closed at first: only this notice says somebody waits. Opening it admits nobody.
+    if (names.length === 0)
+      Array.from(
+        document.querySelectorAll(
+          '[role="region"][aria-label="Call feature notifications and actions"] [role="button"]',
+        ),
+      )
+        .find((b) => visible(b) && /^\s*(?:person_add)?\s*\d+ guests? waiting/i.test(b.textContent ?? ''))
+        ?.click();
+    return names;
+  }
   if (/^all(?:\s|$)/iu.test(action.name)) return null;
   const label = (action.deny ? 'Deny ' : 'Admit ') + action.name;
   const targets = buttons.filter((b) => b.getAttribute('aria-label') === label);

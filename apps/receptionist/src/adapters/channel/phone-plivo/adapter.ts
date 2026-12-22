@@ -40,7 +40,7 @@ export const settingsSchema = z.strictObject({
   acceptFrom: slug.optional(),
   maxConcurrentCalls: z.number().int().min(1).max(20).default(3),
 });
-type Settings = z.infer<typeof settingsSchema>;
+export type Settings = z.infer<typeof settingsSchema>;
 export interface PlivoWiring extends Omit<PhoneTwilioWiring, 'runtime'> {
   /** Carrier speech through the Deepgram bridge, or a runtime that takes the raw stream (Gemini Live or LiveKit). */
   runtime: CarrierSpeechRuntime | GeminiLiveRuntime | LiveKitPhone;
@@ -59,7 +59,7 @@ export interface PlivoWiring extends Omit<PhoneTwilioWiring, 'runtime'> {
    */
   stt?(): Promise<SttAdapter | undefined>;
 }
-interface Desk {
+export interface Desk {
   settings: Settings;
   wiring: PlivoWiring;
   speech: Speech;
@@ -74,7 +74,7 @@ interface Desk {
   dialect?: Dialect;
   draining: boolean;
 }
-interface Call {
+export interface Call {
   id: string;
   from: string;
   desk: Desk;
@@ -112,14 +112,14 @@ const refused = { status: 403 };
 const international = (value: string | null) =>
   value && /^\+?[1-9]\d{1,14}$/.test(value) ? `+${value.replace(/^\+/, '')}` : '';
 /** Remembers a failed call for the redirect that follows its stream; bounded, and forgotten after a minute. */
-function failed(call: Call) {
+export function failed(call: Call) {
   const { failed: marks, wiring } = call.owner;
   const now = wiring.clock.now();
   for (const [key, expires] of marks) if (expires <= now) marks.delete(key);
   if (marks.size < 100) marks.set(call.id, now + 60000);
 }
 /** The voice of one new call on `desk`: its speech adapter when it has one that can speak a phone line. */
-async function voiceOf(desk: Desk): Promise<Speech> {
+export async function speechOf(desk: Desk): Promise<Speech> {
   const { wiring } = desk;
   try {
     const tts = await wiring.tts?.();
@@ -135,9 +135,9 @@ async function voiceOf(desk: Desk): Promise<Speech> {
  * the channel's own listener when it has none. A listener that is set but cannot hear the call ends it
  * with the speech failure line; its audio never goes to the channel's own listener instead.
  */
-async function speechOf(desk: Desk): Promise<Speech> {
+async function hearingOf(desk: Desk): Promise<Speech> {
   const { wiring } = desk;
-  const voice = await voiceOf(desk);
+  const voice = await speechOf(desk);
   let stt: SttAdapter | undefined;
   try {
     stt = await wiring.stt?.();
@@ -152,13 +152,13 @@ async function speechOf(desk: Desk): Promise<Speech> {
   return adapterListening(stt, voice, wiring.log);
 }
 /** A forward that did not reach the operator, with the message taken after it, if any. */
-const failedForward = (call: Call, messageAfter?: MessageAfterForward): EndHow => ({
+export const failedForward = (call: Call, messageAfter?: MessageAfterForward): EndHow => ({
   by: 'forward_result',
   result: { mode: 'cold', targetId: call.target ?? '', reached: 'no', by: call.operator ? 'operator' : 'model' },
   ...(messageAfter === undefined ? {} : { messageAfter }),
 });
 /** Ends a call whose conversation stopped before the session ran; a message-only one is never finished itself. */
-async function abandon(call: Call, conversation: LiveConversation): Promise<void> {
+export async function abandon(call: Call, conversation: LiveConversation): Promise<void> {
   if (call.mode === 'message_only') {
     conversation.discard?.({ by: 'caller_hung_up' });
     return call.finish(failedForward(call));
@@ -169,9 +169,9 @@ async function abandon(call: Call, conversation: LiveConversation): Promise<void
     await call.finish({ by: 'caller_hung_up' });
   }
 }
-const full = (desk: Desk) => desk.draining || !desk.host || desk.calls.size >= desk.settings.maxConcurrentCalls;
+export const full = (desk: Desk) => desk.draining || !desk.host || desk.calls.size >= desk.settings.maxConcurrentCalls;
 
-async function connect(call: Call, socket: PublicSocket, streamId: string) {
+export async function connect(call: Call, socket: PublicSocket, streamId: string) {
   const { desk, id } = call;
   const { wiring, host } = desk;
   if (!host) throw new Error('No host');
@@ -490,7 +490,7 @@ export function plivoChannel(
     } catch {
       return busy;
     }
-    const voice = await speechOf(desk);
+    const voice = await hearingOf(desk);
     if (full(self) || full(desk) || calls.has(id) || desk.calls.has(id)) return busy;
     const ticket = randomBytes(24).toString('hex');
     let settle!: Call['settle'];

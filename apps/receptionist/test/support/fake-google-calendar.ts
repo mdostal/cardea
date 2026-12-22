@@ -7,8 +7,10 @@ import {
   GOOGLE_CALENDARS_URL,
   GOOGLE_CLIENT_FIELD,
   GOOGLE_CLIENT_SECRET,
+  GOOGLE_FREEBUSY_URL,
   GOOGLE_SCOPE,
   GOOGLE_TOKEN_URL,
+  parsePlusTag,
 } from '../../src/adapters/calendar/google/index.js';
 import type { FetchLike } from '../../src/adapters/calendar/ics-feed/index.js';
 import { type FakeCalendarBehavior, type FakeCalendarServer, startFakeCalendarServer } from './fake-calendar.js';
@@ -43,7 +45,20 @@ export interface FakeGoogle {
   access: Set<string>;
   /** What it gives out next. */
   nextAccess(): string;
+  /** The events of the account's own calendar (`primary`). */
   items: GoogleItem[];
+  /**
+   * Further calendars of the account by id, each with its events (PANT-3220). An event booked on one of
+   * them is stored there, with the private properties it was sent with.
+   */
+  calendars: Map<string, GoogleItem[]>;
+  /**
+   * The account's own address. An event booked with a guest at it, or at one of its plus addresses, is
+   * also put on `primary` as an invitation, without the private properties, as the provider does.
+   */
+  account?: string;
+  /** What was asked to be written: the calendar and the body, in order. */
+  written: { calendar: string; body: GoogleItem }[];
   pageSize: number;
   /** What the token address said yes to, in order: `authorization_code` or `refresh_token`. */
   granted: string[];
@@ -67,6 +82,7 @@ export async function fakeGoogle(items: GoogleItem[] = []): Promise<FakeGoogle> 
   const server = await startFakeCalendarServer();
   const codes = new Map<string, { challenge: string; redirect: string }>();
   let made = 0;
+  let booked = 0;
 
   const token = (form: URLSearchParams): FakeCalendarBehavior => {
     const refused = json(400, { error: 'invalid_grant', error_description: `no such grant: ${form}` });
@@ -94,12 +110,85 @@ export async function fakeGoogle(items: GoogleItem[] = []): Promise<FakeGoogle> 
     });
   };
 
-  const events = (url: URL, authorization: string | undefined): FakeCalendarBehavior => {
+  const refusedToken = (authorization: string | undefined): FakeCalendarBehavior | undefined => {
     const held = (authorization ?? '').replace(/^Bearer /, '');
-    if (!google.access.has(held)) return json(401, { error: { code: 401, message: `Invalid Credentials ${held}` } });
+    return google.access.has(held)
+      ? undefined
+      : json(401, { error: { code: 401, message: `Invalid Credentials ${held}` } });
+  };
+  const itemsOf = (calendar: string): GoogleItem[] | undefined =>
+    calendar === 'primary' ? google.items : google.calendars.get(calendar);
+  const timeOf = (time: unknown): number => {
+    const { dateTime, date } = time as { dateTime?: string; date?: string };
+    return Date.parse(dateTime ?? date ?? '');
+  };
+
+  /** events.insert: stored on that calendar, and on `primary` when the account itself is a guest. */
+  const insert = (calendar: string, url: URL, body: string): FakeCalendarBehavior => {
+    const items = itemsOf(calendar);
+    if (items === undefined) return json(404, { error: { code: 404, message: 'no such calendar' } });
+    const sent = JSON.parse(body) as GoogleItem;
+    google.written.push({ calendar, body: sent });
+    booked += 1;
+    const meet = url.searchParams.get('conferenceDataVersion') === '1';
+    const event: GoogleItem = {
+      kind: 'calendar#event',
+      id: `booked${booked}`,
+      iCalUID: `booked${booked}@calendar.example.com`,
+      status: 'confirmed',
+      sequence: 0,
+      organizer: { email: calendar, self: true },
+      eventType: 'default',
+      ...sent,
+      ...(meet
+        ? {
+            hangoutLink: 'https://meet.google.com/abc-defg-hij',
+            conferenceData: { entryPoints: [{ entryPointType: 'video', uri: 'https://meet.google.com/abc-defg-hij' }] },
+          }
+        : {}),
+    };
+    items.push(event);
+    const account = google.account;
+    const guests = (event.attendees as { email: string }[] | undefined) ?? [];
+    const invitesAccount =
+      account !== undefined &&
+      calendar !== 'primary' &&
+      guests.some(({ email }) => email.toLowerCase() === account || parsePlusTag(email, account) !== undefined);
+    if (invitesAccount) {
+      const { extendedProperties: _private, ...invitation } = event;
+      google.items.push({ ...invitation, organizer: { email: calendar } });
+    }
+    return json(200, event);
+  };
+
+  /** freeBusy.query: the busy times of the events on each calendar asked about. */
+  const freeBusy = (body: string): FakeCalendarBehavior => {
+    const asked = JSON.parse(body) as { timeMin: string; timeMax: string; items: { id: string }[] };
+    const [from, to] = [Date.parse(asked.timeMin), Date.parse(asked.timeMax)];
+    const calendars = Object.fromEntries(
+      asked.items.map(({ id }) => [
+        id,
+        {
+          busy: (itemsOf(id) ?? [])
+            .filter((item) => item.status !== 'cancelled' && timeOf(item.end) > from && timeOf(item.start) < to)
+            .map((item) => ({
+              start: new Date(timeOf(item.start)).toISOString(),
+              end: new Date(timeOf(item.end)).toISOString(),
+            })),
+        },
+      ]),
+    );
+    return json(200, { kind: 'calendar#freeBusy', calendars });
+  };
+
+  const events = (url: URL, authorization: string | undefined, calendar = 'primary'): FakeCalendarBehavior => {
+    const refused = refusedToken(authorization);
+    if (refused !== undefined) return refused;
+    const items = itemsOf(calendar);
+    if (items === undefined) return json(404, { error: { code: 404, message: 'no such calendar' } });
     const from = Date.parse(url.searchParams.get('timeMin') ?? '');
     const to = Date.parse(url.searchParams.get('timeMax') ?? '');
-    const inside = google.items.filter(({ start, end }) => {
+    const inside = items.filter(({ start, end }) => {
       const [first, last] = [start, end].map((time) => {
         const { dateTime, date } = time as { dateTime?: string; date?: string };
         return Date.parse(dateTime ?? date ?? '');
@@ -124,6 +213,25 @@ export async function fakeGoogle(items: GoogleItem[] = []): Promise<FakeGoogle> 
       if (method === 'GET' && url.pathname === '/calendar/v3/calendars/primary/events') {
         return google.pageAnswers.shift() ?? events(url, authorization);
       }
+      const onCalendar = /^\/calendar\/v3\/calendars\/([^/]+)\/events$/.exec(url.pathname);
+      const calendar = onCalendar === null ? undefined : decodeURIComponent(onCalendar[1] as string);
+      if (method === 'GET' && calendar !== undefined) return events(url, authorization, calendar);
+      if (method === 'POST' && calendar !== undefined) {
+        return refusedToken(authorization) ?? insert(calendar, url, body ?? '{}');
+      }
+      const oneEvent = /^\/calendar\/v3\/calendars\/([^/]+)\/events\/([^/]+)$/.exec(url.pathname);
+      if (method === 'DELETE' && oneEvent !== null) {
+        const refused = refusedToken(authorization);
+        if (refused !== undefined) return refused;
+        const items = itemsOf(decodeURIComponent(oneEvent[1] as string));
+        const at = items?.findIndex(({ id }) => id === decodeURIComponent(oneEvent[2] as string)) ?? -1;
+        if (items === undefined || at === -1) return json(404, { error: { code: 404, message: 'no such event' } });
+        items.splice(at, 1);
+        return { status: 204, body: '' };
+      }
+      if (method === 'POST' && url.pathname === '/calendar/v3/freeBusy') {
+        return refusedToken(authorization) ?? freeBusy(body ?? '{}');
+      }
       return json(404, { error: { code: 404, message: `nothing at ${path}` } });
     },
   });
@@ -132,7 +240,7 @@ export async function fakeGoogle(items: GoogleItem[] = []): Promise<FakeGoogle> 
     server,
     fetchImpl: (input, init) => {
       const url = String(input);
-      if (url !== GOOGLE_TOKEN_URL && !url.startsWith(GOOGLE_CALENDARS_URL)) {
+      if (url !== GOOGLE_TOKEN_URL && url !== GOOGLE_FREEBUSY_URL && !url.startsWith(GOOGLE_CALENDARS_URL)) {
         throw new Error('another address was asked');
       }
       const { pathname, search } = new URL(url);
@@ -146,6 +254,8 @@ export async function fakeGoogle(items: GoogleItem[] = []): Promise<FakeGoogle> 
       return `example-access-token-${made}`;
     },
     items,
+    calendars: new Map(),
+    written: [],
     pageSize: 2,
     granted: [],
     tokenAnswers: [],

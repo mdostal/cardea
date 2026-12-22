@@ -10,6 +10,7 @@ import {
   BookingLinkSchema,
   BookingSlotSchema,
 } from '../../src/contracts/booking.js';
+import { CalendarListResultSchema } from '../../src/contracts/calendar.js';
 import type { SuiteRunner } from './calendar.suite.js';
 
 export interface BookingConformanceFixture {
@@ -29,6 +30,8 @@ export interface BookingAdapterSubjectInstance {
 export interface BookingAdapterSubjectFile {
   id: string;
   create(): Promise<BookingAdapterSubjectInstance>;
+  /** False for a provider that books only on the receptionist's own calendar and mints no links (Google). */
+  oneUseLinks?: false;
 }
 
 export const BOOKING_CASES = Object.freeze({
@@ -39,6 +42,7 @@ export const BOOKING_CASES = Object.freeze({
   link: 'mints a single-use expiring booking link',
   cancel: 'cancels a booking made by Cardea',
   aborted: 'honours an aborted signal',
+  listEvents: 'lists what it booked, marked, when it offers listEvents (PANT-3220)',
 });
 
 export function bookingConformance(subject: BookingAdapterSubjectFile, runner: SuiteRunner): void {
@@ -117,6 +121,7 @@ export function bookingConformance(subject: BookingAdapterSubjectFile, runner: S
     });
 
     runner.it(BOOKING_CASES.link, async () => {
+      if (subject.oneUseLinks === false) return;
       const instance = await subject.create();
       try {
         const link = await instance.adapter.link(
@@ -142,6 +147,37 @@ export function bookingConformance(subject: BookingAdapterSubjectFile, runner: S
           AbortSignal.timeout(5_000),
         );
         await instance.adapter.cancel(booked.bookingId, AbortSignal.timeout(5_000));
+      } finally {
+        await instance.dispose();
+      }
+    });
+
+    runner.it(BOOKING_CASES.listEvents, async () => {
+      const instance = await subject.create();
+      try {
+        const { adapter, fixture } = instance;
+        // An adapter without it says nothing of a calendar either: the sync then reads none.
+        if (adapter.listEvents === undefined) {
+          runner.expect(adapter.eventsSource).toBeUndefined();
+          return;
+        }
+        const slots = await adapter.slots(
+          { eventTypeId: fixture.eventTypeId, ...fixture.window },
+          AbortSignal.timeout(5_000),
+        );
+        const booked = await adapter.book(
+          { slot: slots[0]!, attendee: fixture.attendee, reference: 'bk_conformance' },
+          AbortSignal.timeout(5_000),
+        );
+        const window = { from: fixture.window.from, to: fixture.window.to };
+        const read = CalendarListResultSchema.parse(await adapter.listEvents(window, AbortSignal.timeout(5_000)));
+        const marked = read.events.filter(({ booked: mark }) => mark?.event === booked.bookingId);
+        runner.expect(marked).toHaveLength(1);
+        runner.expect(marked[0]?.booked?.booking).toBe('bk_conformance');
+        runner.expect(typeof adapter.eventsSource).toBe('string');
+        const stopped = new AbortController();
+        stopped.abort();
+        await runner.expect(adapter.listEvents(window, stopped.signal)).rejects.toThrow();
       } finally {
         await instance.dispose();
       }

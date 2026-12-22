@@ -19,6 +19,7 @@ import { meetHostedDescriptor } from './channel/meet-hosted/descriptor.js';
 import { bandwidthDescriptor } from './channel/phone-bandwidth/descriptor.js';
 import { plivoDescriptor } from './channel/phone-plivo/descriptor.js';
 import { signalWireDescriptor } from './channel/phone-signalwire/descriptor.js';
+import { sinchDescriptor } from './channel/phone-sinch/descriptor.js';
 import { telnyxDescriptor } from './channel/phone-telnyx/descriptor.js';
 import { phoneTwilioDescriptor } from './channel/phone-twilio/descriptor.js';
 import { slackChannelDescriptor } from './channel/slack/descriptor.js';
@@ -31,6 +32,7 @@ import { contactsSinkRolodex } from './contacts-sink/rolodex.js';
 import { googleEmbeddings } from './embeddings/google.js';
 import { openaiEmbeddings } from './embeddings/openai.js';
 import { openaiCompatibleEmbeddings } from './embeddings/openai-compatible.js';
+import { ionosDescriptor } from './host/ionos.js';
 import { ovhDescriptor } from './host/ovh-us.js';
 import { anthropicLlm } from './llm/anthropic.js';
 import { googleLlm } from './llm/google.js';
@@ -43,6 +45,7 @@ import { circleback } from './notes-source/circleback.js';
 import { numbersBandwidth } from './numbers/bandwidth/descriptor.js';
 import { numbersPlivo } from './numbers/plivo/descriptor.js';
 import { numbersSignalWire } from './numbers/signalwire/descriptor.js';
+import { numbersSinch } from './numbers/sinch/descriptor.js';
 import { numbersTelnyx } from './numbers/telnyx/descriptor.js';
 import { numbersTwilioDescriptor } from './numbers/twilio/descriptor.js';
 import { bothOutreach, heyreach, instantly } from './outreach-check.js';
@@ -81,6 +84,7 @@ export const signalWireUnwired = signalWireDescriptor();
 export const telnyxUnwired = telnyxDescriptor();
 export const bandwidthUnwired = bandwidthDescriptor();
 export const plivoUnwired = plivoDescriptor();
+export const sinchUnwired = sinchDescriptor();
 export const livekitUnwired = livekitRuntimeDescriptor();
 export const phoneTwilioUnwired = phoneTwilioDescriptor();
 
@@ -122,6 +126,8 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   bandwidthUnwired,
   numbersPlivo,
   plivoUnwired,
+  numbersSinch,
+  sinchUnwired,
   phoneTwilioUnwired,
   carrierSpeechDescriptor,
   livekitUnwired,
@@ -156,6 +162,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   contactsSinkRolodex,
   contactsSinkGigRadar,
   ovhDescriptor,
+  ionosDescriptor,
 ]);
 
 export { proveDisplay } from './channel/meet-browser/attach.js';
