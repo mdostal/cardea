@@ -18,6 +18,12 @@ tracks:
     stories:
     - s7-circleback-compare
     - s7-call-review
+  N:
+    name: Notes like a note taker (PANT-3308)
+    stories:
+    - s7-call-notes
+    - s7-turn-times
+    - s7-recording-playback
 critical_path:
 - s7-circleback-compare
 grill:
