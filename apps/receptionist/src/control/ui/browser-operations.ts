@@ -64,6 +64,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // A saved meeting chat, imported as data and read back as text (PANT-2758).
   'meetings.chat.import': 'run',
   'meetings.chat.list': 'run',
+  // The follow-up packet, read as text on the meeting card (PANT-2767).
+  'meetings.followup.show': 'run',
   // Booking requests beside held meetings on the Meetings screen.
   'booking.list': 'run',
   'booking.approve': 'run',

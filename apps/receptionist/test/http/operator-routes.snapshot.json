@@ -105,6 +105,8 @@
   { "method": "POST", "url": "/api/v1/operations/meetings.contacts.list" },
   { "method": "POST", "url": "/api/v1/operations/meetings.contacts.reject" },
   { "method": "POST", "url": "/api/v1/operations/meetings.decline" },
+  { "method": "POST", "url": "/api/v1/operations/meetings.followup.build" },
+  { "method": "POST", "url": "/api/v1/operations/meetings.followup.show" },
   { "method": "POST", "url": "/api/v1/operations/meetings.intro.approve" },
   { "method": "POST", "url": "/api/v1/operations/meetings.intro.decline" },
   { "method": "POST", "url": "/api/v1/operations/meetings.join" },
