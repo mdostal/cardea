@@ -7,11 +7,13 @@ import { createFakeClient } from '../support/fake-client';
 import { fakeServices } from '../support/render';
 import { renderScreen } from '../support/screens';
 
-const row = (id: string, device: string): UiSessionSummary => ({
+const row = (id: string, device: string, installed = false, push = false): UiSessionSummary => ({
   id,
   device,
   receptionists: ['studio'],
   scopes: ['read', 'read_sensitive', 'write'],
+  installed,
+  push,
   created_at: '2026-12-01T09:00:00.000Z',
   expires_at: '2026-12-31T09:00:00.000Z',
 });
@@ -19,8 +21,9 @@ const row = (id: string, device: string): UiSessionSummary => ({
 describe('devices screen', () => {
   it('lists the signed-in browsers and revokes one after the exact confirmation', async () => {
     const user = userEvent.setup();
-    let sessions = [row('ui_00000000000000aa', 'Phone'), row('ui_00000000000000bb', 'Laptop')];
-    const sentence = (id: string) => `Sign out the browser session ${id}; it stops working on its next request.`;
+    let sessions = [row('ui_00000000000000aa', 'Phone', true, true), row('ui_00000000000000bb', 'Laptop')];
+    const sentence = (id: string) =>
+      `Sign out the browser session ${id}; it stops working on its next request and its push subscription is deleted.`;
     const { client, calls } = createFakeClient({
       'ui.sessions.list': () => ({ sessions }),
       'ui.sessions.revoke': async (input, options) => {
@@ -34,7 +37,8 @@ describe('devices screen', () => {
     renderScreen(<Devices />, { services: fakeServices({ client }), path: '/devices' });
 
     const phone = await screen.findByRole('listitem', { name: 'Phone' });
-    expect(screen.getByRole('listitem', { name: 'Laptop' })).toBeTruthy();
+    expect(phone.textContent).toContain('Installed app · Notifications on');
+    expect(screen.getByRole('listitem', { name: 'Laptop' }).textContent).toContain('Browser tab · No notifications');
     await user.click(within(phone).getByRole('button', { name: 'Sign out' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog.textContent).toContain(sentence('ui_00000000000000aa'));

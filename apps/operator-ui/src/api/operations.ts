@@ -129,6 +129,10 @@ export interface UiSessionSummary {
   device: string;
   receptionists: string[];
   scopes: string[];
+  /** The browser runs as the installed app (reported at sign-in, display only). */
+  installed: boolean;
+  /** The session holds a push subscription; signing it out deletes it. */
+  push: boolean;
   created_at: string;
   expires_at: string;
 }
