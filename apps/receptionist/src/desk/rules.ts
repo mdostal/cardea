@@ -99,14 +99,16 @@ export function matchDeskRule(rules: Pick<DeskRules, 'rules' | 'default'>, facts
 
 /** Why a proposal cannot be stored or applied: a fixed sentence, naming only the operator's own names. */
 export type DeskRulesProblem =
-  | { code: 'missing_default'; message: string }
-  | { code: 'foreign_destination'; message: string };
+  { code: 'missing_default'; message: string } | { code: 'foreign_destination'; message: string };
 
 /**
  * Every destination and the default must be a ready-or-blocked receptionist of this install (one being
  * removed counts as gone). Returns the first problem, or undefined.
  */
-export function checkDeskTargets(rules: DeskRules, receptionists: ReadonlyMap<string, string>): DeskRulesProblem | undefined {
+export function checkDeskTargets(
+  rules: DeskRules,
+  receptionists: ReadonlyMap<string, string>,
+): DeskRulesProblem | undefined {
   const usable = (slug: string) => {
     const state = receptionists.get(slug);
     return state !== undefined && state !== 'removing';

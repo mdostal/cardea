@@ -1054,6 +1054,16 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
   surfaces: Record<OperationVia, boolean>;
   /** The input field that names the receptionist; a token limited to other receptionists is refused. */
   slugArg?: string;
+  /**
+   * Needs install authority (D10): it reads or changes what belongs to the whole install, so a token
+   * limited to some receptionists is refused on every surface, before any approval is stored.
+   */
+  installWide?: boolean;
+  /**
+   * `cardea approve` shows a short one-time code and applies the call only when the person types it
+   * back (D93). The approval port refuses to apply it without that check.
+   */
+  terminalCode?: boolean;
   class?: 'approval_required';
   /**
    * Conditional membership in the `approval_required` class, e.g. `settings.set` for protected keys.
