@@ -15,7 +15,7 @@ const ANNOUNCEMENT = meetingAnnouncement(NAMES, NOTES_ONLY);
 
 describe('late arrivals (J3.141)', () => {
   it('late arrivals are told', async () => {
-    h = await behaviourHome({ settings: { 'meetings.listen': 'addressed' } });
+    h = await behaviourHome({ settings: { 'meetings.listen': 'addressed', 'meetings.greet_arrivals': 'false' } });
     await h.arrive();
     await h.chatter(10);
     expect(h.spoken()).toHaveLength(1);
