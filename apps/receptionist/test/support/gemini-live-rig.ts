@@ -54,6 +54,7 @@ export const LIVE_LINES: ScriptedLines = Object.freeze({
 export const STEP_MS = 20;
 
 export interface LiveRigOptions {
+  meeting?: boolean;
   gate?: GateMode;
   monitor?: (inner: ConversationMonitor) => ConversationMonitor;
   limits?: ConversationLimits;
@@ -160,17 +161,19 @@ export async function liveRig(opts: LiveRigOptions = {}): Promise<LiveRig> {
       return new Promise((resolve) => later(opts.speakDelayMs ?? 0, () => resolve(audio)));
     },
   });
-  runtime.bindMedia(LIVE_SESSION, {
-    socket: phone.socket,
-    streamId: phone.streamId,
-    ...(opts.listen ? { speech: { listen: opts.listen, speak: async () => Buffer.alloc(0) } } : {}),
-  });
-  await runtime.attach({
-    sessionId: LIVE_SESSION,
-    contact: LIVE_CONTACT,
-    conversation,
-    onEvent: (e) => void events.push(e),
-  });
+  if (!opts.meeting) {
+    runtime.bindMedia(LIVE_SESSION, {
+      socket: phone.socket,
+      streamId: phone.streamId,
+      ...(opts.listen ? { speech: { listen: opts.listen, speak: async () => Buffer.alloc(0) } } : {}),
+    });
+    await runtime.attach({
+      sessionId: LIVE_SESSION,
+      contact: LIVE_CONTACT,
+      conversation,
+      onEvent: (e) => void events.push(e),
+    });
+  }
   const rig: LiveRig = {
     book,
     fake,

@@ -32,13 +32,18 @@ export interface PublicResponse {
 }
 
 /**
- * One accepted WebSocket on a bound `ws` route. Text frames only: a binary frame closes the socket
- * (1003). Messages that arrive before `onMessage` is called are kept and delivered in order.
+ * One accepted WebSocket on a bound `ws` route. Text frames by default: a binary frame closes the
+ * socket (1003) unless the handler called `onBinary`, for a carrier that streams raw audio (Sinch).
+ * Messages that arrive before `onMessage` or `onBinary` is called are kept and delivered in order.
  */
 export interface PublicSocket {
   onMessage(cb: (text: string) => void): void;
+  /** Accepts binary frames from here on; frames that arrived before are delivered first. */
+  onBinary?(cb: (data: Buffer) => void): void;
   onClose(cb: () => void): void;
   send(text: string): void;
+  /** Sends one binary frame. */
+  sendBinary?(data: Buffer): void;
   close(code: number): void;
   isOpen(): boolean;
 }

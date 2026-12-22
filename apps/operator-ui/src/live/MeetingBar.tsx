@@ -10,7 +10,7 @@ import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 import { MeetingText } from '../meetings/MeetingText';
 import { OPENED, openMeeting } from '../meetings/open';
-import { platformText, reasonText, refusal, stateText } from '../meetings/text';
+import { fixText, platformText, reasonText, refusal, stateText } from '../meetings/text';
 import { useAsk } from '../meetings/useAsk';
 import { MAX_PAGE } from '../records/text';
 import type { Clock } from './LiveHeader';
@@ -172,6 +172,7 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
   };
 
   const reason = reasonText(meeting.state, meeting.reason);
+  const fix = fixText(meeting.reason, slug);
   const inside = ['in_meeting', 'operator_asked', 'changing_room', 'in_room'].includes(meeting.state);
   const elapsed = inside && since !== null ? clock(time - since) : null;
   return (
@@ -190,6 +191,11 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
         {leaving && !meeting.over ? 'Leaving the meeting' : stateText(meeting.state)}
         {reason ? `: ${reason}` : null}
       </StatusLine>
+      {fix ? (
+        <p className="small" data-fix>
+          {fix}
+        </p>
+      ) : null}
       {meeting.deaf !== undefined && !meeting.over ? (
         <div className="meeting-deaf" role="alert" data-hearing="lost">
           <StatusLine tone="warn" still>

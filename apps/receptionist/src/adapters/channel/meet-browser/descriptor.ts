@@ -21,6 +21,7 @@ import {
   PLANNED_DISPLAY_ADAPTERS,
 } from './display.js';
 import { type GoogleMeetRoomSound, googleMeet } from './google-meet.js';
+import type { JoinErrorInfo } from './join-error.js';
 import {
   BOT_TOOLS,
   createMeetBrowserJoiner,
@@ -56,7 +57,7 @@ export interface MeetBrowserOptions {
   clock?: JoinerClock;
   /** Optional hook that resolves the receptionist's character voice and 0600 env file for the bot. */
   tts?: (scope: Scope) => Promise<TtsAdapter | undefined>;
-  stt?: (scope: Scope) => Promise<StreamingStt | undefined>;
+  stt?: (scope: Scope) => Promise<StreamingStt | 'realtime' | undefined>;
   resolveVoice?: (scope: Scope) => Promise<BotVoiceConfig | undefined> | BotVoiceConfig | undefined;
   /** Optional hook that resolves the receptionist's character camera payload for Google Meet. */
   camera?: (scope: Scope, mode: MeetCameraMode) => Promise<MeetCameraConfig | undefined> | MeetCameraConfig | undefined;
@@ -70,6 +71,8 @@ export interface MeetBrowserOptions {
   holdDisplay?: typeof holdDisplay;
   /** Test seam: how a display is proved by starting Chrome on it (`proveDisplay`). */
   proveDisplay?: typeof proveDisplay;
+  /** Told once about a Google Meet join that failed for a cause Cardea does not know: class and cleaned message. */
+  onJoinError?: (scope: Scope, info: JoinErrorInfo) => void;
 }
 
 /** What `cardea doctor` says about the display the Meet Chrome draws on. */
@@ -287,6 +290,7 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
           opts.roomSound?.(scope),
           async () => opts.stt?.(scope),
           async (browser) => (await accountStatus(true, browser)).status === 'signed_in',
+          (info) => opts.onJoinError?.(scope, info),
         ),
         ...(openWire === undefined ? {} : { openWire }),
       });

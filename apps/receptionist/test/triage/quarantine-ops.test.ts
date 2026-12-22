@@ -146,7 +146,7 @@ describe('quarantine operations', () => {
     const person = await h.run(['quarantine', 'release', SLUG, id], {
       confirm: true,
       isTerminal: true,
-      ask: async (q: string) => (q.includes('"approve"') ? 'approve' : 'yes'),
+      ask: async (q: string) => /Type "([A-Z0-9]+)" to apply this change/.exec(q)?.[1] ?? 'yes',
     });
     expect(person.err).toBe('');
     expect(await stateOf(id)).toBe('released');

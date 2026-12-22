@@ -96,7 +96,7 @@ export async function channelsHome(
   const person = {
     isTerminal: true,
     confirm: async () => true,
-    ask: async (question: string) => (question.includes('"approve"') ? 'approve' : 'yes'),
+    ask: async (question: string) => /Type "([A-Z0-9]+)" to apply this change/.exec(question)?.[1] ?? 'yes',
     askSecret: async (field: TerminalSecretField) => {
       asked.push(field);
       return Secret.of(TYPED_TOKEN);

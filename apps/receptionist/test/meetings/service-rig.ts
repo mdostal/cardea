@@ -28,6 +28,8 @@ const BEAT = 5_000;
 
 export interface CalendarHomeOptions {
   booking?: AdapterDescriptor<string>;
+  /** What the booking adapter is set up with (PANT-3220: `booking.google` needs its client and calendar). */
+  bookingSettings?: Record<string, unknown>;
   calendar?: CalendarDouble;
   /** How the feed adapter reaches its fake server; then no calendar is chosen here. */
   calendarFetch?: FetchLike;
@@ -62,7 +64,12 @@ export async function calendarHome(opts: CalendarHomeOptions = {}) {
   if (opts.booking) {
     const result = await h.services.setAdapter(
       h.home,
-      { slug: toSlug(SLUG), capability: 'booking', adapter: opts.booking.id },
+      {
+        slug: toSlug(SLUG),
+        capability: 'booking',
+        adapter: opts.booking.id,
+        ...(opts.bookingSettings === undefined ? {} : { settings: opts.bookingSettings }),
+      },
       { actor: 'operator', via: 'cli', confirmedVia: 'prompt' },
     );
     if (!result.ok) throw new Error(result.reason);
