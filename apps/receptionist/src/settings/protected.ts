@@ -60,6 +60,7 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   // Whether a receptionist that is not ready joins all the same, and what counts as ready (PANT-3284).
   'meetings.when_not_ready': 'meetings',
   'meetings.few_entries_ok': 'meetings',
+  'meetings.greet_arrivals': 'meetings',
   // Networking mode's intro: operator text and links posted to a meeting chat, and whether it waits (PANT-2766).
   'meetings.networking.intro_text': 'meetings',
   'meetings.networking.intro_links.add': 'meetings',

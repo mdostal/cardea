@@ -509,6 +509,7 @@ const meetings = z.strictObject({
   say_title: flag('meetings.say_title').optional(),
   when_not_ready: meetingChoice('when_not_ready', WHEN_NOT_READY),
   few_entries_ok: flag('meetings.few_entries_ok').optional(),
+  greet_arrivals: flag('meetings.greet_arrivals').optional(),
   networking: z
     .strictObject({
       intro_text: z
@@ -831,6 +832,7 @@ export interface MeetingSettings {
   when_not_ready: (typeof WHEN_NOT_READY)[number];
   /** The operator's waiver: fewer public entries than the readiness check asks for are enough. */
   few_entries_ok: boolean;
+  greet_arrivals: boolean;
   /** Networking mode's intro (PANT-2766): the operator's own text, never anything from a meeting. */
   networking: {
     intro_text?: string;
@@ -889,6 +891,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     say_title: stored.say_title ?? true,
     when_not_ready: stored.when_not_ready ?? 'join',
     few_entries_ok: stored.few_entries_ok ?? false,
+    greet_arrivals: stored.greet_arrivals ?? true,
     networking: {
       ...(stored.networking?.intro_text === undefined ? {} : { intro_text: stored.networking.intro_text }),
       intro_links: stored.networking?.intro_links ?? [],

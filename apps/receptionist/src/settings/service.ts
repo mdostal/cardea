@@ -626,7 +626,8 @@ const meetingWord = <
     | 'ai_clients_may_join'
     | 'say_title'
     | 'when_not_ready'
-    | 'few_entries_ok',
+    | 'few_entries_ok'
+    | 'greet_arrivals',
 >(
   key: K,
   allowed: string,
@@ -1000,6 +1001,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   // The readiness check before a meeting (PANT-3284).
   'meetings.when_not_ready': meetingWord('when_not_ready', WHEN_NOT_READY.join(' or '), oneOf(WHEN_NOT_READY)),
   'meetings.few_entries_ok': meetingWord('few_entries_ok', 'true or false', bool),
+  'meetings.greet_arrivals': meetingWord('greet_arrivals', 'true or false', bool),
   // Networking mode's intro (PANT-2766): operator text posted to a meeting chat, and whether it waits for the operator.
   'meetings.networking.intro_text': {
     allowed: `1 to ${INTRO_TEXT_MAX} characters on one line, or none`,
@@ -1417,6 +1419,7 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.say_title', value: meetings.say_title },
     { setting: 'meetings.when_not_ready', value: meetings.when_not_ready },
     { setting: 'meetings.few_entries_ok', value: meetings.few_entries_ok },
+    { setting: 'meetings.greet_arrivals', value: meetings.greet_arrivals },
     { setting: 'meetings.networking.intro_text', value: meetings.networking.intro_text ?? 'none' },
     { setting: 'meetings.networking.intro_links', value: list(meetings.networking.intro_links) },
     { setting: 'meetings.networking.intro_post', value: meetings.networking.intro_post },

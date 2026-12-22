@@ -536,7 +536,7 @@ interface MeetWindow {
   lastId?: number;
 }
 
-// Read only caption rows, never chat, notices or arbitrary live regions.
+// Only caption rows become speech. Roster keys stay in the browser adapter.
 export function snapshot() {
   const state = window;
   state.captionIds ??= new WeakMap();
@@ -553,6 +553,11 @@ export function snapshot() {
     };
   });
   const count = document.querySelector('.uGOf1d')?.textContent?.trim();
+  const rows = document.querySelectorAll('[role="list"][aria-label="Participants"] [role="listitem"]');
+  const roster = Array.from(rows, (row) =>
+    (row.getAttribute('data-participant-id') || row.getAttribute('aria-label') || '').trim().slice(0, 256),
+  );
+  const complete = roster.length > 0 && roster.every(Boolean);
   // Whether it can hear (PANT-2804): captions are on when their region shows, or the button (named by its
   // label or its text, as the role lookup that presses it names it) offers to turn them off; somebody else is speaking when a tile other than its own says so.
   const labelled = (re: RegExp) =>
@@ -568,9 +573,10 @@ export function snapshot() {
   return {
     ...(unreadable ? { unreadable: true } : {}),
     captions,
-    count: count ? Number(count) : undefined,
     captionsOn,
     othersSpeaking,
+    count: Number(count) || (complete ? roster.length : undefined),
+    roster: complete ? roster : undefined,
   };
 }
 
