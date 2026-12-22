@@ -347,6 +347,11 @@ export function fixedRulesText(
 const DESK_HEADERS = ['What you can offer:', 'Example tasks:'];
 const DESK_FIELDS = ['Department: ', 'Purpose: '];
 
+/** The rules' line for a seller's standing offer: meant to be said, label and all (PANT-3269). */
+export function standingOfferLine(offer: string): string {
+  return `Standing offer: ${offer}`;
+}
+
 /**
  * The part of a rules text's operator block that says what the receptionist offers (PANT-3003): "What you can
  * offer", "Example tasks", "Department" and "Purpose", as they were rendered. It is meant to be said to callers,
@@ -447,7 +452,7 @@ export function operatorBlockText(config: ScreeningConfig): string {
   if (config.sellers) {
     lines.push('Pitch signs:', ...list(config.sellers.signs));
     if (config.sellers.standingOffer) {
-      lines.push(`Standing offer: ${config.sellers.standingOffer}`);
+      lines.push(standingOfferLine(config.sellers.standingOffer));
     }
   }
   lines.push(OPERATOR_BLOCK_END);
