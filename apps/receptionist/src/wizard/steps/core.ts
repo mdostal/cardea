@@ -7,6 +7,7 @@ import { CHARACTER_CAPABILITY } from '../../contracts/character.js';
 import { blurbField, brandField, slugField } from '../../operations/ops/fields.js';
 import { DEFAULT_TYPE as SETTINGS_DEFAULT_TYPE, TYPE_PRESETS as SETTINGS_PRESETS } from '../../settings/presets.js';
 import { TYPE_IDS } from '../../settings/schema.js';
+import { monthlyCostLine } from '../costs.js';
 import { optionWords } from '../options.js';
 import type { AnswerValue, CapabilityAsk, CoreWizardStep, PlanField, PlanStep, StackRow, TypePreset } from '../plan.js';
 import { suggestShortName } from '../short-name.js';
@@ -453,5 +454,7 @@ export function reviewLines(
       lines.push(`${plainLabel(field.label)}: ${field.kind === 'secret' ? 'set' : shown(field, answers[field.name])}`);
     }
   }
-  return [...keyLines(steps, answers, named), ...lines];
+  // What it costs a month, after what it is (PANT-3164).
+  const cost = monthlyCostLine(steps, answers);
+  return [...keyLines(steps, answers, named), ...lines, ...(cost === undefined ? [] : [cost])];
 }

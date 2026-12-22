@@ -1,7 +1,7 @@
 import type { AdapterDescriptor, Scope } from '@cardea/conversation';
 import { z } from 'zod';
-import { type PlivoWiring, plivoChannel, settingsSchema } from '../phone-plivo/adapter.js';
 import { deepgramPriceLine } from '../../prices.js';
+import { type PlivoWiring, plivoChannel, settingsSchema } from '../phone-plivo/adapter.js';
 import { deepgram } from '../phone-plivo/media.js';
 
 const codecs = ['PCMU@8000h', 'L16@16000h'] as const;
