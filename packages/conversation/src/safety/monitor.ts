@@ -39,7 +39,7 @@ import { normaliseText, wordsOf } from './normalise.js';
 import type { SafetyCheck, VerdictRecord, VerdictSink } from './sink.js';
 
 /** The monitor's version. Safety-run results are stored with it, so a change to the monitor's ladder triggers a rerun (PANT-2786). */
-export const MONITOR_VERSION = 'cardea-monitor/1';
+export const MONITOR_VERSION = 'cardea-monitor/2';
 
 export interface DeterministicMonitorOptions {
   limits: ConversationLimits;
