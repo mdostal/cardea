@@ -1,0 +1,38 @@
+id: s14-sync-safety
+epic: cardea-s14-calendar-blocks
+title: Dry run, block lists, remove all, undo
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s14-sync-engine
+wave: S14-W5
+action_id: S14-08
+ticket: TBD
+description: |
+  WHAT. Operations `blocks.sync --dry-run [--rule]`, `blocks.list <connection>`, `blocks.remove-all <connection> [--rule]`, `blocks.undo <run>`, `blocks.runs`, `blocks.run <id>`.
+  WHY. PANT-2553 ask 6.
+
+  IN SCOPE.
+  - A dry run writes nothing, shows counts per target and times only, and is recorded as the dry run of the rule's current shape.
+  - `remove-all` deletes every block marked by this install in the calendar, also ones missing from the state table (found by `listMarked`), and disables the rules that target it; it runs at once from any surface and, over API or MCP, notifies the operator.
+  - `undo` reverses only changes whose block still matches what the run wrote; others are listed as skipped.
+
+  OUT OF SCOPE. The UI (s14-operator-ui).
+
+  SHARED RULES. Text from outside (calendar event titles, descriptions, attendees, organisers) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line, an event or a block mark. Never commit personal names, real addresses, calendar ids or URLs, or secrets (D60). Accounts, clients and keys come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- 'S14.28 — Given a new rule, When a dry run is asked, Then the fakes record no write and the plan lists the creates per target. Test: `apps/receptionist/test/blocks/dry-run.test.ts`'
+- 'S14.29 — Given a calendar with the operator''s events, ten blocks and one orphaned marked block, When `remove-all` runs, Then only the eleven marked events are gone. Test: `apps/receptionist/test/blocks/remove-all.test.ts`'
+- 'S14.30 — Given a run that made five blocks, one since moved by its sync, When `undo` runs, Then four are removed and one is listed as skipped. Test: `apps/receptionist/test/blocks/undo.test.ts`'
+- 'S14.31 — Given the parity test, When it runs, Then every `blocks.*` operation is on CLI, API and MCP. Test: `apps/receptionist/test/operations/parity.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/operations/ops/
+references:
+- .pHive/epics/cardea-s14-calendar-blocks/docs/plan.md
+- .pHive/epics/cardea-s14-calendar-blocks/docs/grill-record.md
+- docs/calendar.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D27, D41, D49, D57, D60, D88)

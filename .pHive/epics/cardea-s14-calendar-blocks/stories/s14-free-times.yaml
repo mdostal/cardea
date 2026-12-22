@@ -1,0 +1,36 @@
+id: s14-free-times
+epic: cardea-s14-calendar-blocks
+title: Free times from every calendar a receptionist reads
+status: pending
+complexity: small
+methodology: bdd
+depends_on:
+- s14-connections
+wave: S14-W2
+action_id: S14-09
+ticket: TBD
+description: |
+  WHAT. The times a receptionist offers are checked against busy times of its own calendar and every connection in `calendar.busy_connections`, through `busyAcross`.
+  WHY. PANT-2553 ask 7.
+
+  IN SCOPE.
+  - `calendar.busy_connections` is a protected receptionist setting; over API or MCP a pending approval (D41). PANT-2554's s15-calendar-scope later folds it into `free_busy` grants.
+  - Only busy intervals reach the receptionist, never a title, person or place; a connection that cannot be read means nothing is offered, as today.
+
+  OUT OF SCOPE. Grants with details, join or book (PANT-2554).
+
+  SHARED RULES. Text from outside (calendar event titles, descriptions, attendees, organisers) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line, an event or a block mark. Never commit personal names, real addresses, calendar ids or URLs, or secrets (D60). Accounts, clients and keys come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- 'S14.32 — Given a receptionist reading connections A and B, When a caller asks for times, Then no slot overlapping a busy interval of A or B is offered, and no title from either reaches the model. Test: `apps/receptionist/test/booking/free-times-connections.test.ts`'
+- 'S14.33 — Given B cannot be read, When times are asked, Then none is offered. Test: `apps/receptionist/test/booking/free-times-connections.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/core/receptionist-runtime.ts
+  - apps/receptionist/src/calendar/busy.ts
+references:
+- .pHive/epics/cardea-s14-calendar-blocks/docs/plan.md
+- .pHive/epics/cardea-s14-calendar-blocks/docs/grill-record.md
+- docs/calendar.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D27, D41, D49, D57, D60, D88)

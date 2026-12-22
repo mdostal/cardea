@@ -1,0 +1,36 @@
+id: s14-block-notes
+epic: cardea-s14-calendar-blocks
+title: The operator-only note on each block
+status: pending
+complexity: small
+methodology: bdd
+depends_on:
+- s14-sync-engine
+wave: S14-W5
+action_id: S14-07
+ticket: TBD
+description: |
+  WHAT. `note_mode` per rule: `link` (description `Cardea block <short id>`, resolved by `cardea blocks show <id>` and the operator UI only), `plain` (source connection name and title as text, max 200), or `none`.
+  WHY. PANT-2553 ask 4.
+
+  IN SCOPE.
+  - Default as the operator answers plan Q1 (recommended `link`).
+  - Choosing `plain` for a target warns that anyone with "see all event details" or edit rights on it sees the note; over API or MCP it is a pending approval.
+  - `blocks.show` returns the source title in the `untrusted` field only.
+
+  OUT OF SCOPE. Resolving a link from outside the operator listener.
+
+  SHARED RULES. Text from outside (calendar event titles, descriptions, attendees, organisers) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line, an event or a block mark. Never commit personal names, real addresses, calendar ids or URLs, or secrets (D60). Accounts, clients and keys come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- 'S14.26 — Given `link` mode and a canary source title, When a block is written, Then its description holds only the short id, and `blocks.show <id>` returns the title in `untrusted`. Test: `apps/receptionist/test/blocks/notes-link.test.ts`'
+- 'S14.27 — Given an API client, When it sets a rule to `plain`, Then only a pending approval is created. Test: `apps/receptionist/test/operations/blocks-notes-approval.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/operations/ops/
+references:
+- .pHive/epics/cardea-s14-calendar-blocks/docs/plan.md
+- .pHive/epics/cardea-s14-calendar-blocks/docs/grill-record.md
+- docs/calendar.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D27, D41, D49, D57, D60, D88)

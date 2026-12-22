@@ -1,0 +1,42 @@
+id: s14-connections
+epic: cardea-s14-calendar-blocks
+title: Install-level calendar connections
+status: pending
+complexity: large
+methodology: bdd
+depends_on: []
+wave: S14-W1
+action_id: S14-01
+ticket: TBD
+description: |
+  WHAT. An install-level registry of calendar connections, any number, each with a name, a colour, an adapter and an account label, and operations `calendar.connections.list/show/add/rename/recolour/test/remove` on CLI, API and MCP (`cardea calendar connect` runs the adapter's existing wizard steps at install level).
+  WHY. PANT-2553 ask 1. Every later story reads and writes through connections.
+
+  IN SCOPE.
+  - Store `{ id, name, colour, adapter, account_label, settings, can_write }` in the install registry; secrets in the install secret store under the connection id, never in settings, events, approvals or logs.
+  - Adapters are the existing reader adapters (`google`, `caldav`, `ics-feed`, `calcom`, `calendly`) given at install level; `can_write` stays false until a writer story sets it.
+  - Over API or MCP, `add` (an adapter choice and a secret) is a pending approval (D41); rename, recolour and test run. `remove` is refused while a rule or a receptionist setting uses the connection.
+  - Migration: the concierge Google account (`concierge.google.*`) becomes connection `concierge` with its secrets moved, readers unchanged; a no-op on an empty home (plan Q6).
+  - Account addresses shown masked outside the terminal.
+
+  OUT OF SCOPE. Giving a connection to a receptionist (s14-free-times for busy times; PANT-2554 grants for the rest). Writing (s14-block-contract).
+
+  SHARED RULES. Text from outside (calendar event titles, descriptions, attendees, organisers) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line, an event or a block mark. Never commit personal names, real addresses, calendar ids or URLs, or secrets (D60). Accounts, clients and keys come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- 'S14.01 — Given a fresh install, When the operator adds three connections in the terminal, Then `calendar.connections.list` shows each with name, colour, adapter and a masked account, and no secret appears in the output, the settings file or the log. Test: `apps/receptionist/test/calendar-connections/registry.test.ts`'
+- 'S14.02 — Given an API or MCP client, When it adds a connection, Then only a pending approval is created and no secret is stored until `cardea approve` runs. Test: `apps/receptionist/test/operations/calendar-connections-approval.test.ts`'
+- 'S14.03 — Given a connection used by a rule or a receptionist, When remove is asked, Then it is refused naming the user, and nothing changes. Test: `apps/receptionist/test/operations/calendar-connections-remove.test.ts`'
+- 'S14.04 — Given a home with a concierge Google account, When it is opened by this version, Then a `concierge` connection exists, the concierge sync and plus-tag routing read the same events as before, and opening it again changes nothing. Test: `apps/receptionist/test/calendar-connections/migrate-concierge.test.ts`'
+- 'S14.05 — Given the parity test, When it runs, Then every `calendar.connections.*` operation is on CLI, API and MCP. Test: `apps/receptionist/test/operations/parity.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/settings/install.ts
+  - apps/receptionist/src/adapters/calendar/
+  - apps/receptionist/src/operations/ops/
+references:
+- .pHive/epics/cardea-s14-calendar-blocks/docs/plan.md
+- .pHive/epics/cardea-s14-calendar-blocks/docs/grill-record.md
+- docs/calendar.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D27, D41, D49, D57, D60, D88)

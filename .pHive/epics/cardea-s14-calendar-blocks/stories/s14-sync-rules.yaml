@@ -1,0 +1,39 @@
+id: s14-sync-rules
+epic: cardea-s14-calendar-blocks
+title: Sync rules and their operations
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s14-connections
+wave: S14-W2
+action_id: S14-05
+ticket: TBD
+description: |
+  WHAT. Install-level rules `{ id, name, from, to, title, working_hours, count, days_ahead, note_mode, enabled }` and operations `blocks.rules.list/show/set/enable/disable/remove`.
+  WHY. PANT-2553 asks 3 and 8.
+
+  IN SCOPE.
+  - `from` and `to` are lists of connection ids or `all`; `all` never includes the target itself and never a connection with `can_write: false` as a target.
+  - Defaults: title "Busy" (operator text, single line, max 100, never from the source), counts all-day no, tentative yes, free no; days_ahead 14 (max 60); working hours absent means all day.
+  - Over API or MCP, enabling, adding a source or target, or widening days or counts is a pending approval (D41); disabling, narrowing and removing run at once.
+  - A rule cannot be enabled without a recorded dry run of its current shape (s14-sync-safety writes it; until then enable is refused).
+
+  OUT OF SCOPE. Running the sync.
+
+  SHARED RULES. Text from outside (calendar event titles, descriptions, attendees, organisers) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line, an event or a block mark. Never commit personal names, real addresses, calendar ids or URLs, or secrets (D60). Accounts, clients and keys come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- 'S14.16 — Given an API or MCP client, When it enables a rule or widens one, Then only a pending approval is created; When it disables or narrows one, Then it runs. Test: `apps/receptionist/test/operations/blocks-rules-approval.test.ts`'
+- 'S14.17 — Given a rule `all` to `all` over four connections, one read-only, When it is expanded, Then there are nine directions and none targets its own source or the read-only one. Test: `apps/receptionist/test/blocks/rules-expand.test.ts`'
+- 'S14.18 — Given a rule with no dry run of its current shape, When enable is asked, Then it is refused with `dry_run_required`. Test: `apps/receptionist/test/operations/blocks-rules-enable.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/operations/ops/
+  - apps/receptionist/src/settings/protected.ts
+references:
+- .pHive/epics/cardea-s14-calendar-blocks/docs/plan.md
+- .pHive/epics/cardea-s14-calendar-blocks/docs/grill-record.md
+- docs/calendar.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D27, D41, D49, D57, D60, D88)
