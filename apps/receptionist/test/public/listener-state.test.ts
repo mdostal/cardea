@@ -66,6 +66,7 @@ describe('S1.76 the public listener and its limits', () => {
     expect(routedAdapters(createAdapterMechanism({ env: {} }).registry).map((adapter) => adapter.adapterId)).toEqual([
       'channel.phone-signalwire',
       'channel.phone-plivo',
+      'channel.phone-sinch',
       'channel.phone-twilio',
       'channel.meet-hosted',
       'channel.slack',
