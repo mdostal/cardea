@@ -29,25 +29,11 @@ export const PLANNED_ADAPTERS: readonly PlannedAdapter[] = Object.freeze([
   // Phone carriers, from docs/research/carriers.md. Each is the carrier account that holds the number;
   // the phone line and the speech come with it when it is built.
   {
-    id: 'numbers.telnyx',
-    capability: 'numbers',
-    label: 'Telnyx',
-    about: 'A phone company account that holds your number; for accounts that have passed its identity check.',
-    ticket: 'PANT-3024',
-  },
-  {
     id: 'numbers.sip-trunk',
     capability: 'numbers',
     label: 'A phone line from a SIP trunk company',
     about: 'Calls reach Cardea over a SIP trunk, from Commio first, then Flowroute, DIDWW, voip.ms or Plivo Zentrunk.',
     ticket: 'PANT-3025',
-  },
-  {
-    id: 'numbers.bandwidth',
-    capability: 'numbers',
-    label: 'Bandwidth',
-    about: 'A phone company account that holds your number.',
-    ticket: 'PANT-3026',
   },
   // Servers to rent, for the "rent a server for me" choice of "Where it runs". Each is approval-required
   // when it is built (D41); OVH US is first.

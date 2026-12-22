@@ -77,6 +77,19 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Phone line through SignalWire',
     about: 'Answers calls to your SignalWire number and asks you to press 1 to accept.',
   },
+  'numbers.telnyx': { label: 'Telnyx', about: 'Search for a number or connect one in your Telnyx account.' },
+  'channel.phone-telnyx': {
+    label: 'Phone line through Telnyx',
+    about: 'Answers calls to your Telnyx number and asks you to press 1 to accept.',
+  },
+  'numbers.bandwidth': {
+    label: 'Bandwidth',
+    about: 'Search for a number or connect one in your Bandwidth account. Bandwidth quotes number prices on request.',
+  },
+  'channel.phone-bandwidth': {
+    label: 'Phone line through Bandwidth',
+    about: 'Answers calls to your Bandwidth number and asks you to press 1 to accept.',
+  },
   'numbers.sinch': {
     label: 'Sinch',
     about: 'A phone company account that holds your number. US prices are on request from Sinch.',
@@ -306,6 +319,14 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
       label: 'SignalWire',
       about: 'Uses Deepgram for speech. Ask SignalWire for vetting before forwarding.',
     },
+    telnyx: {
+      label: 'Telnyx',
+      about: 'Uses Deepgram for speech. Each forwarded call costs $0.10; pass its identity check first.',
+    },
+    bandwidth: {
+      label: 'Bandwidth',
+      about: 'Uses Deepgram for speech. Bandwidth quotes its number prices on request; streaming is $0.004 a minute.',
+    },
     plivo: {
       label: 'Plivo',
       about:
@@ -360,6 +381,28 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
   'channel.phone-signalwire.codec': {
     'PCMU@8000h': { label: 'Standard phone audio (PCMU, 8 kHz)' },
     'L16@16000h': { label: 'Linear audio (L16, 16 kHz)' },
+  },
+  'channel.phone-telnyx.codec': {
+    'PCMU@8000h': { label: 'Standard phone audio (PCMU, 8 kHz)' },
+  },
+  'channel.phone-bandwidth.codec': {
+    'PCMU@8000h': { label: 'Standard phone audio (PCMU, 8 kHz)' },
+  },
+  'numbers.bandwidth.number_choice': {
+    search_and_buy: {
+      label: 'Buy a new number',
+      about: 'Search US numbers by area code and order the one you pick; Bandwidth quotes its price on request.',
+    },
+    use_existing: { label: 'Use a number the account already has' },
+    skip: { label: 'No number for now', about: 'The terminal and browser voice still work.' },
+  },
+  'numbers.telnyx.number_choice': {
+    search_and_buy: {
+      label: 'Buy a new number',
+      about: 'Search numbers in your country and buy the one you pick; the phone company charges it monthly.',
+    },
+    use_existing: { label: 'Use a number the account already has' },
+    skip: { label: 'No number for now', about: 'The terminal and browser voice still work.' },
   },
   'numbers.signalwire.number_choice': {
     search_and_buy: {

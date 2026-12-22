@@ -15,6 +15,8 @@ const CARRIER_COUNTRY_KEYS = [
   'numbers.twilio.country',
   'numbers.plivo.country',
   'numbers.signalwire.country',
+  'numbers.telnyx.country',
+  'numbers.bandwidth.country',
   'numbers.sinch.country',
 ] as const;
 

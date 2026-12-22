@@ -2,6 +2,7 @@ import type { Answers, Registry, Scope, Secret } from '@cardea/conversation';
 import type { BookingAdapter, BookingEventType } from '../contracts/booking.js';
 import type { CoreWizardStep } from './plan.js';
 import type { WizardPrompter } from './runner.js';
+import { withSharedAccount } from './shared-account.js';
 
 /** A scope whose protected values were just typed and are stored nowhere yet. */
 export function heldInMemory(id: string, displayName: string, values: ReadonlyMap<string, Secret>): Scope {
@@ -64,14 +65,17 @@ export async function checkBookingEvent(
   secrets: ReadonlyMap<string, Secret>,
   slug: string,
   prompt?: WizardPrompter,
+  /** The calendar's values wait for a person's approval (D41): a shared account's key is not used. */
+  held = false,
 ) {
   const id = answers['adapters.booking'];
   if (id !== 'booking.calcom' && id !== 'booking.calendly') return { ok: true, answers } as const;
+  const account = withSharedAccount(answers, secrets, held);
   const own = new Map<string, Secret>();
-  for (const [key, value] of secrets) if (key.startsWith(id + '.')) own.set(key.slice(id.length + 1), value);
+  for (const [key, value] of account.secrets) if (key.startsWith(id + '.')) own.set(key.slice(id.length + 1), value);
   const settings =
     id === 'booking.calcom'
-      ? { baseUrl: answers[id + '.baseUrl'], allowPrivate: answers[id + '.allowPrivate'] }
+      ? { baseUrl: account.answers[id + '.baseUrl'], allowPrivate: account.answers[id + '.allowPrivate'] }
       : { plan: answers[id + '.plan'] };
   const unavailable = {
     ok: false,

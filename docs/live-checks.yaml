@@ -110,6 +110,35 @@ checks:
     evidence: null
     claims: [signalwire]
 
+  - id: telnyx-calls
+    title: Telnyx purchase, audio and forwarding
+    criterion: >-
+      On a Verified-tier account, check a confirmed number order, Ed25519-signed callbacks, PCMU at 8 kHz
+      in both directions, the operator whisper (including whether the whisper request carries ParentCallSid),
+      press 1, decline, no platform notice, and the $0.10 transfer charge.
+    where: Telnyx account on the Verified tier with an operator phone
+    tickets: [PANT-3024]
+    status: not_run
+    date: null
+    evidence: null
+    claims: [telnyx]
+
+  - id: bandwidth-calls
+    title: Bandwidth purchase, audio and forwarding
+    criterion: >-
+      Check OAuth2 client credentials on api.bandwidth.com, a number search without an area code, a
+      confirmed number order (its id tag and OrderStatus values) into the location, the location's numbers
+      list, the Voice-V2 application and the location's link to it, Basic credentials on every callback and
+      on the media stream, PCMU at 8 kHz in both directions, the operator whisper (which callId and
+      parentCallId transferAnswer and gather carry), press 1 bridging after an empty response, decline, and
+      transferComplete naming the caller's leg.
+    where: Bandwidth account with API credentials (Numbers and Voice roles), a location and an operator phone
+    tickets: [PANT-3026]
+    status: not_run
+    date: null
+    evidence: null
+    claims: [bandwidth]
+
   - id: sinch-calls
     title: Sinch rent, stream and forwarding
     criterion: >-
