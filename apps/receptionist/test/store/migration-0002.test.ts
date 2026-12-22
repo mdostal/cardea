@@ -296,6 +296,7 @@ describe('R0.4 forward migrations on an existing home', () => {
     expect(Object.keys(upgraded).sort()).toEqual([
       'approval_secrets',
       'approvals',
+      'desk_rule_revisions',
       'install_knowledge',
       'install_settings',
       'meta',

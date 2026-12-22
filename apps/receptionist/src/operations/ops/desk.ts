@@ -9,7 +9,7 @@
 // Both need install authority: a token limited to some receptionists is refused (D10, D58).
 import { z } from 'zod';
 import { withApprovalsStore } from '../../control/approvals/store.js';
-import { DESK_CATEGORIES, deskRuleSchema, deskRulesSchema } from '../../desk/rules.js';
+import { deskRuleSchema, deskRulesSchema } from '../../desk/rules.js';
 import { applyDeskRules, checkDeskProposal, DeskRulesError, readDeskRules } from '../../desk/store.js';
 import { ForbiddenOperationError, OperationError, RejectedApprovalError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
@@ -80,7 +80,8 @@ function setSummary(input: z.infer<typeof setInput>): string {
 
 export const deskRulesSetOperation: Operation<typeof setInput, typeof setOutput> = {
   name: DESK_RULES_SET,
-  description: `Propose a new desk rule list for this install against a base revision: ordered rules with exact predicates on source, sender flag, verdict, level id and class (${DESK_CATEGORIES.join(', ')} as categories), one destination receptionist each, and a required default. Every surface only stores a pending approval; routing keeps the old revision until a person types the approval code back at the terminal.`,
+  description:
+    'Propose a new desk rule list for this install against a base revision: ordered rules with exact predicates on source, sender flag, verdict, level id and class (categories scam, lead, reverse_call_check and other), one destination receptionist each, and a required default. Every surface only stores a pending approval; routing keeps the old revision until a person types the approval code back at the terminal.',
   input: setInput,
   output: setOutput,
   surfaces: { cli: true, api: true, mcp: true },
