@@ -254,7 +254,7 @@ describe('PANT-3021: choosing a planned id is refused with its ticket', () => {
     for (const [key, value, ticket] of [
       ['adapters.numbers', 'numbers.sinch', 'PANT-3027'],
       ['reach.carrier', 'sinch', 'PANT-3027'],
-      ['reach.carrier', 'numbers.sip-trunk', 'PANT-3025'],
+      ['reach.carrier', 'numbers.sinch', 'PANT-3027'],
       ['where.provider', 'host.netcup', 'PANT-3028'],
     ] as const) {
       const spy = applySpy();
