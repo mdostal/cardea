@@ -74,9 +74,8 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     const cli = adapterCli(await homeWith('studio'));
     const { capabilities, adapters } = await list(cli);
 
-    // The nineteen, then `host`: only planned so far (PANT-3021), so it has no id in the list above.
     expect(capabilities).toHaveLength(20);
-    expect(capabilities).toEqual([...CAPABILITY_IDS, 'host']);
+    expect(capabilities).toEqual(CAPABILITY_IDS);
     // Every capability appears, and secrets and memory have defaults.
     for (const capability of capabilities) expect(rowsOf(adapters, capability).length, capability).toBeGreaterThan(0);
     expect(rowsOf(adapters, 'secrets')).toEqual([
@@ -148,7 +147,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     // With `secrets.local` alone, as the mechanism first shipped: every other capability has nothing.
     const only = await list(adapterCli(await homeWith('studio'), { adapters: [secretsLocal] }));
     // Planned entries are listed whatever the build holds (PANT-3021); they are no adapter of the build.
-    expect(only.adapters.filter((r) => r.state !== PLANNED)).toHaveLength(19);
+    expect(only.adapters.filter((r) => r.state !== PLANNED)).toHaveLength(20);
     expect(only.adapters.filter((r) => r.state === NOT_AVAILABLE).map((r) => r.capability)).toEqual(
       CAPABILITY_IDS.filter((id) => id !== 'secrets'),
     );
@@ -195,6 +194,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       'character',
       'outreach_check',
       'contacts_sink',
+      'host',
     ]);
     expect([...CAPABILITY_IDS]).toEqual([...ENGINE_CAPABILITY_IDS, ...APPLICATION_CAPABILITY_IDS]);
     expect([...CAPABILITY_IDS]).toEqual([
@@ -217,8 +217,9 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       'character',
       'outreach_check',
       'contacts_sink',
+      'host',
     ]);
-    expect(new Set(CAPABILITY_IDS).size).toBe(19);
+    expect(new Set(CAPABILITY_IDS).size).toBe(20);
     expect(CAPABILITY_IDS).not.toContain('calls');
     expect(CAPABILITY_IDS).not.toContain('meetings');
     expect(Object.isFrozen(CAPABILITY_IDS)).toBe(true);

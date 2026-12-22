@@ -3,13 +3,15 @@
 // one plays this machine's service manager, one the operator's server behind SSH. A person at the
 // terminal approves. Nothing reaches systemd, Podman, SSH or a network.
 
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createProgram } from '../../src/cli/program.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import type { CliRuntime } from '../../src/operations/commander.js';
+import { createOperationContext } from '../../src/operations/context.js';
 import { operations } from '../../src/operations/index.js';
 import type { OperationServices } from '../../src/operations/types.js';
+import { localShell } from '../../src/where/host.js';
 import { createWhereServices, type WhereDeps } from '../../src/where/services.js';
 import { createSetupServices } from '../../src/wizard/setup.js';
 import { type FakeHost, fakeHost } from '../support/fake-host.js';
@@ -30,7 +32,14 @@ export interface WhereHome extends ReturnType<typeof setupHome> {
   cli(argv: string[]): Promise<{ out: string; err: string; code: number }>;
 }
 
-export function whereHome(opts: { local?: FakeHost; remote?: FakeHost; deps?: Partial<WhereDeps> } = {}): WhereHome {
+export function whereHome(
+  opts: {
+    askSecret?: NonNullable<CliRuntime['askSecret']>;
+    local?: FakeHost;
+    remote?: FakeHost;
+    deps?: Partial<WhereDeps>;
+  } = {},
+): WhereHome {
   const h = setupHome();
   const local = opts.local ?? fakeHost({ tar: true });
   const remote = opts.remote ?? fakeHost({ where: SERVER });
@@ -79,6 +88,7 @@ export function whereHome(opts: { local?: FakeHost; remote?: FakeHost; deps?: Pa
           code = value;
         },
         ...person,
+        ...(opts.askSecret ? { askSecret: opts.askSecret } : {}),
       });
       await program.parseAsync(argv, { from: 'user' });
       return { out: out.join(''), err: err.join(''), code };
@@ -91,4 +101,38 @@ export function serverDisk(name: string): HomePath {
   const dir = join(testHomeRoot(), name);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   return dir as HomePath;
+}
+
+/** The server: Node 24 or Podman as asked; its `$HOME/.local/share/cardea` is a scratch folder. */
+export function fakeServer(opts: Parameters<typeof fakeHost>[0] = {}): {
+  host: FakeHost;
+  base: string;
+  home: HomePath;
+} {
+  const base = serverDisk('server-cardea');
+  const home = join(base, 'home') as HomePath;
+  const tar = localShell();
+  const host = fakeHost({
+    where: SERVER,
+    node: { path: '/usr/local/bin/node', version: 'v24.18.1' },
+    ...opts,
+    async script(script, args, input) {
+      // The settings, unpacked into the server's incoming folder.
+      if (script.includes('/incoming/') && script.includes('tar -xzf -')) {
+        const dir = join(base, 'incoming', args[0] ?? '');
+        mkdirSync(dir, { recursive: true, mode: 0o700 });
+        const file = join(base, 'settings.tar.gz');
+        writeFileSync(file, input ?? new Uint8Array(), { mode: 0o600 });
+        return tar.run(['tar', '-xzf', file, '-C', dir]);
+      }
+      // `cardea where receive` on the server's own home, through the real operation.
+      if (script.includes('where receive')) {
+        const ctx = createOperationContext({ home, via: 'cli', services: {} as never });
+        const out = await operations.invoke(ctx, 'where.receive', { from: join(base, 'incoming', args[1] ?? '') });
+        return { code: 0, stdout: JSON.stringify(out), stderr: '' };
+      }
+      return undefined;
+    },
+  });
+  return { host, base, home };
 }

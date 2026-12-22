@@ -2,53 +2,22 @@
 // approves at the terminal; then Cardea is installed and started there, the settings arrive, no secret
 // crosses in clear, and the operator listener's address is printed. The server is a fake SSH host whose
 // disk is a folder in the test's scratch space; `cardea where receive` runs there for real.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { Secret } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { withApprovalsStore } from '../../src/control/approvals/store.js';
 import type { HomePath } from '../../src/home/resolve.js';
-import { createOperationContext } from '../../src/operations/context.js';
-import { operations } from '../../src/operations/index.js';
 import { openSystemStore } from '../../src/store/system-store.js';
-import { localShell } from '../../src/where/host.js';
-import { type FakeHost, fakeHost } from '../support/fake-host.js';
+import { prepareServer } from '../../src/where/bootstrap.js';
+import { fakeHost } from '../support/fake-host.js';
+import { fakeOvh, service } from '../support/fake-ovh.js';
 import { ACCOUNT_KEY, alphaAnswers, request } from '../wizard/setup-support.js';
-import { SERVER, serverDisk, whereHome } from './where-harness.js';
+import { fakeServer, SERVER, whereHome } from './where-harness.js';
 
 /** An invented carrier key, typed at setup on this machine; it must never reach the server. */
 const HANDED = 'test-account-key-0000-never-on-the-server';
-
-/** The server: Node 24 or Podman as asked; its `$HOME/.local/share/cardea` is a scratch folder. */
-function server(opts: Parameters<typeof fakeHost>[0] = {}): { host: FakeHost; base: string; home: HomePath } {
-  const base = serverDisk('server-cardea');
-  const home = join(base, 'home') as HomePath;
-  const tar = localShell();
-  const host = fakeHost({
-    where: SERVER,
-    node: { path: '/usr/local/bin/node', version: 'v24.18.1' },
-    ...opts,
-    async script(script, args, input) {
-      // The settings, unpacked into the server's incoming folder.
-      if (script.includes('/incoming/') && script.includes('tar -xzf -')) {
-        const dir = join(base, 'incoming', args[0] ?? '');
-        mkdirSync(dir, { recursive: true, mode: 0o700 });
-        const file = join(base, 'settings.tar.gz');
-        writeFileSync(file, input ?? new Uint8Array(), { mode: 0o600 });
-        return tar.run(['tar', '-xzf', file, '-C', dir]);
-      }
-      // `cardea where receive` on the server's own home, through the real operation.
-      if (script.includes('where receive')) {
-        const ctx = createOperationContext({ home, via: 'cli', services: {} as never });
-        const out = await operations.invoke(ctx, 'where.receive', { from: join(base, 'incoming', args[1] ?? '') });
-        return { code: 0, stdout: JSON.stringify(out), stderr: '' };
-      }
-      return undefined;
-    },
-  });
-  return { host, base, home };
-}
 
 /** The JSON `cardea approve --json` prints after the pending approval it shows. */
 function approvedJson(out: string) {
@@ -82,7 +51,7 @@ async function setUpForServer(h: ReturnType<typeof whereHome>): Promise<string> 
 
 describe('S11.09 your own server', () => {
   it('moves only when approved at the terminal: installed, started, settings there, no secret in clear', async () => {
-    const remote = server();
+    const remote = fakeServer();
     const h = whereHome({ remote: remote.host });
     const id = await setUpForServer(h);
 
@@ -147,7 +116,7 @@ describe('S11.09 your own server', () => {
   });
 
   it('a server with Podman and no Node runs the container', async () => {
-    const remote = server({ node: undefined, podman: true });
+    const remote = fakeServer({ node: undefined, podman: true });
     const h = whereHome({ remote: remote.host });
     const id = await setUpForServer(h);
     const approved = await h.cli(['approve', id, '--json']);
@@ -164,7 +133,7 @@ describe('S11.09 your own server', () => {
   });
 
   it('says clearly when the server has neither Node 24 nor Podman, and installs nothing', async () => {
-    const remote = server({ node: { path: '/usr/bin/node', version: 'v20.11.0' } });
+    const remote = fakeServer({ node: { path: '/usr/bin/node', version: 'v20.11.0' } });
     const h = whereHome({ remote: remote.host });
     const id = await setUpForServer(h);
     const refused = await h.cli(['approve', id]);
@@ -194,5 +163,88 @@ describe('S11.09 your own server', () => {
       expect(refused.code, host).toBe(1);
     }
     expect(h.remote.calls).toEqual([]);
+  });
+});
+
+describe('PANT-3022 host rental', () => {
+  it('quotes before spending, installs only on terminal approval and confirms release by email token', async () => {
+    const remote = fakeServer();
+    const ovh = fakeOvh();
+    let email = false;
+    const commands: string[][] = [];
+    const h = whereHome({
+      askSecret: async (field) =>
+        field.name === 'terminationToken'
+          ? email
+            ? Secret.of('sample-email')
+            : undefined
+          : Secret.of('sample-access'),
+      deps: {
+        host: ovh.host,
+        prepareServer: (host) =>
+          prepareServer(host, (program, args) => {
+            commands.push([program, ...args]);
+            return true;
+          }),
+        ssh: (host) => {
+          if (host !== `debian@${service}`) throw new Error('Wrong destination');
+          return remote.host;
+        },
+      },
+    });
+    const made = await h.services.initInstance(
+      h.home,
+      request(
+        {
+          ...alphaAnswers('studio'),
+          'where.skip': false,
+          'where.place': 'rent-server',
+          'where.provider': 'host.ovh-us',
+          'where.region': 'US-WEST-OR',
+        },
+        { [ACCOUNT_KEY]: Secret.of(HANDED) },
+      ),
+    );
+    const notes = made.ok ? made.where?.join(' ') : made.reason;
+    expect(notes).toContain('VPS-2 in US-WEST-OR for USD 10.00/month');
+    const id = notes?.match(/cardea approve (\S+)/)?.[1] ?? '';
+    expect(id).not.toBe('');
+    expect((await h.cli(['host', 'rent', 'studio', '--monthly-usd', '10.00', '--yes'])).code).not.toBe(0);
+    expect((await h.cli(['host', 'rent', 'missing', '--monthly-usd', '10.00'])).code).not.toBe(0);
+    expect(ovh.calls).toHaveLength(1);
+    expect(commands).toHaveLength(0);
+    expect(remote.host.calls).toHaveLength(0);
+    const approved = await h.cli(['approve', id, '--json']);
+    expect(approved.err).toBe('');
+    expect(approved.out).not.toContain('sample-access');
+    expect(commands[0]).toEqual(
+      expect.arrayContaining(['ssh-copy-id', 'StrictHostKeyChecking=ask', `debian@${service}`]),
+    );
+    expect(commands[1]).toEqual(
+      expect.arrayContaining([
+        'ssh',
+        'StrictHostKeyChecking=yes',
+        expect.stringContaining('apt-get install -y podman'),
+      ]),
+    );
+    expect(approvedJson(approved.out).output).toMatchObject({ order: 42, service, installed: true });
+    expect((await serverRows(remote.home)).map((r) => r.slug)).toEqual(['studio']);
+    expect((await h.cli(['approve', id])).code).not.toBe(0);
+    expect(ovh.calls.filter((c) => c === 'POST /order/cart/cart/checkout')).toHaveLength(1);
+    expect((await h.cli(['host', 'inspect', service, '--json'])).out).toContain('running');
+    expect((await h.cli(['host', 'release', service, '--yes'])).code).not.toBe(0);
+    expect((await h.cli(['host', 'release', service, '--json'])).out).toContain('requested');
+    expect(ovh.released()).toBe(false);
+    email = true;
+    expect((await h.cli(['host', 'release', service, '--json'])).out).toContain('confirmed');
+    expect(ovh.released()).toBe(true);
+  });
+  it('refuses both catalog drift and a changed checkout total', async () => {
+    const ovh = fakeOvh(11);
+    const offer = await ovh.host.quote('US-EAST-VA');
+    const token = Secret.of('sample-access');
+    await expect(ovh.host.rent({ ...offer, monthlyUsd: '9.00' }, token)).rejects.toThrow('Offer changed');
+    await expect(ovh.host.rent(offer, token)).rejects.toThrow('Checkout total');
+    expect(ovh.calls).not.toContain('POST /order/cart/cart/checkout');
   });
 });

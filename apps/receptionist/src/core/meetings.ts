@@ -10,6 +10,7 @@ import { readInstalledCharacter } from '../character/store.js';
 import { removeMeetingBotEnvFile } from '../character/voice.js';
 import { askService } from '../home/ask-service.js';
 import type { HomePath } from '../home/resolve.js';
+import { guestConfirmation } from '../meetings/admission.js';
 import { type CheckedJoiner, checkedJoiner } from '../meetings/joiner-check.js';
 import { type JoinerKinds, linkJoiner, usableWays } from '../meetings/joiners.js';
 import { createMeetingNetworkingStore, type MeetingMode } from '../meetings/networking/store.js';
@@ -96,7 +97,7 @@ export async function calendarDoctorFindings(home: HomePath): Promise<DoctorFind
  * Runs `use` on the check of one joiner, created for this and let go of afterwards; undefined when the
  * joiner has no check or does not take these settings, which the settings service refuses by itself.
  */
-async function withJoinerCheck<T>(
+export async function withJoinerCheck<T>(
   runtime: HomeRuntime,
   { slug, adapter, settings }: { slug: string; adapter: AdapterDescriptor<string>; settings: unknown },
   use: (joiner: CheckedJoiner) => Promise<T>,
@@ -154,9 +155,22 @@ export async function joinerDoctorFindings(
           findings.push({ level: 'warn', message: `${slug}: the meeting joiner ${id} is not in this version`, fix });
           continue;
         }
-        const checked = await withJoinerCheck(runtime, { slug, adapter, settings }, (joiner) =>
-          joiner.check('reachable'),
-        );
+        const checked = await withJoinerCheck(runtime, { slug, adapter, settings }, async (joiner) => {
+          if (joiner.accountStatus) {
+            const state = await joiner.accountStatus(false);
+            const message = `${slug} Google Meet sign-in: ${state.challenge ?? state.status}`;
+            findings.push(
+              state.status === 'signed_in'
+                ? { level: 'ok', message }
+                : {
+                    level: 'warn',
+                    message,
+                    fix: `Check google_account and run cardea meetings joiners sign_in ${slug}.`,
+                  },
+            );
+          }
+          return joiner.check('reachable');
+        });
         if (checked === undefined) continue;
         findings.push(
           checked.ok
@@ -327,6 +341,11 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       return forwarded(home, 'meetings.join', { slug, way_in: wanted.text, confirm });
     },
 
+    async admit(home, slug, decision, by) {
+      const live = liveOf(home);
+      if (live) return live.admit(slug, decision, by);
+      return forwarded(home, 'meetings.admit', { slug, ...decision, confirm: guestConfirmation(slug, decision) });
+    },
     async leave(home, slug, meeting, by) {
       const live = liveOf(home);
       if (live !== undefined) return live.leave(slug, meeting, by);
@@ -376,6 +395,20 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       return { ok: true, readAt, complete, counts: meetings, changed };
     },
 
+    async account(home, slug, signIn) {
+      const { document } = await withReceptionistFile(home, slug, readSettings);
+      const entry = meetingsOf(document).joiners.find((item) => item.id === MEET_BROWSER_ID);
+      const adapter = linkJoiner(registry, kinds, MEET_BROWSER_ID);
+      if (entry && adapter) {
+        const result = await withRuntime(home, (runtime) =>
+          withJoinerCheck(runtime, { slug, adapter, settings: entry.settings }, async (joiner) =>
+            joiner.accountStatus?.(signIn),
+          ),
+        );
+        if (result) return result;
+      }
+      return { status: 'unknown', checked_at: new Date().toISOString() };
+    },
     secretFields: (adapter) => terminalSecretFields(linkJoiner(registry, kinds, adapter)),
 
     async joinerSetup(home, { slug, adapter, settings }) {

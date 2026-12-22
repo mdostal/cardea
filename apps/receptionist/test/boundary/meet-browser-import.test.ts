@@ -40,8 +40,12 @@ describe('the meeting bot behind its adapter (J3.99)', () => {
       CLIENT,
       'node:child_process',
       'node:fs',
+      'node:fs/promises',
       'node:net',
+      'node:os',
       'node:path',
+      'node:stream/promises',
+      'node:util',
       'playwright-core',
       'zod',
     ]);

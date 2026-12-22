@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { OperationError } from '../registry.js';
 import type { Operation } from '../types.js';
+import { slugField } from './fields.js';
 
 const doctorInput = z.strictObject({});
 
@@ -13,17 +14,28 @@ const doctorOutput = z.array(
   }),
 );
 
+const runInput = doctorInput.extend({
+  probe_model: z.boolean().optional(),
+  slug: slugField.optional(),
+  meetings: z.boolean().optional(),
+});
 /** Checks the instance and every receptionist's adapters; each problem comes with its fix. */
-export const doctorRunOperation: Operation<typeof doctorInput, typeof doctorOutput> = {
+export const doctorRunOperation: Operation<typeof runInput, typeof doctorOutput> = {
   name: 'doctor.run',
   description:
-    'Check the instance (Node, SQLite, home, file modes, ports, registry, adapters) and say how to fix each problem.',
-  input: doctorInput.extend({ probe_model: z.boolean().optional() }),
+    'Check the instance (Node, SQLite, home, file modes, ports, registry, adapters) or use slug and meetings=true to check a hidden meeting seat, Google access and one Gemini Live turn.',
+  input: runInput,
+  slugArg: 'slug',
   output: doctorOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
   mutates: false,
-  async handler(ctx, { probe_model }) {
+  async handler(ctx, { probe_model, slug, meetings }) {
+    if (meetings || slug !== undefined) {
+      if (!slug || !meetings || probe_model || !ctx.services.meetingDoctor)
+        throw new OperationError('Use cardea doctor <slug> --meetings on its own.');
+      return ctx.services.meetingDoctor(ctx.home, slug);
+    }
     return ctx.services.doctor(ctx.home, probe_model);
   },
 };
@@ -47,5 +59,33 @@ export const doctorFixOperation: Operation<typeof doctorInput, typeof doctorOutp
       throw new OperationError('This process cannot repair the instance; run cardea doctor --fix at a terminal.');
     }
     return ctx.services.doctorFix(ctx.home);
+  },
+};
+
+const installed = z.strictObject({ message: z.string() });
+export const setupChromeOperation: Operation<typeof doctorInput, typeof installed> = {
+  name: 'setup.chrome',
+  description: 'Install Google Chrome Stable for hidden meeting seats on Linux x64.',
+  input: doctorInput,
+  output: installed,
+  surfaces: { cli: true, api: true, mcp: true },
+  scopes: ['admin'],
+  class: 'approval_required',
+  mutates: true,
+  confirm: {
+    required: () => true,
+    scriptable: false,
+    describe: () => 'Download Google Chrome Stable from Google and extract it into this install without sudo?',
+  },
+  async handler(ctx) {
+    if (!ctx.services.setupChrome) throw new OperationError('Chrome setup is unavailable.');
+    try {
+      await ctx.services.setupChrome(ctx.home);
+    } catch {
+      throw new OperationError(
+        'Chrome setup failed. Check Linux x64, dpkg-deb, access to dl.google.com and whether chrome-stable already exists.',
+      );
+    }
+    return { message: 'Installed Google Chrome Stable.' };
   },
 };

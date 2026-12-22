@@ -5,6 +5,9 @@ import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import { approve, editContact, extract, list, reject } from '../../operations/ops/meeting-contacts.js';
 import {
+  joinerSignIn,
+  joinerStatus,
+  meetingsAdmitOperation,
   meetingsApproveOperation,
   meetingsDeclineOperation,
   meetingsJoinersAddOperation,
@@ -60,6 +63,15 @@ export function registerCommands(program: Command): void {
       missing: 'Pass --from <file> with the meeting link or number in it, or run this in an interactive terminal.',
     },
   });
+  registerOperationCommand(meetings, meetingsAdmitOperation, {
+    name: 'admit',
+    arguments: [slug, { name: 'name', field: 'name', description: 'exact guest display name' }],
+    options: [
+      { flags: '--deny', field: 'deny', description: 'deny this knock instead' },
+      { flags: '--expect', field: 'expect', description: 'allow this name once if nobody is waiting under it' },
+      { flags: '--id <id>', field: 'id', description: 'restrict to this running meeting' },
+    ],
+  });
   registerOperationCommand(meetings, meetingsLeaveOperation, {
     name: 'leave',
     arguments: [slug, id],
@@ -89,6 +101,8 @@ export function registerCommands(program: Command): void {
   });
   registerOperationCommand(joiners, meetingsJoinersRemoveOperation, { name: 'remove', arguments: [slug, adapter] });
 
+  registerOperationCommand(joiners, joinerStatus, { name: 'status', arguments: [slug] });
+  registerOperationCommand(joiners, joinerSignIn, { name: 'sign_in', arguments: [slug] });
   const chat = meetings.command('chat').description('Import a saved meeting chat, and read the chat of a meeting.');
   registerOperationCommand(chat, meetingsChatImportOperation, {
     name: 'import',

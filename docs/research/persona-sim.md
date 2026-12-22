@@ -4,6 +4,8 @@ Status: research, 2026-12-16, for D76 (`docs/deep-dive/02-decisions-and-open-que
 
 In short: the order of the four choices held up; the wording did not. Twenty of thirty personas stopped at Pantheon codenames in the README's install section, and most of the rest stumbled on technical words, raw adapter ids and defaults that did not follow their earlier answers. Five findings are fixed and confirmed by a rerun; the rest are listed below to be filed. The panel is simulated, so read the counts as a ranking of where to look, not as evidence about real people.
 
+For the offline regression check of the saved paths, see [Wizard replay](../testing/persona-replay.md).
+
 ## Method
 
 - **Personas.** Thirty invented operators (`scripts/research/persona-sim/personas.json`): a solo tax consultant, a physiotherapy clinic's office manager, an agency owner, a retired carpenter, a lawyer who wants local models only, a homelab owner, a plumber who wants the phone only, a sales coach who wants meetings only, a blind consultant with a screen reader, an IT contractor scripting a dental practice's setup, and twenty more. They differ in comfort with technology (1 to 5, every level used), what they want Cardea for, how they are reached, which calendar they use, privacy, patience, reading habits and language. Every business is called "Example …"; no card holds a real person, company, address or number.

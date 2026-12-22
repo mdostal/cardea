@@ -39,7 +39,7 @@ import { CONTACTS_LINKS_OPERATIONS } from './ops/contacts-links.js';
 import { CONTACTS_OUTBOX_OPERATIONS } from './ops/contacts-outbox.js';
 import { CONTACTS_SINK_OPERATIONS } from './ops/contacts-sink.js';
 import { contactsForgetOperation, memoryExportOperation, retentionRunOperation } from './ops/data-handling.js';
-import { doctorFixOperation, doctorRunOperation } from './ops/doctor.js';
+import { doctorFixOperation, doctorRunOperation, setupChromeOperation } from './ops/doctor.js';
 import {
   existingNumbersAddOperation,
   existingNumbersListOperation,
@@ -91,6 +91,7 @@ import { talkEndOperation, talkSayOperation, talkStartOperation, talkVoiceOperat
 import { tokenRotateOperation } from './ops/token.js';
 import { tryEndOperation, trySayOperation, tryStartOperation } from './ops/try.js';
 import { uiSessionsListOperation, uiSessionsRevokeOperation } from './ops/ui.js';
+import { usageListOperation } from './ops/usage.js';
 import { WHERE_OPERATIONS } from './ops/where.js';
 import { wizardNextOperation, wizardStackOperation } from './ops/wizard.js';
 import { createOperationRegistry } from './registry.js';
@@ -123,12 +124,14 @@ export const ALL_OPERATIONS = [
   statusGetOperation,
   doctorRunOperation,
   doctorFixOperation,
+  setupChromeOperation,
   tokenRotateOperation,
   approvalsListOperation,
   messagesListOperation,
   messagesShowOperation,
   messagesMarkReadOperation,
   callsListOperation,
+  usageListOperation,
   callsShowOperation,
   callsCompareOperation,
   callsReviewOperation,

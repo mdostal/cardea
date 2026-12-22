@@ -1,9 +1,9 @@
 // Test support for `contacts_sink.rolodex` (PANT-2882): a fake `rolodex serve` that behaves as Rolodex
 // `dev` does for a caller whose writes are published at once, the read-back of a Rolodex card in the
-// shape Cardea proposed it, and the conformance tests Rolodex cannot pass yet. The default run uses the
+// shape Cardea proposed it, and the conformance tests Rolodex does not pass. The default run uses the
 // fake; the live test uses the same read-back and gaps against a real `rolodex serve`.
 import type { Harness, HarnessExpect } from '@cardea/conversation/testing';
-import type { ContactProposal } from '../../src/contracts/contacts-sink.js';
+import type { ContactProposal, ContactsSink } from '../../src/contracts/contacts-sink.js';
 
 interface Leaf {
   value: string;
@@ -63,7 +63,6 @@ export const KNOWN_GAPS: Record<string, string> = {
     'Rolodex keeps one card per person: a new conversation with the same email or phone updates it',
   'never flattens':
     'Rolodex intros join contact ids and Cardea has only the names said, so the intro is not sent; a non-LinkedIn address offered as LinkedIn is kept as other',
-  'forgets only': 'a Rolodex caller may not delete a record it created (403 outside caller grant, PANT-3057)',
 };
 
 /** The harness with each known gap run as an expected failure, so it fails here once Rolodex changes. */
@@ -76,6 +75,24 @@ export function withKnownGaps<E extends HarnessExpect>(h: Harness<E> & { it: { f
       if (gap === undefined) h.it(name, fn);
       else h.it.fails(`${name} [known Rolodex difference: ${KNOWN_GAPS[gap]}]`, fn);
     },
+  };
+}
+
+/**
+ * One sink per install, as in a deployment: each install has its own Rolodex caller and scope, so two
+ * installs never share a card. `sinkFor` gets the install's place in order of first use (0, 1, ...).
+ */
+export function perInstall(sinkFor: (index: number) => ContactsSink): ContactsSink {
+  const sinks = new Map<string, ContactsSink>();
+  const of = (install: string) => {
+    const sink = sinks.get(install) ?? sinkFor(sinks.size);
+    sinks.set(install, sink);
+    return sink;
+  };
+  return {
+    propose: (proposal) => of(proposal.source.install).propose(proposal),
+    log: (interaction) => of(interaction.source.install).log(interaction),
+    forget: (target) => of(target.install).forget(target),
   };
 }
 
@@ -93,7 +110,7 @@ const phoneKey = (value: string) => {
 /**
  * A fake `rolodex serve` for one caller whose writes are published at once. Like Rolodex `dev` it keeps
  * one card per person (a source ref it knows, else a shared email or phone), holds guest text as labelled
- * leaves, places a conversation only on a card it has, and refuses a caller's delete.
+ * leaves, places a conversation only on a card it has, and lets the caller delete a card it created (PANT-3057).
  */
 export function fakeRolodexService() {
   const cards = new Map<string, HeldContact>();
@@ -144,7 +161,11 @@ export function fakeRolodexService() {
         ? answer(200, { interaction: { id: `i-${++next}` } })
         : answer(404, { error: 'not found' });
     }
-    if (op === 'delete') return answer(403, { error: 'outside caller grant' });
+    if (op === 'delete') {
+      const id = body.id as string;
+      for (const [ref, held] of refs) if (held === id) refs.delete(ref);
+      return answer(200, { deleted: cards.delete(id) });
+    }
     return answer(404, { error: 'not found' });
   };
 

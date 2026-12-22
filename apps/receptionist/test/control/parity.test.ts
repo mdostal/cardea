@@ -43,6 +43,7 @@ const EXPECTED_EXCLUSIONS = [
   'calls.live.forward',
   'calls.recording.start',
   'receptionist.release',
+  'meetings.admit',
   'meetings.decline',
   'meetings.intro.approve',
   'meetings.intro.decline',
@@ -56,11 +57,8 @@ function collectCliCommands(command: Command, path: string[] = []): Array<{ path
   if (command.commands.length === 0) {
     return path.length === 0 ? [] : [{ path: path.join(' '), command }];
   }
-  // A command with its own action may also have subcommands (setup and setup apply).
-  return [
-    ...(operationOf(command) ? [{ path: path.join(' '), command }] : []),
-    ...command.commands.flatMap((sub) => collectCliCommands(sub, [...path, sub.name()])),
-  ];
+  const children = command.commands.flatMap((sub) => collectCliCommands(sub, [...path, sub.name()]));
+  return operationOf(command) ? [{ path: path.join(' '), command }, ...children] : children;
 }
 
 function buildStubProgram(): Command {

@@ -8,13 +8,20 @@ import { mnemosyneSpacesHere } from '../adapters/memory/mnemosyne/index.js';
 import { printingOutcomeSink } from '../channels/console/render.js';
 import { isInitialised } from '../core/init.js';
 import type { ListenConfig } from '../core/listen-config.js';
-import { createAdapterMechanism, instanceServices, type StartedService, startService } from '../core/main.js';
+import {
+  type AdapterMechanismOptions,
+  createAdapterMechanism,
+  instanceServices,
+  type StartedService,
+  startService,
+} from '../core/main.js';
 import { modelFailureLine } from '../core/model-failures.js';
 import {
   openReceptionistRuntime,
   type ReceptionistRuntime,
   type StoredSettingsAccess,
 } from '../core/receptionist-runtime.js';
+import type { MemoryProbe } from '../core/seat-memory.js';
 import { withRunningService } from '../core/service-view.js';
 import type { StartHook } from '../core/start-hooks.js';
 import { openTrialReceptionist } from '../core/stored-try.js';
@@ -47,8 +54,9 @@ export const storedSettings: StoredSettingsAccess = {
   document: async (store) => (await readSettings(store)).document as unknown as ScreeningSettingsDocument,
 };
 
-/** Test seams of the wiring; production passes none. */
+/** Optional service wiring and test overrides. */
 export interface CliSeams {
+  loadMeetingSpeech?: AdapterMechanismOptions['loadMeetingSpeech'];
   /** The adapter list to build the registry from, in place of this build's. */
   adapters?: readonly AdapterDescriptor<string>[];
   /** Which of those adapters join meetings, in place of this build's list. */
@@ -61,6 +69,8 @@ export interface CliSeams {
   logger?: Logger;
   /** The clock of the meetings, in place of this machine's. */
   meetingsClock?: MeetingRunnerClock;
+  /** The memory of the machine, in place of this machine's. */
+  memory?: MemoryProbe;
   /** How often the running service looks for a change of its text channels. */
   channelsPollMs?: number;
 }
@@ -69,6 +79,7 @@ const mechanismFor = (env: NodeJS.ProcessEnv, seams: CliSeams, logger?: Logger) 
   createAdapterMechanism({
     env,
     stored: storedSettings,
+    ...(seams.loadMeetingSpeech ? { loadMeetingSpeech: seams.loadMeetingSpeech } : {}),
     ...(seams.adapters ? { adapters: seams.adapters } : {}),
     ...(seams.joinerKinds ? { joinerKinds: seams.joinerKinds } : {}),
     ...(logger ? { logger } : {}),
@@ -123,6 +134,7 @@ export function cliStartService(
       ...(seams.hooks ? { hooks: seams.hooks } : {}),
       ...(seams.listen ? { config: seams.listen } : {}),
       ...(seams.meetingsClock ? { meetingsClock: seams.meetingsClock } : {}),
+      ...(seams.memory ? { memory: seams.memory } : {}),
       ...(seams.channelsPollMs === undefined ? {} : { channelsPollMs: seams.channelsPollMs }),
     });
   };

@@ -343,8 +343,11 @@ export function createRolodexSink(options: RolodexSinkOptions): ContactsSink {
         let gone = 0;
         let failed = 0;
         for (const id of ids) {
+          // Rolodex keeps one card per person, so another contact Cardea offered may share this card. It
+          // stays theirs: only this contact's claim on it goes.
+          const shared = Object.values(ledger.records).some((r) => r.id === id && !mine(r));
           try {
-            parse(removed, await call('delete', { id }), 'delete');
+            if (!shared) parse(removed, await call('delete', { id }), 'delete');
             gone += 1;
           } catch (error) {
             // Already gone from Rolodex is what forget asked for.

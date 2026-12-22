@@ -367,6 +367,11 @@ export const JOIN_KINDS = ['dial_in', 'browser', 'hosted'] as const;
 export type JoinKind = (typeof JOIN_KINDS)[number];
 /** What is a turn in a meeting: everything said, or only what is said to the receptionist. */
 export const MEETING_LISTEN = ['conversation', 'addressed'] as const;
+/**
+ * How the receptionist takes part in a meeting (PANT-2716): `meeting` answers the room and keeps notes, asking
+ * for a name at most once; `screen` runs the screening of a call. Calls always screen.
+ */
+export const MEETING_STANCE = ['meeting', 'screen'] as const;
 
 export const TRUSTED_ORGANISERS_MAX = 100;
 export const JOINERS_MAX = 8;
@@ -394,6 +399,8 @@ export const MEETING_NUMBERS = {
   max_joins_per_day: { default: 8, min: 1, max: 50 },
   max_concurrent_meetings: { default: 1, min: 1, max: 10 },
   keep_days: { default: 30, min: 1, max: RETENTION_DAYS_MAX },
+  /** How long nothing may be heard while people are there before it says it cannot hear anyone; 0 never. */
+  deaf_notice_seconds: { default: 90, min: 0, max: 600 },
 } as const;
 export type MeetingNumberKey = keyof typeof MEETING_NUMBERS;
 
@@ -453,6 +460,7 @@ const meetings = z.strictObject({
     .optional(),
   record_audio: flag('meetings.record_audio').optional(),
   listen: meetingChoice('listen', MEETING_LISTEN),
+  stance: meetingChoice('stance', MEETING_STANCE),
   dial_in: z
     .strictObject({
       allowed_countries: z
@@ -472,6 +480,7 @@ const meetings = z.strictObject({
   max_joins_per_day: meetingNumber('max_joins_per_day'),
   max_concurrent_meetings: meetingNumber('max_concurrent_meetings'),
   keep_days: meetingNumber('keep_days'),
+  deaf_notice_seconds: meetingNumber('deaf_notice_seconds'),
   opening_line: z
     .string()
     .min(1, `meetings.opening_line must be 1 to ${MEETING_OPENING_LINE_MAX} characters on one line`)
@@ -553,6 +562,9 @@ const booking = z.strictObject({
   hold_in_meetings: flag('booking.hold_in_meetings').optional(),
   meet_link: flag('booking.meet_link').optional(),
   create_mode: z.enum(BOOKING_CREATE_MODES, { error: () => 'booking.create_mode must be hold or book' }).optional(),
+  reschedule_mode: z
+    .enum(BOOKING_CREATE_MODES, { error: () => 'booking.reschedule_mode must be hold or book' })
+    .optional(),
 });
 
 const sellers = z.strictObject({
@@ -783,6 +795,8 @@ export interface MeetingSettings {
   order: readonly JoinKind[];
   record_audio: boolean;
   listen: (typeof MEETING_LISTEN)[number];
+  /** `meeting` (the default) takes part in the meeting; `screen` screens it as a call. */
+  stance: (typeof MEETING_STANCE)[number];
   dial_in: {
     /** Empty means the country of the receptionist's own number and no other, never any country. */
     allowed_countries: readonly string[];
@@ -797,6 +811,8 @@ export interface MeetingSettings {
   max_joins_per_day: number;
   max_concurrent_meetings: number;
   keep_days: number;
+  /** Seconds of hearing nothing while people are there before it says so; 0 never says it. */
+  deaf_notice_seconds: number;
   /** Operator's own first words in a meeting, up to 300 characters; undefined uses the default fixed line. */
   opening_line?: string;
   /** Name the receptionist joins meetings under; undefined uses `<receptionist name> (AI assistant)`. */
@@ -841,6 +857,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     order: stored.order ?? JOIN_KINDS,
     record_audio: stored.record_audio ?? false,
     listen: stored.listen ?? 'conversation',
+    stance: stored.stance ?? 'meeting',
     dial_in: {
       allowed_countries: stored.dial_in?.allowed_countries ?? [],
       settle_seconds: stored.dial_in?.settle_seconds ?? MEETING_NUMBERS['dial_in.settle_seconds'].default,
@@ -854,6 +871,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     max_joins_per_day: number('max_joins_per_day'),
     max_concurrent_meetings: number('max_concurrent_meetings'),
     keep_days: number('keep_days'),
+    deaf_notice_seconds: number('deaf_notice_seconds'),
     ...(stored.opening_line === undefined ? {} : { opening_line: stored.opening_line }),
     ...(stored.display_name === undefined ? {} : { display_name: stored.display_name }),
     ai_clients_may_join: stored.ai_clients_may_join ?? true,
@@ -886,6 +904,7 @@ export interface BookingSettings {
   meet_link: boolean;
   /** `booking.create`: hold the meeting for approval, or book it straight away. */
   create_mode: BookingCreateMode;
+  reschedule_mode: BookingCreateMode;
 }
 
 /** The booking settings of a document, each stored value or its default (`mode: 'hold'`). */
@@ -901,6 +920,7 @@ export function bookingOf(document: { booking?: z.infer<typeof booking> }): Book
     hold_in_meetings: stored.hold_in_meetings ?? false,
     meet_link: stored.meet_link ?? true,
     create_mode: stored.create_mode ?? 'hold',
+    reschedule_mode: stored.reschedule_mode ?? 'hold',
   };
 }
 

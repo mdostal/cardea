@@ -51,10 +51,25 @@ export function meetingAnnouncement(names: MeetingNames, kept: Kept = { notes: t
   return `${intro} ${keptLine(kept)}`;
 }
 
-/** Why it is there. With `asks`, it opens the conversation; without, it says how to speak to it. */
-export function meetingPurposeLine({ receptionistName, answersFor, about }: MeetingNames, asks: boolean): string {
+/** How it is in the meeting (`meetings.stance`): taking part, or screening it as a call. */
+export type Stance = 'meeting' | 'screen';
+
+/**
+ * Why it is there. With `asks`, it opens the conversation; without, it says how to speak to it. Taking part
+ * (the stance `meeting`), it keeps notes and asks nobody who they are.
+ */
+export function meetingPurposeLine(
+  { receptionistName, answersFor, about }: MeetingNames,
+  asks: boolean,
+  stance: Stance = 'meeting',
+): string {
   const quiet = `I will stay out of the way; say ${receptionistName} when you want to talk to me.`;
   const { title, company, department, purpose } = about ?? {};
+  if (stance === 'meeting') {
+    const here = title === undefined ? '' : `I am here for ${title}. `;
+    const line = purpose ?? `I am here to take notes for ${answersFor} and to help where I can.`;
+    return `${here}${line} ${asks ? 'What would you like to talk about?' : quiet}`;
+  }
   if (title === undefined && company === undefined && department === undefined && purpose === undefined) {
     const line = `I am here to find out what this meeting is about and to pass it on to ${answersFor}.`;
     return asks ? `${line} Who is here, and what would you like to talk about?` : `${line} ${quiet}`;
@@ -74,8 +89,30 @@ export function meetingPurposeLine({ receptionistName, answersFor, about }: Meet
 }
 
 /** The first words in a meeting, spoken before anyone is heard: the announcement, then the purpose. */
-export function meetingOpening(names: MeetingNames, kept: Kept, asks: boolean): string {
-  return `${meetingAnnouncement(names, kept)} ${meetingPurposeLine(names, asks)}`;
+export function meetingOpening(names: MeetingNames, kept: Kept, asks: boolean, stance: Stance = 'meeting'): string {
+  return `${meetingAnnouncement(names, kept)} ${meetingPurposeLine(names, asks, stance)}`;
+}
+
+/**
+ * The answer to "can you record us?" or "are you recording?" (PANT-2716, D51): what is kept now, as the
+ * setting and the meeting decided it. Nobody in the meeting can start a recording; the operator sets it.
+ */
+export function meetingRecordingAnswer({ notes, audio }: Kept, answersFor: string): string {
+  if (audio) {
+    return 'Yes. The audio of this meeting is being recorded, and I keep notes of what each of you says. Say "stop recording" at any time and both stop.';
+  }
+  if (notes) {
+    return `I keep notes of what each of you says, but I am not recording audio in this meeting: that is set by ${answersFor}, not from the meeting. Say "stop recording" at any time and I stop the notes too.`;
+  }
+  return `Nothing said here is being recorded, and I cannot start a recording from the meeting: that is set by ${answersFor}.`;
+}
+
+/** Said when nothing has been heard for a while though people are there (PANT-2716): it went deaf. */
+export const MEETING_DEAF_LINE = "Sorry, I can't hear anyone right now.";
+
+/** The one read-back of a name the captions may have misheard (PANT-2716). */
+export function meetingNameReadBack(name: string): string {
+  return `Did I get that right: ${name}?`;
 }
 
 /** Said where the operator joins by themselves: they were asked, and the meeting waits. */
@@ -86,6 +123,14 @@ export function meetingOperatorAskedLine(answersFor: string): string {
 /** Said when the operator could not be reached: the meeting can still leave a message. */
 export function meetingForwardFailedLine(answersFor: string): string {
   return `Sorry, I could not reach ${answersFor} to join this meeting. I can take a message instead. What would you like me to pass on?`;
+}
+
+/**
+ * Said once a meeting, when nothing anybody says reaches the receptionist (PANT-2804): the room knows it
+ * cannot hear them, and that the operator is told.
+ */
+export function meetingCannotHearLine(answersFor: string): string {
+  return `Sorry, I cannot hear anyone in this meeting right now. I am letting ${answersFor} know.`;
 }
 
 /** Said before leaving, where the receptionist can still speak. */
