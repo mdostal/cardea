@@ -116,7 +116,7 @@ function knownFields(registry: Registry): Map<string, PlanField> {
   for (const step of [
     IDENTITY_STEP,
     TYPE_STEP,
-    ...SETUP_CHOICES.map((choice) => choiceHeader(choice)),
+    ...SETUP_CHOICES.map(choiceHeader),
     stackHeader([]),
     STORAGE_STEP,
     SCREENING_STEP,

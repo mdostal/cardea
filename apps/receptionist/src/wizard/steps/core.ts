@@ -91,17 +91,14 @@ export const SETUP_CHOICES = [
 export type SetupChoice = (typeof SETUP_CHOICES)[number]['id'];
 
 /**
- * The sections Enter skips (PANT-3162, walkthrough #3). Setting one up preselects what it recommends: a phone
- * number, a model that needs a key. Skipped by default, Enter through setup still gives a receptionist reached
- * at the terminal that needs no key (B6.6).
+ * The sections a person skips by pressing Enter (PANT-3162, walkthrough #3). Setting one up preselects what it
+ * recommends: a phone number, a model that needs a key. Suggested skipped, Enter through setup still gives a
+ * receptionist reached at the terminal that needs no key (B6.6). A script that leaves the header out still
+ * takes the default, "set up now", so the answers it gives for the section stand.
  */
 export const SKIPPED_BY_DEFAULT: readonly SetupChoice[] = ['phone', 'where'];
 
-/**
- * The header of a setup choice. `answered` is true when the answers already hold a question of the section:
- * a script that answers one sets the section up without saying so.
- */
-export function choiceHeader(choice: (typeof SETUP_CHOICES)[number], answered = false): CoreWizardStep {
+export function choiceHeader(choice: (typeof SETUP_CHOICES)[number]): CoreWizardStep {
   return {
     id: `choice.${choice.id}`,
     title: choice.title,
@@ -112,7 +109,8 @@ export function choiceHeader(choice: (typeof SETUP_CHOICES)[number], answered = 
         label: 'Skip for now?',
         kind: 'boolean',
         required: true,
-        default: SKIPPED_BY_DEFAULT.includes(choice.id) && !answered,
+        default: false,
+        ...(SKIPPED_BY_DEFAULT.includes(choice.id) ? { suggested: true } : {}),
         labels: { yes: 'skip for now', no: 'set up now' },
       },
     ],

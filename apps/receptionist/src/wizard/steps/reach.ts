@@ -74,13 +74,13 @@ export const REACH_STEP: CoreWizardStep = {
 
 /**
  * The reach step for these answers. Once the operator chose "set up now" for the phone provider, the phone is
- * preselected, so Next sets up the phone they came for (PANT-3162, walkthrough #3; persona finding f05). The
- * section itself is skipped by default, so Enter through setup still gives no phone (B6.6).
+ * suggested, so Next sets up the phone they came for (PANT-3162, walkthrough #3; persona finding f05). Enter
+ * at the section skips it, so Enter through setup still gives no phone (B6.6); a script still takes "not now".
  */
 export function reachStep(answers: Answers): CoreWizardStep {
   if (answers['phone.skip'] !== false) return REACH_STEP;
   return {
     ...REACH_STEP,
-    fields: REACH_STEP.fields.map((field) => (field.name === REACH_PHONE_KEY ? { ...field, default: true } : field)),
+    fields: REACH_STEP.fields.map((field) => (field.name === REACH_PHONE_KEY ? { ...field, suggested: true } : field)),
   };
 }

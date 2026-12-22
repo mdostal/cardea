@@ -102,7 +102,10 @@ export interface PlanField extends WizardField {
   help?: string;
   /** Taken when nothing else is given: Enter at the prompt, or a scripted run that leaves the field out. */
   default?: string | boolean;
-  /** Preselected at the prompt only. A scripted run never takes it: the field must be answered. */
+  /**
+   * Preselected at the prompt and in the browser, ahead of `default`. A scripted run never takes it: it takes
+   * the default, or the field must be answered.
+   */
   suggested?: string | boolean;
   /**
    * The field of the same step that `suggested` is made from. A front end that shows both at once asks
@@ -408,7 +411,7 @@ function choiceStep(
     marked !== null &&
     setsUpHostedModel(context.answers)
   )
-    field.default = marked;
+    field.suggested = marked;
   // The planned adapters of the capability follow the built ones, greyed and never a choice (PANT-3021).
   field.options = [...choiceOptions(field, marked), ...plannedOptions(ask.capability)];
   const why = stackPiece(ask.capability)?.recommended === recommended ? stackPiece(ask.capability)?.why : undefined;
@@ -775,11 +778,7 @@ function resolve(
     answers,
   );
   const choices = SETUP_CHOICES.flatMap((choice, index) => {
-    // A section the answers already answer part of is set up, not skipped, when its header is left out.
-    const answered = sections[choice.id].some((step) =>
-      step.view.fields.some((field) => answers[field.name] !== undefined),
-    );
-    const header = coreStep(choiceHeader(choice, answered));
+    const header = coreStep(choiceHeader(choice));
     header.view.skipField = `${choice.id}.skip`;
     header.view.title = `${index + 1} / ${SETUP_CHOICES.length} · ${choice.title}`;
     const section = skipped(choice.id) ? [header] : [header, ...sections[choice.id]];

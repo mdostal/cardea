@@ -162,9 +162,9 @@ export function wantsLocalModel(answers: Answers): boolean {
 }
 
 /**
- * True once "Where it runs" is set up with a model from a provider: Next at the model choice then takes the
+ * True once "Where it runs" is set up with a model from a provider: the model choice then suggests the
  * recommended model, since without one the receptionist cannot hold a conversation (PANT-3162, walkthrough #2).
- * Skipped, the section leaves the model unset and asks for no key (B6.6).
+ * Skipped, the section leaves the model unset and asks for no key (B6.6); a script still takes its default.
  */
 export function setsUpHostedModel(answers: Answers): boolean {
   return answers['where.skip'] === false && answers[WHERE_MODELS_KEY] === 'hosted';
@@ -176,10 +176,10 @@ function setsUpPhone(answers: Answers): boolean {
 }
 
 // A phone line that stays silent after a restart until someone runs `cardea start` looks broken, so with a
-// phone number Next takes "start at boot" (PANT-3162, walkthrough #19).
+// phone number "start at boot" is suggested (PANT-3162, walkthrough #19). A script still takes its default.
 function bootStep(answers: Answers): CoreWizardStep {
   if (!setsUpPhone(answers)) return BOOT_STEP;
-  return { ...BOOT_STEP, fields: BOOT_STEP.fields.map((field) => ({ ...field, default: true })) };
+  return { ...BOOT_STEP, fields: BOOT_STEP.fields.map((field) => ({ ...field, suggested: true })) };
 }
 
 /** The "where it runs" questions that apply to these answers, before the model and memory choices. */

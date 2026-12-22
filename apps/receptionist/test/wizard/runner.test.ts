@@ -131,6 +131,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
       const prompter = scriptedPrompter({
         ...IDENTITY,
         ...RECORD,
+        'phone.skip': false,
         'numbers.alpha.ACCOUNT_KEY': FAKE_VALUE,
         ...replies,
       });
@@ -216,6 +217,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
     const spy = applySpy();
     const prompter = scriptedPrompter({
       ...IDENTITY,
+      'phone.skip': false,
       'adapters.numbers': 'numbers.alpha',
       'numbers.alpha.plan': 'national',
     });
@@ -235,6 +237,9 @@ describe('R0.16 wizard runner (B6.2)', () => {
     const spy = applySpy();
     const prompter = scriptedPrompter({
       ...IDENTITY,
+      // Both sections are set up; Enter would skip them (PANT-3162).
+      'phone.skip': false,
+      'where.skip': false,
       'adapters.numbers': 'numbers.alpha',
       'numbers.alpha.ACCOUNT_KEY': FAKE_VALUE,
       'numbers.alpha.plan': 'national',
@@ -261,6 +266,8 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'where.skip',
       'where.place',
       'where.start_at_boot',
+      // With a phone, Enter takes "start at boot", so how it starts is asked (PANT-3162, walkthrough #19).
+      'where.service',
       'where.models',
       'operator_address.provider',
       'adapters.memory',
@@ -282,6 +289,8 @@ describe('R0.16 wizard runner (B6.2)', () => {
     expect(spy.calls[0]?.answers).toMatchObject({
       type: 'incoming-calls',
       'adapters.memory': 'memory.builtin',
+      'reach.phone': true,
+      'where.start_at_boot': true,
       'numbers.alpha.ACCOUNT_KEY': '[provided]',
       'recording.audio_default': true,
       'recording.announce': true,
