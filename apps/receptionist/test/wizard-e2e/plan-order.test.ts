@@ -57,7 +57,7 @@ describe('the wizard plan with the S1 steps (S1.124)', () => {
       'voice_runtime.livekit.speech_key',
       'voice_runtime.livekit.server_binary',
       'adapters.voice_runtime',
-      'voice_runtime.carrier_speech.voice_runtime.carrier_speech',
+      'voice_runtime.carrier_speech.speech',
       'numbers.twilio.account',
       'numbers.twilio.number',
       'channel.phone-twilio.calls',

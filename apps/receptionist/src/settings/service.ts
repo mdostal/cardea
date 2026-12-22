@@ -624,7 +624,8 @@ const meetingWord = <
     | 'stance'
     | 'record_audio'
     | 'ai_clients_may_join'
-    | 'say_title',
+    | 'say_title'
+    | 'greet_arrivals',
 >(
   key: K,
   allowed: string,
@@ -1006,6 +1007,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'meetings.ai_clients_may_join': meetingWord('ai_clients_may_join', 'true or false', bool),
   // The opening names this meeting's own invitation title (PANT-3003): who hears it is the meeting.
   'meetings.say_title': meetingWord('say_title', 'true or false', bool),
+  'meetings.greet_arrivals': meetingWord('greet_arrivals', 'true or false', bool),
   // Networking mode's intro (PANT-2766): operator text posted to a meeting chat, and whether it waits for the operator.
   'meetings.networking.intro_text': {
     allowed: `1 to ${INTRO_TEXT_MAX} characters on one line, or none`,
@@ -1421,6 +1423,7 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.display_name', value: meetings.display_name ?? 'default' },
     { setting: 'meetings.ai_clients_may_join', value: meetings.ai_clients_may_join },
     { setting: 'meetings.say_title', value: meetings.say_title },
+    { setting: 'meetings.greet_arrivals', value: meetings.greet_arrivals },
     { setting: 'meetings.networking.intro_text', value: meetings.networking.intro_text ?? 'none' },
     { setting: 'meetings.networking.intro_links', value: list(meetings.networking.intro_links) },
     { setting: 'meetings.networking.intro_post', value: meetings.networking.intro_post },
