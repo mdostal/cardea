@@ -86,8 +86,10 @@ it('keeps injection in the shared store and scoped SSE only, even across readers
     expect(await h.states()).toEqual(before);
     expect(h.logText()).not.toContain(orders);
     expect(conversation).not.toHaveBeenCalled();
-    expect(other.text()).toBe('');
-    const frames = parseFrames(sink.text());
+    // A slow run outlasts the stream's keep-alive, which is a comment and not a message.
+    const messages = (text: string) => parseFrames(text).filter((frame) => frame.comment === undefined);
+    expect(messages(other.text())).toEqual([]);
+    const frames = messages(sink.text());
     expect(frames).toHaveLength(1);
     expect(frames[0]?.event).toBe('meeting.chat');
     const payload = JSON.parse(frames[0]?.data[0] ?? '');
