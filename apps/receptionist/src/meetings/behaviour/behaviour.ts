@@ -130,8 +130,13 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   const deafNoticeMs = deps.deafNoticeMs ?? DEAF_NOTICE_MS;
   const keptNow = (): Kept => deps.kept?.() ?? { notes: true, audio: false };
   const voices = new Set<string>();
-  let onlyAddressed =
+  /** How many others are there now, where the way in counts them. */
+  let present: number | undefined;
+  /** It answers only what is said to it: always, or since a second person spoke. */
+  const alwaysAddressed =
     deps.listen === 'addressed' || deps.operatorAttends === true || (deps.otherAttendees ?? 0) > CONVERSATION_PEOPLE;
+  // One person left of several, or one who came back under another name, is not a group.
+  const onlyAddressed = (): boolean => alwaysAddressed || (voices.size > 1 && !(present !== undefined && present <= 1));
   let reportsParticipants = true;
   /** Somebody was heard: from then on a repeated announcement does not open the conversation again. */
   let heard = false;
@@ -158,7 +163,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     const whole = openedToNobody && !heard;
     openedToNobody = false;
     // Whoever comes later hears what it is and that it takes notes, not the whole opening again (PANT-3285).
-    return whole ? meetingOpening(names, keptNow(), !onlyAddressed, stance()) : meetingAnnouncement(names, keptNow());
+    return whole ? meetingOpening(names, keptNow(), !onlyAddressed(), stance()) : meetingAnnouncement(names, keptNow());
   };
 
   /** Remembers what it said: for the follow-up window, the repeated questions and the name asks. */
@@ -248,14 +253,13 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       if (leaving) return;
       if (speaker !== undefined) voices.add(speaker);
       speaker = undefined;
-      // A second person speaks: from here on it is a group, and it does not talk over it.
-      if (voices.size > 1) onlyAddressed = true;
+      // While a second person who spoke is there it is a group, and it does not talk over it.
       keeper.voices(voices.size);
       heard = true;
       heardAt = clock.now();
       deafSaid = false;
 
-      if (asksToLeave(text, { receptionistName: names.receptionistName, group: onlyAddressed })) {
+      if (asksToLeave(text, { receptionistName: names.receptionistName, group: onlyAddressed() })) {
         leaving = true;
         yield line(meetingLeavingLine(names.receptionistName, names.openingLine !== undefined));
         yield { type: 'end', sessionId, reason: ASKED_TO_LEAVE };
@@ -263,7 +267,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       }
       // Decided already (the operator was asked to come): nothing is answered, and nothing is counted.
       if (inner.outcome() !== undefined) return;
-      if (onlyAddressed && !isAddressed(text, names.receptionistName, last, clock.now())) {
+      if (onlyAddressed() && !isAddressed(text, names.receptionistName, last, clock.now())) {
         inner.noteActivity?.();
         return;
       }
@@ -365,7 +369,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     stance,
     mayInterrupt(text, speaker) {
       const label = speaker?.trim();
-      const group = onlyAddressed || (label && voices.size > 0 && !voices.has(label));
+      const another = label && voices.size > 0 && !voices.has(label);
+      const group = onlyAddressed() || (another && !(present !== undefined && present <= 1));
       if (!group) return true;
       return (
         text !== undefined &&
@@ -377,7 +382,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     openingLine: (mode, kept = keptNow()) => {
       opening =
         mode === 'screen'
-          ? meetingOpening(names, kept, !onlyAddressed, stance())
+          ? meetingOpening(names, kept, !onlyAddressed(), stance())
           : meetingForwardFailedLine(names.answersFor);
       return opening;
     },
@@ -387,18 +392,31 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       heardAt = clock.now();
     },
     participantJoined() {
+      // The time it was alone is not time in which it could not hear anybody.
+      if (keeper.empty()) heardAt = clock.now();
       if (keeper.empty() && !heard) openedToNobody = true;
       somebodyCame = true;
       keeper.joined(heard);
     },
-    alone: () => keeper.alone(),
-    people: (others) => keeper.people(others),
+    alone() {
+      keeper.alone();
+      // Whoever comes next is not in a group with the people who left.
+      voices.clear();
+    },
+    people(others) {
+      if (others > 0 && keeper.empty()) heardAt = clock.now();
+      present = others;
+      keeper.people(others);
+      if (others === 0) voices.clear();
+    },
     dueAnnouncement() {
       const since = clock.now() - announcedAt;
       const due = reportsParticipants ? somebodyCame && since >= REPEAT_GAP_MS : since >= REPEAT_EVERY_MS;
       if (!due) return undefined;
+      // The first to come hears the opening itself, not a welcome to a group before it.
+      const first = openedToNobody && !heard;
       const notice = again();
-      if (!reportsParticipants || deps.greetArrivals === false) return notice;
+      if (!reportsParticipants || deps.greetArrivals === false || first) return notice;
       return `Welcome to everyone who just joined. ${notice}`;
     },
     dueDeafNotice(alone) {
