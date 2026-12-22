@@ -61,7 +61,9 @@ describe('a short opening (PANT-3285)', () => {
     h.media().signal('participant_joined');
     await h.pass(15_000);
     const later = h.spoken().slice(before);
-    expect(later).toEqual([meetingAnnouncement({ receptionistName: 'Robin', answersFor: COMPANY }, NOTES_ONLY)]);
+    // The welcome of PANT-2806 and the notice, in one go.
+    const notice = meetingAnnouncement({ receptionistName: 'Robin', answersFor: COMPANY }, NOTES_ONLY);
+    expect(later).toEqual([`Welcome to everyone who just joined. ${notice}`]);
     expect(later[0]).toContain('I take notes.');
     expect(later[0]).toContain('AI assistant');
     expect(later[0]).not.toContain('?');

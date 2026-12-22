@@ -65,6 +65,7 @@ const SPEECH_MS_PER_CHAR = 65;
 export interface MeetingBehaviourDeps {
   names: MeetingNames;
   clock: { now(): number };
+  greetArrivals?: boolean;
   /** `meetings.listen`. */
   listen: 'conversation' | 'addressed';
   /** `meetings.stance`: host the meeting, take part in it (the default here), screen it as a call, or decide. */
@@ -395,7 +396,10 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     dueAnnouncement() {
       const since = clock.now() - announcedAt;
       const due = reportsParticipants ? somebodyCame && since >= REPEAT_GAP_MS : since >= REPEAT_EVERY_MS;
-      return due ? again() : undefined;
+      if (!due) return undefined;
+      const notice = again();
+      if (!reportsParticipants || deps.greetArrivals === false) return notice;
+      return `Welcome to everyone who just joined. ${notice}`;
     },
     dueDeafNotice(alone) {
       // It went deaf: it heard people before, they are still there, and nothing has come in since.

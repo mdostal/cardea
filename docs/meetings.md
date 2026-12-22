@@ -245,7 +245,7 @@ These lines live in code (`apps/receptionist/src/meetings/behaviour/lines.ts`). 
 | Asked to record, nothing kept | "Nothing said here is being recorded, and I cannot start a recording from the meeting: that is set by *Example Studio*." |
 | It heard nothing for a while though people are there | "Sorry, I can't hear anyone right now." |
 
-**People who come later are told, too.** Where the way in reports that somebody joined, one line is said at that moment: what it is, that it takes notes, and how to stop that, without the question and without welcoming everybody again. A phone line reports nobody, so there it is said again when the receptionist is first spoken to (unless that is within a minute of the opening) and every 15 minutes. Somebody who dials in between two of these may have spoken before they heard it.
+**People who come later are told, too.** When a join is reported, the receptionist welcomes the new arrivals together and repeats the notice about what it keeps. It waits at least ten seconds between announcements. Set `meetings.greet_arrivals` to `false` to skip the welcome and keep the notice. In Google Meet a visible participant list can reveal a swap even when the count stays the same. With only a count, swaps are invisible. A phone line reports nobody, so there it is said again when the receptionist is first spoken to (unless that is within a minute of the opening) and every 15 minutes. Somebody who dials in between two of these may have spoken before they heard it.
 
 ### When it answers
 
@@ -639,6 +639,7 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 | `meetings.opening_line` | default | 1 to 300 characters on one line, or `default` | yes | The first words spoken in a meeting; `{name}` and `{answers_for}` are filled in. What is being kept is always said after it. |
 | `meetings.display_name` | default | 1 to 120 characters on one line, or `default` | yes | The name the receptionist joins meetings under. When set, "(AI assistant)" is not added. Unset, it is the character's name (or the receptionist's, without a character) with "(AI assistant)". |
 | `meetings.ai_clients_may_join` | `true` | `true`, `false` | yes | Whether an MCP client with write access may run `meetings.approve` and `meetings.join`. |
+| `meetings.greet_arrivals` | `true` | `true`, `false` | yes | Welcome people who join after the opening. Arrivals within the ten-second gap share one welcome. The recording notice still plays when this is off. |
 | `meetings.say_title` | `true` | `true`, `false` | yes | Whether the opening names the title of this meeting's own invitation, when it reads as a plain title (PANT-3003). Off, no title is said. |
 | `meetings.networking.intro_text` | none | 1 to 500 characters on one line | yes | The intro posted in a [networking meeting](networking-mode.md) when the room is invited to introduce itself. |
 | `meetings.networking.intro_links` | none | up to 5 `https` links (`.add`, `.remove`) | yes | Links posted after the intro, one per line. |

@@ -191,6 +191,7 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.order': 'dial_in, browser, hosted',
       'meetings.record_audio': false,
       'meetings.say_title': true,
+      'meetings.greet_arrivals': true,
       'meetings.hearing': 'captions',
       'meetings.listen': 'conversation',
       'meetings.stance': 'auto',

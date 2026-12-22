@@ -67,6 +67,7 @@ export function mediaFor(
   const echo = createEchoGuard(clock.now);
   const rooms = roomTracker();
   let reads = 0;
+  let roster: Set<string> | undefined;
   let captioning = false;
   let unreadable = false;
   let listening = false;
@@ -119,6 +120,7 @@ export function mediaFor(
         read = captionReader();
         theirs.clear();
         people = undefined;
+        roster = undefined;
         await page.ensureCaptions().catch(() => {});
       }
       moved(signal);
@@ -137,9 +139,14 @@ export function mediaFor(
         timer = clock.setTimeout(poll, 200);
         return;
       }
+      // A departure can mask an arrival. Compare consecutive lists, baseline after a
+      // missing panel, and keep the headcount fallback for tabs without a roster.
+      const previous = roster;
+      const arrival = previous && sample.roster?.some((key) => !previous.has(key));
+      roster = sample.roster && new Set(sample.roster);
+      if (sample.count === 1 && people !== 1) emit('alone');
+      else if (arrival || (sample.count && people !== undefined && sample.count > people)) emit('participant_joined');
       if (sample.count && sample.count !== people) {
-        if (sample.count === 1) emit('alone');
-        else if (people !== undefined && sample.count > people) emit('participant_joined');
         people = sample.count;
         for (const cb of counters) cb(people - 1);
       }

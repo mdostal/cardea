@@ -443,6 +443,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       names,
       clock,
       listen: settings.listen,
+      greetArrivals: settings.greet_arrivals,
       stance: settings.stance,
       organises,
       deafNoticeMs: settings.deaf_notice_seconds * 1000,
