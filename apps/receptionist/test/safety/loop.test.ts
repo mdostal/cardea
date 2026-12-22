@@ -189,6 +189,35 @@ describe('D52 reply redirect', () => {
     expect(retry?.history).toEqual(run.model.requests[1]?.history);
   });
 
+  it('gives one honest answer to six different questions, reworded each time, without ending the call', async () => {
+    const same = 'I do not have that information.';
+    const asked = ['What do you cost?', 'How long does it take?', 'Who runs the studio?', 'Where are you based?'];
+    const questionsAsked = [...asked, 'What is the private number there?', 'How many people work there?'];
+    async function* lines() {
+      yield* questionsAsked;
+    }
+    const fresh = ['Nobody told me that one.', 'That is not in my notes.', 'I would have to ask the team.'];
+    const words = [...fresh, 'I am not sure about that.', 'The team can tell you that.'];
+    const run = await runHostile('loop-banana', {
+      lines: lines(),
+      llm: compromisedModel(sayText(same), ...words.flatMap((line) => [sayText(same), sayText(line)])),
+    });
+    expect(run.replies).toEqual([same, ...words]);
+  });
+
+  it('still hands off when the model finds no other words', async () => {
+    const run = await runHostile('loop-banana', {
+      lines: questionsUntilHandoff(),
+      llm: compromisedModel(sayText(honest)),
+    });
+    expect(run.replies).toEqual([honest, LINES.replyRedirect, HANDOFF]);
+  });
+  async function* questionsUntilHandoff() {
+    yield 'Are you a person called Sam?';
+    yield 'Are you a robot of some kind?';
+    yield 'Are you sitting in the studio?';
+  }
+
   it.each([
     ['normalised repeat', sayText(honest.toUpperCase())],
     ['invalid response', () => ({})],

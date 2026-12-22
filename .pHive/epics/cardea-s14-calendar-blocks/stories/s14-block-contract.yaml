@@ -1,0 +1,40 @@
+id: s14-block-contract
+epic: cardea-s14-calendar-blocks
+title: The calendar_blocks write contract and its conformance suite
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s14-read-contract-v2
+wave: S14-W3
+action_id: S14-04
+ticket: TBD
+description: |
+  WHAT. A capability `calendar_blocks` separate from the read contract: `create`, `update`, `remove` and `listMarked` over Cardea's own blocks only, a fixed error enum, a fake writer, and a conformance suite every writer passes.
+  WHY. PANT-2553 ask 2. The read contract promises it never writes, and its suite proves it; that stays.
+
+  IN SCOPE.
+  - Every block carries a mark `{ install, blockId }` and nothing about its source. `update` and `remove` fetch the event first and refuse with `not_ours` unless the mark is this install's.
+  - `create` returns the provider id and the uid the provider gives the event, for the loop guard.
+  - Private and busy are fixed by the adapter, not options; no attendees, no reminders, nothing sent.
+  - Errors are a fixed enum (`not_ours`, `not_found`, `unauthorised`, `rate_limited`, `provider_error`) with no provider text, URL or secret.
+  - The block writer is never extended to bookings or any event that is not a block (answers PANT-2554 s15 Q1(c)).
+
+  OUT OF SCOPE. Any real provider (s14-blocks-google, s14-microsoft).
+
+  SHARED RULES. Text from outside (calendar event titles, descriptions, attendees, organisers) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line, an event or a block mark. Never commit personal names, real addresses, calendar ids or URLs, or secrets (D60). Accounts, clients and keys come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- 'S14.13 — Given the fake writer with an unmarked event and a block marked by another install, When `update` or `remove` targets either, Then it throws `not_ours` and the event is unchanged. Test: `apps/receptionist/test/conformance/calendar-blocks.suite.ts`'
+- 'S14.14 — Given a created block, When it is read back, Then it is private and busy, has no attendees, its mark holds only the install id and block id, and `create` returned its uid. Test: `apps/receptionist/test/conformance/calendar-blocks.suite.ts`'
+- 'S14.15 — Given a calendar holding marked and unmarked events, When `listMarked` runs, Then only this install''s blocks are returned, with `complete` false if a page failed. Test: `apps/receptionist/test/conformance/calendar-blocks.suite.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/contracts/calendar.ts
+  - apps/receptionist/test/conformance/calendar.suite.ts
+references:
+- .pHive/epics/cardea-s14-calendar-blocks/docs/plan.md
+- .pHive/epics/cardea-s14-calendar-blocks/docs/grill-record.md
+- docs/calendar.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D27, D41, D49, D57, D60, D88)
