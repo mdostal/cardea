@@ -34,7 +34,7 @@ const typed = (confirm: string) => ({
   'llm.openai.API_KEY': MODEL_KEY,
   'screening.fit_criteria': FIT_CRITERIA,
   'forward.number': FORWARD_NUMBER,
-  'reach.phone': true,
+  'phone.skip': false,
   'reach.carrier': 'twilio',
   'numbers.twilio.ACCOUNT_SID': CARRIER_SID,
   'numbers.twilio.AUTH_TOKEN': CARRIER_TOKEN,

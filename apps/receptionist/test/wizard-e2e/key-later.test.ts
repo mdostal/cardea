@@ -35,7 +35,7 @@ const typed = {
   'llm.openai.API_KEY': MODEL_KEY,
   'screening.fit_criteria': FIT_CRITERIA,
   'forward.number': FORWARD_NUMBER,
-  'reach.phone': true,
+  'phone.skip': false,
   'reach.carrier': 'twilio',
   'numbers.twilio.ACCOUNT_SID': '',
   'numbers.twilio.number_choice': 'search_and_buy',

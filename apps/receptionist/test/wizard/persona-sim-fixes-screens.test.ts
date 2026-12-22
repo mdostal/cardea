@@ -199,6 +199,7 @@ describe('persona simulation fixes: screens and copy (PANT-2746)', () => {
 
 describe('PANT-3166 first setup', () => {
   it('preselects phone only after Set up now', () => {
+    expect(stepOf({}, 'choice.phone')?.fields[0]?.default).toBe(true);
     expect(stepOf({}, 'reach')?.fields[0]?.default).toBe(false);
     expect(stepOf({ 'phone.skip': false }, 'reach')?.fields[0]?.default).toBe(true);
     expect(stepOf({ 'phone.skip': true }, 'reach')).toBeUndefined();

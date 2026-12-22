@@ -503,6 +503,8 @@ function storageStep(answers: Answers): CoreWizardStep {
 }
 
 export interface WizardPlanOptions {
+  /** An answers file never opts into a phone line by accepting defaults. */
+  readonly scripted?: boolean;
   /** Browser settings filters the full plan to one capability. */
   readonly settings?: boolean;
   /**
@@ -727,7 +729,9 @@ function resolve(
       coreStep({
         ...REACH_STEP,
         fields: REACH_STEP.fields.map((field) =>
-          field.name === REACH_PHONE_KEY && answers['phone.skip'] === false ? { ...field, default: true } : field,
+          field.name === REACH_PHONE_KEY && !opts?.scripted && answers['phone.skip'] === false
+            ? { ...field, default: true }
+            : field,
         ),
       }),
       ...(byPhone && hasPlivo
@@ -791,6 +795,10 @@ function resolve(
   );
   const choices = SETUP_CHOICES.flatMap((choice, index) => {
     const header = coreStep(choiceHeader(choice));
+    // Enter skips phone. Only selecting Set up now should preselect a line (B6.6).
+    if (choice.id === 'phone' && !opts?.scripted) {
+      for (const field of header.view.fields) field.default = true;
+    }
     header.view.skipField = `${choice.id}.skip`;
     header.view.title = `${index + 1} / ${SETUP_CHOICES.length} · ${choice.title}`;
     const section = skipped(choice.id) ? [header] : [header, ...sections[choice.id]];

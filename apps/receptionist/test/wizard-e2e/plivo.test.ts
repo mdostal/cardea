@@ -167,7 +167,7 @@ it('terminal shows Plivo prices before typed confirmation', async () => {
       'llm.openai.API_KEY': MODEL_KEY,
       'screening.fit_criteria': FIT_CRITERIA,
       'forward.number': FORWARD_NUMBER,
-      'reach.phone': true,
+      'phone.skip': false,
       'numbers.plivo.AUTH_ID': CARRIER_SID,
       'numbers.plivo.AUTH_TOKEN': CARRIER_TOKEN,
       'numbers.plivo.number_choice': 'search_and_buy',
