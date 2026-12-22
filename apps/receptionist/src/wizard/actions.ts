@@ -47,9 +47,11 @@ export interface PhoneEffectDeps {
 
 export type PhoneEffectResult = { ok: true; lines: string[] } | { ok: false; reason: string; lines: string[] };
 
-function price(offer: NumberOffer): string {
+function price(offer: NumberOffer, numbers: NumbersAdapter): string {
   return offer.monthlyPrice === undefined
-    ? 'the monthly price is shown by the carrier'
+    ? numbers.pricesOnRequest
+      ? 'the carrier quotes number prices on request'
+      : 'the monthly price is shown by the carrier'
     : `${offer.monthlyPrice.amount} ${offer.monthlyPrice.currency} a month, as the carrier reports it`;
 }
 
@@ -95,7 +97,7 @@ async function findOrBuy(
   // The confirmation is the number itself: named by the operator, or the first match a script asked for.
   if (target === undefined) await rememberOffer?.(offer.e164);
   const bought = await numbers.buy(offer.offerId, { e164: offer.e164 });
-  lines.push(`phone number: bought (${price(offer)}).`);
+  lines.push(`phone number: bought (${price(offer, numbers)}).`);
   return bought;
 }
 
@@ -205,7 +207,7 @@ export async function chooseNumberAtTerminal(
   if (offers.length === 0) {
     throw new NumbersError('not_found', 'The search found no number to buy; try another country or area code.');
   }
-  prompter.say(offers.map((offer) => `${offer.e164}${offer.locality ? `  ${offer.locality}` : ''}  ${price(offer)}`));
+  prompter.say(offers.map((offer) => `${offer.e164}${offer.locality ? `  ${offer.locality}` : ''}  ${price(offer, numbers)}`));
   const picked = String(
     await prompter.ask(
       choiceField(

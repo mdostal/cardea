@@ -20,4 +20,23 @@ export interface Dialect {
   ticket(req: PublicRequest, url: string, key: string | undefined): string | undefined;
   /** Adapts the carrier's frames to the desk's own (Plivo's) for one call. */
   socket(socket: PublicSocket, callId: string, ticket: string): PublicSocket;
+  /** The verbs of a carrier that does not speak TwiML (PANT-3026); TwiML's when absent. */
+  verbs?(key: string | undefined): Verbs;
+}
+
+/**
+ * One call's verbs, each the inside of a `<Response>`. Every url is escaped already; `say` takes
+ * escaped text. `key` is the callback secret, for carriers that send it back on every callback.
+ */
+export interface Verbs {
+  say(text: string): string;
+  busy: string;
+  /** Holds the call until its stream ends, then fetches `url` (the stream's `<Redirect>`). */
+  afterStream(url: string): string;
+  /** Rings the operator: `confirm` gives the whisper on their leg, `result` gets the outcome. */
+  dial(input: { number: string; confirm: string; result: string; timeoutSeconds: number }): string;
+  /** The operator's leg: says `line` (escaped) and posts one key to `accept`; no key hangs up. */
+  whisper(input: { line: string; accept: string; timeoutSeconds: number }): string;
+  /** Ends the whisper so the bridge goes ahead. */
+  proceed: string;
 }
