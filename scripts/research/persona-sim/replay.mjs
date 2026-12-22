@@ -1,0 +1,272 @@
+// PANT-2808. Run in a separate process: loadTestPack guards sockets for the process lifetime.
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { PassThrough } from 'node:stream';
+import { Secret } from '@cardea/conversation';
+import { createProgram } from '../../../apps/receptionist/dist/cli/program.js';
+import { createLinePrompter } from '../../../apps/receptionist/dist/cli/prompt.js';
+import { cliOpenTalk, cliWiring } from '../../../apps/receptionist/dist/cli/services.js';
+import { operations } from '../../../apps/receptionist/dist/operations/index.js';
+import { runTalk } from '../../../apps/receptionist/dist/operations/interactive/talk.js';
+import { wizardNextOperation } from '../../../apps/receptionist/dist/operations/ops/wizard.js';
+import { loadTestPack, TEST_HOME_MARKER } from '../../../apps/receptionist/dist/testing/pack.js';
+import { runWizard } from '../../../apps/receptionist/dist/wizard/runner.js';
+import { fakeCalcom } from '../../../apps/receptionist/test/support/fake-calcom-calendar.ts';
+import { SENTINEL_SID, SENTINEL_TOKEN } from '../../../apps/receptionist/test/support/fake-twilio-http.ts';
+import {
+  fakeCarrierServer,
+  fetchFakeServer,
+  stubModelServer,
+} from '../../../apps/receptionist/test/support/pack-servers.ts';
+import { browserScreen, loadPersonas } from './run.mjs';
+
+const recordings = JSON.parse(readFileSync(new URL('./answers.json', import.meta.url)));
+function reader(saved, registry) {
+  const unused = new Set(Object.keys(saved));
+  const ids = registry.capabilities.flatMap((cap) => registry.byCapability(cap).map((a) => a.id));
+  return {
+    answer(field) {
+      if (field.kind === 'boolean' && field.required && field.default === undefined) {
+        assert.equal(typeof saved[field.name], 'boolean', `Missing explicit decision for ${field.name}`);
+      }
+      unused.delete(field.name);
+      return saved[field.name] ?? field.default ?? field.suggested ?? '';
+    },
+    visible(text) {
+      for (const id of ids)
+        assert(!text.includes(id), `Raw adapter ${id} in ${text.split('\n').find((line) => line.includes(id))}`);
+    },
+    reviewed(lines) {
+      assert(lines.length > 0, 'Empty review');
+      this.visible(lines.join('\n'));
+      // PANT-3164: the review says what the choices cost each month, or that nothing is paid.
+      assert(/What\s+this\s+will\s+cost\s+you\s+each\s+month:/.test(lines.join('\n')), 'No monthly cost line');
+      assert.deepEqual([...unused], [], 'Review skipped recorded answers');
+    },
+  };
+}
+async function browser(home, services, read) {
+  const answers = {};
+  const visited = new Set();
+  for (let hops = 0; hops < 80; hops++) {
+    const out = await wizardNextOperation.handler({ home, services }, { answers });
+    const step = out.next;
+    if (!step) {
+      read.reviewed(out.review);
+      return answers;
+    }
+    assert(!visited.has(step.id), `${step.id} refused: ${JSON.stringify(out.problems)}`);
+    visited.add(step.id);
+    for (const field of step.fields) {
+      if (field.kind !== 'secret') answers[field.name] = read.answer(field);
+    }
+    read.visible(browserScreen(out, answers));
+  }
+  throw new Error('No review after 80 steps');
+}
+async function terminal(registry, read, apply) {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  let screen = '';
+  output.on('data', (chunk) => {
+    screen += chunk;
+  });
+  const prompt = createLinePrompter({ input, output });
+  let reviewed = false;
+  try {
+    const result = await runWizard({
+      registry,
+      scripted: false,
+      prompter: {
+        ...prompt,
+        async ask(field, validate) {
+          const value = read.answer(field);
+          input.write(`${typeof value === 'boolean' ? (value ? 'yes' : 'no') : value}\n`);
+          const timer = setTimeout(() => input.end(), 5000);
+          let answer;
+          try {
+            answer = await prompt.ask(field, validate);
+          } finally {
+            clearTimeout(timer);
+          }
+          assert.equal(answer, value, field.name);
+          return answer;
+        },
+        async askSecret(field) {
+          return field.required ? Secret.of('fixture-only') : undefined;
+        },
+        problem(lines) {
+          throw new Error(lines.join('\n'));
+        },
+        async confirm(message) {
+          assert.equal(message, 'Create this receptionist?');
+          read.reviewed(screen.split('\n'));
+          reviewed = true;
+          return true;
+        },
+      },
+      apply: async ({ answers }) => {
+        assert(reviewed, 'Applied before review');
+        await apply(answers);
+        return { ok: true };
+      },
+    });
+    assert(result.ok, result.reason);
+    assert(reviewed);
+  } finally {
+    input.destroy();
+    output.destroy();
+  }
+}
+
+// Keep the reviewed identity, rules and recording decisions. Bind external services to the
+// pack's providers only. Never execute an archived command, install a service or dial a host.
+function packed(answers, dir, model, calendar) {
+  const file = (name, value) => {
+    const path = join(dir, name);
+    writeFileSync(path, value, { mode: 0o600 });
+    return path;
+  };
+  const settings = Object.fromEntries(
+    Object.entries(answers).filter(([key]) =>
+      /^(slug$|brand$|blurb$|type$|screening\.|forward\.|recording\.|meetings\.|reach\.phone$|channel\.phone-twilio\.maxConcurrentCalls$)/.test(
+        key,
+      ),
+    ),
+  );
+  if (answers['reach.phone']) {
+    const choice =
+      answers['numbers.twilio.number_choice'] ?? answers['numbers.plivo.number_choice'] ?? 'search_and_buy';
+    Object.assign(settings, {
+      'numbers.twilio.ACCOUNT_SID_FILE': file('account', SENTINEL_SID),
+      'numbers.twilio.AUTH_TOKEN_FILE': file('token', SENTINEL_TOKEN),
+      'numbers.twilio.number_choice': choice,
+      'numbers.twilio.country': 'US',
+      'numbers.twilio.area_code': '415',
+      'channel.phone-twilio.same_account_as_number': true,
+      'public_address.provider': 'cloudflared',
+      ...(choice === 'search_and_buy' ? { 'phone.buy': 'first_match' } : {}),
+      ...(choice === 'use_existing' ? { 'phone.number': answers['phone.number'] } : {}),
+    });
+  }
+  if (answers['adapters.calendar'] && answers['adapters.calendar'] !== 'none') {
+    settings['adapters.calendar'] = 'calendar.calcom';
+    settings['calendar.calcom.API_KEY_FILE'] = file('calendar', calendar.apiKey);
+  }
+  return file(
+    'answers.json',
+    JSON.stringify({
+      ...settings,
+      'adapters.llm': 'llm.openai-compatible',
+      'llm.openai-compatible.baseUrl': `${model.url}/v1`,
+      'llm.openai-compatible.model': 'llama3.2',
+    }),
+  );
+}
+
+async function replay(card, root, pack, model, calendar) {
+  const dir = join(root, card.id);
+  const home = join(dir, 'home');
+  mkdirSync(home, { recursive: true, mode: 0o700 });
+  writeFileSync(join(home, TEST_HOME_MARKER), '');
+  const env = { CARDEA_HOME: home, CARDEA_TEST_PACK: pack, HOME: dir };
+  const loaded = loadTestPack(env, []);
+  assert(loaded.ok && loaded.on, loaded.message);
+  const { services, registry } = cliWiring(env, loaded.seams);
+  const saved = recordings[card.id];
+  const read = reader(saved, registry);
+  const cli = async (slug, ...args) => {
+    let code = 0,
+      output = '';
+    const write = (text) => {
+      output += text;
+    };
+    const program = createProgram({
+      env,
+      registry: operations,
+      services,
+      stdout: write,
+      stderr: write,
+      setExitCode: (value) => {
+        code = value;
+      },
+    });
+    await program.exitOverride().parseAsync(args, { from: 'user' });
+    assert.equal(code, 0, output);
+    assert(output.includes(slug), output);
+    if (args[0] !== 'doctor') read.visible(output);
+  };
+  const apply = (answers) => cli(saved.slug, 'setup', '--answers', packed(answers, dir, model, calendar));
+  if (card.front_end === 'browser') {
+    // The operator panel adds to an existing instance.
+    const initial = { slug: 'initial', brand: 'Example Desk', blurb: 'Initial desk', 'recording.audio_default': false };
+    await cli(initial.slug, 'setup', '--answers', packed(initial, dir, model, calendar));
+    const answers = await browser(home, services, read);
+    await cli(saved.slug, 'receptionist', 'add', '--answers', packed(answers, dir, model, calendar));
+  } else if (card.front_end === 'terminal') {
+    await terminal(registry, read, apply);
+  } else {
+    assert.equal(card.front_end, 'answers-file');
+    await apply(saved);
+  }
+  await cli(saved.slug, 'doctor');
+  const reply = 'Welcome to the example desk.';
+  const before = model.asked.length;
+  model.script([{ say: reply, action: null, facts: {} }]);
+  const transcript = [];
+  await runTalk(
+    { slug: saved.slug },
+    {
+      env,
+      openStored: cliOpenTalk(env, loaded.seams),
+      write: (line) => transcript.push(line),
+      lines: (async function* () {
+        yield 'Hello, can you help me?';
+      })(),
+    },
+  );
+  assert.equal(model.asked.length, before + 1, transcript.join('\n'));
+  assert(transcript.join('\n').includes(reply), transcript.join('\n'));
+  console.log(card.id, card.front_end, 'applied, doctor passed, heard model reply');
+}
+const originalFetch = globalThis.fetch;
+const root = mkdtempSync(join(tmpdir(), 'cardea-personas-'));
+const servers = [];
+function track(server) {
+  servers.push(server);
+  return server;
+}
+try {
+  const cards = loadPersonas();
+  assert.equal(cards.length, 30);
+  assert.deepEqual(Object.keys(recordings).sort(), cards.map((c) => c.id).sort());
+  const model = track(await stubModelServer());
+  const carrier = track(await fakeCarrierServer({ owned: [{ sid: 'PNexample', phoneNumber: '+12025550144' }] }));
+  const calendar = track(await fakeCalcom());
+  const api = track(await fetchFakeServer(calendar.fetchImpl, 'https://api.cal.com'));
+  const pack = join(root, 'pack.json');
+  writeFileSync(
+    pack,
+    JSON.stringify({
+      v: 1,
+      carrier: carrier.url,
+      publicUrl: 'https://cardea.example.com',
+      hosts: { 'api.cal.com': api.url },
+    }),
+  );
+  for (const card of cards) {
+    try {
+      await replay(card, root, pack, model, calendar);
+    } catch (error) {
+      console.error(card.id, error.message);
+      process.exitCode = 1;
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  }
+} finally {
+  for (const server of servers.reverse()) await server.close();
+  rmSync(root, { recursive: true, force: true });
+}

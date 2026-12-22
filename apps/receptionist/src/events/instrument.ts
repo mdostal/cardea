@@ -29,6 +29,7 @@ import type {
 } from '../contracts/index.js';
 import { type ConversationEventBus, emitSafely } from './bus.js';
 import { EVENT_ID_PATTERN, type EventData, type SESSION_CONTROLS, type SessionRef, untrustedText } from './types.js';
+import { type SpeechAdapters, usageItems } from './usage.js';
 
 /** What the host decorator knows about the receptionist and channel it serves. */
 export interface HostEventMeta {
@@ -41,6 +42,11 @@ export interface HostEventMeta {
   controls?: readonly (typeof SESSION_CONTROLS)[number][];
   /** How the session is recorded as it starts. */
   recording?: 'audio' | 'transcript_only';
+  /**
+   * The adapters that listen and speak for a session (PANT-2889), for its usage record; asked once as
+   * the session begins. Without it, no speech is counted.
+   */
+  speech?(): SpeechAdapters | Promise<SpeechAdapters>;
   /** What is only known once the host built the session (its model, its rules); wins over the fields above. */
   session?(sessionId: string, mode: 'screen' | 'message_only'): SessionEventMeta;
   /**
@@ -90,18 +96,31 @@ function endedData(outcome: CallOutcome | undefined, how: EndHow, durationMs: nu
   }
 }
 
+/** What the conversation's usage record is built from, besides what the engine counted (PANT-2889). */
+interface UsageContext {
+  modelId?: string;
+  speech: SpeechAdapters;
+  openingChars: number;
+}
+
 function instrumentConversation(
   inner: LiveConversation,
   bus: ConversationEventBus,
   ref: SessionRef,
   clock: Clock,
   covered: HostEventMeta['covered'],
+  usage: UsageContext,
 ): LiveConversation {
   const startedAt = clock.now();
   let turns = 0;
   let actionPublished = false;
   let lastVerdict: string | undefined;
   let ended = false;
+  // Characters handed to the speech adapter (PANT-2889): every line the caller hears in a voice, not
+  // only the model's replies. A speech-to-speech model's own replies are in its tokens instead. An
+  // operator's lines go to the host past this decorator (takeover wraps the host inside it), so the
+  // host counts those.
+  let spokenChars = usage.openingChars;
 
   const publishAction = (outcome: ConversationOutcome | undefined) => {
     if (!outcome || actionPublished) return;
@@ -119,11 +138,13 @@ function instrumentConversation(
     });
     for await (const event of inner.handler(turn, signal)) {
       if (event.type === 'reply') {
+        const text = textOf(event.reply.parts);
+        spokenChars += text.length;
         emitSafely(bus, {
           ...ref,
           type: 'reply.spoken',
           data: { turn: index, by: 'model' },
-          untrusted: { text: untrustedText(textOf(event.reply.parts), 'assistant') },
+          untrusted: { text: untrustedText(text, 'assistant') },
         });
       } else if (event.type === 'end') {
         publishAction(inner.outcome());
@@ -140,6 +161,18 @@ function instrumentConversation(
     emitSafely(bus, { ...ref, type: 'session.ended', data });
   };
   const elapsed = () => Math.max(0, clock.now() - startedAt);
+  const publishUsage = () => {
+    const engine = inner.usage?.();
+    const items = usageItems({
+      channel: ref.channel,
+      speech: usage.speech,
+      ...(usage.modelId === undefined ? {} : { modelId: usage.modelId }),
+      connectedMs: elapsed(),
+      ...(engine === undefined ? {} : { engine }),
+      spokenChars,
+    });
+    emitSafely(bus, { ...ref, type: 'usage.recorded', data: { items } });
+  };
 
   // A speech-to-speech session never calls its handler: the same events come from its governor (PANT-2921).
   const realtime =
@@ -155,7 +188,9 @@ function instrumentConversation(
               untrusted: { text: untrustedText(covered?.(ref.sessionId, turn) ?? textOf(turn.parts), 'party') },
             });
           },
-          spoke(text) {
+          spoke(text, by) {
+            // A fixed line (a refusal, a function's line) is said by the TTS voice, not by the model.
+            if (by === 'fixed') spokenChars += text.length;
             emitSafely(bus, {
               ...ref,
               type: 'reply.spoken',
@@ -220,6 +255,8 @@ function instrumentConversation(
         result = await inner.finish(how);
         return result;
       } finally {
+        // A finished conversation's usage goes with its record, ahead of `session.ended` (PANT-2889, D8).
+        if (result !== undefined && !ended) publishUsage();
         publishEnded(endedData(result, how, elapsed(), turns));
       }
     },
@@ -232,6 +269,15 @@ function instrumentConversation(
       else publishEnded({ ...base, outcome: 'message_taken', why: 'forward_failed' });
     },
   };
+}
+
+/** The session's speech adapters; none when they cannot be told, since a usage record never fails a call. */
+async function speechOf(meta: HostEventMeta): Promise<SpeechAdapters> {
+  try {
+    return (await meta.speech?.()) ?? {};
+  } catch {
+    return {};
+  }
 }
 
 /** Wraps `ConversationHost.begin` and the `LiveConversation` it returns. */
@@ -272,7 +318,11 @@ export function withEvents(host: ConversationHost, bus: ConversationEventBus, me
           untrusted: { text: untrustedText(opening, 'assistant') },
         });
       }
-      return instrumentConversation(conversation, bus, ref, meta.clock, meta.covered);
+      return instrumentConversation(conversation, bus, ref, meta.clock, meta.covered, {
+        ...(known.modelId === undefined ? {} : { modelId: known.modelId }),
+        speech: await speechOf(meta),
+        openingChars: opening?.length ?? 0,
+      });
     },
   };
 }

@@ -7,6 +7,7 @@ import { CHARACTER_CAPABILITY } from '../../contracts/character.js';
 import { blurbField, brandField, slugField } from '../../operations/ops/fields.js';
 import { DEFAULT_TYPE as SETTINGS_DEFAULT_TYPE, TYPE_PRESETS as SETTINGS_PRESETS } from '../../settings/presets.js';
 import { TYPE_IDS } from '../../settings/schema.js';
+import { monthlyCostLine } from '../costs.js';
 import { optionWords } from '../options.js';
 import type { AnswerValue, CapabilityAsk, CoreWizardStep, PlanField, PlanStep, StackRow, TypePreset } from '../plan.js';
 import { suggestShortName } from '../short-name.js';
@@ -66,7 +67,12 @@ export const SETUP_CHOICES = [
     id: 'where',
     title: 'Where it runs',
     capability: LLM_CAPABILITY,
-    help: 'Choose a hosted or local model and memory. Skip to use built-in memory without a model.',
+    // What a model is and what skipping costs (PANT-2746, f25, f32).
+    help: [
+      'Where Cardea runs, and the model: the AI the receptionist thinks and talks with, online or on',
+      'your own computer. Skip, and Cardea runs on this computer with its built-in memory but has no',
+      'model, so it cannot talk with callers until you choose one later.',
+    ].join('\n'),
   },
   {
     id: 'integrations',
@@ -122,6 +128,12 @@ export function setupGroup(capability: string): SetupChoice {
 }
 
 /**
+ * The integrations the checklist lists first (PANT-3161): a calendar, booking and email. Every other one
+ * (translation, meeting notes, sales outreach, contact book) is under "More integrations", closed by default.
+ */
+export const MAIN_INTEGRATIONS: readonly string[] = Object.freeze([CALENDAR_CAPABILITY, 'booking', 'email']);
+
+/**
  * The stack pieces (D75) a main choice asks while it is set up: the voice runtime with the phone, the
  * model and memory with where it runs. Every other piece is asked by "How it is built".
  */
@@ -131,9 +143,9 @@ export const SECTION_PIECES: Readonly<Record<string, SetupChoice>> = Object.free
   [MEMORY_CAPABILITY]: 'where',
 });
 
-/** Whether setup asks about `capability` per receptionist: `secrets` is always local, and `storage` is install-level. */
+/** Whether setup asks about `capability` per receptionist: `secrets` is always local, `storage` is install-level and room sound has its own step. */
 export function isSetupCapability(capability: string): boolean {
-  return capability !== 'secrets' && capability !== 'storage';
+  return capability !== 'secrets' && capability !== 'host' && capability !== 'storage' && capability !== 'room_sound';
 }
 
 /**
@@ -197,7 +209,8 @@ export const IDENTITY_STEP: CoreWizardStep = {
   help: [
     'First the name callers hear, usually your business name.',
     'Then a short name for commands and folders, filled in from the name (for "Example Tax Desk", example-tax-desk); you can change it.',
-    'Last, if you like, one line on what the receptionist is for.',
+    'Last, if you like, one line on what the receptionist is for: a note kept with it so you can tell your',
+    'receptionists apart. Callers do not hear it.',
   ].join('\n'),
   fields: [
     { name: BRAND_KEY, label: 'Name callers hear', kind: 'text', required: true },
@@ -447,5 +460,7 @@ export function reviewLines(
       lines.push(`${plainLabel(field.label)}: ${field.kind === 'secret' ? 'set' : shown(field, answers[field.name])}`);
     }
   }
-  return [...keyLines(steps, answers, named), ...lines];
+  // What it costs a month, after what it is (PANT-3164).
+  const cost = monthlyCostLine(steps, answers);
+  return [...keyLines(steps, answers, named), ...lines, ...(cost === undefined ? [] : [cost])];
 }

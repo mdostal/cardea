@@ -10,6 +10,7 @@ import {
   type SttErrorKind,
 } from '@cardea/conversation';
 import WebSocket from 'ws';
+import { socketUrl } from '../../testing/socket-url.js';
 
 export const STT_DEEPGRAM_ID = 'stt.deepgram';
 export const DEEPGRAM_KEY_SECRET = 'DEEPGRAM_API_KEY';
@@ -49,7 +50,7 @@ export function createDeepgramListener(opts: DeepgramListenerOptions): SttAdapte
         interim_results: 'true',
         endpointing: String(req.endpointingMs ?? DEEPGRAM_ENDPOINTING_MS),
       });
-      const ws = new WebSocket(`${opts.url ?? DEEPGRAM_LISTEN_URL}?${query}`, {
+      const ws = new WebSocket(socketUrl(`${opts.url ?? DEEPGRAM_LISTEN_URL}?${query}`), {
         headers: { Authorization: `Token ${opts.apiKey.reveal()}` },
         handshakeTimeout: 8000,
         maxPayload: 262144,

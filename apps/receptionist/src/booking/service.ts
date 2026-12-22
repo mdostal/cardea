@@ -33,6 +33,7 @@ export interface CreateOptions {
 
 /** The receptionist settings the service reads. */
 export interface BookingServiceSettings {
+  now?(): number;
   event_type?: string;
   time_zone: string;
   meet_link: boolean;
@@ -72,6 +73,38 @@ export function createBookingService(
     async approve(id: string, email?: string, signal = AbortSignal.timeout(10_000)): Promise<BookingActionResult> {
       if (!adapter) return { ok: false, reason: 'No booking adapter is configured.' };
       const held = await store.get(id);
+      if (held?.move) {
+        if (
+          held.state !== 'requested' ||
+          !adapter.reschedule ||
+          !held.contactId ||
+          email !== undefined ||
+          Date.parse(held.slotStart) <= (settings.now?.() ?? Date.now())
+        ) {
+          return { ok: false, reason: 'This move cannot be approved.' };
+        }
+        if (!(await store.claimForBooking(id))) return { ok: false, reason: 'Move already processed.' };
+        const original = await store.get(held.move.id);
+        if (
+          !original ||
+          original.origin !== 'caller' ||
+          original.contactId !== held.contactId ||
+          original.eventTypeId !== held.eventTypeId ||
+          original.slotStart !== held.move.from ||
+          Date.parse(original.slotStart) <= (settings.now?.() ?? Date.now())
+        ) {
+          await store.releaseBookingClaim(id);
+          return { ok: false, reason: 'Original booking changed or expired.' };
+        }
+        const result = await service.reschedule(
+          original.id,
+          { start: held.slotStart, ...(held.slotEnd ? { end: held.slotEnd } : {}) },
+          signal,
+        );
+        if (result.ok) await store.dropClaim(id);
+        else if (result.reason !== LOOK_FIRST) await store.releaseBookingClaim(id);
+        return result;
+      }
       if (held?.state === 'requested' && !(email ?? held.attendeeEmail)) {
         return { ok: false, reason: 'This request has no email address, and a booking needs one: give it with email.' };
       }

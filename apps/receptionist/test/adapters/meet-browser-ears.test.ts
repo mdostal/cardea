@@ -1,0 +1,173 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { meetingEars } from '../../src/adapters/channel/meet-browser/ears.js';
+import { installReceivers, toggleCapture } from '../../src/adapters/channel/meet-browser/remote-audio.js';
+import { meetingClock } from '../meetings/rig.js';
+
+afterEach(() => vi.unstubAllGlobals());
+
+it('S10.05 isolates simultaneous peer tracks, starts after disclosure and drops ended receivers', () => {
+  const deliver = vi.fn();
+  const ears = meetingEars(meetingClock(), deliver, vi.fn(), vi.fn(), vi.fn());
+  const streams: { push: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn>; final: (text: string) => void }[] =
+    [];
+  ears.start((final) => {
+    const stream = { push: vi.fn(), close: vi.fn(), final };
+    streams.push(stream);
+    return stream;
+  });
+  const processors: { onaudioprocess?: (e: unknown) => void }[] = [];
+  class Peer {
+    track!: (event: unknown) => void;
+    addEventListener(_key: string, fn: (event: unknown) => void) {
+      this.track = fn;
+    }
+  }
+  const top = { RTCPeerConnection: Peer, cardeaFrame: async (p: unknown) => ears.frame(p) };
+  vi.stubGlobal('window', Object.assign(top, { top }));
+  vi.stubGlobal('location', { origin: 'https://meet.google.com' });
+  vi.stubGlobal('document', {
+    querySelectorAll: () =>
+      ['a', 'b'].map((id) => ({
+        getAttribute: (key: string) => (key === 'data-track-id' ? id : null),
+        closest: () => ({ getAttribute: () => `Guest ${id}` }),
+      })),
+  });
+  vi.stubGlobal('MediaStream', class {});
+  class Sink {
+    muted = false;
+    srcObject: unknown = null;
+    play = vi.fn(async () => {});
+    pause = vi.fn();
+    constructor() {
+      sinks.push(this);
+    }
+  }
+  const sinks: Sink[] = [];
+  vi.stubGlobal('Audio', Sink);
+  vi.stubGlobal(
+    'AudioContext',
+    class {
+      async resume() {}
+      async close() {}
+      createMediaStreamSource() {
+        return { connect: vi.fn(), disconnect: vi.fn() };
+      }
+      createScriptProcessor() {
+        const node = { ...this.createMediaStreamSource(), onaudioprocess: undefined };
+        processors.push(node);
+        return node;
+      }
+    },
+  );
+  installReceivers();
+  const peer = new top.RTCPeerConnection();
+  const ended: (() => void)[] = [];
+  for (const id of ['a', 'b'])
+    peer.track({
+      track: { kind: 'audio', id, addEventListener: (_: string, fn: () => void) => ended.push(fn) },
+      streams: [],
+    });
+  const send = () =>
+    processors.forEach((p, i) => {
+      p.onaudioprocess?.({ inputBuffer: { getChannelData: () => new Float32Array(512).fill(i ? -0.25 : 0.5) } });
+    });
+  send();
+  expect(streams).toHaveLength(0);
+  expect(sinks).toHaveLength(2);
+  for (const sink of sinks) expect(sink.play).not.toHaveBeenCalled();
+  toggleCapture(true);
+  for (const sink of sinks) {
+    expect(sink.muted).toBe(true);
+    expect(sink.srcObject).not.toBeNull();
+    expect(sink.play).toHaveBeenCalledOnce();
+  }
+  send();
+  expect(streams.map((s) => s.push.mock.calls[0]?.[0][0])).toEqual([16384, -8192]);
+  for (const stream of streams) expect(stream.push.mock.calls[0]?.[0].buffer.byteLength).toBe(1024);
+  streams[1]?.final('Second');
+  streams[0]?.final('First');
+  expect(deliver.mock.calls.map(([line]) => [line.speaker, line.text])).toEqual([
+    ['Guest b', 'Second'],
+    ['Guest a', 'First'],
+  ]);
+  ended[0]?.();
+  expect(sinks[0]?.srcObject).toBeNull();
+  expect(sinks[1]?.srcObject).not.toBeNull();
+  streams[0]?.final('late');
+  ears.close();
+  toggleCapture(false);
+  for (const sink of sinks) {
+    expect(sink.pause).toHaveBeenCalledOnce();
+    expect(sink.srcObject).toBeNull();
+  }
+  expect(deliver).toHaveBeenCalledTimes(2);
+  for (const stream of streams) expect(stream.close).toHaveBeenCalledOnce();
+});
+
+it('opens only for voice, feeds endpoint silence and retires idle streams even on a muted track', () => {
+  const clock = meetingClock();
+  const heard = vi.fn();
+  const report = vi.fn();
+  const ears = meetingEars(clock, heard, vi.fn(), report, vi.fn());
+  const open = vi.fn((_final: (s: string) => void, _failed: () => void) => ({ push: vi.fn(), close: vi.fn() }));
+  ears.start(open);
+  const send = (id: number, value: number) =>
+    ears.frame({ id, at: clock.now(), audio: Buffer.from(new Int16Array(512).fill(value).buffer).toString('base64') });
+  for (let id = 1; id <= 20; id++) send(id, 100);
+  expect(open).not.toHaveBeenCalled();
+  send(1, 1500);
+  const first = open.mock.results[0]?.value;
+  send(1, 0);
+  expect(first.push).toHaveBeenCalledTimes(2);
+  clock.elapse(5100);
+  send(2, 0);
+  ears.captions([]);
+  expect(first.close).toHaveBeenCalledOnce();
+  send(1, 0);
+  expect(open).toHaveBeenCalledOnce();
+  send(1, 1500);
+  expect(open).toHaveBeenCalledTimes(2);
+  open.mock.calls[0]?.[0]('stale');
+  open.mock.calls[0]?.[1]();
+  expect(report).not.toHaveBeenCalled();
+  expect(heard).not.toHaveBeenCalled();
+  ears.close();
+});
+
+it('uses a matching queued caption for an unmapped voice without guessing the next speaker', () => {
+  const heard = vi.fn();
+  const ears = meetingEars(meetingClock(), heard, vi.fn(), vi.fn(), vi.fn());
+  let finish!: (text: string) => void;
+  ears.start((final) => {
+    finish = final;
+    return { push: vi.fn(), close: vi.fn() };
+  });
+  ears.frame({ id: 1, at: 100, audio: Buffer.from(new Int16Array(512).fill(1200).buffer).toString('base64') });
+  ears.captions([{ speaker: 'Guest A', text: 'Please wait.' }]);
+  finish('Please wait');
+  finish('Something else');
+  expect(heard.mock.calls.map(([line]) => line.speaker)).toEqual(['Guest A', 'Participant']);
+  ears.close();
+});
+
+it('discards pending captions and late finals across a breakout room move', () => {
+  const deliver = vi.fn();
+  const disable = vi.fn();
+  const ears = meetingEars(meetingClock(), deliver, vi.fn(), vi.fn(), disable);
+  const open = vi.fn((final: (text: string) => void) => ({ push: vi.fn(), close: () => final('old room') }));
+  const packet = { id: 1, at: 100, audio: Buffer.from(new Int16Array(512).fill(1500).buffer).toString('base64') };
+  ears.start(open);
+  ears.frame(packet);
+  ears.captions([{ text: 'old room', speaker: 'Guest A' }]);
+  ears.pause();
+  expect(disable).toHaveBeenCalledOnce();
+  ears.frame(packet);
+  expect(open).toHaveBeenCalledOnce();
+  ears.start(open);
+  ears.frame(packet);
+  open.mock.calls[0]?.[0]('late');
+  open.mock.calls[1]?.[0]('new room');
+  ears.failed();
+  expect(deliver).toHaveBeenCalledOnce();
+  expect(deliver).toHaveBeenCalledWith(expect.objectContaining({ text: 'new room', speaker: 'Participant' }));
+});

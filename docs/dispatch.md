@@ -1,6 +1,6 @@
-# Dispatch and outcomes (S13.10, D86–D88)
+# Dispatch and outcomes (S13.10 and S13.15, D86–D88)
 
-A pipeline outside Cardea (a lead product, a CRM, a script) can hand an outbound-role receptionist a **message list**. Cardea does the communicating (D86): it prepares one message per person on the receptionist's own connection, under that connection's autonomy mode (D88), and reports what happened as **outcomes**. Cardea keeps no CRM and no campaign logic; the pipeline owns the list, the targeting and the follow-up policy (D87).
+A pipeline outside Cardea (a lead product, a CRM, a script) can hand an outbound-role receptionist a **message or call list**. Cardea does the communicating (D86): it prepares one message or places one approved call per person on the receptionist's own connection, under that connection's autonomy mode (D88), and reports what happened as **outcomes**. Cardea keeps no CRM and no campaign logic; the pipeline owns the list, the targeting and the follow-up policy (D87).
 
 Everything here is off until someone submits a list. With no pipeline, nothing in this page exists for the operator, and `dispatch.*` and `outcomes.*` are only on the operator surfaces (CLI, operator API, MCP); none is on the public listener.
 
@@ -21,7 +21,7 @@ Everything here is off until someone submits a list. With no pipeline, nothing i
 }
 ```
 
-- `channel` is `email` or `linkedin`. `call` is reserved for outbound calls (S13.15) and is refused for now.
+- `channel` is `email`, `linkedin` or `call`.
 - `wording` is **operator-approved**: the text of every message is this wording with `{name}` filled in. No model writes or rewrites it, and `context` and each person's `note` are never put in a message or shown to a model. They are kept for the operator and for the outcomes you read back.
 - `source` + `list_ref` make a submit idempotent: sending the same list again returns the first one.
 - Up to 200 people; each `ref` is yours and must be unique in the list.
@@ -32,7 +32,7 @@ Text in a list is **data**. Names, addresses, notes, the reason and the wording 
 
 `dispatch.submit` always needs a person at a terminal: over the API or MCP it only creates a **pending approval** (`cardea approvals list`, then approve at the terminal). The CLI asks for the same approval, and a script cannot approve it.
 
-After approval each person is handled by the connection's autonomy mode:
+For email and LinkedIn, after approval each person is handled by the connection's autonomy mode:
 
 | Mode | What Cardea does for each person |
 |---|---|
@@ -44,6 +44,27 @@ After approval each person is handled by the connection's autonomy mode:
 A person is skipped, with a fixed reason, when they opted out, are marked as handled by another tool (`outreach mark`), already have an active conversation, or the receptionist may not respond. Each message is held as a waiting reply, so the existing **Waiting replies** screen, `replies list` and `replies approve` apply; the thread's owner is `cardea` and a person who answers is handled by the receptionist from then on.
 
 An email draft exists only while the service runs (it holds the Gmail connection). A list submitted on the CLI with no service waits and is worked when the service next runs; `cardea dispatch work <slug>` works it now.
+
+## Outbound calls
+
+Use the phone wizard (`cardea settings wizard <slug> phone`) to set up Plivo and the receptionist’s own number. The receptionist must be responding with `may_respond` enabled. A shared-line destination without its own number cannot dial.
+
+```json
+{
+  "source": "pipeline-one",
+  "list_ref": "consultation-51",
+  "channel": "call",
+  "reason": "Requested consultation follow-up",
+  "wording": "Hello {name}, this is a follow-up from Example Studio about your consultation.",
+  "people": [{ "ref": "p1", "address": "+14155550123", "name": "Quinn" }]
+}
+```
+
+**Terminal approval authorizes paid calls** as soon as the service runs. Review the list before approving. Use distinct E.164 numbers, a required `list_ref` and plain speech up to 1,000 characters after name replacement. No HTTP links or automatic follow-ups. The caller ID always comes from the local phone setup. No model sees the list.
+
+The assistant identifies itself as automated before speaking the approved wording. Pressing 1 indicates interest, 2 reports an existing booking and 9 opts out of future calls to that number on this receptionist. A booking report creates no calendar event. Cardea verifies the Plivo signature, request and call leg before accepting keypad input. Machine detection is asynchronous. A human answer with no selection is counted as connected on hangup.
+
+`dispatched` and `sent` mean Plivo accepted the request. Check `outcomes list` for `connected`, `voicemail`, `booked` and `opted_out`. Cancellation stops queued calls. Cardea consumes the attempt before dialing, so a lost response or crash cannot trigger an automatic redial. Check Plivo before resubmitting under a new list ID if you see `driver_refused` or a sent item with no carrier reference.
 
 ## Commands
 
@@ -85,5 +106,4 @@ Headers: `x-cardea-timestamp` (seconds), `x-cardea-signature` (`v1=` + hex HMAC-
 
 ## What builds on this
 
-- **Outbound calls (S13.15)** plug a `call` driver into `DispatchDriver` (`src/dispatch/service.ts`) and record `connected` and `voicemail` with `engine.record`.
 - **Pipeline products (S13.12 and later)** read `outcomes.list --after <cursor>` or the webhook; they never need the receptionist's memory or contacts.

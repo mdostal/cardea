@@ -76,10 +76,14 @@ async function initialisedHome(name = 'instance'): Promise<HomePath> {
   return home;
 }
 
+const MB = 1024 * 1024;
+const GB = 1024 * MB;
+
 const HEALTHY: DoctorProbes = {
   nodeVersion: '24.18.1',
   sqlite: async () => ({ hasFts5: true, foreignKeys: true }),
   hooksInstalled: () => undefined,
+  memory: () => ({ totalBytes: 16 * GB, availableBytes: 12 * GB }),
 };
 
 async function doctor(
@@ -105,6 +109,34 @@ function finding(findings: DoctorFinding[], level: DoctorFinding['level'], patte
   if (level === 'fail' || level === 'warn') expect(found.fix ?? '').not.toBe('');
   return found;
 }
+
+describe('meeting seats (PANT-2888)', () => {
+  // The service, its reserve, and two meetings in a browser at 1300 MB each.
+  const sizedForTwo = (350 + 512 + 2 * 1300) * MB;
+
+  it('reports the headroom of a machine with room to spare', async () => {
+    const found = finding(await doctor(await initialisedHome()), 'ok', /^Meeting seats/);
+    expect(found.message).toBe(
+      'Meeting seats: memory for 11 meetings in a browser, 9 fit now (12288 MB free of 16384 MB; a seat needs 1300 MB)',
+    );
+  });
+
+  it('notes a machine smaller than the meeting limit, and says what is held', async () => {
+    const memory = () => ({ totalBytes: sizedForTwo, availableBytes: sizedForTwo - 350 * MB });
+    const found = finding(await doctor(await initialisedHome(), {}, { memory }), 'note', /^Meeting seats/);
+    expect(found.message).toMatch(/memory for 2 meetings in a browser, 2 fit now/);
+    expect(found.message).toMatch(/max_concurrent_meetings is 5, so a join past 2 is held/);
+  });
+
+  it('warns when no meeting fits in a browser at all, and reads the stored seat size', async () => {
+    const home = await initialisedHome();
+    const set = await cardea({ CARDEA_HOME: home }, 'settings', 'install', 'set', 'meeting_seat_mb', '4000');
+    expect(set.exitCode, set.err).toBe(0);
+    const memory = () => ({ totalBytes: 4 * GB, availableBytes: 3 * GB });
+    const found = finding(await doctor(home, {}, { memory }), 'warn', /^Meeting seats/);
+    expect(found.message).toMatch(/memory for 0 meetings .*a seat needs 4000 MB\)\. No meeting can be joined/);
+  });
+});
 
 describe('runDoctor', () => {
   it('finds no fail or warn on a fresh instance with a free port', async () => {

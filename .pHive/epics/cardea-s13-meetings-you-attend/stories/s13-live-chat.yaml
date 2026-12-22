@@ -1,0 +1,19 @@
+id: s13-live-chat
+epic: cardea-s13-meetings-you-attend
+title: Read Meet chat without speaking it
+status: done
+methodology: bdd
+depends_on:
+- s13-chat-import
+action_id: S13-M02
+ticket: PANT-2761
+description: Use the same storage key from an admitted browser and an operator-started observer bound to one
+  existing tab. The observer cannot join or control Chrome.
+acceptance_criteria:
+- Offline fixture — a remounted chat panel and a failed write. Retry visible lines and emit meeting.chat once
+  per committed insert. Missing panels leave caption polling intact. No message triggers speech or a model
+  request.
+- Live check — Compare joined and observer capture with an overlapping import and confirm isolation from a
+  second receptionist.
+references:
+- ../docs/plan.md

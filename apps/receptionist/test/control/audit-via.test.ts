@@ -127,6 +127,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { key: 'public_base_url', value: 'https://calls.example.com' },
     output: { setting: 'public_base_url', changed: true, next: 'cardea settings install show' },
   },
+  'setup.chrome': { input: {}, output: { message: 'Installed Google Chrome Stable.' } },
   'doctor.fix': {
     input: {},
     output: [{ level: 'ok', message: 'studio: the public knowledge was up to date (0 entries).' }],
@@ -305,6 +306,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       counts: { calls: 0, messages: 0, turns: 0, events: 0 },
       providerRecordings: 0,
       routeBindingsRemoved: 0,
+      contactProposalsRemoved: 0,
       secretsPurged: [],
       secretsKept: [],
       callsNotKept: [],
@@ -617,6 +619,21 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       notes: [],
     },
   },
+  'room_sound.set': {
+    input: { slug: 'studio', choice: 'office' },
+    output: {
+      receptionist: 'studio',
+      choice: 'office',
+      kinds: 'home',
+      level_dbfs: -30,
+      changed: ['room_sound.choice'],
+      next: 'cardea room_sound show studio',
+    },
+  },
+  'room_sound.add': {
+    input: { file: 'room.wav', kind: 'home' },
+    output: { kind: 'home', name: 'room.wav', seconds: 3, replaced: false, next: 'cardea room_sound show' },
+  },
   'retention.run': {
     input: { slug: 'studio' },
     output: {
@@ -675,6 +692,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       next: 'cardea channels list studio',
     },
   },
+  'meetings.admit': {
+    input: { slug: 'studio', id: 'meeting-1', name: 'Guest' },
+    output: { id: 'meeting-1', state: 'in_meeting', changed: true },
+  },
   'meetings.approve': {
     input: { slug: 'studio', id: 'meeting-1' },
     output: { id: 'meeting-1', state: 'scheduled', changed: true },
@@ -690,6 +711,18 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   'meetings.leave': {
     input: { slug: 'studio', id: 'meeting-1' },
     output: { id: 'meeting-1', state: 'ended', changed: true },
+  },
+  'meetings.mode': {
+    input: { slug: 'studio', id: 'meeting-1', mode: 'networking' },
+    output: { id: 'meeting-1', mode: 'networking', changed: true },
+  },
+  'meetings.intro.approve': {
+    input: { slug: 'studio', id: 'meeting-1' },
+    output: { id: 'meeting-1', posted: true },
+  },
+  'meetings.intro.decline': {
+    input: { slug: 'studio', id: 'meeting-1' },
+    output: { id: 'meeting-1', posted: false },
   },
   'meetings.chat.live': {
     input: {
@@ -770,6 +803,20 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
         link_expires_at: null,
       },
     },
+  },
+  'dm.configure': { input: { slug: 'studio', mode: 'connect' }, output: { enabled: true } },
+  'dm.intake': {
+    input: {
+      slug: 'studio',
+      source: 'reader',
+      sender: 'example',
+      name: 'Example',
+      text: 'Hello',
+      id: 'one',
+      timestamp: 1,
+      signature: 'a'.repeat(64),
+    },
+    output: { reply: LINKEDIN_DRAFT },
   },
   'linkedin.paste': {
     input: { slug: 'studio', profile: 'linkedin.com/in/example-person', name: 'Riley Example', text: 'Hello' },
@@ -960,6 +1007,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       notice: null,
     },
   },
+  'meetings.joiners.sign_in': {
+    input: { slug: 'studio' },
+    output: { status: 'signed_out', checked_at: '2026-01-01T00:00:00Z' },
+  },
   'meetings.joiners.add': {
     input: { slug: 'studio', adapter: 'channel.test-meet' },
     output: {
@@ -1123,6 +1174,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio' },
     output: { receptionist: 'studio', removed: true, next: 'cardea settings show studio' },
   },
+  'operator_address.set': { input: { provider: 'none' }, output: { provider: 'none', url: null, lines: [] } },
   'where.service.install': {
     input: { kind: 'systemd' },
     output: {
@@ -1134,6 +1186,11 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   'where.service.remove': {
     input: {},
     output: { removed: true, lines: [] },
+  },
+  'host.rent': { input: { slug: 'studio', monthlyUsd: '10.00' }, output: { order: 1, installed: false, lines: [] } },
+  'host.release': {
+    input: { service: 'vps-test.vps.ovh.us' },
+    output: { termination: 'requested', next: 'Check email.' },
   },
   'where.move': {
     input: { slug: 'studio', host: 'server.example.org' },

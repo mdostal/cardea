@@ -34,6 +34,7 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'channels.disconnect': { slug: 'studio', adapter: 'channel.test-chat' },
   'a2a.peers.remove': { slug: 'studio', peer: 'peer_0123456789abcdef' },
   'contacts.identities.unlink': { slug: 'studio', account: 'ct_0123456789abcdef01234567' },
+  'meetings.admit': { slug: 'studio', id: 'meeting-1', name: 'Example Guest' },
   'meetings.approve': { slug: 'studio', id: 'meeting-1' },
   'meetings.contacts.extract': { slug: 'studio', id: 'meeting-1' },
   'meetings.contacts.approve': { slug: 'studio', id: 'meeting-1', contact: 'draft-1' },
@@ -44,6 +45,7 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'dispatch.webhook.clear': { slug: 'studio' },
   'meetings.decline': { slug: 'studio', id: 'meeting-1' },
   'meetings.join': { slug: 'studio', way_in: 'https://example.zoom.us/j/00000000000' },
+  'meetings.mode': { slug: 'studio', id: 'meeting-1', mode: 'networking' },
   'meetings.joiners.remove': { slug: 'studio', adapter: 'channel.test-meet' },
   'meetings.chat.import': {
     slug: 'studio',
@@ -204,6 +206,7 @@ function makeRecordingRegistry(op: AnyOperation) {
       }
       if (op.name === 'meetings.contacts.extract') return { added: 1, incomplete: false };
       if (op.name.startsWith('meetings.contacts.')) return { id: 'draft-1', state: 'draft' };
+      if (op.name === 'meetings.mode') return { id: 'meeting-1', mode: 'networking', changed: true };
       if (op.name.startsWith('meetings.')) return { id: 'meeting-1', state: 'scheduled', changed: true };
       if (op.name === 'knowledge.add' || op.name === 'knowledge.update') return { entry: KNOWLEDGE_ENTRY };
       if (op.name === 'knowledge.remove') return { id: 'opening-hours', removed: true };

@@ -114,6 +114,11 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0035',
       '0036',
       '0037',
+      '0038',
+      '0039',
+      '0040',
+      '0041',
+      '0042',
     ]);
     expect(await tables(store)).toEqual([
       'a2a_peers',
@@ -124,6 +129,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       'call_events',
       'call_reviews',
       'call_turns',
+      'call_usage',
       'calls',
       'card_updates',
       'contact_links',
@@ -135,6 +141,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       'dispatch_outcomes',
       'dispatch_webhook',
       'dispatches',
+      'dm_receipts',
       'existing_numbers',
       'held_replies',
       'inbound_threads',
@@ -156,6 +163,8 @@ describe('R0.4 forward migrations on an existing home', () => {
       'kg_public_fts_idx',
       'meeting_chat',
       'meeting_contacts',
+      'meeting_intro',
+      'meeting_networking',
       'meeting_states',
       'meeting_targets',
       'meetings',
@@ -260,6 +269,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0005_approvals.sql',
       '0006_removing_state.sql',
       '0007_install_knowledge.sql',
+      '0008_approval_secrets.sql',
     ]);
     expect(registry.instanceId).toBe(instanceId);
     expect(await registry.listReceptionists()).toEqual(receptionists);
@@ -280,6 +290,7 @@ describe('R0.4 forward migrations on an existing home', () => {
     await registry.close();
     const upgraded = (await contents(join(home, INSTANCE_DB))) as Record<string, unknown[]>;
     expect(Object.keys(upgraded).sort()).toEqual([
+      'approval_secrets',
       'approvals',
       'install_knowledge',
       'install_settings',

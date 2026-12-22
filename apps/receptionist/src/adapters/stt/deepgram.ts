@@ -9,6 +9,7 @@ import type {
   WizardStep,
 } from '@cardea/conversation';
 import { z } from 'zod';
+import { deepgramPriceLine } from '../prices.js';
 import { createDeepgramListener, DEEPGRAM_KEY_SECRET, STT_DEEPGRAM_ID } from './deepgram-listener.js';
 
 export { DEEPGRAM_KEY_SECRET, STT_DEEPGRAM_ID } from './deepgram-listener.js';
@@ -23,6 +24,8 @@ const STEPS: readonly WizardStep[] = Object.freeze([
       'Turns what callers say on a Plivo line into text, and speaks the replies when no voice is set.',
       'Create a key at https://console.deepgram.com and paste it here. It is stored in this receptionist’s',
       'secrets, never in settings, and is not shown again. What callers say is sent to Deepgram, which charges for it.',
+      // What the key costs, before it is asked for (PANT-3164).
+      deepgramPriceLine(),
     ].join('\n'),
     fields: [{ name: DEEPGRAM_KEY_SECRET, label: 'Deepgram API key', kind: 'secret', required: true }],
   },

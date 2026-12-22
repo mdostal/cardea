@@ -15,6 +15,7 @@ export interface DispatchSettings {
 }
 
 export interface DispatchEnvironment {
+  dial?: DispatchDeps['dial'];
   /** Prepares mail drafts; only the running service has it. */
   mail?: MailComposer | undefined;
   /** The webhook's network call; a test passes a fake. */
@@ -34,6 +35,7 @@ export async function withDispatch<T>(
     const engine = createDispatchEngine({
       store: file.store,
       slug,
+      dial: env.dial,
       drivers: dispatchDrivers(slug, file.store, env.mail),
       connections: () => settings.connections(file.store),
       expireDays: await settings.expireDays(file.store),

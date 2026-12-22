@@ -70,3 +70,35 @@ export async function runApprove(
   if (!res.ok) throw new Error(res.message);
   return { approved: true, id, output: res.output };
 }
+
+/**
+ * `cardea refuse <id>`: the person at the terminal turns a pending approval down. Nothing it asked for
+ * happens, and any protected value held with it (a calendar link typed in the browser) is deleted.
+ */
+export async function runRefuse(
+  id: string,
+  opts: { home?: string },
+  runtime: CliRuntime,
+): Promise<{ refused: true; id: string }> {
+  if (runtime.isTerminal !== true || runtime.ask === undefined) {
+    throw new Error(
+      'Refusing to decide: standard input and output must be an interactive terminal (TTY). There is no --yes override.',
+    );
+  }
+  const home = resolveHome({ flag: opts.home, env: runtime.env });
+  const port = createTerminalApprovals({ home, ops: runtime.registry, services: runtime.services });
+  const pending = (await port.list()).find((p) => p.id === id);
+  if (pending !== undefined) {
+    runtime.stdout(
+      `Pending approval ${pending.id}\n` +
+        `  Operation: ${pending.operation}\n` +
+        `  Surface:   ${pending.surface}\n` +
+        `  Change:    ${pending.summary}\n`,
+    );
+    const answer = await runtime.ask('Type "refuse" to turn this change down: ');
+    if (answer.trim() !== 'refuse') throw new Error('Cancelled; nothing changed.');
+  }
+  const res = await port.refuse(id, currentOsUser());
+  if (!res.ok) throw new Error(res.message);
+  return { refused: true, id };
+}

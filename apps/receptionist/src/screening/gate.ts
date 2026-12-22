@@ -3,7 +3,7 @@
 // only once every required question has an answer; anything else becomes
 // take_message. select and send_link also wait for the required answers.
 // take_message and end always pass.
-import type { ActionGate, ConversationState, DecisionAction } from '@cardea/conversation';
+import type { ConversationState, DecisionAction } from '@cardea/conversation';
 import type { ScreeningConfig } from '../contracts/index.js';
 import { stripControl } from './config.js';
 
@@ -19,11 +19,23 @@ export interface GateResult {
   reason?: GateReason;
 }
 
-/** The engine's `ActionGate`, plus `check`, which also says why an action was changed. */
-export type ScreeningGate = ActionGate & {
+/** The engine's `ActionGate`, plus `check`, which also says why an action was changed. It never withholds one. */
+export type ScreeningGate = ((
+  action: DecisionAction,
+  state: ConversationState,
+  known?: ReadonlySet<string>,
+) => DecisionAction) & {
   /** `known`: ids answered by what the receptionist held about the caller at the start (PANT-3001). */
   check(action: DecisionAction, facts: Readonly<Record<string, string>>, known?: ReadonlySet<string>): GateResult;
 };
+
+/** A gate that may also withhold an action, as a meeting's does (PANT-2716). */
+export type PolicyGate = ((
+  action: DecisionAction,
+  state: ConversationState,
+  known?: ReadonlySet<string>,
+) => DecisionAction | null) &
+  Pick<ScreeningGate, 'check'>;
 
 /**
  * Keeps only facts named by a screening question, with control characters
@@ -56,9 +68,9 @@ export function createActionGate(config: ScreeningConfig): ScreeningGate {
       const answered = sanitiseFacts(config, facts);
       return required.every((id) => known.has(id) || (answered[id] ?? '') !== '');
     };
-    if (action.type === 'select') {
+    if (action.type === 'select' || action.type === 'booking_reschedule') {
       if (!complete()) return downgrade('screening incomplete');
-      return { action: { type: 'select', optionId: action.optionId } };
+      return { action: { type: action.type, optionId: action.optionId } };
     }
     if (action.type === 'send_link') {
       // Like picking a time: only once the required questions are answered.
@@ -71,7 +83,8 @@ export function createActionGate(config: ScreeningConfig): ScreeningGate {
     return { action: { type: 'forward', targetId: action.targetId } };
   };
 
-  const gate = (action: DecisionAction, state: ConversationState): DecisionAction => check(action, state.facts).action;
+  const gate = (action: DecisionAction, state: ConversationState, known?: ReadonlySet<string>): DecisionAction =>
+    check(action, state.facts, known).action;
   return Object.assign(gate, { check });
 }
 

@@ -37,7 +37,11 @@ export interface TalkTokenRequest {
 
 /** A join token for one participant in one room of one receptionist. */
 export async function mintTalkToken(req: TalkTokenRequest): Promise<string> {
-  if (!req.room.startsWith(`talk-${req.slug}-`)) throw new Error('the room does not belong to this receptionist');
+  if (
+    !req.room.startsWith(`talk-${req.slug}-`) &&
+    !(req.identity === 'caller' && req.room.startsWith(`phone-${req.slug}-`))
+  )
+    throw new Error('the room does not belong to this receptionist');
   const token = new AccessToken(req.keys.apiKey, req.keys.apiSecret, {
     identity: req.identity,
     ttl: req.ttlSeconds ?? 600,

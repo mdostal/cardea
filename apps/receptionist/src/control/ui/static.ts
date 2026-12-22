@@ -3,7 +3,8 @@
 // Trust rules: mounted on the operator listener only (the public server has no option for it); every
 // response carries the CSP below, `nosniff` and `no-referrer`; the shell needs no token, because the
 // browser has none until it signs in, and holds nothing but the built files. When `dist` is missing a
-// plain page names the build command.
+// plain page names the build command. The installed app's files (manifest, service worker) come from
+// here too, so the public listener serves no part of the app (S12.01).
 import { existsSync, statSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,6 +28,14 @@ export const UI_HEADERS: Readonly<Record<string, string>> = {
 
 /** `apps/operator-ui/dist`, from this file in `src/control/ui` or its build in `dist/control/ui`. */
 export const DEFAULT_UI_DIST = fileURLToPath(new URL('../../../../operator-ui/dist', import.meta.url));
+
+/**
+ * The installed app (S12.01): the files a browser must check with the install on every open, so a new
+ * version of the install reaches an installed app. The page itself, the service worker (served from
+ * `/ui/`, so its scope is the app and nothing else on this listener), the script that registers it
+ * and the web manifest. Hashed assets keep the default.
+ */
+export const UI_REVALIDATE = ['index.html', 'sw.js', 'registerSW.js', 'manifest.webmanifest'] as const;
 
 export const BUILD_COMMAND = 'npm run build --workspace @cardea/operator-ui';
 
@@ -76,8 +85,10 @@ export function registerUiShell(app: FastifyInstance, opts: { dist?: string } = 
         if (!built) return reply.type('text/html; charset=utf-8').send(MISSING_PAGE);
         const rel = (request.params as { '*'?: string })['*'] ?? '';
         const file = pick(root, rel);
-        if (file === 'index.html') reply.header('cache-control', 'no-cache');
-        return reply.sendFile(file);
+        // `@fastify/static` writes its own `cache-control` unless told not to.
+        if (!(UI_REVALIDATE as readonly string[]).includes(file)) return reply.sendFile(file);
+        reply.header('cache-control', 'no-cache');
+        return reply.sendFile(file, { cacheControl: false });
       });
     }
   });

@@ -1,0 +1,18 @@
+id: s13-local-capture
+epic: cardea-s13-meetings-you-attend
+title: Take local notes without joining
+status: pending
+methodology: bdd
+depends_on: []
+action_id: S13-M05
+ticket: PANT-2762
+description: Expose meetings.capture.start/stop/status and phone controls. Use Linux PipeWire with PulseAudio
+  fallback, separate app and microphone tracks, speech and diarization adapters and existing recording retention.
+acceptance_criteria:
+- Offline fixture — two synthetic tracks, missing notice and an objection. Refuse capture before confirmation
+  and notice. Attribute the microphone to the operator, leave uncertain remote speakers unknown and release
+  both streams on stop or objection.
+- Live check — With informed participants verify the notice precedes the first sample, no bot appears and no
+  samples arrive after stop.
+references:
+- ../docs/plan.md

@@ -1,6 +1,7 @@
+import { CHEATSHEET_OPERATIONS } from './ops/cheatsheet.js';
 import { DISPATCH_OPERATIONS } from './ops/dispatch.js';
 import { INBOUND_OPERATIONS } from './ops/inbound.js';
-import { linkedinMarkSentOperation, linkedinPasteOperation } from './ops/linkedin.js';
+import { dmConfigure, dmIntake, linkedinMarkSentOperation, linkedinPasteOperation } from './ops/linkedin.js';
 import { outreachMark, outreachUnmark } from './ops/outreach.js';
 import { QUARANTINE_OPERATIONS } from './ops/quarantine.js';
 import { THREADS_OPERATIONS } from './ops/threads.js';
@@ -37,7 +38,7 @@ import { CONTACTS_LINKS_OPERATIONS } from './ops/contacts-links.js';
 import { CONTACTS_OUTBOX_OPERATIONS } from './ops/contacts-outbox.js';
 import { CONTACTS_SINK_OPERATIONS } from './ops/contacts-sink.js';
 import { contactsForgetOperation, memoryExportOperation, retentionRunOperation } from './ops/data-handling.js';
-import { doctorFixOperation, doctorRunOperation } from './ops/doctor.js';
+import { doctorFixOperation, doctorRunOperation, setupChromeOperation } from './ops/doctor.js';
 import {
   existingNumbersAddOperation,
   existingNumbersListOperation,
@@ -56,6 +57,7 @@ import {
 import { MEETING_CONTACT_OPERATIONS } from './ops/meeting-contacts.js';
 import { MEETINGS_OPERATIONS } from './ops/meetings.js';
 import { MEETINGS_CHAT_OPERATIONS } from './ops/meetings-chat.js';
+import { MEETINGS_NETWORKING_OPERATIONS } from './ops/meetings-networking.js';
 import { meetingsSyncOperation } from './ops/meetings-sync.js';
 import { MEMORY_ACCOUNT_OPERATIONS } from './ops/memory-account.js';
 import { MEMORY_CARDS_OPERATIONS } from './ops/memory-cards.js';
@@ -67,9 +69,11 @@ import {
   numbersSearchOperation,
   tunnelStatusOperation,
 } from './ops/numbers.js';
+import { OPERATOR_ADDRESS_OPERATIONS } from './ops/operator-address.js';
 import { POLICY_OPERATIONS } from './ops/policy.js';
 import { receptionistAddOperation, receptionistListOperation } from './ops/receptionist.js';
 import { REPLIES_OPERATIONS } from './ops/replies.js';
+import { ROOM_SOUND_OPERATIONS } from './ops/room-sound.js';
 import { RULES_OPERATIONS } from './ops/rules.js';
 import { scenarioApplyOperation } from './ops/scenario.js';
 import {
@@ -86,6 +90,7 @@ import { talkEndOperation, talkSayOperation, talkStartOperation, talkVoiceOperat
 import { tokenRotateOperation } from './ops/token.js';
 import { tryEndOperation, trySayOperation, tryStartOperation } from './ops/try.js';
 import { uiSessionsListOperation, uiSessionsRevokeOperation } from './ops/ui.js';
+import { usageListOperation } from './ops/usage.js';
 import { WHERE_OPERATIONS } from './ops/where.js';
 import { wizardNextOperation, wizardStackOperation } from './ops/wizard.js';
 import { createOperationRegistry } from './registry.js';
@@ -118,12 +123,14 @@ export const ALL_OPERATIONS = [
   statusGetOperation,
   doctorRunOperation,
   doctorFixOperation,
+  setupChromeOperation,
   tokenRotateOperation,
   approvalsListOperation,
   messagesListOperation,
   messagesShowOperation,
   messagesMarkReadOperation,
   callsListOperation,
+  usageListOperation,
   callsShowOperation,
   callsCompareOperation,
   callsReviewOperation,
@@ -175,9 +182,11 @@ export const ALL_OPERATIONS = [
   ...MEMORY_MOVE_OPERATIONS,
   ...MEETINGS_OPERATIONS,
   ...MEETINGS_CHAT_OPERATIONS,
+  ...MEETINGS_NETWORKING_OPERATIONS,
   ...MEETING_CONTACT_OPERATIONS,
   ...BOOKING_OPERATIONS,
   ...CHARACTER_OPERATIONS,
+  ...ROOM_SOUND_OPERATIONS,
   ...POLICY_OPERATIONS,
   ...REPLIES_OPERATIONS,
   outreachMark,
@@ -186,12 +195,16 @@ export const ALL_OPERATIONS = [
   ...QUARANTINE_OPERATIONS,
   ...TRUST_OPERATIONS,
   ...INBOUND_OPERATIONS,
+  dmConfigure,
+  dmIntake,
+  ...CHEATSHEET_OPERATIONS,
   ...DISPATCH_OPERATIONS,
   linkedinPasteOperation,
   linkedinMarkSentOperation,
   meetingsSyncOperation,
   ...HANDOVER_OPERATIONS,
   ...WHERE_OPERATIONS,
+  ...OPERATOR_ADDRESS_OPERATIONS,
 ] as const;
 
 export const operations = createOperationRegistry(ALL_OPERATIONS);

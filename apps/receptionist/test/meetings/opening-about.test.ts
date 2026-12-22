@@ -56,18 +56,18 @@ describe('what the opening may say about the meeting (PANT-3003)', () => {
   });
 
   it('asks for the company when none is known, and keeps the default line without anything to say', () => {
-    expect(meetingPurposeLine(NAMES, true)).toBe(
+    expect(meetingPurposeLine(NAMES, true, 'screen')).toBe(
       'I am here to find out what this meeting is about and to pass it on to Example Studio. Who is here, and what would you like to talk about?',
     );
     const known = { ...NAMES, about: { title: 'Website refresh', company: 'Northbridge Partners' } };
-    expect(meetingPurposeLine(known, true)).toBe(
+    expect(meetingPurposeLine(known, true, 'screen')).toBe(
       'I am here for Website refresh, and from the invitation it sounds like you work for Northbridge Partners. I will find out what you would like to talk about and pass it on to Example Studio. Who am I speaking with, and what would you like to talk about?',
     );
     const unknown = { ...NAMES, about: { purpose: PURPOSE } };
-    expect(meetingPurposeLine(unknown, true)).toBe(
+    expect(meetingPurposeLine(unknown, true, 'screen')).toBe(
       `I am here for this meeting. ${PURPOSE} Who is here, and which company are you with?`,
     );
-    expect(meetingPurposeLine({ ...NAMES, about: { department: 'the front desk team' } }, false)).toContain(
+    expect(meetingPurposeLine({ ...NAMES, about: { department: 'the front desk team' } }, false, 'screen')).toContain(
       'I am with the front desk team, and I will find out',
     );
     // What it is and what is kept still come first.
@@ -77,7 +77,7 @@ describe('what the opening may say about the meeting (PANT-3003)', () => {
   it("opens with this meeting's title and the guest's company, never another entry or what is held about people", async () => {
     h = await behaviourHome({
       decisions: [talk('Thanks. Which company are you with?')],
-      settings: { 'meetings.trusted_organisers.add': GUEST, 'persona.purpose': PURPOSE },
+      settings: { 'meetings.stance': 'screen', 'meetings.trusted_organisers.add': GUEST, 'persona.purpose': PURPOSE },
       invitation: {
         organiser: { address: GUEST },
         attendees: [{ address: DESK }, { address: GUEST }],
@@ -119,7 +119,11 @@ describe('what the opening may say about the meeting (PANT-3003)', () => {
 
   it('says "this meeting" with meetings.say_title off, and asks for the company of a free-mail guest', async () => {
     h = await behaviourHome({
-      settings: { 'meetings.say_title': 'false', 'meetings.trusted_organisers.add': FREE_MAIL },
+      settings: {
+        'meetings.stance': 'screen',
+        'meetings.say_title': 'false',
+        'meetings.trusted_organisers.add': FREE_MAIL,
+      },
       invitation: {
         organiser: { address: FREE_MAIL },
         text: { summary: 'Website refresh kickoff', description: '', location: invite(0).text.location },

@@ -1,7 +1,7 @@
 // The Plivo side of a call test (PANT-2785, moved out of `wizard-e2e/plivo.test.ts`): a stand-in for
 // Plivo's REST API behind the global `fetch`, the signed headers of its media socket, and the answers
 // of a Plivo setup. Fake numbers in the 555 range only; nothing reaches the network.
-import { createHmac } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { vi } from 'vitest';
 import { TEST_PUBLIC_URL } from './fake-carrier.js';
@@ -27,10 +27,18 @@ export function carrier(loseResponse = false) {
   let app: Record<string, string> = {};
   let attached = false;
   const calls: string[] = [];
+  const dials: Record<string, string>[] = [];
+  const localFetch = globalThis.fetch;
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (new URL(url).hostname === '127.0.0.1') return localFetch(url, init);
     const path = new URL(url).pathname.split('/').slice(4).join('/');
     calls.push(`${init.method} ${path}`);
     const body = JSON.parse(String(init.body ?? '{}'));
+    if (path === 'Call/') {
+      const request_uuid = randomUUID();
+      dials.push({ ...body, request_uuid });
+      return Response.json({ request_uuid });
+    }
     if (!path) return Response.json({ account_type: 'standard' });
     if (path === 'PhoneNumber/')
       return Response.json({ objects: [{ number, voice_enabled: true, monthly_rental_rate: '0.50' }] });
@@ -50,7 +58,7 @@ export function carrier(loseResponse = false) {
     }
     throw new Error('Unexpected request');
   });
-  return { calls, application: () => app, attached: () => attached };
+  return { calls, dials, application: () => app, attached: () => attached };
 }
 
 /** The answers file of a Plivo setup on the fake install, greeting with "Welcome to our studio." */

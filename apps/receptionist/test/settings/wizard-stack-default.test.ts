@@ -11,12 +11,12 @@ import { IDENTITY, scriptedPrompter } from '../wizard/support.js';
 
 const REVIEW = [
   'How it is built: the recommended set',
-  'Voice · Voice runtime: None (recommended)',
+  'Voice · Listening and speaking: None (recommended)',
   'Voice · Speech to text: None (recommended)',
   'Voice · Text to speech: None (recommended)',
   'Thinking · Conversation model: Google Gemini (recommended)',
   'Remembering · Memory: Built-in memory (recommended)',
-  'Remembering · Embeddings: None (recommended)',
+  'Remembering · Finding related notes: None (recommended)',
   'Storing · Storage: This machine (recommended)',
 ];
 
@@ -40,7 +40,7 @@ it('S11.25 Enter at "How it is built" sets the recommended adapter of every piec
   expect(asked.indexOf('stack.recommended')).toBeLessThan(asked.indexOf('screening.fit_criteria'));
   for (const piece of ['adapters.tts', 'adapters.embeddings', 'storage.adapter']) expect(asked).not.toContain(piece);
   // The step lists each piece with the recommended adapter marked, in the four groups.
-  expect(prompter.shown).toContain('How it is built');
+  expect(prompter.shown.some((line) => /^How it is built · step 1 of \d+$/.test(line))).toBe(true);
   expect(prompter.shown.join('\n')).toMatch(/Voice · Text to speech: None \(recommended\)/);
   expect(prompter.shown.join('\n')).toMatch(/Storing · Storage: This machine \(recommended\) — Cost: none/);
 
@@ -82,6 +82,6 @@ it('S11.25 a receptionist that answers a phone number is recommended the carrier
     from: 'Phone provider',
   });
   expect(reviewLines(plan.steps, { ...answers, 'stack.recommended': true })).toContain(
-    'Voice · Voice runtime: The phone company does the listening and speaking (recommended)',
+    'Voice · Listening and speaking: The phone company does the listening and speaking (recommended)',
   );
 });

@@ -3,6 +3,7 @@
 // its exact text, and what an action changed is what the next `meetings.list` says. Placeholder titles,
 // example domains, invented links and the fictional number range only.
 import {
+  meetingsAdmitOperation,
   meetingsApproveOperation,
   meetingsDeclineOperation,
   meetingsJoinOperation,
@@ -28,6 +29,7 @@ export const MEETING_OPERATIONS = {
   meetingsApproveOperation,
   meetingsDeclineOperation,
   meetingsJoinOperation,
+  meetingsAdmitOperation,
   meetingsLeaveOperation,
   meetingsOpenOperation,
   meetingsSyncOperation,
@@ -119,6 +121,8 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
         return moved(input.id, 'scheduled');
       case 'meetings.decline':
         return moved(input.id, 'declined');
+      case 'meetings.admit':
+        return { data: { id: input.id, state: 'in_meeting', changed: true }, untrusted: {} };
       case 'meetings.leave':
         return { data: { id: input.id, state: 'ended', changed: true }, untrusted: {} };
       case 'meetings.join':

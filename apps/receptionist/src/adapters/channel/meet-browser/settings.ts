@@ -4,6 +4,7 @@
 // meetings and asks nobody who they are, so it is bound to, and only ever looked for on, this machine.
 import { isIP } from 'node:net';
 import { z } from 'zod';
+import { DISPLAY_CHOICES } from './display.js';
 
 export const MEET_BROWSER_ID = 'channel.meet-browser';
 
@@ -42,8 +43,13 @@ function isBotAddress(value: string): boolean {
 export const GOOGLE_MEET_CHROME_MODES = ['attach', 'launch'] as const;
 export type GoogleMeetChromeMode = (typeof GOOGLE_MEET_CHROME_MODES)[number];
 
+/** What the Google Meet camera draws: the character's images, or its live 3D face. */
+export const MEET_CAMERA_MODES = ['stills', 'character.live-face'] as const;
+export type MeetCameraMode = (typeof MEET_CAMERA_MODES)[number];
+
 export const MeetBrowserSettingsSchema = z.strictObject({
   /** Where the bot listens. The name says the rule, because a refusal names the setting only. */
+  google_account: z.email().toLowerCase().optional(),
   loopback_url: z
     .string()
     .max(100)
@@ -55,6 +61,22 @@ export const MeetBrowserSettingsSchema = z.strictObject({
    * reach. `launch`: Chrome is started under test control, which Google turns away; for tests only.
    */
   google_meet_chrome: z.enum(GOOGLE_MEET_CHROME_MODES).default('attach'),
+  /**
+   * What the Google Meet camera draws. `stills` (the default): the character's images for each state.
+   * `character.live-face`: the character's own rigged 3D model, moved by the conversation state and the
+   * voice, with the images whenever a frame misses the 15 fps budget (PANT-3170, a prototype).
+   */
+  meet_camera: z.enum(MEET_CAMERA_MODES).default('stills'),
+  /**
+   * Where the Google Meet Chrome draws (display.ts, PANT-3218). `auto` (the default): the service's hidden
+   * display, gamescope's headless backend where there is a Vulkan device, else Xvfb, and the service's own
+   * DISPLAY last when `display_existing_ok` allows it; never the desktop. `gamescope-headless` or `xvfb`:
+   * only that one. `existing`: the service's own DISPLAY, as on a server image, only with
+   * `display_existing_ok`. `desktop`: the operator's desktop, where the window shows; chosen at the terminal.
+   */
+  display: z.enum(DISPLAY_CHOICES).default('auto'),
+  /** True only where the service's DISPLAY is not a person's screen, such as a server image with its own. */
+  display_existing_ok: z.boolean().default(false),
 });
 export type MeetBrowserSettings = z.infer<typeof MeetBrowserSettingsSchema>;
 

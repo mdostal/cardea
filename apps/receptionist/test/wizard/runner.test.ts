@@ -61,8 +61,12 @@ describe('R0.16 wizard runner (B6.2)', () => {
       // How it sounds (PANT-3007): casual and human, with the offers built from what is on.
       'persona.sound': 'casual',
       'persona.offers': '',
+      'context_asks.now': false,
       'reach.browser_voice': false,
       'reach.phone': false,
+      'room_sound.choice': 'none',
+      'room_sound.kinds': 'home,coffee_shop,traffic,music,office,call_centre',
+      'room_sound.level_dbfs': '-30',
       'character.mode': 'none',
     });
     expect(spy.calls[0]?.secrets.size).toBe(0);
@@ -258,10 +262,12 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'where.place',
       'where.start_at_boot',
       'where.models',
+      'operator_address.provider',
       'adapters.memory',
       'integrations.skip',
       'character.skip',
       'character.mode',
+      'room_sound.choice',
       'stack.recommended',
       'screening.fit_criteria',
       'screening.greeting',
@@ -269,6 +275,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'forward.label',
       'persona.sound',
       'persona.offers',
+      'context_asks.now',
       'recording.audio_default',
     ]);
     expect(spy.calls).toHaveLength(1);
@@ -286,8 +293,8 @@ describe('R0.16 wizard runner (B6.2)', () => {
     expect(prompter.shown).toContain('llm: not available in this version');
     expect(prompter.shown.join('\n')).not.toContain(FAKE_VALUE);
     expect(prompter.shown.join('\n')).not.toContain('handed-in-beforehand');
-    // An adapter step with nothing to ask is still shown.
-    expect(prompter.shown).toContain('Built-in memory');
+    // An adapter step with nothing to ask is still shown, with where it sits in its section.
+    expect(prompter.shown.some((line) => /· step \d+ of \d+ · Built-in memory$/.test(line))).toBe(true);
   });
 
   it('apply runs once after the review is confirmed; declining or a failing apply is reported', async () => {

@@ -28,6 +28,7 @@ import { CALENDAR_CALDAV_ID, CaldavSettingsSchema, caldavAddressProblem } from '
 import { CALENDAR_ICS_FEED_ID, ICS_FEED_SECRET_NAME, parseFeedUrl } from '../adapters/calendar/ics-feed/index.js';
 import { MEMORY_BUILTIN_ID } from '../adapters/memory/builtin/index.js';
 import { checkCircleback, circleback } from '../adapters/notes-source/circleback.js';
+import { plannedCapabilities, plannedFor } from '../adapters/planned.js';
 import { createLocalSecretBackend, SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
 import type { BookingAdapter } from '../contracts/booking.js';
 import { CalendarReadError } from '../contracts/calendar.js';
@@ -100,7 +101,7 @@ export interface HomeAccess {
   /** One adapter's secrets in one receptionist: declared names only. */
   secretsFor(
     scopeId: string,
-    adapter: AdapterDescriptor<string>,
+    adapter: Pick<AdapterDescriptor<string>, 'id' | 'secrets'>,
     onInstallDefaultUse?: (name: string) => void,
   ): ScopedSecrets;
   /** What the adapter's doctor check needs. Creates the adapter's own directory when missing. */
@@ -426,7 +427,8 @@ export async function homeAdapterFindings(
               const stored = await receptionistSettings(home, row.slug);
               if (stored.ok) {
                 const meetings = meetingsOf(stored.settings.document);
-                if (meetings.select === 'attendee' && !meetings.invite_address) {
+                // A receptionist that joins no meetings needs no invite address (PANT-3161).
+                if (meetings.auto_join !== 'off' && meetings.select === 'attendee' && !meetings.invite_address) {
                   findings.push({
                     receptionist: row.slug,
                     adapter: adapter.id,
@@ -532,6 +534,18 @@ export async function secretHeld(
   return (await backend.read(secretKey(INSTALL_SCOPE, key.adapterId, key.name))) !== undefined;
 }
 
+/** The rows of the planned adapters of one capability: state `planned`, never a command that chooses them. */
+function plannedRows(capability: string): AdapterListEntry[] {
+  return plannedFor(capability).map((entry) => ({
+    capability,
+    adapter: entry.id,
+    title: entry.label,
+    state: 'planned',
+    choose: null,
+    planned: { ticket: entry.ticket, about: entry.about },
+  }));
+}
+
 /** The functions behind the `adapters` operations. */
 export function createAdapterServices(core: AdapterCoreOptions): AdapterServices {
   const { registry, choose } = core;
@@ -562,8 +576,13 @@ export function createAdapterServices(core: AdapterCoreOptions): AdapterServices
             choose,
           });
         }
+        // The planned adapters follow the built ones of their capability, greyed and never chosen (PANT-3021).
+        adapters.push(...plannedRows(capability));
       }
-      return { capabilities: [...registry.capabilities], adapters };
+      // A capability only planned so far (the server providers) comes after the application's own.
+      const onlyPlanned = plannedCapabilities().filter((capability) => !registry.capabilities.includes(capability));
+      for (const capability of onlyPlanned) adapters.push(...plannedRows(capability));
+      return { capabilities: [...registry.capabilities, ...onlyPlanned], adapters };
     },
 
     async showAdapter(_home, adapterId) {

@@ -7,7 +7,7 @@
 // alone serves it; the Host, Origin and JSON guards run first (control/guards.ts); the token's record
 // is read again on every request; the operation's scopes must be in the session's `read`,
 // `read_sensitive` and `write`; and only the paired receptionists are reached.
-import type { Registry } from '@cardea/conversation';
+import { type Registry, Secret } from '@cardea/conversation';
 import type { AnyOperation } from '../../operations/types.js';
 import { secretFieldOf, secretFields } from '../../wizard/secret-fields.js';
 
@@ -57,6 +57,7 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'meetings.approve': 'run',
   'meetings.decline': 'run',
   'meetings.join': 'run',
+  'meetings.admit': 'run',
   'meetings.leave': 'run',
   'meetings.open': 'run',
   'meetings.sync': 'run',
@@ -141,4 +142,34 @@ export function holdsProtectedValue(op: AnyOperation, input: unknown, registry: 
   if (registry === undefined) return true;
   const fields = secretFields(registry);
   return Object.keys(input).some((key) => secretFieldOf(fields, key) !== undefined);
+}
+
+/**
+ * A new receptionist's calendar link, typed in the browser (D41): the one protected value a browser
+ * may send. It is taken out of the answers and waits with the calendar's pending approval; nothing
+ * of it is used, stored in the clear or shown until a person approves that at the terminal.
+ * `undefined` when the call holds any other protected value, a file reference, or is no new
+ * receptionist: those are refused as before.
+ */
+export function heldCalendarLink(
+  op: AnyOperation,
+  input: unknown,
+  registry: Registry | undefined,
+): { input: Record<string, unknown>; held: ReadonlyMap<string, Secret> } | undefined {
+  if (op.setup?.wizard !== 'add' || registry === undefined) return undefined;
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) return undefined;
+  const fields = secretFields(registry);
+  const rest: Record<string, unknown> = {};
+  const held = new Map<string, Secret>();
+  for (const [key, value] of Object.entries(input)) {
+    const field = secretFieldOf(fields, key);
+    if (field === undefined) {
+      rest[key] = value;
+      continue;
+    }
+    if (field.capability !== 'calendar' || fields.get(key) === undefined) return undefined;
+    if (typeof value !== 'string') return undefined;
+    if (value.trim() !== '') held.set(key, Secret.of(value.trim()));
+  }
+  return { input: rest, held };
 }

@@ -25,13 +25,20 @@ const PLAN = [
   ['meetings.approve', 'confirmed', 'write', true, ONE],
   ['meetings.decline', 'confirmed', 'write', false, ONE],
   ['meetings.join', 'confirmed', 'write', true, JOIN],
+  ['meetings.admit', 'confirmed', 'write', false, { ...ONE, name: 'Guest' }],
   ['meetings.leave', 'plain', 'write', false, ONE],
   ['meetings.open', 'read', 'read_sensitive', false, ONE],
   ['meetings.joiners.add', 'approval_required', 'admin', true, JOINER],
   ['meetings.joiners.remove', 'confirmed', 'admin', true, JOINER],
+  ['meetings.joiners.status', 'read', 'read', true, { slug: 'studio' }],
+  ['meetings.joiners.sign_in', 'approval_required', 'admin', true, { slug: 'studio' }],
   ['meetings.chat.import', 'confirmed', 'write', true, CHAT],
   ['meetings.chat.list', 'read', 'read', true, ONE],
   ['meetings.chat.live', 'plain', 'write', true, ONE],
+  // Networking mode (PANT-2766).
+  ['meetings.mode', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1', mode: 'networking' }],
+  ['meetings.intro.approve', 'plain', 'write', false, ONE],
+  ['meetings.intro.decline', 'plain', 'write', false, ONE],
   ['meetings.contacts.extract', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1' }],
   ['meetings.contacts.list', 'read', 'read_sensitive', true, { slug: 'studio', id: 'meeting-1' }],
   ['meetings.contacts.approve', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1', contact: 'draft-1' }],
@@ -77,7 +84,12 @@ describe('meetings operations (J3.38)', () => {
       server.operations.map((op) => op.name).filter((name) => name.startsWith('meetings.'));
     try {
       expect(names(full)).toEqual(PLAN.filter(([, , , onMcp]) => onMcp).map(([name]) => name));
-      expect(names(reading)).toEqual(['meetings.list', 'meetings.show', 'meetings.chat.list']);
+      expect(names(reading)).toEqual([
+        'meetings.list',
+        'meetings.show',
+        'meetings.joiners.status',
+        'meetings.chat.list',
+      ]);
     } finally {
       await full.close();
       await reading.close();
@@ -85,7 +97,14 @@ describe('meetings operations (J3.38)', () => {
 
     const excluded = EXCLUSIONS.filter((entry) => entry.name.startsWith('meetings'));
     expect(excluded.map(({ name, cli, api, mcp }) => ({ name, cli, api, mcp }))).toEqual(
-      ['meetings.decline', 'meetings.leave', 'meetings.open'].map((name) => ({
+      [
+        'meetings.admit',
+        'meetings.decline',
+        'meetings.intro.approve',
+        'meetings.intro.decline',
+        'meetings.leave',
+        'meetings.open',
+      ].map((name) => ({
         name,
         cli: true,
         api: true,

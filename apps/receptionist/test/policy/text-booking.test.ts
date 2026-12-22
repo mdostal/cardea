@@ -121,7 +121,7 @@ async function receptionist(opts: {
     async generate<T>(req: LlmRequest<T>) {
       prompts.push(JSON.stringify(req.input));
       const after = [{ summary: 'They wrote.' }, { changes: [] }].find((one) => req.schema.safeParse(one).success);
-      const value = req.schema.parse(after ?? decide());
+      const value = req.schema.parse(after ?? { ...decide(), pitch: false });
       return { value, usage: { inputTokens: 1, outputTokens: 1 }, finishReason: 'stop', model: 'test' };
     },
   };

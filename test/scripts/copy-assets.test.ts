@@ -1,6 +1,16 @@
-// scripts/copy-assets.mjs copies a package's .sql files from src/ into dist/ (run by `npm run build`).
+// scripts/copy-assets.mjs copies a package's .sql files from src/ into dist/ (run by `npm run build`),
+// and removes a .sql copy in dist/ whose source is gone.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +33,26 @@ describe('copy-assets', () => {
     execFileSync(process.execPath, [script, pkg], { encoding: 'utf8' });
     expect(readFileSync(join(pkg, 'dist', 'store', 'migrations', 'x', '0001_a.sql'), 'utf8')).toBe('select 1;\n');
     expect(existsSync(join(pkg, 'dist', 'index.ts'))).toBe(false);
+  });
+
+  it('removes a .sql copy whose source was renamed, and leaves other dist files alone (PANT-3076)', () => {
+    const pkg = mkdtempSync(join(tmpdir(), 'cardea-assets-'));
+    scratch.push(pkg);
+    const src = join(pkg, 'src', 'store', 'migrations', 'x');
+    const dist = join(pkg, 'dist', 'store', 'migrations', 'x');
+    mkdirSync(src, { recursive: true });
+    writeFileSync(join(src, '0036_a.sql'), 'create table a (id integer);\n');
+    execFileSync(process.execPath, [script, pkg], { encoding: 'utf8' });
+    expect(existsSync(join(dist, '0036_a.sql'))).toBe(true);
+    writeFileSync(join(pkg, 'dist', 'index.js'), 'export {};\n');
+    writeFileSync(join(pkg, 'dist', 'logo.png'), 'png');
+
+    renameSync(join(src, '0036_a.sql'), join(src, '0038_a.sql'));
+    const out = execFileSync(process.execPath, [script, pkg], { encoding: 'utf8' });
+    expect(readdirSync(dist)).toEqual(['0038_a.sql']);
+    expect(out).toMatch(/1 stale file\(s\) removed/);
+    expect(existsSync(join(pkg, 'dist', 'index.js'))).toBe(true);
+    expect(existsSync(join(pkg, 'dist', 'logo.png'))).toBe(true);
   });
 
   it('both build scripts run it', () => {

@@ -33,6 +33,7 @@ export const DECISION_CAPS = Object.freeze({
 export type DecisionAction =
   | { type: 'forward'; targetId: string }
   | { type: 'select'; optionId: string }
+  | { type: 'booking_reschedule'; optionId: string }
   | { type: 'send_link' }
   | {
       type: 'take_message';
@@ -85,6 +86,10 @@ export const ActionSchema: z.ZodType<DecisionAction> = z.discriminatedUnion('typ
   }),
   z.strictObject({
     type: z.literal('select'),
+    optionId: z.string().regex(/^[a-z0-9-]{1,32}$/),
+  }),
+  z.strictObject({
+    type: z.literal('booking_reschedule'),
     optionId: z.string().regex(/^[a-z0-9-]{1,32}$/),
   }),
   z.strictObject({ type: z.literal('send_link') }),

@@ -147,6 +147,8 @@ export interface WizardFieldView {
   suggestedFrom?: string;
   silent?: boolean;
   labels?: { yes: string; no: string };
+  /** Shown as one checkbox rather than two options: the integrations checklist. */
+  display?: 'checkbox';
   /**
    * How each choice reads, in the order of `choices`: a plain label, what it is for and its cost and
    * speed. `value` is the raw id the answer holds, shown only under "Technical names".
@@ -160,6 +162,8 @@ export interface WizardChoiceOption {
   label: string;
   about?: string;
   note?: string;
+  /** Set on an option that is planned and not built yet: greyed, never selectable, with the ticket that builds it. */
+  planned?: { ticket: string };
 }
 
 /** One piece of "How it is built" as `wizard.next` returns it: what it is set to and what is recommended. */
@@ -179,9 +183,17 @@ export interface WizardStackRow {
   recommendedLabel: string;
 }
 
+/** Where a step stands in its section: "Phone provider · step 3 of 9". */
+export interface WizardSectionProgress {
+  title: string;
+  step: number;
+  of: number;
+}
+
 export interface WizardStepView {
   choiceIndex?: number;
   skipField?: string;
+  section?: WizardSectionProgress;
   id: string;
   title: string;
   help?: string;
@@ -196,12 +208,19 @@ export type WizardAnswers = Record<string, string | boolean>;
 /** `wizard.next`: the next step of the one wizard plan for the answers so far (ui-wizard-settings). */
 export interface WizardNext {
   next: WizardStepView | null;
-  steps: { id: string; title: string; skipField?: string }[];
+  steps: { id: string; title: string; skipField?: string; section?: WizardSectionProgress }[];
   unavailable: string[];
   progress: { index: number; total: number };
   problems: { field: string | null; message: string }[];
   /** Whether each protected value is held, and the terminal command that sets it. Never the value. */
-  protected_values: { field: string; present: boolean; after_apply: boolean; command: string }[];
+  protected_values: {
+    field: string;
+    present: boolean;
+    after_apply: boolean;
+    command: string;
+    /** A new receptionist's calendar link: typed here, it is kept secret until approved at the terminal. */
+    held_for_approval?: true;
+  }[];
   review: string[];
 }
 
@@ -544,7 +563,7 @@ export interface InboxThreadRow {
     id: string;
     state: HeldReplyState;
     /** `cardea`: `replies.approve` sends it. `in_gmail`: the operator sends the draft from Gmail. */
-    sent_from: 'cardea' | 'in_gmail';
+    sent_from: 'cardea' | 'in_gmail' | 'manual';
     created_at: string;
     sent_at: string | null;
   } | null;
@@ -706,6 +725,7 @@ export interface Operations {
   'meetings.decline': { input: MeetingRef; output: MeetingActed };
   /** A link, or a number and its digits, in one text. */
   'meetings.join': { input: { slug: string; way_in: string }; output: MeetingActed };
+  'meetings.admit': { input: MeetingRef & { name: string; deny?: boolean }; output: MeetingActed };
   'meetings.leave': { input: MeetingRef & { handed_over?: boolean }; output: MeetingActed };
   /** The way in comes back only in `untrusted` (`link`, `number`, `digits`). */
   'meetings.open': { input: MeetingRef; output: { id: string } };
@@ -804,7 +824,16 @@ export interface Operations {
   'receptionist.add': {
     /** The setup answers document: the identity answers and every other answer of the plan (R0.16). */
     input: WizardAnswers & { slug: string; brand: string; blurb: string };
-    output: { slug: string; recovered: boolean; unavailable?: string[]; problems?: string[]; next: string };
+    output: {
+      slug: string;
+      recovered: boolean;
+      unavailable?: string[];
+      problems?: string[];
+      next: string;
+      /** The calendar's pending approval, when a calendar was chosen; and what to run for it. */
+      calendar_approval?: string;
+      calendar_notes?: string[];
+    };
   };
   /** Reconfigures one capability of a receptionist; the capability's answers sit beside `slug`, as in the wizard. */
   'settings.wizard': {
