@@ -15,6 +15,7 @@ import { loadTestPack, TEST_HOME_MARKER } from '../../../apps/receptionist/dist/
 import { runWizard } from '../../../apps/receptionist/dist/wizard/runner.js';
 import { fakeCalcom } from '../../../apps/receptionist/test/support/fake-calcom-calendar.ts';
 import { SENTINEL_SID, SENTINEL_TOKEN } from '../../../apps/receptionist/test/support/fake-twilio-http.ts';
+import { freePort } from '../../../apps/receptionist/test/support/free-port.ts';
 import {
   fakeCarrierServer,
   fetchFakeServer,
@@ -31,6 +32,9 @@ function reader(saved, registry) {
       if (field.kind === 'boolean' && field.required && field.default === undefined) {
         assert.equal(typeof saved[field.name], 'boolean', `Missing explicit decision for ${field.name}`);
       }
+      assert(!field.name.startsWith('voice_runtime.carrier_speech.'), 'Speech defaults should be silent');
+      if (field.name === 'channel.phone-plivo.shared') assert.equal(field.default, false);
+      if (field.name === 'reach.phone' && saved['phone.skip'] === false) assert.equal(field.suggested, true);
       unused.delete(field.name);
       return saved[field.name] ?? field.suggested ?? field.default ?? '';
     },
@@ -41,6 +45,7 @@ function reader(saved, registry) {
     reviewed(lines) {
       assert(lines.length > 0, 'Empty review');
       this.visible(lines.join('\n'));
+      if (saved['adapters.llm'] === 'llm.google') assert.match(lines.join('\n'), /Conversation model: Google Gemini/);
       // PANT-3164: the review says what the choices cost each month, or that nothing is paid.
       assert(/What\s+this\s+will\s+cost\s+you\s+each\s+month:/.test(lines.join('\n')), 'No monthly cost line');
       assert.deepEqual([...unused], [], 'Review skipped recorded answers');
@@ -59,6 +64,13 @@ async function browser(home, services, read) {
     }
     assert(!visited.has(step.id), `${step.id} refused: ${JSON.stringify(out.problems)}`);
     visited.add(step.id);
+    if (step.id === 'numbers.plivo.number') {
+      const account = step.fields.find((field) => field.kind === 'secret');
+      assert.equal(account?.label, 'Plivo Auth ID and Auth Token');
+      const handoff = out.protected_values.find((value) => value.field === account.name);
+      assert.equal(handoff?.after_apply, true);
+      assert.equal(handoff.command, `cardea settings wizard ${answers.slug} numbers`);
+    }
     for (const field of step.fields) {
       if (field.kind !== 'secret') answers[field.name] = read.answer(field);
     }
@@ -173,7 +185,7 @@ async function replay(card, root, pack, model, calendar) {
   const home = join(dir, 'home');
   mkdirSync(home, { recursive: true, mode: 0o700 });
   writeFileSync(join(home, TEST_HOME_MARKER), '');
-  const env = { CARDEA_HOME: home, CARDEA_TEST_PACK: pack, HOME: dir };
+  const env = { CARDEA_HOME: home, CARDEA_TEST_PACK: pack, CARDEA_PORT: String(await freePort()), HOME: dir };
   const loaded = loadTestPack(env, []);
   assert(loaded.ok && loaded.on, loaded.message);
   const { services, registry } = cliWiring(env, loaded.seams);
@@ -231,7 +243,7 @@ async function replay(card, root, pack, model, calendar) {
   );
   assert.equal(model.asked.length, before + 1, transcript.join('\n'));
   assert(transcript.join('\n').includes(reply), transcript.join('\n'));
-  console.log(card.id, card.front_end, 'applied, doctor passed, heard model reply');
+  console.log(card.id, card.front_end, `CARDEA_PORT=${env.CARDEA_PORT}`, 'applied, doctor passed, heard model reply');
 }
 const originalFetch = globalThis.fetch;
 const root = mkdtempSync(join(tmpdir(), 'cardea-personas-'));
