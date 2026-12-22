@@ -149,7 +149,7 @@ export async function runSuite({ modules, engine, z, YAML, scenario, answers, sc
         // A throw-away instance of the person running the suite: they confirm and approve here.
         isTerminal: true,
         confirm: async () => true,
-        ask: async () => 'approve',
+        ask: async (question) => /Type "([A-Z0-9]+)" to apply this change/.exec(question)?.[1] ?? '',
       })
       .parseAsync(args, { from: 'user' });
     if (code !== 0) throw new Error(`cardea ${args.slice(0, 3).join(' ')}: ${err.join('').trim()}`);

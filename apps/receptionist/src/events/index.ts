@@ -50,5 +50,10 @@ export {
   UNTRUSTED_TEXT_MAX,
   type UntrustedSource,
   type UntrustedText,
+  USAGE_CAPABILITIES,
+  USAGE_UNITS,
+  type UsageCapability,
+  type UsageUnit,
   untrustedText,
 } from './types.js';
+export { type ConversationUsage, type SpeechAdapters, type UsageInput, type UsageItem, usageItems } from './usage.js';

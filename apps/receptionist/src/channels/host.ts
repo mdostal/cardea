@@ -57,6 +57,7 @@ import {
   speechHold,
   speechRulesText,
 } from '../screening/index.js';
+import { newSellerTurnState, type SellerTurnState, sellerTurn } from '../screening/seller-turn.js';
 import { behaviourOf, type ReceptionistTypeId } from '../types/behaviour.js';
 import type { ElevationFilter } from './elevation-filter.js';
 import type { PairingFilter } from './pairing-filter.js';
@@ -187,9 +188,15 @@ export interface ConversationHostDeps {
    */
   pairing?(session: { sessionId: string; contact: ContactRef; live: LiveConversation }): PairingFilter;
   /**
-   * In-call knowledge elevation and re-lock filter (PANT-2677): checks a passphrase outside the
-   * model, elevates an internal call when enabled, and drops back to the caller's own levels when
-   * an outside party joins.
+   * The seller state of a session whose config has `sellers` (screening/seller-turn.ts); a fresh one
+   * per session by default. A channel whose thread spans sessions supplies its own, seeded with the
+   * replies already kept.
+   */
+  sellerState?(): SellerTurnState;
+  /**
+   * In-call passphrase unlock and re-lock filter (PANT-2677, D94): checks a passphrase outside the
+   * model, unlocks only the contact's own records, and re-locks when anyone else joins. Never built on
+   * a speech-to-speech path: there the model hears the phrase before any filter could.
    */
   elevation?(session: {
     sessionId: string;
@@ -203,9 +210,7 @@ export interface HostedConversation extends LiveConversation {
   readonly contact: ContactRef;
   readonly mode: HostMode;
   readonly openingLine: string;
-  /** Drops any in-call elevation when an outside party is present or joins; returns the re-lock announcement. */
-  noteOutsideParty?(): string | undefined;
-  /** True while the session has unlocked internal knowledge levels. */
+  /** True while the session has unlocked the contact's own records (D94). */
   isElevated?(): boolean;
   /** A speech-to-speech session's instructions: the session's rules text. */
   readonly realtimeInstructions?: string;
@@ -272,12 +277,17 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       if (channelSessionRef.length === 0) throw new TypeError('a channel session needs a reference');
       const config = await deps.loadConfig();
       const sessionId = deps.newId();
-      const elevation = await deps.elevation?.({
-        sessionId,
-        contact,
-        ...(internalCall !== undefined ? { internalCall } : {}),
-      });
-      const effectiveContact = (): ContactRef => elevation?.currentContact() ?? contact;
+      const elevation =
+        deps.realtime === undefined
+          ? await deps.elevation?.({
+              sessionId,
+              contact,
+              ...(internalCall !== undefined ? { internalCall } : {}),
+            })
+          : undefined;
+      // Only the reads of this contact's own records see an unlock (D94); every other read, every action
+      // and the conversation's record keep `contact` as the channel set it.
+      const recordsContact = (): ContactRef => elevation?.recordsContact() ?? contact;
       // Message-only offers no forward at all: the rules are the no-target variant and the gate knows no target.
       const effective: ScreeningConfig =
         mode === 'message_only' ? Object.freeze({ ...config, forwardTargets: Object.freeze([]) }) : config;
@@ -306,10 +316,10 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           : async (turn: Turn): Promise<readonly ContentPart[]> => {
               const parts: ContentPart[] = [];
               if (accountsActive && deps.accounts !== undefined) {
-                parts.push(...(await deps.accounts.contextFor(effectiveContact(), protect)));
+                parts.push(...(await deps.accounts.contextFor(recordsContact(), protect)));
               }
               if (publicAnswering !== undefined && deps.answers !== undefined) {
-                parts.push(...(await deps.answers.context({ ...turn, contact: effectiveContact() }, protect)));
+                parts.push(...(await deps.answers.context({ ...turn, contact: recordsContact() }, protect)));
               }
               return parts;
             };
@@ -356,8 +366,17 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       );
       const rules = policy.rules();
       // First: an unanswered recording question refuses the session before anything is built.
-      const recording = await deps.recording?.begin({ sessionId, channelSessionRef });
-      const llm = await deps.llm();
+      // A turn that carried a passphrase attempt is kept covered in the transcript (D94).
+      const recording = await deps.recording?.begin({
+        sessionId,
+        channelSessionRef,
+        ...(elevation === undefined ? {} : { cover: (turn: Turn) => elevation.mask(turn) }),
+      });
+      // The seller limits hold on every channel, in code: the turn model is wrapped whenever sellers are set.
+      const sellers = config.sellers === undefined ? undefined : (deps.sellerState?.() ?? newSellerTurnState());
+      const model = await deps.llm();
+      const llm =
+        config.sellers === undefined || sellers === undefined ? model : sellerTurn(model, config.sellers, sellers);
       const info: HostSessionInfo = Object.freeze({
         sessionId,
         contact,
@@ -380,7 +399,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const combinedContextHook = async (turn: Turn): Promise<readonly ContentPart[]> => {
         const parts: ContentPart[] = [];
         // The caller asks what it can do: the answer's shape and its one bridge question, by id only.
-        if (asksWhatYouDo(partyText(turn))) {
+        if (!policy.takingPart && asksWhatYouDo(partyText(turn))) {
           // Only what this reply may ask: not answered (here or on their card), not let go, not held (PANT-3001).
           const left = asked.askable(progressFacts, partyText(turn));
           parts.push({ type: 'text', text: deskNotice(left), origin: 'system_notice' });
@@ -442,31 +461,33 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           ...(bookingSession
             ? {
                 allowedOptions: () => bookingSession.allowedOptions(),
+                onBookingReschedule: (optionId) => bookingSession.onBookingReschedule(optionId),
                 onSelect: (optionId, state) => bookingSession.onSelect(optionId, state),
                 onSendLink: (state) => bookingSession.onSendLink(state),
               }
             : {}),
           gate: (action, state) => {
             stated = state.facts;
-            return policy.gate.check(action, state.facts, known).action;
+            return policy.gate(action, state, known);
           },
           factKeys: [
             ...new Set([
               ...effective.questions.map(({ id }) => id),
               ...(bookingSession === undefined ? [] : BOOKING_FACTS),
+              ...(policy.factKeys ?? []),
             ]),
           ],
           // The caller said it (PANT-2384) and it answers what was asked, not a claim or a demand (PANT-2730).
           acceptFact: (key, value, said) => isStated(value, said) && answersQuestion(kinds.get(key) ?? 'other', value),
           // Counted when it is said: the engine passes the line through `shapeReply`.
-          askBeforeForward: (state) => asked.nextRequiredQuestion(state.facts),
+          askBeforeForward: (state) => (policy.takingPart ? undefined : asked.nextRequiredQuestion(state.facts)),
           progressNotice: (state, party) => {
             progressFacts = state.facts;
-            const turn = asked.turnNotice(state.facts, party);
+            const turn = policy.takingPart ? undefined : asked.turnNotice(state.facts, party);
             const progress = policy.progressNotice(state.facts, known);
             return turn === undefined ? progress : `${progress} ${turn}`;
           },
-          shapeReply: (text, state, party) => asked.shape(text, state.facts, party),
+          shapeReply: (text, state, party) => (policy.takingPart ? text : asked.shape(text, state.facts, party)),
           context: combinedContextHook,
           ...(recall === undefined ? {} : { rememberedContext: recall }),
           ...(brain === undefined ? {} : { brain }),
@@ -483,6 +504,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           sink: deps.outcomeSink,
           newMessageId: deps.newId,
           now: () => new Date(deps.clock.now()).toISOString(),
+          ...(sellers === undefined ? {} : { endedWhy: () => (sellers.closed ? ('pitch_kept' as const) : undefined) }),
         },
         newSessionId: () => sessionId,
         ...(deps.realtime === undefined
@@ -514,6 +536,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const pairing = deps.pairing?.({ sessionId, contact, live });
       const pairedHandler = pairing === undefined ? live.handler : pairing.handler(live.handler);
       const handler = elevation === undefined ? pairedHandler : elevation.handler(pairedHandler);
+      // The first voice the meeting service names; any other one is someone else, and re-locks (D94).
+      let firstSpeaker: string | undefined;
       return Object.freeze({
         sessionId: live.sessionId,
         ...(live.settledThoughts ? { settledThoughts: live.settledThoughts } : {}),
@@ -536,6 +560,11 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         noteExchange: (line: ExchangedLine) => live.noteExchange?.(line),
         callerStated: () => callerStated(stated),
         noteSpeaker: (label: string) => {
+          const voice = label.trim();
+          if (voice !== '') {
+            firstSpeaker ??= voice;
+            if (voice !== firstSpeaker) elevation?.noteOutsideParty();
+          }
           recording?.noteSpeaker(label);
           live.noteSpeaker?.(label);
         },

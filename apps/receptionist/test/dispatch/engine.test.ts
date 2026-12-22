@@ -111,7 +111,9 @@ describe('what the connection’s autonomy mode lets a dispatch do', () => {
     await expect(r.submit(sampleList({ connection: 'channel.gmail:work' }))).rejects.toThrow(
       /no connection channel.gmail:work/,
     );
-    await expect(r.submit(sampleList({ channel: 'call' }))).rejects.toThrow(/Calls cannot be dispatched yet/);
+    await expect(
+      r.submit(sampleList({ channel: 'call', people: [{ ref: 'p1', address: '+14155550123' }] })),
+    ).rejects.toThrow(/Plivo number/);
     await expect(
       r.submit(
         sampleList({
@@ -416,7 +418,7 @@ describe('LinkedIn: the draft waits for the operator to send it by hand', () => 
     const run = await h.run(['dispatch', 'submit', SLUG, '--file', file], {
       confirm: true,
       isTerminal: true,
-      ask: async (q: string) => (q.includes('"approve"') ? 'approve' : 'yes'),
+      ask: async (q: string) => /Type "([A-Z0-9]+)" to apply this change/.exec(q)?.[1] ?? 'yes',
     });
     expect(run.err).toBe('');
     const held = await withStore(h.home, (store) => listHeldReplies(store));
@@ -454,7 +456,7 @@ describe('LinkedIn: the draft waits for the operator to send it by hand', () => 
     const sub = await h.run(['dispatch', 'submit', SLUG, '--file', file], {
       confirm: true,
       isTerminal: true,
-      ask: async (q: string) => (q.includes('"approve"') ? 'approve' : 'yes'),
+      ask: async (q: string) => /Type "([A-Z0-9]+)" to apply this change/.exec(q)?.[1] ?? 'yes',
     });
     expect(sub.err).toBe('');
     h.script([{ say: 'Thanks, happy to talk.', action: null }]);

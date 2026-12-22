@@ -67,6 +67,12 @@ export interface CharacterPersonaConfig {
   boundaries?: readonly string[];
   /** The character's manner: how much it chats. Used only while the receptionist sets none of its own. */
   chattiness?: Chattiness;
+  /** Live-agent manner notes (PANT-2871): how it greets, says no, hands over or takes a message. Style only. */
+  greeting?: string;
+  decline?: string;
+  handoff?: string;
+  /** The character's own answer to a sincere "are you a person?"; always says it is automated. */
+  automated_line?: string;
 }
 
 /** Default pitch signs from the LinkedIn/Gmail channels study table (D62, s6-pitch-or-chance). */
@@ -123,7 +129,10 @@ export function chattinessOf(config: Pick<ScreeningConfig, 'chattiness' | 'chara
 export interface ScreeningPolicy {
   /** Built only through a `RulesProvider`, from shipped code and operator settings. */
   rules(): TrustedRules;
-  /** Forward only when every required question is answered and the target id is configured; otherwise take_message. */
+  /**
+   * Forward only when every required question is answered and the target id is configured; otherwise
+   * take_message. In a meeting it may withhold an action (`null`), and the conversation goes on.
+   */
   gate: ActionGate;
   openingLine(mode: 'screen' | 'message_only'): string;
 }

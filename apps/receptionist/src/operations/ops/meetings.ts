@@ -12,6 +12,7 @@
 import { z } from 'zod';
 import { MeetingPlatformSchema } from '../../contracts/meeting.js';
 import { untrusted } from '../../control/untrusted.js';
+import { guestConfirmation, guestKey } from '../../meetings/admission.js';
 import { MEETING_STORE_STATES, type StoredMeeting } from '../../meetings/store.js';
 import { HAND_JOIN_MAX, type HandWay, handJoinConfirmation, maskedWay, readHandJoin } from '../../meetings/ways.js';
 import { RefusedOperationError } from '../registry.js';
@@ -23,6 +24,7 @@ import type {
   OperationContext,
   SettingsChangeResult,
 } from '../types.js';
+import { surfaceOf } from '../types.js';
 import { adapterSettingsField, channelAdapterField } from './channels.js';
 import { slugField } from './fields.js';
 import { limitField, recordIdField } from './records.js';
@@ -255,6 +257,39 @@ export const meetingsJoinOperation: Operation<typeof joinInput, typeof actionOut
   },
 };
 
+const guestInput = z
+  .strictObject({
+    slug: oneInput.shape.slug,
+    id: oneInput.shape.id.optional(),
+    name: z
+      .string()
+      .max(200)
+      .refine((name) => !!guestKey(name)),
+    deny: z.boolean().default(false),
+    expect: z.boolean().default(false),
+  })
+  .refine(({ deny, expect }) => !(deny && expect));
+
+export const meetingsAdmitOperation: Operation<typeof guestInput, typeof actionOutput> = {
+  name: 'meetings.admit',
+  description:
+    'Admit or deny one waiting guest by display name, or allow one future knock in a running hosted meeting.',
+  input: guestInput,
+  output: actionOutput,
+  surfaces: { cli: true, api: true, mcp: false },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  confirm: {
+    required: () => true,
+    describe: ({ slug, ...decision }) => guestConfirmation(slug, decision),
+    scriptable: true,
+  },
+  async handler(ctx, { slug, ...decision }) {
+    return acted(await meetingsOf(ctx).admit(ctx.home, slug, decision, changedBy(ctx)));
+  },
+};
+
 const leaveInput = z.strictObject({ ...oneInput.shape, handed_over: z.boolean().default(false) });
 
 /** Leaves a meeting in progress, or stops a join under way. */
@@ -308,18 +343,63 @@ export const meetingsJoinersAddOperation: Operation<typeof addInput, typeof join
   mutates: true,
   confirm: {
     required: () => true,
-    describe: ({ slug, adapter }) =>
-      `Let ${slug} join meetings through ${adapter}, which then hears what is said in them. What it needs, you start or type next, at this terminal.`,
+    describe: ({ slug, adapter, settings }) =>
+      `Let ${slug} join meetings through ${adapter}${z.email().safeParse(settings?.google_account).success ? ` as ${settings?.google_account}` : ''}, which then hears what is said in them. What it needs, you start or type next, at this terminal.`,
     scriptable: false,
   },
-  terminalSecrets: ({ adapter }, services) => services.meetings?.secretFields(adapter) ?? [],
+  terminalSecrets: ({ adapter, settings }, services) =>
+    (services.meetings?.secretFields(adapter) ?? []).filter(
+      (field) => field.name !== 'GOOGLE_PASSWORD' || !!settings?.google_account,
+    ),
   terminalSetup: async (home, { slug, adapter, settings }, services) =>
     services.meetings?.joinerSetup(home, { slug, adapter, settings: settings ?? {} }),
   async handler(ctx, { slug, adapter, settings }) {
+    // A joiner that draws on the operator's own screen (a visible window) is only ever chosen at the
+    // terminal, whichever surface asked (PANT-3218).
+    if (settings?.display === 'desktop' && surfaceOf(ctx) !== 'cli') {
+      throw new RefusedOperationError(
+        'display desktop opens Chrome on your own screen, so it is chosen at the terminal only: run cardea meetings joiners add there. Nothing changed.',
+      );
+    }
     const { typedConfirmation: _none, ...by } = changedBy(ctx);
     const wanted = { slug, adapter, settings: settings ?? {}, secrets: ctx.secrets ?? new Map() };
     return joinerChanged(adapter, await meetingsOf(ctx).addJoiner(ctx.home, wanted, by));
   },
+};
+
+const accountInput = z.strictObject({ slug: slugField });
+const accountOutput = z.strictObject({
+  status: z.enum(['signed_in', 'signed_out', 'challenge', 'unknown']),
+  checked_at: z.string(),
+  challenge: z.enum(['challenge:code', 'challenge:phone', 'challenge:captcha', 'challenge:verify']).optional(),
+});
+export const joinerStatus: Operation<typeof accountInput, typeof accountOutput> = {
+  name: 'meetings.joiners.status',
+  description: 'Check the dedicated Google profile. Status is cached for six hours.',
+  input: accountInput,
+  output: accountOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['read'],
+  mutates: false,
+  handler: (ctx, { slug }) => meetingsOf(ctx).account(ctx.home, slug, false),
+};
+export const joinerSignIn: Operation<typeof accountInput, typeof accountOutput> = {
+  name: 'meetings.joiners.sign_in',
+  description: 'Sign in the dedicated Google profile once with its bound secret. Stop at any challenge.',
+  input: accountInput,
+  output: accountOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['admin'],
+  mutates: true,
+  class: 'approval_required',
+  confirm: {
+    required: () => true,
+    describe: ({ slug }) => `Use the bound Google credential to sign in the hidden profile for ${slug}.`,
+    scriptable: false,
+  },
+  handler: (ctx, { slug }) => meetingsOf(ctx).account(ctx.home, slug, true),
 };
 
 const removeInput = z.strictObject({ slug: slugField, adapter: channelAdapterField });
@@ -350,8 +430,11 @@ export const MEETINGS_OPERATIONS = [
   meetingsApproveOperation,
   meetingsDeclineOperation,
   meetingsJoinOperation,
+  meetingsAdmitOperation,
   meetingsLeaveOperation,
   meetingsOpenOperation,
   meetingsJoinersAddOperation,
   meetingsJoinersRemoveOperation,
+  joinerStatus,
+  joinerSignIn,
 ] as const;

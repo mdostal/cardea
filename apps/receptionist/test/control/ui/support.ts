@@ -1,3 +1,4 @@
+import type { OperatorUiOptions } from '../../../src/control/ui/mount.js';
 // Shared set-up for the operator UI sign-in tests (ui-auth-session): a home made by `cardea init`,
 // a pairing code printed by `cardea ui pair` at a (pretend) terminal, and an operator listener with
 // the UI mounted the way the composition root mounts it.
@@ -77,7 +78,13 @@ export function operatorTokenOf(home: HomePath): string {
 /** An operator listener with the UI mounted, as core/main.ts mounts it. */
 export function uiServer(
   home: HomePath,
-  opts: { log?: Logger; dist?: string; clock?: () => number; env?: Record<string, string> } = {},
+  opts: {
+    openSignIn?: OperatorUiOptions['openSignIn'];
+    log?: Logger;
+    dist?: string;
+    clock?: () => number;
+    env?: Record<string, string>;
+  } = {},
 ): FastifyInstance {
   return track(
     createOperatorServer({
@@ -88,6 +95,11 @@ export function uiServer(
       api: { readToken: createTokenReader(secretsPath(home)), listReceptionists: async () => [] },
       control: createApiPlugin(operations, { home, services: cliServices() }),
       ui: createOperatorUi({
+        openSignIn:
+          opts.openSignIn ??
+          (async () => {
+            throw new Error('No test browser');
+          }),
         home,
         env: opts.env ?? {},
         bindHost: '127.0.0.1',

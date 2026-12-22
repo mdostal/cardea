@@ -7,6 +7,7 @@
 //                         by a person at the terminal; API and MCP only leave a pending approval)
 //   where.receive         the server's side of a move: takes in the copied receptionist (D41)
 //   where.model.check     times the receptionist's model when it runs on this machine (read)
+
 import { z } from 'zod';
 import { CALL_LATENCY_LIMIT_MS, slowModelWarning } from '../../adapters/llm/latency.js';
 import { sshHostProblem } from '../../where/host.js';
@@ -17,6 +18,7 @@ import type { WhereServices } from '../../where/services.js';
 import { OperationError } from '../registry.js';
 import { type Operation, type OperationContext, surfaceOf } from '../types.js';
 import { slugField } from './fields.js';
+import { hostInspect, hostQuote, hostRelease, hostRent } from './host.js';
 
 function where(ctx: OperationContext): WhereServices {
   if (ctx.services.where === undefined) {
@@ -218,6 +220,10 @@ export const whereModelCheckOperation: Operation<typeof checkInput, typeof check
 };
 
 export const WHERE_OPERATIONS = [
+  hostQuote,
+  hostRent,
+  hostRelease,
+  hostInspect,
   whereShowOperation,
   whereServiceInstallOperation,
   whereServiceRemoveOperation,

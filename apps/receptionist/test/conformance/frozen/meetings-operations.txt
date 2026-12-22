@@ -1,5 +1,82 @@
 [
   {
+    "name": "meetings.admit",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": false
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": true,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "deny": {
+          "default": false,
+          "type": "boolean"
+        },
+        "expect": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "slug",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "held",
+            "scheduled",
+            "declined",
+            "joining",
+            "in_meeting",
+            "ended",
+            "missed",
+            "cancelled",
+            "skipped",
+            "failed"
+          ]
+        },
+        "changed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "state",
+        "changed"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "meetings.approve",
     "surfaces": {
       "cli": true,
@@ -60,6 +137,465 @@
         "id",
         "state",
         "changed"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.capture.start",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": false
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": true,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "tracks": {
+          "default": "room_and_mic",
+          "type": "string",
+          "enum": [
+            "room_and_mic",
+            "mic"
+          ]
+        },
+        "notice": {
+          "type": "string",
+          "enum": [
+            "chat",
+            "aloud"
+          ]
+        },
+        "source": {
+          "default": "auto",
+          "type": "string",
+          "enum": [
+            "auto",
+            "pipewire",
+            "pulse"
+          ]
+        }
+      },
+      "required": [
+        "slug",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "capture": {
+          "type": "string"
+        },
+        "tracks": {
+          "type": "string",
+          "enum": [
+            "room_and_mic",
+            "mic"
+          ]
+        },
+        "source": {
+          "type": "string"
+        },
+        "notice": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "chat",
+                "aloud"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "notice_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "transcribing": {
+          "type": "boolean"
+        },
+        "audio_kept": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "capture",
+        "tracks",
+        "source",
+        "notice",
+        "notice_at",
+        "transcribing",
+        "audio_kept"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.capture.status",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "read"
+    ],
+    "mutates": false,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "limit": {
+          "default": 20,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 200
+        }
+      },
+      "required": [
+        "slug",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "capturing": {
+          "type": "boolean"
+        },
+        "capture": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tracks": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "room_and_mic",
+                "mic"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "notice": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "chat",
+                "aloud"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "notice_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "started_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stopped_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stop_reason": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "done",
+                "objection",
+                "removed",
+                "source_ended",
+                "service_stopped"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "objected": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "objection",
+                "removed"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "open": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "room",
+                  "mic"
+                ]
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "samples": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "room": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "mic": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "room",
+                "mic"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "transcribing": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "audio_kept": {
+          "type": "boolean"
+        },
+        "segments": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "notice_line": {
+          "type": "string"
+        },
+        "recent": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "seq": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "track": {
+                "type": "string",
+                "enum": [
+                  "room",
+                  "mic"
+                ]
+              },
+              "speaker": {
+                "type": "string",
+                "enum": [
+                  "operator",
+                  "unknown",
+                  "named"
+                ]
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "at": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "seq",
+              "track",
+              "speaker",
+              "name",
+              "at",
+              "text"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "id",
+        "capturing",
+        "capture",
+        "tracks",
+        "source",
+        "notice",
+        "notice_at",
+        "started_at",
+        "stopped_at",
+        "stop_reason",
+        "objected",
+        "open",
+        "samples",
+        "transcribing",
+        "audio_kept",
+        "segments",
+        "notice_line",
+        "recent"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.capture.stop",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "reason": {
+          "default": "done",
+          "type": "string",
+          "enum": [
+            "done",
+            "objection",
+            "removed"
+          ]
+        }
+      },
+      "required": [
+        "slug",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "capture": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stopped": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "done",
+            "objection",
+            "removed"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "capture",
+        "stopped",
+        "reason"
       ],
       "additionalProperties": false
     }
@@ -937,6 +1473,104 @@
     }
   },
   {
+    "name": "meetings.intro.approve",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": false
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        }
+      },
+      "required": [
+        "slug",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "posted": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "posted"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.intro.decline",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": false
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        }
+      },
+      "required": [
+        "slug",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "posted": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "posted"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "meetings.join",
     "surfaces": {
       "cli": true,
@@ -1146,6 +1780,124 @@
     }
   },
   {
+    "name": "meetings.joiners.sign_in",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "admin"
+    ],
+    "mutates": true,
+    "approval": true,
+    "confirmed": true,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "slug"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "signed_in",
+            "signed_out",
+            "challenge",
+            "unknown"
+          ]
+        },
+        "checked_at": {
+          "type": "string"
+        },
+        "challenge": {
+          "type": "string",
+          "enum": [
+            "challenge:code",
+            "challenge:phone",
+            "challenge:captcha",
+            "challenge:verify"
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "checked_at"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.joiners.status",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "read"
+    ],
+    "mutates": false,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "slug"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "signed_in",
+            "signed_out",
+            "challenge",
+            "unknown"
+          ]
+        },
+        "checked_at": {
+          "type": "string"
+        },
+        "challenge": {
+          "type": "string",
+          "enum": [
+            "challenge:code",
+            "challenge:phone",
+            "challenge:captcha",
+            "challenge:verify"
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "checked_at"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "meetings.leave",
     "surfaces": {
       "cli": true,
@@ -1349,6 +2101,71 @@
       },
       "required": [
         "meetings"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.mode",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": true,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "standard",
+            "networking"
+          ]
+        }
+      },
+      "required": [
+        "slug",
+        "id",
+        "mode"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "standard",
+            "networking"
+          ]
+        },
+        "changed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "mode",
+        "changed"
       ],
       "additionalProperties": false
     }

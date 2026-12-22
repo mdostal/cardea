@@ -3,6 +3,8 @@ import { type BaseLocationHook, Router } from 'wouter';
 import type { BrowserSession, SignedIn } from '../api/session';
 import { SignIn } from '../screens/SignIn';
 import { ApprovalsProvider } from './approvals';
+import { OfflineGate } from './Offline';
+import type { Reachability } from './reachability';
 import { Shell } from './Shell';
 import { type Selection, SelectionProvider, type Services, ServicesProvider } from './services';
 import { UnreadProvider } from './unread';
@@ -15,14 +17,20 @@ export interface AppProps {
   base?: string;
   /** The fetch the sign-in screen posts the pairing code with; tests pass a fake. */
   fetch?: typeof fetch;
+  /** Whether the install answers; with it, the offline screen covers the app while it does not. */
+  reachability?: Reachability;
+  /** The install's address for the offline screen; defaults to the page's own host. */
+  host?: string;
 }
 
 /** Signed out (no token, or a 401 cleared it): the sign-in screen. Signed in: the shell. */
-export function App({ services, location, base, fetch }: AppProps) {
+export function App({ services, location, base, fetch, reachability, host }: AppProps) {
   const [slug, setSlug] = useState<string | null>(null);
   const selection = useMemo<Selection>(() => ({ slug, select: setSlug }), [slug]);
   const { session } = services;
   const token = useSyncExternalStore(session.subscribe, session.token, session.token);
+
+  const offline = reachability ? <OfflineGate reachability={reachability} host={host ?? window.location.host} /> : null;
 
   if (token === null) {
     const keep = (record: SignedIn, remember: boolean) => {
@@ -30,20 +38,28 @@ export function App({ services, location, base, fetch }: AppProps) {
       if (browser.signedIn) browser.signedIn(record, remember);
       else session.set(record.token);
     };
-    return <SignIn onSignedIn={keep} fetch={fetch} />;
+    return (
+      <>
+        <SignIn onSignedIn={keep} fetch={fetch} />
+        {offline}
+      </>
+    );
   }
 
   return (
-    <ServicesProvider services={services}>
-      <ApprovalsProvider>
-        <SelectionProvider selection={selection}>
-          <UnreadProvider>
-            <Router hook={location} base={base}>
-              <Shell />
-            </Router>
-          </UnreadProvider>
-        </SelectionProvider>
-      </ApprovalsProvider>
-    </ServicesProvider>
+    <>
+      <ServicesProvider services={services}>
+        <ApprovalsProvider>
+          <SelectionProvider selection={selection}>
+            <UnreadProvider>
+              <Router hook={location} base={base}>
+                <Shell />
+              </Router>
+            </UnreadProvider>
+          </SelectionProvider>
+        </ApprovalsProvider>
+      </ServicesProvider>
+      {offline}
+    </>
   );
 }

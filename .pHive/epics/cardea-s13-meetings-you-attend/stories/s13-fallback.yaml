@@ -1,0 +1,20 @@
+id: s13-fallback
+epic: cardea-s13-meetings-you-attend
+title: Offer safe alternatives when the notetaker is absent
+status: pending
+methodology: bdd
+depends_on:
+- s13-live-chat
+- s13-local-capture
+action_id: S13-M06
+ticket: PANT-2763
+description: Combine joiner refusal, early end, provider status when available and manual removal reports into
+  one operator offer. Save resulting notes on the original meeting for D63.
+acceptance_criteria:
+- Offline fixture — refusal, removal, early end and never-invited signals. Notify once and offer the operator
+  tab. Never start audio from a signal. After removal exclude room audio even from private notes. Otherwise
+  enforce D97.
+- Live check — Remove the bot in a controlled meeting, inspect the phone offer and confirm the original record
+  gains chat without opening a room audio source.
+references:
+- ../docs/plan.md

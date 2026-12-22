@@ -29,6 +29,7 @@ const TOKEN = 'parity-test-token-placeholder';
  * are updated in the same reviewed PR (B6b.15).
  */
 const EXPECTED_EXCLUSIONS = [
+  'dm.intake',
   'init',
   'start',
   'mcp',
@@ -42,7 +43,11 @@ const EXPECTED_EXCLUSIONS = [
   'calls.live.forward',
   'calls.recording.start',
   'receptionist.release',
+  'meetings.admit',
   'meetings.decline',
+  'meetings.intro.approve',
+  'meetings.intro.decline',
+  'meetings.capture.start',
   'meetings.leave',
   'meetings.open',
 ] as const;
@@ -53,7 +58,8 @@ function collectCliLeaves(command: Command, path: string[] = []): Array<{ path: 
   if (command.commands.length === 0) {
     return path.length === 0 ? [] : [{ path: path.join(' '), command }];
   }
-  return command.commands.flatMap((sub) => collectCliLeaves(sub, [...path, sub.name()]));
+  const children = command.commands.flatMap((sub) => collectCliLeaves(sub, [...path, sub.name()]));
+  return operationOf(command) ? [{ path: path.join(' '), command }, ...children] : children;
 }
 
 function buildStubProgram(): Command {

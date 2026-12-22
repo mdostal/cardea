@@ -84,6 +84,7 @@ import {
   setupAdapters,
 } from './plan.js';
 import type { WizardApplyInput, WizardScope } from './runner.js';
+import { sharedCalendar, withSharedAccount } from './shared-account.js';
 import {
   ANSWERS_ENABLED_KEY,
   ANSWERS_SECTION,
@@ -91,13 +92,14 @@ import {
   answeringEnabled,
   answersChange,
 } from './steps/answers.js';
-import { invitationsFrom } from './steps/calendar.js';
+import { invitationsFrom, joinsMeetings } from './steps/calendar.js';
 import {
   CHARACTER_DEFAULT_MODE,
   CHARACTER_FOLDER_KEY,
   CHARACTER_MODE_KEY,
   characterModeOf,
 } from './steps/character.js';
+import { contextAskAnswerKey, contextAsksOfAnswers } from './steps/context-asks.js';
 import {
   BLURB_KEY,
   BRAND_KEY,
@@ -122,6 +124,7 @@ import {
 } from './steps/phone.js';
 import { LOCAL_VOICE_RULE, LOCAL_VOICE_RULE_VERSION } from './steps/reach.js';
 import { type RecordingChoice, recordingFromAnswers } from './steps/recording.js';
+import { roomSoundFromAnswers } from './steps/room-sound.js';
 import { BRAIN_MODEL_KEY, screeningBlock } from './steps/screening.js';
 import { ALWAYS_OFFER_KEY, SOUND_KEY, soundIsDefault, soundOf } from './steps/sound.js';
 import { type StorageWizardChoice, storageFromAnswers } from './steps/storage.js';
@@ -373,6 +376,9 @@ export function planSetup(
     if (recording === undefined) return refused('the recording question is not answered.');
   }
 
+  const roomSound = roomSoundFromAnswers(answers);
+  if (!roomSound.ok) return refused(roomSound.reason);
+
   const modelAnswer = answers[BRAIN_MODEL_KEY];
   const brainModel = typeof modelAnswer === 'string' ? modelAnswer.trim() : '';
   const enableBrain = brainModel !== '' && brainModel !== 'off';
@@ -395,6 +401,16 @@ export function planSetup(
   if (!soundIsDefault(answers) && by?.via !== 'cli') {
     return refused(
       `how it sounds is confirmed at the terminal: leave ${SOUND_KEY} and ${ALWAYS_OFFER_KEY} out here and run cardea settings set ${slug.slug} persona.fillers false (or chattiness, persona.offers.add) afterwards.`,
+    );
+  }
+
+  // Asking for context first (PANT-2946): no line stores nothing; any line is the protected `context_asks` block (D41),
+  // taken from the terminal only. Over the API and MCP, receptionist.add with one waits for a person's approval.
+  const contextAsks = contextAsksOfAnswers(answers);
+  if (!contextAsks.ok) return refused(contextAsks.reason);
+  if (Object.keys(contextAsks.asks).length > 0 && by?.via !== 'cli') {
+    return refused(
+      `the context-first ask lines are confirmed at the terminal: leave them out here and run cardea settings set ${slug.slug} ${contextAskAnswerKey('opening')} "<your line>" (and the other context_asks lines) afterwards.`,
     );
   }
 
@@ -424,8 +440,19 @@ export function planSetup(
     }
     const adapter = registered.find((candidate) => candidate.id === chosen);
     if (adapter === undefined) return refused(`${adapterChoiceKey(ask.capability)} names no adapter of this version.`);
-    const own = fields.filter((field) => field.name.startsWith(adapterFieldKey(adapter.id, '')));
-    const setup = adapterSetup(adapter, slug.slug, own, input);
+    // Cal.com booking on this run's Cal.com calendar takes the calendar's account (PANT-3165): a held key waits (D41).
+    const shares = sharedCalendar(adapter.id, answers) !== undefined;
+    const own = shares
+      ? adapter.wizardSteps.flatMap((step) =>
+          step.fields.map((field) => ({ ...field, name: adapterFieldKey(adapter.id, field.name) })),
+        )
+      : fields.filter((field) => field.name.startsWith(adapterFieldKey(adapter.id, '')));
+    const setup = adapterSetup(
+      adapter,
+      slug.slug,
+      own,
+      shares ? { ...input, ...withSharedAccount(answers, input.secrets, holdsCalendar) } : input,
+    );
     if (!setup.ok) return setup;
     if (ask.capability === CALENDAR_CAPABILITY && holdsCalendar) {
       adapters[ask.capability] = null;
@@ -451,6 +478,18 @@ export function planSetup(
     }
   }
 
+  if (
+    (answers['adapters.channel'] === 'channel.phone-signalwire') !==
+    (answers['adapters.numbers'] === 'numbers.signalwire')
+  )
+    return refused('Choose SignalWire for both calls and numbers.');
+  if ((answers['adapters.channel'] === 'channel.phone-telnyx') !== (answers['adapters.numbers'] === 'numbers.telnyx'))
+    return refused('Choose Telnyx for both calls and numbers.');
+  if (
+    (answers['adapters.channel'] === 'channel.phone-bandwidth') !==
+    (answers['adapters.numbers'] === 'numbers.bandwidth')
+  )
+    return refused('Choose Bandwidth for both calls and numbers.');
   if ((answers['adapters.channel'] === 'channel.phone-plivo') !== (answers['adapters.numbers'] === 'numbers.plivo'))
     return refused('Choose Plivo for both calls and numbers.');
   if (answers[CHARACTER_MODE_KEY] === FLAYR) {
@@ -471,7 +510,7 @@ export function planSetup(
   // A receptionist that joins meetings gets the default character unless the operator chose none
   // (PANT-2801). A character is imported at the terminal only (D41), like the Flayr one above.
   let characterImport: CharacterImport | undefined;
-  const characterMode = characterModeOf(answers, !holdsCalendar && invitationsFrom(answers) !== undefined);
+  const characterMode = characterModeOf(answers, !holdsCalendar && joinsMeetings(answers));
   if (characterMode === CHARACTER_DEFAULT_MODE || characterMode === 'folder') {
     if (by?.via !== 'cli') {
       return refused(
@@ -555,6 +594,7 @@ export function planSetup(
         adapters,
         ...(invitations ? { invitations } : {}),
         rules,
+        room_sound: roomSound.choice,
         ...(sound.choice.fillers === undefined && sound.choice.offers.length === 0
           ? {}
           : {
@@ -564,6 +604,7 @@ export function planSetup(
               },
             }),
         ...(sound.choice.chattiness === undefined ? {} : { chattiness: sound.choice.chattiness }),
+        ...(Object.keys(contextAsks.asks).length === 0 ? {} : { contextAsks: contextAsks.asks }),
       },
     },
     secrets,
@@ -598,7 +639,15 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
 
   if (input.answers['adapters.booking'] && ctx.by.via !== 'cli' && input.answers['booking.event_type'] !== undefined)
     return refused('Set up booking at the terminal.');
-  const event = await checkBookingEvent(ctx.registry, input.answers, input.secrets, slug);
+  // A calendar key held for approval is not used to list the booking events (D41).
+  const event = await checkBookingEvent(
+    ctx.registry,
+    input.answers,
+    input.secrets,
+    slug,
+    undefined,
+    ctx.by.via !== 'cli',
+  );
   if (!event.ok) return refused(event.reason);
   // A held calendar is read when it is approved, never before: nothing of it is used until then.
   const tried = await tryCalendar(

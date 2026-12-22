@@ -24,7 +24,8 @@ import {
   CALENDAR_CAPABILITY,
   presetOf,
   REVIEW_STEP_ID,
-  reviewLines,
+  reviewSections,
+  reviewText,
   TYPE_KEY,
   TYPE_PRESETS,
   VERIFY_STEP_ID,
@@ -59,9 +60,12 @@ const fieldOutput = z.strictObject({
   suggestedFrom: z.string().optional(),
   silent: z.boolean().optional(),
   labels: z.strictObject({ yes: z.string(), no: z.string() }).optional(),
+  /** Shown as a checkbox rather than two options (PANT-3161: the integrations checklist). */
+  display: z.literal('checkbox').optional(),
   /**
    * How each choice reads, in the order of `choices` (PANT-2740): a plain label, what it is for, and
-   * its cost and speed. `value` is the raw id, shown only under the technical names.
+   * its cost and speed. `value` is the raw id, shown only under the technical names. Planned options
+   * (PANT-3021) follow the built ones and are not in `choices`.
    */
   options: z
     .array(
@@ -70,6 +74,8 @@ const fieldOutput = z.strictObject({
         label: z.string(),
         about: z.string().optional(),
         note: z.string().optional(),
+        /** Set on an option that is planned and not built yet: after the built ones, never a choice. */
+        planned: z.strictObject({ ticket: z.string() }).optional(),
       }),
     )
     .optional(),
@@ -90,8 +96,12 @@ const stackRowOutput = z.strictObject({
   recommendedLabel: z.string(),
 });
 
+/** Where a step stands in its section (PANT-3161): "Phone provider · step 3 of 9". */
+const sectionOutput = z.strictObject({ title: z.string(), step: z.number().int(), of: z.number().int() });
+
 const stepOutput = z.strictObject({
   skipField: z.string().optional(),
+  section: sectionOutput.optional(),
   choiceIndex: z.number().int().optional(),
   id: z.string(),
   title: z.string(),
@@ -103,7 +113,14 @@ const stepOutput = z.strictObject({
 const nextOutput = z.strictObject({
   next: stepOutput.nullable(),
   /** Every step of the plan in order, so a front end can show where `next` stands. */
-  steps: z.array(z.strictObject({ id: z.string(), title: z.string(), skipField: z.string().optional() })),
+  steps: z.array(
+    z.strictObject({
+      id: z.string(),
+      title: z.string(),
+      skipField: z.string().optional(),
+      section: sectionOutput.optional(),
+    }),
+  ),
   unavailable: z.array(z.string()),
   progress: z.strictObject({ index: z.number().int(), total: z.number().int() }),
   /** Why `next` is not answered yet, per field (`field` null for the step's own check). */
@@ -125,6 +142,8 @@ const nextOutput = z.strictObject({
   ),
   /** What apply will create or change, one line per answer; empty until every step is answered. */
   review: z.array(z.string()),
+  /** The same review, one card per section with only its decisions (PANT-3165); empty until then too. */
+  review_sections: z.array(z.strictObject({ title: z.string(), lines: z.array(z.string()) })),
 });
 
 type NextOutput = z.infer<typeof nextOutput>;
@@ -175,6 +194,7 @@ function fieldView(field: PlanField): z.infer<typeof fieldOutput> {
   if (field.suggestedFrom !== undefined) view.suggestedFrom = field.suggestedFrom;
   if (field.silent !== undefined) view.silent = field.silent;
   if (field.labels !== undefined) view.labels = { ...field.labels };
+  if (field.display !== undefined) view.display = field.display;
   if (field.options !== undefined) view.options = field.options.map((option) => ({ ...option }));
   return view;
 }
@@ -184,6 +204,7 @@ function stepView(step: PlanStep): z.infer<typeof stepOutput> {
     id: step.id,
     ...(step.skipField ? { skipField: step.skipField } : {}),
     ...(step.choiceIndex === undefined ? {} : { choiceIndex: step.choiceIndex }),
+    ...(step.section === undefined ? {} : { section: { ...step.section } }),
     title: step.title,
     ...(step.help === undefined ? {} : { help: step.help }),
     fields: step.fields.map(fieldView),
@@ -333,6 +354,8 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
             attribute(next, problem),
           );
     const asked = new Set(steps.flatMap((step) => step.fields.map((field) => field.name)));
+    const sections =
+      next === null ? reviewSections(steps, { ...answers, ...pendingAfterApply(held) }, adapterTitles(registry)) : [];
 
     return {
       next: next === null ? null : stepView(next),
@@ -340,14 +363,15 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
         id: step.id,
         title: step.title,
         ...(step.skipField ? { skipField: step.skipField } : {}),
+        ...(step.section === undefined ? {} : { section: { ...step.section } }),
       })),
       unavailable: [...plan.unavailable],
       progress: { index, total: steps.length },
       problems,
       protected_values: [...held.values()].filter((value) => asked.has(value.field)),
       // The terminal's own review page; a key still to be typed after apply is listed with the command that gives it.
-      review:
-        next === null ? reviewLines(steps, { ...answers, ...pendingAfterApply(held) }, adapterTitles(registry)) : [],
+      review: reviewText(sections),
+      review_sections: sections,
     };
   },
 };

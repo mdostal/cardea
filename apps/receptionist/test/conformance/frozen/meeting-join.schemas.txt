@@ -45,10 +45,15 @@
                     "type": "string",
                     "const": "text"
                   },
+                  "pauseRoomSound": {},
                   "onUtterance": {},
+                  "pcm": {},
+                  "listen": {},
                   "speak": {},
                   "interrupt": {},
-                  "onRoom": {}
+                  "onRoom": {},
+                  "sendChat": {},
+                  "onHearing": {}
                 },
                 "required": [
                   "onState",
@@ -176,6 +181,31 @@
       "lost"
     ]
   },
+  "MeetingAudioMetricSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "fallback": {
+        "type": "string",
+        "enum": [
+          "capture_failed",
+          "no_audio",
+          "stt_failed",
+          "stt_unavailable",
+          "no_utterance"
+        ]
+      },
+      "replyMs": {
+        "type": "number",
+        "minimum": 0
+      },
+      "bargeMs": {
+        "type": "number",
+        "minimum": 0
+      }
+    },
+    "additionalProperties": false
+  },
   "MeetingEndSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "string",
@@ -282,10 +312,15 @@
             "type": "string",
             "const": "text"
           },
+          "pauseRoomSound": {},
           "onUtterance": {},
+          "pcm": {},
+          "listen": {},
           "speak": {},
           "interrupt": {},
-          "onRoom": {}
+          "onRoom": {},
+          "sendChat": {},
+          "onHearing": {}
         },
         "required": [
           "onState",
@@ -382,10 +417,15 @@
         "type": "string",
         "const": "text"
       },
+      "pauseRoomSound": {},
       "onUtterance": {},
+      "pcm": {},
+      "listen": {},
       "speak": {},
       "interrupt": {},
-      "onRoom": {}
+      "onRoom": {},
+      "sendChat": {},
+      "onHearing": {}
     },
     "required": [
       "onState",

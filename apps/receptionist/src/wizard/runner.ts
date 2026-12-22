@@ -9,6 +9,7 @@
 // answers document holds only the marker that the value is held.
 import type { Answers, Registry, Secret } from '@cardea/conversation';
 import { FLAYR, FLAYR_KEY, FLAYR_PICK, listFlayr } from '../adapters/character/flayr.js';
+import { plannedRefusal } from '../adapters/planned.js';
 import { NOT_AVAILABLE } from '../capabilities.js';
 import {
   type AnswerValue,
@@ -18,6 +19,7 @@ import {
   laterCommand,
   type PlanField,
   type PlanStep,
+  progressTitle,
   SECRET_LATER,
   SECRET_PROVIDED,
   stepProblems,
@@ -25,7 +27,7 @@ import {
   type WizardPlan,
   type WizardPlanOptions,
 } from './plan.js';
-import { APPLY_STEP_ID, presetOf, REVIEW_STEP_ID, reviewLines, SLUG_KEY } from './steps/core.js';
+import { APPLY_STEP_ID, NUMBERS_CAPABILITY, presetOf, REVIEW_STEP_ID, reviewLines, SLUG_KEY } from './steps/core.js';
 import { normalizeStackAnswers } from './steps/stack.js';
 
 /** What `apply` receives: the complete answers and the protected values, keyed like their fields. */
@@ -109,6 +111,20 @@ function mayRespondProblem(answers: Answers): string | undefined {
   return key === undefined
     ? undefined
     : `${key} cannot be set during setup, by a flag, --yes or an answers file. A new receptionist never responds on its own; turn responding on yourself after setup.`;
+}
+
+/**
+ * The answer that names a planned adapter, as a refusal (PANT-3021): an adapter choice (`adapters.*`),
+ * the carrier or where Cardea runs, named by the id the planned list shows. Nothing is created.
+ */
+function plannedProblem(answers: Answers): string | undefined {
+  for (const [key, value] of Object.entries(answers)) {
+    if (!(key.startsWith('adapters.') || key === 'reach.carrier' || key === 'where.place' || key === 'where.provider'))
+      continue;
+    const refused = plannedRefusal(value, key === 'reach.carrier' ? NUMBERS_CAPABILITY : undefined);
+    if (refused !== undefined) return `${key}: ${refused}`;
+  }
+  return undefined;
 }
 
 function planOptions(opts: WizardRunOptions): WizardPlanOptions {
@@ -260,7 +276,7 @@ async function askStep(
   // A step whose every question is answered silently (an adapter the earlier answers already chose)
   // is not shown either: there is nothing for the person to read or decide.
   const silentOnly = step.fields.length > 0 && step.fields.every((f) => f.silent === true && f.default !== undefined);
-  if (!silentOnly) prompter.step(step.title, step.help);
+  if (!silentOnly) prompter.step(progressTitle(step), step.help);
   for (;;) {
     // One account's keys go together: once one is left for later, the others of the step wait with it.
     let later = false;
@@ -326,8 +342,8 @@ async function runInteractive(opts: WizardRunOptions, prompter: WizardPrompter):
       prompter.step(step.title, step.help);
       prompter.say([
         ...reviewLines(plan.steps, answers, adapterTitles(opts.registry)),
+        // A capability no adapter serves is not a decision, so the review leaves it out (PANT-3165).
         ...(plan.notes ?? []),
-        ...unavailableLines(plan.unavailable),
       ]);
       const question =
         opts.scope === undefined ? 'Create this receptionist?' : `Change ${opts.scope.capability} like this?`;
@@ -351,6 +367,8 @@ async function runInteractive(opts: WizardRunOptions, prompter: WizardPrompter):
 export async function runWizard(given: WizardRunOptions): Promise<WizardRunResult> {
   const refused = mayRespondProblem(given.answers ?? {});
   if (refused !== undefined) return { ok: false, reason: `${refused} Nothing was created.` };
+  const planned = plannedProblem(given.answers ?? {});
+  if (planned !== undefined) return { ok: false, reason: `${planned} Nothing was created.` };
   // `stack: recommended` and per-piece `stack.<piece>` answers, from any caller, become the plan's own keys.
   const stack = normalizeStackAnswers(given.answers ?? {});
   if (!stack.ok) return { ok: false, reason: `${stack.reason} Nothing was created.` };

@@ -42,3 +42,11 @@ risks:
 references:
 - docs/deep-dive/02-decisions-and-open-questions.md (D17, D38, D46)
 - .pHive/epics/cardea-s10-live-meetings/stories/s10-meet-browser-join.yaml
+implementation_plan: |
+  PANT-2684. Install the receiver hook before navigation. Enable forwarding only after
+  admission and the opening disclosure. Use a bounded stream per receiver and the
+  selected LiveKit speech settings. Never send speaker labels to the provider.
+  Check simultaneous tracks, missing identities, interruption during synthesis or
+  playback, protected lines, silent tracks, failed STT and teardown with offline fakes.
+  Compare timestamps from the same page clock. Keep acoustic live verification separate
+  from local playback scheduling. No new settings or operations (D27).

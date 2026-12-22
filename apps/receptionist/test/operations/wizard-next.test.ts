@@ -118,6 +118,12 @@ describe('wizard.next (UI.74, UI.75)', () => {
       expect(reply.next).toMatchObject({ choiceIndex, skipField });
       answers[skipField] = true;
     }
+    const sound = (await operations.invoke(ctx, 'wizard.next', { answers })) as NextReply;
+    expect(sound.next?.id).toBe('room_sound');
+    expect(sound.next?.fields[0]).toMatchObject({ name: 'room_sound.choice', default: 'none' });
+    for (const field of sound.next?.fields ?? []) {
+      if (field.default !== undefined) answers[field.name] = field.default;
+    }
     const review = (await operations.invoke(ctx, 'wizard.next', {
       answers: {
         ...answers,
@@ -129,6 +135,7 @@ describe('wizard.next (UI.74, UI.75)', () => {
         'forward.label': 'the owner',
         'persona.sound': 'casual',
         'persona.offers': '',
+        'context_asks.now': false,
         'recording.audio_default': false,
         'recording.announce': true,
       },

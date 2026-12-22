@@ -1,13 +1,16 @@
 // The wizard's "Where it runs" choice (D75, s11-where-it-runs). It opens with where Cardea runs:
-// this machine (the default, with an optional user service that starts it at boot) or the operator's
+// this machine (the default), a newly rented server, or the operator’s
 // own server, reached over an SSH host they already use. Then whether the model is hosted or runs on
 // the machine through an OpenAI-compatible server such as Ollama; the model and memory choices follow.
 //
 // Moving to a server is never done by the wizard itself: apply leaves a pending approval for
-// `where.move`, which a person approves at the terminal (D41).
+// `host.rent` or `where.move`, which a person approves at the terminal (D41).
 import type { Answers } from '@cardea/conversation';
+import { OVH, regions } from '../../adapters/host/ovh-us.js';
+import { HOST_CAPABILITY } from '../../adapters/planned.js';
 import { sshHostProblem } from '../../where/host.js';
 import { SERVICE_KINDS } from '../../where/service.js';
+import { choiceOptions, plannedOptions } from '../options.js';
 import type { CoreWizardStep, PlanStep } from '../plan.js';
 
 export const WHERE_PLACE_KEY = 'where.place';
@@ -18,7 +21,7 @@ export const WHERE_MODELS_KEY = 'where.models';
 
 export const THIS_MACHINE = 'this-machine';
 export const OWN_SERVER = 'own-server';
-export const PLACES = [THIS_MACHINE, OWN_SERVER] as const;
+export const PLACES = [THIS_MACHINE, OWN_SERVER, 'rent-server'] as const;
 export const MODEL_PLACES = ['hosted', 'local'] as const;
 
 /** The adapter a local model server is reached through. */
@@ -45,10 +48,38 @@ export const PLACE_STEP: CoreWizardStep = {
       required: true,
       choices: [...PLACES],
       default: THIS_MACHINE,
+      options: choiceOptions({ name: WHERE_PLACE_KEY, choices: PLACES }),
     },
   ],
 };
 
+const RENT_STEP: CoreWizardStep = {
+  id: 'where.provider',
+  title: 'Rent a server for me',
+  help: 'Setup shows a monthly quote. No server is ordered until you approve it and enter your provider token at the terminal.',
+  fields: [
+    {
+      name: 'where.provider',
+      kind: 'choice',
+      label: 'Server provider',
+      choices: [OVH],
+      default: OVH,
+      required: true,
+      options: [...choiceOptions({ name: 'where.provider', choices: [OVH] }), ...plannedOptions(HOST_CAPABILITY)],
+    },
+    {
+      name: 'where.region',
+      kind: 'choice',
+      label: 'Server location',
+      choices: [...regions],
+      default: regions[0],
+      required: true,
+    },
+  ],
+};
+export function wantsRental(answers: Answers): boolean {
+  return answers[WHERE_PLACE_KEY] === 'rent-server';
+}
 // "Boot" in words, and what it means for calls (PANT-2746, f40, f12).
 export const BOOT_STEP: CoreWizardStep = {
   id: WHERE_BOOT_KEY,
@@ -123,7 +154,7 @@ export function wantsOwnServer(answers: Answers): boolean {
 }
 
 export function wantsServiceAtBoot(answers: Answers): boolean {
-  return !wantsOwnServer(answers) && answers[WHERE_BOOT_KEY] === true;
+  return !wantsRental(answers) && !wantsOwnServer(answers) && answers[WHERE_BOOT_KEY] === true;
 }
 
 export function wantsLocalModel(answers: Answers): boolean {
@@ -132,6 +163,7 @@ export function wantsLocalModel(answers: Answers): boolean {
 
 /** The "where it runs" questions that apply to these answers, before the model and memory choices. */
 export function whereSteps(answers: Answers): CoreWizardStep[] {
+  if (wantsRental(answers)) return [PLACE_STEP, RENT_STEP, MODELS_STEP];
   if (wantsOwnServer(answers)) return [PLACE_STEP, HOST_STEP, MODELS_STEP];
   return [PLACE_STEP, BOOT_STEP, ...(answers[WHERE_BOOT_KEY] === true ? [SERVICE_STEP] : []), MODELS_STEP];
 }

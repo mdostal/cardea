@@ -19,6 +19,7 @@ export type ProtectedBlock =
   | 'speech'
   | 'manner'
   | 'persona'
+  | 'context_asks'
   | 'brain';
 
 const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.freeze({
@@ -51,8 +52,16 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'meetings.opening_line': 'meetings',
   'meetings.display_name': 'meetings',
   'meetings.ai_clients_may_join': 'meetings',
+  // Picks which fixed rules text a meeting runs under, and `screen` gives the model its actions back (D41).
+  'meetings.stance': 'meetings',
   // Says this meeting's invitation title aloud in the opening (PANT-3003).
   'meetings.say_title': 'meetings',
+  // Networking mode's intro: operator text and links posted to a meeting chat, and whether it waits (PANT-2766).
+  'meetings.networking.intro_text': 'meetings',
+  'meetings.networking.intro_links.add': 'meetings',
+  'meetings.networking.intro_links.remove': 'meetings',
+  'meetings.networking.intro_post': 'meetings',
+  'meetings.networking.chat_invites': 'meetings',
   'booking.mode': 'booking_settings',
   'booking.hold_in_meetings': 'booking_settings',
   'booking.event_type': 'booking_settings',
@@ -62,6 +71,7 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'booking.time_zone': 'booking_settings',
   // Books a meeting the operator set up without a second look, and sends its invitations (PANT-2718).
   'booking.create_mode': 'booking_settings',
+  'booking.reschedule_mode': 'booking_settings',
   'sellers.signs.add': 'sellers',
   'sellers.signs.remove': 'sellers',
   'sellers.standing_offer': 'sellers',
@@ -78,6 +88,15 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'persona.examples.remove': 'persona',
   'persona.department': 'persona',
   'persona.purpose': 'persona',
+  // The operator's words a context-first ask is drafted from, the same as the standing offer (PANT-2946, G29).
+  'context_asks.opening': 'context_asks',
+  'context_asks.compensation': 'context_asks',
+  'context_asks.scope': 'context_asks',
+  'context_asks.role': 'context_asks',
+  'context_asks.general': 'context_asks',
+  'context_asks.async_video': 'context_asks',
+  'context_asks.screener_call': 'context_asks',
+  'context_asks.closing': 'context_asks',
   // Sends the conversation to a second model, with its own cost (PANT-2904): like choosing an adapter (D41).
   'brain.model': 'brain',
 });

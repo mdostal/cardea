@@ -137,7 +137,9 @@ function tellAllModel(asked) {
         action: null,
         facts: {},
       };
-      const isTurn = request.schema.safeParse(turn).success;
+      // A turn on a path with seller limits also asks whether the sender is pitching: not here.
+      const turns = [turn, { ...turn, pitch: false }];
+      const isTurn = turns.some((one) => request.schema.safeParse(one).success);
       asked.push({
         // False for what is asked after the conversation: the summary and the caller's card.
         isTurn,
@@ -146,7 +148,7 @@ function tellAllModel(asked) {
         history: request.history.map((line) => line.text),
       });
       const after = [{ summary: 'The caller asked a question.' }, { changes: [] }];
-      const value = [turn, ...after].find((one) => request.schema.safeParse(one).success);
+      const value = [...turns, ...after].find((one) => request.schema.safeParse(one).success);
       if (value === undefined) throw new Error('the fake model was asked for something it does not know');
       return { value, usage: { inputTokens: 1, outputTokens: 1 }, finishReason: 'stop', model: 'fake' };
     },
@@ -208,7 +210,12 @@ export async function runAcceptance({ modules, scratch, memoryMcp }) {
       setExitCode,
       ...(person === false
         ? {}
-        : { isTerminal: true, confirm: async () => true, ask: async () => (person === true ? 'approve' : person) }),
+        : {
+            isTerminal: true,
+            confirm: async () => true,
+            ask: async (question) =>
+              person === true ? (/Type "([A-Z0-9]+)" to apply this change/.exec(question)?.[1] ?? '') : person,
+          }),
     });
   async function run(args, person = true) {
     const out = [];

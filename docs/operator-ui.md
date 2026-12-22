@@ -31,7 +31,8 @@ apps/operator-ui/
   src/styles/base.css     base classes from the approved samples; tokens only, no literal values
   src/components/         Button, ConfirmButton, UntrustedText, Transcript, StatusLine, EmptyState, Mark
   src/api/                session, operations (types), client, events (stream and store)
-  src/app/                App, Shell, routes (one line per screen), services, media
+  src/app/                App, Shell, routes (one line per screen), services, media, the offline screen
+                          and the install card
   src/notify/             notification permission, the call-start notification, the banner, the switch
   src/screens/            screens; placeholders until their story lands
   test/                   Vitest tests; test/support has the fakes and render helpers
@@ -49,8 +50,20 @@ generated file is excluded from Biome so formatting never changes it. Styles use
 ## Shell
 
 At the design width (360 to 420 px) the shell is one column: the top bar (mark, receptionist
-switcher, "Install", "Pop out"), the screen, and the bottom navigation (Live, Calls, Messages, Talk, Settings,
-Approvals). From 900 px it is two panes, navigation on the left. The switcher lists receptionists with
+switcher, "Install", "Pop out"), the screen, and the bottom bar. From 900 px it is two panes, with every screen
+in the navigation on the left.
+
+The bottom bar (PANT-2739) holds the screens where the daily flows start: Live, Messages, Meetings and
+Approvals, the two with a count among them. Each is marked `bar: true` in `src/app/routes.tsx`. The fifth
+item, "More", opens a sheet from the bottom (`src/app/MoreSheet.tsx`, a native modal dialog) with every other
+screen in route order, including Inbox. A shortcut to "Set up another receptionist" lets the operator
+reach setup in two taps, just as through Settings on desktop. With the bar and sheet together,
+every screen is at most two taps from any screen, and nothing scrolls sideways. Choosing a screen closes the
+sheet, and so do Close, Escape and a tap outside it. More is marked when the open screen is one of the sheet's.
+Its name stays "More", so a screen reader, or a crawler replaying a press, finds it the same way every time.
+Every control of the bar and the sheet is at least 44 px (`--touch`). At 390 px the bar's five items measure
+57 to 91 px wide (`npm run ui:e2e` with `CARDEA_UI_E2E_MEASURES=1` prints them). `test/app/phone-nav.test.tsx`
+walks from every screen to every screen at 390 px. The switcher lists receptionists with
 `receptionist.list` and selects the first. "Pop out" opens the live panel in a 400 x 720 window. On a
 phone the four less used actions (Install, Devices, Pop out, Sign out) sit in one row under the mark and
 the switcher. The screen is the same element in both layouts, so turning a tablet loses nothing typed.
@@ -64,23 +77,54 @@ page (`/install`, `src/screens/InstallHint.tsx`) is outside the navigation, reac
 standalone`, Threshold Teal as theme colour and Paper as background, and the 192, 512 and maskable 512
 icons. `vite-plugin-pwa` generates `sw.js`, which precaches the built shell (HTML, scripts, styles,
 icons, manifest) and nothing else: it has no runtime caching rule, so an `/api/` request always goes
-to the network and no answer or event is ever stored in a browser cache. Its one route serves
+to the network. The operator listener also sends `Cache-Control: no-store` for every `/api/` response,
+including errors. The worker serves
 `index.html` for navigations outside `/api/`. A new version is downloaded in the background and takes
 over the next time the app is opened. `registerSW.js` registers it from a file, as the CSP forbids
 inline script.
 
+Only the operator listener serves any of it: the manifest, the icons, `sw.js` and `registerSW.js` are
+files of the shell under `/ui/`, so the worker's scope is `/ui/` and the public listener answers its
+fixed 404 for every one of them. The listener sends `index.html`, `sw.js`, `registerSW.js` and the
+manifest with `cache-control: no-cache`, so a browser checks them with the install on every open and
+an update of the install reaches the installed app; the hashed assets keep the default.
+
+**Offline.** The installed app opens from the worker's copy of the shell with no network, but nothing
+it shows was ever stored, so it shows the offline screen (`src/app/Offline.tsx`) over the app: it
+names the install by the address the browser reaches it at (an install has no other name the app could
+know without asking it), says that calls, messages and approvals are never kept on the device, and
+tries again every 15 seconds or on "Try again". The app counts as offline when the browser says so, or
+when a request to the listener gets no answer at all; it then asks `GET /health` (no token, status and
+version only), and any answer, even an error, means the install is there (`src/app/reachability.ts`).
+The screen is a modal dialog over the app, so the page under it, and anything typed there, is as it was
+when the install answers again.
+
+**On the dashboard.** Until Cardea runs as the installed app, the live panel carries an install card
+(`src/app/InstallCard.tsx`) with the steps for the device it is on (computer, Android or iPhone), the
+browser's install offer as a "Add the Cardea app" button on a secure page, how to get it on a phone from
+a computer, and a link to the install page. "Not now" puts it away in that browser (a flag in
+`localStorage`, nothing about any call).
+
 The install page explains installing for the device it runs on, and turns Chrome's and Edge's install
-offer into an "Install Cardea" button. Browsers install apps and allow notifications only in a secure
+offer into a "Add the Cardea app" button. Browsers install apps and allow notifications only in a secure
 context: loopback (`127.0.0.1`, `localhost`) qualifies, so a desktop browser on the same machine can
-install. **A phone on the network needs an https address of the operator's own** (a reverse proxy
-with a certificate, or a private tunnel) in front of the operator listener; Cardea has no certificate
-helper. Over plain http the page says so, shows no install button, and everything else works,
+install. For a phone, choose **Your phone** under **Where it runs** in setup.
+Use Tailscale or your own private HTTPS address with a certificate your phone trusts.
+Over plain http the page says so, shows no install button, and everything else works,
 including the in-page alert.
 
 The icons come from `.pHive/brand/logo/doorway-voice.svg` and `doorway-voice-on-dark.svg` through
 `scripts/icons.mjs` (rasterised with `@resvg/resvg-wasm`, so the bytes are the same on every machine).
 The geometry is copied, never redrawn. `test/pwa/icons.test.ts` fails when a checked-in icon differs
 from a fresh run, so after changing a logo file run `npm run icons -w @cardea/operator-ui`.
+
+Tests: S12.01 in `test/app/pwa-manifest.test.ts` (the real build through the real operator listener)
+and `apps/receptionist/test/http/pwa-listener.test.ts` (the running service with both listeners up:
+installable from the operator listener, nothing from the public one), with the dashboard card in
+`test/app/install-card.test.tsx`; S12.02 in `test/app/service-worker.test.ts`, which runs the generated
+worker and its workbox runtime in a stand-in worker scope (`test/support/service-worker.ts`) and checks
+that the cache holds the shell only, that no API answer is ever stored, and that offline the app opens
+and shows the offline screen, with the screen itself in `test/app/offline.test.tsx`.
 
 ## Call alerts
 
@@ -173,11 +217,18 @@ page naming `npm run build --workspace @cardea/operator-ui`. The public listener
   `src/screens/Devices.tsx`) lists the signed-in browsers (`ui.sessions.list`) and signs any of them
   out after the exact confirmation text. At the terminal: `cardea ui sessions list` and
   `cardea ui sessions revoke <id>`.
-- **A phone on the network.** The operator listener is loopback by default. A phone needs an https
-  address of your own in front of it (a private tunnel or a reverse proxy), with that host name in
-  `CARDEA_UI_HOSTS`; never publish the operator listener to the internet. Plain http over the network
-  (`CARDEA_HOST=0.0.0.0`) works as a page but sends the token unencrypted, and the browser will not
-  install the app or show notifications there.
+- **A phone on the network.** The default is this computer only. To connect over Tailscale,
+  join the phone to the same tailnet and choose Tailscale in setup. Cardea finds the client
+  or downloads a verified Linux x64 or arm64 CLI. The Tailscale daemon must be running.
+  Follow the terminal sign-in link and enable HTTPS certificates. The machine name appears
+  in public certificate logs. Serve forwards only to the operator port. Keep Funnel off.
+  For your own HTTPS proxy, preserve the Host header and use only private DNS answers.
+  Cardea checks a one-time response through the address before accepting its host.
+  `CARDEA_UI_HOSTS` still adds extra trusted hosts. Never publish this listener to the internet.
+  Run `cardea operator-address show` for the address and `cardea doctor` to check it again.
+  Change it with `cardea operator-address set --provider tailscale`, `--provider own_url --url
+  https://desk.home.example` or `--provider none`. The API and MCP expose `operator_address.get`
+  and `operator_address.set`. Changes require approval at the terminal.
 - **What a signed-in browser may call.** The operations these screens use and nothing else, for the
   paired receptionists only; the list is `apps/receptionist/src/control/ui/browser-operations.ts` and
   [control-surfaces.md](control-surfaces.md#browser-sessions) explains it. A screen that needs another
@@ -444,7 +495,8 @@ variable name appears there.
 local port, with the CSP above) and opens it in headless Chromium at 400 x 720 and at 1200 px. It
 signs in with a pairing code on the sign-in screen (the stand-in accepts a fixed sample code), then
 checks the shell, the navigation, the receptionist switcher and both layouts, and steers the sample call:
-take over, say a line, end. There must be no CSP violation and no request to another origin.
+take over, say a line, end. At 390 x 844 it checks that the bottom bar does not scroll sideways, and that
+every control of the bar and of More's sheet is on screen and at least 44 x 44 px. There must be no CSP violation and no request to another origin.
 
 Without an installed browser it prints `skipped: no browser installed` and exits 0. Install one with
 `npx playwright-core install chromium-headless-shell`, or point `CARDEA_UI_E2E_CHROMIUM` at an existing

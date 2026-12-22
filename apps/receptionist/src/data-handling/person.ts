@@ -183,6 +183,84 @@ async function messageIds(db: Store, contactIds: string, callIds: string): Promi
   return rows.map((row) => row.id);
 }
 
+/** Characters that continue an address on either side: a longer address is a different person. */
+const LOCAL_PART = /[a-z0-9._%+-]/;
+const DOMAIN_PART = /[a-z0-9-]/;
+const LABEL_START = /[a-z0-9]/;
+
+/** True when `text` holds `address` (lower case) as a whole address, not inside a longer one. */
+export function holdsWholeAddress(text: string, address: string): boolean {
+  const lower = text.toLowerCase();
+  for (let at = lower.indexOf(address); at >= 0; at = lower.indexOf(address, at + 1)) {
+    const before = lower[at - 1] ?? '';
+    const after = lower[at + address.length] ?? '';
+    const next = lower[at + address.length + 1] ?? '';
+    if (LOCAL_PART.test(before) || DOMAIN_PART.test(after)) continue;
+    if (after === '.' && LABEL_START.test(next)) continue;
+    return true;
+  }
+  return false;
+}
+
+/**
+ * The meeting lines of a person named by email (PANT-3069): the contact review rows whose email is one of
+ * theirs, every chat line and transcript turn in those meetings written by the authors those rows came from
+ * (compared as extraction groups them), and any line anywhere that holds one of the addresses whole. With the lines gone a later extraction cannot
+ * propose the person again; the outbox follows the review rows (`forgetGoneMeetingPeople`).
+ */
+async function meetingLinesOf(
+  db: Store,
+  emails: readonly string[],
+  ownCallIds: string,
+  goneMeetings: readonly string[],
+): Promise<{ contacts: string[]; chat: string[]; turns: string[] }> {
+  if (emails.length === 0) return { contacts: [], chat: [], turns: [] };
+  const addresses = list(emails.map((email) => email.toLowerCase()));
+  // The meetings the person organised go whole; what is in them is not counted twice.
+  const gone = list(goneMeetings);
+  const rows = await db.all<{ id: string; meeting_id: string; evidence: string }>(
+    `select id, meeting_id, evidence from meeting_contacts where meeting_id not in ${IN()}
+       and exists (select 1 from json_each(evidence) e
+         where e.value ->> 'field' = 'email' and lower(e.value ->> 'value') in ${IN()})`,
+    [gone, addresses],
+  );
+  const cited = new Set(
+    rows.flatMap((row) =>
+      (JSON.parse(row.evidence) as { source: string; message: string }[])
+        .filter((e) => e.source === 'chat' || e.source === 'transcript')
+        .map((e) => e.message),
+    ),
+  );
+  const lowered = emails.map((email) => email.toLowerCase());
+  const holdsAddress = (text: string) => lowered.some((address) => holdsWholeAddress(text, address));
+  // Candidates only: authors and addresses are compared below the way extraction compares them.
+  const meetings = list(rows.map((row) => row.meeting_id));
+  const chatRows = await db.all<{ id: string; meeting_id: string; author: string; text: string }>(
+    `select id, meeting_id, author, text from meeting_chat where meeting_id not in ${IN()} and (
+       meeting_id in ${IN()} or exists (select 1 from json_each(?) m where instr(lower(text), m.value) > 0))`,
+    [gone, meetings, addresses],
+  );
+  const turnRows = await db.all<{ id: string; meeting_id: string; author: string | null; text: string }>(
+    `select call_id || ':' || idx as id, calls.meeting_id, speaker as author, text
+     from call_turns join calls on calls.id = call_id
+     where calls.meeting_id is not null and calls.meeting_id not in ${IN()} and call_id not in ${IN()} and (
+       calls.meeting_id in ${IN()} or exists (select 1 from json_each(?) m where instr(lower(text), m.value) > 0))`,
+    [gone, ownCallIds, meetings, addresses],
+  );
+  // An author counts in the meeting their row came from only: a display name is not a person elsewhere.
+  const authorKey = (meetingId: string, author: string) => JSON.stringify([meetingId, author.trim().toLowerCase()]);
+  const authors = new Set(
+    [...chatRows, ...turnRows]
+      .filter((row) => cited.has(row.id) && row.author !== null)
+      .map((row) => authorKey(row.meeting_id, row.author ?? '')),
+  );
+  const theirs = (row: { meeting_id: string; author: string | null; text: string }) =>
+    (row.author !== null && authors.has(authorKey(row.meeting_id, row.author))) || holdsAddress(row.text);
+  const chat = chatRows.filter(theirs);
+  const turns = turnRows.filter(theirs);
+  return { contacts: rows.map((row) => row.id), chat: chat.map((row) => row.id), turns: turns.map((row) => row.id) };
+}
+
 const countOf = async (db: Store, sql: string, params: unknown[]): Promise<number> =>
   Number((await db.get<{ n: number }>(`select count(*) as n from ${sql}`, params))?.n ?? 0);
 
@@ -193,6 +271,7 @@ export async function countPerson(db: Store, found: FoundPerson): Promise<Person
   const callIds = list(calls.map((call) => call.id));
   const messages = await messageIds(db, contacts, callIds);
   const meetings = await organisedBy(db, found.organisers);
+  const lines = await meetingLinesOf(db, found.organisers, callIds, meetings);
   const subjects = list([
     ...calls.map((call) => call.id),
     ...messages,
@@ -206,9 +285,9 @@ export async function countPerson(db: Store, found: FoundPerson): Promise<Person
     knowledge: new Set([...found.localNodeIds, ...found.nodeIds]).size,
     memory: await countOf(db, REMEMBERED, [contacts]),
     calls: calls.length,
-    turns: await countOf(db, `call_turns where call_id in ${IN()}`, [callIds]),
+    turns: (await countOf(db, `call_turns where call_id in ${IN()}`, [callIds])) + lines.turns.length,
     events: await countOf(db, `call_events where call_id in ${IN()}`, [callIds]),
-    messages: messages.length,
+    messages: messages.length + lines.chat.length,
     recordings: calls.reduce((n, call) => n + call.recordingIds.length, 0),
     meetings: meetings.length,
     audit: await countOf(
@@ -256,6 +335,7 @@ export async function deletePerson(
   const callIds = list((await callsOf(tx, found.contactIds)).map((call) => call.id));
   const messages = await messageIds(tx, contacts, callIds);
   const meetings = await organisedBy(tx, found.organisers);
+  const lines = await meetingLinesOf(tx, found.organisers, callIds, meetings);
   const subjects = list([
     ...(JSON.parse(callIds) as string[]),
     ...messages,
@@ -280,6 +360,16 @@ export async function deletePerson(
   ]);
   await tx.run(`delete from calls where id in ${IN()}`, [callIds]);
   await deleteMeetings(tx, meetings);
+  // The person's contact review rows in meetings that stay, and the lines a later extraction would read.
+  const chat = list(lines.chat);
+  await tx.run(
+    `delete from meeting_contacts where id in ${IN()} or exists (select 1 from json_each(evidence) e
+       where e.value ->> 'source' = 'chat' and e.value ->> 'message' in ${IN()})`,
+    [list(lines.contacts), chat],
+  );
+  await tx.run(`delete from meeting_chat where id in ${IN()}`, [chat]);
+  // `forget_meeting_contact` takes the review rows that quote a deleted turn.
+  await tx.run(`delete from call_turns where call_id || ':' || idx in ${IN()}`, [list(lines.turns)]);
   for (const id of found.contactIds) await removeForContact(tx, id);
   const hasOldIds = await tx.get(
     "select 1 as found from sqlite_master where type = 'table' and name = 'old_contact_ids'",
@@ -311,7 +401,7 @@ export async function deletePerson(
     calls,
     turns,
     events,
-    messages: messages.length,
+    messages: messages.length + lines.chat.length,
     meetings: meetings.length,
     audit: audit.changes,
   };

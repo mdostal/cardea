@@ -70,6 +70,11 @@ export interface LiveConversation {
   readonly signal: AbortSignal;
   tick(): GuardVerdict | undefined;
   outcome(): ConversationOutcome | undefined;
+  /**
+   * The facts recorded so far, by key (PANT-2716): what the other party stated, untrusted. A meeting reads
+   * the name from here to read it back once. Optional for hosts without an engine behind them.
+   */
+  facts?(): Readonly<Record<string, string>>;
   finish(how: EndHow): Promise<CallOutcome>;
   /**
    * The channel is done with a conversation it will never `finish`, because the call's one outcome
@@ -83,6 +88,11 @@ export interface LiveConversation {
    * part, not the whole reply. Optional until the engine turn loop provides it.
    */
   noteInterrupted?(heardText: string): void;
+  /**
+   * Somebody else is present or joined (a meeting participant): a passphrase unlock re-locks, and is
+   * not offered again in this session (D94). Returns the re-lock announcement when it was unlocked.
+   */
+  noteOutsideParty?(): string | undefined;
   /**
    * Somebody is speaking right now, the receptionist or the caller, so the silence limit counts from
    * here. A runtime that speaks calls it for as long as either side does. Optional for hosts
@@ -105,6 +115,12 @@ export interface LiveConversation {
    * returned. Optional for hosts without an engine behind them.
    */
   noteExchange?(line: ExchangedLine): GuardVerdict | undefined;
+  /**
+   * What the engine counted so far (PANT-2889): the model's tokens in and out, and the characters of
+   * the operator's lines (they reach the engine, not the event decorator, during a takeover). Facts
+   * only, for the conversation's usage record. Optional for hosts without an engine behind them.
+   */
+  usage?(): { inputTokens: number; outputTokens: number; operatorChars: number };
   /**
    * The receptionist's first line for this session (the greeting, or the
    * message-only line), which the channel shows or speaks before the first

@@ -38,6 +38,8 @@ export const NUMBERS_SEARCH_CAP = 10;
  */
 export interface NumbersAdapter {
   readonly channelId?: string;
+  /** The carrier publishes no number prices; they are quoted on request (Bandwidth, PANT-3026). */
+  readonly pricesOnRequest?: boolean;
   connect(): Promise<{ accountLabel: string; trial: boolean }>;
   search(q: { country: string; areaCode?: string; contains?: string; limit: number }): Promise<NumberOffer[]>;
   buy(offerId: string, confirm: PurchaseConfirmation): Promise<OwnedNumber>;

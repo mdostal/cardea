@@ -73,6 +73,7 @@ describe('J3.117 the meeting settings', () => {
     );
     const row = (name: string) => container.querySelector(`[data-setting="${name}"]`) as HTMLElement;
     await waitFor(() => expect(row('meetings.auto_join')).toBeTruthy());
+    expect(screen.getByText('Open sign-in view')).toBeTruthy();
 
     for (const name of Object.keys(VALUES)) {
       const commands = [...row(name).querySelectorAll('code')].map((code) => code.textContent);
