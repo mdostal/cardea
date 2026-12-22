@@ -288,7 +288,11 @@ export function googleMeet(
         return stopped;
       }
       if (authenticated && !(await authenticated(browser))) return { state: 'refused', reason: 'sign_in_required' };
-      const stt = await resolveStt?.().catch(() => undefined);
+      let unavailable = false;
+      const stt = await resolveStt?.().catch(() => {
+        unavailable = true;
+        return undefined;
+      });
       if (left.signal.aborted) return stopped;
       const tab = await browser.newPage();
       page = meetPage(tab, !!stt);
@@ -330,7 +334,7 @@ export function googleMeet(
       // Room sound never holds up or fails a join; it stops while a person has the conversation.
       const bed = await Promise.resolve(roomSound?.resolve()).catch(() => undefined);
       const chat = panelWriter(tab, url.pathname.split('/')[1] ?? '');
-      const media = mediaFor(page, voice, clock, close, left.signal, chat, stt, !!resolveStt);
+      const media = mediaFor(page, voice, clock, close, left.signal, chat, stt, unavailable);
       if (bed !== undefined && !left.signal.aborted) {
         const joinedPage = page;
         const play = (on: boolean) => {

@@ -30,10 +30,12 @@ import {
   signalWireUnwired,
 } from '../adapters/index.js';
 import { LLM_KEY_SECRET } from '../adapters/llm/descriptor-common.js';
+import { googleLlm } from '../adapters/llm/google.js';
 import { mnemosyneSpacesHere } from '../adapters/memory/mnemosyne/index.js';
 import type { PlivoNumbers } from '../adapters/numbers/plivo/adapter.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
 import { roomSoundClips } from '../adapters/room-sound/clips.js';
+import { googleListening, googleStt } from '../adapters/stt/google.js';
 import { googleSpeech } from '../adapters/tts/google.js';
 import { takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
 import { livekitRuntimeDescriptor, SPEECH_KEY_SECRET } from '../adapters/voice-runtime/livekit/descriptor.js';
@@ -42,6 +44,7 @@ import { CAPABILITY_IDS } from '../capabilities.js';
 import { respondingOf } from '../channels/autonomy.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
 import { LIVE_FACE_ID } from '../character/live-face/index.js';
+import { meetingSpeakingName } from '../character/meeting-name.js';
 import { followCharacterState } from '../character/states.js';
 import { readInstalledCharacter } from '../character/store.js';
 import { meetingBotVoiceOf, withCharacterVoice, writeMeetingBotEnvFile } from '../character/voice.js';
@@ -93,6 +96,7 @@ import { writeWav } from '../room-sound/pcm.js';
 import { DEFAULT_STORAGE_ADAPTER, installStorageChoice, openInstalledRegistry } from '../settings/install.js';
 import { systemStoreSettings } from '../settings/operator-address.js';
 import { meetingsOf, repliesExpireDaysOf, roomSoundOf, sellersOf, textLimitsOf } from '../settings/schema.js';
+import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import {
   createSettingsChooser,
   createSettingsServices,
@@ -1211,8 +1215,27 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   });
   const wiredBrowser = meetBrowserDescriptor({
     async stt(scope) {
-      const runtime = made.get(scope)?.runtime;
-      if (!runtime || !opts.loadMeetingSpeech || process.env.CARDEA_TEST === '1') return;
+      const origin = made.get(scope);
+      if (!origin) return;
+      const { runtime, home } = origin;
+      const { document } = await readReceptionistFile(home, scope.id as Slug, readSettings);
+      const mode = meetingsOf(document).stt;
+      if (mode === 'captions') return;
+      if (mode === 'stt.google') {
+        const key =
+          (await runtime.access.secretsFor(scope.id, googleStt).get(LLM_KEY_SECRET)) ??
+          (await runtime.access.secretsFor(scope.id, googleLlm).get(LLM_KEY_SECRET));
+        const row = await runtime.access.receptionist(scope.id);
+        if (!key || !row) throw new Error('Google listening unavailable');
+        const config = await settingsConfigSource({
+          readSettings: async () => document as unknown as ScreeningSettingsDocument,
+        }).load();
+        return googleListening(key, [
+          meetingSpeakingName(config.receptionistName, readInstalledCharacter(home, scope.id)),
+          row.brand,
+        ]);
+      }
+      if (!opts.loadMeetingSpeech || process.env.CARDEA_TEST === '1') return;
       const choice = await runtime.choose(scope.id, 'voice_runtime');
       const descriptor = livekitRuntimeDescriptor();
       if (choice?.adapterId !== descriptor.id) return;
