@@ -15,6 +15,7 @@ import {
   type LlmAdapter,
   type RecordingControl,
   systemNotice,
+  type Turn,
   type TurnHandler,
 } from '@cardea/conversation';
 import type { AudioHandle, RecordingChange, RecordingMode, RecordingSessions } from './control.js';
@@ -151,7 +152,12 @@ export interface HostRecording {
   /** Starts a carrier recording of a live session; undefined on a path where audio cannot be recorded. */
   audioStarter(sessionId: string): (() => Promise<AudioHandle>) | undefined;
   /** Starts a session's recording state; rejects with `RecordingNotChosenError` before anything is created. */
-  begin(init: { sessionId: string; channelSessionRef: string }): Promise<SessionRecording>;
+  begin(init: {
+    sessionId: string;
+    channelSessionRef: string;
+    /** What the transcript keeps of a turn in place of its text, such as a covered passphrase attempt. */
+    cover?: (turn: Turn) => string | undefined;
+  }): Promise<SessionRecording>;
 }
 
 export function createHostRecording(deps: HostRecordingDeps): HostRecording {
@@ -196,7 +202,7 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
         : undefined;
     },
 
-    async begin({ sessionId, channelSessionRef }) {
+    async begin({ sessionId, channelSessionRef, cover }) {
       const decided = await mode();
       const owner = owners.get(channelSessionRef);
       const joins = owner !== undefined && sessions.state(owner) !== undefined;
@@ -220,7 +226,7 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
         const said = turn.parts.map((part) => (part.type === 'text' ? part.text : '')).join(' ');
         let acknowledge = false;
         // The turn that asks to stop is kept; nothing after it is.
-        sessions.noteTurn(sessionId, 'party', said.trim(), speaker);
+        sessions.noteTurn(sessionId, 'party', (cover?.(turn) ?? said).trim(), speaker);
         speaker = undefined;
         // Asked once: after the caller's own stop there is nothing left that a second request could
         // stop. After the operator's, it still makes the stop final.

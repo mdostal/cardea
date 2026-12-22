@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { deepgramPriceLine } from '../../prices.js';
 import { type PlivoWiring, plivoChannel, settingsSchema } from '../phone-plivo/adapter.js';
 import { deepgram } from '../phone-plivo/media.js';
+import { signalWire } from './protocol.js';
 
 const codecs = ['PCMU@8000h', 'L16@16000h'] as const;
 const settings = settingsSchema
@@ -65,7 +66,7 @@ export function signalWireDescriptor(wire?: (scope: Scope) => Promise<PlivoWirin
         await wire(scope),
         deepgram(key),
         async () => (await scope.secrets.get('SIGNING_KEY'))?.reveal(),
-        codec,
+        signalWire(codec),
       );
     },
   };
