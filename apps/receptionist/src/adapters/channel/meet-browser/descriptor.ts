@@ -66,7 +66,7 @@ export interface MeetBrowserOptions {
   clock?: JoinerClock;
   /** Optional hook that resolves the receptionist's character voice and 0600 env file for the bot. */
   tts?: (scope: Scope) => Promise<TtsAdapter | undefined>;
-  stt?: (scope: Scope) => Promise<StreamingStt | undefined>;
+  stt?: (scope: Scope) => Promise<StreamingStt | 'realtime' | undefined>;
   resolveVoice?: (scope: Scope) => Promise<BotVoiceConfig | undefined> | BotVoiceConfig | undefined;
   /** Optional hook that resolves the receptionist's character camera payload for Google Meet. */
   camera?: (scope: Scope, mode: MeetCameraMode) => Promise<MeetCameraConfig | undefined> | MeetCameraConfig | undefined;

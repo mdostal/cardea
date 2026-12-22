@@ -54,7 +54,7 @@ describe('meetings.joiners (J3.34)', () => {
     expect(pending.status).toBe(202);
     const approval = await h.run(['approve', pending.body.data.pending_approval.id], {
       ...person,
-      ask: async (question: string) => (question.includes('"approve"') ? 'approve' : ''),
+      ask: async (question: string) => /Type "([A-Z0-9]+)" to apply this change/.exec(question)?.[1] ?? '',
     });
     expect(approval.err).toBe('');
     expect(keysHeld(h)).toBe(1);

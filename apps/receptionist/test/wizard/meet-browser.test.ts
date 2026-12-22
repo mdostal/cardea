@@ -35,7 +35,8 @@ const answering = (...lines: (string | (() => string))[]) => {
     confirm: true,
     ask: async (question: string) => {
       questions.push(question);
-      if (question.includes('"approve"')) return 'approve';
+      const code = /Type "([A-Z0-9]+)" to apply this change/.exec(question)?.[1];
+      if (code !== undefined) return code;
       const next = lines.shift();
       if (next === undefined) throw new Error(`nobody answers: ${question}`);
       return typeof next === 'function' ? next() : next;

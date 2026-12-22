@@ -58,7 +58,7 @@ export function mediaFor(
   close: () => Promise<void>,
   left: AbortSignal,
   chat: (text: string) => Promise<void>,
-  stt?: StreamingStt,
+  stt?: StreamingStt | 'realtime',
   configured = false,
 ): TextMeetingMedia {
   const states = new Set<(event: MeetingStateSignal) => void>();
@@ -70,6 +70,8 @@ export function mediaFor(
   const rooms = roomTracker();
   let reads = 0;
   let captioning = false;
+  let unreadable = false;
+  let listening = false;
   /** Somebody else's caption rows as last seen, to tell words still coming through. */
   let theirs = new Map<number, string>();
   let people: number | undefined;
@@ -86,6 +88,10 @@ export function mediaFor(
       if (!left.aborted && !echo.isEcho(line.text)) for (const cb of listeners) cb(line);
     },
     (at) => {
+      if (stt === 'realtime') {
+        mayInterrupt();
+        return;
+      }
       if (!speaking || speaking.signal.aborted || !mayInterrupt()) return;
       speaking.abort();
       void page
@@ -141,6 +147,8 @@ export function mediaFor(
       ears.captions(read(sample.captions, clock.now()));
       if (!left.aborted && !rooms.moving()) {
         const { captionsOn, othersSpeaking } = sample;
+        if (listening && sample.unreadable && !unreadable) report({ fallback: 'no_utterance' });
+        unreadable = listening && !!sample.unreadable;
         const seen = new Map<number, string>();
         let othersCaptioned = false;
         for (const { id, speaker, text } of sample.captions) {
@@ -178,6 +186,31 @@ export function mediaFor(
   );
   return {
     kind: 'text',
+    ...(stt === 'realtime'
+      ? {
+          pcm: () => ({
+            listen(stream, caption, interrupt, metric) {
+              listening = true;
+              report = metric;
+              mayInterrupt = () => {
+                interrupt();
+                return false;
+              };
+              ears.start(stream, caption);
+              void page.capture(ears.frame).then((ok) => {
+                if (!ok) ears.failed();
+              }, ears.failed);
+            },
+            play: (bytes) => page.pcm(bytes),
+            synthesize: async (text, signal) =>
+              (await voice.speak({ text, format: 'wav', signal, timeoutMs: 30000 })).audio,
+            stop: () => {
+              listening = false;
+              ears.pause();
+            },
+          }),
+        }
+      : {}),
     close,
     onState(cb) {
       states.add(cb);
@@ -200,9 +233,10 @@ export function mediaFor(
       void page.stop().catch(() => {});
     },
     listen(allowed, metric) {
+      listening = true;
       mayInterrupt = allowed;
       report = metric;
-      if (!stt) {
+      if (!stt || stt === 'realtime') {
         if (configured) report({ fallback: 'stt_unavailable' });
         return;
       }
@@ -242,7 +276,7 @@ export function googleMeet(
   open: (dir: string) => Promise<MeetBrowser>,
   cameraOpts?: GoogleMeetCameraOptions,
   roomSound?: GoogleMeetRoomSound,
-  resolveStt?: () => Promise<StreamingStt | undefined>,
+  resolveStt?: () => Promise<StreamingStt | 'realtime' | undefined>,
   authenticated?: (browser: MeetBrowser) => Promise<boolean>,
 ) {
   let active: { id: string; close: () => Promise<void> } | undefined;

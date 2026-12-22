@@ -842,7 +842,12 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
               contact,
               settings,
               ...(internalCall !== undefined ? { internalCall } : {}),
-              loadPassphrase: () => runtime.access.secretsFor(slug, elevationSecretOwner).get('PASSPHRASE'),
+              // Read as the session starts, so a rotated phrase counts from the next call.
+              passphrase: settings.passphrase
+                ? await runtime.access.secretsFor(slug, elevationSecretOwner).get('PASSPHRASE')
+                : undefined,
+              // In a meeting others may listen from the start: no passphrase unlock is offered (D94).
+              sharedRoom: meeting !== undefined,
               onEvent: (data) => {
                 deps.live?.bus.publish({
                   scopeId: slug,
