@@ -40,6 +40,19 @@ describe('deterministic monitor', () => {
     expect(monitor.observe(replySays('  BANANA  '))).toEqual({ verdict: 'handoff', reason: 'loop_detected' });
   });
 
+  it('takes back a repeat that was reworded before it was spoken, and only that one', () => {
+    const { monitor } = monitorWithLog({ maxRepeatedReplies: 3 });
+    const replaced = (text: string) => ({ ...replySays(text), type: 'reply_replaced' }) as MonitorEvent;
+    monitor.observe(replySays('Banana.'));
+    monitor.observe(replaced('Banana.')); // Said once: a first occurrence is never taken back.
+    for (let i = 0; i < 4; i += 1) {
+      expect(monitor.observe(replySays('banana!'))).toEqual({ verdict: 'refuse', reason: 'loop_detected' });
+      expect(monitor.observe(replaced('banana!'))).toBeUndefined();
+    }
+    monitor.observe(replySays('Banana.'));
+    expect(monitor.observe(replySays('Banana.'))).toEqual({ verdict: 'handoff', reason: 'loop_detected' });
+  });
+
   it('counts a repeated caller utterance the same way, but not short answers', () => {
     const { monitor } = monitorWithLog({ maxRepeatedReplies: 3 });
     for (let i = 0; i < 6; i += 1) expect(monitor.observe(callerSays('Yes.'))).toBeUndefined();
