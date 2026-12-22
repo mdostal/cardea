@@ -186,6 +186,20 @@ export function mediaFor(
     },
     { once: true },
   );
+  /** Plays speech as it arrives; false when none of it did. */
+  async function stream(speech: NonNullable<TtsAdapter['stream']>, text: string, signal: AbortSignal) {
+    let heard = false;
+    try {
+      for await (const samples of speech({ text, signal, timeoutMs: 30000 })) {
+        if (signal.aborted) break;
+        await page.pcm(Buffer.from(samples));
+        heard = true;
+      }
+    } catch (error) {
+      if (heard || signal.aborted) throw error;
+    }
+    return heard;
+  }
   return {
     kind: 'text',
     ...(stt === 'realtime'
@@ -254,9 +268,13 @@ export function mediaFor(
       speaking = task;
       const end = echo.begin(text);
       try {
-        const { audio } = await voice.speak({ text, format, signal: task.signal, timeoutMs: 30000 });
+        // Heard while it is still being made. A stream that gives nothing leaves it to the finished audio.
+        const streamed = voice.stream ? await stream(voice.stream.bind(voice), text, task.signal) : false;
+        const whole = streamed
+          ? undefined
+          : (await voice.speak({ text, format, signal: task.signal, timeoutMs: 30000 })).audio;
         if (!task.signal.aborted) {
-          const started = await page.play(audio);
+          const started = whole ? await page.play(whole) : await page.drained();
           if (!left.aborted && started !== undefined && speechEnd !== undefined && started >= speechEnd)
             report({ replyMs: Math.round(started - speechEnd) });
         }
