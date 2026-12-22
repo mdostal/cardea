@@ -183,3 +183,16 @@ checks:
     evidence: null
     claims:
       - Vultr
+  - id: host-rent-digitalocean
+    title: Rent a DigitalOcean Droplet
+    criterion: >-
+      With a real DigitalOcean API token, list Droplet sizes and monthly prices and compare one with
+      DigitalOcean's pricing page, then approve one rental, log in as root with the registered key,
+      inspect the Droplet and delete it.
+    where: docs/where-it-runs.md (DigitalOcean)
+    tickets: [PANT-3033]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - DigitalOcean

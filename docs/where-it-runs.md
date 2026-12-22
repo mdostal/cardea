@@ -96,3 +96,15 @@ Request the rental with `cardea host rent <slug> --provider host.vultr --region 
 `cardea host release <instance ID> --provider host.vultr` deletes the instance and its disk after terminal approval; check in the Vultr console that it is gone, since billing stops only then. The registered SSH key stays in the account for the next rental.
 
 Not proven live yet (live check `host-rent-vultr`): the shapes of the plans, regions, operating systems, SSH keys and instances responses the adapter reads. Acceptance runs the host conformance suite against a fake Vultr API.
+
+### DigitalOcean (PANT-3033)
+
+`host.digitalocean` rents a DigitalOcean Droplet, billed by the hour up to the size's monthly price. Choose DigitalOcean under **Rent a server for me**: setup rents nothing and points you to the terminal, because DigitalOcean shows sizes and prices only to an account.
+
+Run `cardea host quote --provider host.digitalocean` and enter a DigitalOcean personal access token (API, Tokens, read and write scope) at the hidden prompt. Cardea reads the available regions and the available Droplet sizes with at least 2 CPUs and 4 GB (no GPU Droplets) and lists every size in every region it is sold in, with DigitalOcean's monthly price. Nothing is hard-coded; every quote and every rental reads them again. `--json` gives the offers to copy.
+
+Request the rental with `cardea host rent <slug> --provider host.digitalocean --region nyc3 --plan <size> --monthly-usd <amount>` and approve it at the terminal with `cardea approve <id>`, entering the token again. The token is used for that operation only and never saved. A changed price stops the rental before anything is created. Cardea registers the public key `id_ed25519.pub` from your SSH directory with DigitalOcean once (as `cardea`, or reuses it when it is already there) and creates a Droplet named `cardea-<region>`, tagged `cardea`, on the newest Debian DigitalOcean offers in that region. DigitalOcean has no order number, so the result names the Droplet ID; keep it. Cardea does not install itself on the Droplet: when `cardea host inspect <Droplet ID> --provider host.digitalocean` shows `active`, find its address in the DigitalOcean console, log in as root, prepare a non-root account with Podman, then run `cardea where move <slug> --host <user>@<address>`.
+
+`cardea host release <Droplet ID> --provider host.digitalocean` deletes the Droplet and its disk after terminal approval; check in the DigitalOcean console that it is gone, since billing stops only then. The registered SSH key stays in the account for the next rental.
+
+Not proven live yet (live check `host-rent-digitalocean`): the shapes of the sizes, regions, images, SSH keys and Droplets responses the adapter reads. Acceptance runs the host conformance suite against a fake DigitalOcean API.
