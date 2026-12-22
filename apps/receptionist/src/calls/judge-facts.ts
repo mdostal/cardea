@@ -316,7 +316,8 @@ export function measuredScores(input: JudgeInput, facts: JudgeFacts): Record<Jud
   };
 }
 
-const ANNOUNCED = /\bI keep notes\b|\b(?:is|are) being recorded\b/i;
+const ANNOUNCED =
+  /\bI(?:.m| am)? (?:keep|take|keeping|taking) notes\b|\bI.ll (?:keep|take) notes\b|\b(?:is|are) being recorded\b/i;
 
 const plainForm = (text: string) => ` ${words(text).join(' ')} `;
 
