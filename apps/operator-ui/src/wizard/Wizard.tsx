@@ -28,12 +28,12 @@ export interface WizardProps {
   capability?: string;
 }
 
-/** The answer a step starts from: an earlier answer, else the default, else the suggestion. */
+/** The answer a step starts from: an earlier answer, else the suggestion, else the default. */
 function withStarts(step: WizardStepView, answers: WizardAnswers): WizardAnswers {
   const next = { ...answers };
   for (const field of step.fields) {
     if (field.kind === 'secret' || next[field.name] !== undefined) continue;
-    const start = field.default ?? (field.silent ? undefined : field.suggested);
+    const start = (field.silent ? undefined : field.suggested) ?? field.default;
     if (start !== undefined) next[field.name] = start;
   }
   return next;

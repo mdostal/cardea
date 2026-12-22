@@ -136,11 +136,13 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   instantly,
   heyreach,
   bothOutreach,
-  calendarIcsFeedDescriptor(),
+  // Offered in this order (PANT-2744): the core calendars first (D49), then the ones that need no
+  // sign-up, and Google last: it needs a Google Cloud client of the operator's own.
   calendarCalcomDescriptor(),
+  calendarCalendlyDescriptor(),
+  calendarIcsFeedDescriptor(),
   calendarCaldavDescriptor(),
   calendarGoogleDescriptor(),
-  calendarCalendlyDescriptor(),
   bookingCalcomDescriptor(),
   bookingCalendlyDescriptor(),
   bookingGoogleDescriptor(),
