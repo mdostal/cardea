@@ -2385,6 +2385,12 @@
                   "null"
                 ]
               },
+              "fix": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "platform": {
                 "type": "string",
                 "enum": [
@@ -2430,6 +2436,7 @@
               "ends_at",
               "state",
               "reason",
+              "fix",
               "platform",
               "way_in",
               "joiner",
@@ -2652,6 +2659,12 @@
                 "null"
               ]
             },
+            "fix": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "platform": {
               "type": "string",
               "enum": [
@@ -2747,6 +2760,7 @@
             "ends_at",
             "state",
             "reason",
+            "fix",
             "platform",
             "way_in",
             "joiner",

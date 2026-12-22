@@ -8,6 +8,7 @@
 // This is application data about this build's adapters. The engine's descriptor is unchanged.
 import type { Answers } from '@cardea/conversation';
 import {
+  BOOKING_GOOGLE_ACCOUNT_FIELD,
   BOOKING_GOOGLE_CALENDAR_FIELD,
   BOOKING_GOOGLE_CLIENT_FIELD,
   BOOKING_GOOGLE_ID,
@@ -144,12 +145,17 @@ const bookingGoogle: AdapterAnswers = (own) => {
   const slotProblem = slotMinutesProblem(own[BOOKING_GOOGLE_SLOT_FIELD]);
   if (slotProblem !== undefined) return { ok: false, reason: `${BOOKING_GOOGLE_SLOT_FIELD} ${slotProblem}` };
   const slot = String(own[BOOKING_GOOGLE_SLOT_FIELD] ?? '').trim();
+  // Stored in lower case, as every address Cardea compares (D69's plus address is made from it).
+  const account = String(own[BOOKING_GOOGLE_ACCOUNT_FIELD] ?? '')
+    .trim()
+    .toLowerCase();
   return {
     ok: true,
     settings: {
       clientId: own[BOOKING_GOOGLE_CLIENT_FIELD],
       calendar,
       ...(slot === '' ? {} : { slotMinutes: Number(slot) }),
+      ...(account === '' ? {} : { account }),
     },
   };
 };
