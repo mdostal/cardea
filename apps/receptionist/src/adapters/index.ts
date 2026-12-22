@@ -16,6 +16,7 @@ import { gmailDescriptor } from './channel/gmail/descriptor.js';
 import { meetBrowserDescriptor } from './channel/meet-browser/descriptor.js';
 import { MEET_BROWSER_ID } from './channel/meet-browser/settings.js';
 import { meetHostedDescriptor } from './channel/meet-hosted/descriptor.js';
+import { bandwidthDescriptor } from './channel/phone-bandwidth/descriptor.js';
 import { plivoDescriptor } from './channel/phone-plivo/descriptor.js';
 import { signalWireDescriptor } from './channel/phone-signalwire/descriptor.js';
 import { telnyxDescriptor } from './channel/phone-telnyx/descriptor.js';
@@ -39,6 +40,7 @@ import { memoryBuiltin } from './memory/builtin/index.js';
 import { memoryMcp } from './memory/mcp/index.js';
 import { memoryMnemosyne } from './memory/mnemosyne/index.js';
 import { circleback } from './notes-source/circleback.js';
+import { numbersBandwidth } from './numbers/bandwidth/descriptor.js';
 import { numbersPlivo } from './numbers/plivo/descriptor.js';
 import { numbersSignalWire } from './numbers/signalwire/descriptor.js';
 import { numbersTelnyx } from './numbers/telnyx/descriptor.js';
@@ -76,6 +78,7 @@ export { storageRestic } from './storage/restic.js';
  */
 export const signalWireUnwired = signalWireDescriptor();
 export const telnyxUnwired = telnyxDescriptor();
+export const bandwidthUnwired = bandwidthDescriptor();
 export const plivoUnwired = plivoDescriptor();
 export const livekitUnwired = livekitRuntimeDescriptor();
 export const phoneTwilioUnwired = phoneTwilioDescriptor();
@@ -113,6 +116,8 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   signalWireUnwired,
   numbersTelnyx,
   telnyxUnwired,
+  numbersBandwidth,
+  bandwidthUnwired,
   numbersPlivo,
   plivoUnwired,
   phoneTwilioUnwired,

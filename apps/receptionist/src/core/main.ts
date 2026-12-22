@@ -12,6 +12,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { createHostedBots, type HostedBots } from '../adapters/channel/meet-hosted/bots.js';
 import { meetHostedDescriptor } from '../adapters/channel/meet-hosted/descriptor.js';
 import { PLIVO } from '../adapters/channel/phone-plivo/adapter.js';
+import { bandwidthDescriptor } from '../adapters/channel/phone-bandwidth/descriptor.js';
 import { plivoDescriptor } from '../adapters/channel/phone-plivo/descriptor.js';
 import { signalWireDescriptor } from '../adapters/channel/phone-signalwire/descriptor.js';
 import { telnyxDescriptor } from '../adapters/channel/phone-telnyx/descriptor.js';
@@ -19,6 +20,7 @@ import { phoneTwilioDescriptor } from '../adapters/channel/phone-twilio/descript
 import { type CallOwners, createCallOwners } from '../adapters/channel/phone-twilio/owners.js';
 import {
   ADAPTERS,
+  bandwidthUnwired,
   installChrome,
   livekitUnwired,
   loadMeetCamera,
@@ -1285,6 +1287,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     [phoneTwilioUnwired, wiredPhone],
     [signalWireUnwired, signalWireDescriptor(desk('SignalWire'))],
     [telnyxUnwired, telnyxDescriptor(desk('Telnyx'))],
+    [bandwidthUnwired, bandwidthDescriptor(desk('Bandwidth'))],
     [plivoUnwired, wiredPlivo],
     [
       livekitUnwired,

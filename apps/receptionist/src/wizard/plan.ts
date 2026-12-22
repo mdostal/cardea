@@ -426,6 +426,8 @@ function choiceStep(
           id !== 'channel.phone-signalwire' &&
           id !== 'numbers.telnyx' &&
           id !== 'channel.phone-telnyx' &&
+          id !== 'numbers.bandwidth' &&
+          id !== 'channel.phone-bandwidth' &&
           id !== 'numbers.plivo' &&
           id !== 'channel.phone-plivo',
       ).length === 1)
@@ -587,8 +589,11 @@ function resolve(
   const carriers = ['plivo', 'twilio'];
   if (registry.get('numbers.signalwire') && registry.get('channel.phone-signalwire')) carriers.push('signalwire');
   if (registry.get('numbers.telnyx') && registry.get('channel.phone-telnyx')) carriers.push('telnyx');
+  if (registry.get('numbers.bandwidth') && registry.get('channel.phone-bandwidth')) carriers.push('bandwidth');
   const phonePath: Readonly<Record<string, string>> =
-    answers['reach.carrier'] === 'signalwire' || answers['reach.carrier'] === 'telnyx'
+    answers['reach.carrier'] === 'signalwire' ||
+    answers['reach.carrier'] === 'telnyx' ||
+    answers['reach.carrier'] === 'bandwidth'
       ? {
           ...PHONE_PATH_ADAPTERS,
           channel: `channel.phone-${answers['reach.carrier']}`,

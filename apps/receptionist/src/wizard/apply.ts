@@ -473,6 +473,11 @@ export function planSetup(
     return refused('Choose SignalWire for both calls and numbers.');
   if ((answers['adapters.channel'] === 'channel.phone-telnyx') !== (answers['adapters.numbers'] === 'numbers.telnyx'))
     return refused('Choose Telnyx for both calls and numbers.');
+  if (
+    (answers['adapters.channel'] === 'channel.phone-bandwidth') !==
+    (answers['adapters.numbers'] === 'numbers.bandwidth')
+  )
+    return refused('Choose Bandwidth for both calls and numbers.');
   if ((answers['adapters.channel'] === 'channel.phone-plivo') !== (answers['adapters.numbers'] === 'numbers.plivo'))
     return refused('Choose Plivo for both calls and numbers.');
   if (answers[CHARACTER_MODE_KEY] === FLAYR) {

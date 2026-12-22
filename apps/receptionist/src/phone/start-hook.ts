@@ -87,7 +87,8 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
           channel?.adapterId === PHONE_TWILIO_ID ||
           channel?.adapterId === 'channel.phone-plivo' ||
           channel?.adapterId === 'channel.phone-signalwire' ||
-          channel?.adapterId === 'channel.phone-telnyx'
+          channel?.adapterId === 'channel.phone-telnyx' ||
+          channel?.adapterId === 'channel.phone-bandwidth'
         ) {
           const line = channel.settings as { acceptFrom?: string; numberE164?: string } | undefined;
           // Shared destinations are reached through the owner's binding.

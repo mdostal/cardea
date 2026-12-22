@@ -36,13 +36,6 @@ export const PLANNED_ADAPTERS: readonly PlannedAdapter[] = Object.freeze([
     ticket: 'PANT-3025',
   },
   {
-    id: 'numbers.bandwidth',
-    capability: 'numbers',
-    label: 'Bandwidth',
-    about: 'A phone company account that holds your number.',
-    ticket: 'PANT-3026',
-  },
-  {
     id: 'numbers.sinch',
     capability: 'numbers',
     label: 'Sinch',
