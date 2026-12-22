@@ -61,6 +61,7 @@
                   "interrupt": {},
                   "onRoom": {},
                   "sendChat": {},
+                  "canEndForAll": {},
                   "onHearing": {}
                 },
                 "required": [
@@ -182,6 +183,7 @@
       "max_minutes",
       "silent",
       "asked_to_leave",
+      "asked_to_end",
       "operator",
       "handed_over",
       "not_admitted",
@@ -332,6 +334,7 @@
           "interrupt": {},
           "onRoom": {},
           "sendChat": {},
+          "canEndForAll": {},
           "onHearing": {}
         },
         "required": [
@@ -437,6 +440,7 @@
       "interrupt": {},
       "onRoom": {},
       "sendChat": {},
+      "canEndForAll": {},
       "onHearing": {}
     },
     "required": [
