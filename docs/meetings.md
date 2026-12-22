@@ -271,7 +271,7 @@ Nobody in the meeting is ever taken for you, whatever they say or call themselve
 |---|---|---|
 | The conversation is done | Screening the meeting, a message was taken or a limit was reached. The model cannot end it by itself | `outcome` |
 | It was asked to | Somebody says "please leave", "leave the meeting", "hang up", "you can go now" or the like | `asked_to_leave` |
-| It was asked to end the call | Where it hosts the meeting, somebody says "end the call", "let's cancel this call" or the like and says yes to "Shall I end the call for everyone now?" It ends the meeting for everybody | `asked_to_end` |
+| It was asked to end the call | Where it hosts the meeting, somebody says "end the call", "let's cancel this call" or the like and nobody has anything else after the wrap-up. It ends the meeting for everybody | `asked_to_end` |
 | The meeting is over by its invitation | Five minutes after its planned end | `scheduled_end` |
 | Your limit | `meetings.max_minutes` after it came in | `max_minutes` |
 | Nobody is left after there was company | 30 seconds; recorders do not count as people | `silent` |
@@ -279,7 +279,7 @@ Nobody in the meeting is ever taken for you, whatever they say or call themselve
 | You ended it | `cardea meetings leave`, or the live view | `operator`, `handed_over` |
 | It was put out, the meeting was closed, or the line went | At once; it does not come back | `removed`, `ended`, `lost` |
 
-Wherever it can still speak, it says that it is leaving. The limits are code and a clock: nothing that is said moves them. One conversation has at most two answers for every minute of `meetings.max_minutes`; talk that is not meant for the receptionist does not count. Anybody in the meeting can send it away. Ending the meeting for everybody takes a clear yes to its question; any other answer goes on with the conversation. Where it does not host the meeting, a request to end the call makes it leave. The phrases are English and fixed, and are matched against what was said, so a sentence like "I have to leave at noon" or "I think we're gonna drop" is not one. In a group, "you can leave now" is not taken as a request, because people say it to each other; with its name it is. A phrase that is missing from the list goes to the model, which cannot end the conversation in a meeting: then you or the host remove it.
+Wherever it can still speak, it says that it is leaving. The limits are code and a clock: nothing that is said moves them. One conversation has at most two answers for every minute of `meetings.max_minutes`; talk that is not meant for the receptionist does not count. Anybody in the meeting can send it away. Before it ends the meeting for everybody it sums the call up in at most three sentences and says "Goodbye, everyone. I am ending the call now, unless there is something else." It ends the call after "okay", "bye" or the like, or after five quiet seconds. Anything else that is said goes on with the conversation. Where it does not host the meeting, a request to end the call makes it leave. The phrases are English and fixed, and are matched against what was said, so a sentence like "I have to leave at noon" or "I think we're gonna drop" is not one. In a group, "you can leave now" is not taken as a request, because people say it to each other; with its name it is. A phrase that is missing from the list goes to the model, which cannot end the conversation in a meeting: then you or the host remove it.
 
 ### Recording
 

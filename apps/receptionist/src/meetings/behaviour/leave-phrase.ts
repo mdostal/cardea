@@ -51,7 +51,7 @@ export function asksToLeave(text: string, { receptionistName, group }: LeaveCont
 }
 
 // Ending the meeting for everybody (s16-closing, D104). Words that ask for it start the closing: the receptionist
-// asks once before it ends anything, so a sentence that is caught by mistake costs one question.
+// says that it is ending the call and waits, so a sentence that is caught by mistake can still be taken back.
 const END_IT = `(?:(?:end|cancel|close|close out|finish|stop|wrap up|cut|cut off|kill|terminate|hang up|hang up on|get off) ${MEETING}|(?:kick|throw|boot|drop|get) (?:us|everyone|everybody|all of us)(?: all)? (?:out|off)(?: of ${MEETING}| ${MEETING})?|(?:end|wrap up|cut|call) it(?: here| there| a day| off)?|hang up(?: now)?|wrap(?: this| things)? up)`;
 const LEAD =
   '(?:(?:how about|what if) (?:we|you)|(?:can|could|would|will|shall|should) (?:we|you)|why dont (?:we|you)|lets|let us|(?:do you know|do you know how|are you able|is there a way|try|go ahead and|you can|we can|you may|we should|i want|i want you|i would like|i would like you|id like|id like you|i need you|im ready|we are ready|were ready|its time) ?(?:how )?(?:to)?)';
@@ -76,7 +76,7 @@ const YES =
 const WAIT =
   /\b(?:wait|hold on|hang on|one more|not yet|dont|do not|actually|before (?:you|we)|another (?:thing|question)|keep going|stay)\b/;
 
-/** Whether the answer to "Shall I end the call?" lets it. Anything unclear is a no: the call goes on. */
+/** Whether what is said after "I am ending the call now, unless there is something else" lets it. Anything unclear goes on. */
 export function agreesToEnd(text: string): boolean {
   const words = plain(text);
   return YES.test(words) && !WAIT.test(words) && !text.includes('?');

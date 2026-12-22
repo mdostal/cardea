@@ -396,8 +396,11 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       // The facts as the engine last reported them, read by the desk notice of the same turn: the engine asks
       // for the progress notice before it asks for the context.
       let progressFacts: Readonly<Record<string, unknown>> = {};
+      let nextNotice: string | undefined;
       const combinedContextHook = async (turn: Turn): Promise<readonly ContentPart[]> => {
         const parts: ContentPart[] = [];
+        if (nextNotice !== undefined) parts.push({ type: 'text', text: nextNotice, origin: 'system_notice' });
+        nextNotice = undefined;
         // The caller asks what it can do: the answer's shape and its one bridge question, by id only.
         if (!policy.takingPart && asksWhatYouDo(partyText(turn))) {
           // Only what this reply may ask: not answered (here or on their card), not let go, not held (PANT-3001).
@@ -530,7 +533,17 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               },
             }),
       });
-      const live = await (deps.wrapEngine?.(calls) ?? calls).begin({ channelSessionRef, contact, mode });
+      // What wraps the engine (a meeting's rules) can add a notice to the next turn.
+      const noted: typeof calls = {
+        ...calls,
+        begin: async (init) => ({
+          ...(await calls.begin(init)),
+          noteForModel: (notice: string) => {
+            nextNotice = notice;
+          },
+        }),
+      };
+      const live = await (deps.wrapEngine?.(noted) ?? calls).begin({ channelSessionRef, contact, mode });
 
       const openingLine = policy.openingLine(mode);
       const pairing = deps.pairing?.({ sessionId, contact, live });

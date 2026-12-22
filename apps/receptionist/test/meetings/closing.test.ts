@@ -1,9 +1,10 @@
-// S16.30 to S16.33: a call the receptionist hosts is closed properly. It hears the request in ordinary words, asks
-// once, ends it for everybody, and does not wait for recorders after the last person left (D104).
+// S16.30 to S16.33: a call the receptionist hosts is closed properly. It hears the request in ordinary words, sums
+// it up, says that it ends it now unless there is something else, ends it for everybody, and does not wait for recorders after the last person left (D104).
 import { afterEach, describe, expect, it } from 'vitest';
+import { CLOSING_QUIET_MS } from '../../src/meetings/behaviour/behaviour.js';
 import { agreesToEnd, asksToEnd } from '../../src/meetings/behaviour/leave-phrase.js';
 import { DESERTED_MS, leaveRule } from '../../src/meetings/behaviour/leave-rules.js';
-import { MEETING_END_QUESTION, MEETING_ENDING_LINE } from '../../src/meetings/behaviour/lines.js';
+import { MEETING_CLOSING_LINE, MEETING_ENDING_LINE, MEETING_RECAP_LINE } from '../../src/meetings/behaviour/lines.js';
 import { type BehaviourHome, behaviourHome, talk } from './behaviour-rig.js';
 
 let h: BehaviourHome | undefined;
@@ -59,26 +60,46 @@ describe('asked to end the call', () => {
   });
 });
 
+const RECAP = 'We talked about the cover. The studio sends a quote on Friday.';
 describe('closing', () => {
-  it('asks once, says goodbye and ends it for everybody as the host', async () => {
-    h = await behaviourHome({ decisions: [talk('Hello.')] });
+  const closing = async (...more: ReturnType<typeof talk>[]) => {
+    h = await behaviourHome({ decisions: [talk(`${RECAP} Anything else you need? Goodbye!`), ...more] });
     h.hosting();
     await h.arrive();
-    const asked = h.modelRequests().length;
-    expect(await h.say('How about we just cancel this call?')).toEqual([MEETING_END_QUESTION]);
-    expect(await h.say('Yes, please.')).toEqual([MEETING_ENDING_LINE]);
-    expect(await h.over()).toEqual(['ended', 'asked_to_end']);
-    expect(h.link.leaveCalls.map(({ reason }) => reason)).toEqual(['asked_to_end']);
-    expect(h.modelRequests()).toHaveLength(asked);
+    expect(await h.say('How about we just cancel this call?')).toEqual([`${RECAP} ${MEETING_CLOSING_LINE}`]);
+    expect(h.link.leaveCalls).toEqual([]);
+    // The model is told that this is the wrap-up, with this turn only.
+    expect(JSON.stringify(h.modelRequests().at(-1)?.input.context)).toContain('Give the wrap-up');
+    return h;
+  };
+
+  it('sums up, says goodbye, and ends it for everybody when nobody has anything else', async () => {
+    const home = await closing();
+    const before = home.spoken().length;
+    await home.pass(CLOSING_QUIET_MS + 2_000);
+    expect(await home.over()).toEqual(['ended', 'asked_to_end']);
+    expect(home.link.leaveCalls.map(({ reason }) => reason)).toEqual(['asked_to_end']);
+    expect(home.spoken()).toHaveLength(before);
   });
 
-  it('goes on when somebody is not done', async () => {
-    h = await behaviourHome({ decisions: [talk('Of course, what is it?')] });
+  it('ends it at once after "okay"', async () => {
+    const home = await closing();
+    expect(await home.say('Okay, bye.')).toEqual([MEETING_ENDING_LINE]);
+    expect(await home.over()).toEqual(['ended', 'asked_to_end']);
+  });
+
+  it('goes on when somebody has something else', async () => {
+    const home = await closing(talk('Of course, what is it?'));
+    expect(await home.say("Hold on a second, I'd like to chat about something.")).toEqual(['Of course, what is it?']);
+    await home.pass(20_000);
+    expect(home.link.leaveCalls).toEqual([]);
+  });
+
+  it('closes with its own words when the model has no recap', async () => {
+    h = await behaviourHome({ decisions: [talk('Is there anything else?')] });
     h.hosting();
     await h.arrive();
-    await h.say('Please end the call.');
-    expect(await h.say('No, one more thing.')).toEqual(['Of course, what is it?']);
-    expect(h.link.leaveCalls).toEqual([]);
+    expect(await h.say('Please end the call.')).toEqual([`${MEETING_RECAP_LINE} ${MEETING_CLOSING_LINE}`]);
   });
 
   it('never offers it in a meeting it does not host', async () => {
