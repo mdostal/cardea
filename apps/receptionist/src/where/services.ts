@@ -4,7 +4,7 @@
 
 import { fileURLToPath } from 'node:url';
 import type { LlmAdapter, Registry } from '@cardea/conversation';
-import {hetzner} from '../adapters/host/hetzner.js';
+import { hetzner } from '../adapters/host/hetzner.js';
 import { ovhUs } from '../adapters/host/ovh-us.js';
 import { checkLocalModel, type ModelCheck } from '../adapters/llm/latency.js';
 import type { HostAdapter } from '../contracts/host.js';
@@ -109,7 +109,7 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
 
   return {
     ...(deps.host ? { host: deps.host } : testing ? {} : { host: ovhUs() }),
-    ...(deps.hetzner ? {hetzner:deps.hetzner}:testing?{}:{hetzner:hetzner()}),
+    ...(deps.hetzner ? { hetzner: deps.hetzner } : testing ? {} : { hetzner: hetzner() }),
     ...(deps.prepareServer ? { prepareServer: deps.prepareServer } : testing ? {} : { prepareServer }),
     async serviceState() {
       const kind = await installedKind(local);

@@ -41,6 +41,10 @@ export async function settleWhere(
 ): Promise<string[]> {
   const lines: string[] = [];
   if (wantsRental(answers)) {
+    if (answers['where.provider'] === 'host.hetzner')
+      return [
+        `Nothing rented yet. Run cardea host quote --provider host.hetzner --json at the terminal, then cardea host rent ${slug} --provider host.hetzner --plan <plan> --region <region> --monthly-usd <amount> --ssh-key <id>`,
+      ];
     if (!where?.host || (answers['where.provider'] ?? OVH) !== OVH)
       return ['No matching server provider available. Nothing rented.'];
     try {
