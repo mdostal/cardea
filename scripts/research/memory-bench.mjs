@@ -265,7 +265,7 @@ export async function runSet({ modules, engine, z, data, answers, scratch, adapt
         // This is a person's own run on a throw-away instance.
         isTerminal: true,
         confirm: async () => true,
-        ask: async () => 'approve',
+        ask: async (question) => /Type "([A-Z0-9]+)" to apply this change/.exec(question)?.[1] ?? '',
       })
       .parseAsync(args, { from: 'user' });
     if (code !== 0) throw new Error(`cardea ${args.slice(0, 3).join(' ')}: ${err.join('').trim()}`);

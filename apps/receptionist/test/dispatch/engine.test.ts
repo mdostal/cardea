@@ -418,7 +418,7 @@ describe('LinkedIn: the draft waits for the operator to send it by hand', () => 
     const run = await h.run(['dispatch', 'submit', SLUG, '--file', file], {
       confirm: true,
       isTerminal: true,
-      ask: async (q: string) => (q.includes('"approve"') ? 'approve' : 'yes'),
+      ask: async (q: string) => /Type "([A-Z0-9]+)" to apply this change/.exec(q)?.[1] ?? 'yes',
     });
     expect(run.err).toBe('');
     const held = await withStore(h.home, (store) => listHeldReplies(store));
@@ -456,7 +456,7 @@ describe('LinkedIn: the draft waits for the operator to send it by hand', () => 
     const sub = await h.run(['dispatch', 'submit', SLUG, '--file', file], {
       confirm: true,
       isTerminal: true,
-      ask: async (q: string) => (q.includes('"approve"') ? 'approve' : 'yes'),
+      ask: async (q: string) => /Type "([A-Z0-9]+)" to apply this change/.exec(q)?.[1] ?? 'yes',
     });
     expect(sub.err).toBe('');
     h.script([{ say: 'Thanks, happy to talk.', action: null }]);
