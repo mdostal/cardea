@@ -32,7 +32,7 @@ function reader(saved, registry) {
         assert.equal(typeof saved[field.name], 'boolean', `Missing explicit decision for ${field.name}`);
       }
       unused.delete(field.name);
-      return saved[field.name] ?? field.default ?? field.suggested ?? '';
+      return saved[field.name] ?? field.suggested ?? field.default ?? '';
     },
     visible(text) {
       for (const id of ids)

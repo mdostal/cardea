@@ -34,6 +34,8 @@ const WEIGHT = { blocker: 3, slowed: 2, minor: 1 };
 export const MAX_CALLS_PER_PERSONA = 90;
 /** Times a persona sees the same refused step before the run fills it with the preselected answer. */
 const TRIES = 3;
+/** Times a browser persona may press Back in one run, so a run that goes back and forth still ends. */
+const MAX_BACKS = 12;
 
 /** The application modules the runner uses, by their path below `src/` (or `dist/`). */
 export const MODULES = {
@@ -337,7 +339,7 @@ function shownFields(step) {
 
 /** One question of the terminal wizard, as the line prompter writes it. */
 export function terminalScreen(header, field, said, refused) {
-  const initial = field.default ?? field.suggested;
+  const initial = field.suggested ?? field.default;
   let prompt;
   if (field.kind === 'boolean') {
     const start = typeof initial === 'boolean' ? initial : true;
@@ -415,12 +417,12 @@ function toChoice(field, value, numbered = false) {
   )?.value;
 }
 
-/** The answer a field starts from in the browser: the earlier one, the default, else the suggestion. */
+/** The answer a field starts from in the browser: the earlier one, the suggestion, else the default. */
 function starts(step, answers) {
   const next = { ...answers };
   for (const field of step.fields) {
     if (field.kind === 'secret' || next[field.name] !== undefined) continue;
-    const start = field.default ?? (field.silent ? undefined : field.suggested);
+    const start = (field.silent ? undefined : field.suggested) ?? field.default;
     if (start !== undefined) next[field.name] = start;
   }
   return next;
@@ -428,8 +430,8 @@ function starts(step, answers) {
 
 /** A value the run puts in when a persona cannot get past a step: what a person would end up choosing. */
 function fallback(field) {
-  if (field.default !== undefined) return field.default;
   if (field.suggested !== undefined) return field.suggested;
+  if (field.default !== undefined) return field.default;
   if (field.kind === 'boolean') return false;
   if (field.kind === 'choice') return field.choices?.[0] ?? '';
   return field.required ? 'example' : '';
@@ -442,10 +444,15 @@ async function browserRun({ persona, deps, run }) {
   let refusedStep;
   let forced;
   let tries = 0;
+  // The steps shown so far, each with the answers it was shown with: Back goes to the one before with
+  // those answers, as the history of the operator UI does (Wizard.tsx; PANT-2744).
+  const history = [];
+  let backs = 0;
   for (let shown = 0; shown < 80; shown += 1) {
     const out = await deps.next(answers);
     if (out.next === null) return out.review;
     const step = out.next;
+    if (history.at(-1)?.step !== step.id) history.push({ step: step.id, answers });
     const refused = refusedStep === step.id ? out.problems.map((p) => p.message) : [];
     tries = refusedStep === step.id ? tries + 1 : 1;
     if (tries > TRIES) {
@@ -464,6 +471,22 @@ async function browserRun({ persona, deps, run }) {
       run.refused.push({ step: step.id, try: tries, problems: refused.map((p) => cleanText(p, 200)) });
     const values = starts(step, answers);
     const value = await persona('step', browserScreen(out, values, refused));
+    if (/\bback\b/i.test(String(value.button)) && history.length > 1 && backs < MAX_BACKS) {
+      history.pop();
+      answers = history.pop().answers;
+      backs += 1;
+      refusedStep = undefined;
+      forced = undefined;
+      tries = 0;
+      run.steps.push({
+        step: step.id,
+        title: step.title,
+        given: ['pressed Back'],
+        notes: cleanNotes(value.notes, step.id),
+      });
+      run.trail.push(`${step.title}: pressed Back`);
+      continue;
+    }
     const questions = shownFields(step);
     const given = [];
     const typedNames = new Set();
@@ -566,7 +589,7 @@ async function terminalRun({ persona, deps, run }) {
           refused = choiceOptionsOf(field).map((option, index) => `  ${index + 1}. ${option.value}`);
           continue;
         }
-        const initial = field.default ?? field.suggested;
+        const initial = field.suggested ?? field.default;
         let answer;
         if (field.kind === 'boolean') {
           answer = typed === '' ? (typeof initial === 'boolean' ? initial : true) : toBoolean(field, typed);
