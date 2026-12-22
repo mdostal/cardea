@@ -57,7 +57,7 @@ const created = z.object({ id: z.string().min(1).max(64) });
 const servers = list(z.object({ properties: z.object({ vmState: z.string().regex(/^[A-Z_]+$/) }) }));
 
 export interface IonosOptions {
-  /** The operator's SSH public key, installed for root; default `~/.ssh/id_ed25519.pub`. */
+  /** The operator's SSH public key, installed for root; defaults to id_ed25519.pub in their SSH directory. */
   publicKey?: () => Promise<string>;
   /** Waits between state checks; tests pass one that returns at once. */
   pause?: (ms: number) => Promise<void>;
