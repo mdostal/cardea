@@ -1,5 +1,6 @@
 import type { AdapterDescriptor, Scope } from '@cardea/conversation';
 import { z } from 'zod';
+import { deepgramPriceLine } from '../../prices.js';
 import { type PlivoWiring, plivoChannel, settingsSchema } from '../phone-plivo/adapter.js';
 import { deepgram } from '../phone-plivo/media.js';
 
@@ -37,7 +38,7 @@ export function signalWireDescriptor(wire?: (scope: Scope) => Promise<PlivoWirin
       {
         id: 'calls',
         title: 'SignalWire calls',
-        help: `Find the signing key under API Credentials in your Space. Create a speech key at https://console.deepgram.com/. ${vetting}`,
+        help: `Find the signing key under API Credentials in your Space. Create a speech key at https://console.deepgram.com/. ${deepgramPriceLine()} ${vetting}`,
         fields: [
           ...fields.map((f) => ({ ...f, kind: 'secret' as const, required: true })),
           { name: 'codec', kind: 'choice', choices: codecs, required: true, label: 'Call audio format' },

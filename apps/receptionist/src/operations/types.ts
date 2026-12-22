@@ -12,6 +12,7 @@ import type { AccountMemoryAccess } from '../core/account-memory.js';
 import type { CallerCardsAccess } from '../core/caller-cards.js';
 import type { ContactsSinkAccess } from '../core/contacts-sink.js';
 import type { MeetingContactServices } from '../core/meeting-contacts.js';
+import type { MeetingCaptureServices } from '../core/meetings-capture.js';
 import type { MeetingChatServices } from '../core/meetings-chat.js';
 import type { MemoryMoveAccess } from '../core/memory-move.js';
 import type { TrySessions } from '../core/stored-try.js';
@@ -563,6 +564,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   meetings?: MeetingsServices;
   /** The chats of a receptionist's meetings (PANT-2758); absent in a process built without them. */
   meetingChat?: MeetingChatServices;
+  /** Local capture of a meeting from the operator's machine (PANT-2762); absent in a process built without it. */
+  meetingCapture?: MeetingCaptureServices;
   meetingContacts?: MeetingContactServices;
   /**
    * The busy times of one receptionist's calendar over a window (PANT-2946), read across the calendars the
