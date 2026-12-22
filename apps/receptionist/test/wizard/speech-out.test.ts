@@ -24,7 +24,8 @@ afterEach(() => {
 
 async function withModel(adapter: 'llm.openai' | undefined): Promise<SetupHome> {
   const h = setupHome();
-  const model: Answers = adapter === undefined ? {} : { 'adapters.llm': adapter, [`${adapter}.model`]: 'gpt-5.4-mini' };
+  const model: Answers =
+    adapter === undefined ? {} : { 'where.skip': false, 'adapters.llm': adapter, [`${adapter}.model`]: 'gpt-5.4-mini' };
   const secrets = adapter === undefined ? undefined : { [`${adapter}.API_KEY`]: Secret.of(SPEECH_KEY) };
   const made = await h.services.initInstance(h.home, request({ ...plainAnswers(SLUG), ...model }, secrets));
   expect(made).toMatchObject({ ok: true });

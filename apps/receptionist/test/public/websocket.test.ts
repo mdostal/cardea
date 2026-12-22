@@ -99,6 +99,47 @@ describe('S1.73 websocket upgrade', () => {
     expect(got).toHaveLength(4);
   });
 
+  it('a handler that takes binary frames gets them in order with text, and can send them', async () => {
+    const id = newRouteId();
+    const got: string[] = [];
+    let read: (() => void) | undefined;
+    const instance = fakeInstance('studio', {
+      ws: {
+        relay: (socket) => {
+          read = () => {
+            socket.onBinary?.((data) => {
+              got.push(`bin:${[...data].join(',')}`);
+              socket.sendBinary?.(Buffer.from([9, 8]));
+            });
+            socket.onMessage((text) => got.push(text));
+          };
+        },
+      },
+    });
+    const server = await mountedServer(memoryBindings({ [id]: { scopeId: 'studio', instance } }));
+    const caller = client(`ws://127.0.0.1:${server.port}/ws/${id}/relay`);
+    caller.socket.binaryType = 'arraybuffer';
+    const binary: number[][] = [];
+    caller.socket.addEventListener('message', (event) => {
+      if (event.data instanceof ArrayBuffer) binary.push([...new Uint8Array(event.data)]);
+    });
+    await caller.opened;
+    caller.socket.send('one');
+    caller.socket.send(new Uint8Array([1, 2]));
+    caller.socket.send('two');
+    await until(() => read !== undefined);
+    read?.();
+    caller.socket.send(new Uint8Array([3]));
+    await until(() => got.length === 4);
+    expect(got).toEqual(['one', 'bin:1,2', 'two', 'bin:3']);
+    await until(() => binary.length === 2);
+    expect(binary).toEqual([
+      [9, 8],
+      [9, 8],
+    ]);
+    expect(caller.socket.readyState).toBe(WebSocket.OPEN);
+  });
+
   it('a frame over the limit closes the socket and never reaches the handler', async () => {
     const id = newRouteId();
     const instance = fakeInstance('studio');

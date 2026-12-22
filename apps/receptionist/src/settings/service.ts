@@ -1608,7 +1608,13 @@ export async function invitationsNeedAPerson(
   const read = await receptionistSettings(home, slug);
   if (!read.ok) return read;
   const [first] = withInvitations(read.settings.document, choice).changed;
-  return first === undefined || isPerson(by) ? { ok: true } : { ok: false, reason: needsAPerson(first.key).message };
+  if (first === undefined || isPerson(by)) return { ok: true };
+  // Said in full, so that an answers file run with --yes knows what to do next (PANT-3220).
+  const next =
+    by.via === 'cli'
+      ? ` Run the same command without --yes and confirm at the prompt, or leave ${first.key} out of the answers to keep it as it is.`
+      : '';
+  return { ok: false, reason: `${needsAPerson(first.key).message}${next}` };
 }
 
 export interface SettingsCore {

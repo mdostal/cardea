@@ -20,8 +20,8 @@ import { isIP } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type Browser, type BrowserContext, chromium, type Page } from 'playwright-core';
-import { chromeForScope, profileOf } from './chrome.js';
-import type { DisplayHold } from './display.js';
+import { ChromeMissingError, chromeForScope, profileOf } from './chrome.js';
+import { type DisplayHold, NoDisplayError } from './display.js';
 
 export const DEBUG_ADDRESS = '127.0.0.1';
 /** Chrome writes the port it chose, and the browser's path, to this file in the profile. */
@@ -282,9 +282,15 @@ export async function attachChrome(dir: string, opts: AttachOptions): Promise<At
 /** Attach mode as Cardea uses it: Google Chrome Stable on the dedicated profile, on the display. */
 export async function openAttachedChrome(dir: string, display: DisplayHold): Promise<AttachedChrome> {
   const binary = chromeForScope(dir);
-  if (!binary || process.env.CARDEA_TEST === '1') throw new Error('Meet profile unavailable');
+  if (process.env.CARDEA_TEST === '1') throw new Error('Meet profile unavailable');
+  if (!binary) throw new ChromeMissingError();
   const { env, adapter } = await display.acquire();
-  if (adapter === 'desktop') throw new Error('A hidden display is required for account sign-in');
+  if (adapter === 'desktop') {
+    throw new NoDisplayError(
+      'account sign-in needs a hidden display, and the display is set to desktop.',
+      'Set display to auto, then run cardea doctor again.',
+    );
+  }
   return attachChrome(dir, { binary, env, ownedOnly: true });
 }
 
