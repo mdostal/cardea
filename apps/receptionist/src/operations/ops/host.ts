@@ -1,7 +1,9 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { cubePlan, datacenterId, IONOS, location as ionosLocation } from '../../adapters/host/ionos.js';
 import { OVH, regions, serviceName } from '../../adapters/host/ovh-us.js';
+import { instanceId, VULTR, vultrPlan, vultrRegion } from '../../adapters/host/vultr.js';
 import { rentSummary } from '../../where/rental.js';
 import { OperationError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
@@ -10,43 +12,76 @@ import { slugField } from './fields.js';
 export { HOST_CAPABILITY } from '../../adapters/planned.js';
 
 const surfaces = { cli: true, api: true, mcp: true };
-const location = { provider: z.literal(OVH).default(OVH), region: z.enum(regions).default(regions[0]) };
+const location = {
+  provider: z.enum([OVH, IONOS, VULTR]).default(OVH),
+  region: z.union([z.enum(regions), ionosLocation, vultrRegion]).default(regions[0]),
+};
 const quoteInput = z.strictObject(location);
 const offer = z.strictObject({
   ...location,
-  plan: z.literal('VPS-2').default('VPS-2'),
+  plan: z.union([z.literal('VPS-2'), cubePlan, vultrPlan]).default('VPS-2'),
   monthlyUsd: z.string().regex(/^\d{1,5}\.\d{2}$/),
 });
-const rentInput = offer.extend({ slug: slugField });
+const quoteOutput = z.union([offer, z.strictObject({ offers: z.array(offer) })]);
+const rentInput = offer
+  .extend({ slug: slugField })
+  .refine(
+    (v) =>
+      v.provider === IONOS
+        ? ionosLocation.safeParse(v.region).success && v.plan !== 'VPS-2'
+        : v.provider === VULTR
+          ? vultrRegion.safeParse(v.region).success && vultrPlan.safeParse(v.plan).success
+          : v.plan === 'VPS-2' && z.enum(regions).safeParse(v.region).success,
+    'Check provider, region and plan.',
+  );
+const serviceId = z.union([serviceName, datacenterId, instanceId]);
 const rentOutput = z.strictObject({
   order: z.number(),
-  service: serviceName.optional(),
+  service: serviceId.optional(),
   installed: z.boolean(),
   lines: z.array(z.string()),
 });
-const target = z.strictObject({ provider: location.provider, service: serviceName });
-const inspection = z.strictObject({ service: serviceName, state: z.string() });
+const target = z
+  .strictObject({ provider: location.provider, service: serviceId })
+  .refine((v) =>
+    v.provider === IONOS
+      ? datacenterId.safeParse(v.service).success
+      : v.provider === VULTR
+        ? instanceId.safeParse(v.service).success
+        : serviceName.safeParse(v.service).success,
+  );
+const inspection = z.strictObject({ service: serviceId, state: z.string() });
 const releaseOutput = z.strictObject({ termination: z.enum(['requested', 'confirmed']), next: z.string() });
 const tokenField = { name: 'ovhAccessToken', label: 'OVH US OAuth access token', required: true };
+const ionosToken = { name: 'ionosToken', label: 'IONOS Cloud API token', required: true };
+const vultrKey = { name: 'vultrApiKey', label: 'Vultr API key', required: true };
+function field(provider: string) {
+  return provider === IONOS ? ionosToken : provider === VULTR ? vultrKey : tokenField;
+}
 const protectedCall = {
   surfaces,
   scopes: ['admin'],
   class: 'approval_required',
   mutates: true,
-  terminalSecrets: () => [tokenField],
-  terminalHelp: () =>
-    'Use a short-lived OVH US OAuth access token with permission for this operation. Cardea does not save it.',
+  terminalSecrets: ({ provider }: { provider: string }) => [field(provider)],
+  terminalHelp: ({ provider }: { provider: string }) =>
+    provider === IONOS
+      ? 'Use an IONOS Cloud API token with access to the contract. Cardea does not save it.'
+      : provider === VULTR
+        ? 'Use a Vultr API key from Account, API. Cardea does not save it.'
+        : 'Use a short-lived OVH US OAuth access token with permission for this operation. Cardea does not save it.',
 } as const;
 
-function provider(ctx: OperationContext) {
-  const adapter = ctx.services.where?.host;
+function adapterFor(ctx: OperationContext, provider: string) {
+  const where = ctx.services.where;
+  const adapter = provider === IONOS ? where?.ionos : provider === VULTR ? where?.vultr : where?.host;
   if (!adapter) throw new OperationError('No host provider available.');
   return adapter;
 }
-function credential(ctx: OperationContext) {
-  const token = ctx.secrets?.get(tokenField.name);
-  if (ctx.via !== 'cli' || ctx.confirmedVia !== 'prompt' || !token?.reveal().trim())
-    throw new OperationError('Approve and enter the OVH US token at the terminal.');
+function credential(ctx: OperationContext, provider: string, approve = true) {
+  const token = ctx.secrets?.get(field(provider).name);
+  if (ctx.via !== 'cli' || (approve && ctx.confirmedVia !== 'prompt') || !token?.reveal().trim())
+    throw new OperationError('Approve and enter the provider token at the terminal.');
   return token;
 }
 // Never return a provider response body or transport exception to a caller.
@@ -56,19 +91,28 @@ async function call<T>(run: () => Promise<T>): Promise<T> {
   } catch (error) {
     if (error instanceof OperationError) throw error;
     throw new OperationError(
-      'OVH US could not complete the request. Check the offer, permissions and order status before retrying.',
+      'The provider could not complete the request. Check the offer, permissions and order status before retrying.',
     );
   }
 }
-export const hostQuote: Operation<typeof quoteInput, typeof offer> = {
+export const hostQuote: Operation<typeof quoteInput, typeof quoteOutput> = {
   name: 'host.quote',
-  description: 'Show the current OVH US VPS-2 monthly price in USD.',
+  description: 'Show current monthly server prices in USD.',
   input: quoteInput,
-  output: offer,
+  output: quoteOutput,
   surfaces,
   scopes: ['read'],
   mutates: false,
-  handler: (ctx, { region }) => call(async () => offer.parse(await provider(ctx).quote(region))),
+  terminalSecrets: ({ provider }) => (provider === IONOS ? [ionosToken] : []),
+  handler: (ctx, { provider, region }) =>
+    call(async () => {
+      const adapter = adapterFor(ctx, provider);
+      if (provider === OVH) return offer.parse(await adapter.quote(region));
+      if (!adapter.list) throw new OperationError('No provider catalog available.');
+      // Vultr shows its plans and prices without an account; IONOS only to the token's contract.
+      const token = provider === VULTR ? undefined : credential(ctx, provider, false);
+      return quoteOutput.parse({ offers: await adapter.list(token) });
+    }),
 };
 export const hostRent: Operation<typeof rentInput, typeof rentOutput> = {
   ...protectedCall,
@@ -79,8 +123,8 @@ export const hostRent: Operation<typeof rentInput, typeof rentOutput> = {
   output: rentOutput,
   confirm: { required: () => true, scriptable: false, describe: rentSummary },
   async handler(ctx, input) {
-    const token = credential(ctx);
-    const adapter = provider(ctx);
+    const token = credential(ctx, input.provider);
+    const adapter = adapterFor(ctx, input.provider);
     const where = ctx.services.where;
     if (!where) throw new OperationError('The SSH installer is unavailable.');
     const rows = await ctx.services.listReceptionists(ctx.home);
@@ -92,10 +136,26 @@ export const hostRent: Operation<typeof rentInput, typeof rentOutput> = {
       try {
         await writeFile(marker, 'attempted', { flag: 'wx', mode: 0o600 });
       } catch {
-        throw new OperationError('Cannot claim this order. Check OVH orders before requesting another rental.');
+        throw new OperationError('Cannot claim this order. Check provider orders before requesting another rental.');
       }
     }
     const order = await call(() => adapter.rent(input, token));
+    if (input.provider === IONOS)
+      return {
+        ...order,
+        installed: false,
+        lines: [
+          `IONOS data center ${order.service} on contract ${order.order}. Do not order again. Find the server address in the IONOS console, prepare a non-root account with Podman, then run cardea where move ${input.slug} --host user@address.`,
+        ],
+      };
+    if (input.provider === VULTR)
+      return {
+        ...order,
+        installed: false,
+        lines: [
+          `Vultr instance ${order.service}. Do not order again. When cardea host inspect ${order.service} --provider host.vultr shows running, find its address in the Vultr console, log in as root with your key, prepare a non-root account with Podman, then run cardea where move ${input.slug} --host user@address.`,
+        ],
+      };
     const lines = [`OVH US order ${order.order}. Do not order again.`];
     let installed = false;
     if (order.service) {
@@ -121,38 +181,50 @@ export const hostInspect: Operation<typeof target, typeof inspection> = {
   input: target,
   output: inspection,
   mutates: false,
-  confirm: { required: () => true, scriptable: false, describe: ({ service }) => `Inspect OVH US server ${service}.` },
-  handler: (ctx, { service }) => call(() => provider(ctx).inspect(service, credential(ctx))),
+  confirm: {
+    required: () => true,
+    scriptable: false,
+    describe: ({ service, provider }) => `Inspect ${provider} server ${service}.`,
+  },
+  handler: (ctx, { service, provider }) =>
+    call(() => adapterFor(ctx, provider).inspect(service, credential(ctx, provider))),
 };
 export const hostRelease: Operation<typeof target, typeof releaseOutput> = {
   ...protectedCall,
   name: 'host.release',
-  description: 'Request or confirm termination of an OVH US server.',
+  description: 'Request or confirm termination of a server.',
   input: target,
   output: releaseOutput,
-  terminalSecrets: () => [
-    tokenField,
-    {
-      name: 'terminationToken',
-      label: 'Email confirmation token (leave blank to request termination)',
-      required: false,
-    },
-  ],
+  terminalSecrets: ({ provider }) =>
+    provider === IONOS || provider === VULTR
+      ? [field(provider)]
+      : [
+          tokenField,
+          {
+            name: 'terminationToken',
+            label: 'Email confirmation token (leave blank to request termination)',
+            required: false,
+          },
+        ],
   confirm: {
     required: () => true,
     scriptable: false,
-    describe: ({ service }) => `Terminate OVH US server ${service}. Data on this server will be lost.`,
+    describe: ({ service, provider }) => `Terminate ${provider} server ${service}. Data on this server will be lost.`,
   },
-  async handler(ctx, { service }) {
+  async handler(ctx, { service, provider }) {
     const termination = await call(() =>
-      provider(ctx).release(service, credential(ctx), ctx.secrets?.get('terminationToken')),
+      adapterFor(ctx, provider).release(service, credential(ctx, provider), ctx.secrets?.get('terminationToken')),
     );
     return {
       termination,
       next:
-        termination === 'confirmed'
-          ? 'Check the termination date at OVH.'
-          : `Check the administrator email and run cardea host release ${service} with the confirmation token.`,
+        provider === IONOS
+          ? 'Check in the IONOS console that the data center is gone.'
+          : provider === VULTR
+            ? 'Check in the Vultr console that the instance is gone; billing stops then.'
+            : termination === 'confirmed'
+              ? 'Check the termination date at OVH.'
+              : `Check the administrator email and run cardea host release ${service} with the confirmation token.`,
     };
   },
 };

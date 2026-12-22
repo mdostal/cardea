@@ -66,13 +66,6 @@ export const PLANNED_ADAPTERS: readonly PlannedAdapter[] = Object.freeze([
     ticket: 'PANT-3028',
   },
   {
-    id: 'host.ionos',
-    capability: HOST_CAPABILITY,
-    label: 'IONOS',
-    about: 'Rents a server for you at IONOS, after you approve it at the terminal.',
-    ticket: 'PANT-3029',
-  },
-  {
     id: 'host.contabo',
     capability: HOST_CAPABILITY,
     label: 'Contabo',
@@ -85,13 +78,6 @@ export const PLANNED_ADAPTERS: readonly PlannedAdapter[] = Object.freeze([
     label: 'Hetzner',
     about: 'Rents a server for you at Hetzner, after you approve it at the terminal.',
     ticket: 'PANT-3031',
-  },
-  {
-    id: 'host.vultr',
-    capability: HOST_CAPABILITY,
-    label: 'Vultr',
-    about: 'Rents a server for you at Vultr, after you approve it at the terminal.',
-    ticket: 'PANT-3032',
   },
   {
     id: 'host.digitalocean',
