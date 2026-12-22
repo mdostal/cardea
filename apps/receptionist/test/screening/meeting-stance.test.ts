@@ -103,6 +103,8 @@ describe('the policy of a meeting (PANT-2716)', () => {
     expect(text).toMatch(
       /say so kindly and plainly, in one short sentence about that very question, and do not give in/,
     );
+    // It made up what the company does once the repeated offer was gone (PANT-3267).
+    expect(text).toMatch(/you do not have that information, and never guess it from the name/);
     // One offer, not one in every answer (PANT-3267).
     expect(text).toMatch(/do not say again what you can do or offer, unless somebody asks/);
     expect(text).toMatch(/you may ask one short question about that need/);
