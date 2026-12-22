@@ -67,7 +67,16 @@ describe('persona simulation fixes (S11.20)', () => {
   });
 
   it('f08, f09, f11, f17: an adapter step names the piece, says what it is for and which one is recommended', () => {
-    const answers = { brand: 'Example Desk', slug: 'example-desk', type: 'full', 'where.models': 'hosted' };
+    // The less common integrations open their pickers once ticked under "More integrations" (PANT-3161).
+    const answers = {
+      brand: 'Example Desk',
+      slug: 'example-desk',
+      type: 'full',
+      'where.models': 'hosted',
+      'integrations.more': true,
+      'integrations.outreach_check': true,
+      'integrations.notes_source': true,
+    };
     const llm = stepOf(answers, 'adapters.llm');
     expect(llm?.title).toBe('Choose the conversation model');
     expect(llm?.fields[0]?.label).toBe('Conversation model');
