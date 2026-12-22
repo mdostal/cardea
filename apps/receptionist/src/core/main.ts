@@ -134,7 +134,6 @@ import {
   secretHeld,
   withFixedSecrets,
 } from './adapters.js';
-import { deskService } from './desk.js';
 import { agentChannelFindings, createAgentPeerServices, createAgentPeers } from './agent-peers.js';
 import { createBookingServices } from './booking.js';
 import { createCalendarBusy } from './calendar-busy.js';
@@ -146,6 +145,7 @@ import { type ConnectedSide, channelAwareResolve, createConnectedSide } from './
 import { createContactLinksServices } from './contact-links.js';
 import { openContactsSink } from './contacts-sink.js';
 import { hasSomethingToExpire, openDataHandling, type RetentionSchedule, startRetention } from './data-handling.js';
+import { deskService } from './desk.js';
 import { type AdapterFinding, runDoctor } from './doctor.js';
 import {
   closeCoreStores,

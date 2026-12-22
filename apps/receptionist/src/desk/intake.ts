@@ -22,7 +22,7 @@ import { migrate } from '../store/migrate.js';
 import { openStore, type Store } from '../store/sqlite.js';
 import { INSTANCE_DB, REGISTRY_APPLICATION_ID, REGISTRY_MIGRATIONS } from '../store/system-store.js';
 import {
-  DESK_CATEGORIES,
+  type DESK_CATEGORIES,
   type DeskClass,
   type DeskFacts,
   type DeskRules,
@@ -171,10 +171,9 @@ const toConnection = (row: ConnectionRow): DeskConnection => ({
 });
 
 async function activeConnectionIn(store: Store, provider: 'linkedin'): Promise<DeskConnection | undefined> {
-  const row = await store.get<ConnectionRow>(
-    "select * from desk_connections where provider = ? and state = 'active'",
-    [provider],
-  );
+  const row = await store.get<ConnectionRow>("select * from desk_connections where provider = ? and state = 'active'", [
+    provider,
+  ]);
   return row === undefined ? undefined : toConnection(row);
 }
 
@@ -329,7 +328,9 @@ export function readDeskItem(home: HomePath, id: string): Promise<{ item: DeskIt
 
 /** Groups items of one sender on one connection; a hash, so the sender's address is not a key. */
 export function deskThreadKey(connectionId: string, profile: string): string {
-  return createHash('sha256').update(JSON.stringify([connectionId, profile])).digest('hex');
+  return createHash('sha256')
+    .update(JSON.stringify([connectionId, profile]))
+    .digest('hex');
 }
 
 async function rulesAt(store: Store, revision: number): Promise<DeskRules | undefined> {

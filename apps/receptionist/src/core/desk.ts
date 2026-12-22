@@ -22,11 +22,11 @@ import {
   type StagedArrival,
 } from '../desk/intake.js';
 import { readDeskRules } from '../desk/store.js';
+import type { HomePath } from '../home/resolve.js';
 import { RefusedOperationError } from '../operations/registry.js';
 import { parseSlug } from '../store/slug.js';
-import { SCAM_SIGNALS } from '../triage/types.js';
 import { createTriage } from '../triage/triage.js';
-import type { HomePath } from '../home/resolve.js';
+import { SCAM_SIGNALS } from '../triage/types.js';
 import type { linkedinService } from './linkedin.js';
 import type { AdapterMechanism } from './main.js';
 
@@ -107,8 +107,7 @@ export function deskService(mechanism: AdapterMechanism, linkedin: LinkedinServi
         });
         const flags = [...new Set(decision.signals.map((s) => s.signal))].sort();
         const suspect =
-          decision.route === 'quarantine_scam' ||
-          flags.some((f) => (SCAM_SIGNALS as readonly string[]).includes(f));
+          decision.route === 'quarantine_scam' || flags.some((f) => (SCAM_SIGNALS as readonly string[]).includes(f));
         return { verdict: suspect ? 'suspect' : 'clear', flags };
       },
       async classify(text) {

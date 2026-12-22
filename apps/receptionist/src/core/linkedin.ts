@@ -11,10 +11,10 @@ import {
 } from '../adapters/channel/dm-bridge.js';
 import { draftMessage, LINKEDIN, type Paste } from '../adapters/channel/linkedin-paste.js';
 import type { RecallHook } from '../calls/recall.js';
-import { activeDeskConnection, DeskHoldError } from '../desk/intake.js';
 import { TEXT_CONVERSATION_LIMITS } from '../channels/text/limits.js';
 import { deriveContactId } from '../contracts/contact.js';
 import type { SellersConfig } from '../contracts/index.js';
+import { activeDeskConnection, DeskHoldError } from '../desk/intake.js';
 import { noteInbound } from '../dispatch/service.js';
 import { RefusedOperationError } from '../operations/registry.js';
 import { getHeldReply, holdReply } from '../replies/store.js';
@@ -66,12 +66,7 @@ export function linkedinService(
   // `desk` is set when the install desk hands this receptionist an item (S13.17): the reply is filed under
   // the item's reference, an existing one is returned as is, and a refusal the operator must look at is a
   // DeskHoldError so the desk holds the item instead of retrying it.
-  async function draft(
-    home: HomePath,
-    slug: Slug,
-    input: DirectMessage | SignedMessage,
-    desk?: { ref: string },
-  ) {
+  async function draft(home: HomePath, slug: Slug, input: DirectMessage | SignedMessage, desk?: { ref: string }) {
     const refuse = (message: string) =>
       desk === undefined ? new RefusedOperationError(message) : new DeskHoldError('destination_refused');
     const sender = party(input);
