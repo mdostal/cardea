@@ -88,6 +88,16 @@ describe('the calendar answers file and the invite address (PANT-3220)', () => {
     expect(run.err).toBe('');
     expect(await meetingsOf(rig)).toMatchObject({ select: 'every_event', invite_address: DESK });
   });
+
+  it('a file that says no to meetings and still names the address is refused, and nothing is stored (PANT-3161)', async () => {
+    rig = await googleRig();
+    const file = answersFile(rig, ['meetings.join: false', `meetings.invite_address: ${DESK}`]);
+    const run = await rig.setup.run([...CALENDAR_WIZARD, '--answers', file], undefined, person);
+    expect(run.code).toBe(1);
+    expect(run.err).toContain('meetings.invite_address is not a question of this wizard');
+    expect(await calendarOf(rig)).toBeNull();
+    expect(await meetingsOf(rig)).toBeUndefined();
+  });
 });
 
 describe('the proposed address (PANT-3220, D69)', () => {
