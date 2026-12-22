@@ -1,5 +1,5 @@
 import type { AdapterDescriptor } from '@cardea/conversation';
-import { NUMBER_STEP, TwilioNumbersSettingsSchema } from '../twilio/descriptor.js';
+import { numberStep, TwilioNumbersSettingsSchema } from '../twilio/descriptor.js';
 import { plivoNumbers } from './adapter.js';
 
 const fields = [
@@ -23,7 +23,7 @@ export const numbersPlivo: AdapterDescriptor<'numbers'> = {
       help: 'Create or open your account at https://console.plivo.com/ and enter the Auth ID and Auth Token from the dashboard. Cardea stores both for this receptionist.',
       fields: fields.map((f) => ({ ...f, kind: 'secret', required: true })),
     },
-    NUMBER_STEP,
+    numberStep('plivo'),
   ],
   async doctor(ctx) {
     for (const { name } of fields)
