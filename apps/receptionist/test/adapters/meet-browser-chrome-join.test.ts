@@ -16,7 +16,7 @@ const target = {
 function harness(
   label: string,
   hold = false,
-  opts: { host?: boolean; guest?: boolean; authenticate?: () => Promise<boolean> } = {},
+  opts: { lobby?: boolean; host?: boolean; guest?: boolean; authenticate?: () => Promise<boolean> } = {},
 ) {
   const clock = meetingClock();
   const clicks: string[] = [];
@@ -39,7 +39,9 @@ function harness(
     release = resolve;
   });
   const close = vi.fn(async () => release());
+  const lobby = 'Please wait until a meeting host brings you into the call';
   const visible = [
+    ...(opts.lobby ? [lobby] : []),
     ...(opts.host ? ['Host controls'] : []),
     'Leave call',
     label,
@@ -65,7 +67,8 @@ function harness(
     async innerText() {
       return label;
     },
-    async waitFor() {
+    async waitFor(options?: { state?: string }) {
+      if (opts.lobby && name.test(lobby) && options?.state === 'hidden') await waiting;
       if (hold && name.test('Leave call')) await waiting;
     },
   });
@@ -101,7 +104,7 @@ function harness(
   const open = vi.fn(async () => ({ close, newPage: async () => page }) as unknown as BrowserContext);
   const meet = googleMeet('/desk', async () => voice, clock, open, { onChat }, undefined, undefined, opts.authenticate);
   const joiner = createMeetBrowserJoiner({ botUrl: 'http://127.0.0.1:8765', clock, meet });
-  return { onChat, hostile, page, clock, joiner, clicks, filled, spoken, audio, close, open };
+  return { release, onChat, hostile, page, clock, joiner, clicks, filled, spoken, audio, close, open };
 }
 
 it('ends the call for everyone from the host dialog after leaving', async () => {
@@ -146,6 +149,18 @@ it.each(['Join now', 'Ask to join'])('S10.02 handles %s through the real meeting
     'left',
   ]);
   expect(JSON.stringify([rig.events, rig.logs])).not.toContain('Any appointments?');
+});
+
+it('waits for the host lobby to clear even with Leave call visible', async () => {
+  const h = harness('Join now', false, { lobby: true });
+  const onWaiting = vi.fn();
+  const joining = h.joiner.join({ meetingId: MEETING_ID, target, signal: new AbortController().signal, onWaiting });
+  await settle();
+  expect(onWaiting).toHaveBeenCalledOnce();
+  expect(h.clicks).toEqual(['Join now']);
+  h.release();
+  expect(await joining).toMatchObject({ state: 'joined' });
+  await h.joiner.dispose();
 });
 
 it('caps the wait at five minutes and refuses foreign links before opening Chrome', async () => {

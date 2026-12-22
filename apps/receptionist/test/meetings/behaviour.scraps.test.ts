@@ -44,3 +44,44 @@ it.each([
   media.release();
   await session.end({ by: 'caller_hung_up' });
 });
+
+it('a voice in the silence after goodbye cancels departure before its caption arrives', async () => {
+  const clock = meetingClock();
+  const media = scriptedTextMedia();
+  let voice!: () => boolean;
+  media.listen = (callback) => {
+    voice = callback;
+  };
+  const behaviour = createMeetingBehaviour({
+    clock,
+    names: { receptionistName: 'Desk', answersFor: 'Studio' },
+    listen: 'addressed',
+  });
+  const scripted = createScriptedConversation(() => ({ say: 'Noted.' }), 'voice');
+  const contact = { contactId: 'meeting:test-contact', assurance: 'claimed' as const };
+  const conversation = await behaviour
+    .wrap({ begin: async () => scripted })
+    .begin({ channelSessionRef: 'fixture', contact });
+  const session = startTextSession({
+    media,
+    conversation,
+    contact,
+    timers: clock,
+    mayInterrupt: behaviour.mayInterrupt,
+    closing: behaviour.closing,
+    cancelEnd: behaviour.cancelEnd,
+  });
+  await session.announced;
+  media.hear('Please leave the meeting.');
+  await settle();
+  expect(behaviour.closing()).toBe('goodbye');
+  clock.elapse(4500);
+  expect(voice()).toBe(false);
+  await settle();
+  clock.elapse(5000);
+  await settle();
+  media.hear('Wait, hold on.');
+  await settle();
+  expect(media.spoken.at(-1)).toBe("I'm still here. Go ahead.");
+  await session.end({ by: 'caller_hung_up' });
+});

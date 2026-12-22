@@ -90,7 +90,9 @@ export function mediaFor(
         mayInterrupt();
         return;
       }
-      if (!speaking || speaking.signal.aborted || !mayInterrupt()) return;
+      // A voice can also cancel a pending exit during the silence after playback.
+      const may = mayInterrupt();
+      if (!speaking || speaking.signal.aborted || !may) return;
       speaking.abort();
       void page
         .stop()

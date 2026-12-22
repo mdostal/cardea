@@ -158,6 +158,12 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
   // Browser TTS supplies no word offsets. Drop the interrupted reply from model
   // history instead of assuming the caller heard a complete answer.
   function interruptible(text?: string, speaker?: string) {
+    // The recognizer may deliver words after the entire listening window.
+    if (text === undefined && deps.closing?.() && !stopper.signal.aborted) {
+      deps.cancelEnd?.();
+      kick();
+      return speaking === 'reply';
+    }
     if (deps.mayInterrupt?.(text, speaker) === false) return false;
     if (deaf || stopper.signal.aborted || !speaking || speaking === 'whole') return false;
     if (media.listen && speaking === 'reply') {
