@@ -179,6 +179,8 @@ export const ADAPTER_ANSWERS: Readonly<Record<string, AdapterAnswers>> = Object.
     settings: { codec: own.codec },
     copies: [{ name: 'CLIENT_SECRET', from: 'numbers.bandwidth.CLIENT_SECRET' }],
   }),
+  'numbers.sinch': numbersTwilio,
+  'channel.phone-sinch': (_own) => ({ ok: true, settings: {} }),
   'numbers.plivo': numbersTwilio,
   'channel.phone-plivo': (own) => {
     const parsed = routing(own);
