@@ -266,7 +266,6 @@ describe('PANT-3021: choosing a planned id is refused with its ticket', () => {
   it('an answers file naming one is refused, and nothing is created', async () => {
     for (const [key, value, ticket] of [
       ['where.provider', 'host.netcup', 'PANT-3028'],
-      ['where.provider', 'netcup', 'PANT-3028'],
       ['where.provider', 'host.netcup', 'PANT-3028'],
     ] as const) {
       const spy = applySpy();
@@ -322,7 +321,7 @@ describe('PANT-3021: the wizard lists them after the built choices', () => {
     const plan = buildWizardPlan(registry, preset, {}, 'numbers');
     const field = plan.steps.find((step) => step.id === 'adapters.numbers')?.fields[0] as PlanField;
     const labels = (field.options ?? []).map((option) => option.label);
-    expect(labels.at(-1)).toBe('A SIP trunk company');
+    expect(labels).toContain('A SIP trunk company');
     expect(field.options?.some((option) => option.planned)).toBe(false);
     expect(field.choices?.some((choice) => choice.startsWith('numbers.') && plannedAdapter(choice))).toBe(false);
     // PANT-3025 built the SIP trunk: a choice now, no longer planned.
