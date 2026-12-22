@@ -102,12 +102,11 @@ export function monthlyCostLine(steps: readonly PlanStep[], answers: Answers): s
       : `${COST_LINE_START} not known.${notCounted}`;
   }
   const total = parts.reduce((sum, part) => sum + part.amount, 0);
-  const what = byPhone
-    ? `${COST_CALLS} calls of ${COST_CALL_MINUTES} minutes`
-    : `${COST_CALLS} conversations; no phone number, so nothing for a number or call minutes`;
+  const what = byPhone ? `${COST_CALLS} calls of ${COST_CALL_MINUTES} minutes` : `${COST_CALLS} conversations`;
   return [
     `${COST_LINE_START} about ${usd(total)} for ${what}`,
     `(${parts.map((part) => `${part.name} ${usd(part.amount)}`).join(', ')}), at typical prices as of ${PRICES_AS_OF}.`,
-    `Billed by ${listed(billers)}, not Cardea; more calls cost more in step.${notCounted}`,
+    ...(byPhone ? [] : ['No phone number, so nothing for a number or call minutes.']),
+    `Billed by ${listed(billers)}, not Cardea; twice the calls cost about twice as much.${notCounted}`,
   ].join(' ');
 }
