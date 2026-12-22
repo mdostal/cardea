@@ -63,7 +63,7 @@ const CLOSING_WORDS_MS = 20_000;
 /** The most sentences of the recap before that. */
 const RECAP_SENTENCES = 3;
 const WRAP_UP_NOTICE =
-  'The call ends after this reply. Give the wrap-up in at most three short sentences: what was talked about, and the next step with who does it. Only what was said in this call. No question, no offer and no goodbye.';
+  'The call ends after this reply. Give the wrap-up in at most three short sentences: what was talked about, and the next step with who does it. Only what was said in this call. No question, no offer, no goodbye and no action.';
 /** Where nobody reports who joins, the first words to the receptionist this soon are from who was there. */
 const FIRST_WORDS_MS = 60_000;
 /** Roughly how long one character takes to say, for a way in that does not report the end of speech. */
