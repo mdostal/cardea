@@ -176,6 +176,18 @@ describe('limits (S1.10)', () => {
     });
   });
 
+  it('a repeat that was reworded before it was spoken is not counted', () => {
+    const counter = createLimitCounter(defaultLimits);
+    counter.note({ type: 'reply', text: 'I do not know.' });
+    counter.note({ type: 'reply_replaced', text: 'Never said.' });
+    expect(counter.totals().repeats).toBe(0);
+    for (let i = 0; i < 6; i += 1) {
+      expect(counter.note({ type: 'reply', text: 'I do not know.' })).toBeUndefined();
+      counter.note({ type: 'reply_replaced', text: 'I do not know.' });
+    }
+    expect(counter.totals().repeats).toBe(0);
+  });
+
   it('repeats compare normalised replies, cost units are input plus four times output', () => {
     expect(normaliseReply('Could you  repeat THAT?')).toBe(normaliseReply('could you repeat that'));
     expect(costUnits({ inputTokens: 3, outputTokens: 2 })).toBe(11);
