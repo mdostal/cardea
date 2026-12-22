@@ -153,9 +153,10 @@ export function createSipLine(opts: SipLineOptions): SipLine {
       const end = await session.done;
       how = end.how;
       const handoff = handoffFor(conversation.outcome());
-      if (end.by === 'engine' && handoff.kind === 'forward' && caller) {
+      const targetId = handoff.kind === 'forward' ? handoff.targetId : undefined;
+      if (end.by === 'engine' && targetId !== undefined && caller) {
         await workerGone(link, wiring.timers);
-        how = { by: 'forward_result', result: await forward(room, caller.identity, handoff.targetId) };
+        how = { by: 'forward_result', result: await forward(room, caller.identity, targetId) };
       } else if (keepRoom(room)) {
         // A forward with no caller left to put through.
         await control.deleteRoom(room).catch(() => {});

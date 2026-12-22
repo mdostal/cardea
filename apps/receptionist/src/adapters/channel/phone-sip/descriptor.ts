@@ -44,7 +44,7 @@ export const SipSettingsSchema = z.strictObject({
   /** Absent: the carrier preset's. */
   forwardMode: z.enum(SIP_FORWARD_MODES).optional(),
   maxConcurrentCalls: z.number().int().min(1).max(20).default(3),
-  bridge: SipBridgeSchema.default({}),
+  bridge: SipBridgeSchema.prefault({}),
 });
 export type SipSettings = z.infer<typeof SipSettingsSchema>;
 

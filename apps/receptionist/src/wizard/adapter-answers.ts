@@ -155,6 +155,9 @@ const bookingGoogle: AdapterAnswers = (own) => {
   };
 };
 
+/** An adapter that asks nothing and stores no settings. */
+const noSettings: AdapterAnswers = () => ({ ok: true, settings: {} });
+
 /** The SIP trunk step asks the numbers as one line of text; the stored settings hold them as a list. */
 const phoneSip: AdapterAnswers = (own) => {
   const parsed = SipSettingsSchema.safeParse({
@@ -186,7 +189,7 @@ export const ADAPTER_ANSWERS: Readonly<Record<string, AdapterAnswers>> = Object.
     return { ok: true, settings: parsed.data, copies: [{ name: 'AUTH_TOKEN', from: 'numbers.plivo.AUTH_TOKEN' }] };
   },
   'channel.phone-twilio': phoneTwilio,
-  'numbers.sip-trunk': () => ({ ok: true, settings: {} }),
+  'numbers.sip-trunk': noSettings,
   [PHONE_SIP_ID]: phoneSip,
   [NUMBERS_TWILIO_ID]: numbersTwilio,
   [LIVEKIT_RUNTIME_ID]: livekit,
