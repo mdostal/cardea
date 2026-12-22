@@ -16,7 +16,7 @@ import {
   TtsError,
   type TtsErrorKind,
 } from '@cardea/conversation';
-import { generateSpeech, NoSpeechGeneratedError, type SpeechModel } from 'ai';
+import { APICallError, generateSpeech, NoSpeechGeneratedError, type SpeechModel } from 'ai';
 import { classifySdkError } from '../llm/ai-sdk.js';
 import type { LlmFailure } from '../llm/errors.js';
 import { googleSpeechSamples } from './google-stream.js';
@@ -190,6 +190,10 @@ export function createGoogleSpeech(opts: OpenAiSpeechOptions): TtsAdapter {
   return createSpeechAdapter(
     opts,
     (apiKey, fetchImpl) => createGoogleGenerativeAI({ apiKey, fetch: fetchImpl }).speech(opts.model),
-    (apiKey, req, signal) => googleSpeechSamples({ ...opts, apiKey }, req, signal),
+    (apiKey, req, signal) => googleSpeechSamples({ ...opts, apiKey, refused }, req, signal),
   );
 }
+
+/** A refused speech stream as the SDK's own error, so `classifySdkError` reads it like any other call. */
+const refused = (statusCode: number, url: string) =>
+  new APICallError({ message: 'speech stream refused', url, requestBodyValues: {}, statusCode });

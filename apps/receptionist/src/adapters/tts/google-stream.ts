@@ -1,13 +1,18 @@
 // Google speech as it is made. The AI SDK (ai 7.1.5, @ai-sdk/google 4.0.139) streams no Google voice, so
 // this asks the same Gemini API for server-sent events. The rest of the application sees `TtsAdapter` only.
-import { APICallError } from '@ai-sdk/provider';
 import type { SpeechRequest } from '@cardea/conversation';
 
 const BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
 
-/** Mono 16-bit samples at 24 kHz, in order, always whole samples. Throws what `classifySdkError` reads. */
+/** Mono 16-bit samples at 24 kHz, in order, always whole samples. Throws `opts.refused(status, url)` when Google says no. */
 export async function* googleSpeechSamples(
-  opts: { model: string; voice: string; apiKey: string; fetchImpl?: typeof fetch },
+  opts: {
+    model: string;
+    voice: string;
+    apiKey: string;
+    fetchImpl?: typeof fetch;
+    refused: (statusCode: number, url: string) => Error;
+  },
   req: Omit<SpeechRequest, 'format'>,
   signal: AbortSignal,
 ): AsyncGenerator<Uint8Array> {
@@ -35,12 +40,7 @@ export async function* googleSpeechSamples(
   });
   if (!response.ok || !response.body) {
     await response.body?.cancel().catch(() => {});
-    throw new APICallError({
-      message: 'speech stream refused',
-      url,
-      requestBodyValues: {},
-      statusCode: response.status,
-    });
+    throw opts.refused(response.status, url);
   }
   let line = '';
   let odd = Buffer.alloc(0);
