@@ -15,6 +15,7 @@ import {
   slotMinutesProblem,
 } from '../adapters/booking/google/index.js';
 import { routing } from '../adapters/channel/phone-plivo/descriptor.js';
+import { PHONE_SIP_ID, SipSettingsSchema, splitList } from '../adapters/channel/phone-sip/descriptor.js';
 import { SAME_ACCOUNT_FIELD } from '../adapters/channel/phone-twilio/descriptor.js';
 import {
   EMBEDDINGS_REUSE_FIELD,
@@ -154,6 +155,19 @@ const bookingGoogle: AdapterAnswers = (own) => {
   };
 };
 
+/** The SIP trunk step asks the numbers as one line of text; the stored settings hold them as a list. */
+const phoneSip: AdapterAnswers = (own) => {
+  const parsed = SipSettingsSchema.safeParse({
+    carrier: own.carrier,
+    trunkHost: own.trunk_host,
+    numbers: splitList(typeof own.numbers === 'string' ? own.numbers : undefined),
+    transport: own.transport,
+    ...(own.forward_mode === undefined ? {} : { forwardMode: own.forward_mode }),
+  });
+  if (!parsed.success) return { ok: false, reason: 'Check the SIP trunk host and numbers (+E.164, comma separated).' };
+  return { ok: true, settings: parsed.data };
+};
+
 export const ADAPTER_ANSWERS: Readonly<Record<string, AdapterAnswers>> = Object.freeze({
   'llm.openai': llm,
   'llm.anthropic': llm,
@@ -172,6 +186,8 @@ export const ADAPTER_ANSWERS: Readonly<Record<string, AdapterAnswers>> = Object.
     return { ok: true, settings: parsed.data, copies: [{ name: 'AUTH_TOKEN', from: 'numbers.plivo.AUTH_TOKEN' }] };
   },
   'channel.phone-twilio': phoneTwilio,
+  'numbers.sip-trunk': () => ({ ok: true, settings: {} }),
+  [PHONE_SIP_ID]: phoneSip,
   [NUMBERS_TWILIO_ID]: numbersTwilio,
   [LIVEKIT_RUNTIME_ID]: livekit,
   [GEMINI_LIVE_RUNTIME_ID]: geminiLive,

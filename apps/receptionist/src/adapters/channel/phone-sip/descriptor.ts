@@ -76,7 +76,7 @@ export function sipChannel(settings: SipSettings, username: string, password: st
     maxConcurrentCalls: settings.maxConcurrentCalls,
   });
   return {
-    traits: Object.freeze({ kind: 'live' as const, supportsDtmf: false }) as SipChannel['traits'],
+    traits: { kind: 'live', features: ['audio'] },
     line,
     bridge: settings.bridge,
     async run() {

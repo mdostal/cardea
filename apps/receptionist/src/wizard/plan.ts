@@ -385,7 +385,9 @@ function choiceStep(
           id !== 'numbers.signalwire' &&
           id !== 'channel.phone-signalwire' &&
           id !== 'numbers.plivo' &&
-          id !== 'channel.phone-plivo',
+          id !== 'channel.phone-plivo' &&
+          id !== 'numbers.sip-trunk' &&
+          id !== 'channel.phone-sip',
       ).length === 1)
   )
     field.silent = true;
@@ -544,8 +546,11 @@ function resolve(
   const carrierDefault = hasPlivo && !legacyTwilio ? 'plivo' : 'twilio';
   const carriers = ['plivo', 'twilio'];
   if (registry.get('numbers.signalwire') && registry.get('channel.phone-signalwire')) carriers.push('signalwire');
+  if (registry.get('numbers.sip-trunk') && registry.get('channel.phone-sip')) carriers.push('sip-trunk');
   const phonePath: Readonly<Record<string, string>> =
-    answers['reach.carrier'] === 'signalwire'
+    answers['reach.carrier'] === 'sip-trunk'
+      ? { channel: 'channel.phone-sip', numbers: 'numbers.sip-trunk', voice_runtime: 'voice_runtime.livekit' }
+      : answers['reach.carrier'] === 'signalwire'
       ? { ...PHONE_PATH_ADAPTERS, channel: 'channel.phone-signalwire', numbers: 'numbers.signalwire' }
       : (answers['reach.carrier'] ?? carrierDefault) === 'plivo'
         ? { ...PHONE_PATH_ADAPTERS, channel: 'channel.phone-plivo', numbers: 'numbers.plivo' }

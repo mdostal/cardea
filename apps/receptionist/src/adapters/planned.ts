@@ -36,13 +36,6 @@ export const PLANNED_ADAPTERS: readonly PlannedAdapter[] = Object.freeze([
     ticket: 'PANT-3024',
   },
   {
-    id: 'numbers.sip-trunk',
-    capability: 'numbers',
-    label: 'A phone line from a SIP trunk company',
-    about: 'Calls reach Cardea over a SIP trunk, from Commio first, then Flowroute, DIDWW, voip.ms or Plivo Zentrunk.',
-    ticket: 'PANT-3025',
-  },
-  {
     id: 'numbers.bandwidth',
     capability: 'numbers',
     label: 'Bandwidth',
