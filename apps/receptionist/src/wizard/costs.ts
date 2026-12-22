@@ -21,11 +21,11 @@ const PROVIDER_NAMES: Readonly<Record<StudyProvider, string>> = Object.freeze({
   anthropic: 'Anthropic',
 });
 
-/** The adapter a piece uses: the answer, else the row "How it is built" lists for it. */
-function adapterFor(capability: string, steps: readonly PlanStep[], answers: Answers): string | undefined {
-  const answered = answers[`adapters.${capability}`];
+/** The adapter under an answer key (`adapters.llm`): the answer, else the row "How it is built" lists for it. */
+function adapterFor(key: string, steps: readonly PlanStep[], answers: Answers): string | undefined {
+  const answered = answers[key];
   if (typeof answered === 'string') return answered === 'none' ? undefined : answered;
-  const row = steps.flatMap((step) => step.stack ?? []).find((candidate) => candidate.capability === capability);
+  const row = steps.flatMap((step) => step.stack ?? []).find((candidate) => `adapters.${candidate.capability}` === key);
   return row?.state === 'skipped' ? undefined : (row?.adapter ?? undefined);
 }
 
@@ -75,7 +75,7 @@ export function monthlyCostLine(steps: readonly PlanStep[], answers: Answers): s
     if (choice !== undefined && choice !== 'skip') parts.push({ name: 'number', amount: price.numberMonthly });
     parts.push({ name: 'minutes', amount: minutes * price.callMinute });
     billedBy(price.name);
-    const runtime = adapterFor('voice_runtime', steps, answers);
+    const runtime = adapterFor('adapters.voice_runtime', steps, answers);
     if (runtime === 'voice_runtime.gemini_live') {
       parts.push({ name: 'speech', amount: minutes * GEMINI_LIVE_PRICE.minute });
       billedBy(GEMINI_LIVE_PRICE.name);
@@ -86,7 +86,7 @@ export function monthlyCostLine(steps: readonly PlanStep[], answers: Answers): s
       billedBy(DEEPGRAM_PRICE.name);
     }
   }
-  const llm = adapterFor('llm', steps, answers);
+  const llm = adapterFor('adapters.llm', steps, answers);
   if (llm !== undefined) {
     const model = modelCost(llm, answers);
     if (model === null) unknown.push('the model');
