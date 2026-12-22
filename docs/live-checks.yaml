@@ -98,6 +98,23 @@ checks:
       - google meet
       - joins calls
 
+  - id: meet-extension-join
+    title: A real Google Meet join through the Cardea extension
+    criterion: >-
+      In the receptionist's own Chrome profile, signed in once by hand with the Cardea extension loaded,
+      Cardea joins a real Meet with no automation, test or debugging switch and no debugging port, turns
+      captions on, reads and writes the chat, follows a breakout room and back, and leaves. Doctor's
+      recovery steps are shown once with the extension removed and once with the profile signed out.
+      Recorded separately from the fixture tests (apps/receptionist/test/adapters/meet-browser/extension-*.test.ts).
+    where: docs/meetings.md (Google Meet in Chrome)
+    tickets: [PANT-3236]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - cardea extension
+      - meet extension
+
   - id: signalwire-calls
     title: SignalWire purchase, audio and forwarding
     criterion: >-
