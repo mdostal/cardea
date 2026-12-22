@@ -5,9 +5,10 @@
 //
 // While the model answers, a turn goes to the engine under a signal that `take` can abort; a reply
 // that had not left by then never does. While an operator answers, the engine is told about each
-// turn (`noteExchange`) and no model is called: the turn counts for the limits and the monitor, and
-// joins the history as the caller's words. The lines are kept as they happen, not at the release, so
-// the summary of a call that ends during a takeover has them too. The rules are never touched.
+// turn (`noteExchange`) and no model is called. The engine is told the call is held (`hold`), so the
+// turn counts for the duration and DTMF limits but not the turn limits, silence is not counted, and
+// the turn joins the history as the caller's words (PANT-3303). The lines are kept as they happen,
+// not at the release, so the summary of a call that ends during a takeover has them too. The rules are never touched.
 import type { ReplyEvent, Turn } from '@cardea/conversation';
 import type { CallOutcome, ConversationHost, EndHow, LiveConversation } from '../contracts/index.js';
 import type { TakeoverService } from './service.js';
@@ -73,6 +74,7 @@ function steered(inner: LiveConversation, mode: 'screen' | 'message_only', servi
       endAs ??= how;
     },
     stop: () => stopped.abort(),
+    hold: (held) => inner.hold?.(held),
   });
   // A conversation the engine ended takes no further action, whenever the channel gets to finish it.
   signal.addEventListener('abort', unregister, { once: true });
