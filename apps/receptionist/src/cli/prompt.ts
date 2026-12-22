@@ -284,13 +284,15 @@ export function createPrompter(streams: PromptStreams = {}): WizardPrompter {
           }),
         );
       }
+      const offered = typeof initial === 'string' ? initial : undefined;
       return answered(
         await text({
           ...io,
           message: label(field),
-          placeholder: typeof initial === 'string' ? initial : undefined,
-          defaultValue: typeof initial === 'string' ? initial : undefined,
-          validate: (value) => validate(value ?? ''),
+          placeholder: offered,
+          defaultValue: offered,
+          // Enter on an empty line takes what is offered, so that is what gets checked (PANT-3222).
+          validate: (value) => validate(value || (offered ?? '')),
         }),
       );
     },

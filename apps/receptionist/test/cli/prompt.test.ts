@@ -284,7 +284,8 @@ it('typing a calendar ID replaces primary, while Enter accepts it', async () => 
     const { prompter, type } = terminal();
     const answer = prompter.ask(
       { name: 'calendar', label: 'Calendar', kind: 'text', required: true, default: 'primary' },
-      () => undefined,
+      // As the wizard checks a required field: an empty value is refused.
+      (value) => (value === '' ? 'needs a value' : undefined),
     );
     await type([...replacement, '\r']);
     expect(await answer).toBe(replacement || 'primary');
