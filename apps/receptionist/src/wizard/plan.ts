@@ -25,13 +25,13 @@ import { bookingStep } from './booking-event.js';
 import { choiceWords } from './choice-words.js';
 import { homeCountry } from './number-format.js';
 import { type ChoiceOption, choiceOptions, labelChoices, optionLabel, plannedOptions } from './options.js';
+import { sharedCalendar } from './shared-account.js';
 import { ACCOUNTS_SECTION, type AccountsAsk, accountsStep } from './steps/accounts.js';
 import { ANSWERS_SECTION, type AnswersAsk, answeringEnabled, answersRulesStep, answersStep } from './steps/answers.js';
 import {
   answersMeetings,
   asksForAddress,
   asksMeetings,
-  CALENDAR_POLICY_NOTE,
   type InvitationsAsk,
   invitationsStep,
   inviteAddressStep,
@@ -60,6 +60,7 @@ import {
   NUMBERS_CAPABILITY,
   REVIEW_STEP,
   SECRET_LATER,
+  SECRET_PROVIDED,
   SETUP_CHOICES,
   type SetupChoice,
   setupGroup,
@@ -258,14 +259,8 @@ export const NO_ADAPTER = 'none';
 /** Offered only where a Mnemosyne server with install spaces answers (PANT-2794). */
 const MEMORY_MNEMOSYNE = 'memory.mnemosyne';
 
-/**
- * What an answers document holds for a `secret` field once its value is held elsewhere: typed at the
- * prompt, or read by the answers loader from a file. The value itself is never an answer.
- */
-export const SECRET_PROVIDED = '[provided]';
-
 export type { ChoiceOption };
-export { laterCommand, SECRET_LATER };
+export { laterCommand, SECRET_LATER, SECRET_PROVIDED };
 
 /** Every registered adapter's name by its id, as the review shows an adapter (PANT-2742). */
 export function adapterTitles(registry: Registry): Map<string, string> {
@@ -606,7 +601,6 @@ function resolve(
   /** The phone path's own steps apply once its adapters are chosen. */
   let stagesNumber = false;
   let needsPublicAddress = false;
-  let hasCalendar = false;
   /** Whether it joins online meetings from the calendar: asked once a calendar is chosen (PANT-3161). */
   let joins = false;
   /** The integrations this build can connect, in the type's order: the checklist's boxes. */
@@ -681,6 +675,8 @@ function resolve(
         ? []
         : chosen.wizardSteps
             .filter((step) => step.when === undefined || step.when(own))
+            // Cal.com booking on the Cal.com calendar of this run: the account is asked once, on the calendar (PANT-3165).
+            .filter(() => only !== undefined || sharedCalendar(chosen.id, answers) === undefined)
             .map((step) => adapterStep(chosen, step, preset.current));
     if (inStack) {
       // Piece by piece: each choice, then the chosen adapter's own steps.
@@ -696,7 +692,6 @@ function resolve(
     // Whatever the calendar, it is asked once whether the receptionist joins meetings from it, no by
     // default on the phone path (PANT-3161); which events are invitations follows a yes only.
     if (ask.capability === CALENDAR_CAPABILITY) {
-      hasCalendar = true;
       const kept = preset.invitations?.auto_join;
       group.adapterSteps.push(
         coreStep(joinMeetingsStep(kept !== undefined ? kept !== 'off' : answersMeetings(answers) || !byPhone)),
@@ -744,7 +739,6 @@ function resolve(
     if (canRecordMeetings) meetingRecording.push(coreStep(MEETING_RECORDING_STEP));
     else notes.push(MEETING_RECORDING_UNSUPPORTED_NOTE);
   }
-  if (hasCalendar) notes.push(CALENDAR_POLICY_NOTE);
   const accounts = preset.id === 'internal-call-centre' ? [coreStep(accountsStep(preset.accounts))] : [];
   if (only === ANSWERS_SECTION) {
     return { steps: [...answering, coreStep(REVIEW_STEP), coreStep(APPLY_STEP)], unavailable, notes };
