@@ -3,6 +3,9 @@
 // them. Each is billed by the provider named, never by Cardea (D8). Update the figure, its date and its
 // source together.
 
+/** The month the figures below were read, as the wizard says it. */
+export const PRICES_AS_OF = 'December 2026';
+
 /** What one phone carrier typically charges for a US local number and its inbound minutes. */
 export interface CarrierPrice {
   /** The carrier as the operator reads it. */
@@ -13,23 +16,20 @@ export interface CarrierPrice {
   callMinute: number;
   /** True when the carrier's own speech is in `callMinute`; otherwise a separate speech service is billed. */
   speechIncluded: boolean;
-  /** The month the figures were read, as the wizard says it. */
-  asOf: string;
 }
 
 export const CARRIER_PRICES: Readonly<Record<string, CarrierPrice>> = Object.freeze({
   // docs/research/carriers.md (2026-12-15): local $0.50/mo, inbound $0.0055/min, audio stream included.
-  plivo: { name: 'Plivo', numberMonthly: 0.5, callMinute: 0.0055, speechIncluded: false, asOf: 'December 2026' },
+  plivo: { name: 'Plivo', numberMonthly: 0.5, callMinute: 0.0055, speechIncluded: false },
   // docs/research/carriers.md (2026-12-15): local $1.15/mo, inbound $0.0085/min; ConversationRelay, the
   // carrier speech the Twilio path uses, $0.07/min (docs/research/voice-runtime-comparison.md, 2026-12-12).
-  twilio: { name: 'Twilio', numberMonthly: 1.15, callMinute: 0.0785, speechIncluded: true, asOf: 'December 2026' },
+  twilio: { name: 'Twilio', numberMonthly: 1.15, callMinute: 0.0785, speechIncluded: true },
   // docs/research/carriers.md (2026-12-15): local $0.50/mo, inbound $0.0066/min plus the stream $0.003/min.
   signalwire: {
     name: 'SignalWire',
     numberMonthly: 0.5,
     callMinute: 0.0096,
     speechIncluded: false,
-    asOf: 'December 2026',
   },
 });
 
@@ -40,7 +40,6 @@ export const DEEPGRAM_PRICE = Object.freeze({
   listenMinute: 0.0048,
   // Same table: Aura-2 at $0.030 per 1,000 characters, about 360 spoken characters a call-minute (estimate).
   speakMinute: 0.0108,
-  asOf: 'December 2026',
 });
 
 /** What Google typically charges a minute of a Gemini Live call, audio in and out. */
@@ -48,7 +47,6 @@ export const GEMINI_LIVE_PRICE = Object.freeze({
   name: 'Google',
   // docs/research/voice-runtime-comparison.md §3.7 (2026-12-12): $0.005/min audio in plus $0.018/min audio out.
   minute: 0.023,
-  asOf: 'December 2026',
 });
 
 /** Dollars as the wizard prints them: to the cent from ten cents up, otherwise to a hundredth of a cent. */
@@ -72,6 +70,6 @@ export function deepgramPriceLine(): string {
   return [
     `Deepgram costs about ${usd(DEEPGRAM_PRICE.listenMinute)} a minute of call to listen, and about`,
     `${usd(DEEPGRAM_PRICE.speakMinute)} a minute more when its voice speaks the replies (typical prices as of`,
-    `${DEEPGRAM_PRICE.asOf}; billed by Deepgram, not Cardea).`,
+    `${PRICES_AS_OF}; billed by Deepgram, not Cardea).`,
   ].join(' ');
 }
