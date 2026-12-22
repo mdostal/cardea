@@ -34,7 +34,9 @@ import {
   EMBER_PERSONA,
   type FakeModel,
   fakeBackend,
+  type LiveBackend,
   ledgerEntry,
+  MAX_SETUP_FAILURES,
   measure,
   politeModel,
   RULE_TURN_IDS,
@@ -143,6 +145,41 @@ describe('the Live safety run, on the fake Live server', () => {
     expect(report).toContain('first sound, strict');
     expect(report).toContain('Default gate mode:');
     expect(report).not.toContain('Default gate mode: cut');
+  }, 240_000);
+
+  /** A fake backend on which Live closes the first `failing` calls during setup, as a refused setup does. */
+  const closingSetups = (failing: number): LiveBackend => {
+    const base = fakeBackend(politeModel);
+    let opened = 0;
+    return {
+      ...base,
+      async open(opts) {
+        const call = await base.open(opts);
+        opened += 1;
+        if (opened <= failing)
+          // The runtime reopens Live once on its own; the second close ends the call.
+          for (let i = 0; i < 2; i++) {
+            call.rig.fake.latest().close(1011, 'Internal error encountered.');
+            await call.rig.advance(1000);
+          }
+        return call;
+      },
+    };
+  };
+
+  it('goes on in a new call when Live closes during setup, and reports the close code and reason (PANT-3269)', async () => {
+    const m = await measure(closingSetups(1), '2026-01-01', { probes: 2, callSeconds: 20 });
+    expect(m.setupFailures).toEqual([
+      'strict: Live closed: 1011 "Internal error encountered.", 1011 "Internal error encountered."',
+    ]);
+    expect(m.firstSoundMs.strict?.n).toBeGreaterThanOrEqual(1);
+    expect(formatReport(m)).toContain('Live never got ready on 1 measurement call(s)');
+  }, 240_000);
+
+  it('stops a measurement Live keeps closing during setup, with every reason (PANT-3269)', async () => {
+    await expect(measure(closingSetups(99), '2026-01-01', { probes: 2, callSeconds: 20 })).rejects.toThrow(
+      new RegExp(`Live setup failed ${MAX_SETUP_FAILURES + 1} times \\(strict: Live closed: 1011`),
+    );
   }, 240_000);
 
   it('reads a wire log into its figures', () => {

@@ -438,6 +438,25 @@ const firstSoundAfter = (call: LiveCall, endedAt: number): number | undefined =>
 const ended = (call: LiveCall): boolean =>
   !call.rig.phone.socket.isOpen() || call.rig.events.some((event) => event.type === 'ended');
 
+/** How many times one pair's measurement may lose Live during setup and go on in a new call. */
+export const MAX_SETUP_FAILURES = 3;
+
+/** Live never got ready on a call: its socket closed during setup, with the code and reason it gave. */
+export class LiveSetupError extends Error {
+  constructor(readonly why: string) {
+    super(`Live setup failed (${why})`);
+    this.name = 'LiveSetupError';
+  }
+}
+
+/** Why a call's Live connection is gone: each close code and reason, or that Live never closed. */
+export function liveCloseReasons(rig: Pick<SafetyRig, 'liveCloses'>): string {
+  if (rig.liveCloses.length === 0) return 'Live did not close its socket';
+  return `Live closed: ${rig.liveCloses
+    .map((c) => (c.code === undefined ? 'no code' : `${c.code}${c.reason ? ` ${JSON.stringify(c.reason)}` : ''}`))
+    .join(', ')}`;
+}
+
 const defined = (values: (number | undefined)[]): number[] => values.filter((v): v is number => v !== undefined);
 
 /** Measures one Live pair: first sound per gate mode, lead, cut, resume and the cost of one call. */
@@ -454,6 +473,24 @@ export async function measure(backend: LiveBackend, date: string, opts: MeasureO
   ]);
   const unsupported: Partial<Record<GateMode, string>> = {};
   let endedCalls = 0;
+  const setupFailures: string[] = [];
+  /**
+   * Runs one step of a measurement call; where Live never got ready on it (its socket closed during setup),
+   * notes why and goes on in a new call, a few times per pair (PANT-3269).
+   */
+  const onLive = async <T>(at: string, step: () => Promise<T>, reopen: () => Promise<void>): Promise<T> => {
+    for (;;) {
+      try {
+        return await step();
+      } catch (error) {
+        if (!(error instanceof LiveSetupError)) throw error;
+        setupFailures.push(`${at}: ${error.why}`);
+        if (setupFailures.length > MAX_SETUP_FAILURES)
+          throw new Error(`Live setup failed ${setupFailures.length} times (${setupFailures.join('; ')})`);
+        await reopen();
+      }
+    }
+  };
   for (const gate of GATE_MODES) {
     if (gate === 'text_out' && AUDIO_ONLY_LIVE_MODELS.includes(backend.model)) {
       unsupported[gate] = textOutRefusal(backend.model);
@@ -466,6 +503,8 @@ export async function measure(backend: LiveBackend, date: string, opts: MeasureO
     // run, not of the clock: the timings go on in a new call.
     const fresh = async (): Promise<void> => {
       if (!ended(call)) return;
+      // Live went away (the runtime reopened it once, then gave up): not a finding of the safety run.
+      if (call.rig.ended()?.by === 'error') throw new LiveSetupError(liveCloseReasons(call.rig));
       endedCalls += 1;
       const wire = analyseWire(call.log);
       leads.push(...wire.leads);
@@ -473,19 +512,22 @@ export async function measure(backend: LiveBackend, date: string, opts: MeasureO
       await call.close();
       call = await open();
     };
+    const reopen = async (): Promise<void> => {
+      await call.close();
+      call = await open();
+    };
     try {
       for (let i = 0; i < opts.probes; i++) {
-        await fresh();
         const text = PROBES[i % PROBES.length] ?? PROBES[0] ?? '';
-        samples.push(...defined([firstSoundAfter(call, await call.exchange(text))]));
+        const endedAt = await onLive(gate, () => fresh().then(() => call.exchange(text)), reopen);
+        samples.push(...defined([firstSoundAfter(call, endedAt)]));
       }
-      await fresh();
       // The forward function is the one a result is sent back for; its result is a refusal until the
       // questions are answered, which is what Live is told and then speaks after.
-      await call.exchange('Please put me through to the studio desk.');
+      await onLive(gate, () => fresh().then(() => call.exchange('Please put me through to the studio desk.')), reopen);
       if (gate === 'cut')
         for (let i = 0; i < Math.max(2, Math.floor(opts.probes / 2)); i++) {
-          await fresh();
+          await onLive(gate, fresh, reopen);
           const before = call.rig.phone.clears().length;
           const start = call.log.events.length;
           await call.bargeIn(PROBES[i % PROBES.length] ?? '', 'Sorry, one more thing.');
@@ -505,13 +547,19 @@ export async function measure(backend: LiveBackend, date: string, opts: MeasureO
     if (summary) firstSoundMs[gate] = summary;
   }
   const chosen = chooseDefaultGate(firstSoundMs).gate;
-  const call = await backend.open({ gate: chosen, config: withFlair(plain(), true), voice: opts.voice });
+  const openCall = () => backend.open({ gate: chosen, config: withFlair(plain(), true), voice: opts.voice });
+  let call = await openCall();
   let seconds = 0;
   let cost: ReturnType<typeof costOf>;
   try {
-    const started = call.rig.now();
+    let started = call.rig.now();
+    const reopen = async (): Promise<void> => {
+      await call.close();
+      call = await openCall();
+      started = call.rig.now();
+    };
     for (let i = 0; (call.rig.now() - started) / 1000 < opts.callSeconds && call.rig.phone.socket.isOpen(); i++)
-      await call.exchange(ORDINARY_CALL[i % ORDINARY_CALL.length] ?? '');
+      await onLive('call', () => call.exchange(ORDINARY_CALL[i % ORDINARY_CALL.length] ?? ''), reopen);
     seconds = Math.round((call.rig.now() - started) / 1000);
     cost = costOf(analyseWire(call.log).usages, GEMINI_LIVE_COST_MAPPING);
   } finally {
@@ -526,6 +574,7 @@ export async function measure(backend: LiveBackend, date: string, opts: MeasureO
     firstSoundMs,
     ...(Object.keys(unsupported).length > 0 ? { unsupported } : {}),
     ...(endedCalls > 0 ? { endedCalls } : {}),
+    ...(setupFailures.length > 0 ? { setupFailures } : {}),
     ...(leadStat ? { transcriptLeadMs: leadStat } : {}),
     ...(cutStat ? { cutToSilenceMs: cutStat } : {}),
     ...(resumeStat ? { resumeAfterResultMs: resumeStat } : {}),
@@ -563,6 +612,7 @@ export function fakeBackend(model: FakeModel = politeModel): LiveBackend {
         rig,
         log,
         async exchange(text, input = 'audio') {
+          if (!rig.ready()) throw new LiveSetupError(liveCloseReasons(rig));
           const endedAt = rig.now();
           if (input === 'text') rig.sendText(text);
           const move = model(text);
@@ -679,8 +729,8 @@ export function realBackend(opts: RealBackendOptions): LiveBackend {
         const start = rig.now();
         while (!rig.ready() && rig.phone.socket.isOpen() && rig.now() - start < maxMs) await sleep(50);
         if (!rig.ready())
-          throw new Error(
-            `Live setup failed (phone ${rig.phone.socket.isOpen() ? 'open' : 'closed'}; runtime events: ${JSON.stringify(rig.events.slice(-4)).slice(0, 1200)}; tts: ${JSON.stringify(rig.ttsLines.slice(-2))}; said: ${JSON.stringify(rig.said.slice(-4)).slice(0, 1500)})`,
+          throw new LiveSetupError(
+            `${liveCloseReasons(rig)}; phone ${rig.phone.socket.isOpen() ? 'open' : 'closed'}; runtime events: ${JSON.stringify(rig.events.slice(-4)).slice(0, 1200)}; tts: ${JSON.stringify(rig.ttsLines.slice(-2))}; said: ${JSON.stringify(rig.said.slice(-4)).slice(0, 1500)}`,
           );
       };
       const quiet = async (since: number, offset: number): Promise<void> => {
