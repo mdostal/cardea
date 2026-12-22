@@ -332,23 +332,41 @@ A settings change during a meeting does not disturb it: the meeting stays with t
 
 ## Joining by link with a browser bot
 
-The browser joiner opens Google Meet in a visible window of Google Chrome Stable on the receptionist's desktop. Zoom and Teams use the separate [joinly](https://github.com/joinly-ai/joinly) container (MIT).
+The browser joiner opens Google Meet in an ordinary Google Chrome Stable on a hidden display that Cardea starts for itself, so nothing appears on your screen (see [The display](#the-display)). Zoom and Teams use the separate [joinly](https://github.com/joinly-ai/joinly) container (MIT).
 
 ### Google Meet in Chrome
 
-1. Install `google-chrome-stable` on the Linux desktop that runs Cardea. Start Cardea as the desktop user with access to its display. Configure the receptionist's voice with `cardea settings wizard studio tts`. Use English Meet controls and captions.
-2. Run `cardea meetings joiners add studio channel.meet-browser` and confirm in the terminal. Run the printed Chrome command in another terminal. Sign in to the dedicated receptionist account by hand, verify the account shown in Meet, then quit that Chrome window. Return to setup and press Enter. Skip Docker for Meet. API and MCP requests for the joiner still need terminal approval.
-3. To renew an expired sign-in, quit that receptionist's browser and repeat the command below with your actual home and slug. Sign-in is a local human action outside the API and MCP (D27). Never give Cardea a Google password. Keep this profile private and use it only for this receptionist. Cardea excludes it from receptionist backups. After restoring, sign in again.
+1. Install `google-chrome-stable` on the Linux machine that runs Cardea, and a hidden display program: `gamescope` on a machine with a GPU, or `Xvfb` anywhere (servers included). `cardea doctor` says which one is missing and how to install it. Configure the receptionist's voice with `cardea settings wizard studio tts`. Use English Meet controls and captions.
+2. Set `google_account` in the browser adapter settings file to the dedicated Google email. Run `cardea meetings joiners add studio channel.meet-browser --settings browser.json` and approve the account at the terminal. Enter the optional `joiner.google_password` there or bind Portunus to the same receptionist secret `studio/channel.meet-browser/GOOGLE_PASSWORD`. The injection variable for this example is `CARDEA_SECRET__STUDIO__CHANNEL_PMEET_HBROWSER__GOOGLE_PASSWORD`. Never put the password in JSON. Skip Docker for Meet.
+3. Run `cardea meetings joiners sign_in studio` and approve at the terminal. API and MCP requests wait for approval. Check `cardea meetings joiners status studio` or `cardea doctor`. Status reads cache for up to six hours per process. Every Meet join checks again and signs in once if signed out and bound. A challenge stops the attempt. Complete the extra step on that profile before trying again. Never seed another profile with its cookies. After restoring a backup, sign in again (D102).
 
-```bash
-google-chrome-stable --user-data-dir="$CARDEA_HOME/receptionists/studio/adapters/channel.meet-browser/chrome" https://meet.google.com/
-```
+Run `cardea doctor studio --meetings` for one receptionist. The API and MCP use `doctor.run` with `{"slug":"studio","meetings":true}`. This checks Chrome Stable, starts it on a temporary hidden seat, asks for the joiner’s sign-in status without submitting a password, checks Google Calendar access and the wizard redirect, checks which calendar the sync reads and sends one short test turn to Gemini Live. The provider may charge for that turn. No caller data is sent. A failed check sets a nonzero exit code.
 
-Run `cardea doctor` to check local prerequisites. A profile on disk does not prove its session is current. A working joinly service can also pass the browser joiner check. For a live check, use `cardea meetings join` with an open Meet link and watch the account in the window. The signed-in account supplies the displayed name. Give it an AI assistant label.
+On Linux x64, `cardea setup chrome` downloads Google Chrome Stable and extracts it with `dpkg-deb` into the Cardea home. No sudo is needed. The `setup.chrome` operation requires terminal approval even when requested through the operator API. Doctor never installs software.
 
-For each meeting Cardea opens that receptionist's Chrome itself: an ordinary Google Chrome Stable window on the signed-in profile, started without any test or automation switch (no `--enable-automation`, no headless mode, no test build, no `--no-sandbox`). It steers the window through a debugging port that Chrome picks and binds to `127.0.0.1`; any other address is refused before Chrome starts. Leaving the meeting quits that Chrome, which closes the port. If Chrome with that profile is already running with such a port, Cardea attaches to it instead of starting another, and closes it the same way. Close the sign-in window before a meeting: Cardea cannot use the profile while a window it did not start holds it. While the debugging port is open, Chrome tells pages that it is remote-controlled (`navigator.webdriver`), so a meeting service can still notice it. Cardea does not hide that.
+The wizard chooses a new loopback port each time. A redirect mismatch means a web client needs the exact loopback address shown during setup. A Desktop app client accommodates changing ports. A rejected test code alone leaves the redirect check inconclusive. A grant limited to reading events can also lack permission to read the calendar list.
 
-The joiner setting `google_meet_chrome` says how Meet is opened: `attach` (the default, above) or `launch`, which starts Chrome under test control through Playwright. Google turns `launch` away; it is kept for tests. Choose it with `--settings <file>` and `{"google_meet_chrome": "launch"}`.
+Run `cardea doctor` to check local prerequisites. It proves the display by starting Chrome on it, on a throwaway profile that it deletes again; it installs and changes nothing. A profile on disk does not prove its session is current. A working joinly service can also pass the browser joiner check. For a live check, use `cardea meetings join` with an open Meet link and watch the meeting from another device. The signed-in account supplies the displayed name. Give it an AI assistant label.
+
+For each meeting Cardea opens that receptionist's Chrome itself, on the hidden display: an ordinary Google Chrome Stable window on the signed-in profile, started without any test or automation switch (no `--enable-automation`, no headless mode, no test build, no `--no-sandbox`). It steers the window through a debugging port that Chrome picks and binds to `127.0.0.1`; any other address is refused before Chrome starts. Leaving the meeting quits that Chrome, which closes the port. If another Chrome already holds the profile, the sign-in driver refuses to use that window. Close the sign-in window before a meeting: Cardea cannot use the profile while a window it did not start holds it. While the debugging port is open, Chrome tells pages that it is remote-controlled (`navigator.webdriver`), so a meeting service can still notice it. Cardea does not hide that.
+
+The joiner setting `google_meet_chrome` says how Meet is opened: `attach` (the default, above) or `launch`, which starts Chrome under test control through Playwright. Google turns `launch` away; it is kept for tests, and it never gets a display: the hidden display is for attach mode only. Choose it with `--settings <file>` and `{"google_meet_chrome": "launch"}`.
+
+### The display
+
+Chrome needs a display to draw on. A hidden display is not headless mode: it is the same ordinary Chrome, drawing where nobody looks. Cardea starts one hidden display for the whole service at the first Google Meet join, shares it between every receptionist's Chrome profile, starts it again if it stopped, and stops it when the service stops. The joiner setting `display` chooses where Chrome draws:
+
+| `display` | What it is |
+|---|---|
+| `auto` (the default) | `gamescope-headless` where the machine has a Vulkan device (`/dev/dri/renderD*`), else `xvfb`, else `existing` when `display_existing_ok` is true. Never `desktop`. |
+| `gamescope-headless` | `gamescope --backend headless -W 1280 -H 800`, with a private `XDG_RUNTIME_DIR` (mode 0700). |
+| `xvfb` | `Xvfb :N -screen 0 1280x800x24 -nolisten tcp` on a free display number. |
+| `existing` | The `DISPLAY` the service was started with, as on a server image. Only with `display_existing_ok: true`, because on a desktop that is your screen. |
+| `desktop` | Your own desktop: Chrome's window shows on your screen. Only as an explicit choice, made at the terminal. |
+
+Changing the display goes through `cardea meetings joiners add` and so needs your approval at the terminal. `desktop` is refused over the API and MCP even after approval: request it at the terminal. For example `--settings <file>` with `{"display": "xvfb"}`.
+
+Nothing of your desktop reaches that Chrome. It starts with an environment built from an allowlist (`PATH`, `HOME`, `LANG`, `TZ`, `TMPDIR`) and the display's own `DISPLAY`: no `WAYLAND_DISPLAY`, `XAUTHORITY`, D-Bus session, PulseAudio or PipeWire address, and not your `XDG_RUNTIME_DIR`. It runs on X11 with `--mute-audio` (the meeting's sound is read from its tracks, never played on your speakers), `--password-store=basic` (no keyring prompt), `--disable-notifications`, `--no-first-run` and `--no-default-browser-check`. The display programs get the same allowlist. Only `existing` and `desktop`, which are the service's own display by your choice, also get that display's `XAUTHORITY`, since an X server that asks for its key turns Chrome away without it.
 
 It clicks **Join now** or **Ask to join** and waits at most five minutes, less if `meetings.admit_wait_seconds` is shorter. An expired session may show `sign_in_required`. If the controls or captions are unavailable, check the window, language and account. Meet page changes can break the selectors.
 
@@ -373,6 +391,19 @@ When the host opens breakout rooms, the receptionist goes where it is sent. It p
 The live view shows `changing_room` while it moves and `in_room` with a number once it is there: 0 is the main room, and the others are numbered in the order it first entered them. A room's name is never shown, stored or logged. A move that does not arrive within 30 seconds ends the meeting with the reason `room_failed`: it leaves rather than stay unnoticed in the wrong room. A conversation that is finished inside a room (its outcome, a request to leave) still leaves the meeting.
 
 The breakout prompts are read from Meet's dialogs and the **Return to main call** button. Like the other selectors, they follow Meet's English page and can break when Meet changes it.
+
+#### When it cannot hear
+
+A meeting where nothing reaches the receptionist is not a quiet one. It counts as deaf when, for 20 seconds (`hearingLostSeconds` in the runner):
+
+- the captions are off or gone (`captions_off`), or
+- somebody else is shown speaking and none of their words come through: the captions are empty, or show only the receptionist's own lines (`speech_not_captioned`).
+
+The operator stream then gets a `hearing_lost` meeting event with that reason, and the live view raises a banner over the meeting ("Cannot hear the meeting: …") that stays until it hears again. In the room it says once a meeting: "Sorry, I cannot hear anyone in this meeting right now. I am letting <who it answers for> know." It does not say it again if it goes deaf a second time, and it stays quiet while it is fetching you or you are in the meeting. Captions found off are turned on again every few seconds without waiting. Words that come through again, or captions back on, give `hearing_restored` and clear the banner. The meeting stays `in_meeting` throughout. While somebody is shown speaking, the meeting is not silent, so it does not leave after five minutes of silence; once nobody speaks or is heard, that rule applies as before. A move to a breakout room starts the count again.
+
+Its own lines are never taken as somebody's words, also when another participant's microphone picks them up and Meet captions them under that name. The captions write down what was heard, so a pronunciation hint ("Example Desk" said as "Eggs Ample Desk") changes the words: a caption of six words or more that is within one word edit in four of a stretch of a line it said in the last 15 seconds is its echo. Shorter captions must match word for word, and a reply is never matched against words scattered across a long line.
+
+Who is speaking is read from the participant tiles (`data-participant-id` with `data-speaking="true"`, not `data-self="true"`), and the captions from Meet's caption region or the **Turn off captions** button. These follow synthetic stand-ins of Meet's page until recordings of the real page replace them, and can break when Meet changes it.
 
 ### Zoom and Teams with joinly
 
@@ -669,7 +700,8 @@ A channel adapter that puts a receptionist into a meeting implements `MeetingJoi
 5. When the conversation's outcome is a forward and the media has `forward`, brings the operator in. While they are in the meeting nothing but the operator ends it. On a text media the operator is asked instead (`operator_asked`), and the runner waits for a leave with `handed_over`. If they were not reached, begins a message-only conversation with a fixed line. The meeting has one record either way. A conversation in which nobody said a word is recorded as `ended`, without a message.
 6. Looks once a second whether a leave rule applies (`behaviour/leave-rules.ts`) or the announcement is due again. What is heard passes through `createMeetingBehaviour` (`behaviour/behaviour.ts`) before the conversation: the request to leave, then whether the receptionist is spoken to.
 7. Follows a text media that reports breakout rooms (`onRoom`): `moving` ends the room's conversation without leaving and publishes `changing_room`; `moved` begins the next room's conversation with the opening line and publishes `in_room` with the room's number; `failed` leaves with `room_failed`. The meeting keeps one record, with one conversation per room.
-8. Publishes `meeting.state` events under `meetingId` (never entering the live-call journal or live-call list), with `data` holding ids and enums only.
+8. Follows a text media that reports what it can hear (`onHearing`, a look of `captionsOn`, `othersSpeaking` and `othersCaptioned`) through `createHearingMonitor` (`hearing.ts`): publishes `hearing_lost` with `captions_off` or `speech_not_captioned`, says `meetingCannotHearLine` once a meeting, publishes `hearing_restored` when words come through again, and does not count time somebody is shown speaking as silence.
+9. Publishes `meeting.state` events under `meetingId` (never entering the live-call journal or live-call list), with `data` holding ids and enums only.
 
 ### Conformance suite and adding a joiner
 
@@ -683,3 +715,19 @@ To add a new joiner adapter:
    A joiner that declares `routes` is reached on the public listener while it is in a meeting, through the instance that is in it (`apps/receptionist/src/core/connected-side.ts`).
 4. Add a subject file under `apps/receptionist/test/conformance/meeting-joiners/` exporting the subject (with its declared `abilities`: `can_wait`, `labels_speakers`, `reports_participants`). Do not edit the suite itself.
 
+
+### Guests waiting in Google Meet
+
+When the browser joiner sees host controls and individual admission buttons, it checks the booking for the same link and start time. Only one booked record can match. It compares the full attendee name after Unicode NFC normalization, folding case and collapsing spaces. A display name can be impersonated. It does not prove identity.
+
+Other guests wait. The Live panel shows their names as outside text and offers **Admit** and **Deny** with confirmation. The operator API sends `meeting.knock` with `data.waiting` and `untrusted.name`. On the terminal, use the meeting ID from `cardea meetings list` or omit it when only one meeting is running.
+
+```sh
+cardea meetings admit studio "Example Guest"
+cardea meetings admit studio "Example Visitor" --deny
+cardea meetings admit studio "Example Tester" --id meeting-1 --expect
+```
+
+Use `--expect` during a running meeting to allow the named guest now or on their next knock. This replaces any unused allowance and expires when the meeting ends. Ambiguous names stay waiting. Names typed on the command line may appear in shell history.
+
+The English host and dialog selectors have synthetic test coverage. Verification against a recorded Meet dialog is outstanding.

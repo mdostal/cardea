@@ -33,6 +33,17 @@ it('S10.05 isolates simultaneous peer tracks, starts after disclosure and drops 
       })),
   });
   vi.stubGlobal('MediaStream', class {});
+  class Sink {
+    muted = false;
+    srcObject: unknown = null;
+    play = vi.fn(async () => {});
+    pause = vi.fn();
+    constructor() {
+      sinks.push(this);
+    }
+  }
+  const sinks: Sink[] = [];
+  vi.stubGlobal('Audio', Sink);
   vi.stubGlobal(
     'AudioContext',
     class {
@@ -62,7 +73,14 @@ it('S10.05 isolates simultaneous peer tracks, starts after disclosure and drops 
     });
   send();
   expect(streams).toHaveLength(0);
+  expect(sinks).toHaveLength(2);
+  for (const sink of sinks) expect(sink.play).not.toHaveBeenCalled();
   toggleCapture(true);
+  for (const sink of sinks) {
+    expect(sink.muted).toBe(true);
+    expect(sink.srcObject).not.toBeNull();
+    expect(sink.play).toHaveBeenCalledOnce();
+  }
   send();
   expect(streams.map((s) => s.push.mock.calls[0]?.[0][0])).toEqual([16384, -8192]);
   for (const stream of streams) expect(stream.push.mock.calls[0]?.[0].buffer.byteLength).toBe(1024);
@@ -73,9 +91,15 @@ it('S10.05 isolates simultaneous peer tracks, starts after disclosure and drops 
     ['Guest a', 'First'],
   ]);
   ended[0]?.();
+  expect(sinks[0]?.srcObject).toBeNull();
+  expect(sinks[1]?.srcObject).not.toBeNull();
   streams[0]?.final('late');
   ears.close();
   toggleCapture(false);
+  for (const sink of sinks) {
+    expect(sink.pause).toHaveBeenCalledOnce();
+    expect(sink.srcObject).toBeNull();
+  }
   expect(deliver).toHaveBeenCalledTimes(2);
   for (const stream of streams) expect(stream.close).toHaveBeenCalledOnce();
 });

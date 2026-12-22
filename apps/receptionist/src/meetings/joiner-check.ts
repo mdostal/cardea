@@ -17,6 +17,7 @@ export type JoinerCheck = { ok: true; says?: string } | { ok: false; reason: str
 export type JoinerCheckDepth = 'reachable' | 'prepared' | 'usable';
 
 export interface CheckedJoiner {
+  accountStatus?(signIn: boolean): Promise<import('./account.js').AccountStatus>;
   /** What the operator reads, and runs if it says so, before the joiner is added. Cardea runs none of it. */
   setup(): string;
   /** What a person has to agree to, in words of its own, before anything else is asked. */

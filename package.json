@@ -17,6 +17,7 @@
     "typecheck": "tsc -b && tsc -p tsconfig.test.json && tsc -p apps/operator-ui/tsconfig.test.json",
     "test": "vitest run",
     "test:verify": "node scripts/test-rerun-crashed.mjs",
+    "test:hidden-chrome": "node scripts/test-hidden-chrome.mjs",
     "verify": "scripts/verify",
     "smoke:service": "node scripts/smoke.mjs",
     "acceptance:daily-use": "CARDEA_DAILY_USE=1 vitest run --maxWorkers=1 daily-use.test.ts",

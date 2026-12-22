@@ -1,7 +1,7 @@
 // PANT-2880: every `contacts_sink` adapter passes the conformance suite. `contacts_sink.none` keeps
 // nothing; the in-memory reference shows a sink that keeps records passes too, and the flattening sink
 // shows the suite fails one that copies the guest's words into the trusted half. `contacts_sink.rolodex`
-// (PANT-2882) runs against a fake `rolodex serve` that behaves as Rolodex `dev` does; where Rolodex
+// (PANT-2882) runs against a fake `rolodex serve` per install that behaves as Rolodex `dev` does; where Rolodex
 // differs from the suite the test is an expected failure that names why (KNOWN_GAPS).
 
 import { Secret } from '@cardea/conversation';
@@ -11,7 +11,7 @@ import { contactsSinkNone } from '../../src/adapters/contacts-sink/none.js';
 import { contactsSinkRolodex, createRolodexSink } from '../../src/adapters/contacts-sink/rolodex.js';
 import { CONTACTS_SINK_NONE_ID, type ContactProposal } from '../../src/contracts/contacts-sink.js';
 import { createFlatteningSink, createMemorySink } from '../support/contacts-sink-memory.js';
-import { asProposal, fakeRolodexService, withKnownGaps } from '../support/contacts-sink-rolodex.js';
+import { asProposal, fakeRolodexService, perInstall, withKnownGaps } from '../support/contacts-sink-rolodex.js';
 import { contactsSinkConformance, envelopeProblems, proposalOf } from './contacts-sink.suite.js';
 
 contactsSinkConformance(
@@ -32,28 +32,33 @@ contactsSinkConformance(
   {
     id: contactsSinkRolodex.id,
     create: async () => {
-      const rolodex = fakeRolodexService();
-      const ledger = new Map<string, string>();
-      const sink = createRolodexSink({
-        settings: { mode: 'serve', url: 'https://rolodex.example', scope: 'client:acme' },
-        token: Secret.of('rolodex-conformance-token-0123456789'),
-        fetch: rolodex.fetch,
-        storage: { get: async (k) => ledger.get(k), set: async (k, v) => void ledger.set(k, v) },
+      const held: (() => ContactProposal | undefined)[] = [];
+      const sink = perInstall((n) => {
+        const rolodex = fakeRolodexService();
+        const ledger = new Map<string, string>();
+        const own = createRolodexSink({
+          settings: { mode: 'serve', url: 'https://rolodex.example', scope: `client:install-${n}` },
+          token: Secret.of('rolodex-conformance-token-0123456789'),
+          fetch: rolodex.fetch,
+          storage: { get: async (k) => ledger.get(k), set: async (k, v) => void ledger.set(k, v) },
+        });
+        const ids = new Set<string>();
+        return {
+          ...own,
+          async propose(proposal: ContactProposal) {
+            const result = await own.propose(proposal);
+            if (result.status !== 'not_kept' && !ids.has(result.id)) {
+              ids.add(result.id);
+              held.push(() => {
+                const card = rolodex.card(result.id);
+                return card && asProposal(card);
+              });
+            }
+            return result;
+          },
+        };
       });
-      const ids = new Set<string>();
-      return {
-        ...sink,
-        async propose(proposal: ContactProposal) {
-          const result = await sink.propose(proposal);
-          if (result.status !== 'not_kept') ids.add(result.id);
-          return result;
-        },
-        held: () =>
-          [...ids].flatMap((id) => {
-            const card = rolodex.card(id);
-            return card ? [asProposal(card)] : [];
-          }),
-      };
+      return { ...sink, held: () => held.flatMap((read) => read() ?? []) };
     },
   },
   withKnownGaps(vitest),
