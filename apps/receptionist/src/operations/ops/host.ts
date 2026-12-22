@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { DIGITALOCEAN, doRegion, doSize, dropletId } from '../../adapters/host/digitalocean.js';
 import { cubePlan, datacenterId, IONOS, location as ionosLocation } from '../../adapters/host/ionos.js';
 import { OVH, regions, serviceName } from '../../adapters/host/ovh-us.js';
 import { instanceId, VULTR, vultrPlan, vultrRegion } from '../../adapters/host/vultr.js';
@@ -13,13 +14,13 @@ export { HOST_CAPABILITY } from '../../adapters/planned.js';
 
 const surfaces = { cli: true, api: true, mcp: true };
 const location = {
-  provider: z.enum([OVH, IONOS, VULTR]).default(OVH),
-  region: z.union([z.enum(regions), ionosLocation, vultrRegion]).default(regions[0]),
+  provider: z.enum([OVH, IONOS, VULTR, DIGITALOCEAN]).default(OVH),
+  region: z.union([z.enum(regions), ionosLocation, vultrRegion, doRegion]).default(regions[0]),
 };
 const quoteInput = z.strictObject(location);
 const offer = z.strictObject({
   ...location,
-  plan: z.union([z.literal('VPS-2'), cubePlan, vultrPlan]).default('VPS-2'),
+  plan: z.union([z.literal('VPS-2'), cubePlan, vultrPlan, doSize]).default('VPS-2'),
   monthlyUsd: z.string().regex(/^\d{1,5}\.\d{2}$/),
 });
 const quoteOutput = z.union([offer, z.strictObject({ offers: z.array(offer) })]);
@@ -31,10 +32,12 @@ const rentInput = offer
         ? ionosLocation.safeParse(v.region).success && v.plan !== 'VPS-2'
         : v.provider === VULTR
           ? vultrRegion.safeParse(v.region).success && vultrPlan.safeParse(v.plan).success
-          : v.plan === 'VPS-2' && z.enum(regions).safeParse(v.region).success,
+          : v.provider === DIGITALOCEAN
+            ? doRegion.safeParse(v.region).success && doSize.safeParse(v.plan).success
+            : v.plan === 'VPS-2' && z.enum(regions).safeParse(v.region).success,
     'Check provider, region and plan.',
   );
-const serviceId = z.union([serviceName, datacenterId, instanceId]);
+const serviceId = z.union([serviceName, datacenterId, instanceId, dropletId]);
 const rentOutput = z.strictObject({
   order: z.number(),
   service: serviceId.optional(),
@@ -48,15 +51,18 @@ const target = z
       ? datacenterId.safeParse(v.service).success
       : v.provider === VULTR
         ? instanceId.safeParse(v.service).success
-        : serviceName.safeParse(v.service).success,
+        : v.provider === DIGITALOCEAN
+          ? dropletId.safeParse(v.service).success
+          : serviceName.safeParse(v.service).success,
   );
 const inspection = z.strictObject({ service: serviceId, state: z.string() });
 const releaseOutput = z.strictObject({ termination: z.enum(['requested', 'confirmed']), next: z.string() });
 const tokenField = { name: 'ovhAccessToken', label: 'OVH US OAuth access token', required: true };
 const ionosToken = { name: 'ionosToken', label: 'IONOS Cloud API token', required: true };
 const vultrKey = { name: 'vultrApiKey', label: 'Vultr API key', required: true };
+const doToken = { name: 'digitaloceanToken', label: 'DigitalOcean API token', required: true };
 function field(provider: string) {
-  return provider === IONOS ? ionosToken : provider === VULTR ? vultrKey : tokenField;
+  return provider === IONOS ? ionosToken : provider === VULTR ? vultrKey : provider === DIGITALOCEAN ? doToken : tokenField;
 }
 const protectedCall = {
   surfaces,
@@ -69,12 +75,21 @@ const protectedCall = {
       ? 'Use an IONOS Cloud API token with access to the contract. Cardea does not save it.'
       : provider === VULTR
         ? 'Use a Vultr API key from Account, API. Cardea does not save it.'
-        : 'Use a short-lived OVH US OAuth access token with permission for this operation. Cardea does not save it.',
+        : provider === DIGITALOCEAN
+          ? 'Use a DigitalOcean personal access token with read and write scope (API, Tokens). Cardea does not save it.'
+          : 'Use a short-lived OVH US OAuth access token with permission for this operation. Cardea does not save it.',
 } as const;
 
 function adapterFor(ctx: OperationContext, provider: string) {
   const where = ctx.services.where;
-  const adapter = provider === IONOS ? where?.ionos : provider === VULTR ? where?.vultr : where?.host;
+  const adapter =
+    provider === IONOS
+      ? where?.ionos
+      : provider === VULTR
+        ? where?.vultr
+        : provider === DIGITALOCEAN
+          ? where?.digitalocean
+          : where?.host;
   if (!adapter) throw new OperationError('No host provider available.');
   return adapter;
 }
@@ -103,13 +118,13 @@ export const hostQuote: Operation<typeof quoteInput, typeof quoteOutput> = {
   surfaces,
   scopes: ['read'],
   mutates: false,
-  terminalSecrets: ({ provider }) => (provider === IONOS ? [ionosToken] : []),
+  terminalSecrets: ({ provider }) => (provider === IONOS || provider === DIGITALOCEAN ? [field(provider)] : []),
   handler: (ctx, { provider, region }) =>
     call(async () => {
       const adapter = adapterFor(ctx, provider);
       if (provider === OVH) return offer.parse(await adapter.quote(region));
       if (!adapter.list) throw new OperationError('No provider catalog available.');
-      // Vultr shows its plans and prices without an account; IONOS only to the token's contract.
+      // Vultr shows its plans and prices without an account; IONOS and DigitalOcean only to the token's account.
       const token = provider === VULTR ? undefined : credential(ctx, provider, false);
       return quoteOutput.parse({ offers: await adapter.list(token) });
     }),
@@ -156,6 +171,14 @@ export const hostRent: Operation<typeof rentInput, typeof rentOutput> = {
           `Vultr instance ${order.service}. Do not order again. When cardea host inspect ${order.service} --provider host.vultr shows running, find its address in the Vultr console, log in as root with your key, prepare a non-root account with Podman, then run cardea where move ${input.slug} --host user@address.`,
         ],
       };
+    if (input.provider === DIGITALOCEAN)
+      return {
+        ...order,
+        installed: false,
+        lines: [
+          `DigitalOcean Droplet ${order.service}. Do not order again. When cardea host inspect ${order.service} --provider host.digitalocean shows active, find its address in the DigitalOcean console, log in as root with your key, prepare a non-root account with Podman, then run cardea where move ${input.slug} --host user@address.`,
+        ],
+      };
     const lines = [`OVH US order ${order.order}. Do not order again.`];
     let installed = false;
     if (order.service) {
@@ -196,7 +219,7 @@ export const hostRelease: Operation<typeof target, typeof releaseOutput> = {
   input: target,
   output: releaseOutput,
   terminalSecrets: ({ provider }) =>
-    provider === IONOS || provider === VULTR
+    provider === IONOS || provider === VULTR || provider === DIGITALOCEAN
       ? [field(provider)]
       : [
           tokenField,
@@ -222,7 +245,9 @@ export const hostRelease: Operation<typeof target, typeof releaseOutput> = {
           ? 'Check in the IONOS console that the data center is gone.'
           : provider === VULTR
             ? 'Check in the Vultr console that the instance is gone; billing stops then.'
-            : termination === 'confirmed'
+            : provider === DIGITALOCEAN
+              ? 'Check in the DigitalOcean console that the Droplet is gone; billing stops then.'
+              : termination === 'confirmed'
               ? 'Check the termination date at OVH.'
               : `Check the administrator email and run cardea host release ${service} with the confirmation token.`,
     };

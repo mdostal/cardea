@@ -185,6 +185,10 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Vultr',
     about: 'A Vultr cloud server billed by the hour, up to its monthly price, after your approval.',
   },
+  'host.digitalocean': {
+    label: 'DigitalOcean',
+    about: 'A DigitalOcean Droplet billed by the hour, up to its monthly price, after your approval.',
+  },
   'storage.local': {
     label: 'This machine',
     about: 'Backups, exports and recordings stay in the Cardea folder here.',

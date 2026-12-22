@@ -79,13 +79,6 @@ export const PLANNED_ADAPTERS: readonly PlannedAdapter[] = Object.freeze([
     about: 'Rents a server for you at Hetzner, after you approve it at the terminal.',
     ticket: 'PANT-3031',
   },
-  {
-    id: 'host.digitalocean',
-    capability: HOST_CAPABILITY,
-    label: 'DigitalOcean',
-    about: 'Rents a server for you at DigitalOcean, after you approve it at the terminal.',
-    ticket: 'PANT-3033',
-  },
 ]);
 
 /** The planned entries of one capability, in the order they are listed. */

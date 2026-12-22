@@ -4,6 +4,7 @@
 
 import { fileURLToPath } from 'node:url';
 import type { LlmAdapter, Registry } from '@cardea/conversation';
+import { digitalocean } from '../adapters/host/digitalocean.js';
 import { ionos } from '../adapters/host/ionos.js';
 import { ovhUs } from '../adapters/host/ovh-us.js';
 import { vultr } from '../adapters/host/vultr.js';
@@ -38,6 +39,7 @@ export interface WhereServices {
   host?: HostAdapter;
   ionos?: HostAdapter;
   vultr?: HostAdapter;
+  digitalocean?: HostAdapter;
   prepareServer?(host: string): void;
   /** The Cardea user service of this machine, or null when there is none. */
   serviceState(home: HomePath): Promise<ServiceView | null>;
@@ -55,6 +57,7 @@ export interface WhereDeps {
   host?: HostAdapter;
   ionos?: HostAdapter;
   vultr?: HostAdapter;
+  digitalocean?: HostAdapter;
   prepareServer?(host: string): void;
   /** This machine; default `localShell()`. */
   local?: HostShell;
@@ -114,6 +117,7 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
     ...(deps.host ? { host: deps.host } : testing ? {} : { host: ovhUs() }),
     ...(deps.ionos ? { ionos: deps.ionos } : testing ? {} : { ionos: ionos() }),
     ...(deps.vultr ? { vultr: deps.vultr } : testing ? {} : { vultr: vultr() }),
+    ...(deps.digitalocean ? { digitalocean: deps.digitalocean } : testing ? {} : { digitalocean: digitalocean() }),
     ...(deps.prepareServer ? { prepareServer: deps.prepareServer } : testing ? {} : { prepareServer }),
     async serviceState() {
       const kind = await installedKind(local);

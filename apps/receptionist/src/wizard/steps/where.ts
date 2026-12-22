@@ -6,6 +6,7 @@
 // Moving to a server is never done by the wizard itself: apply leaves a pending approval for
 // `host.rent` or `where.move`, which a person approves at the terminal (D41).
 import type { Answers } from '@cardea/conversation';
+import { DIGITALOCEAN } from '../../adapters/host/digitalocean.js';
 import { IONOS } from '../../adapters/host/ionos.js';
 import { OVH, regions } from '../../adapters/host/ovh-us.js';
 import { VULTR } from '../../adapters/host/vultr.js';
@@ -64,11 +65,11 @@ const RENT_STEP: CoreWizardStep = {
       name: 'where.provider',
       kind: 'choice',
       label: 'Server provider',
-      choices: [OVH, IONOS, VULTR],
+      choices: [OVH, IONOS, VULTR, DIGITALOCEAN],
       default: OVH,
       required: true,
       options: [
-        ...choiceOptions({ name: 'where.provider', choices: [OVH, IONOS, VULTR] }),
+        ...choiceOptions({ name: 'where.provider', choices: [OVH, IONOS, VULTR, DIGITALOCEAN] }),
         ...plannedOptions(HOST_CAPABILITY),
       ],
     },
@@ -168,10 +169,11 @@ export function wantsLocalModel(answers: Answers): boolean {
 
 /** The "where it runs" questions that apply to these answers, before the model and memory choices. */
 export function whereSteps(answers: Answers): CoreWizardStep[] {
-  // IONOS prices need the account token, which only the terminal takes (D41), and Vultr offers a plan
-  // per size and region, so setup stops at the choice and the quote and rental continue at the terminal.
+  // IONOS and DigitalOcean prices need the account token, which only the terminal takes (D41), and Vultr
+  // offers a plan per size and region, so setup stops at the choice and the quote and rental continue at
+  // the terminal.
   const provider = answers['where.provider'];
-  if (wantsRental(answers) && (provider === IONOS || provider === VULTR))
+  if (wantsRental(answers) && (provider === IONOS || provider === VULTR || provider === DIGITALOCEAN))
     return [
       PLACE_STEP,
       {

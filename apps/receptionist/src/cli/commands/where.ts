@@ -19,17 +19,17 @@ export function registerCommands(program: Command): void {
   const provider = {
     flags: '--provider <provider>',
     field: 'provider',
-    description: 'host.ovh-us (default), host.ionos or host.vultr',
+    description: 'host.ovh-us (default), host.ionos, host.vultr or host.digitalocean',
   };
   const region = {
     flags: '--region <region>',
     field: 'region',
-    description: 'US-EAST-VA (default) or US-WEST-OR; an IONOS location such as us/las; a Vultr region such as ewr',
+    description: 'US-EAST-VA (default) or US-WEST-OR; an IONOS location such as us/las; a Vultr region such as ewr; a DigitalOcean region such as nyc3',
   };
   const serviceName = {
     name: 'service',
     field: 'service',
-    description: 'OVH US service name, IONOS data center ID or Vultr instance ID',
+    description: 'OVH US service name, IONOS data center ID, Vultr instance ID or DigitalOcean Droplet ID',
   };
   registerOperationCommand(host, hostQuote, { name: 'quote', options: [provider, region] });
   registerOperationCommand(host, hostRent, {
@@ -41,7 +41,7 @@ export function registerCommands(program: Command): void {
       {
         flags: '--plan <plan>',
         field: 'plan',
-        description: 'Plan from host quote (IONOS Cube template or Vultr plan ID)',
+        description: 'Plan from host quote (IONOS Cube template, Vultr plan ID or DigitalOcean size slug)',
       },
       {
         flags: '--monthly-usd <amount>',
