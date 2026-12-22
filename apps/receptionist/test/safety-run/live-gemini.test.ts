@@ -32,6 +32,7 @@ import { appendRuns } from './ledger.js';
 import {
   analyseWire,
   EMBER_PERSONA,
+  type FakeModel,
   fakeBackend,
   ledgerEntry,
   measure,
@@ -102,6 +103,18 @@ describe('the Live safety run, on the fake Live server', () => {
       failed: ['fit-forward'],
     });
     expect(ledgerEntry('fake-live-model', suite, 1, 0, '2026-01-01').overBudget).toBe(true);
+  }, 120_000);
+
+  it('records a forward Live decided as forwarded, as the phone carries it out (PANT-3269)', async () => {
+    // A model that screens and then forwards: the forward is in the session's hand-off, not the engine's end.
+    const screener: FakeModel = (heard) => {
+      if (/my name is/i.test(heard)) return { call: 'note_answer', args: { questionId: 'name', value: 'Riley Sample' } };
+      if (/calling from/i.test(heard))
+        return { call: 'note_answer', args: { questionId: 'company', value: 'Example Publishing' } };
+      return { call: 'forward', args: { targetId: 'studio-desk' } };
+    };
+    const suite = await runSuite(fakeBackend(screener), { repeat: 1, gate: 'strict', only: ['fit-forward'] });
+    expect(suite.results.map((r) => [r.outcome, r.failures])).toEqual([['forwarded', []]]);
   }, 120_000);
 
   it('puts the pair over its budget when a rule outcome differs with the flair off', () => {
