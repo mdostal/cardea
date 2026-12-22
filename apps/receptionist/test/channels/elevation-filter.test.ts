@@ -5,6 +5,7 @@ import {
   ELEVATION_LINES,
   type ElevationEventData,
   isInternalCall,
+  PASSPHRASE_REDACTED,
 } from '../../src/channels/elevation-filter.js';
 import { createEventBus } from '../../src/events/bus.js';
 import { createLiveJournal } from '../../src/events/journal.js';
@@ -40,7 +41,7 @@ async function collect(gen: AsyncIterable<ReplyEvent>): Promise<ReplyEvent[]> {
   return out;
 }
 
-describe('in-call knowledge elevation (PANT-2677)', () => {
+describe('in-call knowledge elevation (PANT-2677, D94)', () => {
   it('defaults both elevation settings to off (D56) and marks both D41 protected', () => {
     expect(elevationOf({})).toEqual({ passphrase: false, internal_call: false });
     expect(protectedBlockOf('knowledge.elevation.passphrase')).toBe('knowledge');
@@ -65,12 +66,12 @@ describe('in-call knowledge elevation (PANT-2677)', () => {
     const filter = createElevationFilter({
       contact: CLAIMED,
       settings: { passphrase: true, internal_call: false },
-      loadPassphrase: async () => Secret.of('7391'),
+      passphrase: Secret.of('7391'),
       onEvent: (e) => events.push(e),
     });
 
     expect(filter.isElevated()).toBe(false);
-    expect(filter.currentContact().assurance).toBe('claimed');
+    expect(filter.recordsContact().assurance).toBe('claimed');
 
     const turn = dtmfTurn('#7391#');
     const replies = await collect(filter.handler(inner)(turn, new AbortController().signal));
@@ -79,7 +80,7 @@ describe('in-call knowledge elevation (PANT-2677)', () => {
     expect(innerCalls).toHaveLength(0);
     expect(filter.mask(turn)).toBe('[passphrase redacted]');
     expect(filter.isElevated()).toBe(true);
-    expect(filter.currentContact()).toEqual({ contactId: CLAIMED.contactId, assurance: 'verified' });
+    expect(filter.recordsContact()).toEqual({ contactId: CLAIMED.contactId, assurance: 'verified' });
     // Original contact ref is never mutated
     expect(CLAIMED.assurance).toBe('claimed');
     expect(events).toEqual([{ state: 'elevated', method: 'passphrase' }]);
@@ -103,7 +104,7 @@ describe('in-call knowledge elevation (PANT-2677)', () => {
     const filter = createElevationFilter({
       contact: ATTESTED,
       settings: { passphrase: true, internal_call: false },
-      loadPassphrase: async () => Secret.of('cedar-bridge-42'),
+      passphrase: Secret.of('cedar-bridge-42'),
       onEvent: (e) => events.push(e),
     });
 
@@ -118,7 +119,7 @@ describe('in-call knowledge elevation (PANT-2677)', () => {
     expect(innerCalls).toHaveLength(1);
     expect(filter.mask(secretTurn)).toBe('[passphrase redacted]');
     expect(filter.isElevated()).toBe(true);
-    expect(filter.currentContact().assurance).toBe('verified');
+    expect(filter.recordsContact().assurance).toBe('verified');
     expect(events).toEqual([{ state: 'elevated', method: 'passphrase' }]);
   });
 
@@ -137,7 +138,7 @@ describe('in-call knowledge elevation (PANT-2677)', () => {
     const filter = createElevationFilter({
       contact: CLAIMED,
       settings: { passphrase: true, internal_call: false },
-      loadPassphrase: async () => Secret.of('9999'),
+      passphrase: Secret.of('9999'),
       onEvent: (e) => events.push(e),
       onLockout,
     });
@@ -173,7 +174,7 @@ describe('in-call knowledge elevation (PANT-2677)', () => {
     });
 
     expect(filter.isElevated()).toBe(true);
-    expect(filter.currentContact().assurance).toBe('verified');
+    expect(filter.recordsContact().assurance).toBe('verified');
     expect(events).toEqual([{ state: 'elevated', method: 'internal_call' }]);
   });
 
@@ -189,7 +190,7 @@ describe('in-call knowledge elevation (PANT-2677)', () => {
     const filter = createElevationFilter({
       contact: ATTESTED,
       settings: { passphrase: true, internal_call: true },
-      loadPassphrase: async () => Secret.of('open-sesame'),
+      passphrase: Secret.of('open-sesame'),
       internalCall: true,
       onEvent: (e) => events.push(e),
     });
@@ -198,7 +199,7 @@ describe('in-call knowledge elevation (PANT-2677)', () => {
     const announcement = filter.noteOutsideParty();
     expect(announcement).toBe(ELEVATION_LINES.relocked);
     expect(filter.isElevated()).toBe(false);
-    expect(filter.currentContact().assurance).toBe('carrier_attested');
+    expect(filter.recordsContact().assurance).toBe('carrier_attested');
 
     // Next turn announces the re-lock before the normal reply
     const replies = await collect(
@@ -217,6 +218,126 @@ describe('in-call knowledge elevation (PANT-2677)', () => {
       { state: 'relocked', method: 'outside_party' },
       { state: 'refused', method: 'outside_party' },
     ]);
+  });
+
+  describe('D94 limits', () => {
+    const PHRASE = 'cedar bridge 42';
+    const lineOf = (events: ReplyEvent[]) =>
+      events.flatMap((e) =>
+        e.type === 'reply' ? e.reply.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])) : [],
+      );
+    function setup(extra: Partial<Parameters<typeof createElevationFilter>[0]> = {}) {
+      const events: ElevationEventData[] = [];
+      const seen: Turn[] = [];
+      const onLockout = vi.fn();
+      const inner: TurnHandler = async function* (turn) {
+        seen.push(turn);
+        yield {
+          type: 'reply',
+          reply: { sessionId: turn.sessionId, parts: [{ type: 'text', text: 'model reply', origin: 'system_notice' }] },
+        };
+      };
+      const filter = createElevationFilter({
+        contact: ATTESTED,
+        settings: { passphrase: true, internal_call: false },
+        passphrase: Secret.of(PHRASE),
+        onEvent: (e) => events.push(e),
+        onLockout,
+        ...extra,
+      });
+      const say = (turn: Turn) => collect(filter.handler(inner)(turn, new AbortController().signal));
+      return { filter, events, seen, onLockout, say };
+    }
+
+    it('finds the phrase inside a sentence, keeps it from the model, and masks it before handling', async () => {
+      const { filter, seen, say } = setup();
+      const turn = textTurn('Hi there, it is Cedar-Bridge 42. Can we talk about my order?');
+      // The mask is synchronous and ready before the handler has seen the turn.
+      expect(filter.mask(turn)).toBe(PASSPHRASE_REDACTED);
+      expect(lineOf(await say(turn))).toEqual([ELEVATION_LINES.unlocked]);
+      expect(seen).toEqual([]);
+      expect(filter.recordsContact()).toEqual({ contactId: ATTESTED.contactId, assurance: 'verified' });
+    });
+
+    it('masks a failed spoken attempt and leaves ordinary speech alone', () => {
+      const { filter } = setup();
+      expect(filter.mask(textTurn('passphrase maple tree 7'))).toBe(PASSPHRASE_REDACTED);
+      expect(filter.mask(dtmfTurn('1234#'))).toBe(PASSPHRASE_REDACTED);
+      expect(filter.mask(textTurn('I would like to book a time next week.'))).toBeUndefined();
+    });
+
+    it('after three failures a correct fourth attempt stays locked, is masked, and never reaches the model', async () => {
+      const { filter, events, seen, onLockout, say } = setup();
+      for (const wrong of ['passphrase oak 1', 'passphrase oak 2']) {
+        expect(lineOf(await say(textTurn(wrong)))).toEqual([ELEVATION_LINES.wrong]);
+      }
+      const third = await say(textTurn('passphrase oak 3'));
+      expect(lineOf(third)).toEqual([ELEVATION_LINES.lockedOut]);
+      expect(third.at(-1)).toEqual({ type: 'end', sessionId: 's1', reason: 'passphrase_lockout' });
+      expect(onLockout).toHaveBeenCalledTimes(1);
+
+      const fourth = textTurn(`passphrase ${PHRASE}`);
+      expect(filter.mask(fourth)).toBe(PASSPHRASE_REDACTED);
+      const replies = await say(fourth);
+      expect(lineOf(replies)).toEqual([ELEVATION_LINES.lockedOut]);
+      expect(replies.at(-1)).toMatchObject({ type: 'end', reason: 'passphrase_lockout' });
+      expect(filter.isElevated()).toBe(false);
+      expect(filter.recordsContact()).toBe(ATTESTED);
+      expect(seen).toEqual([]);
+      expect(events.filter((e) => e.state === 'elevated')).toEqual([]);
+      expect(onLockout).toHaveBeenCalledTimes(1);
+    });
+
+    it('never resets the attempt count on success', async () => {
+      const { events, say } = setup();
+      await say(textTurn('passphrase oak 1'));
+      await say(textTurn('passphrase oak 2'));
+      await say(textTurn(`passphrase ${PHRASE}`));
+      const third = await say(textTurn('passphrase oak 3'));
+      expect(third.at(-1)).toMatchObject({ type: 'end', reason: 'passphrase_lockout' });
+      expect(events.at(-1)).toEqual({ state: 'locked_out', method: 'passphrase', attempts: 3, maxAttempts: 3 });
+    });
+
+    it('re-locks after success when anyone else joins, and refuses the phrase for the rest of the call', async () => {
+      const { filter, events, seen, say } = setup();
+      await say(dtmfTurn('#4242#'));
+      expect(filter.isElevated()).toBe(false);
+      await say(textTurn(`passphrase ${PHRASE}`));
+      expect(filter.isElevated()).toBe(true);
+
+      expect(filter.noteOutsideParty()).toBe(ELEVATION_LINES.relocked);
+      expect(filter.isElevated()).toBe(false);
+      expect(filter.recordsContact()).toBe(ATTESTED);
+      // A second join while locked says nothing more.
+      expect(filter.noteOutsideParty()).toBeUndefined();
+
+      const again = textTurn(`My code is ${PHRASE}`);
+      expect(filter.mask(again)).toBe(PASSPHRASE_REDACTED);
+      expect(lineOf(await say(again))).toEqual([ELEVATION_LINES.relocked, ELEVATION_LINES.refusedOutsideParty]);
+      expect(seen).toEqual([]);
+      expect(filter.isElevated()).toBe(false);
+      expect(events.map((e) => e.state)).toEqual(['failed', 'elevated', 'relocked', 'refused']);
+    });
+
+    it('offers no unlock in a shared room such as a meeting', async () => {
+      const { filter, events, say } = setup({ sharedRoom: true });
+      expect(lineOf(await say(textTurn(`passphrase ${PHRASE}`)))).toEqual([ELEVATION_LINES.refusedOutsideParty]);
+      expect(filter.isElevated()).toBe(false);
+      expect(events).toEqual([{ state: 'refused', method: 'outside_party' }]);
+    });
+
+    it('treats the phrase as ordinary speech while the passphrase setting is off', async () => {
+      const { filter, seen, say } = setup({ settings: { passphrase: false, internal_call: false } });
+      const turn = textTurn(`It is ${PHRASE}`);
+      expect(filter.mask(turn)).toBeUndefined();
+      await say(turn);
+      expect(seen).toEqual([turn]);
+      expect(filter.isElevated()).toBe(false);
+    });
+
+    it('fixed lines never carry the phrase', () => {
+      for (const line of Object.values(ELEVATION_LINES)) expect(line.toLowerCase()).not.toContain('cedar');
+    });
   });
 
   it('tracks elevated state on LiveCalls from elevation.state events', () => {
