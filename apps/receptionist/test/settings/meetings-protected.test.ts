@@ -34,6 +34,7 @@ const DEFAULTS = {
   max_concurrent_meetings: 1,
   keep_days: 30,
   deaf_notice_seconds: 90,
+  rejoin_seconds: 30,
   ai_clients_may_join: true,
   networking: { intro_links: [], intro_post: 'ask', chat_invites: false },
 };

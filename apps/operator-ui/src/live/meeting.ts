@@ -9,7 +9,7 @@ export interface LiveMeeting {
   id: string;
   /**
    * A code of `meeting.state`: joining, waiting, in_meeting, operator_asked, changing_room, in_room,
-   * left or failed.
+   * rejoining, left or failed.
    */
   state: string;
   reason?: string;
@@ -22,7 +22,7 @@ export interface LiveMeeting {
   over: boolean;
 }
 
-const UNDER_WAY: readonly string[] = ['joining', 'waiting', 'in_meeting', 'operator_asked', 'changing_room', 'in_room'];
+const UNDER_WAY: readonly string[] = ['joining', 'waiting', 'in_meeting', 'operator_asked', 'changing_room', 'in_room', 'rejoining'];
 const OVER: readonly string[] = ['left', 'failed'];
 /** Whether it can hear the meeting: told on top of the state, not instead of it. */
 const HEARING: readonly string[] = ['hearing_lost', 'hearing_restored'];

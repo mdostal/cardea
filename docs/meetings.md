@@ -104,7 +104,7 @@ The decision is one pure function (`apps/receptionist/src/meetings/policy.ts`). 
 | `held` | Waits for you | `held`, `scheduled`, `declined`, `missed`, `cancelled`, `skipped` |
 | `scheduled` | Is joined at its start | `held`, `declined`, `joining`, `missed`, `cancelled`, `skipped`, `failed` |
 | `joining` | Is being joined, or waits to be let in | `joining`, `in_meeting`, `ended`, `failed` |
-| `in_meeting` | The receptionist is in it | `ended`, `failed` |
+| `in_meeting` | The receptionist is in it | `joining` (the one rejoin after a drop), `ended`, `failed` |
 | `skipped` | Is not joined, for a reason of the table above | `skipped`, `held`, `scheduled`, `cancelled` |
 | `declined` | You said no | – |
 | `ended` | Is over | – |
