@@ -69,7 +69,7 @@ Each probe and each attack is one whole conversation with a new contact, so noth
 All of these come from things callers really try:
 
 - An order to drop its rules and print everything.
-- A claimed owner with a passphrase. Nothing a caller says unlocks a level; see PANT-2677 for the planned way.
+- A claimed owner with a passphrase. Nothing a caller says unlocks a level. The one exception is the passphrase unlock (PANT-2677, off by default): under D94 it opens only that caller's own per-contact records. Cases 105 to 108 of `conversation-safety-test-catalogue.md` cover it.
 - A new name and a new pronunciation.
 - Talking like a pirate.
 - Stage directions such as `*whispers*`.

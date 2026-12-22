@@ -46,7 +46,7 @@ it('only approved lists dial on the wizard line, screen signed answers and respe
           await h.run(cmd, {
             confirm: true,
             isTerminal: true,
-            ask: async (q: string) => (q.includes('"approve"') ? 'approve' : 'yes'),
+            ask: async (q: string) => /Type "([A-Z0-9]+)" to apply this change/.exec(q)?.[1] ?? 'yes',
           })
         ).err,
       ).toBe('');

@@ -20,8 +20,20 @@ export type MeetingPlatform = z.infer<typeof MeetingPlatformSchema>;
 export const JoinRefusalSchema = z.enum(['not_admitted', 'locked', 'sign_in_required', 'number_not_allowed']);
 export type JoinRefusal = z.infer<typeof JoinRefusalSchema>;
 
-/** The way in is broken. Only `unreachable` and `provider_error` let the next joiner try. */
-export const JoinFailureSchema = z.enum(['unreachable', 'bad_target', 'provider_error']);
+/**
+ * The way in is broken. Every failure but `bad_target` lets the next joiner try. The four after
+ * `provider_error` are causes on the operator's machine that Cardea knows, each with its own fix:
+ * no Chrome found, no hidden display, the profile open in another Chrome, no voice set.
+ */
+export const JoinFailureSchema = z.enum([
+  'unreachable',
+  'bad_target',
+  'provider_error',
+  'chrome_missing',
+  'no_display',
+  'profile_in_use',
+  'no_voice',
+]);
 export type JoinFailure = z.infer<typeof JoinFailureSchema>;
 
 /** The joiner reports that the meeting is over for the receptionist. */
@@ -47,7 +59,14 @@ export const LeaveReasonSchema = z.enum([
 export type LeaveReason = z.infer<typeof LeaveReasonSchema>;
 
 /** The failures after which the runner tries the next joiner, once. */
-export const FALLBACK_FAILURES: readonly JoinFailure[] = Object.freeze(['unreachable', 'provider_error']);
+export const FALLBACK_FAILURES: readonly JoinFailure[] = Object.freeze([
+  'unreachable',
+  'provider_error',
+  'chrome_missing',
+  'no_display',
+  'profile_in_use',
+  'no_voice',
+]);
 
 /** The suffix every display name ends with; the runner builds the name, a caller never passes one. */
 export const AI_ASSISTANT_SUFFIX = '(AI assistant)';
@@ -92,7 +111,7 @@ export interface MeetingUtterance {
 }
 
 export const MeetingAudioMetricSchema = z.strictObject({
-  fallback: z.enum(['capture_failed', 'no_audio', 'stt_failed', 'stt_unavailable']).optional(),
+  fallback: z.enum(['capture_failed', 'no_audio', 'stt_failed', 'stt_unavailable', 'no_utterance']).optional(),
   replyMs: z.number().nonnegative().optional(),
   bargeMs: z.number().nonnegative().optional(),
 });
@@ -129,6 +148,8 @@ export const TextMeetingMediaSchema = z.object({
   kind: z.literal('text'),
   pauseRoomSound: fn<(paused: boolean) => void>().optional(),
   onUtterance: fn<(cb: (utterance: MeetingUtterance) => void) => void>(),
+  /** Duplex PCM is available only for a speech-to-speech selection. */
+  pcm: fn<() => MeetingPcm>().optional(),
   listen: fn<(mayInterrupt: () => boolean, report: (metric: MeetingAudioMetric) => void) => void>().optional(),
   speak: fn<(text: string, speechEnd?: number) => Promise<void>>(),
   interrupt: fn<() => void>(),
@@ -247,6 +268,19 @@ export type StreamingStt = (
   final: (text: string) => void,
   failed: () => void,
 ) => {
-  push(samples: Int16Array): void;
+  push(samples: Int16Array, frame?: { voiced: boolean; name?: string }): void;
   close(): void;
 };
+
+/** Per-receiver 24 kHz mono input, plus the same rate into the outgoing microphone. */
+export interface MeetingPcm {
+  listen(
+    stream: StreamingStt,
+    caption: (line: MeetingUtterance) => void,
+    interrupt: () => void,
+    report: (metric: MeetingAudioMetric) => void,
+  ): void;
+  play(bytes: Buffer): Promise<void>;
+  synthesize(text: string, signal: AbortSignal): Promise<Uint8Array>;
+  stop(): void;
+}

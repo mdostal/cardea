@@ -1,4 +1,6 @@
 // https://circleback.ai/docs/api/meetings/list-meetings
+// No `presence` (PANT-2763): this adapter reads no status of Circleback's bot in a room, so a removal of
+// the notetaker comes from the operator (meetings.fallback.report).
 import type { AdapterDescriptor, DoctorFinding, Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import type { NotesSource } from '../../contracts/notes-source.js';
