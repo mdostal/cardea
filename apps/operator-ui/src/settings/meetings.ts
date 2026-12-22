@@ -20,6 +20,7 @@ const PROTECTED: Readonly<Record<string, string>> = {
   'meetings.max_minutes': '<minutes>',
   'meetings.max_joins_per_day': '<number>',
   'meetings.max_concurrent_meetings': '<number>',
+  'meetings.stt': 'captions|stt.google|voice_runtime',
   'meetings.opening_line': '<line>',
   'meetings.display_name': '<name>',
   'meetings.ai_clients_may_join': 'true|false',

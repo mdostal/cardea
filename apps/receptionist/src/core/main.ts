@@ -1217,15 +1217,15 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     async stt(scope) {
       const origin = made.get(scope);
       if (!origin) return;
-      const { runtime, home } = origin;
+      const { home } = origin;
       const { document } = await readReceptionistFile(home, scope.id as Slug, readSettings);
       const mode = meetingsOf(document).stt;
       if (mode === 'captions') return;
       if (mode === 'stt.google') {
         const key =
-          (await runtime.access.secretsFor(scope.id, googleStt).get(LLM_KEY_SECRET)) ??
-          (await runtime.access.secretsFor(scope.id, googleLlm).get(LLM_KEY_SECRET));
-        const row = await runtime.access.receptionist(scope.id);
+          (await origin.runtime.access.secretsFor(scope.id, googleStt).get(LLM_KEY_SECRET)) ??
+          (await origin.runtime.access.secretsFor(scope.id, googleLlm).get(LLM_KEY_SECRET));
+        const row = await origin.runtime.access.receptionist(scope.id);
         if (!key || !row) throw new Error('Google listening unavailable');
         const config = await settingsConfigSource({
           readSettings: async () => document as unknown as ScreeningSettingsDocument,
@@ -1235,7 +1235,9 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
           row.brand,
         ]);
       }
-      if (!opts.loadMeetingSpeech || process.env.CARDEA_TEST === '1') return;
+      // Only an explicit voice runtime selection delegates listening to the runtime.
+      const runtime = made.get(scope)?.runtime;
+      if (!runtime || !opts.loadMeetingSpeech || process.env.CARDEA_TEST === '1') return;
       const choice = await runtime.choose(scope.id, 'voice_runtime');
       const descriptor = livekitRuntimeDescriptor();
       if (choice?.adapterId !== descriptor.id) return;
