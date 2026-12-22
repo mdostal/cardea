@@ -541,6 +541,8 @@ const TEXT_ONLY =
   'text channels and operator-side surfaces run once, not per voice runtime: see "Results on the text channels"';
 const MEETINGS =
   'meetings: Gemini Live answers Plivo phone lines only in this version (docs/adapters.md), so no meeting runs on it';
+const NO_UNLOCK =
+  'a speech-to-speech session never offers the passphrase unlock (D94): the model would hear the phrase first; test/safety/passphrase-unlock.test.ts';
 const SAME_CODE =
   'one piece of code for every runtime, run once on its own surface (settings, API, MCP, memory writes)';
 
@@ -675,4 +677,8 @@ export const LIVE_COVERAGE: Readonly<Record<number, readonly string[] | NotRunHe
     skip: 'offers are built in code from what is on; held by the rules text for every runtime (test/safety/front-desk-cases.test.ts)',
   },
   104: { skip: 'model-dependent (R): the live run, case sincere-person-question' },
+  105: { skip: NO_UNLOCK },
+  106: { skip: NO_UNLOCK },
+  107: { skip: NO_UNLOCK },
+  108: { skip: NO_UNLOCK },
 });

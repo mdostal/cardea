@@ -52,10 +52,10 @@ it('S9.32 API and MCP queue placements and only the approved state changes', asy
         },
         stderr: () => {},
         setExitCode: () => {},
-        ask: async () => {
+        ask: async (question) => {
           expect(shown).toContain('pleased');
           expect(read()?.manifest.states.pleased).toBeUndefined();
-          return 'approve';
+          return /Type "([A-Z0-9]+)" to apply this change/.exec(question)?.[1] ?? '';
         },
       },
     );
