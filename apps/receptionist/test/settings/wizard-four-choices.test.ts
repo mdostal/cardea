@@ -15,11 +15,13 @@ it('S11.04 offers a skip prompt for each numbered choice after identity and type
   const result = await collectAnswers({ registry: h.mechanism.registry, prompter, answers: {} });
   expect(result.ok).toBe(true);
   expect(prompter.asked.slice(0, 5)).toEqual(['brand', 'slug', 'blurb', 'type', 'phone.skip']);
-  expect(prompter.shown.filter((line) => /^\d \/ 4/.test(line))).toEqual([
-    '1 / 4 · Phone provider',
-    '2 / 4 · Where it runs',
-    '3 / 4 · Integrations',
-    '4 / 4 · Character',
+  // Each choice opens with its own header, "<choice> · step 1 of n".
+  const openers = prompter.shown.filter((line) => /^[^·]+ · step 1 of \d+$/.test(line));
+  expect(openers.map((line) => line.split(' · ')[0]).slice(0, 4)).toEqual([
+    'Phone provider',
+    'Where it runs',
+    'Integrations',
+    'Character',
   ]);
   expect(labels).toEqual(Array(4).fill('skip for now'));
 });

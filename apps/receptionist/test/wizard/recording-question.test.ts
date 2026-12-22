@@ -99,6 +99,9 @@ describe('D51 wizard recording questions (D4.27, D4.28, D4.29)', () => {
     const reg = calendarAndPhoneRegistry();
     const meetingPrompter = scriptedPrompter({
       ...IDENTITY,
+      // Ticked on the checklist, and yes to meetings, which a phone receptionist defaults to no (PANT-3161).
+      'integrations.calendar': true,
+      'meetings.join': true,
       'adapters.calendar': 'calendar.test',
       'meetings.select': 'every_event',
       'reach.phone': true,
@@ -171,6 +174,7 @@ describe('D51 wizard recording questions (D4.27, D4.28, D4.29)', () => {
     // 1. Full setup with calendar and no phone channel (cannot record meetings).
     const prompter = scriptedPrompter({
       ...IDENTITY,
+      'integrations.calendar': true,
       'adapters.calendar': 'calendar.test',
       'meetings.select': 'every_event',
       'reach.phone': false,

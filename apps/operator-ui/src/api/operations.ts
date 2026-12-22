@@ -151,6 +151,8 @@ export interface WizardFieldView {
   suggestedFrom?: string;
   silent?: boolean;
   labels?: { yes: string; no: string };
+  /** Shown as one checkbox rather than two options: the integrations checklist. */
+  display?: 'checkbox';
   /**
    * How each choice reads, in the order of `choices`: a plain label, what it is for and its cost and
    * speed. `value` is the raw id the answer holds, shown only under "Technical names".
@@ -185,9 +187,17 @@ export interface WizardStackRow {
   recommendedLabel: string;
 }
 
+/** Where a step stands in its section: "Phone provider · step 3 of 9". */
+export interface WizardSectionProgress {
+  title: string;
+  step: number;
+  of: number;
+}
+
 export interface WizardStepView {
   choiceIndex?: number;
   skipField?: string;
+  section?: WizardSectionProgress;
   id: string;
   title: string;
   help?: string;
@@ -202,7 +212,7 @@ export type WizardAnswers = Record<string, string | boolean>;
 /** `wizard.next`: the next step of the one wizard plan for the answers so far (ui-wizard-settings). */
 export interface WizardNext {
   next: WizardStepView | null;
-  steps: { id: string; title: string; skipField?: string }[];
+  steps: { id: string; title: string; skipField?: string; section?: WizardSectionProgress }[];
   unavailable: string[];
   progress: { index: number; total: number };
   problems: { field: string | null; message: string }[];
