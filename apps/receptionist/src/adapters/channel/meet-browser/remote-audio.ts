@@ -49,6 +49,11 @@ declare const window: {
   ) => {
     addEventListener(event: 'track', fn: (event: { track: Track; streams: Stream[] }) => void): void;
   };
+  AudioWorkletNode?: new (
+    context: { createMediaStreamDestination(): { stream: Stream } },
+    name: string,
+    options?: unknown,
+  ) => Node;
   cardeaFrame(packet: unknown): Promise<void>;
   cardeaCapture?: (enabled: boolean) => void;
 };
@@ -60,6 +65,7 @@ export function installReceivers() {
   let enabled = false;
   let failed = false;
   let serial = 0;
+  let decodes = false;
   const stop = () => {
     enabled = false;
     failed = true;
@@ -100,7 +106,7 @@ export function installReceivers() {
       .slice(0, 120);
   }
 
-  function tap(track: Track, streams: Stream[]) {
+  function tap(track: Track, streams: Stream[], decoded = false) {
     if (failed || track.kind !== 'audio' || tracks.has(track)) return;
     const id = ++serial;
     const stream = new MediaStream([track]);
@@ -124,7 +130,8 @@ export function installReceivers() {
     let name: string | undefined;
     let refresh = 0;
     processor.onaudioprocess = ({ inputBuffer }) => {
-      if (!enabled) return;
+      // Once the page decodes for itself, the receivers' own tracks are silent or a duplicate.
+      if (!enabled || (decodes && !decoded)) return;
       try {
         if (pending >= 12) return fail();
         const at = performance.now();
@@ -158,6 +165,24 @@ export function installReceivers() {
       if (enabled) void window.cardeaFrame({ id, ended: true }).catch(fail);
     });
   }
+  // Meet takes the encoded audio off its receivers (createEncodedStreams) and decodes it in an audio
+  // worklet of its own, so their tracks carry only silence. Listen where that decoder puts the sound.
+  if (window.AudioWorkletNode)
+    window.AudioWorkletNode = new Proxy(window.AudioWorkletNode, {
+      construct(target, args, newTarget) {
+        const node = Reflect.construct(target, args, newTarget);
+        if (args[1] === 'neteq-processor')
+          try {
+            const out = args[0].createMediaStreamDestination();
+            node.connect(out);
+            decodes = true;
+            for (const track of out.stream.getAudioTracks()) tap(track, [], true);
+          } catch {
+            fail();
+          }
+        return node;
+      },
+    });
   window.RTCPeerConnection = new Proxy(window.RTCPeerConnection, {
     construct(target, args, newTarget) {
       const peer = Reflect.construct(target, args, newTarget);
