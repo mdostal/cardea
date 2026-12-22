@@ -118,7 +118,12 @@ export function bandwidthNumbers(account: BandwidthAccount): NumbersAdapter {
     const id = one(settings, 'HttpVoiceV2AppId');
     if (!id || !/^[\w-]{1,64}$/.test(id)) return;
     const app = await request(`applications/${id}`);
-    return { id, voiceUrl: one(app, 'CallInitiatedCallbackUrl'), user: one(app, 'UserId') };
+    return {
+      id,
+      voiceUrl: one(app, 'CallInitiatedCallbackUrl'),
+      statusUrl: one(app, 'CallStatusCallbackUrl'),
+      user: one(app, 'UserId'),
+    };
   };
   return {
     channelId: 'channel.phone-bandwidth',
@@ -202,7 +207,11 @@ export function bandwidthNumbers(account: BandwidthAccount): NumbersAdapter {
           'POST',
           `<SipPeerOriginationSettings><VoiceProtocol>HTTP</VoiceProtocol><HttpSettings><HttpVoiceV2AppId>${id}</HttpVoiceV2AppId></HttpSettings></SipPeerOriginationSettings>`,
         );
-      } else if (app.voiceUrl !== b.voiceUrl || app.user !== CALLBACK_USER || b.statusUrl)
+      } else if (
+        app.voiceUrl !== b.voiceUrl ||
+        app.user !== CALLBACK_USER ||
+        (b.statusUrl !== undefined && app.statusUrl !== b.statusUrl)
+      )
         // The password is never read back, so a matching address and user are taken as bound.
         await request(`applications/${app.id}`, 'PATCH', `<Application>${fields}</Application>`);
     },
