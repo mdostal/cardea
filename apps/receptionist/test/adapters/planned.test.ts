@@ -73,7 +73,7 @@ describe('PANT-3021: the planned list', () => {
       'Bandwidth',
       'Sinch',
     ]);
-    expect(plannedFor(HOST_CAPABILITY)).toHaveLength(6);
+    expect(plannedFor(HOST_CAPABILITY)).toHaveLength(5);
   });
 
   it('a planned entry has no factory, and a planned id that is also built fails', () => {
@@ -125,8 +125,8 @@ describe('PANT-3021: adapters list shows them on the CLI, API and MCP', () => {
     };
     expect(host.capabilities).toEqual(['host']);
     expect(host.adapters.map((row) => row.adapter)).toEqual([
-      'host.hetzner',
       'host.ovh-us',
+      'host.hetzner',
       ...plannedFor('host').map((entry) => entry.id),
     ]);
 
