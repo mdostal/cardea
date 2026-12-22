@@ -788,6 +788,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', id: 'meeting-1', contact: 'draft-1', field: 'role', value: 'Designer' },
     output: { id: 'draft-1', state: 'draft' },
   },
+  'meetings.followup.build': {
+    input: { slug: 'studio', id: 'meeting-1' },
+    output: { people: 1, fits: 0, incomplete: false },
+  },
   'meetings.chat.import': {
     input: { slug: 'studio', chat: { name: 'chat.txt', text: 'Ada Example\n10:00 AM\nHello' }, meeting: 'meeting-1' },
     output: {

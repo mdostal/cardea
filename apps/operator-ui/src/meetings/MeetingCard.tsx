@@ -10,6 +10,7 @@ import { StatusLine, type Tone } from '../components/StatusLine';
 import { when } from '../records/text';
 import { MeetingCapture } from './MeetingCapture';
 import { MeetingChat } from './MeetingChat';
+import { MeetingFollowUp } from './MeetingFollowUp';
 import { MeetingText } from './MeetingText';
 import { fixText, platformText, reasonText, refusal, stateText, stillRunning, timeLeft, wayText } from './text';
 
@@ -80,6 +81,7 @@ function Details({ slug, id }: { slug: string; id: string }) {
             </p>
             <MeetingCapture slug={slug} id={id} />
             <MeetingChat slug={slug} id={id} />
+            <MeetingFollowUp slug={slug} id={id} />
             <ol className="small" aria-label="History">
               {shown.meeting.history.map((entry) => (
                 <li key={`${entry.at} ${entry.state} ${entry.reason}`}>
