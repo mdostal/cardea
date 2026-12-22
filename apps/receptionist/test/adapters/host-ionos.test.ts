@@ -1,8 +1,8 @@
 // PANT-3029: what host.ionos sends to IONOS Cloud. The shared behaviour is in the host conformance suite.
 import { Secret } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
-import { ADAPTERS } from '../../src/adapters/index.js';
 import { IONOS } from '../../src/adapters/host/ionos.js';
+import { ADAPTERS } from '../../src/adapters/index.js';
 import { plannedAdapter } from '../../src/adapters/planned.js';
 import { fakeIonos, IONOS_TOKEN } from '../support/fake-ionos.js';
 

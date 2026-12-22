@@ -34,7 +34,10 @@ export function fakeIonos(options: { key?: string } = {}) {
         case 'GET /cloudapi/v6/templates?depth=1':
           return json({
             items: [
-              { id: '1c7a1c4e-0000-4000-8000-000000000000', properties: { name: 'Basic Cube XS', cores: 1, ram: 1024 } },
+              {
+                id: '1c7a1c4e-0000-4000-8000-000000000000',
+                properties: { name: 'Basic Cube XS', cores: 1, ram: 1024 },
+              },
               { id: TEMPLATE.m, properties: { name: 'Basic Cube M', cores: 4, ram: 8192 } },
               { id: TEMPLATE.s, properties: { name: 'Basic Cube S', cores: 2, ram: 4096 } },
             ],

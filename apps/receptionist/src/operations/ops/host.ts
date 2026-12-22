@@ -95,7 +95,10 @@ export const hostQuote: Operation<typeof quoteInput, typeof offer> = {
   handler: (ctx, { provider, region }) =>
     call(async () =>
       offer.parse(
-        await adapterFor(ctx, provider).quote(region, provider === IONOS ? credential(ctx, provider, false) : undefined),
+        await adapterFor(ctx, provider).quote(
+          region,
+          provider === IONOS ? credential(ctx, provider, false) : undefined,
+        ),
       ),
     ),
 };
@@ -198,8 +201,8 @@ export const hostRelease: Operation<typeof target, typeof releaseOutput> = {
         provider === IONOS
           ? 'Check in the IONOS console that the data center is gone.'
           : termination === 'confirmed'
-          ? 'Check the termination date at OVH.'
-          : `Check the administrator email and run cardea host release ${service} with the confirmation token.`,
+            ? 'Check the termination date at OVH.'
+            : `Check the administrator email and run cardea host release ${service} with the confirmation token.`,
     };
   },
 };
