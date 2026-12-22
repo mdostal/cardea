@@ -257,3 +257,6 @@ tickets:
   PANT-3257:
     kind: chore
     why: "Retry of PANT-2783: merged dev into PR #326 and recorded story files for tickets merged since; .pHive only."
+  PANT-3215:
+    kind: plan
+    why: "Planned shared desk routing, scam screening and decision history for cardea-s13-inbound-desk (docs/orchestration.md); .pHive only."
