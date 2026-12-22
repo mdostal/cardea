@@ -1,9 +1,11 @@
-import type { TtsAdapter } from '@cardea/conversation';
+import type { ContactRef, TtsAdapter } from '@cardea/conversation';
 import type { Page } from 'playwright-core';
 import type { CharacterState } from '../../../character/format.js';
+import type { LiveConversation } from '../../../contracts/channel.js';
 import type {
   JoinRequest,
   JoinResult,
+  MeetingMedia,
   MeetingAudioMetric,
   MeetingHearingSample,
   MeetingRoomSignal,
@@ -39,6 +41,26 @@ export interface GoogleMeetCameraOptions {
 export interface GoogleMeetRoomSound {
   /** One seamless loop as a WAV file at its set level, or undefined for none. */
   resolve(): Promise<Uint8Array | undefined> | Uint8Array | undefined;
+}
+
+/**
+ * A meeting heard and spoken through LiveKit (`speech: voice_runtime`, s1-livekit-meetings): the page
+ * joins `join`'s room, publishes what the meeting says and plays the agent; the runner's conversation
+ * runs on the voice runtime through `attach`.
+ */
+export interface GoogleMeetLiveKitRoom {
+  join: { serverUrl: string; accessToken: string };
+  attach(conversation: LiveConversation, contact: ContactRef): Promise<void>;
+  speak(text: string, opts?: { last?: boolean }): Promise<void>;
+  onState(cb: (signal: MeetingStateSignal) => void): void;
+  close(): Promise<void>;
+}
+
+export interface GoogleMeetLiveKit {
+  /** livekit-client's UMD bundle, loaded into the Meet tab. */
+  client: string;
+  /** A room for one meeting; undefined while LiveKit is not running, and the meeting uses captions. */
+  open(): Promise<GoogleMeetLiveKitRoom | undefined>;
 }
 
 type Controls = ReturnType<typeof meetPage>;
@@ -265,6 +287,23 @@ export function mediaFor(
   };
 }
 
+/**
+ * The meeting on the voice runtime: the runner's conversation runs in the LiveKit room, while the page's
+ * caption loop still tells who is there (alone, somebody joined, removed).
+ */
+export function liveKitMedia(text: TextMeetingMedia, room: GoogleMeetLiveKitRoom): MeetingMedia {
+  return {
+    kind: 'runtime',
+    onState(cb) {
+      text.onState(cb);
+      room.onState(cb);
+    },
+    attach: (conversation, contact) => room.attach(conversation, contact),
+    speak: (line, opts) => room.speak(line, opts),
+    close: text.close,
+  };
+}
+
 // The existing meeting runner owns the opening line, turn events, takeover and shorter admission limits.
 export function googleMeet(
   dir: string,
@@ -276,6 +315,7 @@ export function googleMeet(
   resolveStt?: () => Promise<StreamingStt | 'realtime' | undefined>,
   authenticated?: (browser: MeetBrowser) => Promise<boolean>,
   onJoinError?: (info: JoinErrorInfo) => void,
+  liveKit?: GoogleMeetLiveKit,
 ) {
   let active: { id: string; close: () => Promise<void> } | undefined;
   const stopped: JoinResult = { state: 'refused', reason: 'not_admitted' };
@@ -295,12 +335,14 @@ export function googleMeet(
     let page: Controls | undefined;
     let browser: MeetBrowser | undefined;
     let unsubscribeState: (() => void) | undefined;
+    let heardBy: GoogleMeetLiveKitRoom | undefined;
     let closing: Promise<void> | undefined;
     const close = () => {
       closing ??= (async () => {
         left.abort();
         unsubscribeState?.();
         unsubscribeState = undefined;
+        await heardBy?.close().catch(() => {});
         await page?.leave().catch(() => {});
         await browser?.close().catch(() => {});
         active = undefined;
@@ -326,10 +368,19 @@ export function googleMeet(
       if (authenticated && !(await authenticated(browser))) return { state: 'refused', reason: 'sign_in_required' };
       const stt = await resolveStt?.().catch(() => undefined);
       if (left.signal.aborted) return stopped;
+      // The room waits for the page before it joins; without LiveKit the meeting uses captions.
+      heardBy = await liveKit?.open().catch(() => undefined);
+      if (left.signal.aborted) return stopped;
       const tab = await browser.newPage();
-      page = meetPage(tab, !!stt);
+      page = meetPage(tab, !!stt && !heardBy);
       // Drop invitation query parameters including account selectors and redirect targets.
-      const refusal = await page.enter(url.origin + url.pathname, target.displayName, onWaiting, camera);
+      const refusal = await page.enter(
+        url.origin + url.pathname,
+        target.displayName,
+        onWaiting,
+        camera,
+        heardBy && liveKit ? { client: liveKit.client } : undefined,
+      );
       if (left.signal.aborted) return stopped;
       if (refusal) return { state: 'refused', reason: refusal };
       joined = true;
@@ -366,7 +417,25 @@ export function googleMeet(
       // Room sound never holds up or fails a join; it stops while a person has the conversation.
       const bed = await Promise.resolve(roomSound?.resolve()).catch(() => undefined);
       const chat = panelWriter(tab, url.pathname.split('/')[1] ?? '');
-      const media = mediaFor(page, voice, clock, close, left.signal, chat, stt, !!resolveStt);
+      const room = heardBy;
+      if (room) {
+        const joinedPage = page;
+        // A room the page cannot join leaves the meeting on captions.
+        const inRoom = await joinedPage.joinLiveKit(room.join).then(
+          () => true,
+          () => false,
+        );
+        if (left.signal.aborted) return stopped;
+        if (!inRoom) {
+          heardBy = undefined;
+          await room.close().catch(() => {});
+          await joinedPage.leaveLiveKit().catch(() => {});
+        }
+      }
+      const text = mediaFor(page, voice, clock, close, left.signal, chat, heardBy ? undefined : stt, !!resolveStt);
+      const media: MeetingMedia = heardBy
+        ? liveKitMedia(text, heardBy)
+        : text;
       if (bed !== undefined && !left.signal.aborted) {
         const joinedPage = page;
         const play = (on: boolean) => {

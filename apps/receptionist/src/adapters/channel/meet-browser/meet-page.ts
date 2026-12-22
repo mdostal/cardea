@@ -839,12 +839,16 @@ export function meetPage(page: Page, capture = false) {
       displayName: string,
       waiting: () => void,
       camera?: MeetCameraConfig,
+      /** livekit-client's UMD bundle, for a meeting heard and spoken through LiveKit. */
+      liveKit?: { client: string },
     ): Promise<JoinRefusal | undefined> {
       const { liveFace, ...stills } = camera ?? { background: CHARACTER_DEFAULT_BACKGROUND, states: {} };
       if (liveFace) await page.addInitScript({ content: liveFaceKitScript() });
+      if (liveKit) await page.addInitScript({ path: liveKit.client });
       await page.addInitScript(installVoice, {
         ...stills,
         displayName,
+        ...(liveKit ? { liveKit: true } : {}),
         ...(liveFace
           ? {
               faceBudget: {
@@ -911,10 +915,15 @@ export function meetPage(page: Page, capture = false) {
     roomSound: (wav: Uint8Array) =>
       page.evaluate((data) => window.cardeaVoice.roomSound(data), Buffer.from(wav).toString('base64')),
     stopRoomSound: () => page.evaluate(() => window.cardeaVoice.stopRoomSound()),
+    /** Joins the meeting's LiveKit room (s1-livekit-meetings). */
+    joinLiveKit: (join: { serverUrl: string; accessToken: string }) =>
+      page.evaluate((next) => window.cardeaVoice.liveKit(next), join),
+    leaveLiveKit: () => page.evaluate(() => window.cardeaVoice.leaveLiveKit()),
     setCameraState: (state: CharacterState) => page.evaluate((next) => window.cardeaCamera?.setState(next), state),
     async leave() {
       if (admitted && new URL(page.url()).origin === 'https://meet.google.com') {
         await page.evaluate(() => window.cardeaVoice?.stopRoomSound()).catch(() => {});
+        await page.evaluate(() => window.cardeaVoice?.leaveLiveKit()).catch(() => {});
         await page.evaluate(() => window.cardeaCamera?.stop()).catch(() => {});
         if (await hangup.isVisible()) await hangup.click({ timeout: 2000 });
       }
