@@ -8,6 +8,7 @@ import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { StatusLine, type Tone } from '../components/StatusLine';
 import { when } from '../records/text';
+import { MeetingCapture } from './MeetingCapture';
 import { MeetingChat } from './MeetingChat';
 import { MeetingText } from './MeetingText';
 import { platformText, reasonText, refusal, stateText, stillRunning, timeLeft, wayText } from './text';
@@ -77,6 +78,7 @@ function Details({ slug, id }: { slug: string; id: string }) {
               Way in:{' '}
               {[shown.meeting.link, shown.meeting.number].filter((part) => part !== null).join(', ') || 'deleted'}
             </p>
+            <MeetingCapture slug={slug} id={id} />
             <MeetingChat slug={slug} id={id} />
             <ol className="small" aria-label="History">
               {shown.meeting.history.map((entry) => (

@@ -264,6 +264,12 @@ describe('the runner with a fake model (S11.19)', () => {
           const option = picks === 1 ? 'Google Calendar, advanced' : 'Private calendar link';
           return said({ answers: [{ question: Number(google), value: option }], button: 'Next', notes: [] });
         }
+        // Opt into the calendar integration and meeting invitations before choosing a provider.
+        const optIn =
+          questionNumber(screen, 'Calendar') ?? questionNumber(screen, 'Should it also join online meetings');
+        if (optIn !== undefined) {
+          return said({ answers: [{ question: optIn, value: 'yes' }], button: 'Next', notes: [] });
+        }
         return fake.generate(req);
       },
     };
