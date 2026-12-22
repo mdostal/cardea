@@ -275,3 +275,6 @@ tickets:
   PANT-3212:
     kind: test
     why: "Allow 60 seconds per operator API call in the channels acceptance test helper."
+  PANT-3276:
+    kind: test
+    why: "The hidden-Chrome Meet test waits until the model has heard the question."
