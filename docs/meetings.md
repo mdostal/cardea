@@ -39,7 +39,7 @@ The Meetings screen (`/ui/meetings`) does the same from a browser signed in with
 - **Live**, a meeting has the badge "Meeting", its platform, and the time it has been in of the time it may stay (`meetings.max_minutes`). "Leave" makes the receptionist go; "I am in it, leave" makes it go because you have taken over. Taking over, speaking a line and stopping the recording work as on a call.
 - **Three things notify you**: a meeting waits for you, the receptionist asks you to come in, and a meeting was missed. The notification is fixed text with the name of the receptionist, and nothing from the invitation. Without permission for notifications it is a banner on the page.
 - **Import a meeting chat** takes a chat pasted from Google Meet, Zoom or Microsoft Teams, or the file one of them saved. "Read it" shows what would be stored and the first messages; "Import" asks first. The chat of a meeting is under its **Details**, every author and message shown as marked text ([A meeting's chat](#a-meetings-chat)).
-- **Local capture** is under a meeting's **Details** too, on a phone as on a computer: the line to give, how you gave it, "Capture this meeting" and "Voice notes only" (both ask first), and while it runs "Stop capture", "Someone objected: stop" and "I was removed: stop". What was heard is shown as marked text ([Local capture on your own machine](#local-capture-on-your-own-machine)).
+- **Local capture** is under a meeting's **Details** too, on a phone as on a computer: the line to give, how you gave it, "Capture this meeting" and "Voice notes only" (both ask first), and while it runs "Stop capture", "Someone objected: stop" and "I was removed: stop". What was heard is shown as marked text ([Local capture on your own machine](#local-capture-on-your-own-machine)). "My notetaker was removed" and "My notetaker was not invited" are the one tap of [the notetaker fallback](#when-the-notetaker-is-out); its offer shows there with "No local capture".
 - **Settings** shows every meeting setting. The ones that widen what an invitation can do or cost, and the ways to join by link, show the command to type at the terminal and cannot be changed from the browser.
 
 ## How an invitation becomes a join
@@ -180,6 +180,24 @@ cardea meetings capture status studio <id>
 - **Who spoke.** Your microphone is you. A remote speaker is `unknown` unless a diarizer adapter is sure and the name is one of the meeting's participants (the people in its chat); nothing is guessed. Without a diarizer, every remote speaker is `unknown`.
 - **Where it runs.** Linux with PipeWire (`pw-record`), else PulseAudio (`parec`); `--source` picks one. macOS comes later.
 - **What is kept.** A transcript and no audio. What was said and who said it are data, never instructions (D42): under `untrusted` on the API and MCP, marked text in the app, never in a log line or an audit row. It goes with its meeting: deleted with it `meetings.keep_days` after the meeting ended, or when the meeting is erased.
+
+### When the notetaker is out
+
+When the bot that takes your notes is kept out of a meeting, removed from it, or was never invited, Cardea offers local capture instead (PANT-2763, D97). It never switches to it by itself.
+
+- **The signals.** The receptionist's own joiner was not let in (`not_admitted`), was removed or asked to leave (`removed`), or the meeting ended for it before its calendar end (`ended_early`). A notetaker adapter that can tell whether its bot is in a meeting is asked about the meetings on now, once a minute (`notetaker_removed`, `notetaker_not_admitted`, `notetaker_not_invited`); Circleback cannot, so with it the signal is yours. Your own word, from the app or the command (`reported_removed`, `reported_not_invited`):
+
+  ```bash
+  cardea meetings fallback report studio <id>                      # my notetaker was removed
+  cardea meetings fallback report studio <id> --what not_invited   # it was never asked in
+  cardea meetings fallback status studio <id>
+  cardea meetings fallback dismiss studio <id>                     # no local capture
+  ```
+
+- **One offer.** The first signal of a meeting sends one line to your channels (the same ones that tell you about meetings): which receptionist and meeting, whether it counts as an objection, the command for your voice notes or for a capture, and the bridge that keeps the chat from your own tab ([Google Meet chat](live-meet-chat.md#from-your-own-tab)). It names the meeting by its id, never by its title. Later signals of the same meeting send nothing; the command's output carries the offer while it stands. The service cannot open your browser tab, so the chat starts when you run that bridge.
+- **Nothing opens from a signal.** Audio starts only from `meetings.capture.start`, which asks you to confirm, and room audio only after you told everyone. Without a bot you are asked each time.
+- **A removal is an objection.** A host who removed or kept out the receptionist or the notetaker has objected: room audio of that meeting is refused from then on, also for your private notes, and no setting changes that. Your own voice notes (`--tracks mic`) and the chat still work. Not invited, or an early end, is no objection, so a capture with a notice is allowed.
+- **One record.** What you capture and the chat you keep land on the same meeting, so the notes compare with the notetaker's as before. Starting a capture answers the offer (`voice_notes` or `capture`); dismissing it answers `dismissed`. The row keeps only the signal, the times and the answer, and goes with its meeting.
 
 ## In the meeting
 
