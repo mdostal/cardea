@@ -42,9 +42,11 @@ cardea settings wizard <slug> calendar
 The first setup (`cardea init`, `cardea receptionist add`) offers the same questions; `none` leaves the calendar out, and the command above adds one later. It asks, in order:
 
 1. Which calendar adapter to use, then that adapter's own questions. For `calendar.calcom` that is the API key and an optional self-hosted base address; for `calendar.calendly` a personal access token; for `calendar.ics-feed` the private feed address; for `calendar.caldav` the server address, the user name and an app password; for `calendar.google` the client id, the client secret and which calendar.
-2. Which events are invitations (`meetings.select`), whatever the adapter.
-3. For `attendee`, the address people invite (`meetings.invite_address`). Run again, Enter keeps the answers in use.
-4. For `calendar.caldav`, after the review: which of the account's calendars to read, from the list the server gives. For `calendar.google`, after the review: the permission to read events, given in a browser.
+2. Whether it also joins online meetings from this calendar (`meetings.join`). Enter says no when the receptionist answers a phone number and yes otherwise; a receptionist already set up keeps what it has. A no sets `meetings.auto_join` to `off` and skips the next three questions.
+3. Which events are invitations (`meetings.select`), whatever the adapter.
+4. For `attendee`, the address people invite (`meetings.invite_address`). Run again, Enter keeps the answers in use.
+5. The opening line it says in a meeting (`meetings.opening_line`), shown as it will sound with the receptionist's name filled in.
+6. For `calendar.caldav`, after the review: which of the account's calendars to read, from the list the server gives. For `calendar.google`, after the review: the permission to read events, given in a browser.
 
 Before anything is stored, the calendar is read once (the next seven days) with the values just typed. When that fails the reason is shown, without the address or anything the server sent, and nothing changes.
 
