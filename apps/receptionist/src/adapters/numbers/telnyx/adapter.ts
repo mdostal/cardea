@@ -146,8 +146,9 @@ export function telnyxNumbers(apiKey: string): NumbersAdapter {
       return { numberId: bought.id, e164: offer };
     },
     async bind(numberId, b) {
-      if (!id.test(numberId) || !b.voiceUrl.startsWith('https://') || (b.statusUrl && !b.statusUrl.startsWith('https://')))
-        throw new NumbersError('invalid', 'Check the Telnyx number and public HTTPS address.');
+      if (!id.test(numberId)) throw new NumbersError('not_found', 'Telnyx has no number with that id.');
+      if (!b.voiceUrl.startsWith('https://') || (b.statusUrl && !b.statusUrl.startsWith('https://')))
+        throw new NumbersError('invalid', 'Use the public HTTPS address for the Telnyx number.');
       const path = `phone_numbers/${numberId}`;
       const current = await request(path, z.object({ data: number }));
       // Stable per route and number, including when the tunnel hostname changes.
