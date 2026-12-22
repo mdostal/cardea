@@ -68,8 +68,10 @@ export interface MeetingCaptureStore {
   }): Promise<StoredCapture>;
   /** Records a stop once; a second stop of the same capture changes nothing. */
   end(id: string, reason: CaptureStopReason): Promise<boolean>;
-  /** Marks every capture without a stop as stopped by the service (it stopped while they ran). */
-  endOrphans(reason: CaptureStopReason): Promise<number>;
+  /** Marks the captures of a meeting that have no stop, and are not `running`, as stopped for `reason`. */
+  endOrphans(meetingId: string, reason: CaptureStopReason, running?: string): Promise<number>;
+  /** Records an objection or a removal on a capture that had stopped already. */
+  markObjection(id: string, reason: 'objection' | 'removed'): Promise<void>;
   addSegment(captureId: string, meetingId: string, segment: CapturedSegment): Promise<void>;
   latest(meetingId: string): Promise<StoredCapture | undefined>;
   /** Whether an objection or a removal was recorded on this meeting: room audio stays off on it. */
@@ -120,13 +122,17 @@ export function createMeetingCaptureStore(db: Store, now: () => number = Date.no
       );
       return done.changes > 0;
     },
-    async endOrphans(reason) {
+    async endOrphans(meetingId, reason, running) {
       const at = new Date(now()).toISOString();
       const done = await db.run(
-        'update meeting_captures set stopped_at = ?, stop_reason = ? where stopped_at is null',
-        [at, reason],
+        `update meeting_captures set stopped_at = ?, stop_reason = ?
+           where meeting_id = ? and stopped_at is null and id is not ?`,
+        [at, reason, meetingId, running ?? null],
       );
       return done.changes;
+    },
+    async markObjection(id, reason) {
+      await db.run('update meeting_captures set stop_reason = ? where id = ?', [reason, id]);
     },
     async addSegment(captureId, meetingId, segment) {
       await db.transaction(async (tx) => {
