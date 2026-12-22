@@ -130,6 +130,14 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_mcp: 'It ends live calls; only an approved removal calls it, never an AI client.',
   },
   {
+    name: 'meetings.admit',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api: 'Operators control admission on the CLI and API.',
+    why_not_mcp: STEERED_BY_A_PERSON,
+  },
+  {
     name: 'meetings.decline',
     cli: true,
     api: true,

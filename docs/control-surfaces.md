@@ -299,7 +299,7 @@ No operation returns a token. `cardea a2a peers token <slug> <peer-id>` makes on
 
 ## Meetings
 
-The meetings of a receptionist ([meetings.md](meetings.md)). All twenty-one are on the CLI and the operator API. [Meeting contact review](meeting-contacts.md) needs full MCP scope. On MCP, `meetings.list`, `meetings.show` and `meetings.chat.list` are on every scope, `meetings.chat.live` and `meetings.mode` need write scope, `meetings.chat.import` needs `full`, `meetings.sync`, `meetings.approve`, `meetings.join` (when `meetings.ai_clients_may_join` is true, the default) and the two `meetings.joiners` operations need `full`, and `meetings.decline`, `meetings.intro.approve`, `meetings.intro.decline`, `meetings.leave` and `meetings.open` are excluded (see [Exclusion list](#exclusion-list)).
+The meetings of a receptionist ([meetings.md](meetings.md)). All twenty-two are on the CLI and the operator API. [Meeting contact review](meeting-contacts.md) needs full MCP scope. On MCP, `meetings.list`, `meetings.show` and `meetings.chat.list` are on every scope, `meetings.chat.live` and `meetings.mode` need write scope, `meetings.chat.import` needs `full`, `meetings.sync`, `meetings.approve`, `meetings.join` (when `meetings.ai_clients_may_join` is true, the default) and the two `meetings.joiners` operations need `full`, and `meetings.admit`, `meetings.decline`, `meetings.intro.approve`, `meetings.intro.decline`, `meetings.leave` and `meetings.open` are excluded (see [Exclusion list](#exclusion-list)).
 
 | Operation | CLI | Class and scope | Notes |
 |---|---|---|---|
@@ -310,6 +310,7 @@ The meetings of a receptionist ([meetings.md](meetings.md)). All twenty-one are 
 | `meetings.approve` | `cardea meetings approve <slug> <id>` | confirmed (`--yes` on the CLI); `write` | Runs with `confirm` equal to its description. On MCP, allowed when `meetings.ai_clients_may_join` is true |
 | `meetings.decline` | `cardea meetings decline <slug> <id>` | confirmed; `write`; not on MCP | Runs with `confirm` equal to its description; the link is deleted |
 | `meetings.join` | `cardea meetings join <slug> [--from <file>]` | confirmed; `write` | Joins now, in the service that serves the API. `way_in` is the link, or the number and digits; the description to confirm names only the platform or the number. On MCP, allowed when `meetings.ai_clients_may_join` is true |
+| `meetings.admit` | `cardea meetings admit <slug> <name> [--id <id>] [--deny or --expect]` | confirmed, `write`, excluded from MCP | Admit, deny or allow one future knock |
 | `meetings.leave` | `cardea meetings leave <slug> <id> [--handed-over]` | plain; `write`; not on MCP | Leaves now; asking again changes nothing |
 | `meetings.joiners.add` | `cardea meetings joiners add <slug> <adapter> [--settings <file>]` | approval-required; `admin` | Only a pending approval (`202`). Its secrets are typed, and what it needs is started, at the terminal by the person who runs `cardea approve <id>` |
 | `meetings.joiners.remove` | `cardea meetings joiners remove <slug> <adapter>` | confirmed; `admin` | Runs with `confirm` equal to its description; its secrets are deleted |
@@ -417,6 +418,7 @@ Safety-critical operations belong to the `approval_required` class (D41): settin
 | `meetings.decline` (MCP only) | Not excluded there. | Declining or dismissing a meeting is a person decision; an AI client stays out of it. |
 | `meetings.intro.approve` (MCP only) | Not excluded there. | It posts into a meeting in the operator's name; that is the operator's word, never an AI client's. |
 | `meetings.intro.decline` (MCP only) | Not excluded there. | It answers an ask made of the operator; an AI client stays out of it. |
+| `meetings.admit` (MCP only) | Available on the CLI and API. | Only the operator decides who comes in. |
 | `meetings.leave` (MCP only) | Not excluded there. | A live meeting is steered by a person; an AI client can be misled by what is said in it. |
 | `meetings.open` (MCP only) | Not excluded there. | It returns the way into a private meeting, which a misled client could pass on. |
 

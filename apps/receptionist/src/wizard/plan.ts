@@ -380,7 +380,14 @@ function choiceStep(
   if (
     decided &&
     field.default !== undefined &&
-    (reach.chosen || ids.filter((id) => id !== 'numbers.plivo' && id !== 'channel.phone-plivo').length === 1)
+    (reach.chosen ||
+      ids.filter(
+        (id) =>
+          id !== 'numbers.signalwire' &&
+          id !== 'channel.phone-signalwire' &&
+          id !== 'numbers.plivo' &&
+          id !== 'channel.phone-plivo',
+      ).length === 1)
   )
     field.silent = true;
   if (later && field.default !== undefined) field.silent = true;
@@ -542,10 +549,14 @@ function resolve(
     Object.keys(answers).some((key) => key.startsWith('numbers.twilio.') || key.startsWith('channel.phone-twilio.'));
   const hasPlivo = registry.get('numbers.plivo') !== undefined && registry.get('channel.phone-plivo') !== undefined;
   const carrierDefault = hasPlivo && !legacyTwilio ? 'plivo' : 'twilio';
+  const carriers = ['plivo', 'twilio'];
+  if (registry.get('numbers.signalwire') && registry.get('channel.phone-signalwire')) carriers.push('signalwire');
   const phonePath: Readonly<Record<string, string>> =
-    (answers['reach.carrier'] ?? carrierDefault) === 'plivo'
-      ? { ...PHONE_PATH_ADAPTERS, channel: 'channel.phone-plivo', numbers: 'numbers.plivo' }
-      : PHONE_PATH_ADAPTERS;
+    answers['reach.carrier'] === 'signalwire'
+      ? { ...PHONE_PATH_ADAPTERS, channel: 'channel.phone-signalwire', numbers: 'numbers.signalwire' }
+      : (answers['reach.carrier'] ?? carrierDefault) === 'plivo'
+        ? { ...PHONE_PATH_ADAPTERS, channel: 'channel.phone-plivo', numbers: 'numbers.plivo' }
+        : PHONE_PATH_ADAPTERS;
   /** The phone path's own steps apply once its adapters are chosen. */
   let stagesNumber = false;
   let needsPublicAddress = false;
@@ -709,7 +720,7 @@ function resolve(
               id: 'carrier',
               title: 'Phone carrier',
               help: [
-                'Plivo and Twilio are phone companies. Both charge for the number each month and for each minute of calls.',
+                'Phone companies charge for the number each month and for each minute of calls.',
                 'Choose Plivo to share a number or compare lower rates. It needs a separate speech service.',
                 'Choose Twilio if you prefer one account for both calls and speech.',
               ].join('\n'),
@@ -719,11 +730,11 @@ function resolve(
                   kind: 'choice',
                   label: 'Carrier',
                   required: true,
-                  choices: ['plivo', 'twilio'],
+                  choices: carriers,
                   default: carrierDefault,
                   // The carriers the study recommends and nobody has built yet follow, greyed (PANT-3021).
                   options: [
-                    ...choiceOptions({ name: 'reach.carrier', choices: ['plivo', 'twilio'] }),
+                    ...choiceOptions({ name: 'reach.carrier', choices: carriers }),
                     ...plannedOptions(NUMBERS_CAPABILITY),
                   ],
                 },

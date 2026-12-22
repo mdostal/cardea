@@ -127,6 +127,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { key: 'public_base_url', value: 'https://calls.example.com' },
     output: { setting: 'public_base_url', changed: true, next: 'cardea settings install show' },
   },
+  'setup.chrome': { input: {}, output: { message: 'Installed Google Chrome Stable.' } },
   'doctor.fix': {
     input: {},
     output: [{ level: 'ok', message: 'studio: the public knowledge was up to date (0 entries).' }],
@@ -691,6 +692,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       next: 'cardea channels list studio',
     },
   },
+  'meetings.admit': {
+    input: { slug: 'studio', id: 'meeting-1', name: 'Guest' },
+    output: { id: 'meeting-1', state: 'in_meeting', changed: true },
+  },
   'meetings.approve': {
     input: { slug: 'studio', id: 'meeting-1' },
     output: { id: 'meeting-1', state: 'scheduled', changed: true },
@@ -1001,6 +1006,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       link: null,
       notice: null,
     },
+  },
+  'meetings.joiners.sign_in': {
+    input: { slug: 'studio' },
+    output: { status: 'signed_out', checked_at: '2026-01-01T00:00:00Z' },
   },
   'meetings.joiners.add': {
     input: { slug: 'studio', adapter: 'channel.test-meet' },

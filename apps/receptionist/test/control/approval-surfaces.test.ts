@@ -126,6 +126,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "meetings.joiners.sign_in",
+          "when": "always",
+        },
+        {
           "operation": "memory.account.import",
           "when": "dry_run is false (writes account records)",
         },
@@ -203,6 +207,10 @@ describe('R0.18 approval-required surfaces', () => {
         },
         {
           "operation": "settings.wizard",
+          "when": "always",
+        },
+        {
+          "operation": "setup.chrome",
           "when": "always",
         },
         {

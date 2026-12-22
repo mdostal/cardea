@@ -168,6 +168,8 @@ export const ADAPTER_ANSWERS: Readonly<Record<string, AdapterAnswers>> = Object.
   'embeddings.google': embeddings('google'),
   'embeddings.openai': embeddings('openai'),
   'embeddings.openai-compatible': embeddings('openai-compatible'),
+  'numbers.signalwire': numbersTwilio,
+  'channel.phone-signalwire': (own) => ({ ok: true, settings: { codec: own.codec } }),
   'numbers.plivo': numbersTwilio,
   'channel.phone-plivo': (own) => {
     const parsed = routing(own);
