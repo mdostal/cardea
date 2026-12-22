@@ -7,6 +7,7 @@ import { CHARACTER_CAPABILITY } from '../../contracts/character.js';
 import { blurbField, brandField, slugField } from '../../operations/ops/fields.js';
 import { DEFAULT_TYPE as SETTINGS_DEFAULT_TYPE, TYPE_PRESETS as SETTINGS_PRESETS } from '../../settings/presets.js';
 import { TYPE_IDS } from '../../settings/schema.js';
+import { isCarrierKey } from '../../phone/carrier-keys.js';
 import { optionWords } from '../options.js';
 import type { AnswerValue, CapabilityAsk, CoreWizardStep, PlanField, PlanStep, StackRow, TypePreset } from '../plan.js';
 import { suggestShortName } from '../short-name.js';
@@ -27,9 +28,14 @@ export const SLUG_KEY = 'slug';
  */
 export const SECRET_LATER = '[later]';
 
-/** True when the answers leave a carrier key for later: the phone path then waits for it. */
+/**
+ * True when the answers leave a carrier key for later: the phone path then waits for it. Another key
+ * left for later (PANT-3163) does not hold up the phone.
+ */
 export function keysLeftForLater(answers: Answers, prefix = ''): boolean {
-  return Object.entries(answers).some(([key, value]) => value === SECRET_LATER && key.startsWith(prefix));
+  return Object.entries(answers).some(
+    ([key, value]) => value === SECRET_LATER && key.startsWith(prefix) && isCarrierKey(key),
+  );
 }
 
 /** The command that gives a key left for later, at a terminal. */
@@ -326,6 +332,11 @@ const KEY_PURPOSE: Readonly<Record<string, { for: string; without: string }>> = 
   embeddings: { for: 'lets it search what it remembers', without: 'cannot search what it remembers' },
 });
 
+/** What a receptionist does without the key of `capability` until it is given, as the review says it. */
+export function keyWithout(capability: string): string | undefined {
+  return KEY_PURPOSE[capability]?.without;
+}
+
 /** The capability of an adapter field: an adapter id starts with its capability (`llm.google`). */
 function capabilityOf(fieldName: string): string {
   return fieldName.split('.')[0] ?? fieldName;
@@ -380,7 +391,7 @@ function keyLines(steps: readonly PlanStep[], answers: Answers, named: (value: s
         : '';
     return `${plainLabel(field.label)} (${named(adapter)}): ${purpose.for}.${source} Setup finishes without it; until it is given, ${String(slug)} ${purpose.without}. Type it in the terminal: ${laterCommand(slug, capability)}`;
   });
-  const later = missing.some((field) => answers[field.name] === SECRET_LATER);
+  const later = keysLeftForLater(answers);
   return [
     `You can finish setup now and add keys later. Keys still needed: ${missing.length}.`,
     'After setup, open Terminal on the computer running Cardea. This is the window where you type commands. If someone installed Cardea for you, ask them to help.',
