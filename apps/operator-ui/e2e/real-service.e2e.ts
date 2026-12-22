@@ -322,7 +322,7 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
       expect(await create.isEnabled()).toBe(true);
       presses.push('Create');
       expect(presses.length, presses.join(' → ')).toBeLessThanOrEqual(10);
-      const review = await page.getByRole('list', { name: 'Changes' }).innerText();
+      const review = await page.getByRole('region', { name: 'Changes' }).innerText();
       if (path === 'phone') {
         expect(review).toContain('Answer a phone number: yes, set up a phone number');
         expect(review).toContain('Number: Buy a new number');

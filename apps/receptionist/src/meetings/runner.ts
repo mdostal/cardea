@@ -412,6 +412,8 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           } else {
             aloneSince = undefined;
             behaviour.participantJoined();
+            // Anyone who joins re-locks a passphrase unlock (D94).
+            (fallback ?? live)?.noteOutsideParty?.();
           }
         });
 
