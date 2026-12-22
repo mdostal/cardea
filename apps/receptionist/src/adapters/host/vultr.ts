@@ -36,7 +36,10 @@ const instance = z.object({
   instance: z.object({
     id: instanceId,
     status: z.string().regex(/^[a-z_]+$/),
-    power_status: z.string().regex(/^[a-z_]*$/).optional(),
+    power_status: z
+      .string()
+      .regex(/^[a-z_]*$/)
+      .optional(),
   }),
 });
 
@@ -60,12 +63,17 @@ export function vultr(send: typeof fetch = fetch, options: VultrOptions = {}): H
     return response.status === 204 || method === 'DELETE' ? null : response.json();
   }
   /** Every item of a paged list, following Vultr's cursor. */
-  async function all<T extends z.ZodTypeAny>(path: string, key: string, item: T, token?: Secret): Promise<z.infer<T>[]> {
+  async function all<T extends z.ZodTypeAny>(
+    path: string,
+    key: string,
+    item: T,
+    token?: Secret,
+  ): Promise<z.infer<T>[]> {
     const items: z.infer<T>[] = [];
     let cursor = '';
     for (let n = 0; n < MAX_PAGES; n++) {
       const query = `${path.includes('?') ? '&' : '?'}per_page=500${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
-      const data = z.record(z.unknown()).parse(await request(path + query, token));
+      const data = z.record(z.string(), z.unknown()).parse(await request(path + query, token));
       items.push(...z.array(item).max(500).parse(data[key]));
       cursor = meta.parse(data).meta?.links.next ?? '';
       if (!cursor) return items;
@@ -74,7 +82,9 @@ export function vultr(send: typeof fetch = fetch, options: VultrOptions = {}): H
   }
   async function catalog(): Promise<Offer[]> {
     const places = new Set(
-      (await all('/regions', 'regions', z.object({ id: z.string() }))).map((r) => r.id).filter((id) => vultrRegion.safeParse(id).success),
+      (await all('/regions', 'regions', z.object({ id: z.string() })))
+        .map((r) => r.id)
+        .filter((id) => vultrRegion.safeParse(id).success),
     );
     const offers: Offer[] = [];
     for (const p of await all('/plans?type=all', 'plans', plan)) {
@@ -90,7 +100,9 @@ export function vultr(send: typeof fetch = fetch, options: VultrOptions = {}): H
   async function quote(region: string, _token?: Secret, plan?: string): Promise<Offer> {
     vultrRegion.parse(region);
     const offers = (await catalog()).filter((o) => o.region === region && (!plan || o.plan === plan));
-    const cheapest = offers.sort((a, b) => Number(a.monthlyUsd) - Number(b.monthlyUsd) || a.plan.localeCompare(b.plan))[0];
+    const cheapest = offers.sort(
+      (a, b) => Number(a.monthlyUsd) - Number(b.monthlyUsd) || a.plan.localeCompare(b.plan),
+    )[0];
     if (!cheapest) throw new Error('Vultr has no matching plan in this region.');
     return cheapest;
   }

@@ -222,9 +222,9 @@ export const hostRelease: Operation<typeof target, typeof releaseOutput> = {
           ? 'Check in the IONOS console that the data center is gone.'
           : provider === VULTR
             ? 'Check in the Vultr console that the instance is gone; billing stops then.'
-          : termination === 'confirmed'
-            ? 'Check the termination date at OVH.'
-            : `Check the administrator email and run cardea host release ${service} with the confirmation token.`,
+            : termination === 'confirmed'
+              ? 'Check the termination date at OVH.'
+              : `Check the administrator email and run cardea host release ${service} with the confirmation token.`,
     };
   },
 };
