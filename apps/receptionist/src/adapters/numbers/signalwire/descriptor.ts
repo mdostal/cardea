@@ -1,5 +1,5 @@
 import type { AdapterDescriptor } from '@cardea/conversation';
-import { NUMBER_STEP, TwilioNumbersSettingsSchema } from '../twilio/descriptor.js';
+import { numberStep, TwilioNumbersSettingsSchema } from '../twilio/descriptor.js';
 import { signalWireNumbers } from './adapter.js';
 
 const fields = [
@@ -24,7 +24,7 @@ export const numbersSignalWire: AdapterDescriptor<'numbers'> = {
       help: 'Open your SignalWire Space and find the project ID and token under API Credentials. Use a token with Management and Numbers access.',
       fields: fields.map((f) => ({ ...f, kind: 'secret', required: true })),
     },
-    NUMBER_STEP,
+    numberStep('signalwire'),
   ],
   async doctor(ctx) {
     for (const { name } of fields)
