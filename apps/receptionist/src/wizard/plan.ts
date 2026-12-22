@@ -61,7 +61,7 @@ import {
   VERIFY_STEP,
   VOICE_RUNTIME_CAPABILITY,
 } from './steps/core.js';
-import { existingNumbersStep, NUMBER_CHOICE_FIELD, PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
+import { existingNumbersStep, NUMBER_CHOICE_FIELD, PUBLIC_ADDRESS_STEP, phoneNumberStep } from './steps/phone.js';
 import {
   LOCAL_VOICE_ADAPTER,
   PHONE_PATH_ADAPTERS,
@@ -552,6 +552,7 @@ function resolve(
         : PHONE_PATH_ADAPTERS;
   /** The phone path's own steps apply once its adapters are chosen. */
   let stagesNumber = false;
+  let numberChoice: Answers[string] | undefined;
   let needsPublicAddress = false;
   let hasCalendar = false;
   for (const ask of preset.asks) {
@@ -646,6 +647,7 @@ function resolve(
       own[NUMBER_CHOICE_FIELD] !== 'skip'
     ) {
       stagesNumber = true;
+      numberChoice = own[NUMBER_CHOICE_FIELD];
     }
   }
   for (const capability of [
@@ -734,7 +736,7 @@ function resolve(
       ...browserVoiceSteps,
       ...reach.choices,
       ...reach.adapterSteps,
-      ...(stagesNumber ? [coreStep(PHONE_NUMBER_STEP), coreStep(existingNumbersStep(homeCountry(answers)))] : []),
+      ...(stagesNumber ? [coreStep(phoneNumberStep(numberChoice)), coreStep(existingNumbersStep(homeCountry(answers)))] : []),
       ...(needsPublicAddress ? [coreStep(PUBLIC_ADDRESS_STEP)] : []),
     ],
     where: [
