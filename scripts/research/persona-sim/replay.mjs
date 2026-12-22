@@ -31,6 +31,9 @@ function reader(saved, registry) {
       if (field.kind === 'boolean' && field.required && field.default === undefined) {
         assert.equal(typeof saved[field.name], 'boolean', `Missing explicit decision for ${field.name}`);
       }
+      assert(!field.name.startsWith('voice_runtime.carrier_speech.'), 'Speech defaults should be silent');
+      if (field.name === 'channel.phone-plivo.shared') assert.equal(field.default, false);
+      if (field.name === 'reach.phone' && saved['phone.skip'] === false) assert.equal(field.default, true);
       unused.delete(field.name);
       return saved[field.name] ?? field.default ?? field.suggested ?? '';
     },
@@ -41,6 +44,7 @@ function reader(saved, registry) {
     reviewed(lines) {
       assert(lines.length > 0, 'Empty review');
       this.visible(lines.join('\n'));
+      if (saved['adapters.llm'] === 'llm.google') assert.match(lines.join('\n'), /Model: gemini-/i);
       assert.deepEqual([...unused], [], 'Review skipped recorded answers');
     },
   };

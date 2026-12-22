@@ -65,6 +65,7 @@ import { existingNumbersStep, NUMBER_CHOICE_FIELD, PHONE_NUMBER_STEP, PUBLIC_ADD
 import {
   LOCAL_VOICE_ADAPTER,
   PHONE_PATH_ADAPTERS,
+  REACH_PHONE_KEY,
   REACH_STEP,
   reachesByBrowserVoice,
   reachesByPhone,
@@ -502,6 +503,8 @@ function storageStep(answers: Answers): CoreWizardStep {
 }
 
 export interface WizardPlanOptions {
+  /** Browser settings filters the full plan to one capability. */
+  readonly settings?: boolean;
   /**
    * True when a Mnemosyne server with install spaces answers on this machine: `memory.mnemosyne` is
    * then suggested first (M6-08). Otherwise it is not offered at all, because the adapter needs
@@ -526,6 +529,7 @@ function resolve(
     integrations: emptyGroup(),
     [CHARACTER_CAPABILITY]: emptyGroup(),
   };
+  const settings = only !== undefined || opts?.settings === true;
   const reach = groups.phone;
   /** The pieces "How it is built" asks, by capability: each choice followed by its adapter's steps. */
   const stack = emptyGroup();
@@ -599,7 +603,7 @@ function resolve(
       [
         ...(isInternalMemory ? ['Account records for an internal call centre live in the chosen memory adapter.'] : []),
         ...(bookingNote === undefined ? [] : [bookingNote]),
-        ...(withholdMnemosyne && offered.length < rawAdapters.length
+        ...(settings && withholdMnemosyne && offered.length < rawAdapters.length
           ? [
               `${optionLabel(adapterChoiceKey(ask.capability), MEMORY_MNEMOSYNE)} is unavailable. Cardea could not confirm that the server supports separate spaces.`,
             ]
@@ -620,6 +624,24 @@ function resolve(
         : chosen.wizardSteps
             .filter((step) => step.when === undefined || step.when(own))
             .map((step) => adapterStep(chosen, step, preset.current));
+    for (const { view } of steps) {
+      if (chosen?.id === 'channel.phone-plivo' && (own.callers || own.menu || own.acceptFrom)) {
+        // Answers files from before the shared-number question already specify routing.
+        const shared = view.fields.find((field) => field.name === 'channel.phone-plivo.shared');
+        if (shared) shared.default = true;
+      }
+      if (settings) continue;
+      if (chosen?.id === 'voice_runtime.carrier_speech') {
+        if (phonePath.channel === 'channel.phone-plivo')
+          view.help = 'Deepgram turns Plivo calls into text and speaks replies unless you choose another voice.';
+        else if (phonePath.channel === 'channel.phone-twilio')
+          view.help = 'Twilio listens to callers and speaks replies.';
+        for (const field of view.fields) field.silent = true;
+      }
+      if (view.id === 'llm.google.model' && !choosesEachPiece(answers)) {
+        for (const field of view.fields) field.silent = true;
+      }
+    }
     if (inStack) {
       // Piece by piece: each choice, then the chosen adapter's own steps.
       stackSteps.set(ask.capability, [choice, ...steps]);
@@ -702,7 +724,12 @@ function resolve(
   const details = (group: StepGroup) => [...group.choices, ...group.adapterSteps];
   const sections: Record<SetupChoice, ResolvedStep[]> = {
     phone: [
-      coreStep(REACH_STEP),
+      coreStep({
+        ...REACH_STEP,
+        fields: REACH_STEP.fields.map((field) =>
+          field.name === REACH_PHONE_KEY && answers['phone.skip'] === false ? { ...field, default: true } : field,
+        ),
+      }),
       ...(byPhone && hasPlivo
         ? [
             coreStep({
@@ -795,7 +822,9 @@ function resolve(
       coreStep(ROOM_SOUND_STEP),
       ...stackSection,
       coreStep(
-        answers[adapterChoiceKey(LLM_CAPABILITY)] && answers[adapterChoiceKey(LLM_CAPABILITY)] !== NO_ADAPTER
+        choosesEachPiece(answers) &&
+          answers[adapterChoiceKey(LLM_CAPABILITY)] &&
+          answers[adapterChoiceKey(LLM_CAPABILITY)] !== NO_ADAPTER
           ? screeningWithBrain()
           : SCREENING_STEP,
       ),

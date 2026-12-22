@@ -103,7 +103,7 @@ export function screeningWithBrain(): CoreWizardStep {
       '\nA second model at the same provider can check notes while the receptionist talks. It receives the conversation and may cost extra. Leave blank to keep it off.',
     fields: [
       ...SCREENING_STEP.fields,
-      { name: BRAIN_MODEL_KEY, label: 'Background model name (optional)', kind: 'text', required: false },
+      { name: BRAIN_MODEL_KEY, label: 'Background model name', kind: 'text', required: false },
     ],
     check: (answers) => {
       const model = text(answers[BRAIN_MODEL_KEY]);

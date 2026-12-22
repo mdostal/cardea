@@ -272,6 +272,7 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
     // only avoids those it may reach, so it learns nothing of the others.
     // memory.mnemosyne is offered only where a Mnemosyne server with install spaces answers (PANT-2794).
     const options = {
+      settings: input.capability !== undefined,
       takenSlugs: await reachableSlugs(ctx, answers),
       mnemosyneSpaces: (await wizard.mnemosyneSpaces?.()) === true,
     };

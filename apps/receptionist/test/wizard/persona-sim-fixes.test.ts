@@ -50,12 +50,12 @@ describe('persona simulation fixes (S11.20)', () => {
     // Since PANT-2740 each type is an option with a plain label and what it does.
     const options = stepOf({}, 'type')?.fields[0]?.options ?? [];
     expect(options.map((option) => [option.value, option.label])).toEqual([
-      ['incoming-calls', 'Take messages'],
+      ['incoming-calls', 'Take messages and put chosen callers through'],
       ['full', 'Screen my calls'],
       ['internal-call-centre', 'Answer for a team'],
     ]);
-    expect(options[0]?.about).toContain('Choose it to start simply.');
-    expect(options[1]?.about).toMatch(/^Talks with each caller/);
+    expect(options[0]?.about).toContain('Takes messages');
+    expect(options[1]?.about).toContain('public knowledge');
   });
 
   it('f05: the phone is the first question of how people reach it, and its no reads "not now"', () => {

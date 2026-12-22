@@ -49,7 +49,7 @@ export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<str
     'numbers.signalwire': Object.freeze({ country: 'US' }),
     'channel.phone-signalwire': Object.freeze({ codec: 'PCMU@8000h' }),
     'numbers.plivo': Object.freeze({ country: 'US' }),
-    'channel.phone-plivo': Object.freeze({ same_account_as_number: true }),
+    'channel.phone-plivo': Object.freeze({ same_account_as_number: true, shared: false }),
     'numbers.twilio': Object.freeze({ country: 'US' }),
     // Copying a key is an explicit yes.
     [TTS_OPENAI_ID]: Object.freeze({
@@ -79,6 +79,7 @@ export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<str
 
 /** Fields never asked as a question of their own: the default stands unless something else sets them. */
 export const ADAPTER_SILENT_FIELDS: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  'channel.phone-plivo': Object.freeze(['same_account_as_number']),
   'calendar.ics-feed': Object.freeze(['allowPrivate']),
   'calendar.calcom': Object.freeze(['allowPrivate']),
   'booking.calcom': Object.freeze(['allowPrivate']),

@@ -196,3 +196,58 @@ describe('persona simulation fixes: screens and copy (PANT-2746)', () => {
     expect(flat(stepOf(answers, 'carrier')?.help)).toContain('for each minute of calls');
   });
 });
+
+describe('PANT-3166 first setup', () => {
+  it('preselects phone only after Set up now', () => {
+    expect(stepOf({}, 'reach')?.fields[0]?.default).toBe(false);
+    expect(stepOf({ 'phone.skip': false }, 'reach')?.fields[0]?.default).toBe(true);
+    expect(stepOf({ 'phone.skip': true }, 'reach')).toBeUndefined();
+  });
+
+  it('checks Plivo silently and only asks for routing on a shared line', () => {
+    const answers = phonePath('plivo');
+    const calls = stepOf(answers, 'channel.phone-plivo.calls');
+    expect(calls?.fields[0]).toMatchObject({ silent: true, default: true });
+    expect(calls?.fields.map((f) => f.name.split('.').at(-1))).toEqual([
+      'same_account_as_number',
+      'DEEPGRAM_API_KEY',
+      'shared',
+    ]);
+    const routing = 'channel.phone-plivo.routing';
+    expect(stepOf(answers, routing)).toBeUndefined();
+    expect(
+      stepOf({ ...answers, 'channel.phone-plivo.shared': true }, routing)?.fields.map((f) => f.name.split('.').at(-1)),
+    ).toEqual(['callers', 'menu', 'acceptFrom']);
+    expect(stepOf(answers, 'numbers.plivo.number')?.fields.find((f) => f.name.endsWith('.area_code'))?.label).toBe(
+      'Area code',
+    );
+  });
+
+  it('uses carrier speech defaults on setup and exposes both controls in settings', () => {
+    const answers = { ...phonePath('plivo'), 'adapters.voice_runtime': 'voice_runtime.carrier_speech' };
+    const id = 'voice_runtime.carrier_speech.speech';
+    const speech = stepOf(answers, id);
+    expect(speech?.help).toContain('Plivo');
+    expect(speech?.help).not.toContain('Twilio');
+    expect(speech?.fields.map((f) => [f.silent, f.default])).toEqual([
+      [true, 'welcome'],
+      [true, true],
+    ]);
+    const settings = buildWizardPlan(registry, presetOf(answers), answers, 'voice_runtime');
+    expect(settings.steps.find((s) => s.id === id)?.fields.map((f) => f.silent)).toEqual([undefined, undefined]);
+  });
+
+  it('defaults Google on setup and reserves background checks for custom setup', () => {
+    const answers = { 'where.skip': false, 'adapters.llm': 'llm.google' };
+    const custom = { ...answers, 'stack.recommended': false };
+    expect(stepOf(answers, 'llm.google.model')?.fields[0]).toMatchObject({
+      silent: true,
+      default: MODEL_SUGGESTIONS.google.default,
+    });
+    expect(stepOf(custom, 'llm.google.model')?.fields[0]?.silent).toBeUndefined();
+    expect(stepOf(answers, 'screening')?.fields.some((f) => f.name === 'brain.model')).toBe(false);
+    expect(stepOf(custom, 'screening')?.fields.find((f) => f.name === 'brain.model')?.label).toBe(
+      'Background model name',
+    );
+  });
+});
