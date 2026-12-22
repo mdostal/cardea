@@ -18,6 +18,7 @@ declare const window: {
   top: unknown;
   cardeaVoice?: {
     pcm(data: string): Promise<void>;
+    drained(): Promise<number | undefined>;
     play(data: string): Promise<number | undefined>;
     stop(): Promise<number | undefined>;
     roomSound(data: string): Promise<void>;
@@ -116,6 +117,9 @@ export function meetAccount(): 'signed_in' | 'signed_out' | 'unknown' {
 /** The voice and camera controls installVoice puts in the page, called by name. */
 export function voicePcm(data: string) {
   return window.cardeaVoice?.pcm(data);
+}
+export function voiceDrained() {
+  return window.cardeaVoice?.drained();
 }
 export function voicePlay(data: string) {
   return window.cardeaVoice?.play(data);

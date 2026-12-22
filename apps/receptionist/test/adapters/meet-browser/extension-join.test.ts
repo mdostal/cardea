@@ -224,6 +224,29 @@ it('says sign in when Google sent the window off Meet, and not admitted when Mee
   }
 });
 
+it('waits for queued voice to drain through the voiceDrained page call', async () => {
+  const x = extension(PREJOIN);
+  try {
+    await x.page.enter(link, 'Example Desk', () => {});
+    let began: number | undefined = 1234;
+    Object.assign(x.win, {
+      cardeaVoice: {
+        play: async () => undefined,
+        stop: async () => undefined,
+        pcm: async () => undefined,
+        drained: async () => began,
+      },
+    });
+    expect(await x.page.drained()).toBe(1234);
+    expect(x.calls.at(-1)).toBe('voiceDrained');
+    began = undefined;
+    expect(await x.page.drained()).toBeUndefined();
+  } finally {
+    await x.page.leave();
+    await x.win.happyDOM.close();
+  }
+});
+
 it('queues live microphone PCM in the page through the voicePcm page call', async () => {
   const x = extension(PREJOIN);
   try {

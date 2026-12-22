@@ -15,6 +15,7 @@ import {
   type DoorView,
   frameShim,
   meetDoor,
+  voiceDrained,
   voicePcm,
   voicePlay,
   voiceRoomSound,
@@ -111,6 +112,8 @@ export function extensionMeetPage(link: ExtensionLink, capture = false, pause = 
     pcm: async (audio: Buffer) => {
       await current().evaluate(voicePcm, audio.toString('base64'));
     },
+    /** Waits until what `pcm` was given has been heard, or was stopped. When it began, or nothing. */
+    drained: async () => optional(await current().evaluate(voiceDrained)),
     play: async (audio: Uint8Array) =>
       optional(await current().evaluate(voicePlay, Buffer.from(audio).toString('base64'))),
     stop: async () => optional(await current().evaluate(voiceStop)),
