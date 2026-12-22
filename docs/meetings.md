@@ -556,8 +556,8 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 |---|---|---|---|---|
 | `meetings.auto_join` | `anyone` (existing receptionists keep `trusted_organisers`) | `trusted_organisers`, `anyone`, `off` | yes | Which invitations are joined with no person involved. The others are held for you. |
 | `meetings.trusted_organisers` | none | up to 100 email addresses, changed with `meetings.trusted_organisers.add` and `.remove` | yes | The organisers whose invitations are joined by themselves. |
-| `meetings.select` | `attendee` | `attendee`, `every_event` | yes | Which calendar events are invitations: those that list `meetings.invite_address`, or every event (for a calendar that is the receptionist's own). Other events are never stored. |
-| `meetings.invite_address` | none | an email address, or `none` | yes | The address people invite. Without it, and with `meetings.select` on `attendee`, no event is an invitation. |
+| `meetings.select` | `attendee` | `attendee`, `every_event` | yes | Which calendar events are invitations: those that list `meetings.invite_address`, or every event (for a calendar that is the receptionist's own). A meeting the receptionist booked itself is always one (see below). Other events are never stored. |
+| `meetings.invite_address` | none | an email address, or `none` | yes | The address people invite. Without it, and with `meetings.select` on `attendee`, no event is an invitation except the meetings the receptionist booked. On a shared account use the receptionist's own plus address (`account+<slug>@domain`, D69); the calendar wizard proposes it at the prompt. |
 | `meetings.operator_address` | none | an email address, or `none` | no | The address people invite *you* with. When a meeting lists it, you are not fetched into it, and the receptionist speaks only when spoken to. |
 | `meetings.joiners` | none | not typed: added with its own questions and secrets by `meetings.joiners.add` | – | The ways to join a meeting by its link. |
 | `meetings.order` | `dial_in,browser,hosted` | one or more of the three, separated by commas | yes | The ways in, in the order they are tried. One that is left out is not used. |
@@ -583,6 +583,8 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 | `meetings.networking.intro_links` | none | up to 5 `https` links (`.add`, `.remove`) | yes | Links posted after the intro, one per line. |
 | `meetings.networking.intro_post` | `ask` | `ask`, `auto` | yes | Whether you approve each intro first (`ask`) or it posts by itself (`auto`). |
 | `meetings.networking.chat_invites` | `false` | `true`, `false` | yes | Whether an invitation typed into the chat counts, as well as one that is said. |
+
+**Booked means joined (PANT-3220).** A meeting the receptionist books with `booking.google` is on its own secondary calendar. The booking writes two private properties on that copy, `cardea_booking` (Cardea's booking id) and `cardea_receptionist` (the slug), and, when `booking.google`'s `account` is set, invites the receptionist's plus address as a guest who accepted. The meetings sync reads that calendar through the booking adapter's `listEvents` beside the `calendar` adapter's calendar, and takes an event found on both once. Such an event is an invitation whatever `meetings.select` says, but only when the receptionist's own booking store holds its event id: the private property alone is never enough. The join policy, its limits and the operator's dismissals apply to it as to any other invitation.
 
 The audit records a change of a setting with its value before and after. For `meetings.invite_address`, `meetings.operator_address` and `meetings.trusted_organisers` it records only that the key changed, never an address. Addresses are kept in lower case and must be plain ASCII, so an address that only looks like a trusted one is never taken for it.
 

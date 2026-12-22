@@ -21,7 +21,17 @@ const EntryPointSchema = z.object({
 });
 type EntryPoint = z.infer<typeof EntryPointSchema>;
 
+/** The private properties Cardea writes on its own copy of an event it books (PANT-3220). */
+export const CARDEA_BOOKING_PROPERTY = 'cardea_booking';
+export const CARDEA_RECEPTIONIST_PROPERTY = 'cardea_receptionist';
+
+const PrivateMarkSchema = z.object({
+  [CARDEA_RECEPTIONIST_PROPERTY]: z.string().min(1).max(64),
+  [CARDEA_BOOKING_PROPERTY]: z.string().min(1).max(200).optional(),
+});
+
 const GoogleEventSchema = z.object({
+  id: z.string().min(1).max(1024).optional(),
   iCalUID: z.string().min(1),
   status: z.enum(['confirmed', 'tentative', 'cancelled']).default('confirmed'),
   sequence: z.number().int().min(0).default(0),
@@ -36,6 +46,8 @@ const GoogleEventSchema = z.object({
   attendees: z.array(z.unknown()).default([]),
   hangoutLink: z.string().min(1).optional(),
   conferenceData: z.object({ entryPoints: z.array(z.unknown()).default([]) }).optional(),
+  // Only the private half: shared properties are written by whoever organised the event.
+  extendedProperties: z.object({ private: z.unknown().optional() }).optional(),
 });
 
 /** One page of `events.list`. Each event is looked at on its own, so one that is odd hides no other. */
@@ -80,6 +92,14 @@ function conferenceOf(given: readonly unknown[], hangoutLink: string | undefined
   return [...links.map((value): CalendarConferenceEntry => ({ kind: 'link', value })), ...phones];
 }
 
+/** What Cardea wrote on its own copy of the event, or nothing when it is not all there and well formed. */
+function bookedOf(id: string | undefined, given: unknown): CalendarEvent['booked'] {
+  const { data } = PrivateMarkSchema.safeParse(given);
+  if (id === undefined || data === undefined) return undefined;
+  const booking = data[CARDEA_BOOKING_PROPERTY];
+  return { receptionist: data[CARDEA_RECEPTIONIST_PROPERTY], event: id, ...(booking === undefined ? {} : { booking }) };
+}
+
 /**
  * One event of the provider. `undefined` for an event of whole days, which no meeting is, and
  * `'skipped'` for one that cannot be read.
@@ -92,6 +112,7 @@ export function eventOf(given: unknown): CalendarEvent | 'skipped' | undefined {
   if (start.dateTime === undefined || end.dateTime === undefined) return undefined;
   const conference = conferenceOf(event.conferenceData?.entryPoints ?? [], event.hangoutLink);
   const [organiser] = address(event.organizer);
+  const booked = bookedOf(event.id, event.extendedProperties?.private);
   return {
     uid: event.iCalUID,
     originalStart: instant(event.originalStartTime?.dateTime ?? start.dateTime),
@@ -103,5 +124,6 @@ export function eventOf(given: unknown): CalendarEvent | 'skipped' | undefined {
     attendees: event.attendees.flatMap(address),
     text: { summary: event.summary, description: event.description, location: event.location },
     ...(conference.length === 0 ? {} : { conference }),
+    ...(booked === undefined ? {} : { booked }),
   };
 }

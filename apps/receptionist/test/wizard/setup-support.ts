@@ -124,7 +124,12 @@ export interface SetupHome {
   faults: ArmedFaults;
   services: OperationServices;
   /** Runs `cardea <argv>` on this home over the real operations. `collect` plays the terminal. */
-  run(argv: string[], collect?: CliRuntime['collect']): Promise<{ out: string; err: string; code: number }>;
+  /** `person` answers the confirmation questions, as a person at the terminal does. */
+  run(
+    argv: string[],
+    collect?: CliRuntime['collect'],
+    person?: Pick<CliRuntime, 'confirm'>,
+  ): Promise<{ out: string; err: string; code: number }>;
   rows(): Promise<ReceptionistRow[]>;
   systemAudit(): Promise<SystemAuditEntry[]>;
   settings(slug: string): Promise<Record<string, unknown>>;
@@ -179,7 +184,7 @@ export function setupHome(extra: readonly AdapterDescriptor<string>[] = []): Set
     mechanism,
     faults,
     services,
-    async run(argv, collect) {
+    async run(argv, collect, person) {
       const out: string[] = [];
       const err: string[] = [];
       let code = 0;
@@ -193,6 +198,7 @@ export function setupHome(extra: readonly AdapterDescriptor<string>[] = []): Set
           code = value;
         },
         ...(collect ? { collect } : {}),
+        ...(person?.confirm ? { confirm: person.confirm } : {}),
       });
       await program.parseAsync(argv, { from: 'user' });
       return { out: out.join(''), err: err.join(''), code };
