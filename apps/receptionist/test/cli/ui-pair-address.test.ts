@@ -8,7 +8,7 @@ import { OPERATOR_PROVIDER_KEY, OPERATOR_URL_KEY } from '../../src/operator-addr
 import { openSystemStore } from '../../src/store/system-store.js';
 import { initialised, pair } from '../control/ui/support.js';
 
-const ORIGIN = 'https://cardea-host.tailnet-sample.ts.net';
+const ORIGIN = 'https://cardea-host.example.test';
 
 async function setAddress(home: HomePath, provider: string, url: string): Promise<void> {
   const store = await openSystemStore(home);
