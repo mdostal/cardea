@@ -38,6 +38,7 @@ import { CONTACTS_LINKS_OPERATIONS } from './ops/contacts-links.js';
 import { CONTACTS_OUTBOX_OPERATIONS } from './ops/contacts-outbox.js';
 import { CONTACTS_SINK_OPERATIONS } from './ops/contacts-sink.js';
 import { contactsForgetOperation, memoryExportOperation, retentionRunOperation } from './ops/data-handling.js';
+import { DESK_OPERATIONS } from './ops/desk.js';
 import { doctorFixOperation, doctorRunOperation, setupChromeOperation } from './ops/doctor.js';
 import {
   existingNumbersAddOperation,
@@ -210,6 +211,7 @@ export const ALL_OPERATIONS = [
   ...HANDOVER_OPERATIONS,
   ...WHERE_OPERATIONS,
   ...OPERATOR_ADDRESS_OPERATIONS,
+  ...DESK_OPERATIONS,
 ] as const;
 
 export const operations = createOperationRegistry(ALL_OPERATIONS);

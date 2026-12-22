@@ -63,6 +63,8 @@
   { "method": "POST", "url": "/api/v1/operations/contacts.show" },
   { "method": "POST", "url": "/api/v1/operations/contacts.sink.propose" },
   { "method": "POST", "url": "/api/v1/operations/contacts.sink.show" },
+  { "method": "POST", "url": "/api/v1/operations/desk.rules.set" },
+  { "method": "POST", "url": "/api/v1/operations/desk.rules.show" },
   { "method": "POST", "url": "/api/v1/operations/dispatch.cancel" },
   { "method": "POST", "url": "/api/v1/operations/dispatch.list" },
   { "method": "POST", "url": "/api/v1/operations/dispatch.show" },
