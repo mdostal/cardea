@@ -157,3 +157,14 @@ checks:
     claims:
       - rent a server
       - OVH US
+  - id: host-hetzner
+    title: Rent a Hetzner Cloud server
+    criterion: >-
+      List project prices, approve a rental with an SSH key, inspect the server and verify deletion.
+    where: docs/where-it-runs.md (Hetzner Cloud)
+    tickets: [PANT-3031]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - Hetzner

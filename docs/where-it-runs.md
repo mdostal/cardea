@@ -72,3 +72,13 @@ Acceptance uses a fake catalog, checkout, order details and termination API with
 For the first login Cardea runs `ssh-copy-id` with the public key `id_ed25519.pub` in your SSH directory. Compare the SSH fingerprint against the server console before accepting it, then enter the initial Debian password at the SSH prompt. The next SSH session requires that known host key and installs Podman with sudo and enables user services at boot. Cardea then runs the same move as for your own server. No provider token goes to the VPS.
 
 To request a new quote outside setup run `cardea host quote --region US-EAST-VA` (or `US-WEST-OR`). Use its exact price in `cardea host rent <slug> --region US-EAST-VA --monthly-usd <amount>`. Each pending rental approval can attempt checkout once. If it fails, check the OVH order list before creating a fresh request.
+
+### Hetzner Cloud (PANT-3031)
+
+Choose Hetzner during setup and continue at the terminal. Run `cardea host quote --provider host.hetzner --json` with a project token at the hidden prompt. The [pricing API](https://docs.hetzner.cloud/reference/cloud) supplies plans and locations. The USD host contract accepts only USD projects. Quotes include the gross monthly server and primary IPv4 charges. Usage charges such as extra traffic can add to the bill.
+
+Register your SSH public key in the project. Run `cardea host rent <slug> --provider host.hetzner --plan <plan> --region <region> --monthly-usd <amount> --ssh-key <key-id>`. Check the key ID, location and price before approving. Enter a read-write project token only at the terminal. Cardea rechecks pricing before creating one Debian server. If the request is interrupted, check the project before retrying.
+
+Keep the numeric server ID. Run `cardea host inspect <id> --provider host.hetzner`. After verifying the fingerprint in the console and preparing a non-root account with Podman, use the own-server move above. Run `cardea host release <id> --provider host.hetzner` to approve permanent deletion. Check completion in the console.
+
+Fake API acceptance covers quote, approval, price changes, inspection and deletion. Live rental remains unverified.
