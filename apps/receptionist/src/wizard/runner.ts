@@ -11,6 +11,7 @@ import type { Answers, Registry, Secret } from '@cardea/conversation';
 import { FLAYR, FLAYR_KEY, FLAYR_PICK, listFlayr } from '../adapters/character/flayr.js';
 import { plannedRefusal } from '../adapters/planned.js';
 import { NOT_AVAILABLE } from '../capabilities.js';
+import { isCarrierKey } from '../phone/carrier-keys.js';
 import {
   type AnswerValue,
   adapterTitles,
@@ -27,7 +28,15 @@ import {
   type WizardPlan,
   type WizardPlanOptions,
 } from './plan.js';
-import { APPLY_STEP_ID, NUMBERS_CAPABILITY, presetOf, REVIEW_STEP_ID, reviewLines, SLUG_KEY } from './steps/core.js';
+import {
+  APPLY_STEP_ID,
+  keyWithout,
+  NUMBERS_CAPABILITY,
+  presetOf,
+  REVIEW_STEP_ID,
+  reviewLines,
+  SLUG_KEY,
+} from './steps/core.js';
 import { normalizeStackAnswers } from './steps/stack.js';
 
 /** What `apply` receives: the complete answers and the protected values, keyed like their fields. */
@@ -210,7 +219,7 @@ async function runScripted(opts: WizardRunOptions): Promise<WizardRunResult> {
       for (const field of step.fields) {
         if (field.kind !== 'secret') continue;
         const inline = given[field.name];
-        // "Given later" is no value: a carrier key may be left for later here as at the prompt.
+        // "Given later" is no value: a key may be left for later here as at the prompt.
         const later = inline === SECRET_LATER && field.later !== undefined;
         if (inline !== undefined && inline !== '' && !later)
           return failure(step.id, [fieldProblem(field, 'inline') ?? '']);
@@ -236,8 +245,9 @@ async function runScripted(opts: WizardRunOptions): Promise<WizardRunResult> {
 }
 
 /**
- * Asks whether a carrier key left empty is given later (PANT-2743), with the command that gives it.
- * Only a setup run asks: a `settings wizard` run is where the key is given.
+ * Asks whether a key left empty is given later, with the command that gives it: a carrier key
+ * (PANT-2743) or any other (PANT-3163). Only a setup run asks: a `settings wizard` run is where the
+ * key is given.
  */
 async function givenLater(
   opts: WizardRunOptions,
@@ -248,8 +258,11 @@ async function givenLater(
   if (opts.scope !== undefined || field.later === undefined) return false;
   const named = answers[SLUG_KEY];
   const slug = typeof named === 'string' && named !== '' ? named : 'this receptionist';
+  const without = isCarrierKey(field.name)
+    ? 'answers no phone calls: no number is bought or bound for it'
+    : (keyWithout(field.later) ?? `does not use ${field.later}`);
   prompter.say([
-    `Until ${field.label} is given, ${slug} answers no phone calls: no number is bought or bound for it.`,
+    `Until ${field.label} is given, ${slug} ${without}.`,
     `To give it later, run at this terminal: ${laterCommand(named, field.later)}`,
   ]);
   const question: PlanField = {

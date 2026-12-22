@@ -111,4 +111,20 @@ describe('PANT-2741 the short name follows the name callers hear', () => {
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect((await shortName()).value).toBe('front');
   });
+
+  it('Next pressed before the suggestion arrives still takes it (PANT-3163)', async () => {
+    const user = userEvent.setup();
+    const { client, calls } = createFakeClient({ 'wizard.next': planWith([]) });
+    renderScreen(<Wizard />, { services: fakeServices({ client }) });
+
+    await user.type(await screen.findByRole('textbox', { name: 'Name callers hear' }), 'Example Studio');
+    // Sooner than the suggestion delay: the box is still empty when Next goes.
+    expect((await shortName()).value).toBe('');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'What kind of receptionist' })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    const sent = calls.filter((call) => call.name === 'wizard.next').at(-1)?.input as { answers: WizardAnswers };
+    expect(sent.answers).toMatchObject({ brand: 'Example Studio', slug: 'example-studio' });
+  });
 });

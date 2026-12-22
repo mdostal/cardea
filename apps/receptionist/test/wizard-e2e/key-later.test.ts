@@ -135,7 +135,7 @@ describe('a carrier key given later at the terminal', () => {
     });
     const init = await h.run(['init'], { collect: collect(h, prompter) });
     expect(init.err, init.out).toBe('');
-    expect(prompter.problems.join('\n')).toContain('numbers.twilio.ACCOUNT_SID is required');
+    expect(prompter.problems.join('\n')).toContain('Account SID is required (numbers.twilio.ACCOUNT_SID)');
     expect(prompter.asked.filter((name) => name === 'numbers.twilio.ACCOUNT_SID')).toHaveLength(2);
     expect(prompter.shown.join('\n')).not.toContain('given later');
     expect(init.out).not.toContain('a carrier key is given later');

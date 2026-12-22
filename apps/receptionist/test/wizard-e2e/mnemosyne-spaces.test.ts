@@ -53,6 +53,19 @@ afterEach(async () => {
   install = undefined;
 });
 
+// The probe's 500 ms default loses to a busy host: the fake server shares this process's event loop,
+// so a long stall fires the abort timer before the reply is read (PANT-3260). Tests that expect
+// spaces give it a deadline that holds under load; the CLI path reads it from the environment.
+const PROBE_TIMEOUT = { CARDEA_MNEMOSYNE_PROBE_TIMEOUT_MS: '10000' };
+
+/** Blocks this process's event loop, as a loaded host does. */
+function stall(ms: number): void {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    // busy wait
+  }
+}
+
 const STACK = {
   slug: 'studio',
   brand: 'Example Studio',
@@ -82,11 +95,20 @@ describe('memory.mnemosyne waits for Mnemosyne spaces (PANT-2794)', () => {
     expect(await probeMnemosyneSpaces(healthOnly.url)).toBe(false);
     expect(healthOnly.paths).toContain('/health');
     expect(healthOnly.paths).toContain('/v1/spaces');
-    expect(await probeMnemosyneSpaces(withSpaces.url)).toBe(true);
+    expect(await probeMnemosyneSpaces(withSpaces.url, { timeoutMs: 10_000 })).toBe(true);
     // Nothing answering is no Mnemosyne.
     const gone = await fakeMnemosyne(true);
     await new Promise((done) => gone.server.close(done));
     expect(await probeMnemosyneSpaces(gone.url)).toBe(false);
+  });
+
+  it('the probe deadline from CARDEA_MNEMOSYNE_PROBE_TIMEOUT_MS survives a stalled host', async () => {
+    const env = { CARDEA_TEST: '1', CARDEA_MNEMOSYNE_URL: withSpaces.url, ...PROBE_TIMEOUT };
+    const probe = mnemosyneSpacesHere(env);
+    setImmediate(() => stall(700));
+    expect(await probe).toBe(true);
+    // An unusable value keeps the default instead of disabling the deadline.
+    expect(await mnemosyneSpacesHere({ ...env, CARDEA_MNEMOSYNE_PROBE_TIMEOUT_MS: 'soon' })).toBe(true);
   });
 
   it('withholds Mnemosyne when even unknown routes require a key', async () => {
@@ -122,7 +144,7 @@ describe('memory.mnemosyne waits for Mnemosyne spaces (PANT-2794)', () => {
   });
 
   it('the wizard offers memory.mnemosyne first when the spaces route answers', async () => {
-    const choices = await memoryChoices({ CARDEA_TEST: '1', CARDEA_MNEMOSYNE_URL: withSpaces.url });
+    const choices = await memoryChoices({ CARDEA_TEST: '1', CARDEA_MNEMOSYNE_URL: withSpaces.url, ...PROBE_TIMEOUT });
     expect(choices[0]).toBe('memory.mnemosyne');
     expect(choices).toContain('memory.builtin');
   });
@@ -151,7 +173,7 @@ describe('memory.mnemosyne waits for Mnemosyne spaces (PANT-2794)', () => {
   });
 
   it('cardea init applies an answers file naming memory.mnemosyne when the server has spaces', async () => {
-    install = fakeInstall({ env: { CARDEA_MNEMOSYNE_URL: withSpaces.url } });
+    install = fakeInstall({ env: { CARDEA_MNEMOSYNE_URL: withSpaces.url, ...PROBE_TIMEOUT } });
     const h = install;
     const keyFile = `${h.scratch}/space.key`;
     writeFileSync(keyFile, 'SENTINEL-SPACE-KEY-0000000000000000\n', { mode: 0o600 });
@@ -173,7 +195,7 @@ describe('memory.mnemosyne waits for Mnemosyne spaces (PANT-2794)', () => {
   });
 
   it('cardea settings wizard switches memory to memory.mnemosyne when the server has spaces', async () => {
-    install = fakeInstall({ env: { CARDEA_MNEMOSYNE_URL: withSpaces.url } });
+    install = fakeInstall({ env: { CARDEA_MNEMOSYNE_URL: withSpaces.url, ...PROBE_TIMEOUT } });
     const h = install;
     const init = await h.run(['init', '--answers', h.answersFile({ ...NO_PHONE, 'stack.recommended': false })]);
     expect(init.err).not.toContain('Setup failed');
@@ -190,7 +212,7 @@ describe('memory.mnemosyne waits for Mnemosyne spaces (PANT-2794)', () => {
       problem(lines);
       if (prompter.problems.length > 3) throw new Error(`refused: ${prompter.problems.join(' ')}`);
     };
-    const env = { CARDEA_TEST: '1', CARDEA_MNEMOSYNE_URL: withSpaces.url };
+    const env = { CARDEA_TEST: '1', CARDEA_MNEMOSYNE_URL: withSpaces.url, ...PROBE_TIMEOUT };
     const switched = await h.run(['settings', 'wizard', SLUG, 'memory'], {
       collect: (answers, scope) =>
         collectAnswers({

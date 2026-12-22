@@ -519,6 +519,8 @@
     "adapters.memory": "memory.builtin",
     "adapters.llm": "llm.openai",
     "llm.openai.model": "gpt-5.4-mini",
+    "llm.openai.API_KEY": "[later]",
+    "llm.openai.API_KEY.later": true,
     "integrations.skip": true,
     "character.skip": false,
     "character.mode": "none",
