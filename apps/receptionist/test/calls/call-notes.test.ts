@@ -4,8 +4,8 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createInMemoryStorage, createTestMemory } from '@cardea/conversation/testing';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createInMemoryMemory } from '../../src/calls/memory-seam.js';
 import { NOTES_RULES_TEXT } from '../../src/calls/notes.js';
 import { type CallFacts, createCallRecordsAccess, recordCall } from '../../src/calls/sqlite-store.js';
 import { buildUntrustedEnvelope } from '../../src/control/untrusted.js';
@@ -169,7 +169,7 @@ describe('call notes (s7-call-notes)', () => {
       receptionistId: t.store.receptionistId,
       dir: t.dir,
       adapterId: 'memory.local',
-      memory: createInMemoryMemory(),
+      memory: createTestMemory(createInMemoryStorage().forAdapter('memory.local')),
       ownGraph: false,
       salt: 'salt',
       erasers: () => undefined,
