@@ -5,9 +5,9 @@ import type { LiveConversation } from '../../../contracts/channel.js';
 import type {
   JoinRequest,
   JoinResult,
-  MeetingMedia,
   MeetingAudioMetric,
   MeetingHearingSample,
+  MeetingMedia,
   MeetingRoomSignal,
   MeetingStateSignal,
   MeetingUtterance,
@@ -433,9 +433,7 @@ export function googleMeet(
         }
       }
       const text = mediaFor(page, voice, clock, close, left.signal, chat, heardBy ? undefined : stt, !!resolveStt);
-      const media: MeetingMedia = heardBy
-        ? liveKitMedia(text, heardBy)
-        : text;
+      const media: MeetingMedia = heardBy ? liveKitMedia(text, heardBy) : text;
       if (bed !== undefined && !left.signal.aborted) {
         const joinedPage = page;
         const play = (on: boolean) => {

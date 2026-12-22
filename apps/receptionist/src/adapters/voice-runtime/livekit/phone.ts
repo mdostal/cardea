@@ -3,9 +3,9 @@ import { handoffFor } from '../carrier-speech/session.js';
 import type { LiveMedia } from '../gemini-live/runtime.js';
 import type { CardeaLink } from './link.js';
 import { type JoinCaller, phoneLeg } from './phone-leg.js';
-import type { TalkJoin } from './talk-server.js';
 import { createLiveKitRuntime, LIVEKIT_CAPABILITIES, LIVEKIT_RUNTIME_ID, type RoomControl } from './runtime.js';
 import type { VoiceEnd, VoiceTimers } from './session.js';
+import type { TalkJoin } from './talk-server.js';
 
 export interface PhoneServer {
   rooms: RoomControl;

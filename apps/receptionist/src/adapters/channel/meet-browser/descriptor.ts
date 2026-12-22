@@ -93,7 +93,7 @@ export const SPEECH_STEP = {
   id: 'speech',
   title: 'How the receptionist hears and speaks in Google Meet',
   help: [
-    '- captions (the default): it reads Meet\'s captions and speaks with the character voice.',
+    "- captions (the default): it reads Meet's captions and speaks with the character voice.",
     "- voice_runtime: it hears and speaks through the receptionist's voice runtime (LiveKit). The Meet tab joins a LiveKit room of this machine, sends it what the other people in the meeting say and plays the answer; the receptionist never hears itself. Without LiveKit running, the meeting falls back to captions.",
   ].join('\n'),
   fields: [

@@ -158,7 +158,9 @@ export function installVoice(camera?: MeetCameraBoot) {
 
   let current: AudioSource | undefined;
   /** The agent's LiveKit track while one plays (s1-livekit-meetings). */
-  let agentVoice: { track: unknown; nodes: PageNode[]; sink?: PageSink; meter: ReturnType<typeof setInterval> } | undefined;
+  let agentVoice:
+    | { track: unknown; nodes: PageNode[]; sink?: PageSink; meter: ReturnType<typeof setInterval> }
+    | undefined;
   let generation = 0;
   let cameraStream: PageStream | undefined;
   let cameraTimer: ReturnType<typeof setInterval> | undefined;
@@ -517,7 +519,8 @@ export function installVoice(camera?: MeetCameraBoot) {
           const peer = Reflect.construct(target, args, newTarget);
           if (meetPeers)
             peer.addEventListener('track', ({ track }: { track: { kind: string } }) => {
-              if (track.kind === 'audio' && typeof MediaStream === 'function') hear(new MediaStream([track]), peerTracks);
+              if (track.kind === 'audio' && typeof MediaStream === 'function')
+                hear(new MediaStream([track]), peerTracks);
             });
           return peer;
         },
