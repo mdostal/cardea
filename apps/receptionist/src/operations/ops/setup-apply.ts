@@ -1,6 +1,6 @@
 import { Secret } from '@cardea/conversation';
 import { z } from 'zod';
-import { MEET_BROWSER_ID, MeetBrowserSettingsSchema } from '../../adapters/channel/meet-browser/settings.js';
+import { MEET_BROWSER_ID, MeetBrowserSettingsSchema } from '../../adapters/index.js';
 import { isInitialised, listReceptionists } from '../../core/init.js';
 import { DEFAULT_STORAGE_ADAPTER } from '../../settings/install.js';
 import { defaultSettings } from '../../settings/presets.js';
