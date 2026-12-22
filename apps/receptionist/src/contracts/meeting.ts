@@ -144,6 +144,8 @@ const mediaBase = {
 
 /** The service transcribes and speaks (browser join, hosted bot). */
 export const TextMeetingMediaSchema = z.object({
+  /** Current headcount excluding the receptionist, unknown until the first reading. */
+  guests: fn<() => number | undefined>().optional(),
   ...mediaBase,
   kind: z.literal('text'),
   pauseRoomSound: fn<(paused: boolean) => void>().optional(),

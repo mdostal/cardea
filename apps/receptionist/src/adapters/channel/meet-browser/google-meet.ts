@@ -202,6 +202,7 @@ export function mediaFor(
   }
   return {
     kind: 'text',
+    guests: () => (people === undefined ? undefined : people - 1),
     ...(stt === 'realtime'
       ? {
           pcm: () => ({

@@ -184,6 +184,7 @@ export function createMeetBrowserJoiner(deps: MeetBrowserDeps): MeetBrowserJoine
 
     const media: Omit<TextMeetingMedia, 'close'> = {
       kind: 'text',
+      guests: () => (count === undefined ? undefined : count - 1),
       onUtterance: (cb) => void utter.push(cb),
       onState(cb) {
         states.push(cb);
