@@ -299,7 +299,8 @@ describe('R0.16 wizard runner (B6.2)', () => {
     // The review page lists what was answered and says only that the protected value is set.
     expect(prompter.shown).toContain('Name callers hear: Example Studio');
     expect(prompter.shown).toContain('Account key: set');
-    expect(prompter.shown).toContain('llm: not available in this version');
+    // A capability no adapter serves is no decision: the review leaves it out (PANT-3165).
+    expect(prompter.shown.join('\n')).not.toContain('not available in this version');
     expect(prompter.shown.join('\n')).not.toContain(FAKE_VALUE);
     expect(prompter.shown.join('\n')).not.toContain('handed-in-beforehand');
     // An adapter step with nothing to ask is still shown, with where it sits in its section.
