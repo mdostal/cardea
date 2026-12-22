@@ -15,9 +15,9 @@ import type { CallResult, Confirm } from '../api/client';
 import type { WizardAnswers, WizardNext, WizardStepView } from '../api/operations';
 import { useServices } from '../app/services';
 import { StatusLine } from '../components/StatusLine';
-import { HELD_NOTE } from './HeldSecret';
+import { HELD_CARD_TITLE, HELD_NOTE } from './HeldSecret';
 import { waitsForProtectedValue } from './protected-values';
-import { Review } from './Review';
+import { Review, type ReviewCard } from './Review';
 import { StepForm } from './StepForm';
 import { TryIt } from './TryIt';
 
@@ -296,11 +296,13 @@ export function Wizard({ slug, capability }: WizardProps) {
     if (result.kind !== 'done' || !result.data.calendar_notes?.length) return result;
     return { ...result, data: { ...result.data, next: [result.data.next, ...result.data.calendar_notes].join(' ') } };
   };
-  const reviewLines = [
-    ...(plan?.review ?? []),
-    ...Object.keys(heldToSend).map(
-      (field) => `${heldLabels[field] ?? field}: ${HELD_NOTE.toLowerCase()} at the terminal`,
-    ),
+  // One card per section, as the server reads the answers; the values held for approval get their own.
+  const held = Object.keys(heldToSend).map(
+    (field) => `${heldLabels[field] ?? field}: ${HELD_NOTE.toLowerCase()} at the terminal`,
+  );
+  const reviewCards: ReviewCard[] = [
+    ...(plan?.review_sections ?? (plan?.review.length ? [{ title: 'Changes', lines: plan.review }] : [])),
+    ...(held.length ? [{ title: HELD_CARD_TITLE, lines: held }] : []),
   ];
 
   const all = plan?.steps ?? [];
@@ -358,8 +360,7 @@ export function Wizard({ slug, capability }: WizardProps) {
       ) : null}
       {plan && shown === null ? (
         <Review
-          lines={reviewLines}
-          unavailable={plan.unavailable}
+          cards={reviewCards}
           label={slug ? 'Apply' : 'Create the receptionist'}
           apply={apply}
           onBack={history.length > 0 ? back : undefined}

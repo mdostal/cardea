@@ -212,6 +212,8 @@ export interface WizardNext {
     held_for_approval?: true;
   }[];
   review: string[];
+  /** The review, one card per section with only its decisions (PANT-3165). */
+  review_sections?: { title: string; lines: string[] }[];
 }
 
 /** What `settings.show` returns (f5-settings-model). */

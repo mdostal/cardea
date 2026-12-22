@@ -7,6 +7,8 @@ import type { WizardFieldView } from '../api/operations';
 import { StatusLine } from '../components/StatusLine';
 
 export const HELD_NOTE = 'Kept secret until approved';
+/** The review card that names the values held for approval. */
+export const HELD_CARD_TITLE = 'Waiting for approval at the terminal';
 
 /** What the field holds, in the note's words (PANT-3165): "the key", not "the link", for a Cal.com key. */
 export function heldWhat(field: Pick<WizardFieldView, 'name' | 'label'>): string {

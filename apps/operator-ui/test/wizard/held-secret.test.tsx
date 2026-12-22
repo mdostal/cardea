@@ -4,7 +4,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { HELD_NOTE, heldWhat } from '../../src/wizard/HeldSecret';
+import { HELD_CARD_TITLE, HELD_NOTE, heldWhat } from '../../src/wizard/HeldSecret';
 import { Wizard } from '../../src/wizard/Wizard';
 import { fakeServices } from '../support/render';
 import { renderScreen } from '../support/screens';
@@ -60,7 +60,7 @@ describe('a calendar link chosen in the browser', () => {
     await user.type(input, LINK);
 
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    const changes = within(await screen.findByRole('list', { name: 'Changes' })).getAllByRole('listitem');
+    const changes = within(await screen.findByRole('region', { name: 'Changes' })).getAllByRole('listitem');
     expect(changes.map((item) => item.textContent)).toContain(
       'Access value: kept secret until approved at the terminal',
     );
