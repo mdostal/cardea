@@ -83,23 +83,27 @@ interface RawSocket {
   readonly readyState: number;
   on(event: 'message', cb: (data: Buffer | ArrayBuffer | Buffer[], isBinary: boolean) => void): void;
   on(event: 'close', cb: () => void): void;
-  send(data: string): void;
+  send(data: string | Buffer): void;
   close(code?: number): void;
   terminate(): void;
 }
 
 type Admitted<H> = { handler: H; adapterId: string; request: PublicRequest };
 
-function frameText(data: Buffer | ArrayBuffer | Buffer[]): string {
-  if (Array.isArray(data)) return Buffer.concat(data).toString('utf8');
-  return Buffer.isBuffer(data) ? data.toString('utf8') : Buffer.from(data).toString('utf8');
+function frameBytes(data: Buffer | ArrayBuffer | Buffer[]): Buffer {
+  if (Array.isArray(data)) return Buffer.concat(data);
+  return Buffer.isBuffer(data) ? data : Buffer.from(data);
 }
 
-/** The socket as a handler sees it: text only, in order, and a throwing callback closes it. */
+/**
+ * The socket as a handler sees it: text frames, and binary ones only once the handler asked for
+ * them; in order, and a throwing callback closes it.
+ */
 function publicSocket(raw: RawSocket, fault: (error: unknown) => void): PublicSocket {
-  const queued: string[] = [];
+  const queued: (string | Buffer)[] = [];
   const closeCallbacks: (() => void)[] = [];
   let deliver: ((text: string) => void) | undefined;
+  let deliverBinary: ((data: Buffer) => void) | undefined;
   let closed = false;
 
   const guarded = (run: () => void): void => {
@@ -111,20 +115,43 @@ function publicSocket(raw: RawSocket, fault: (error: unknown) => void): PublicSo
     }
   };
 
-  raw.on('message', (data, isBinary) => {
-    if (isBinary) {
-      raw.close(WS_UNSUPPORTED_DATA);
-      return;
-    }
-    const text = frameText(data);
-    if (deliver !== undefined) {
+  // Delivers one frame, or keeps it while its kind has no callback yet. A binary frame with no
+  // `onBinary` once text is being delivered closes the socket, as it always has.
+  const take = (frame: string | Buffer): void => {
+    if (typeof frame === 'string' && deliver !== undefined) {
       const cb = deliver;
-      guarded(() => cb(text));
+      guarded(() => cb(frame));
+    } else if (typeof frame !== 'string' && deliverBinary !== undefined) {
+      const cb = deliverBinary;
+      guarded(() => cb(frame));
+    } else if (typeof frame !== 'string' && deliver !== undefined) {
+      raw.close(WS_UNSUPPORTED_DATA);
     } else if (queued.length >= MAX_QUEUED_MESSAGES) {
       raw.close(WS_POLICY_VIOLATION);
     } else {
-      queued.push(text);
+      queued.push(frame);
     }
+  };
+  // Hands the kept frames over in order, up to the first one whose kind still has no callback.
+  const flush = (): void => {
+    while (queued.length > 0) {
+      const frame = queued[0] as string | Buffer;
+      if (typeof frame === 'string' ? deliver === undefined : deliverBinary === undefined && deliver === undefined) {
+        return;
+      }
+      queued.shift();
+      take(frame);
+    }
+  };
+
+  raw.on('message', (data, isBinary) => {
+    const bytes = frameBytes(data);
+    if (queued.length > 0) {
+      if (queued.length >= MAX_QUEUED_MESSAGES) raw.close(WS_POLICY_VIOLATION);
+      else queued.push(isBinary ? bytes : bytes.toString('utf8'));
+      return;
+    }
+    take(isBinary ? bytes : bytes.toString('utf8'));
   });
   raw.on('close', () => {
     closed = true;
@@ -134,7 +161,11 @@ function publicSocket(raw: RawSocket, fault: (error: unknown) => void): PublicSo
   return {
     onMessage(cb) {
       deliver = cb;
-      for (const text of queued.splice(0)) guarded(() => cb(text));
+      flush();
+    },
+    onBinary(cb) {
+      deliverBinary = cb;
+      flush();
     },
     onClose(cb) {
       if (closed) guarded(cb);
@@ -142,6 +173,9 @@ function publicSocket(raw: RawSocket, fault: (error: unknown) => void): PublicSo
     },
     send(text) {
       if (raw.readyState === WS_OPEN) raw.send(text);
+    },
+    sendBinary(data) {
+      if (raw.readyState === WS_OPEN) raw.send(data);
     },
     close(code) {
       raw.close(code);

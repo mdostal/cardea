@@ -171,3 +171,112 @@ it('discards pending captions and late finals across a breakout room move', () =
   expect(deliver).toHaveBeenCalledOnce();
   expect(deliver).toHaveBeenCalledWith(expect.objectContaining({ text: 'new room', speaker: 'Participant' }));
 });
+
+function hearingProbe(addressed = false) {
+  const clock = meetingClock();
+  const report = vi.fn();
+  const caption = vi.fn();
+  const ears = meetingEars(clock, vi.fn(), vi.fn(), report, vi.fn());
+  let transcript!: (s: string) => void;
+  ears.start(
+    (final) => {
+      transcript = final;
+      return { push: vi.fn(), close: vi.fn() };
+    },
+    addressed ? caption : undefined,
+  );
+  const audio = Buffer.from(new Int16Array(512).fill(1400).buffer).toString('base64');
+  function speak(frames: number, speakers = 1) {
+    for (let i = 0; i < frames; i++) {
+      clock.elapse(512 / 24);
+      for (let id = 1; id <= speakers; id++) ears.frame({ id, at: clock.now(), audio });
+    }
+  }
+  return { ears, clock, speak, report, caption, final: () => transcript('Here') };
+}
+
+it('reports 20 seconds of audio without words only once until hearing returns', () => {
+  const { ears, speak, report, final } = hearingProbe();
+  speak(937);
+  expect(report).not.toHaveBeenCalled();
+  speak(150);
+  expect(report.mock.calls).toEqual([[{ fallback: 'no_utterance' }]]);
+  final();
+  speak(937);
+  expect(report).toHaveBeenCalledOnce();
+  speak(1);
+  expect(report).toHaveBeenCalledTimes(2);
+  ears.close();
+});
+
+it('counts voiced time across pauses without counting silence or overlapping voices twice', () => {
+  const { ears, clock, speak, report } = hearingProbe();
+  for (let turn = 0; turn < 4; turn++) {
+    speak(234, 2);
+    clock.elapse(3000);
+    ears.frame({ id: 1, at: clock.now(), audio: Buffer.alloc(1024).toString('base64') });
+  }
+  expect(report).not.toHaveBeenCalled();
+  speak(2);
+  expect(report.mock.calls).toEqual([[{ fallback: 'no_utterance' }]]);
+  ears.close();
+});
+
+it('counts delivered captions as hearing during unaddressed talk in addressed mode', () => {
+  const { ears, speak, report, caption } = hearingProbe(true);
+  for (let turn = 0; turn < 5; turn++) {
+    speak(235);
+    ears.captions([{ speaker: 'Participant', text: 'Still discussing the agenda.' }]);
+  }
+  expect(caption).toHaveBeenCalledTimes(5);
+  expect(report).not.toHaveBeenCalled();
+  speak(500);
+  ears.captions([]);
+  speak(438);
+  expect(report.mock.calls).toEqual([[{ fallback: 'no_utterance' }]]);
+  ears.close();
+});
+
+it('takes a caption that wrote the words a little differently as the same turn, whichever came first', () => {
+  const clock = meetingClock();
+  const heard = vi.fn();
+  const report = vi.fn();
+  const ears = meetingEars(clock, heard, vi.fn(), report, vi.fn());
+  const finals: ((text: string) => void)[] = [];
+  ears.start((final) => {
+    finals.push(final);
+    return { push: vi.fn(), close: vi.fn() };
+  });
+  const frame = (value: number) =>
+    ears.frame({
+      id: 1,
+      at: clock.now(),
+      audio: Buffer.from(new Int16Array(512).fill(value).buffer).toString('base64'),
+    });
+  const wait = (ms: number) => {
+    for (let passed = 0; passed < ms; passed += 200) {
+      clock.elapse(200);
+      frame(0);
+      ears.captions([]);
+    }
+  };
+  frame(1500);
+  ears.captions([{ speaker: 'Guest A', text: 'Amber, this is a test. What can you do?' }]);
+  finals[0]?.('Hi Ember, this is a test. What can you do?');
+  wait(4000);
+  finals[0]?.('Could you help with online ordering?');
+  ears.captions([{ speaker: 'Guest A', text: 'Could you help' }]);
+  ears.captions([{ speaker: 'Guest A', text: 'with on line ordering?' }]);
+  wait(4000);
+  expect(heard.mock.calls.map(([line]) => [line.speaker, line.text])).toEqual([
+    ['Guest A', 'Hi Ember, this is a test. What can you do?'],
+    ['Participant', 'Could you help with online ordering?'],
+  ]);
+  expect(report).not.toHaveBeenCalled();
+  // Other words are another turn: the captions carry on when the recognizer missed it.
+  ears.captions([{ speaker: 'Guest A', text: 'My number is on the website.' }]);
+  wait(4000);
+  expect(report.mock.calls).toEqual([[{ fallback: 'stt_failed' }]]);
+  expect(heard).toHaveBeenLastCalledWith(expect.objectContaining({ text: 'My number is on the website.' }));
+  ears.close();
+});

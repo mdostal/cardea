@@ -189,6 +189,8 @@ D82 belongs to PANT-2919. D83 to D85 remain reserved. See D97 to D101 for meetin
 
 104. **D102 — Sign in the dedicated Google profile (PANT-3219, operator decision 20 Dec 2026).** This replaces manual-only sign-in for Meet. Approve the account and bind joiner.google_password through the receptionist secret store (Portunus injection in Pantheon). Only the hidden browser driver may use the password. Verify the account before joining. Stop on any challenge. Never copy a session between profiles or save account screenshots, page contents or credentials in events.
 
+105. **D103 — Install desk rules route only (PANT-3239, approved plan PANT-3215).** An install may hold one ordered, versioned list of desk rules that assigns each arrival a destination receptionist of the same install and a category (scam, lead, reverse_call_check, other). Predicates are exact matches on source, sender flag, verdict, level id and class; an unknown fact matches nothing. A default receptionist is required and takes anything no rule matches. Rules carry no actions, expressions, addresses or text, and each receptionist keeps its own identity, settings, knowledge and memory (D10, D58). A change is a whole new list against a base revision: the CLI, API and MCP only propose it, and it applies only when the operator types the terminal code back (D41, D93). Approval checks the base revision and every destination again; a stale, foreign or missing-default proposal, a wrong code and a replay are rejected and audited. A token limited to some receptionists can neither read nor propose desk rules.
+
 ---
 
 ## Decision History (D3–D7 as presented at kickoff)

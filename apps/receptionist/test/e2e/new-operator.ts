@@ -51,8 +51,10 @@ async function terminal(env: NodeJS.ProcessEnv, command: string, answers: Record
     if (!match) return;
     last = match[1]?.trim() ?? '';
     screen = '';
-    const answer = answers[last] ?? '';
-    delete answers[last];
+    const codeMatch = /^Type "([A-Z0-9]+)" to apply this change:$/.exec(last);
+    const answer = codeMatch && answers['approve-code'] === '__code__' ? codeMatch[1] : (answers[last] ?? '');
+    if (codeMatch && answers['approve-code'] === '__code__') delete answers['approve-code'];
+    else delete answers[last];
     child.stdin.write(++count > 65 ? '\x03' : `${answer}\r`);
   });
   const [code] = await once(child, 'close');
@@ -88,11 +90,16 @@ it('runs a new phone desk through the built CLI', async () => {
       'Name callers hear': 'Studio',
       'What it is for, in one line': 'Design consulting',
       Type: down,
+      // Enter skips the phone section, the first one asked; this person sets it up (PANT-3162). With a phone,
+      // Enter then sets up "Where it runs".
+      'Skip for now?': 'n',
       'Answer a phone number?': 'y',
       Carrier: down,
       'Account SID (Enter: give it later)': SENTINEL_SID,
       'Auth Token (Enter: give it later)': TEST_AUTH_TOKEN,
-      'Area code (optional)': '415',
+      'Area code': '415',
+      // Suggested with a phone; this machine has no service manager to start it.
+      'Start Cardea when this computer turns on?': 'n',
       'Where the model runs': down,
       'Endpoint address': `\x15${model.url}/v1`,
       'Who should be put through (separate with ";")': 'Has a project starting within three months',
@@ -222,7 +229,7 @@ it('runs a new phone desk through the built CLI', async () => {
       stderr: expect.stringContaining('interactive terminal'),
     });
     expect(await current()).toBe(false);
-    await terminal(env, `approve ${id}`, { 'Type "approve" to apply this change:': 'approve' });
+    await terminal(env, `approve ${id}`, { 'approve-code': '__code__' });
     expect(await current()).toBe(true);
   });
   await step('doctor with model offline', async () => {

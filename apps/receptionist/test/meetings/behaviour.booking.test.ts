@@ -6,7 +6,9 @@ import { SLUG } from '../support/fake-providers.js';
 import { behaviourHome } from './behaviour-rig.js';
 
 it.each([false, true])('meeting requests require operator opt-in and stay held (enabled %s)', async (enabled) => {
-  const { adapter, calls } = fakeGoogle();
+  const { adapter, calls: all } = fakeGoogle();
+  // The meetings sync reads the booking calendar (PANT-3220); what is looked at here is what was asked of it.
+  const calls = all.filter((c) => !(c.method === 'GET' && c.url.pathname.endsWith('/events')));
   const pick = { type: 'select', optionId: 'slot-1' } as const;
   const h = await behaviourHome({
     booking: {

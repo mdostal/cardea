@@ -71,6 +71,10 @@ export interface CalendarSyncDeps {
   /** Keeps how the reads go, for `doctor` and `status`. */
   report(state: CalendarSyncState | undefined): Promise<void>;
   now(): number;
+  /** This receptionist's slug: an event it booked is marked with it (PANT-3220). */
+  receptionist?: string;
+  /** The provider's ids of the events this receptionist's own booking store holds as booked. */
+  booked?(): Promise<ReadonlySet<string>>;
 }
 
 export interface CalendarSync {
@@ -197,9 +201,14 @@ export function createCalendarSync(deps: CalendarSyncDeps): CalendarSync {
     const readAt = new Date(startedAt).toISOString();
     const rules = await deps.rules();
     const { select, invite_address } = rules.settings;
+    // Booked means joined (PANT-3220): an event this receptionist booked is kept whatever `select` says,
+    // and then goes through the same policy, limits and dismissals as any other invitation.
+    const booked = deps.receptionist === undefined ? undefined : await deps.booked?.();
     const invitations = selectInvitations(answer.events, {
       select,
       ...(invite_address === undefined ? {} : { inviteAddress: invite_address }),
+      ...(deps.receptionist === undefined ? {} : { receptionist: deps.receptionist }),
+      ...(booked === undefined ? {} : { booked }),
     });
     const complete = answer.complete && invitations.length <= SYNC_MAX_INVITATIONS;
     const known = new Map(

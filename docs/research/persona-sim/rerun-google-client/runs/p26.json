@@ -1,0 +1,640 @@
+{
+ "id": "p26",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 42,
+ "tokens": 39583,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "missing",
+     "severity": "blocker",
+     "text": "I was looking for a simple web page or install button, but this shows computer code commands that need to be run in a terminal."
+    },
+    {
+     "step": "install",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what terms like Node, git, npm ci, or cloned mean."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Name callers hear: Example Seaside Inn",
+    "What it is for, in one line: Answer room enquiries at night"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if I needed to edit the short name box manually or just let it type itself."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if 'Screen my calls' or 'Answer for a team' was right for taking room queries and transferring calls to me at night. I picked screening because it mentioned putting calls through or booking."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.phone",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if I should skip this to get through faster, but I need night calls answered on the phone so I clicked to set it up now."
+    }
+   ]
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Answer a phone number?: yes"
+   ],
+   "notes": [
+    {
+     "step": "reach",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I already said I wanted to set up the phone on the last screen, so I did not expect it to ask me again with 'not now' pre-selected."
+    }
+   ]
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [
+    "Carrier: twilio"
+   ],
+   "notes": [
+    {
+     "step": "carrier",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by Plivo mentioning needing a Deepgram key. I don't want to look up extra keys or set up another account."
+    }
+   ]
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [
+    "Greet the caller as soon as the call is answered: welcome",
+    "Let the caller talk over a reply: yes"
+   ],
+   "notes": [
+    {
+     "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I had no idea what 'text-to-speech adapter' or 'Deepgram' meant in the top paragraph. I just ignored that section and looked straight at the questions."
+    }
+   ]
+  },
+  {
+   "step": "numbers.twilio.number",
+   "title": "Phone number",
+   "given": [
+    "Number: search_and_buy"
+   ],
+   "notes": [
+    {
+     "step": "numbers.twilio.number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused about whether I needed to type an area code to buy a number, but it says optional so I left it blank."
+    }
+   ]
+  },
+  {
+   "step": "channel.phone-twilio.calls",
+   "title": "Phone calls",
+   "given": [
+    "Calls answered at once (default 3); the next caller hears busy: 3"
+   ],
+   "notes": [
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure if I needed to type 3 in the text box for calls answered at once, since the prompt said default 3 but the box was totally empty."
+    },
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what a Twilio Auth Token is, so I just left that question on Yes."
+    }
+   ]
+  },
+  {
+   "step": "phone_number",
+   "title": "Which number",
+   "given": [
+    "Number (empty: choose from a list):"
+   ],
+   "notes": [
+    {
+     "step": "phone_number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if I needed to type a number here or leave it blank, but the text says leaving it empty lets me choose from a list later."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none): [number removed]"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by all the terminal commands listed in the instructions when I'm using a setup page in my web browser."
+    },
+    {
+     "step": "existing_numbers",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I didn't really understand what '--how port' or '--from' meant in this context."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none):"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I didn't know how to write my hotel phone number in the international form with country codes, so I deleted the text."
+    },
+    {
+     "step": "existing_numbers",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I don't know what VoIP line or porting a number means here."
+    }
+   ]
+  },
+  {
+   "step": "public_address",
+   "title": "Public address",
+   "given": [],
+   "notes": [
+    {
+     "step": "public_address",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped the text box asking for a web address because it says it is only for your own address and optional."
+    }
+   ]
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.where",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The title says 'Where it runs' but the description talks about models and memory. I had to pause to make sure this was where I pick my AI setup."
+    }
+   ]
+  },
+  {
+   "step": "where.place",
+   "title": "Where Cardea runs",
+   "given": [
+    "Where Cardea runs: this-machine"
+   ],
+   "notes": []
+  },
+  {
+   "step": "where.start_at_boot",
+   "title": "Start at boot",
+   "given": [
+    "Start Cardea at boot?: yes"
+   ],
+   "notes": [
+    {
+     "step": "where.start_at_boot",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure what 'user service' meant here. I changed it to start at boot anyway so I don't have to remember to turn it on every morning."
+    }
+   ]
+  },
+  {
+   "step": "where.service",
+   "title": "How it starts",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "where.models",
+   "title": "Where the model runs",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.memory",
+   "title": "Choose the memory",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.llm",
+   "title": "Choose the conversation model",
+   "given": [
+    "Conversation model: llm.google"
+   ],
+   "notes": [
+    {
+     "step": "adapters.llm",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I almost left this on None because it said optional, but the introduction paragraph said without a model it cannot hold a conversation."
+    }
+   ]
+  },
+  {
+   "step": "llm.google.model",
+   "title": "Google model",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.integrations",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if I should connect my calendar right now or skip it since I just want to finish the setup quickly."
+    }
+   ]
+  },
+  {
+   "step": "adapters.calendar",
+   "title": "Choose the calendar",
+   "given": [
+    "Calendar: calendar.ics-feed"
+   ],
+   "notes": [
+    {
+     "step": "adapters.calendar",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I almost clicked the Google option because we use Google Calendar, but the description told me to pick Private calendar link unless I use Google Cloud."
+    }
+   ]
+  },
+  {
+   "step": "adapters.booking",
+   "title": "Choose the booking service",
+   "given": [
+    "Booking service: none"
+   ],
+   "notes": [
+    {
+     "step": "adapters.booking",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused why it asked for a booking service after I already selected my calendar earlier. I do not want to set up Google Cloud stuff right now so I am leaving it on None."
+    }
+   ]
+  },
+  {
+   "step": "adapters.translation",
+   "title": "Choose the translation",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.notes_source",
+   "title": "Choose the meeting notes service",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.outreach_check",
+   "title": "Choose the sales outreach tool",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.contacts_sink",
+   "title": "Choose the contact book",
+   "given": [
+    "Contact book: contacts_sink.none"
+   ],
+   "notes": [
+    {
+     "step": "adapters.contacts_sink",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by having both 'Keep contacts in Cardea only' and 'None' as choices since they sound like the same thing."
+    }
+   ]
+  },
+  {
+   "step": "calendar.ics-feed.feed",
+   "title": "Calendar feed",
+   "given": [],
+   "notes": [
+    {
+     "step": "calendar.ics-feed.feed",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected a simple box to paste my calendar link into, but it says I have to run a terminal command instead."
+    },
+    {
+     "step": "calendar.ics-feed.feed",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped the calendar link step for now because it said setup can go on without it and I don't want to open a terminal."
+    }
+   ]
+  },
+  {
+   "step": "invitations",
+   "title": "Which events are invitations",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "invite_address",
+   "title": "The address people invite",
+   "given": [
+    "Address invitations are sent to (for example desk@example.com): desk@example.com"
+   ],
+   "notes": [
+    {
+     "step": "invite_address",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure what email to put here since I do not have a separate address set up for the bot, so I just typed the example address."
+    }
+   ]
+  },
+  {
+   "step": "meeting_opening_line",
+   "title": "Opening line in meetings",
+   "given": [
+    "Opening line: Hello, this is Example Seaside Inn, an AI assistant answering for Example Seasi…"
+   ],
+   "notes": [
+    {
+     "step": "meeting_opening_line",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I was confused by why it talks about joining meetings when I just need it to answer night phone calls."
+    },
+    {
+     "step": "meeting_opening_line",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I wasn't sure what {name} and {answers_for} meant, so I just typed the hotel name instead."
+    }
+   ]
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": [
+    {
+     "step": "choice.character",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I clicked skip because I do not have a character made in another tool and I want to finish setting this up quickly."
+    }
+   ]
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "pressed Use the recommended set"
+   ],
+   "notes": [
+    {
+     "step": "choice.stack",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "There are a lot of technical items listed here like speech to text, embeddings, and rtimes. I just want to click the button to accept the recommended ones so I do not have to figure them out."
+    }
+   ]
+  },
+  {
+   "step": "screening",
+   "title": "Screening",
+   "given": [
+    "Who should be put through (separate with \";\"): Guests calling about urgent room bookings or front desk help"
+   ],
+   "notes": [
+    {
+     "step": "screening",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by 'active project' or 'asking for a quote' since we are a hotel, so I had to stop and figure out what fits a hotel night desk."
+    },
+    {
+     "step": "screening",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped the greeting box because it says Enter gives the standard greeting and it is optional."
+    }
+   ]
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only): +1 202 555 0119"
+   ],
+   "notes": [
+    {
+     "step": "forward_target",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and figure out what format the phone number needed to be in since it asked for international form."
+    }
+   ]
+  },
+  {
+   "step": "sound",
+   "title": "How should Example Seaside Inn sound?",
+   "given": [
+    "How it sounds: polished"
+   ],
+   "notes": [
+    {
+     "step": "sound",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I almost left it on casual, but the thought of an AI saying 'uh' on night calls sounded unprofessional for the hotel, so I switched to Polished."
+    },
+    {
+     "step": "sound",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped the second question about what it should always offer because it said pressing Enter just uses what is turned on."
+    }
+   ]
+  },
+  {
+   "step": "answers",
+   "title": "Answering callers' questions",
+   "given": [
+    "May it answer callers' questions: yes"
+   ],
+   "notes": [
+    {
+     "step": "answers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by the text saying I had to run terminal commands to turn this on, even though there's a simple 'yes' or 'no' option right below it."
+    },
+    {
+     "step": "answers",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I don't know what a 'slug' means in this context."
+    }
+   ]
+  },
+  {
+   "step": "answers_rules",
+   "title": "What it may answer from",
+   "given": [
+    "Never say (separate with \";\", none for an empty list): we are full; closed"
+   ],
+   "notes": [
+    {
+     "step": "answers_rules",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and figure out what phrases to put in the 'Never say' box because I do not want it telling people we are closed or full without checking."
+    }
+   ]
+  },
+  {
+   "step": "recording",
+   "title": "Call recording",
+   "given": [
+    "Record call audio?: yes"
+   ],
+   "notes": [
+    {
+     "step": "recording",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and skim through all the paragraphs about consent and audio retention to make sure recording wouldn't cause legal issues for the hotel."
+    }
+   ]
+  },
+  {
+   "step": "meeting_recording",
+   "title": "Meeting recording",
+   "given": [
+    "Record meeting audio?: no"
+   ],
+   "notes": [
+    {
+     "step": "meeting_recording",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I was confused why it was asking about meeting audio recording after already asking about phone call recording. I do not host meetings, so I turned it off."
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "expected_else",
+     "severity": "blocker",
+     "text": "I expected setup to finish in the web browser, but now it tells me to open Terminal and type scary technical commands to enter four different keys."
+    },
+    {
+     "step": "review",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what a Terminal or an Account SID is, and I did not want to look anything up."
+    }
+   ]
+  }
+ ],
+ "refused": [
+  {
+   "step": "existing_numbers",
+   "try": 2,
+   "problems": [
+    "phone.existing: one entry is not a phone number in international form, like +15555550100."
+   ]
+  }
+ ],
+ "stuck": [],
+ "final": {
+  "create": true,
+  "expected_order": [
+   "phone",
+   "where",
+   "integrations",
+   "character",
+   "stack"
+  ],
+  "missing": "",
+  "confident": 3
+ }
+}

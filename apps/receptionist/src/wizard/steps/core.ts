@@ -5,6 +5,7 @@ import type { Answers } from '@cardea/conversation';
 import { CAPABILITY_IDS } from '../../capabilities.js';
 import { CHARACTER_CAPABILITY } from '../../contracts/character.js';
 import { blurbField, brandField, slugField } from '../../operations/ops/fields.js';
+import { isCarrierKey } from '../../phone/carrier-keys.js';
 import { DEFAULT_TYPE as SETTINGS_DEFAULT_TYPE, TYPE_PRESETS as SETTINGS_PRESETS } from '../../settings/presets.js';
 import { TYPE_IDS } from '../../settings/schema.js';
 import { monthlyCostLine } from '../costs.js';
@@ -34,9 +35,14 @@ export const SECRET_LATER = '[later]';
  */
 export const SECRET_PROVIDED = '[provided]';
 
-/** True when the answers leave a carrier key for later: the phone path then waits for it. */
+/**
+ * True when the answers leave a carrier key for later: the phone path then waits for it. Another key
+ * left for later (PANT-3163) does not hold up the phone.
+ */
 export function keysLeftForLater(answers: Answers, prefix = ''): boolean {
-  return Object.entries(answers).some(([key, value]) => value === SECRET_LATER && key.startsWith(prefix));
+  return Object.entries(answers).some(
+    ([key, value]) => value === SECRET_LATER && key.startsWith(prefix) && isCarrierKey(key),
+  );
 }
 
 /** The command that gives a key left for later, at a terminal. */
@@ -97,7 +103,20 @@ export const SETUP_CHOICES = [
 ] as const;
 export type SetupChoice = (typeof SETUP_CHOICES)[number]['id'];
 
-export function choiceHeader(choice: (typeof SETUP_CHOICES)[number]): CoreWizardStep {
+/**
+ * The sections a person skips by pressing Enter (PANT-3162, walkthrough #3). Setting one up preselects what it
+ * recommends: a phone number, a model that needs a key. Suggested skipped, Enter through setup still gives a
+ * receptionist reached at the terminal that needs no key (B6.6). A script that leaves the header out still
+ * takes the default, "set up now", so the answers it gives for the section stand.
+ */
+export const SKIPPED_BY_DEFAULT: readonly SetupChoice[] = ['phone', 'where'];
+
+/**
+ * The header of a section. `phoneSetUp`: the answers set up a phone number, so "Where it runs" is suggested
+ * set up, not skipped: skipped, it leaves the receptionist no model to talk with callers (PANT-3162).
+ */
+export function choiceHeader(choice: (typeof SETUP_CHOICES)[number], phoneSetUp = false): CoreWizardStep {
+  const skipSuggested = SKIPPED_BY_DEFAULT.includes(choice.id) && !(choice.id === 'where' && phoneSetUp);
   return {
     id: `choice.${choice.id}`,
     title: choice.title,
@@ -109,6 +128,7 @@ export function choiceHeader(choice: (typeof SETUP_CHOICES)[number]): CoreWizard
         kind: 'boolean',
         required: true,
         default: false,
+        ...(skipSuggested ? { suggested: true } : {}),
         labels: { yes: 'skip for now', no: 'set up now' },
       },
     ],
@@ -339,6 +359,11 @@ const KEY_PURPOSE: Readonly<Record<string, { for: string; without: string }>> = 
   embeddings: { for: 'lets it search what it remembers', without: 'cannot search what it remembers' },
 });
 
+/** What a receptionist does without the key of `capability` until it is given, as the review says it. */
+export function keyWithout(capability: string): string | undefined {
+  return KEY_PURPOSE[capability]?.without;
+}
+
 /** The capability of an adapter field: an adapter id starts with its capability (`llm.google`). */
 function capabilityOf(fieldName: string): string {
   return fieldName.split('.')[0] ?? fieldName;
@@ -393,7 +418,7 @@ function keyLines(steps: readonly PlanStep[], answers: Answers, named: (value: s
         : '';
     return `${plainLabel(field.label)} (${named(adapter)}): ${purpose.for}.${source} Setup finishes without it; until it is given, ${String(slug)} ${purpose.without}. Type it in the terminal: ${laterCommand(slug, capability)}`;
   });
-  const later = missing.some((field) => answers[field.name] === SECRET_LATER);
+  const later = keysLeftForLater(answers);
   return [
     `You can finish setup now and add keys later. Keys still needed: ${missing.length}.`,
     'After setup, open Terminal on the computer running Cardea. This is the window where you type commands. If someone installed Cardea for you, ask them to help.',
@@ -430,6 +455,8 @@ function decided(field: PlanField, value: AnswerValue | undefined): boolean {
   if (value === undefined || value === '') return false;
   // An integration not taken ("Translation: None") is no decision to read back.
   if (field.name.startsWith('adapters.') && value === 'none') return false;
+  // Meet's own captions are what a receptionist starts with; Google listening costs money and sends audio, so it is read back.
+  if (field.name === 'meetings.hearing' && value === 'captions') return false;
   return field.silent !== true || field.default === undefined || String(value) !== String(field.default);
 }
 

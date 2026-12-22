@@ -137,5 +137,5 @@ What Cardea adds: one place on the operator's own machine that ties entities, ag
 - `docs/deep-dive/02-decisions-and-open-questions.md`: D10, D27, D38, D41, D58, D59, D73, D74, D77.
 - `docs/knowledge.md`: knowledge levels and grants.
 - `docs/data-handling.md`: what is stored and where.
-- The in-call level unlock (PANT-2677) for passphrase and relock behaviour.
+- The in-call level unlock (PANT-2677) for passphrase and relock behaviour. Under D94 (PANT-3234) it opens only the caller's own records and changes no action permission, so the actions named here need their own decision.
 - The secrets store in Pantheon mode (Portunus), whose tools hand values to commands without returning them to a model.

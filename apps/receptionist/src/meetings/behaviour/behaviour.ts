@@ -9,7 +9,9 @@
 //
 // A speaker label is the meeting service's text. Here it is only counted: a second one means a group.
 import type { ContentPart, ReplyEvent, Turn } from '@cardea/conversation';
+import { tapRealtime } from '../../channels/realtime-taps.js';
 import type { ConversationHost, LiveConversation } from '../../contracts/channel.js';
+import { UNNAMED_SPEAKER } from '../../contracts/meeting.js';
 import { NAME_FACT } from '../../screening/policy.js';
 import { FOLLOW_UP_MS, isAddressed, isDirectQuestion, type OwnTurn } from './addressed.js';
 import { asksToLeave } from './leave-phrase.js';
@@ -29,6 +31,7 @@ import {
   asks,
   asksAboutRecording,
   asksForName,
+  asksToHalt,
   deniesName,
   isFarewell,
   isFragment,
@@ -59,6 +62,7 @@ const SPEECH_MS_PER_CHAR = 65;
 export interface MeetingBehaviourDeps {
   names: MeetingNames;
   clock: { now(): number };
+  greetArrivals?: boolean;
   /** `meetings.listen`. */
   listen: 'conversation' | 'addressed';
   /** `meetings.stance`: take part in the meeting (the default), or screen it as a call. */
@@ -170,6 +174,17 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     return kept.join(' ');
   };
 
+  /** True for words that get no reply of their own. Before its first answer it waits for one to its opening line. */
+  const fragment = (text: string): boolean => {
+    const asked =
+      last === undefined
+        ? (opening ?? '')
+        : clock.now() <= last.until && isDirectQuestion(last.said)
+          ? last.said
+          : undefined;
+    return isFragment(text, { receptionistName: names.receptionistName, asked });
+  };
+
   const wrapped = (inner: LiveConversation): LiveConversation => {
     const { sessionId } = inner;
     let speaker: string | undefined;
@@ -199,7 +214,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     async function* handler(turn: Turn, signal: AbortSignal): AsyncGenerator<ReplyEvent> {
       const text = textOf(turn.parts);
       if (leaving) return;
-      if (speaker !== undefined) voices.add(speaker);
+      if (speaker !== undefined && speaker !== UNNAMED_SPEAKER) voices.add(speaker);
       speaker = undefined;
       // A second person speaks: from here on it is a group, and it does not talk over it.
       if (voices.size > 1) onlyAddressed = true;
@@ -228,14 +243,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         return;
       }
       // A fragment gets no reply of its own: it is kept for the next turn that is answered.
-      // Before its first answer it waits for one to its opening line.
-      const asked =
-        last === undefined
-          ? (opening ?? '')
-          : clock.now() <= last.until && isDirectQuestion(last.said)
-            ? last.said
-            : undefined;
-      if (isFragment(text, { receptionistName: names.receptionistName, asked })) {
+      if (fragment(text)) {
         held = `${held} ${text}`.trim().slice(-HELD_MAX_CHARS);
         inner.noteActivity?.();
         return;
@@ -289,6 +297,21 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
 
     return {
       ...inner,
+      ...(inner.realtime
+        ? {
+            realtime: tapRealtime(inner.realtime, {
+              heard() {
+                heard = true;
+                heardAt = clock.now();
+                deafSaid = false;
+              },
+              spoke(text) {
+                spokenTo = true;
+                said(text);
+              },
+            }),
+          }
+        : {}),
       handler,
       noteSpeaker(label) {
         speaker = label.trim() === '' ? undefined : label.trim();
@@ -302,8 +325,9 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     stance,
     mayInterrupt(text, speaker) {
       const label = speaker?.trim();
-      const group = onlyAddressed || (label && voices.size > 0 && !voices.has(label));
-      if (!group) return true;
+      const group = onlyAddressed || (label && label !== UNNAMED_SPEAKER && voices.size > 0 && !voices.has(label));
+      // Words that are not answered would leave silence where the reply was: "..., to be honest."
+      if (!group) return text === undefined || !fragment(text) || asksToHalt(text);
       return (
         text !== undefined &&
         (isAddressed(text, names.receptionistName, last, clock.now()) ||
@@ -329,7 +353,10 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     dueAnnouncement() {
       const since = clock.now() - announcedAt;
       const due = reportsParticipants ? somebodyCame && since >= REPEAT_GAP_MS : since >= REPEAT_EVERY_MS;
-      return due ? again() : undefined;
+      if (!due) return undefined;
+      const notice = again();
+      if (!reportsParticipants || deps.greetArrivals === false) return notice;
+      return `Welcome to everyone who just joined. ${notice}`;
     },
     dueDeafNotice(alone) {
       // It went deaf: it heard people before, they are still there, and nothing has come in since.

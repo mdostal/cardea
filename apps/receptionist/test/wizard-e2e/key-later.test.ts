@@ -31,10 +31,13 @@ const typed = {
   slug: SLUG,
   brand: 'Example Studio',
   blurb: 'Design consulting.',
+  'where.skip': false,
   'adapters.llm': 'llm.openai',
   'llm.openai.API_KEY': MODEL_KEY,
   'screening.fit_criteria': FIT_CRITERIA,
   'forward.number': FORWARD_NUMBER,
+  // Enter skips the phone section (B6.6); this person sets it up (PANT-3162).
+  'phone.skip': false,
   'reach.phone': true,
   'reach.carrier': 'twilio',
   'numbers.twilio.ACCOUNT_SID': '',
@@ -135,7 +138,7 @@ describe('a carrier key given later at the terminal', () => {
     });
     const init = await h.run(['init'], { collect: collect(h, prompter) });
     expect(init.err, init.out).toBe('');
-    expect(prompter.problems.join('\n')).toContain('numbers.twilio.ACCOUNT_SID is required');
+    expect(prompter.problems.join('\n')).toContain('Account SID is required (numbers.twilio.ACCOUNT_SID)');
     expect(prompter.asked.filter((name) => name === 'numbers.twilio.ACCOUNT_SID')).toHaveLength(2);
     expect(prompter.shown.join('\n')).not.toContain('given later');
     expect(init.out).not.toContain('a carrier key is given later');

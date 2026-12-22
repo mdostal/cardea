@@ -17,6 +17,7 @@ const CARRIER_COUNTRY_KEYS = [
   'numbers.signalwire.country',
   'numbers.telnyx.country',
   'numbers.bandwidth.country',
+  'numbers.sinch.country',
 ] as const;
 
 /** The region of a locale like `en-GB`, when it names one. */

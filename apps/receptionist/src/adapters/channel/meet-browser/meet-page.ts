@@ -12,6 +12,7 @@ import {
 import type { FaceDocument, FaceRenderer } from '../../../character/live-face/renderer.js';
 import type { JoinRefusal, MeetingUtterance } from '../../../contracts/meeting.js';
 import type { MeetCameraConfig } from './camera.js';
+import { words } from './ears.js';
 import { installReceivers, toggleCapture } from './remote-audio.js';
 import { readRooms } from './rooms.js';
 
@@ -29,7 +30,7 @@ interface AudioSource {
   buffer: PageAudioBuffer;
   loop?: boolean;
   connect(destination: unknown): void;
-  start(): void;
+  start(when?: number): void;
   stop(): void;
   disconnect(): void;
   onended: () => void;
@@ -72,6 +73,8 @@ interface PageImage {
 }
 declare const AudioContext: new () => {
   createMediaStreamDestination(): { stream: PageStream };
+  currentTime: number;
+  createBuffer(channels: number, length: number, rate: number): PageAudioBuffer;
   createBufferSource(): AudioSource;
   createGain(): RoomGain;
   createAnalyser?(): PageAnalyser;
@@ -104,6 +107,11 @@ export type MeetCameraBoot = Omit<MeetCameraConfig, 'liveFace'> & {
 // Serialized by Playwright before Meet's first script. Never fall back to a physical device.
 export function installVoice(camera?: MeetCameraBoot) {
   if (location.origin !== 'https://meet.google.com' || window !== window.top) return;
+  // Constants live inside: Playwright sends this function's source alone.
+  // The voice envelope above which the camera counts the receptionist as talking.
+  const VOICE_FLOOR = 0.04;
+  // The radius of the state ring round the character on the 1280x720 camera.
+  const RING_RADIUS = 262;
   const context = new AudioContext();
   const output = context.createMediaStreamDestination();
   const analyser = typeof context.createAnalyser === 'function' ? context.createAnalyser() : undefined;
@@ -111,6 +119,7 @@ export function installVoice(camera?: MeetCameraBoot) {
   const samples = analyser ? new Uint8Array(analyser.fftSize) : undefined;
 
   let current: AudioSource | undefined;
+  const queued = new Set<AudioSource>();
   let generation = 0;
   let cameraStream: PageStream | undefined;
   let cameraTimer: ReturnType<typeof setInterval> | undefined;
@@ -186,12 +195,15 @@ export function installVoice(camera?: MeetCameraBoot) {
         faceStats = () => budget?.stats();
 
         let tick = 0;
+        let voice = 0;
+        const ripples: { r: number; alpha: number; out: boolean }[] = [];
         const draw = () => {
           tick++;
           const now = performance.now();
           face?.budget.tick(now);
+          // The analyser hears the voice only (clips and streamed speech, never room sound).
           let level = 0;
-          if (current && analyser && samples) {
+          if ((current || queued.size > 0) && analyser && samples) {
             analyser.getByteTimeDomainData(samples);
             let sum = 0;
             for (let i = 0; i < samples.length; i++) {
@@ -200,6 +212,10 @@ export function installVoice(camera?: MeetCameraBoot) {
             }
             level = Math.min(1, Math.sqrt(sum / samples.length) * 3.5);
           }
+          // The voice envelope: up at once with each syllable, down over a few frames, so the speaking
+          // cue follows the words without flickering between them.
+          voice = level > voice ? voice + (level - voice) * 0.7 : voice * 0.72;
+          const talking = voice > VOICE_FLOOR;
 
           const bgImg = images.get('__bg__');
           if (bgImg?.complete && bgImg.naturalWidth > 0) {
@@ -257,7 +273,7 @@ export function installVoice(camera?: MeetCameraBoot) {
             const browImg = images.get(`__layer_brows_${browKey}__`) ?? images.get('__layer_brows_neutral__');
             if (browImg?.complete && browImg.naturalWidth > 0) drawCentered(browImg, bounce);
 
-            const blinking = !current && tick % 60 >= 58;
+            const blinking = !talking && tick % 60 >= 58;
             const eyeKey = blinking
               ? 'closed'
               : currentState === 'confused' || currentState === 'pleased'
@@ -306,7 +322,7 @@ export function installVoice(camera?: MeetCameraBoot) {
             }
 
             // Periodic blink every ~4s (60 ticks at 15 fps) when not speaking.
-            if (!current && tick % 60 >= 58) {
+            if (!talking && tick % 60 >= 58) {
               ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
               ctx.fillRect(canvas.width / 2 - 70, canvas.height / 2 - 40, 140, 8);
             }
@@ -314,26 +330,82 @@ export function installVoice(camera?: MeetCameraBoot) {
 
           // The state, the same one the operator's live panel shows: a ring and a labelled badge, so a
           // character with one picture still shows listening, thinking and speaking apart (PANT-2801).
+          // Each state also moves its own way, big enough to read on a small meeting tile (PANT-3309):
+          // speaking swells and sends waves out with the voice itself, listening draws waves in, and
+          // thinking turns a bright arc round the ring.
+          const cx = canvas.width / 2;
+          const cy = canvas.height / 2 - bounce;
           const cue = camera.cues?.[currentState as keyof NonNullable<MeetCameraConfig['cues']>];
-          if (cue) {
-            const speakingNow = currentState === 'speaking';
-            const pulse = speakingNow ? Math.max(level, 0.4 + 0.3 * Math.sin(tick / 2)) : 0;
+          const voiceCue = talking ? (camera.cues?.speaking ?? cue) : undefined;
+          if (voiceCue && tick % 3 === 0 && voice > VOICE_FLOOR * 2) {
+            ripples.push({ r: RING_RADIUS + 12, alpha: Math.min(1, 0.35 + voice), out: true });
+          } else if (!talking && currentState === 'listening' && tick % 10 === 0) {
+            ripples.push({ r: RING_RADIUS + 96, alpha: 0.3, out: false });
+          }
+          for (let i = ripples.length - 1; i >= 0; i--) {
+            const ripple = ripples[i];
+            if (!ripple) continue;
+            const colour = ripple.out ? (camera.cues?.speaking ?? cue)?.colour : camera.cues?.listening?.colour;
+            const done = ripple.out ? ripple.alpha < 0.05 : ripple.r <= RING_RADIUS + 14;
+            if (!colour || done || (!ripple.out && currentState !== 'listening')) {
+              ripples.splice(i, 1);
+              continue;
+            }
+            ctx.globalAlpha = ripple.out ? ripple.alpha : Math.min(0.9, ripple.alpha);
+            ctx.strokeStyle = colour;
+            ctx.lineWidth = ripple.out ? 10 : 16;
             ctx.beginPath();
-            ctx.strokeStyle = cue.colour;
-            ctx.lineWidth = speakingNow ? 12 + Math.round(pulse * 12) : 8;
-            ctx.arc(canvas.width / 2, canvas.height / 2 - bounce, 262 + Math.round(pulse * 16), 0, Math.PI * 2);
+            ctx.arc(cx, cy, ripple.r, 0, Math.PI * 2);
             ctx.stroke();
+            if (ripple.out) {
+              ripple.r += 9;
+              ripple.alpha *= 0.75;
+            } else {
+              ripple.r -= 8;
+              ripple.alpha += 0.07;
+            }
+          }
+          ctx.globalAlpha = 1;
+          const ring = voiceCue ?? cue;
+          if (ring) {
+            const swell = voiceCue ? voice : 0;
+            ctx.beginPath();
+            ctx.strokeStyle = ring.colour;
+            const breath = currentState === 'listening' ? 4 + Math.round(4 * Math.sin(tick / 4)) : 0;
+            ctx.lineWidth = voiceCue ? 14 + Math.round(swell * 26) : currentState === 'speaking' ? 14 : 10 + breath;
+            ctx.arc(cx, cy, RING_RADIUS + Math.round(swell * 20), 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          if (currentState === 'thinking' && cue) {
+            const turn = (tick / 15) * Math.PI * 1.4;
+            ctx.beginPath();
+            ctx.strokeStyle = '#f8fafc';
+            ctx.lineWidth = 18;
+            ctx.arc(cx, cy, RING_RADIUS, turn, turn + Math.PI * 0.55);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(cx, cy, RING_RADIUS, turn + Math.PI, turn + Math.PI * 1.55);
+            ctx.stroke();
+          }
+          if (cue) {
             ctx.fillStyle = cue.colour;
-            ctx.fillRect(32, 32, 320, 72);
+            ctx.fillRect(32, 32, 440, 104);
             ctx.fillStyle = '#0f172a';
-            ctx.font = 'bold 40px sans-serif';
+            ctx.font = 'bold 60px sans-serif';
             ctx.textAlign = 'left';
-            ctx.fillText(cue.label, 56, 82, 220);
+            ctx.fillText(cue.label, 56, 106, 300);
             if (currentState === 'thinking') {
               for (let dot = 0; dot < 3; dot++) {
                 ctx.beginPath();
-                ctx.arc(292 + dot * 18, 68, dot === Math.floor(tick / 5) % 3 ? 8 : 5, 0, Math.PI * 2);
+                ctx.arc(388 + dot * 28, 84, dot === Math.floor(tick / 5) % 3 ? 12 : 7, 0, Math.PI * 2);
                 ctx.fill();
+              }
+            } else if (talking || currentState === 'speaking') {
+              // Three bars that move with the voice, still when it is quiet.
+              for (let bar = 0; bar < 3; bar++) {
+                const lift = talking ? voice * (bar === 1 ? 1 : 0.7) * (0.7 + 0.3 * Math.sin(tick + bar * 2)) : 0;
+                const h = 12 + Math.round(Math.min(1, lift) * 56);
+                ctx.fillRect(376 + bar * 28, 84 - h / 2, 16, h);
               }
             }
           }
@@ -390,12 +462,26 @@ export function installVoice(camera?: MeetCameraBoot) {
   let room: { source: AudioSource; volume: RoomGain; peak: number } | undefined;
   const limitRoom = () => {
     if (!room?.peak) return;
-    const headroom = current ? Math.max(0, 1 - peak(current.buffer)) : 1;
+    let voice = current ? peak(current.buffer) : 0;
+    for (const source of queued) voice = Math.max(voice, peak(source.buffer));
+    const headroom = Math.max(0, 1 - voice);
     room.volume.gain.value = Math.min(1, headroom / room.peak);
   };
+  let next = 0;
+  let began: number | undefined;
+  const emptied: (() => void)[] = [];
+  const empty = () => {
+    for (const done of emptied.splice(0)) done();
+    limitRoom();
+  };
   const stop = () => {
+    const playing = !!current || queued.size > 0;
+    for (const source of queued) source.stop();
+    queued.clear();
+    next = 0;
+    began = undefined;
     generation++;
-    const playing = !!current;
+    empty();
     current?.stop();
     current = undefined;
     limitRoom();
@@ -440,6 +526,38 @@ export function installVoice(camera?: MeetCameraBoot) {
         room = { source, volume, peak: peak(buffer) };
         limitRoom();
         source.start();
+      },
+      async pcm(encoded: string) {
+        const token = generation;
+        await context.resume();
+        if (token !== generation) return;
+        const samples = new Int16Array(Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)).buffer);
+        const source = context.createBufferSource();
+        source.buffer = context.createBuffer(1, samples.length, 24000);
+        const data = source.buffer.getChannelData(0);
+        samples.forEach((value, i) => {
+          data[i] = value / 32768;
+        });
+        source.connect(output);
+        if (analyser) source.connect(analyser);
+        queued.add(source);
+        limitRoom();
+        source.onended = () => {
+          queued.delete(source);
+          source.disconnect();
+          if (queued.size === 0) empty();
+        };
+        next = Math.max(next, context.currentTime);
+        began ??= performance.now();
+        source.start(next);
+        next += samples.length / 24000;
+      },
+      /** Waits until what `pcm` was given has been heard, or was stopped. When it began, or nothing. */
+      async drained() {
+        const started = began;
+        if (queued.size > 0) await new Promise<void>((done) => emptied.push(done));
+        if (began === started) began = undefined;
+        return started;
       },
       async play(encoded: string) {
         stop();
@@ -487,6 +605,8 @@ export function installVoice(camera?: MeetCameraBoot) {
 interface MeetWindow {
   top: MeetWindow;
   cardeaVoice: {
+    pcm(encoded: string): Promise<void>;
+    drained(): Promise<number | undefined>;
     play(encoded: string): Promise<number | undefined>;
     stop(): number | undefined;
     roomSound(encoded: string): Promise<void>;
@@ -506,7 +626,7 @@ interface MeetWindow {
   lastId?: number;
 }
 
-// Read only caption rows, never chat, notices or arbitrary live regions.
+// Only caption rows become speech. Roster keys stay in the browser adapter.
 export function snapshot() {
   const state = window;
   state.captionIds ??= new WeakMap();
@@ -523,19 +643,46 @@ export function snapshot() {
     };
   });
   const count = document.querySelector('.uGOf1d')?.textContent?.trim();
+  const rows = document.querySelectorAll('[role="list"][aria-label="Participants"] [role="listitem"]');
+  const roster = Array.from(rows, (row) =>
+    (row.getAttribute('data-participant-id') || row.getAttribute('aria-label') || '').trim().slice(0, 256),
+  );
+  const complete = roster.length > 0 && roster.every(Boolean);
   // Whether it can hear (PANT-2804): captions are on when their region shows, or the button (named by its
   // label or its text, as the role lookup that presses it names it) offers to turn them off; somebody else is speaking when a tile other than its own says so.
   const labelled = (re: RegExp) =>
     Array.from(document.querySelectorAll('button')).some((b) =>
       re.test((b.getAttribute('aria-label') ?? b.textContent ?? '').trim()),
     );
-  const captionsOn =
-    document.querySelector('[role="region"][aria-label="Captions"], [data-captions-region]') !== null ||
-    labelled(/^turn off captions/i);
+  const region = document.querySelector('[role="region"][aria-label="Captions"], [data-captions-region]');
+  const captionsOn = region !== null || labelled(/^turn off captions/i);
   const othersSpeaking = Array.from(document.querySelectorAll('[data-participant-id][data-speaking="true"]')).some(
     (tile) => tile.getAttribute('data-self') !== 'true',
   );
-  return { captions, count: count ? Number(count) : undefined, captionsOn, othersSpeaking };
+  const unreadable = !!region?.textContent?.trim() && !captions.some((row) => row.text && row.speaker);
+  return {
+    ...(unreadable ? { unreadable: true } : {}),
+    captions,
+    captionsOn,
+    othersSpeaking,
+    count: Number(count) || (complete ? roster.length : undefined),
+    roster: complete ? roster : undefined,
+  };
+}
+
+/** A caption still for this long is finished. A number is often said in parts, so one is given longer. */
+const SETTLED_MS = 600;
+const NUMBER_SETTLED_MS = 1800;
+
+/**
+ * What `text` adds to what was already passed on. Meet goes back over a caption: a full stop becomes a comma,
+ * a capital goes. That is not said again; another word or another number is, with its sentence.
+ */
+function added(sent: string, text: string): string {
+  if (text.startsWith(sent)) return text.slice(sent.length).trim();
+  const tokens = text.split(/\s+/);
+  const before = sent.split(/\s+/).length;
+  return words(tokens.slice(0, before).join(' ')) === words(sent) ? tokens.slice(before).join(' ') : text;
 }
 
 export function captionReader() {
@@ -549,8 +696,8 @@ export function captionReader() {
       const last = rows.get(id);
       if (!last || last.text !== text) {
         rows.set(id, { text, sent: last?.sent ?? '', since: now });
-      } else if (last.sent !== text && now - last.since >= 600) {
-        const delta = text.startsWith(last.sent) ? text.slice(last.sent.length).trim() : text;
+      } else if (last.sent !== text && now - last.since >= (/\d\W*$/.test(text) ? NUMBER_SETTLED_MS : SETTLED_MS)) {
+        const delta = added(last.sent, text);
         last.sent = text;
         if (delta) fresh.push({ speaker, text: delta });
       }
@@ -562,7 +709,8 @@ export function captionReader() {
 export function meetPage(page: Page, capture = false) {
   const button = (name: RegExp) => page.getByRole('button', { name }).first();
   const hangup = button(/^leave call/i);
-  const join = button(/^(join now|ask to join)$/i);
+  // "Switch here" shows when a stopped service is still counted as in the call.
+  const join = button(/^(join now|ask to join|switch here)$/i);
   const guest = page.getByRole('textbox', { name: /your name/i }).first();
   const denied = page
     .getByText(/^(?:you can.t join this (?:video )?call|your request to join was denied|you weren.t let in)/i)
@@ -570,17 +718,26 @@ export function meetPage(page: Page, capture = false) {
   const signIn = page.getByText(/^sign in to join/i).first();
   const muted = button(/^turn on microphone/i);
   const captions = button(/^turn on captions/i);
+  const captionMenu = button(/^captions and translation/i);
 
   let admitted = false;
   let receive: ((packet: unknown) => void) | undefined;
   let installed = false;
   /** Captions are per call: on after joining, and again in every room. */
   const ensureCaptions = async () => {
-    await captions
-      .or(button(/^turn off captions/i))
-      .first()
-      .waitFor({ timeout: 10000 });
-    if (await captions.isVisible()) await captions.click({ timeout: 3000 });
+    const off = button(/^turn off captions/i);
+    await captions.or(off).or(captionMenu).first().waitFor({ timeout: 10000 });
+    if (await captions.isVisible()) return captions.click({ timeout: 3000 });
+    if (await off.isVisible()) return;
+    if (await page.locator('[role="region"][aria-label="Captions"], [data-captions-region]').count()) return;
+    // Meet's newer layout keeps the switch in its "Captions and translation" menu.
+    await captionMenu.click({ timeout: 3000 });
+    try {
+      await captions.click({ timeout: 5000 });
+    } finally {
+      if (await page.getByRole('dialog', { name: /^captions and translation/i }).count())
+        await page.keyboard.press('Escape');
+    }
   };
   return {
     async enter(
@@ -638,11 +795,12 @@ export function meetPage(page: Page, capture = false) {
       if (await signIn.isVisible()) return 'sign_in_required';
       admitted = true;
       if (await muted.isVisible()) await muted.click({ timeout: 3000 });
-      await ensureCaptions();
+      // It is in the meeting: captions that cannot be turned on yet are tried again while it reads them.
+      await ensureCaptions().catch(() => {});
     },
     async capture(cb?: (packet: unknown) => void) {
       receive = cb;
-      return installed && page.evaluate(toggleCapture, !!cb);
+      return installed && page.evaluate<boolean, boolean | 'pause'>(toggleCapture, cb ? true : 'pause');
     },
     ensureCaptions,
     /** What the tab shows about breakout rooms; with `act`, presses that prompt's button. */
@@ -651,8 +809,10 @@ export function meetPage(page: Page, capture = false) {
       if (!(await hangup.isVisible())) return undefined;
       return page.evaluate(snapshot);
     },
+    pcm: (audio: Buffer) => page.evaluate((data) => window.cardeaVoice.pcm(data), audio.toString('base64')),
     play: (audio: Uint8Array) =>
       page.evaluate((data) => window.cardeaVoice.play(data), Buffer.from(audio).toString('base64')),
+    drained: () => page.evaluate(() => window.cardeaVoice.drained()),
     stop: () => page.evaluate(() => window.cardeaVoice.stop()),
     /** Starts the room sound: `wav` is one seamless loop at its level, played until stopped. */
     roomSound: (wav: Uint8Array) =>

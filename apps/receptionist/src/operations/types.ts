@@ -14,6 +14,7 @@ import type { ContactsSinkAccess } from '../core/contacts-sink.js';
 import type { MeetingContactServices } from '../core/meeting-contacts.js';
 import type { MeetingCaptureServices } from '../core/meetings-capture.js';
 import type { MeetingChatServices } from '../core/meetings-chat.js';
+import type { MeetingFallbackServices } from '../core/meetings-fallback.js';
 import type { MemoryMoveAccess } from '../core/memory-move.js';
 import type { TrySessions } from '../core/stored-try.js';
 import type { DataHandlingAccess } from '../data-handling/types.js';
@@ -566,6 +567,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   meetingChat?: MeetingChatServices;
   /** Local capture of a meeting from the operator's machine (PANT-2762); absent in a process built without it. */
   meetingCapture?: MeetingCaptureServices;
+  /** The offer of local capture once the notetaker is out of a meeting (PANT-2763). */
+  meetingFallback?: MeetingFallbackServices;
   meetingContacts?: MeetingContactServices;
   /**
    * The busy times of one receptionist's calendar over a window (PANT-2946), read across the calendars the
@@ -1054,6 +1057,16 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
   surfaces: Record<OperationVia, boolean>;
   /** The input field that names the receptionist; a token limited to other receptionists is refused. */
   slugArg?: string;
+  /**
+   * Needs install authority (D10): it reads or changes what belongs to the whole install, so a token
+   * limited to some receptionists is refused on every surface, before any approval is stored.
+   */
+  installWide?: boolean;
+  /**
+   * Every approval is typed back as a one-time code at the terminal (D93). For these operations the
+   * approval port itself also refuses to apply without that check, and a wrong code is audited.
+   */
+  terminalCode?: boolean;
   class?: 'approval_required';
   /**
    * Conditional membership in the `approval_required` class, e.g. `settings.set` for protected keys.
