@@ -196,6 +196,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     let speaker: string | undefined;
     /** It said that it leaves: what is still heard on the way out is not answered. */
     let leaving = false;
+    let resumed = false;
     /** Fragments heard since the last turn it answered; they go to the model with the next one. */
     let held = '';
     const line = (text: string): ReplyEvent => ({
@@ -223,7 +224,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
           yield* answer(question);
           if (signal.aborted) return;
           if (!closing) {
-            yield* answer("I'm still here. Go ahead.");
+            resumed = true;
             return;
           }
         }
@@ -231,7 +232,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         yield line(meetingLeavingLine(names.receptionistName, names.openingLine !== undefined));
         if (signal.aborted) return;
         if (!closing) {
-          yield* answer("I'm still here. Go ahead.");
+          resumed = true;
           return;
         }
         leaving = true;
@@ -255,6 +256,19 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       heardAt = clock.now();
       deafSaid = false;
 
+      if (resumed) {
+        resumed = false;
+        if (
+          /^(?:(?:please|wait|hold on|a second|a minute) ?)+$/.test(plain(text)) &&
+          /\b(?:wait|hold on)\b/.test(plain(text))
+        ) {
+          const reply = "I'm still here. Go ahead.";
+          inner.noteExchange?.({ party: turn });
+          inner.noteExchange?.({ said: reply });
+          yield* answer(reply);
+          return;
+        }
+      }
       if (asksToLeave(text, { receptionistName: names.receptionistName, group: onlyAddressed })) {
         yield* goodbye(signal, false);
         return;

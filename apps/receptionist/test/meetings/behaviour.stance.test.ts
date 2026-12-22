@@ -124,8 +124,11 @@ describe('the receptionist takes part in a meeting (PANT-2716)', () => {
   it('hears an unnamed hold on after an explicit group goodbye', async () => {
     h = await behaviourHome({ settings: { 'meetings.listen': 'addressed' } });
     await h.arrive();
+    h.media().holdSpeech = true;
     await h.say('Please leave the meeting.');
+    h.media().holdSpeech = false;
     expect(await h.say('Hold on.')).toEqual(["I'm still here. Go ahead."]);
+    expect(h.media().interrupts).toBe(1);
     await h.pass(6000);
     expect(h.link.leaveCalls).toHaveLength(0);
   });
