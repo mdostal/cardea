@@ -254,3 +254,6 @@ tickets:
   PANT-3167:
     kind: test
     why: "scripts/research/ariadne-judge.e2e.ts waits for the wizard's suggested short name; research test only."
+  PANT-3257:
+    kind: chore
+    why: "Retry of PANT-2783: merged dev into PR #326 and recorded story files for tickets merged since; .pHive only."
