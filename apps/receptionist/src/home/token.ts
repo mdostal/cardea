@@ -295,7 +295,7 @@ function storeUiSessions(home: HomePath, sessions: readonly UiSessionRecord[]): 
   writePrivateFile(home, UI_SESSIONS_FILE, `${JSON.stringify({ version: 1, sessions }, null, 2)}\n`);
 }
 
-function isLive(session: UiSession, now: Date): boolean {
+function isLive(session: { expiresAt: string }, now: Date): boolean {
   return Date.parse(session.expiresAt) > now.getTime();
 }
 
