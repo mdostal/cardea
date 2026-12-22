@@ -5,7 +5,7 @@
 
 import { createAiSdkLlm } from '../../apps/receptionist/dist/adapters/llm/ai-sdk.js';
 import { createMeetingRulesProvider } from '../../apps/receptionist/dist/screening/provider.js';
-import { modelDecisionSchema, Secret } from '../../packages/conversation/dist/index.js';
+import { Secret, TurnDecisionSchema } from '../../packages/conversation/dist/index.js';
 
 const QUESTIONS = [
   'Hi, good morning. Who am I speaking with?',
@@ -60,7 +60,7 @@ for (const text of QUESTIONS) {
     const { value } = await llm.generate({
       input: { rules, context: [{ type: 'text', origin: 'party', text }] },
       history: [...history],
-      schema: modelDecisionSchema(['name']),
+      schema: TurnDecisionSchema,
       maxOutputTokens: 600,
       timeoutMs: 20_000,
       signal: AbortSignal.timeout(25_000),
