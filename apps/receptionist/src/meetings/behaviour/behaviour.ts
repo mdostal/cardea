@@ -225,11 +225,21 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         // Its own end is not passed on: the closing words come first.
         else if (event.type !== 'end') yield event;
       }
-      if (signal.aborted) return;
+      // The model may decide the end itself, against the notice. That is over at once and stops the turn: the
+      // closing words are still said, and nobody is asked for something else.
+      const decided = inner.outcome() !== undefined;
+      if (signal.aborted && !decided) return;
       const kept = sentencesOf(recap)
         .filter((sentence) => !asks(sentence) && !isFarewell(sentence))
         .slice(0, RECAP_SENTENCES);
-      const words = `${kept.length === 0 ? MEETING_RECAP_LINE : kept.join(' ')} ${MEETING_CLOSING_LINE}`;
+      const summary = kept.length === 0 ? MEETING_RECAP_LINE : kept.join(' ');
+      if (decided) {
+        leaving = true;
+        yield line(`${summary} ${MEETING_ENDING_LINE}`);
+        yield { type: 'end', sessionId, reason: ASKED_TO_END };
+        return;
+      }
+      const words = `${summary} ${MEETING_CLOSING_LINE}`;
       if (recap === '') inner.noteExchange?.({ said: words });
       else inner.noteInterrupted?.(words);
       yield* answer(words);
