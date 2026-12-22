@@ -13,14 +13,7 @@ import { fixtureDecisions } from '../adapters/phone/helpers.js';
 import { numbersConformance } from '../conformance/numbers.suite.js';
 import { loopbackTransport, waitFor } from '../support/fake-carrier-net.js';
 import { FORWARD_NUMBER, fakeInstall, SLUG } from '../support/fake-providers.js';
-import {
-  SINCH_KEYS,
-  SINCH_NUMBER,
-  sinchAnswers,
-  sinchServer,
-  sinchWebhook,
-  ulid,
-} from '../support/fake-sinch.js';
+import { SINCH_KEYS, SINCH_NUMBER, sinchAnswers, sinchServer, sinchWebhook, ulid } from '../support/fake-sinch.js';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -58,14 +51,16 @@ it('refuses an unconfirmed rent, pages owned numbers and points the service at t
   for (let n = 0; n < 2; n++) await numbers.bind(SINCH_NUMBER, { voiceUrl: url });
   const patched = fake.calls.filter((c) => c.startsWith('PATCH'));
   // The rent attached the number to the service already; only the service's webhook changed, once.
-  expect(patched).toEqual([`PATCH voice.api.sinch.com /v2/projects/${SINCH_KEYS.projectId}/services/${SINCH_KEYS.serviceId}`]);
+  expect(patched).toEqual([
+    `PATCH voice.api.sinch.com /v2/projects/${SINCH_KEYS.projectId}/services/${SINCH_KEYS.serviceId}`,
+  ]);
   const owned = await numbers.list();
   expect(owned.map((o) => o.e164)).toEqual([SINCH_NUMBER, '+14155550108', '+14155550109']);
   expect(owned.every((o) => o.boundTo === url)).toBe(true);
   // A search never shows a price Sinch did not give.
-  expect((await sinchNumbers(SINCH_KEYS, sinchServer().fetch).search({ country: 'US', limit: 1 }))[0]).not.toHaveProperty(
-    'monthlyPrice',
-  );
+  expect(
+    (await sinchNumbers(SINCH_KEYS, sinchServer().fetch).search({ country: 'US', limit: 1 }))[0],
+  ).not.toHaveProperty('monthlyPrice');
   await expect(sinchNumbers({ ...SINCH_KEYS, keySecret: 'wrong' }, fake.fetch).connect()).rejects.toMatchObject({
     kind: 'auth',
   });
@@ -232,7 +227,9 @@ const forwardToOperator = async () =>
 describe('Sinch calls', () => {
   it('answers a signed call, streams the screening and joins the operator who presses 1', async () => {
     await sinchCall(async ({ h, post, leg, stream, stored, local }) => {
-      expect((await post('voice', 'call.incoming', { secret: Buffer.from('wrong').toString('base64') })).status).toBe(403);
+      expect((await post('voice', 'call.incoming', { secret: Buffer.from('wrong').toString('base64') })).status).toBe(
+        403,
+      );
       h.script(await forwardToOperator());
       const dial = await answered(post);
       // A stream whose ticket is not a waiting call's is rejected.
@@ -257,9 +254,7 @@ describe('Sinch calls', () => {
       const calls = await stored(1);
       expect(calls[0]?.outcome).toMatchObject({ reached: 'yes' });
       // The operator hangs up after talking: the caller's leg goes too.
-      expect((await leg('operator', 'operator.ended'))).toEqual([
-        { command: 'hangup', callName: 'caller' },
-      ]);
+      expect(await leg('operator', 'operator.ended')).toEqual([{ command: 'hangup', callName: 'caller' }]);
     });
   });
 
@@ -274,10 +269,8 @@ describe('Sinch calls', () => {
       const calls = await stored(1);
       expect(calls[0]?.outcome).toMatchObject({ kind: 'message_taken', why: 'forward_failed' });
       // The message stream ended by itself: its end and the caller's only hang up what is left.
-      expect((await leg('message', 'stream.ended'))).toEqual([
-        { command: 'hangup', callName: 'caller' },
-      ]);
-      expect((await leg('caller', 'caller.ended'))).toEqual([{ command: 'hangup' }]);
+      expect(await leg('message', 'stream.ended')).toEqual([{ command: 'hangup', callName: 'caller' }]);
+      expect(await leg('caller', 'caller.ended')).toEqual([{ command: 'hangup' }]);
       expect(await stored(1)).toHaveLength(1);
     });
   });
@@ -290,10 +283,8 @@ describe('Sinch calls', () => {
       expect(calls).toHaveLength(1);
       expect(calls[0]?.outcome.kind).not.toBe('message_taken');
       // Sinch reports the dropped leg and then the caller's; neither dials anyone nor starts a stream.
-      expect((await leg('agent', 'stream.ended'))).toEqual([
-        { command: 'hangup', callName: 'caller' },
-      ]);
-      expect((await leg('caller', 'caller.ended'))).toEqual([{ command: 'hangup' }]);
+      expect(await leg('agent', 'stream.ended')).toEqual([{ command: 'hangup', callName: 'caller' }]);
+      expect(await leg('caller', 'caller.ended')).toEqual([{ command: 'hangup' }]);
       expect(await stored(1)).toHaveLength(1);
       expect(fake.patches).toEqual([]);
       // The line is free again: the next call on the same number is answered.

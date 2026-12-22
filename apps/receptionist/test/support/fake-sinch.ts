@@ -2,8 +2,8 @@
 // an injectable `fetch` or the global one, and the signed webhooks Sinch sends. Fixture ids and fake
 // numbers in the 555 range only; nothing reaches the network.
 import { randomBytes } from 'node:crypto';
-import { join } from 'node:path';
 import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { vi } from 'vitest';
 import { sinchSignature } from '../../src/adapters/channel/phone-sinch/protocol.js';
 import { TEST_PUBLIC_URL } from './fake-carrier.js';
@@ -55,7 +55,8 @@ export function sinchServer() {
       }
       return new Response(null, { status: 404 });
     }
-    if (url.hostname !== 'numbers.api.sinch.com' || !path.startsWith(numbers)) return new Response(null, { status: 404 });
+    if (url.hostname !== 'numbers.api.sinch.com' || !path.startsWith(numbers))
+      return new Response(null, { status: 404 });
     const rest = path.slice(numbers.length);
     if (rest === '/availableNumbers' && method === 'GET') {
       const size = Number(url.searchParams.get('size') ?? 10);
