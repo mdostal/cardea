@@ -17,7 +17,18 @@ const props = {
 };
 
 it('shows one deferred account command on the Plivo number step without credential inputs', () => {
-  render(<StepForm {...props} step={{ id: 'numbers.plivo.number', title: 'Number', fields: [] }} />);
+  render(
+    <StepForm
+      {...props}
+      step={{
+        id: 'numbers.plivo.number',
+        title: 'Number',
+        fields: [
+          { name: 'numbers.plivo.AUTH_ID', label: 'Plivo Auth ID and Auth Token', kind: 'secret', required: true },
+        ],
+      }}
+    />,
+  );
   expect(screen.getByText('cardea settings wizard studio numbers')).toBeTruthy();
   expect(screen.getByText(/Auth ID and Auth Token/)).toBeTruthy();
   expect(screen.queryByRole('textbox')).toBeNull();

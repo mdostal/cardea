@@ -329,6 +329,17 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
     if (input.capability && next?.id === adapterChoiceKey(input.capability)) {
       for (const field of next.fields) delete field.silent;
     }
+    // The secret-only account step is deferred on first setup. Both credentials share a
+    // terminal command. Present it once, without adding a second question to the plan.
+    const shown = next === null ? null : stepView(next);
+    if (shown?.id === 'numbers.plivo.number' && held.get('numbers.plivo.AUTH_ID')?.after_apply) {
+      shown.fields.unshift({
+        name: 'numbers.plivo.AUTH_ID',
+        label: 'Plivo Auth ID and Auth Token',
+        kind: 'secret',
+        required: true,
+      });
+    }
     const index = next === null ? steps.length : steps.findIndex((step) => step.id === next.id);
     const problems =
       next === null
@@ -339,7 +350,7 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
     const asked = new Set(steps.flatMap((step) => step.fields.map((field) => field.name)));
 
     return {
-      next: next === null ? null : stepView(next),
+      next: shown,
       steps: steps.map((step) => ({
         id: step.id,
         title: step.title,

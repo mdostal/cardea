@@ -74,12 +74,6 @@ export function StepForm({
   // With a stack list, the help's first line introduces it; the rest is the same list as text.
   const help = step.stack ? step.help?.split('\n')[0] : step.help;
 
-  // The account step has only secrets. On first setup wizard.next defers both to the same command.
-  const plivo =
-    step.id === 'numbers.plivo.number'
-      ? protectedValues.find((value) => value.field === 'numbers.plivo.AUTH_ID' && value.after_apply)
-      : undefined;
-
   const submit = (event: FormEvent) => {
     event.preventDefault();
     onNext();
@@ -89,18 +83,6 @@ export function StepForm({
     <form className="step-form" onSubmit={submit} aria-labelledby="step-title" noValidate>
       <h2 id="step-title">{step.title}</h2>
       {help ? <p className="step-help">{browserHelp(help, answers.slug)}</p> : null}
-      {plivo ? (
-        <section className="card secret-hand-off">
-          <h3>Plivo account</h3>
-          <p>
-            After setup, run this command in a terminal and enter your Plivo Auth ID and Auth Token from the Plivo
-            dashboard when asked.
-          </p>
-          <pre className="command">
-            <code>{plivo.command}</code>
-          </pre>
-        </section>
-      ) : null}
       {step.stack ? <StackList rows={step.stack} /> : null}
       {step.fields.map((field) => {
         if (field.silent || field.name === step.skipField) return null;

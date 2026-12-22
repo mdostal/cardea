@@ -61,6 +61,13 @@ async function browser(home, services, read) {
     }
     assert(!visited.has(step.id), `${step.id} refused: ${JSON.stringify(out.problems)}`);
     visited.add(step.id);
+    if (step.id === 'numbers.plivo.number') {
+      const account = step.fields.find((field) => field.kind === 'secret');
+      assert.equal(account?.label, 'Plivo Auth ID and Auth Token');
+      const handoff = out.protected_values.find((value) => value.field === account.name);
+      assert.equal(handoff?.after_apply, true);
+      assert.equal(handoff.command, `cardea settings wizard ${answers.slug} numbers`);
+    }
     for (const field of step.fields) {
       if (field.kind !== 'secret') answers[field.name] = read.answer(field);
     }
