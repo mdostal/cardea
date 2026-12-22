@@ -49,6 +49,20 @@ describe('a short opening (PANT-3285)', () => {
     }
   });
 
+  it('does not read the purpose out after the own opening line, nor ask a second question', () => {
+    const about = { purpose: 'to help people who want a book cover: hear what they need' };
+    const names = { receptionistName: 'Robin', answersFor: COMPANY, about };
+    const asking = meetingOpening(
+      { ...names, openingLine: 'Hi, I am Robin. What can I do?' },
+      NOTES_ONLY,
+      true,
+      'host',
+    );
+    expect(asking).toBe('Hi, I am Robin. What can I do? I take notes. Say "stop recording" and I stop.');
+    const telling = meetingOpening({ ...names, openingLine: 'Hi, I am Robin.' }, NOTES_ONLY, true, 'host');
+    expect(telling).toMatch(/I stop\. How can I help\?$/);
+  });
+
   it('S16.51 somebody who comes after the opening hears one line, with the notes in it', async () => {
     h = await behaviourHome({
       settings: { 'meetings.display_name': 'Robin (AI assistant)' },
