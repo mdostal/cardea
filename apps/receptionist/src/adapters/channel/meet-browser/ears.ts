@@ -51,6 +51,9 @@ function alike(a: string, b: string) {
   return shared / short.length >= 0.7;
 }
 
+/** A caption settles after the recognizer is done, by about this much at most. */
+const HEARD_NEAR_MS = 3000;
+
 export function meetingEars(
   clock: JoinerClock,
   deliver: (line: MeetingUtterance) => void,
@@ -73,6 +76,8 @@ export function meetingEars(
   let lastFrame = 0;
   let lastVoice = -Infinity;
   const finals: { name?: string; at: number; remaining: string }[] = [];
+  /** When each speaker's last utterance came from the recognizer; '' is somebody it has no name for. */
+  const recognized = new Map<string, number>();
   let waiting: { line: MeetingUtterance; since: number }[] = [];
 
   function covered(line: MeetingUtterance, now: number) {
@@ -117,6 +122,7 @@ export function meetingEars(
     caption = undefined;
     heard();
     finals.length = 0;
+    recognized.clear();
     const retired = [...receivers.values()];
     receivers.clear();
     for (const receiver of retired) receiver.stream.close();
@@ -160,6 +166,7 @@ export function meetingEars(
             const transcript = text.trim().slice(0, 4000);
             const now = clock.now();
             finals.push({ name: current.name, at: now, remaining: words(transcript) });
+            recognized.set(current.name ?? '', now);
             if (finals.length > 32) finals.shift();
             // A caption already waiting for this exact utterance can supply
             // a missing name. Never borrow the name from an unrelated line.
@@ -247,8 +254,14 @@ export function meetingEars(
       }
       // Meet sends no sound until somebody else is in the call. Only their caption shows there was any to hear.
       if (!waiting[0]) return;
-      if (now - lastFrame >= 2500) fallback('no_audio');
-      else if (now - waiting[0].since >= 3500) fallback('stt_failed');
+      if (now - lastFrame >= 2500) return fallback('no_audio');
+      // Captions write one language: another one comes out as other words altogether. A speaker who was
+      // recognized around then is heard, so that caption is dropped and the recognizer kept.
+      waiting = waiting.filter(({ line, since }) => {
+        const at = Math.max(recognized.get(line.speaker ?? '') ?? -Infinity, recognized.get('') ?? -Infinity);
+        return now - since < 3500 || at < since - HEARD_NEAR_MS;
+      });
+      if (waiting[0] && now - waiting[0].since >= 3500) fallback('stt_failed');
     },
     close() {
       closed = true;

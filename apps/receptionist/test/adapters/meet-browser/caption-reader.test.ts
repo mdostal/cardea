@@ -82,3 +82,47 @@ it('keeps listening in an empty meeting until somebody comes (PANT-3265)', () =>
   expect(deliver.mock.calls.map(([line]) => line.text)).toEqual(['Good morning.']);
   ears.close();
 });
+
+it('keeps listening when the caption of a sentence in another language is other words (PANT-3265)', () => {
+  const clock = meetingClock();
+  const deliver = vi.fn();
+  const report = vi.fn();
+  const ears = meetingEars(clock, deliver, vi.fn(), report, vi.fn());
+  let finish!: (text: string) => void;
+  ears.start((final) => {
+    finish = final;
+    return { push: vi.fn(), close: vi.fn() };
+  });
+  const frame = (value: number) =>
+    ears.frame({
+      id: 1,
+      at: clock.now(),
+      audio: Buffer.from(new Int16Array(512).fill(value).buffer).toString('base64'),
+    });
+  const quiet = (ms: number) => {
+    for (let elapsed = 0; elapsed < ms; elapsed += 200) {
+      clock.elapse(200);
+      frame(0);
+      ears.captions([]);
+    }
+  };
+  frame(1500);
+  finish('¿Puedes hablar un poco de español?');
+  quiet(600);
+  ears.captions([{ speaker: 'Guest', text: 'What does a blur on Poco day is Daniel.' }]);
+  quiet(6000);
+  expect(report).not.toHaveBeenCalled();
+  frame(1500);
+  finish('Okay, back to English.');
+  expect(deliver.mock.calls.map(([line]) => line.text)).toEqual([
+    '¿Puedes hablar un poco de español?',
+    'Okay, back to English.',
+  ]);
+  // Nothing was recognized near this one: the recognizer is broken, and the caption is passed on.
+  quiet(5000);
+  ears.captions([{ speaker: 'Guest', text: 'Are you still there?' }]);
+  quiet(3800);
+  expect(report.mock.calls).toEqual([[{ fallback: 'stt_failed' }]]);
+  expect(deliver.mock.calls.at(-1)?.[0].text).toBe('Are you still there?');
+  ears.close();
+});
