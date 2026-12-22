@@ -434,6 +434,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       names,
       clock,
       listen: settings.listen,
+      greetArrivals: settings.greet_arrivals,
       stance: settings.stance,
       deafNoticeMs: settings.deaf_notice_seconds * 1000,
       kept: () => held?.recording.kept(id),
