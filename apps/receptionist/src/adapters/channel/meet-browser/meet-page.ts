@@ -338,10 +338,9 @@ export function installVoice(camera?: MeetCameraBoot) {
           const voiceCue = talking ? (camera.cues?.speaking ?? cue) : undefined;
           if (voiceCue && tick % 3 === 0 && voice > VOICE_FLOOR * 2) {
             ripples.push({ r: RING_RADIUS + 12, alpha: Math.min(1, 0.35 + voice), out: true });
-          } else if (!talking && currentState === 'listening' && tick % 12 === 0) {
-            ripples.push({ r: RING_RADIUS + 110, alpha: 0.15, out: false });
+          } else if (!talking && currentState === 'listening' && tick % 10 === 0) {
+            ripples.push({ r: RING_RADIUS + 96, alpha: 0.3, out: false });
           }
-          ctx.lineWidth = 10;
           for (let i = ripples.length - 1; i >= 0; i--) {
             const ripple = ripples[i];
             if (!ripple) continue;
@@ -351,17 +350,18 @@ export function installVoice(camera?: MeetCameraBoot) {
               ripples.splice(i, 1);
               continue;
             }
-            ctx.globalAlpha = ripple.out ? ripple.alpha : Math.min(0.7, ripple.alpha);
+            ctx.globalAlpha = ripple.out ? ripple.alpha : Math.min(0.9, ripple.alpha);
             ctx.strokeStyle = colour;
+            ctx.lineWidth = ripple.out ? 10 : 16;
             ctx.beginPath();
             ctx.arc(cx, cy, ripple.r, 0, Math.PI * 2);
             ctx.stroke();
             if (ripple.out) {
               ripple.r += 9;
-              ripple.alpha *= 0.82;
+              ripple.alpha *= 0.75;
             } else {
               ripple.r -= 8;
-              ripple.alpha += 0.06;
+              ripple.alpha += 0.07;
             }
           }
           ctx.globalAlpha = 1;
@@ -370,7 +370,8 @@ export function installVoice(camera?: MeetCameraBoot) {
             const swell = voiceCue ? voice : 0;
             ctx.beginPath();
             ctx.strokeStyle = ring.colour;
-            ctx.lineWidth = voiceCue ? 14 + Math.round(swell * 26) : currentState === 'speaking' ? 14 : 8;
+            const breath = currentState === 'listening' ? 4 + Math.round(4 * Math.sin(tick / 4)) : 0;
+            ctx.lineWidth = voiceCue ? 14 + Math.round(swell * 26) : currentState === 'speaking' ? 14 : 10 + breath;
             ctx.arc(cx, cy, RING_RADIUS + Math.round(swell * 20), 0, Math.PI * 2);
             ctx.stroke();
           }
