@@ -193,7 +193,7 @@ epics").
 ## 6. Questions for the operator
 
 Each has a recommendation; `grill-record.md` has the evidence. None is a locked decision until the
-operator answers (the next free decision number is D92).
+operator answers (the next free decision number is D103 on `dev` 2026-12-22; D92 to D102 were taken by other epics since this plan was drafted).
 
 - **Q1 (G6).** How is "book into this calendar" carried out? (a) the booking adapter's event type that
   lands on that calendar (keeps D49), (b) `booking.google`'s secondary calendar in the concierge
