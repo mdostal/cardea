@@ -21,6 +21,7 @@ const offer = z.strictObject({
   plan: z.union([z.literal('VPS-2'), cubePlan]).default('VPS-2'),
   monthlyUsd: z.string().regex(/^\d{1,5}\.\d{2}$/),
 });
+const quoteOutput = z.union([offer, z.strictObject({ offers: z.array(offer) })]);
 const rentInput = offer
   .extend({ slug: slugField })
   .refine(
@@ -83,24 +84,22 @@ async function call<T>(run: () => Promise<T>): Promise<T> {
     );
   }
 }
-export const hostQuote: Operation<typeof quoteInput, typeof offer> = {
+export const hostQuote: Operation<typeof quoteInput, typeof quoteOutput> = {
   name: 'host.quote',
-  description: 'Show the current monthly server price in USD.',
+  description: 'Show current monthly server prices in USD.',
   input: quoteInput,
-  output: offer,
+  output: quoteOutput,
   surfaces,
   scopes: ['read'],
   mutates: false,
   terminalSecrets: ({ provider }) => (provider === IONOS ? [ionosToken] : []),
   handler: (ctx, { provider, region }) =>
-    call(async () =>
-      offer.parse(
-        await adapterFor(ctx, provider).quote(
-          region,
-          provider === IONOS ? credential(ctx, provider, false) : undefined,
-        ),
-      ),
-    ),
+    call(async () => {
+      const adapter = adapterFor(ctx, provider);
+      if (provider === OVH) return offer.parse(await adapter.quote(region));
+      if (!adapter.list) throw new OperationError('No provider catalog available.');
+      return quoteOutput.parse({ offers: await adapter.list(credential(ctx, provider, false)) });
+    }),
 };
 export const hostRent: Operation<typeof rentInput, typeof rentOutput> = {
   ...protectedCall,

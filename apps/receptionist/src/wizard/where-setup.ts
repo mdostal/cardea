@@ -44,7 +44,7 @@ export async function settleWhere(
   if (wantsRental(answers)) {
     if (answers['where.provider'] === IONOS)
       return [
-        `Nothing rented yet. Run cardea host quote --provider host.ionos --region <location> at the terminal, then cardea host rent ${slug} --provider host.ionos --plan <plan> --region <location> --monthly-usd <amount>`,
+        `Nothing rented yet. Run cardea host quote --provider host.ionos at the terminal, then cardea host rent ${slug} --provider host.ionos --plan <plan> --region <location> --monthly-usd <amount>`,
       ];
     if (!where?.host || (answers['where.provider'] ?? OVH) !== OVH)
       return ['No matching server provider available. Nothing rented.'];
