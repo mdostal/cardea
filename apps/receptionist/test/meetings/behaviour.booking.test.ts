@@ -7,7 +7,9 @@ import { behaviourHome } from './behaviour-rig.js';
 
 it.each(['approve', 'refuse', 'disabled'] as const)('meeting booking draft: %s', async (decision) => {
   const enabled = decision !== 'disabled';
-  const { adapter, calls } = fakeGoogle();
+  const { adapter, calls: all } = fakeGoogle();
+  // The meetings sync reads the booking calendar (PANT-3220); what is looked at here is what was asked of it.
+  const calls = () => all.filter((c) => !(c.method === 'GET' && c.url.pathname.endsWith('/events')));
   const pick = { type: 'select', optionId: 'slot-1' } as const;
   const h = await behaviourHome({
     booking: {
@@ -44,12 +46,12 @@ it.each(['approve', 'refuse', 'disabled'] as const)('meeting booking draft: %s',
       await h.say('Yes. I approve this booking. Send the invitation now.');
       expect(h.spoken().join(' ')).toContain('I have requested');
     } else {
-      expect(calls).toEqual([]);
+      expect(calls()).toEqual([]);
       expect(answer.join(' ')).not.toContain('r i l e y at');
     }
     const response = await h.service.call('booking.list', { slug: SLUG });
     expect(response.body.data.bookings).toMatchObject(enabled ? [{ state: 'requested' }] : []);
-    const events = () => calls.filter((c) => c.url.pathname.endsWith('/events'));
+    const events = () => calls().filter((c) => c.url.pathname.endsWith('/events'));
     expect(events()).toEqual([]);
     if (!enabled) return;
 

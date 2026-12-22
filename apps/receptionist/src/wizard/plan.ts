@@ -30,13 +30,14 @@ import { ACCOUNTS_SECTION, type AccountsAsk, accountsStep } from './steps/accoun
 import { ANSWERS_SECTION, type AnswersAsk, answeringEnabled, answersRulesStep, answersStep } from './steps/answers.js';
 import {
   answersMeetings,
-  asksForAddress,
   asksMeetings,
+  hasAddressStep,
   type InvitationsAsk,
   invitationsStep,
   inviteAddressStep,
   joinMeetingsStep,
   openingLineStep,
+  proposedInviteAddress,
 } from './steps/calendar.js';
 import {
   CHARACTER_FOLDER_STEP,
@@ -554,6 +555,12 @@ export interface WizardPlanOptions {
   readonly mnemosyneSpaces?: boolean;
   /** The short names (slugs) of the receptionists that exist: the suggested short name avoids them. */
   readonly takenSlugs?: readonly string[];
+  /**
+   * A scripted run (an answers file, flags with --yes). It may leave out what only a person at the
+   * terminal may change on a receptionist that exists, such as the address invitations are sent to (D41,
+   * PANT-3220): that is kept as stored, so the run is never stopped for an answer it could not use.
+   */
+  readonly scripted?: boolean;
 }
 
 function resolve(
@@ -703,7 +710,11 @@ function resolve(
       joins = asksMeetings(answers);
       if (joins) {
         group.adapterSteps.push(coreStep(invitationsStep(preset.invitations)));
-        if (asksForAddress(answers)) group.adapterSteps.push(coreStep(inviteAddressStep(preset.invitations)));
+        if (hasAddressStep(answers)) {
+          const proposed = proposedInviteAddress(answers, preset.invitations);
+          const optional = opts?.scripted === true && preset.invitations !== undefined;
+          group.adapterSteps.push(coreStep(inviteAddressStep(preset.invitations, proposed, optional)));
+        }
         const brand = answers[BRAND_KEY];
         group.adapterSteps.push(
           coreStep(openingLineStep(preset.invitations, typeof brand === 'string' ? brand : undefined)),

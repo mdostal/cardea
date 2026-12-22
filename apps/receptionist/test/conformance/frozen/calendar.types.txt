@@ -1,4 +1,5 @@
 export interface CalendarReader {
+  readonly source?: string;
   list(window: CalendarWindow, signal: AbortSignal): Promise<CalendarListResult>;
   busy?(window: CalendarWindow, signal: AbortSignal, options?: BusyOptions): Promise<BusyResult>;
 }
