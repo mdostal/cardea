@@ -84,3 +84,15 @@ Request the rental with `cardea host rent <slug> --provider host.ionos --region 
 `cardea host inspect <data center ID> --provider host.ionos` shows the server state. `cardea host release <data center ID> --provider host.ionos` deletes the whole data center (server, disk and LAN) after terminal approval; check in the IONOS console that it is gone, since billing stops only then.
 
 Not proven live yet (live check `host-rent-ionos`): that the Billing API meter for a Cube names its template and is priced per hour, and that the public Debian image carries the `debian:latest` alias in each location. Acceptance runs the host conformance suite against a fake IONOS API.
+
+### Vultr (PANT-3032)
+
+`host.vultr` rents a Vultr cloud instance, billed by the hour up to the plan's monthly price. Choose Vultr under **Rent a server for me**: setup rents nothing and points you to the terminal, because Vultr offers a plan for each size in each region.
+
+Run `cardea host quote --provider host.vultr`. Vultr shows plans and prices without an account, so the quote needs no key. Cardea reads the regions and the cloud compute plans with at least 2 CPUs and 4 GB (no GPU plans) and lists every plan in every region it is sold in, with Vultr's monthly price. Nothing is hard-coded; every quote and every rental reads them again. `--json` gives the offers to copy.
+
+Request the rental with `cardea host rent <slug> --provider host.vultr --region ewr --plan <plan> --monthly-usd <amount>` and approve it at the terminal with `cardea approve <id>`, entering a Vultr API key (Account, API) at the hidden prompt. The key is used for that operation only and never saved. A changed price stops the rental before anything is created. Cardea registers the public key `id_ed25519.pub` from your SSH directory with Vultr once (as `cardea`, or reuses it when it is already there) and creates an instance labelled `cardea-<region>` on the newest Debian Vultr offers. Vultr has no order number, so the result names the instance ID; keep it. Cardea does not install itself on the instance: when `cardea host inspect <instance ID> --provider host.vultr` shows `running`, find its address in the Vultr console, log in as root, prepare a non-root account with Podman, then run `cardea where move <slug> --host <user>@<address>`.
+
+`cardea host release <instance ID> --provider host.vultr` deletes the instance and its disk after terminal approval; check in the Vultr console that it is gone, since billing stops only then. The registered SSH key stays in the account for the next rental.
+
+Not proven live yet (live check `host-rent-vultr`): the shapes of the plans, regions, operating systems, SSH keys and instances responses the adapter reads. Acceptance runs the host conformance suite against a fake Vultr API.
