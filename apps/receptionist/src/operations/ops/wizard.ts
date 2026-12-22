@@ -24,7 +24,8 @@ import {
   CALENDAR_CAPABILITY,
   presetOf,
   REVIEW_STEP_ID,
-  reviewLines,
+  reviewSections,
+  reviewText,
   TYPE_KEY,
   TYPE_PRESETS,
   VERIFY_STEP_ID,
@@ -141,6 +142,8 @@ const nextOutput = z.strictObject({
   ),
   /** What apply will create or change, one line per answer; empty until every step is answered. */
   review: z.array(z.string()),
+  /** The same review, one card per section with only its decisions (PANT-3165); empty until then too. */
+  review_sections: z.array(z.strictObject({ title: z.string(), lines: z.array(z.string()) })),
 });
 
 type NextOutput = z.infer<typeof nextOutput>;
@@ -351,6 +354,8 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
             attribute(next, problem),
           );
     const asked = new Set(steps.flatMap((step) => step.fields.map((field) => field.name)));
+    const sections =
+      next === null ? reviewSections(steps, { ...answers, ...pendingAfterApply(held) }, adapterTitles(registry)) : [];
 
     return {
       next: next === null ? null : stepView(next),
@@ -365,8 +370,8 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
       problems,
       protected_values: [...held.values()].filter((value) => asked.has(value.field)),
       // The terminal's own review page; a key still to be typed after apply is listed with the command that gives it.
-      review:
-        next === null ? reviewLines(steps, { ...answers, ...pendingAfterApply(held) }, adapterTitles(registry)) : [],
+      review: reviewText(sections),
+      review_sections: sections,
     };
   },
 };

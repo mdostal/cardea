@@ -66,6 +66,11 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'meetings.chat.list': 'run',
   // The follow-up packet, read as text on the meeting card (PANT-2767).
   'meetings.followup.show': 'run',
+  // Local capture on the operator's own machine (PANT-2762, D97): the "Local capture" panel under a
+  // meeting's Details. Starting still needs the confirmation and, for room audio, the notice given.
+  'meetings.capture.start': 'run',
+  'meetings.capture.status': 'run',
+  'meetings.capture.stop': 'run',
   // Booking requests beside held meetings on the Meetings screen.
   'booking.list': 'run',
   'booking.approve': 'run',

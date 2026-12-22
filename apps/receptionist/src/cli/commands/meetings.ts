@@ -27,6 +27,11 @@ import {
   meetingsShowOperation,
 } from '../../operations/ops/meetings.js';
 import {
+  meetingsCaptureStartOperation,
+  meetingsCaptureStatusOperation,
+  meetingsCaptureStopOperation,
+} from '../../operations/ops/meetings-capture.js';
+import {
   CHAT_FILE_MAX_BYTES,
   meetingsChatImportOperation,
   meetingsChatListOperation,
@@ -167,6 +172,44 @@ export function registerCommands(program: Command): void {
     options: [
       { flags: '--limit <n>', field: 'limit', description: 'at most this many messages (default 500)', parse: Number },
       { flags: '--after <seq>', field: 'after', description: 'start after this message number', parse: Number },
+    ],
+  });
+  const capture = meetings
+    .command('capture')
+    .description('Hear a meeting from this machine, with no bot in it (Linux, PipeWire or PulseAudio).');
+  registerOperationCommand(capture, meetingsCaptureStartOperation, {
+    name: 'start',
+    arguments: [slug, id],
+    options: [
+      {
+        flags: '--notice <how>',
+        field: 'notice',
+        description: 'how you told everyone in the meeting: chat (posted from your own account) or aloud',
+      },
+      {
+        flags: '--tracks <which>',
+        field: 'tracks',
+        description: 'room_and_mic (default), or mic for your own voice notes with no room audio',
+      },
+      { flags: '--source <source>', field: 'source', description: 'auto (default), pipewire or pulse' },
+    ],
+  });
+  registerOperationCommand(capture, meetingsCaptureStopOperation, {
+    name: 'stop',
+    arguments: [slug, id],
+    options: [
+      {
+        flags: '--reason <reason>',
+        field: 'reason',
+        description: 'done (default), objection, or removed: after either, room audio is never captured again',
+      },
+    ],
+  });
+  registerOperationCommand(capture, meetingsCaptureStatusOperation, {
+    name: 'status',
+    arguments: [slug, id],
+    options: [
+      { flags: '--limit <n>', field: 'limit', description: 'show this many segments (default 20)', parse: Number },
     ],
   });
   const contacts = meetings.command('contacts').description('Extract and review held meeting contacts.');

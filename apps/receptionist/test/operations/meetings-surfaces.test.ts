@@ -39,6 +39,10 @@ const PLAN = [
   ['meetings.mode', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1', mode: 'networking' }],
   ['meetings.intro.approve', 'plain', 'write', false, ONE],
   ['meetings.intro.decline', 'plain', 'write', false, ONE],
+  // Local capture (PANT-2762): starting it is the operator's, never an AI client's (D97).
+  ['meetings.capture.start', 'confirmed', 'write', false, { ...ONE, notice: 'chat' }],
+  ['meetings.capture.stop', 'plain', 'write', true, ONE],
+  ['meetings.capture.status', 'read', 'read', true, ONE],
   ['meetings.contacts.extract', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1' }],
   ['meetings.contacts.list', 'read', 'read_sensitive', true, { slug: 'studio', id: 'meeting-1' }],
   ['meetings.contacts.approve', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1', contact: 'draft-1' }],
@@ -92,6 +96,7 @@ describe('meetings operations (J3.38)', () => {
         'meetings.show',
         'meetings.joiners.status',
         'meetings.chat.list',
+        'meetings.capture.status',
       ]);
     } finally {
       await full.close();
@@ -105,6 +110,7 @@ describe('meetings operations (J3.38)', () => {
         'meetings.decline',
         'meetings.intro.approve',
         'meetings.intro.decline',
+        'meetings.capture.start',
         'meetings.leave',
         'meetings.open',
       ].map((name) => ({

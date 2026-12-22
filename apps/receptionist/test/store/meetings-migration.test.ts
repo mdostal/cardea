@@ -49,6 +49,8 @@ describe('migration 0011 (J3.28)', () => {
       "select name from sqlite_master where type = 'table' and name like 'meeting%' order by name",
     );
     expect(meetingTables.map((row) => row.name)).toEqual([
+      'meeting_capture_segments',
+      'meeting_captures',
       'meeting_chat',
       'meeting_contacts',
       'meeting_followups',
