@@ -40,6 +40,7 @@ const TYPED = {
   slug: SLUG,
   brand: 'Example Studio',
   blurb: 'Design consulting.',
+  'where.skip': false,
   'adapters.llm': 'llm.openai',
   'llm.openai.API_KEY': MODEL_KEY,
   'screening.fit_criteria': FIT_CRITERIA,
