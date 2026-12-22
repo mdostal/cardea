@@ -20,6 +20,7 @@ import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import type { CallRecord, CallRecordPort } from './ports.js';
 import type {
+  CallNotesRow,
   CallRecordsAccess,
   CallReviewRating,
   CallReviewTag,
@@ -193,6 +194,10 @@ export async function recordCall(
           turn.idx,
         ]);
       }
+    }
+    // Notes by topic with owned action items (PANT-3308), written in the background from what is kept.
+    if (facts.recordingState !== 'off' && turns.some((t) => t.role === 'party')) {
+      await tx.run('insert into call_notes (call_id) values (?)', [call.callId]);
     }
     // The call goes on its caller's card after this (calls/card-queue.ts). Only what is kept, and only of a
     // caller the carrier vouches for.
@@ -415,6 +420,9 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
     },
     comparison(id) {
       return store.get<ComparisonRow>('select state,result from call_comparisons where call_id=?', [id]);
+    },
+    notes(id) {
+      return store.get<CallNotesRow>('select state, result from call_notes where call_id = ?', [id]);
     },
     async getCall(id) {
       const row = await store.get<CallRow>(`${CALL_SELECT} where c.id = ?`, [id]);
