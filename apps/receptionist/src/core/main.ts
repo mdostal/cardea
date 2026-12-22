@@ -157,6 +157,7 @@ import { meetingDoctor } from './meeting-doctor.js';
 import { calendarDoctorFindings, createMeetingsServices, joinerDoctorFindings } from './meetings.js';
 import { createMeetingCaptureServices } from './meetings-capture.js';
 import { createMeetingChatServices } from './meetings-chat.js';
+import { createMeetingFallbackServices } from './meetings-fallback.js';
 import { createLiveMeetings } from './meetings-live.js';
 import { createLiveMemory } from './memory.js';
 import { createPairingSide } from './pairing-side.js';
@@ -385,6 +386,7 @@ export function instanceServices(
     }),
     meetingChat: createMeetingChatServices(),
     meetingCapture: createMeetingCaptureServices(),
+    meetingFallback: createMeetingFallbackServices(),
     meetingContacts: meetingContacts(mechanism),
     calendarBusy: createCalendarBusy({ open: (home) => mechanism.open(home) }),
     booking: createBookingServices({
@@ -607,6 +609,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           publicAddress: () => readInstallSetting(home, PUBLIC_BASE_URL_KEY),
           warn: warnFor,
         });
+  // Notetaker fallback (PANT-2763): the offer of local capture goes to the operator's own channels, once.
+  const fallback = createMeetingFallbackServices({ notify: async (slug, text) => notices?.tell(slug, text) });
   const meetings = createLiveMeetings({
     home,
     registry: mechanism.registry,
@@ -624,6 +628,9 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         via: 'cli',
       });
       await notices?.tell(slug, harvestLine(slug, id, added, incomplete));
+    },
+    fallback: async (slug, id) => {
+      await fallback.observe(home, slug, id);
     },
   });
   // Local capture (PANT-2762): the running service holds the audio of every capture.
@@ -643,6 +650,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     ...live.services,
     meetingChat: createMeetingChatServices({ bus }),
     meetingCapture: capture,
+    meetingFallback: fallback,
     ...(talk === undefined ? {} : { talk }),
     ...(tryIt === undefined ? {} : { tryIt }),
     meetings: createMeetingsServices({
