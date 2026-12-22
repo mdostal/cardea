@@ -334,8 +334,7 @@ function apply(view: SessionView, event: StreamEvent) {
       if (mode === 'model') {
         view.holder = null;
         view.lengthEndsAt = null;
-      }
-      else if (action === 'take' || view.holder === null) view.holder = actor ?? null;
+      } else if (action === 'take' || view.holder === null) view.holder = actor ?? null;
       if (action === 'end') view.leaving = 'end';
       if (action === 'forward_now') view.leaving = 'forward';
       if (action === 'take' || action === 'release') {

@@ -16,9 +16,9 @@ import {
 } from '../../../receptionist/src/operations/ops/calls-recording.ts';
 import { TAKEOVER_REFUSALS } from '../../../receptionist/src/takeover/types.ts';
 import { createOperationsClient } from '../../src/api/client';
-import type { Clock } from '../../src/live/LiveHeader';
 import type { StreamEvent } from '../../src/api/events';
 import { type BrowserSession, createBrowserSession, STORAGE_KEY } from '../../src/api/session';
+import type { Clock } from '../../src/live/LiveHeader';
 import { LIVE_SLUG, push, renderPanel } from './live';
 import { type FakeServices, fakeServices } from './render';
 

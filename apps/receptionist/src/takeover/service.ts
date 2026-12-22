@@ -333,7 +333,10 @@ export function createTakeoverService(deps: TakeoverServiceDeps): TakeoverServic
     const endsAt = state.conversation.endsAt();
     if (endsAt === undefined || state.leaving || state.mode !== 'operator') return;
     const wait = endsAt - HELD_LENGTH_WARNING_MS - clock.now();
-    if (wait <= 0) return warnLength(state, endsAt);
+    if (wait <= 0) {
+      warnLength(state, endsAt);
+      return;
+    }
     state.lengthWarning = timers.setTimeout(() => {
       state.lengthWarning = undefined;
       warnLength(state, endsAt);
