@@ -51,8 +51,10 @@ async function terminal(env: NodeJS.ProcessEnv, command: string, answers: Record
     if (!match) return;
     last = match[1]?.trim() ?? '';
     screen = '';
-    const answer = answers[last] ?? '';
-    delete answers[last];
+    const codeMatch = /^Type "([A-Z0-9]+)" to apply this change:$/.exec(last);
+    const answer = codeMatch && answers['approve-code'] === '__code__' ? codeMatch[1] : (answers[last] ?? '');
+    if (codeMatch && answers['approve-code'] === '__code__') delete answers['approve-code'];
+    else delete answers[last];
     child.stdin.write(++count > 65 ? '\x03' : `${answer}\r`);
   });
   const [code] = await once(child, 'close');
@@ -222,7 +224,7 @@ it('runs a new phone desk through the built CLI', async () => {
       stderr: expect.stringContaining('interactive terminal'),
     });
     expect(await current()).toBe(false);
-    await terminal(env, `approve ${id}`, { 'Type "approve" to apply this change:': 'approve' });
+    await terminal(env, `approve ${id}`, { 'approve-code': '__code__' });
     expect(await current()).toBe(true);
   });
   await step('doctor with model offline', async () => {

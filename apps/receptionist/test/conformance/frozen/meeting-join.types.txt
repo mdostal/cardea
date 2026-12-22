@@ -27,6 +27,18 @@ export interface MeetingRecorder {
   stop(meetingId: string, recordingId: string): Promise<void>;
 }
 
+export interface MeetingPcm {
+  listen(
+    stream: StreamingStt,
+    caption: (line: MeetingUtterance) => void,
+    interrupt: () => void,
+    report: (metric: MeetingAudioMetric) => void,
+  ): void;
+  play(bytes: Buffer): Promise<void>;
+  synthesize(text: string, signal: AbortSignal): Promise<Uint8Array>;
+  stop(): void;
+}
+
 export type MeetingRoomSignal = { kind: 'moving' } | { kind: 'moved'; room: number } | { kind: 'failed' };
 
 export type MeetingForward = { reached: 'yes'; over: Promise<void> } | { reached: 'no' };
@@ -40,6 +52,8 @@ close: fn<() => Promise<void>>(),
 pauseRoomSound: fn<(paused: boolean) => void>().optional(),
 
 onUtterance: fn<(cb: (utterance: MeetingUtterance) => void) => void>(),
+
+pcm: fn<() => MeetingPcm>().optional(),
 
 listen: fn<(mayInterrupt: () => boolean, report: (metric: MeetingAudioMetric) => void) => void>().optional(),
 

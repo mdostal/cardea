@@ -23,7 +23,7 @@ export interface StepFormProps {
   protectedValues: WizardNext['protected_values'];
   /** The values typed for protected fields held for approval; never part of `answers`. */
   heldValues?: Readonly<Record<string, string>>;
-  onHeldChange?(name: string, value: string): void;
+  onHeldChange?(name: string, value: string, label: string): void;
   refresh(): void;
   onNext(skip?: boolean): void;
   /** Answers this step and the rest as Next would, with their starting answers, up to the review. */
@@ -94,7 +94,7 @@ export function StepForm({
                 key={field.name}
                 field={field}
                 value={heldValues[field.name] ?? ''}
-                onChange={(value) => onHeldChange(field.name, value)}
+                onChange={(value) => onHeldChange(field.name, value, field.label)}
               />
             );
           }
