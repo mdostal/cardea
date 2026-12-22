@@ -100,8 +100,10 @@ describe('PANT-3021: adapters list shows them on the CLI, API and MCP', () => {
     }
     // After the built ones of their capability.
     const hosts = rows.filter((row) => row.capability === HOST_CAPABILITY).map((row) => row.state);
-    expect(hosts[0]).not.toBe(PLANNED);
-    expect(hosts.slice(1).every((state) => state === PLANNED)).toBe(true);
+    const firstPlanned = hosts.indexOf(PLANNED);
+    expect(firstPlanned).toBeGreaterThan(0);
+    expect(hosts.slice(0, firstPlanned).every((state) => state !== PLANNED)).toBe(true);
+    expect(hosts.slice(firstPlanned).every((state) => state === PLANNED)).toBe(true);
     // Every carrier is built: no numbers row is planned.
     expect(rows.filter((row) => row.capability === 'numbers' && row.state === PLANNED)).toEqual([]);
   };
@@ -381,12 +383,13 @@ describe('PANT-3021: the wizard lists them after the built choices', () => {
     output.on('data', (chunk: Buffer) => {
       screen += chunk.toString('utf8');
     });
-    input.end(['2', 'Netcup', 'host.netcup', '1'].map((line) => `${line}\n`).join(''));
+    input.end(['3', 'Netcup', 'host.netcup', '1'].map((line) => `${line}\n`).join(''));
     const prompter = createLinePrompter({ input, output });
     expect(await prompter.ask(field, () => undefined)).toBe('host.ovh-us');
     expect(screen).toContain('  1. OVH (United States)');
+    expect(screen).toContain('  2. IONOS');
     expect(screen).toContain('  -  Netcup (planned, PANT-3028)');
-    expect(screen).not.toContain('  2. ');
+    expect(screen).not.toContain('  3. ');
     expect(screen).toContain('Netcup is planned, not built yet (PANT-3028)');
   });
 });
