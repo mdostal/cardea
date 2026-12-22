@@ -65,9 +65,9 @@ import { existingNumbersStep, NUMBER_CHOICE_FIELD, PUBLIC_ADDRESS_STEP, phoneNum
 import {
   LOCAL_VOICE_ADAPTER,
   PHONE_PATH_ADAPTERS,
-  reachStep,
   reachesByBrowserVoice,
   reachesByPhone,
+  reachStep,
 } from './steps/reach.js';
 import { MEETING_RECORDING_STEP, MEETING_RECORDING_UNSUPPORTED_NOTE, RECORDING_STEP } from './steps/recording.js';
 import { ROOM_SOUND_STEP } from './steps/room-sound.js';
@@ -150,7 +150,7 @@ export interface StackRow {
   from?: string;
   /** What the adapter is known to cost and how fast it is. */
   note?: string;
-  /** The adapter and the recommended one as the operator reads them ("not set" when skipped, "None"). */
+  /** The adapter and the recommended one as the operator reads them ("not set" when skipped, "None", "Not needed"). */
   adapterLabel: string;
   recommendedLabel: string;
 }
@@ -749,7 +749,9 @@ function resolve(
       ...browserVoiceSteps,
       ...reach.choices,
       ...reach.adapterSteps,
-      ...(stagesNumber ? [coreStep(phoneNumberStep(numberChoice)), coreStep(existingNumbersStep(homeCountry(answers)))] : []),
+      ...(stagesNumber
+        ? [coreStep(phoneNumberStep(numberChoice)), coreStep(existingNumbersStep(homeCountry(answers)))]
+        : []),
       ...(needsPublicAddress ? [coreStep(PUBLIC_ADDRESS_STEP)] : []),
     ],
     where: [

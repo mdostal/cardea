@@ -11,20 +11,25 @@ import { IDENTITY, scriptedPrompter } from '../wizard/support.js';
 
 const REVIEW = [
   'How it is built: the recommended set',
-  'Voice · Listening and speaking: None (recommended)',
-  'Voice · Speech to text: None (recommended)',
-  'Voice · Text to speech: None (recommended)',
+  // Without a phone nothing listens or speaks for it: the pieces are not needed (PANT-3162, walkthrough #12).
+  'Voice · Listening and speaking: Not needed (recommended)',
+  'Voice · Speech to text: Not needed (recommended)',
+  'Voice · Text to speech: Not needed (recommended)',
   'Thinking · Conversation model: Google Gemini (recommended)',
   'Remembering · Memory: Built-in memory (recommended)',
-  'Remembering · Finding related notes: None (recommended)',
+  'Remembering · Finding related notes: Not needed (recommended)',
   'Storing · Storage: This machine (recommended)',
 ];
 
 it('S11.25 Enter at "How it is built" sets the recommended adapter of every piece and the review lists them', async () => {
   const h = setupHome();
   // The model is the one piece a person chooses in "Where it runs"; Enter takes everything else.
+  // Enter skips "Phone provider" and "Where it runs" (PANT-3162), so both are set up here, without a phone.
   const prompter = scriptedPrompter({
     ...IDENTITY,
+    'phone.skip': false,
+    'reach.phone': false,
+    'where.skip': false,
     'adapters.llm': 'llm.google',
     'llm.google.API_KEY': 'placeholder-model-key',
   });
@@ -41,7 +46,7 @@ it('S11.25 Enter at "How it is built" sets the recommended adapter of every piec
   for (const piece of ['adapters.tts', 'adapters.embeddings', 'storage.adapter']) expect(asked).not.toContain(piece);
   // The step lists each piece with the recommended adapter marked, in the four groups.
   expect(prompter.shown).toContain('How it is built');
-  expect(prompter.shown.join('\n')).toMatch(/Voice · Text to speech: None \(recommended\)/);
+  expect(prompter.shown.join('\n')).toMatch(/Voice · Text to speech: Not needed \(recommended\)/);
   expect(prompter.shown.join('\n')).toMatch(/Storing · Storage: This machine \(recommended\) — Cost: none/);
 
   // The review lists the whole stack, one line per piece.
