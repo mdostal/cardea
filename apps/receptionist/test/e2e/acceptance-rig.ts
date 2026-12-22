@@ -80,7 +80,7 @@ const TYPED: Readonly<Record<string, string>> = {
 export const person = {
   isTerminal: true,
   confirm: true,
-  ask: async (question: string) => (question.includes('"approve"') ? 'approve' : 'yes'),
+  ask: async (question: string) => /Type "([A-Z0-9]+)" to apply this change/.exec(question)?.[1] ?? 'yes',
   askSecret: async ({ name }: { name: string }) => Secret.of(TYPED[name] ?? TYPED_TOKEN),
 };
 

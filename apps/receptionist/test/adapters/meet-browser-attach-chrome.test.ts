@@ -33,8 +33,12 @@ import {
 } from '../../src/adapters/channel/meet-browser/display.js';
 import { googleMeet } from '../../src/adapters/channel/meet-browser/google-meet.js';
 import { createMeetBrowserJoiner, type JoinerClock } from '../../src/adapters/channel/meet-browser/joiner.js';
+import { meetingDuplex } from '../../src/adapters/voice-runtime/gemini-live/meeting.js';
 import type { MeetingUtterance, TextMeetingMedia } from '../../src/contracts/meeting.js';
+import { startTextSession } from '../../src/meetings/text-session.js';
+import { meetingClock } from '../meetings/rig.js';
 import { toneWav } from '../support/fake-tts.js';
+import { LIVE_CONTACT, liveRig } from '../support/gemini-live-rig.js';
 import { testHomeRoot } from '../support/test-home.js';
 
 function installed(): string | undefined {
@@ -142,6 +146,13 @@ const FIXTURE = `<!doctype html>
       const stats = await visitor.getStats();
       return [...stats.values()].some(s => s.type === 'media-source' && s.totalAudioEnergy > 0.01);
     };
+    window.fixture.question = async (base64) => {
+      const sound=context.createBufferSource();
+      sound.buffer=await context.decodeAudioData(Uint8Array.from(atob(base64),c=>c.charCodeAt(0)).buffer);
+      sound.connect(destination);
+      await new Promise(resolve=>{ sound.onended=resolve; sound.start(); });
+      return performance.now();
+    };
     window.fixture.ask = (hz) => {
       source.frequency.value = hz;
       gain.gain.value = hz ? 0.3 : 0;
@@ -195,6 +206,7 @@ const FIXTURE = `<!doctype html>
 
 interface Fixture {
   tracks: string[];
+  question(base64: string): Promise<number>;
   ask(hz: number): void;
   reply(): number;
   sentAudio(): Promise<boolean>;
@@ -245,6 +257,113 @@ describe.skipIf(skipped !== undefined)(
       expect(await proveDisplay(browser as string, running.env)).toBe(true);
     });
 
+    it('hears a recorded question through WebRTC and returns checked Gemini PCM to the visitor', async ({
+      onTestFinished,
+    }) => {
+      const dir = join(testHomeRoot(), 'gemini-meet');
+      const chrome = await attachChrome(dir, {
+        binary: browser as string,
+        env: running.env,
+        extraArgs: ['--disable-gpu', '--host-resolver-rules=MAP * ~NOTFOUND'],
+      });
+      onTestFinished(async () => chrome.close());
+      await chrome.context.route('**/*', (route) =>
+        route.request().url() === LINK ? route.fulfill({ contentType: 'text/html', body: FIXTURE }) : route.abort(),
+      );
+      const tone = (toneHz: number) => toneWav({ rate: 24000, channels: 1, float: false, toneHz }, 0.6);
+      const joiner = createMeetBrowserJoiner({
+        botUrl: 'http://127.0.0.1:8765',
+        clock,
+        meet: googleMeet(
+          dir,
+          async () => ({
+            id: 'fixture',
+            formats: ['wav'],
+            maxChars: 4000,
+            async speak() {
+              return { audio: tone(400), format: 'wav' };
+            },
+          }),
+          clock,
+          async () => chrome,
+          undefined,
+          undefined,
+          async () => 'realtime',
+        ),
+      });
+      const result = await joiner.join({
+        meetingId: 'fixture-gemini',
+        target: { platform: 'google_meet', link: LINK, displayName: 'Desk' },
+        signal: new AbortController().signal,
+        onWaiting: vi.fn(),
+      });
+      if (result.state !== 'joined' || result.media.kind !== 'text') throw new Error('fixture join failed');
+      const page = chrome.context.pages().find((tab) => tab.url() === LINK);
+      if (!page) throw new Error('missing meeting tab');
+      const fixture = await page.evaluateHandle(() => (globalThis as unknown as { fixture: Fixture }).fixture);
+      const rig = await liveRig({ meeting: true, openingLine: 'AI desk here.' });
+      const session = startTextSession({
+        media: result.media,
+        conversation: rig.conversation,
+        contact: LIVE_CONTACT,
+        timers: meetingClock(),
+        duplex: meetingDuplex(rig.runtime, Date.now),
+      });
+      await session.announced;
+      await rig.advance(60);
+      const live = rig.fake.latest();
+      expect(live.audioFrames()).toBe(0);
+      // Synthetic meSpeak en-us recording of "Can you take a message?"
+      const question = readFileSync(new URL('./gemini-live/question.wav', import.meta.url)).toString('base64');
+      const end = await fixture.evaluate((f, data) => f.question(data), question);
+      expect(live.audioFrames()).toBeGreaterThan(10);
+      live.hear('Can you take a message?');
+      const data = Buffer.from(tone(900)).subarray(44).toString('base64');
+      live.send({
+        serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data } }] } },
+      });
+      await rig.advance(20);
+      const start = Date.now();
+      // The page itself notes when the reply is first heard: it lasts 0.6 s, which polling from here can miss.
+      await fixture.evaluate((f) => {
+        const page = globalThis as unknown as { firstHeard: number };
+        page.firstHeard = 0;
+        setInterval(() => {
+          if (!page.firstHeard && Math.abs(f.reply() - 900) < 35) page.firstHeard = performance.now();
+        }, 10);
+      });
+      const audible = () => page.evaluate(() => (globalThis as unknown as { firstHeard: number }).firstHeard);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      expect(await audible()).toBe(0);
+      live.send({
+        serverContent: {
+          outputTranscription: { text: 'Yes, I can take a message.' },
+          turnComplete: true,
+          generationComplete: true,
+        },
+      });
+      let received = 0;
+      await expect
+        .poll(
+          async () => {
+            await rig.advance(20);
+            received = await audible();
+            return received;
+          },
+          { interval: 20, timeout: 5000 },
+        )
+        .toBeGreaterThan(end);
+      console.info(
+        'Gemini fixture question end to first allowed audio at visitor (ms)',
+        Math.round(received - end),
+        'including 200 ms transcript delay. Model audio to visitor (ms)',
+        Date.now() - start,
+      );
+      await session.end({ by: 'caller_hung_up' });
+      await result.media.close();
+      await joiner.dispose();
+    });
+
     it('joins a fixture meeting through an attached real Chrome, hears, speaks and closes the port on leaving', async ({
       onTestFinished,
     }) => {
@@ -256,7 +375,7 @@ describe.skipIf(skipped !== undefined)(
           binary: browser as string,
           env: running.env,
           // Test only: no host name resolves.
-          extraArgs: ['--host-resolver-rules=MAP * ~NOTFOUND'],
+          extraArgs: ['--disable-gpu', '--host-resolver-rules=MAP * ~NOTFOUND'],
         });
         await attached.context.route('**/*', (route) => {
           const url = new URL(route.request().url());
