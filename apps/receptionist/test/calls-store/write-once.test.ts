@@ -77,6 +77,7 @@ describe('calls are written once (S1.56)', () => {
       'tx run insert into call_turns',
       'tx run insert into call_turns',
       'tx run insert into call_turns',
+      'tx run insert into call_notes',
       'tx run insert into messages',
       'tx run insert into audit_log',
     ]);

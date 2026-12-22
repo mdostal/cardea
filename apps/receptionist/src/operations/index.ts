@@ -16,7 +16,6 @@ import { BOOKING_OPERATIONS } from './ops/booking.js';
 import { callsEventsOperation, callsLiveListOperation } from './ops/call-events.js';
 import {
   callsCompareOperation,
-  callsNotesOperation,
   callsListOperation,
   callsNotesOperation,
   callsShowOperation,
@@ -141,6 +140,7 @@ export const ALL_OPERATIONS = [
   usageListOperation,
   callsShowOperation,
   callsCompareOperation,
+  callsNotesOperation,
   callsReviewOperation,
   callsReviewsOperation,
   callsReviewExportOperation,
