@@ -3,6 +3,7 @@
 // derived, so `calls.show` withholds them unless the caller holds `read_sensitive`, and returns
 // them as marked untrusted data when it does.
 import { z } from 'zod';
+import { ACTION_OWNERS, type CallNotes } from '../../calls/notes.js';
 import { CALL_PATHS, callPathOf, VOUCHERS, vouchedByOf } from '../../calls/records.js';
 import { LeaveReasonSchema } from '../../contracts/meeting.js';
 import type { Comparison } from '../../contracts/notes-source.js';
@@ -207,6 +208,50 @@ export const callsCompareOperation: Operation<typeof compareInput, typeof compar
       matches: data.matches,
       cardea: displaySide(data.cardea),
       circleback: displaySide(data.circleback),
+    };
+  },
+};
+
+// Notes like a meeting note taker (PANT-3308, s7-call-notes): topics with their points and action
+// items with an owner, written by the model from caller words, so every line is marked untrusted.
+const notesInput = z.strictObject({ id: recordIdField, slug: slugField.optional() });
+const notesOutput = z.strictObject({
+  state: z.enum(['unavailable', 'waiting', 'written', 'failed']),
+  topics: z.array(z.strictObject({ title: summaryText(), points: z.array(summaryText()) })).optional(),
+  actions: z
+    .array(z.strictObject({ owner: z.enum(ACTION_OWNERS), owner_name: summaryText().nullable(), text: summaryText() }))
+    .optional(),
+});
+
+export const callsNotesOperation: Operation<typeof notesInput, typeof notesOutput> = {
+  name: 'calls.notes',
+  description: 'Notes of a recorded call by topic, with action items and who owns each. Requires read_sensitive.',
+  input: notesInput,
+  output: notesOutput,
+  slugArg: 'slug',
+  scopes: ['read_sensitive'],
+  surfaces: { cli: true, api: true, mcp: true },
+  mutates: false,
+  async handler(ctx, { slug, id }) {
+    if (!maySeeSensitive(ctx)) throw new OperationError('calls.notes needs the read_sensitive scope.');
+    if (!slug) {
+      if (ctx.via !== 'cli') throw new OperationError('Specify the receptionist slug.');
+      const rows = await ctx.services.listReceptionists(ctx.home);
+      if (rows.length !== 1) throw new OperationError('Specify the receptionist with --slug <slug>.');
+      slug = slugField.parse(rows[0]?.slug);
+    }
+    const records = await ctx.services.callRecords(ctx.home, slug);
+    const row = await records.notes?.(id);
+    if (!row) {
+      if (!(await records.getCall(id))) throw new OperationError('No such call for this receptionist.');
+      return { state: 'unavailable' };
+    }
+    if (row.state !== 'written' || !row.result) return { state: row.state === 'written' ? 'failed' : row.state };
+    const notes = JSON.parse(row.result) as CallNotes;
+    return {
+      state: 'written',
+      topics: notes.topics,
+      actions: notes.actions.map((a) => ({ owner: a.owner, owner_name: a.ownerName, text: a.text })),
     };
   },
 };
