@@ -306,9 +306,14 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
         await page.getByRole('heading', { name: 'What kind of receptionist' }).waitFor();
         await press('button', 'Next');
         await press('button', 'Set up now');
-        await press('radio', 'yes, set up a phone number');
+        const phone = page.getByRole('radio', { name: 'yes, set up a phone number' });
+        await phone.waitFor();
+        expect(await phone.isChecked()).toBe(true);
         await press('button', 'Skip to review');
         await press('radio', 'Buy a new number');
+        expect(await page.locator('.secret-hand-off').innerText()).toContain(
+          'cardea settings wizard front-desk numbers',
+        );
       }
       await press('button', 'Skip to review');
       // Skip to review stops at the call recording choice, which has no default (PANT-2808).

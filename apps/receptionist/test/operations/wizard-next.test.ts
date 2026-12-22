@@ -80,6 +80,8 @@ function wizardServices(opts: { receptionists?: string[]; held?: string[] } = {}
 }
 
 const REPLIES = {
+  'phone.skip': false,
+  'reach.phone': false,
   'adapters.numbers': 'numbers.alpha',
   'numbers.alpha.ACCOUNT_KEY': 'placeholder-account-key',
   'numbers.alpha.plan': 'local',

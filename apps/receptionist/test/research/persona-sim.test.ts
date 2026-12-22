@@ -71,7 +71,7 @@ const fake = {
           ...(slug ? [{ question: slug, value: 'example-desk' }] : []),
           ...(brand ? [{ question: brand, value: 'Example Desk' }] : []),
         ],
-        button: 'Set up now',
+        button: screen.includes('Phone provider') ? 'Skip for now' : 'Set up now',
         notes: screen.includes('What kind of receptionist')
           ? [{ kind: 'unclear_word', severity: 'blocker', text: NOISY }]
           : [],
