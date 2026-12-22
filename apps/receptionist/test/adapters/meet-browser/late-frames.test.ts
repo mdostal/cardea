@@ -8,7 +8,7 @@ afterEach(() => vi.unstubAllGlobals());
 function page() {
   const packets: { failed?: boolean }[] = [];
   const answers: (() => void)[] = [];
-  let processor: { onaudioprocess?: (event: unknown) => void } | undefined;
+  let processor: { connect(): void; disconnect(): void; onaudioprocess?: (event: unknown) => void } | undefined;
   let track!: (event: unknown) => void;
   class Peer {
     addEventListener(_key: string, fn: (event: unknown) => void) {
