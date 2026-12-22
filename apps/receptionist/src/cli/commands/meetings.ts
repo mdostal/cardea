@@ -30,6 +30,11 @@ import {
   meetingsChatLiveOperation,
 } from '../../operations/ops/meetings-chat.js';
 import {
+  meetingsFallbackDismissOperation,
+  meetingsFallbackReportOperation,
+  meetingsFallbackStatusOperation,
+} from '../../operations/ops/meetings-fallback.js';
+import {
   meetingsIntroApproveOperation,
   meetingsIntroDeclineOperation,
   meetingsModeOperation,
@@ -204,6 +209,22 @@ export function registerCommands(program: Command): void {
       { flags: '--limit <n>', field: 'limit', description: 'show this many segments (default 20)', parse: Number },
     ],
   });
+  const fallback = meetings
+    .command('fallback')
+    .description('The offer of local capture once the notetaker is out of a meeting.');
+  registerOperationCommand(fallback, meetingsFallbackReportOperation, {
+    name: 'report',
+    arguments: [slug, id],
+    options: [
+      {
+        flags: '--what <what>',
+        field: 'what',
+        description: 'removed (default; an objection, so no room audio) or not_invited',
+      },
+    ],
+  });
+  registerOperationCommand(fallback, meetingsFallbackDismissOperation, { name: 'dismiss', arguments: [slug, id] });
+  registerOperationCommand(fallback, meetingsFallbackStatusOperation, { name: 'status', arguments: [slug, id] });
   const contacts = meetings.command('contacts').description('Extract and review held meeting contacts.');
   const contact = { name: 'contact', field: 'contact', description: 'contact row id' } as const;
   registerOperationCommand(contacts, extract, { name: 'extract', arguments: [slug, id] });
