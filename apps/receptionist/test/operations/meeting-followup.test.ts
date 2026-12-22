@@ -80,7 +80,7 @@ function fakeModel(seen: string[]): LlmAdapter {
     async generate<T>(req: LlmRequest<T>) {
       const input = JSON.stringify(req.input);
       seen.push(input);
-      const texts = (req.input as { context: { text: string }[] }).context.map(
+      const texts = (req.input as { context: readonly { text: string }[] }).context.map(
         (part) => JSON.parse(part.text) as { person: number; index: number; text: string },
       );
       const people = [...new Set(texts.map((t) => t.person))].map((person) => {
