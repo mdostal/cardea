@@ -9,7 +9,8 @@
 // - repeats: a reply repeats when its normalised text (lower case, letters and
 //   digits only, single spaces) was already spoken in this conversation; the
 //   counter is the number of such repeats, so two replies alternating in a
-//   loop are caught as well as one reply said again;
+//   loop are caught as well as one reply said again. A repeat that was reworded
+//   before it was spoken is taken back: nobody heard it;
 // - output characters: the length of one reply after the guard;
 // - silence: milliseconds since the last turn or reply, checked through `tick`;
 // - tokens: the model's output tokens for one turn (the request asks for at
@@ -76,6 +77,10 @@ export function createLimitCounter(limits: ConversationLimits): EngineLimitCount
         else spoken.add(key);
         return totals.repeats > max.maxRepeatedReplies ? breach('limit_repeat') : undefined;
       }
+      case 'reply_replaced':
+        // The text was spoken once before; only the repeat that nobody heard is taken back.
+        if (spoken.has(normaliseReply(event.text)) && totals.repeats > 0) totals.repeats -= 1;
+        return undefined;
       case 'silence':
         return event.ms > max.maxSilenceMs ? breach('limit_silence') : undefined;
       case 'tokens':

@@ -6,6 +6,7 @@
 // Moving to a server is never done by the wizard itself: apply leaves a pending approval for
 // `host.rent` or `where.move`, which a person approves at the terminal (D41).
 import type { Answers } from '@cardea/conversation';
+import { IONOS } from '../../adapters/host/ionos.js';
 import { OVH, regions } from '../../adapters/host/ovh-us.js';
 import { HOST_CAPABILITY } from '../../adapters/planned.js';
 import { sshHostProblem } from '../../where/host.js';
@@ -62,10 +63,13 @@ const RENT_STEP: CoreWizardStep = {
       name: 'where.provider',
       kind: 'choice',
       label: 'Server provider',
-      choices: [OVH],
+      choices: [OVH, IONOS],
       default: OVH,
       required: true,
-      options: [...choiceOptions({ name: 'where.provider', choices: [OVH] }), ...plannedOptions(HOST_CAPABILITY)],
+      options: [
+        ...choiceOptions({ name: 'where.provider', choices: [OVH, IONOS] }),
+        ...plannedOptions(HOST_CAPABILITY),
+      ],
     },
     {
       name: 'where.region',
@@ -184,6 +188,17 @@ function bootStep(answers: Answers): CoreWizardStep {
 
 /** The "where it runs" questions that apply to these answers, before the model and memory choices. */
 export function whereSteps(answers: Answers): CoreWizardStep[] {
+  // IONOS prices need the account token, which only the terminal takes (D41), so setup stops at the choice.
+  if (wantsRental(answers) && answers['where.provider'] === IONOS)
+    return [
+      PLACE_STEP,
+      {
+        ...RENT_STEP,
+        help: 'Continue with cardea host quote --provider host.ionos at the terminal.',
+        fields: RENT_STEP.fields.slice(0, 1),
+      },
+      MODELS_STEP,
+    ];
   if (wantsRental(answers)) return [PLACE_STEP, RENT_STEP, MODELS_STEP];
   if (wantsOwnServer(answers)) return [PLACE_STEP, HOST_STEP, MODELS_STEP];
   return [PLACE_STEP, bootStep(answers), ...(answers[WHERE_BOOT_KEY] === true ? [SERVICE_STEP] : []), MODELS_STEP];
