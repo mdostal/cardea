@@ -422,7 +422,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         const begin = async (mode: 'screen' | 'message_only'): Promise<LiveConversation> => {
           const begun = await host.begin({ channelSessionRef: meetingId, contact, mode });
           // Takeover follows the conversation session, including a new one after a failed forward.
-          if (media.kind === 'text' && media.pauseRoomSound) {
+          if (media.pauseRoomSound) {
             const pause = media.pauseRoomSound;
             unsubscribeRoom?.();
             unsubscribeRoom = deps.events.subscribe({ scopeId: deps.scopeId, sessionId: begun.sessionId }, (event) => {

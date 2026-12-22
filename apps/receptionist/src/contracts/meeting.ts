@@ -140,13 +140,14 @@ export interface MeetingHearingSample {
 const mediaBase = {
   onState: fn<(cb: (signal: MeetingStateSignal) => void) => void>(),
   close: fn<() => Promise<void>>(),
+  /** Pauses the room sound (D79) while an operator has taken this conversation over; absent without one. */
+  pauseRoomSound: fn<(paused: boolean) => void>().optional(),
 };
 
 /** The service transcribes and speaks (browser join, hosted bot). */
 export const TextMeetingMediaSchema = z.object({
   ...mediaBase,
   kind: z.literal('text'),
-  pauseRoomSound: fn<(paused: boolean) => void>().optional(),
   onUtterance: fn<(cb: (utterance: MeetingUtterance) => void) => void>(),
   /** Duplex PCM is available only for a speech-to-speech selection. */
   pcm: fn<() => MeetingPcm>().optional(),
