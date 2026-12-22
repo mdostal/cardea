@@ -66,6 +66,8 @@ export function installReceivers() {
   let failed = false;
   let serial = 0;
   let decodes = false;
+  // Frames on their way to Cardea, about five seconds of them. A busy machine is late for a moment; it is not deaf.
+  const lateFrames = 240;
   const stop = () => {
     enabled = false;
     failed = true;
@@ -137,7 +139,7 @@ export function installReceivers() {
       // Once the page decodes for itself, the receivers' own tracks are silent or a duplicate.
       if (!enabled || (decodes && !decoded)) return;
       try {
-        if (pending >= 12) return fail();
+        if (pending >= lateFrames) return fail();
         const at = performance.now();
         const pcm = Int16Array.from(inputBuffer.getChannelData(0), (x) =>
           Math.round(Math.max(-1, Math.min(1, x)) * 32767),

@@ -11,6 +11,7 @@
 import type { ContentPart, ReplyEvent, Turn } from '@cardea/conversation';
 import { tapRealtime } from '../../channels/realtime-taps.js';
 import type { ConversationHost, LiveConversation } from '../../contracts/channel.js';
+import { UNNAMED_SPEAKER } from '../../contracts/meeting.js';
 import { NAME_FACT } from '../../screening/policy.js';
 import { FOLLOW_UP_MS, isAddressed, isDirectQuestion, type OwnTurn } from './addressed.js';
 import { asksToLeave } from './leave-phrase.js';
@@ -32,6 +33,7 @@ import {
   asksAboutRecording,
   asksForName,
   asksForRecall,
+  asksToHalt,
   deniesName,
   isDeadEnd,
   isFarewell,
@@ -222,6 +224,17 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     return `${out} ${next}`.trim();
   };
 
+  /** True for words that get no reply of their own. Before its first answer it waits for one to its opening line. */
+  const fragment = (text: string): boolean => {
+    const asked =
+      last === undefined
+        ? (opening ?? '')
+        : clock.now() <= last.until && isDirectQuestion(last.said)
+          ? last.said
+          : undefined;
+    return isFragment(text, { receptionistName: names.receptionistName, asked });
+  };
+
   const wrapped = (inner: LiveConversation): LiveConversation => {
     const { sessionId } = inner;
     let speaker: string | undefined;
@@ -251,7 +264,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     async function* handler(turn: Turn, signal: AbortSignal): AsyncGenerator<ReplyEvent> {
       const text = textOf(turn.parts);
       if (leaving) return;
-      if (speaker !== undefined) voices.add(speaker);
+      if (speaker !== undefined && speaker !== UNNAMED_SPEAKER) voices.add(speaker);
       speaker = undefined;
       // While a second person who spoke is there it is a group, and it does not talk over it.
       keeper.voices(voices.size);
@@ -280,14 +293,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         return;
       }
       // A fragment gets no reply of its own: it is kept for the next turn that is answered.
-      // Before its first answer it waits for one to its opening line.
-      const asked =
-        last === undefined
-          ? (opening ?? '')
-          : clock.now() <= last.until && isDirectQuestion(last.said)
-            ? last.said
-            : undefined;
-      if (isFragment(text, { receptionistName: names.receptionistName, asked })) {
+      if (fragment(text)) {
         held = `${held} ${text}`.trim().slice(-HELD_MAX_CHARS);
         inner.noteActivity?.();
         return;
@@ -369,9 +375,10 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     stance,
     mayInterrupt(text, speaker) {
       const label = speaker?.trim();
-      const another = label && voices.size > 0 && !voices.has(label);
+      const another = label && label !== UNNAMED_SPEAKER && voices.size > 0 && !voices.has(label);
       const group = onlyAddressed() || (another && !(present !== undefined && present <= 1));
-      if (!group) return true;
+      // Words that are not answered would leave silence where the reply was: "..., to be honest."
+      if (!group) return text === undefined || !fragment(text) || asksToHalt(text);
       return (
         text !== undefined &&
         (isAddressed(text, names.receptionistName, last, clock.now()) ||

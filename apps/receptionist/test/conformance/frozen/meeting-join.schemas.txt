@@ -453,5 +453,6 @@
       "speak",
       "interrupt"
     ]
-  }
+  },
+  "UNNAMED_SPEAKER": "Participant"
 }

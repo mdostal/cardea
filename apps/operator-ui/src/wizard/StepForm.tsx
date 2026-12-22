@@ -32,6 +32,17 @@ export interface StepFormProps {
   busy?: boolean;
 }
 
+/** Unwrap terminal prose while retaining paragraph and list boundaries. */
+function browserHelp(text: string, slug: string | boolean | undefined) {
+  return text
+    .replaceAll('`', '')
+    .replaceAll('<slug>', typeof slug === 'string' ? slug : 'your-short-name')
+    .replace(/Press Enter for /gi, 'Choose ')
+    .replace(/Press Enter to leave a line out/gi, 'Leave a line blank to omit it')
+    .replace(/Press Enter to/gi, 'Choose No to')
+    .replace(/([^\n])\n(?!\n|\s*([-*•]|\d+\. )| {2})/g, '$1 ');
+}
+
 export function StepForm({
   step,
   answers,
@@ -74,7 +85,7 @@ export function StepForm({
   return (
     <form className="step-form" onSubmit={submit} aria-labelledby="step-title" noValidate>
       <h2 id="step-title">{step.title}</h2>
-      {help ? <p className="step-help">{help}</p> : null}
+      {help ? <p className="step-help">{browserHelp(help, answers.slug)}</p> : null}
       {step.stack ? <StackList rows={step.stack} /> : null}
       {step.fields.map((field) => {
         if (field.silent || field.name === step.skipField) return null;
@@ -95,7 +106,7 @@ export function StepForm({
         return (
           <Field
             key={field.name}
-            field={field}
+            field={field.help ? { ...field, help: browserHelp(field.help, answers.slug) } : field}
             value={answers[field.name]}
             onChange={(value) => onChange(field.name, value)}
             problem={problemOf(field.name)}

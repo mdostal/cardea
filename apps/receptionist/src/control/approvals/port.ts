@@ -35,7 +35,7 @@ export interface PendingApproval {
 
 export type ApprovalResult =
   | { ok: true; approval: PendingApproval; output: unknown }
-  | { ok: false; reason: 'not_found' | 'expired' | 'already_applied' | 'refused'; message: string };
+  | { ok: false; reason: 'not_found' | 'expired' | 'already_applied' | 'refused' | 'rejected'; message: string };
 
 export interface ApprovalsPort {
   request(req: ApprovalRequest): Promise<PendingApproval>;
@@ -45,7 +45,20 @@ export interface ApprovalsPort {
    * the terminal for an operation that needs them (`channels.connect`); they are never stored. The
    * values held with the request are handed over too; what the person typed wins.
    */
-  approve(id: string, approver: string, opts?: { secrets?: ReadonlyMap<string, Secret> }): Promise<ApprovalResult>;
+  approve(
+    id: string,
+    approver: string,
+    opts?: {
+      secrets?: ReadonlyMap<string, Secret>;
+      /**
+       * True only when the person typed back the one-time code shown at this terminal (D93). An
+       * operation marked `terminalCode` is never applied without it.
+       */
+      codeConfirmed?: boolean;
+    },
+  ): Promise<ApprovalResult>;
+  /** Records a wrong code typed back for `id` (D93); the approval stays pending. */
+  rejectCode(id: string, approver: string): Promise<void>;
   /** Refuses a pending approval: nothing it asked for happens, and the values held with it are deleted. */
   refuse(id: string, approver: string): Promise<ApprovalResult>;
 }
