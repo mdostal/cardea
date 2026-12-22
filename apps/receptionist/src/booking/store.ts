@@ -171,6 +171,8 @@ export interface BookingStore {
   markRefused(id: string, now?: string): Promise<StoredBooking | undefined>;
   markCancelled(id: string, now?: string): Promise<StoredBooking | undefined>;
   countBookedOnDay(utcDatePrefix: string): Promise<number>;
+  /** The provider's ids of the events booked and not cancelled: what the meetings sync takes as booked here (PANT-3220). */
+  bookedEventIds(): Promise<Set<string>>;
 }
 
 export async function openBookingStore(store: Store): Promise<BookingStore> {
@@ -311,6 +313,13 @@ export async function openBookingStore(store: Store): Promise<BookingStore> {
         [`${utcDatePrefix}%`],
       );
       return row?.count ?? 0;
+    },
+
+    async bookedEventIds(): Promise<Set<string>> {
+      const rows = await store.all<{ provider_booking_id: string }>(
+        "SELECT provider_booking_id FROM booking_requests WHERE state = 'booked' AND provider_booking_id IS NOT NULL",
+      );
+      return new Set(rows.map((row) => row.provider_booking_id));
     },
   };
 }

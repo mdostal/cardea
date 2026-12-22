@@ -75,7 +75,7 @@ export const PLATFORM_SECRETS = PLATFORMS.flatMap((id) =>
 export const personFor = (adapter: string) => ({
   isTerminal: true,
   confirm: true,
-  ask: async (question: string) => (question.includes('"approve"') ? 'approve' : 'yes'),
+  ask: async (question: string) => /Type "([A-Z0-9]+)" to apply this change/.exec(question)?.[1] ?? 'yes',
   askSecret: async ({ name }: { name: string }) => {
     const value = TYPED[adapter as Platform]?.[name];
     return value === undefined ? undefined : Secret.of(value);

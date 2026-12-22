@@ -38,7 +38,7 @@ async function scopeOf(
 ): Promise<{ ok: true; scope: WizardScope } | { ok: false; reason: string }> {
   const read = await receptionistSettings(home, slug);
   if (!read.ok) return read;
-  return capabilityScope(core.registry, read.settings.document, capability);
+  return capabilityScope(core.registry, read.settings.document, capability, [], slug);
 }
 
 export function createSettingsWizard(core: SetupCore): OperationServices['settingsWizard'] {

@@ -38,10 +38,12 @@ import {
   type SecretKey,
   secretKey,
 } from '@cardea/conversation';
+import { BOOKING_GOOGLE_ACCOUNT_FIELD, BOOKING_GOOGLE_ID } from '../adapters/booking/google/index.js';
 import { createFlayrAdapter, FLAYR, FLAYR_KEY, FLAYR_PICK } from '../adapters/character/flayr.js';
 import { CHARACTER_LOCAL_ID } from '../adapters/character/local.js';
 import { createLocalSecretBackend } from '../adapters/secrets-local.js';
 import { ANSWERS_BLOCK, answerRulesOf, changedAnswerRules } from '../answers/rules.js';
+import { BOOKING_CAPABILITY } from '../capabilities.js';
 import { defaultCharacterDir } from '../character/default.js';
 import { importCharacterFromFolder } from '../character/store.js';
 import {
@@ -84,6 +86,7 @@ import {
   setupAdapters,
 } from './plan.js';
 import type { WizardApplyInput, WizardScope } from './runner.js';
+import { sharedCalendar, withSharedAccount } from './shared-account.js';
 import {
   ANSWERS_ENABLED_KEY,
   ANSWERS_SECTION,
@@ -336,8 +339,11 @@ function adapterSetup(
 }
 
 /** Plans with the choices the run offered: `memory.mnemosyne` only where its probe found spaces (PANT-2794). */
-function spacesOption(input: WizardApplyInput): { mnemosyneSpaces?: boolean } {
-  return input.mnemosyneSpaces === undefined ? {} : { mnemosyneSpaces: input.mnemosyneSpaces };
+function spacesOption(input: WizardApplyInput): { mnemosyneSpaces?: boolean; scripted?: boolean } {
+  return {
+    ...(input.mnemosyneSpaces === undefined ? {} : { mnemosyneSpaces: input.mnemosyneSpaces }),
+    ...(input.scripted === true ? { scripted: true } : {}),
+  };
 }
 
 /**
@@ -439,8 +445,19 @@ export function planSetup(
     }
     const adapter = registered.find((candidate) => candidate.id === chosen);
     if (adapter === undefined) return refused(`${adapterChoiceKey(ask.capability)} names no adapter of this version.`);
-    const own = fields.filter((field) => field.name.startsWith(adapterFieldKey(adapter.id, '')));
-    const setup = adapterSetup(adapter, slug.slug, own, input);
+    // Cal.com booking on this run's Cal.com calendar takes the calendar's account (PANT-3165): a held key waits (D41).
+    const shares = sharedCalendar(adapter.id, answers) !== undefined;
+    const own = shares
+      ? adapter.wizardSteps.flatMap((step) =>
+          step.fields.map((field) => ({ ...field, name: adapterFieldKey(adapter.id, field.name) })),
+        )
+      : fields.filter((field) => field.name.startsWith(adapterFieldKey(adapter.id, '')));
+    const setup = adapterSetup(
+      adapter,
+      slug.slug,
+      own,
+      shares ? { ...input, ...withSharedAccount(answers, input.secrets, holdsCalendar) } : input,
+    );
     if (!setup.ok) return setup;
     if (ask.capability === CALENDAR_CAPABILITY && holdsCalendar) {
       adapters[ask.capability] = null;
@@ -478,6 +495,8 @@ export function planSetup(
     (answers['adapters.numbers'] === 'numbers.bandwidth')
   )
     return refused('Choose Bandwidth for both calls and numbers.');
+  if ((answers['adapters.channel'] === 'channel.phone-sinch') !== (answers['adapters.numbers'] === 'numbers.sinch'))
+    return refused('Choose Sinch for both calls and numbers.');
   if ((answers['adapters.channel'] === 'channel.phone-plivo') !== (answers['adapters.numbers'] === 'numbers.plivo'))
     return refused('Choose Plivo for both calls and numbers.');
   if (answers[CHARACTER_MODE_KEY] === FLAYR) {
@@ -627,7 +646,15 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
 
   if (input.answers['adapters.booking'] && ctx.by.via !== 'cli' && input.answers['booking.event_type'] !== undefined)
     return refused('Set up booking at the terminal.');
-  const event = await checkBookingEvent(ctx.registry, input.answers, input.secrets, slug);
+  // A calendar key held for approval is not used to list the booking events (D41).
+  const event = await checkBookingEvent(
+    ctx.registry,
+    input.answers,
+    input.secrets,
+    slug,
+    undefined,
+    ctx.by.via !== 'cli',
+  );
   if (!event.ok) return refused(event.reason);
   // A held calendar is read when it is approved, never before: nothing of it is used until then.
   const tried = await tryCalendar(
@@ -802,6 +829,14 @@ export function reconfigurable(registry: Registry, document: SettingsDocument): 
   return document.level === 'responding' ? [...capabilities, ANSWERS_SECTION] : capabilities;
 }
 
+/** The concierge account the receptionist's `booking.google` books in, when it is stored (PANT-3220). */
+function conciergeAccountOf(document: SettingsDocument): string | undefined {
+  const booking = document.adapters[BOOKING_CAPABILITY];
+  if (booking?.id !== BOOKING_GOOGLE_ID) return undefined;
+  const account = booking.settings?.[BOOKING_GOOGLE_ACCOUNT_FIELD];
+  return typeof account === 'string' && account !== '' ? account : undefined;
+}
+
 /**
  * The scope of a run on `capability` of a receptionist with these settings: its type's question for
  * that capability, with the adapter in use as what Enter keeps. Refused for a capability its type
@@ -812,6 +847,8 @@ export function capabilityScope(
   document: SettingsDocument,
   capability: string,
   sayable: AnswersAsk['sayable'] = [],
+  /** The receptionist's short name: the calendar step proposes its plus address (PANT-3220). */
+  slug?: string,
 ): { ok: true; scope: WizardScope } | { ok: false; reason: string } {
   const choices = reconfigurable(registry, document);
   if (!choices.includes(capability)) {
@@ -831,7 +868,18 @@ export function capabilityScope(
   const canRecord = joinerChoices(document, buildJoinerKinds).some((choice) =>
     AUDIO_CAPABLE_CHANNELS.includes(choice.id),
   );
-  const invitations = capability === CALENDAR_CAPABILITY ? { invitations: { ...meetingsOf(document), canRecord } } : {};
+  const account = conciergeAccountOf(document);
+  const invitations =
+    capability === CALENDAR_CAPABILITY
+      ? {
+          invitations: {
+            ...meetingsOf(document),
+            canRecord,
+            ...(slug === undefined ? {} : { slug }),
+            ...(account === undefined ? {} : { account }),
+          },
+        }
+      : {};
   // The other adapters in use, so a choice that cannot run beside one of them is refused.
   const llm = document.adapters[LLM_CAPABILITY];
   const model = llm?.settings?.model;

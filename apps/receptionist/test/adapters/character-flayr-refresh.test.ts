@@ -58,10 +58,10 @@ it('S9.14 API and MCP queue refresh without a download until a person approves',
         },
         stderr: () => {},
         setExitCode: () => {},
-        ask: async () => {
+        ask: async (question) => {
           expect(shown).toMatch(/voice.*first.*reviewed/);
           expect(read()?.manifest.voice?.voice).toBe('first');
-          return 'approve';
+          return /Type "([A-Z0-9]+)" to apply this change/.exec(question)?.[1] ?? '';
         },
       },
     );

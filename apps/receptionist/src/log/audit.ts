@@ -157,6 +157,9 @@ export const MEETING_ACTIONS = [
   // Local capture (PANT-2762): the operator started or stopped hearing a meeting from their own machine.
   'capture_start',
   'capture_stop',
+  // Notetaker fallback (PANT-2763): the operator said the notetaker is out of a meeting, or dismissed the offer.
+  'fallback_report',
+  'fallback_dismiss',
 ] as const;
 export type MeetingAction = (typeof MEETING_ACTIONS)[number];
 

@@ -68,7 +68,17 @@ export function fakePlan(held: () => boolean = () => false) {
       progress: { index: at, total: steps.length + 1 },
       problems,
       protected_values: [{ field: 'access', present: held(), after_apply: false, command: COMMAND }],
-      review: next ? [] : [`Create receptionist ${String(answers.slug)}`, `Tone: ${String(answers.tone)}`],
+      review: next
+        ? []
+        : [`Your receptionist`, `Create receptionist ${String(answers.slug)}`, `Tone: ${String(answers.tone)}`],
+      review_sections: next
+        ? []
+        : [
+            {
+              title: 'Your receptionist',
+              lines: [`Create receptionist ${String(answers.slug)}`, `Tone: ${String(answers.tone)}`],
+            },
+          ],
     };
   };
 }
