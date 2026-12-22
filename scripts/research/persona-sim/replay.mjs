@@ -15,6 +15,7 @@ import { loadTestPack, TEST_HOME_MARKER } from '../../../apps/receptionist/dist/
 import { runWizard } from '../../../apps/receptionist/dist/wizard/runner.js';
 import { fakeCalcom } from '../../../apps/receptionist/test/support/fake-calcom-calendar.ts';
 import { SENTINEL_SID, SENTINEL_TOKEN } from '../../../apps/receptionist/test/support/fake-twilio-http.ts';
+import { freePort } from '../../../apps/receptionist/test/support/free-port.ts';
 import {
   fakeCarrierServer,
   fetchFakeServer,
@@ -184,7 +185,7 @@ async function replay(card, root, pack, model, calendar) {
   const home = join(dir, 'home');
   mkdirSync(home, { recursive: true, mode: 0o700 });
   writeFileSync(join(home, TEST_HOME_MARKER), '');
-  const env = { CARDEA_HOME: home, CARDEA_TEST_PACK: pack, HOME: dir };
+  const env = { CARDEA_HOME: home, CARDEA_TEST_PACK: pack, CARDEA_PORT: String(await freePort()), HOME: dir };
   const loaded = loadTestPack(env, []);
   assert(loaded.ok && loaded.on, loaded.message);
   const { services, registry } = cliWiring(env, loaded.seams);
@@ -242,7 +243,7 @@ async function replay(card, root, pack, model, calendar) {
   );
   assert.equal(model.asked.length, before + 1, transcript.join('\n'));
   assert(transcript.join('\n').includes(reply), transcript.join('\n'));
-  console.log(card.id, card.front_end, 'applied, doctor passed, heard model reply');
+  console.log(card.id, card.front_end, `CARDEA_PORT=${env.CARDEA_PORT}`, 'applied, doctor passed, heard model reply');
 }
 const originalFetch = globalThis.fetch;
 const root = mkdtempSync(join(tmpdir(), 'cardea-personas-'));
