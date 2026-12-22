@@ -113,6 +113,7 @@ export function installVoice(camera?: MeetCameraBoot) {
   const samples = analyser ? new Uint8Array(analyser.fftSize) : undefined;
 
   let current: AudioSource | undefined;
+  const queued = new Set<AudioSource>();
   let generation = 0;
   let cameraStream: PageStream | undefined;
   let cameraTimer: ReturnType<typeof setInterval> | undefined;
@@ -193,7 +194,7 @@ export function installVoice(camera?: MeetCameraBoot) {
           const now = performance.now();
           face?.budget.tick(now);
           let level = 0;
-          if (current && analyser && samples) {
+          if ((current || queued.size > 0) && analyser && samples) {
             analyser.getByteTimeDomainData(samples);
             let sum = 0;
             for (let i = 0; i < samples.length; i++) {
@@ -392,17 +393,26 @@ export function installVoice(camera?: MeetCameraBoot) {
   let room: { source: AudioSource; volume: RoomGain; peak: number } | undefined;
   const limitRoom = () => {
     if (!room?.peak) return;
-    const headroom = current ? Math.max(0, 1 - peak(current.buffer)) : 1;
+    let voice = current ? peak(current.buffer) : 0;
+    for (const source of queued) voice = Math.max(voice, peak(source.buffer));
+    const headroom = Math.max(0, 1 - voice);
     room.volume.gain.value = Math.min(1, headroom / room.peak);
   };
-  const queued = new Set<AudioSource>();
   let next = 0;
+  let began: number | undefined;
+  const emptied: (() => void)[] = [];
+  const empty = () => {
+    for (const done of emptied.splice(0)) done();
+    limitRoom();
+  };
   const stop = () => {
+    const playing = !!current || queued.size > 0;
     for (const source of queued) source.stop();
     queued.clear();
     next = 0;
+    began = undefined;
     generation++;
-    const playing = !!current;
+    empty();
     current?.stop();
     current = undefined;
     limitRoom();
@@ -462,13 +472,23 @@ export function installVoice(camera?: MeetCameraBoot) {
         source.connect(output);
         if (analyser) source.connect(analyser);
         queued.add(source);
+        limitRoom();
         source.onended = () => {
           queued.delete(source);
           source.disconnect();
+          if (queued.size === 0) empty();
         };
         next = Math.max(next, context.currentTime);
+        began ??= performance.now();
         source.start(next);
         next += samples.length / 24000;
+      },
+      /** Waits until what `pcm` was given has been heard, or was stopped. When it began, or nothing. */
+      async drained() {
+        const started = began;
+        if (queued.size > 0) await new Promise<void>((done) => emptied.push(done));
+        if (began === started) began = undefined;
+        return started;
       },
       async play(encoded: string) {
         stop();
@@ -517,6 +537,7 @@ interface MeetWindow {
   top: MeetWindow;
   cardeaVoice: {
     pcm(encoded: string): Promise<void>;
+    drained(): Promise<number | undefined>;
     play(encoded: string): Promise<number | undefined>;
     stop(): number | undefined;
     roomSound(encoded: string): Promise<void>;
@@ -701,6 +722,7 @@ export function meetPage(page: Page, capture = false) {
     pcm: (audio: Buffer) => page.evaluate((data) => window.cardeaVoice.pcm(data), audio.toString('base64')),
     play: (audio: Uint8Array) =>
       page.evaluate((data) => window.cardeaVoice.play(data), Buffer.from(audio).toString('base64')),
+    drained: () => page.evaluate(() => window.cardeaVoice.drained()),
     stop: () => page.evaluate(() => window.cardeaVoice.stop()),
     /** Starts the room sound: `wav` is one seamless loop at its level, played until stopped. */
     roomSound: (wav: Uint8Array) =>

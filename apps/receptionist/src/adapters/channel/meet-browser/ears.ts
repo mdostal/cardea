@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import type { MeetingAudioMetric, MeetingUtterance, StreamingStt } from '../../../contracts/meeting.js';
+import {
+  type MeetingAudioMetric,
+  type MeetingUtterance,
+  type StreamingStt,
+  UNNAMED_SPEAKER,
+} from '../../../contracts/meeting.js';
 import type { JoinerClock } from './joiner.js';
 
 const trackId = z.number().int().positive();
@@ -29,6 +34,21 @@ function words(text: string) {
     .toLowerCase()
     .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
     .trim();
+}
+
+/** Two recognizers write one utterance a little differently ("Ember", "Amber"): most words are shared. */
+function alike(a: string, b: string) {
+  const [short = [], long = []] = [a, b].map((text) => text.split(' ')).sort((x, y) => x.length - y.length);
+  if (short.length < 3) return a === b;
+  const left = [...long];
+  let shared = 0;
+  for (const word of short) {
+    const at = left.indexOf(word);
+    if (at < 0) continue;
+    left.splice(at, 1);
+    shared++;
+  }
+  return shared / short.length >= 0.7;
 }
 
 export function meetingEars(
@@ -67,9 +87,13 @@ export function meetingEars(
     if (!final) {
       // Different recognizers may disagree on wording. Pair one variant only
       // while the same speaker's final is recent and no new speech has begun.
-      const variant = finals.findIndex(({ name, at }) => name === line.speaker && lastVoice <= at && now - at <= 3500);
+      const variant = finals.findIndex(
+        ({ name, at, remaining }) =>
+          now - at <= 3500 && (name === line.speaker ? lastVoice <= at : !name && alike(remaining, delta)),
+      );
       if (variant < 0) return false;
-      finals.splice(variant, 1);
+      // Without a name the caption may bring the same words in two pieces, so it stays until it is old.
+      if (finals[variant]?.name) finals.splice(variant, 1);
       return true;
     }
     final.name ??= line.speaker;
@@ -140,13 +164,13 @@ export function meetingEars(
             // A caption already waiting for this exact utterance can supply
             // a missing name. Never borrow the name from an unrelated line.
             const labels = new Set(
-              waiting.filter(({ line }) => words(line.text) === words(transcript)).map(({ line }) => line.speaker),
+              waiting.filter(({ line }) => alike(words(line.text), words(transcript))).map(({ line }) => line.speaker),
             );
             const speaker = current.name || (labels.size === 1 ? [...labels][0] : undefined);
             waiting = waiting.filter(({ line }) => !covered(line, now));
             deliver({
               text: transcript,
-              speaker: speaker || 'Participant',
+              speaker: speaker || UNNAMED_SPEAKER,
               speechEnd: current.lastVoice,
             });
           },

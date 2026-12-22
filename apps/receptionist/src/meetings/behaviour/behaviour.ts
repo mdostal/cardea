@@ -11,6 +11,7 @@
 import type { ContentPart, ReplyEvent, Turn } from '@cardea/conversation';
 import { tapRealtime } from '../../channels/realtime-taps.js';
 import type { ConversationHost, LiveConversation } from '../../contracts/channel.js';
+import { UNNAMED_SPEAKER } from '../../contracts/meeting.js';
 import { NAME_FACT } from '../../screening/policy.js';
 import { FOLLOW_UP_MS, isAddressed, isDirectQuestion, type OwnTurn } from './addressed.js';
 import { asksToLeave } from './leave-phrase.js';
@@ -200,7 +201,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     async function* handler(turn: Turn, signal: AbortSignal): AsyncGenerator<ReplyEvent> {
       const text = textOf(turn.parts);
       if (leaving) return;
-      if (speaker !== undefined) voices.add(speaker);
+      if (speaker !== undefined && speaker !== UNNAMED_SPEAKER) voices.add(speaker);
       speaker = undefined;
       // A second person speaks: from here on it is a group, and it does not talk over it.
       if (voices.size > 1) onlyAddressed = true;
@@ -318,7 +319,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     stance,
     mayInterrupt(text, speaker) {
       const label = speaker?.trim();
-      const group = onlyAddressed || (label && voices.size > 0 && !voices.has(label));
+      const group = onlyAddressed || (label && label !== UNNAMED_SPEAKER && voices.size > 0 && !voices.has(label));
       if (!group) return true;
       return (
         text !== undefined &&
