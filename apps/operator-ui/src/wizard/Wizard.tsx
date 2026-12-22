@@ -15,9 +15,9 @@ import type { CallResult, Confirm } from '../api/client';
 import type { WizardAnswers, WizardNext, WizardStepView } from '../api/operations';
 import { useServices } from '../app/services';
 import { StatusLine } from '../components/StatusLine';
-import { HELD_NOTE } from './HeldSecret';
+import { HELD_CARD_TITLE, HELD_NOTE } from './HeldSecret';
 import { waitsForProtectedValue } from './protected-values';
-import { Review } from './Review';
+import { Review, type ReviewCard } from './Review';
 import { StepForm } from './StepForm';
 import { TryIt } from './TryIt';
 
@@ -79,6 +79,8 @@ export function Wizard({ slug, capability }: WizardProps) {
   const [answers, setAnswers] = useState<WizardAnswers>({});
   /** Calendar links typed for a new receptionist, by field: in memory only, never in `answers`. */
   const [heldValues, setHeldValues] = useState<Record<string, string>>({});
+  /** The label each held value was typed under, so the review names it in words. */
+  const [heldLabels, setHeldLabels] = useState<Record<string, string>>({});
   const [plan, setPlan] = useState<WizardNext | null>(null);
   /** The step on screen, or null for the review once the plan is complete. */
   const [shown, setShown] = useState<WizardStepView | null>(null);
@@ -317,9 +319,13 @@ export function Wizard({ slug, capability }: WizardProps) {
     if (result.kind !== 'done' || !result.data.calendar_notes?.length) return result;
     return { ...result, data: { ...result.data, next: [result.data.next, ...result.data.calendar_notes].join(' ') } };
   };
-  const reviewLines = [
-    ...(plan?.review ?? []),
-    ...Object.keys(heldToSend).map((field) => `${field}: ${HELD_NOTE.toLowerCase()} at the terminal`),
+  // One card per section, as the server reads the answers; the values held for approval get their own.
+  const held = Object.keys(heldToSend).map(
+    (field) => `${heldLabels[field] ?? field}: ${HELD_NOTE.toLowerCase()} at the terminal`,
+  );
+  const reviewCards: ReviewCard[] = [
+    ...(plan?.review_sections ?? (plan?.review.length ? [{ title: 'Changes', lines: plan.review }] : [])),
+    ...(held.length ? [{ title: HELD_CARD_TITLE, lines: held }] : []),
   ];
 
   const all = plan?.steps ?? [];
@@ -329,7 +335,16 @@ export function Wizard({ slug, capability }: WizardProps) {
   const at = choices.length
     ? (shown?.choiceIndex ?? (all.slice(0, current).some((step) => step.skipField) ? choices.length : -1))
     : current;
-  const progressLabel = shown === null ? 'Review' : at < 0 ? 'Name and type' : (steps[at]?.title ?? 'Final settings');
+  const section = shown?.section;
+  const progressLabel =
+    shown === null
+      ? 'Review'
+      : section !== undefined
+        ? `${section.title} · step ${section.step} of ${section.of}`
+        : at < 0
+          ? 'Name and type'
+          : (steps[at]?.title ?? 'Final settings');
+  const total = plan?.progress.total ?? 0;
   const title = capability ? `Reconfigure ${capability}` : 'Set up a receptionist';
 
   return (
@@ -341,6 +356,14 @@ export function Wizard({ slug, capability }: WizardProps) {
           <p className="small muted wizard-progress">
             {choices.length ? progressLabel : `Step ${Math.min(at + 1, steps.length)} / ${steps.length}`}
           </p>
+          {total > 0 ? (
+            <progress
+              className="wizard-bar"
+              aria-label="Setup progress"
+              max={total}
+              value={shown === null ? total : Math.min(current, total)}
+            />
+          ) : null}
           <ol className="dots" aria-label="Progress">
             {steps.map((step, index) => (
               <li
@@ -364,7 +387,10 @@ export function Wizard({ slug, capability }: WizardProps) {
           problems={problems}
           protectedValues={plan.protected_values}
           heldValues={heldValues}
-          onHeldChange={(name, value) => setHeldValues((current) => ({ ...current, [name]: value }))}
+          onHeldChange={(name, value, label) => {
+            setHeldValues((current) => ({ ...current, [name]: value }));
+            setHeldLabels((current) => ({ ...current, [name]: label }));
+          }}
           refresh={refresh}
           onNext={next}
           onReview={needsDecision(shown) ? undefined : toReview}
@@ -374,8 +400,7 @@ export function Wizard({ slug, capability }: WizardProps) {
       ) : null}
       {plan && shown === null ? (
         <Review
-          lines={reviewLines}
-          unavailable={plan.unavailable}
+          cards={reviewCards}
           label={slug ? 'Apply' : 'Create the receptionist'}
           apply={apply}
           onBack={history.length > 0 ? back : undefined}

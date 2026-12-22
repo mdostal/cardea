@@ -724,6 +724,23 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', id: 'meeting-1' },
     output: { id: 'meeting-1', posted: false },
   },
+  'meetings.capture.start': {
+    input: { slug: 'studio', id: 'meeting-1', notice: 'chat' },
+    output: {
+      id: 'meeting-1',
+      capture: 'capture-1',
+      tracks: 'room_and_mic',
+      source: 'pipewire',
+      notice: 'chat',
+      notice_at: '2026-01-01T00:00:00.000Z',
+      transcribing: true,
+      audio_kept: false,
+    },
+  },
+  'meetings.capture.stop': {
+    input: { slug: 'studio', id: 'meeting-1' },
+    output: { id: 'meeting-1', capture: 'capture-1', stopped: true, reason: 'done' },
+  },
   'meetings.chat.live': {
     input: {
       slug: 'studio',

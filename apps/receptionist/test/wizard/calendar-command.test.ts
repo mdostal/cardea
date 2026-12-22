@@ -51,6 +51,7 @@ describe('the calendar setup command (J3.24, J3.25, J3.131)', { timeout: 120_000
     expect(run.prompter.asked).toEqual([
       'adapters.calendar',
       FEED_FIELD,
+      'meetings.join',
       'meetings.select',
       'meetings.invite_address',
       'meetings.opening_line',
@@ -232,6 +233,7 @@ describe('the calendar setup command (J3.24, J3.25, J3.131)', { timeout: 120_000
     expect(run.err).toBe('');
     expect(run.prompter.asked).toEqual([
       'adapters.calendar',
+      'meetings.join',
       'meetings.select',
       'meetings.invite_address',
       'meetings.opening_line',

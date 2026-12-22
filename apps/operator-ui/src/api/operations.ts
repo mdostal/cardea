@@ -147,6 +147,8 @@ export interface WizardFieldView {
   suggestedFrom?: string;
   silent?: boolean;
   labels?: { yes: string; no: string };
+  /** Shown as one checkbox rather than two options: the integrations checklist. */
+  display?: 'checkbox';
   /**
    * How each choice reads, in the order of `choices`: a plain label, what it is for and its cost and
    * speed. `value` is the raw id the answer holds, shown only under "Technical names".
@@ -181,9 +183,17 @@ export interface WizardStackRow {
   recommendedLabel: string;
 }
 
+/** Where a step stands in its section: "Phone provider · step 3 of 9". */
+export interface WizardSectionProgress {
+  title: string;
+  step: number;
+  of: number;
+}
+
 export interface WizardStepView {
   choiceIndex?: number;
   skipField?: string;
+  section?: WizardSectionProgress;
   id: string;
   title: string;
   help?: string;
@@ -198,7 +208,7 @@ export type WizardAnswers = Record<string, string | boolean>;
 /** `wizard.next`: the next step of the one wizard plan for the answers so far (ui-wizard-settings). */
 export interface WizardNext {
   next: WizardStepView | null;
-  steps: { id: string; title: string; skipField?: string }[];
+  steps: { id: string; title: string; skipField?: string; section?: WizardSectionProgress }[];
   unavailable: string[];
   progress: { index: number; total: number };
   problems: { field: string | null; message: string }[];
@@ -212,6 +222,8 @@ export interface WizardNext {
     held_for_approval?: true;
   }[];
   review: string[];
+  /** The review, one card per section with only its decisions (PANT-3165). */
+  review_sections?: { title: string; lines: string[] }[];
 }
 
 /** What `settings.show` returns (f5-settings-model). */
@@ -338,6 +350,53 @@ export interface ChatMessageRow {
   seq: number;
   source: 'import' | 'live';
   at: string;
+}
+
+/** Local capture (PANT-2762): what `meetings.capture.start` opens and how the meeting was told. */
+export type CaptureTracks = 'room_and_mic' | 'mic';
+export type CaptureNotice = 'chat' | 'aloud';
+export type CaptureStopReason = 'done' | 'objection' | 'removed';
+
+/** What a start answers. Local capture keeps a transcript only. */
+export interface CaptureStarted {
+  id: string;
+  capture: string;
+  tracks: CaptureTracks;
+  source: string;
+  notice: CaptureNotice | null;
+  notice_at: string | null;
+  transcribing: boolean;
+  audio_kept: boolean;
+}
+
+/** One captured segment; `name` and `text` arrive in `untrusted` (`recent[<i>].name`, `.text`). */
+export interface CaptureSegmentRow {
+  seq: number;
+  track: 'room' | 'mic';
+  speaker: 'operator' | 'unknown' | 'named';
+  at: string;
+}
+
+/** `meetings.capture.status`: whether a meeting is being heard from the operator's machine. */
+export interface CaptureStatus {
+  id: string;
+  capturing: boolean;
+  capture: string | null;
+  tracks: CaptureTracks | null;
+  source: string | null;
+  notice: CaptureNotice | null;
+  notice_at: string | null;
+  started_at: string | null;
+  stopped_at: string | null;
+  stop_reason: CaptureStopReason | 'source_ended' | 'service_stopped' | null;
+  objected: 'objection' | 'removed' | null;
+  open: ('room' | 'mic')[] | null;
+  samples: { room: number; mic: number } | null;
+  transcribing: boolean | null;
+  audio_kept: boolean;
+  segments: number;
+  notice_line: string;
+  recent: CaptureSegmentRow[];
 }
 
 /** What approving, declining, joining and leaving answer. */
@@ -736,6 +795,15 @@ export interface Operations {
     input: MeetingRef & { limit?: number; after?: number };
     output: { meeting: string; total: number; messages: ChatMessageRow[]; next: number | null };
   };
+  'meetings.capture.start': {
+    input: MeetingRef & { tracks?: CaptureTracks; notice?: CaptureNotice; source?: 'auto' | 'pipewire' | 'pulse' };
+    output: CaptureStarted;
+  };
+  'meetings.capture.stop': {
+    input: MeetingRef & { reason?: CaptureStopReason };
+    output: { id: string; capture: string | null; stopped: boolean; reason: CaptureStopReason };
+  };
+  'meetings.capture.status': { input: MeetingRef & { limit?: number }; output: CaptureStatus };
   'meetings.sync': {
     input: { slug: string };
     output: { read_at: string; complete: boolean; changed: number; meetings: Partial<Record<MeetingState, number>> };

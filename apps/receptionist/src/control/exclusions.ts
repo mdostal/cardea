@@ -162,6 +162,16 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_mcp: 'It answers an ask made of the operator; an AI client stays out of it.',
   },
   {
+    name: 'meetings.capture.start',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api:
+      'Not excluded there: the operator starts local capture on the CLI, the operator API and the app.',
+    why_not_mcp:
+      'Local capture opens the room audio of a meeting only after the operator confirms and says they told everyone (D97); an AI client could claim a notice nobody gave.',
+  },
+  {
     name: 'meetings.leave',
     cli: true,
     api: true,

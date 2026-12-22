@@ -1263,6 +1263,19 @@ textarea.field {
   border-color: var(--color-primary);
 }
 
+/* How far through the whole setup: the plan's progress, not the four sections alone (PANT-3161). */
+.wizard-bar {
+  display: block;
+  width: 100%;
+  height: var(--space-1);
+  margin: 0 0 var(--space-2);
+  accent-color: var(--color-primary);
+}
+
+.wizard-check {
+  margin: var(--space-2) 0;
+}
+
 .field-problem {
   color: var(--color-danger);
   font-size: var(--scale-sm);
@@ -1310,6 +1323,14 @@ textarea.field {
 .settings {
   list-style: none;
   padding: 0;
+}
+
+.review-card h3 {
+  margin: 0 0 var(--space-2);
+}
+
+.review-card .review-lines {
+  margin: 0;
 }
 
 .setting {
