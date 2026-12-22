@@ -28,7 +28,6 @@ import { ACCOUNTS_SECTION, type AccountsAsk, accountsStep } from './steps/accoun
 import { ANSWERS_SECTION, type AnswersAsk, answeringEnabled, answersRulesStep, answersStep } from './steps/answers.js';
 import {
   asksForAddress,
-  CALENDAR_POLICY_NOTE,
   type InvitationsAsk,
   invitationsStep,
   inviteAddressStep,
@@ -668,7 +667,6 @@ function resolve(
   if (hasCalendar) {
     if (canRecordMeetings) meetingRecording.push(coreStep(MEETING_RECORDING_STEP));
     else notes.push(MEETING_RECORDING_UNSUPPORTED_NOTE);
-    notes.push(CALENDAR_POLICY_NOTE);
   }
   const accounts = preset.id === 'internal-call-centre' ? [coreStep(accountsStep(preset.accounts))] : [];
   if (only === ANSWERS_SECTION) {
