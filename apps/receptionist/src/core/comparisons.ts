@@ -23,16 +23,17 @@ async function poll(mechanism: AdapterMechanism, home: HomePath, slug: Slug, sig
     try {
       // Notes by topic and action items (PANT-3308) share the round and the model.
       if (pending.notes) await writeWaitingNotes(file.store, { signal, model });
-      if (pending.comparisons && !signal.aborted) await compareWaiting(file.store, {
-        signal,
-        now: Date.now,
-        async source(id) {
-          const resolved = await runtime.resolver.get(slug, 'notes_source');
-          if (!resolved.ok || resolved.adapterId !== id) throw new Error('Notes source unavailable');
-          return resolved.instance as NotesSource;
-        },
-        model,
-      });
+      if (pending.comparisons && !signal.aborted)
+        await compareWaiting(file.store, {
+          signal,
+          now: Date.now,
+          async source(id) {
+            const resolved = await runtime.resolver.get(slug, 'notes_source');
+            if (!resolved.ok || resolved.adapterId !== id) throw new Error('Notes source unavailable');
+            return resolved.instance as NotesSource;
+          },
+          model,
+        });
     } finally {
       await runtime.close();
     }

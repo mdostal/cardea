@@ -49,7 +49,9 @@ const NO_TOOLS: NoToolsMarker = Object.freeze({ __noTools: true });
 
 export const NotesSchema = z.strictObject({
   topics: z.array(z.strictObject({ title: z.string(), points: z.array(z.string()) })),
-  actions: z.array(z.strictObject({ text: z.string(), owner: z.enum(ACTION_OWNERS), owner_name: z.string().nullable() })),
+  actions: z.array(
+    z.strictObject({ text: z.string(), owner: z.enum(ACTION_OWNERS), owner_name: z.string().nullable() }),
+  ),
 });
 
 /** The stored turns as data parts: what a party said as `party`, the receptionist's and operator's lines as `system_notice`. */
@@ -58,10 +60,19 @@ export function notesParts(turns: readonly StoredTurn[]): ContentPart[] {
   let budget = NOTES_TRANSCRIPT_MAX_CHARS;
   for (const turn of turns) {
     if (budget <= 0) break;
-    const who = turn.role === 'party' ? (turn.speaker?.trim() ? `Caller (${turn.speaker.trim()})` : 'Caller') : turn.role === 'operator' ? 'Operator' : 'Receptionist';
+    const who =
+      turn.role === 'party'
+        ? turn.speaker?.trim()
+          ? `Caller (${turn.speaker.trim()})`
+          : 'Caller'
+        : turn.role === 'operator'
+          ? 'Operator'
+          : 'Receptionist';
     const text = `${who}: ${turn.text.slice(0, budget)}`;
     budget -= turn.text.length;
-    parts.push(turn.role === 'party' ? { type: 'text', text, origin: 'party' } : { type: 'text', text, origin: 'system_notice' });
+    parts.push(
+      turn.role === 'party' ? { type: 'text', text, origin: 'party' } : { type: 'text', text, origin: 'system_notice' },
+    );
   }
   return parts;
 }
@@ -85,7 +96,11 @@ export function capNotes(value: z.infer<typeof NotesSchema>): CallNotes {
 }
 
 /** One model call for the notes. Throws on any failure, so the job counts it and tries again. */
-export async function writeNotes(llm: LlmAdapter, turns: readonly StoredTurn[], signal: AbortSignal): Promise<CallNotes> {
+export async function writeNotes(
+  llm: LlmAdapter,
+  turns: readonly StoredTurn[],
+  signal: AbortSignal,
+): Promise<CallNotes> {
   const response = await llm.generate({
     input: buildModelInput(NOTES_RULES, notesParts(turns)),
     history: [],

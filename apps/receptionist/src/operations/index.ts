@@ -14,12 +14,7 @@ import { adaptersCheckOperation, adaptersListOperation, adaptersShowOperation } 
 import { approvalsListOperation } from './ops/approvals.js';
 import { BOOKING_OPERATIONS } from './ops/booking.js';
 import { callsEventsOperation, callsLiveListOperation } from './ops/call-events.js';
-import {
-  callsCompareOperation,
-  callsListOperation,
-  callsNotesOperation,
-  callsShowOperation,
-} from './ops/calls.js';
+import { callsCompareOperation, callsListOperation, callsNotesOperation, callsShowOperation } from './ops/calls.js';
 import {
   callsLiveEndOperation,
   callsLiveForwardOperation,
