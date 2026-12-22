@@ -28,6 +28,12 @@ export const SLUG_KEY = 'slug';
  */
 export const SECRET_LATER = '[later]';
 
+/**
+ * What an answers document holds for a `secret` field once its value is held elsewhere: typed at the
+ * prompt, or read by the answers loader from a file. The value itself is never an answer.
+ */
+export const SECRET_PROVIDED = '[provided]';
+
 /** True when the answers leave a carrier key for later: the phone path then waits for it. */
 export function keysLeftForLater(answers: Answers, prefix = ''): boolean {
   return Object.entries(answers).some(([key, value]) => value === SECRET_LATER && key.startsWith(prefix));
@@ -397,46 +403,79 @@ function keyLines(steps: readonly PlanStep[], answers: Answers, named: (value: s
   ];
 }
 
+/** One card of the review: a section's title and its decisions, one line each (PANT-3165). */
+export interface ReviewSection {
+  title: string;
+  lines: string[];
+}
+
+/** The review card of the keys still to be typed at a terminal; its lines carry their own heading. */
+export const KEYS_SECTION_TITLE = 'Keys still needed';
+/** The review card of the stack; its first line names it ("How it is built: the recommended set"). */
+export const STACK_SECTION_TITLE = 'How it is built';
+/** The review's last card, in a full setup: what it costs a month (PANT-3164). Its line says what it is. */
+export const COST_SECTION_TITLE = 'What it costs';
+/** Cards whose first line already names them: the terminal does not print their titles as well. */
+const SELF_NAMED: ReadonlySet<string> = new Set([KEYS_SECTION_TITLE, STACK_SECTION_TITLE, COST_SECTION_TITLE]);
+
+/** The character's adapter: the review reads the character from the mode the operator chose instead. */
+const CHARACTER_CHOICE_KEY = `adapters.${CHARACTER_CAPABILITY}`;
+const CHARACTER_MODE_KEY = `${CHARACTER_CAPABILITY}.mode`;
+
 /**
- * The review page, in plain words (PANT-2742): the keys still to be typed first, then every answered
- * field of the plan under the choice that asked it, by its label, with an adapter or type shown by its
- * name. A protected value is shown as set or listed with the keys; its value is not in the answers and
- * cannot be printed from here. One that is never asked is left out: it is settled after the review.
+ * Whether an answer is a decision the review shows (PANT-3165, walkthrough #7): an answer left empty is
+ * not, nor is an adapter left at none, nor a field the plan fills in without asking while it holds its default.
+ */
+function decided(field: PlanField, value: AnswerValue | undefined): boolean {
+  if (value === undefined || value === '') return false;
+  // An integration not taken ("Translation: None") is no decision to read back.
+  if (field.name.startsWith('adapters.') && value === 'none') return false;
+  return field.silent !== true || field.default === undefined || String(value) !== String(field.default);
+}
+
+/**
+ * The review page, in plain words (PANT-2742), one card per section with only its decisions (PANT-3165):
+ * the keys still to be typed first, then every answered field of the plan under the choice that asked it,
+ * by its label, with an adapter or type shown by its name. A protected value is shown as set or listed
+ * with the keys; its value is not in the answers and cannot be printed from here. One that is never asked
+ * is left out: it is settled after the review. An answer left empty, a default the plan filled in
+ * without asking, and the character's adapter (the character mode says it) are left out too.
  * `titles` names adapters by id; an id it does not know is shown as it is.
  */
-export function reviewLines(
+export function reviewSections(
   steps: readonly PlanStep[],
   answers: Answers,
   titles: ReadonlyMap<string, string> = new Map(),
-): string[] {
+): ReviewSection[] {
   const named = (value: string) =>
     value === 'none'
       ? 'none'
       : (titles.get(value) ?? TYPE_PRESETS.find((preset) => preset.id === value)?.title ?? value);
-  const shown = (field: PlanField, value: AnswerValue | undefined): string => {
-    if (value === undefined || value === '') return 'none given';
+  const shown = (field: PlanField, value: AnswerValue): string => {
     if (typeof value === 'boolean') return (value ? field.labels?.yes : field.labels?.no) ?? (value ? 'yes' : 'no');
     if (field.kind !== 'choice') return String(value);
     return optionWords(field.name, String(value))?.label ?? named(String(value));
   };
   const stackIndex = SETUP_CHOICES.length;
-  const lines: string[] = [];
-  let heading: string | undefined;
-  const under = (title: string) => {
-    if (title !== heading) lines.push(title);
-    heading = title;
+  const asksMode = steps.some((step) => step.fields.some((field) => field.name === CHARACTER_MODE_KEY));
+  const keys = keyLines(steps, answers, named);
+  const sections: ReviewSection[] = keys.length === 0 ? [] : [{ title: KEYS_SECTION_TITLE, lines: keys }];
+  const under = (title: string): string[] => {
+    const last = sections.at(-1);
+    if (last !== undefined && last.title === title) return last.lines;
+    const section: ReviewSection = { title, lines: [] };
+    sections.push(section);
+    return section.lines;
   };
   for (const step of steps) {
     if (step.stack !== undefined) {
-      lines.push(...stackReview(steps, answers));
-      heading = 'How it is built';
+      under(STACK_SECTION_TITLE).push(...stackReview(steps, answers));
       continue;
     }
     const choice = step.choiceIndex === undefined ? undefined : SETUP_CHOICES[step.choiceIndex];
     if (step.skipField) {
       if (choice !== undefined && answers[step.skipField] === true) {
-        under(choice.title);
-        lines.push(
+        under(choice.title).push(
           `Skipped for now. To set it up later, in the terminal: cardea settings wizard ${String(answers[SLUG_KEY])} ${choice.capability}`,
         );
       }
@@ -450,17 +489,39 @@ export function reviewLines(
       ) {
         return false;
       }
-      if (field.kind !== 'secret') return true;
+      if (asksMode && field.name === CHARACTER_CHOICE_KEY) return false;
       const value = answers[field.name];
+      if (field.kind !== 'secret') return decided(field, value);
       return value !== undefined && value !== '' && value !== SECRET_LATER;
     });
     if (fields.length === 0) continue;
-    under(step.choiceIndex === stackIndex ? 'How it is built' : (choice?.title ?? step.title));
+    const lines = under(step.choiceIndex === stackIndex ? STACK_SECTION_TITLE : (choice?.title ?? step.title));
     for (const field of fields) {
-      lines.push(`${plainLabel(field.label)}: ${field.kind === 'secret' ? 'set' : shown(field, answers[field.name])}`);
+      const value = answers[field.name] as AnswerValue;
+      lines.push(`${plainLabel(field.label)}: ${field.kind === 'secret' ? 'set' : shown(field, value)}`);
     }
   }
   // What it costs a month, after what it is (PANT-3164).
   const cost = monthlyCostLine(steps, answers);
-  return [...keyLines(steps, answers, named), ...lines, ...(cost === undefined ? [] : [cost])];
+  if (cost !== undefined) sections.push({ title: COST_SECTION_TITLE, lines: [cost] });
+  return sections.filter((section) => section.lines.length > 0);
+}
+
+/**
+ * The review cards as the terminal prints them: each card's title on a line of its own, then its lines.
+ * The keys, the stack and the cost cards open with a line that names them, so their titles are not repeated.
+ */
+export function reviewText(sections: readonly ReviewSection[]): string[] {
+  return sections.flatMap((section) =>
+    SELF_NAMED.has(section.title) ? section.lines : [section.title, ...section.lines],
+  );
+}
+
+/** The review page as the terminal prints it. */
+export function reviewLines(
+  steps: readonly PlanStep[],
+  answers: Answers,
+  titles: ReadonlyMap<string, string> = new Map(),
+): string[] {
+  return reviewText(reviewSections(steps, answers, titles));
 }
