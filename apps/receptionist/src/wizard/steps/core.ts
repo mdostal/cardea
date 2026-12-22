@@ -430,6 +430,8 @@ function decided(field: PlanField, value: AnswerValue | undefined): boolean {
   if (value === undefined || value === '') return false;
   // An integration not taken ("Translation: None") is no decision to read back.
   if (field.name.startsWith('adapters.') && value === 'none') return false;
+  // Meet's own captions are what a receptionist starts with; Google listening costs money and sends audio, so it is read back.
+  if (field.name === 'meetings.hearing' && value === 'captions') return false;
   return field.silent !== true || field.default === undefined || String(value) !== String(field.default);
 }
 
