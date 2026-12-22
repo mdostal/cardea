@@ -1,0 +1,15 @@
+ticket: PANT-3024
+status: done
+proof:
+- apps/receptionist/test/wizard-e2e/telnyx.test.ts
+title: Answer and forward a Telnyx call
+plan:
+  - Reuse the number contract and confirmation, and run the Plivo call flow through a Telnyx dialect.
+  - Pair the adapters in setup. Setup and doctor warn about the platform notice below the Verified tier, and the forward step names the $0.10 transfer charge.
+review:
+  - Send the API key only to api.telnyx.com, and reject redirects.
+  - Check callbacks and the media handshake against the account's Ed25519 public key, and tie the media to a one-use call ticket.
+  - Only the operator leg that was dialled can accept. No shared lines and no outbound campaigns.
+acceptance:
+  - A fake Telnyx server covers setup, a confirmed purchase, binding and PCMU at 8 kHz.
+  - Test forwarding and accepting the whisper. Record the live check as not run.

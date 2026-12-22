@@ -56,6 +56,7 @@ import {
 } from './ops/lifecycle.js';
 import { MEETING_CONTACT_OPERATIONS } from './ops/meeting-contacts.js';
 import { MEETINGS_OPERATIONS } from './ops/meetings.js';
+import { MEETINGS_CAPTURE_OPERATIONS } from './ops/meetings-capture.js';
 import { MEETINGS_CHAT_OPERATIONS } from './ops/meetings-chat.js';
 import { MEETINGS_NETWORKING_OPERATIONS } from './ops/meetings-networking.js';
 import { meetingsSyncOperation } from './ops/meetings-sync.js';
@@ -183,6 +184,7 @@ export const ALL_OPERATIONS = [
   ...MEETINGS_OPERATIONS,
   ...MEETINGS_CHAT_OPERATIONS,
   ...MEETINGS_NETWORKING_OPERATIONS,
+  ...MEETINGS_CAPTURE_OPERATIONS,
   ...MEETING_CONTACT_OPERATIONS,
   ...BOOKING_OPERATIONS,
   ...CHARACTER_OPERATIONS,
