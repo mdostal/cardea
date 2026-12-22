@@ -164,6 +164,8 @@ export const MEETING_ACTIONS = [
   'mode_standard',
   'intro_approve',
   'intro_decline',
+  // The follow-up packet (PANT-2767) was built.
+  'followup_build',
   // Local capture (PANT-2762): the operator started or stopped hearing a meeting from their own machine.
   'capture_start',
   'capture_stop',
