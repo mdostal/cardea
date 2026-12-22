@@ -16,6 +16,7 @@ import {
 } from '../../../receptionist/src/operations/ops/calls-recording.ts';
 import { TAKEOVER_REFUSALS } from '../../../receptionist/src/takeover/types.ts';
 import { createOperationsClient } from '../../src/api/client';
+import type { Clock } from '../../src/live/LiveHeader';
 import type { StreamEvent } from '../../src/api/events';
 import { type BrowserSession, createBrowserSession, STORAGE_KEY } from '../../src/api/session';
 import { LIVE_SLUG, push, renderPanel } from './live';
@@ -129,6 +130,8 @@ export const takeover = (
   mode: 'model' | 'operator',
   by: string = ME,
 ) => event('takeover.state', { mode, action, operatorSessionId: by });
+/** The warning before the call-length limit (PANT-3304), with `at` so a test knows when it was sent. */
+export const timeLeft = (msLeft: number) => event('takeover.time_left', { msLeft });
 export const spoken = (text: string, by: 'operator' | 'model' = 'operator') =>
   event(
     'reply.spoken',
@@ -141,7 +144,7 @@ export const ended = () => event('session.ended', { outcome: 'ended', why: 'oper
 
 /** The live panel with a call in progress, over the fake listener. */
 export function renderLiveCall(
-  options: { server?: TakeoverServer; events?: readonly StreamEvent[]; session?: BrowserSession } = {},
+  options: { server?: TakeoverServer; events?: readonly StreamEvent[]; session?: BrowserSession; now?: Clock } = {},
 ) {
   const server = options.server ?? takeoverServer();
   const session = options.session ?? browserSession();
@@ -149,7 +152,7 @@ export function renderLiveCall(
     session,
     client: createOperationsClient({ session, fetch: server.fetch }),
   });
-  const result = renderPanel({ services });
+  const result = renderPanel({ services, now: options.now });
   push(services, options.events ?? [started()]);
   return { ...result, server, services, slug: LIVE_SLUG, ref: { slug: LIVE_SLUG, session_id: CALL } };
 }

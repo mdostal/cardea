@@ -23,6 +23,7 @@ export const HANDLED_TYPES = [
   'message.taken',
   'recording.state',
   'takeover.state',
+  'takeover.time_left',
   'session.ended',
   'translation.ready',
   'memory.skipped',
@@ -148,6 +149,8 @@ export interface SessionView {
   holder: string | null;
   /** The operator ended the call or put it through; nothing steers it any more and its end is on the way. */
   leaving: 'end' | 'forward' | null;
+  /** When the call-length limit ends the call, on the stream's clock, once the operator holding it was warned (PANT-3304). */
+  lengthEndsAt: number | null;
   /** True while the call has unlocked internal knowledge levels (PANT-2677). */
   elevated: boolean;
   outcome: Outcome | null;
@@ -201,6 +204,7 @@ function emptyView(event: StreamEvent): SessionView {
     takeover: 'model',
     holder: null,
     leaving: null,
+    lengthEndsAt: null,
     elevated: false,
     outcome: null,
   };
@@ -327,7 +331,10 @@ function apply(view: SessionView, event: StreamEvent) {
       const actor = str(data.operatorSessionId);
       view.takeover = mode;
       // A line from a second device changes nobody's hold; only a take does.
-      if (mode === 'model') view.holder = null;
+      if (mode === 'model') {
+        view.holder = null;
+        view.lengthEndsAt = null;
+      }
       else if (action === 'take' || view.holder === null) view.holder = actor ?? null;
       if (action === 'end') view.leaving = 'end';
       if (action === 'forward_now') view.leaving = 'forward';
@@ -335,6 +342,13 @@ function apply(view: SessionView, event: StreamEvent) {
         const reason = action === 'release' && actor === 'system' ? 'idle' : undefined;
         view.lines.push({ ...base, kind: 'event', event: 'takeover', code: action, by: mode, reason });
       }
+      return;
+    }
+    case 'takeover.time_left': {
+      // Only the operator holding the call is warned; a warning that arrives after the hand-back says nothing.
+      const left = num(data.msLeft);
+      const at = time(event.at);
+      if (view.takeover === 'operator' && left !== undefined && at !== null) view.lengthEndsAt = at + Math.max(0, left);
       return;
     }
     case 'session.ended': {
