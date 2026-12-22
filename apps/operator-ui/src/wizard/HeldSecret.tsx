@@ -1,12 +1,22 @@
-// A new receptionist's calendar link, the one protected value the browser may take (D41). It is a
-// password box, kept in this page's memory only and sent once, with the setup itself. The calendar
-// then waits as a pending approval: nothing of it is used, and the link is kept secret, until a person
-// approves it at the terminal. Left empty, the calendar is set up at the terminal later.
+// A new receptionist's calendar sign-in (a link, a key or a password), the one protected value the browser
+// may take (D41). It is a password box, kept in this page's memory only and sent once, with the setup
+// itself. The calendar then waits as a pending approval: nothing of it is used, and the value is kept
+// secret, until a person approves it at the terminal. Left empty, the calendar is set up at the terminal later.
 import { useId } from 'react';
 import type { WizardFieldView } from '../api/operations';
 import { StatusLine } from '../components/StatusLine';
 
 export const HELD_NOTE = 'Kept secret until approved';
+
+/** What the field holds, in the note's words (PANT-3165): "the key", not "the link", for a Cal.com key. */
+export function heldWhat(field: Pick<WizardFieldView, 'name' | 'label'>): string {
+  const words = `${field.label} ${field.name}`.toLowerCase();
+  if (/\bkey\b|_key\b/u.exec(words)) return 'the key';
+  if (words.includes('token')) return 'the token';
+  if (words.includes('password')) return 'the password';
+  if (/link|url|address|feed/u.exec(words)) return 'the link';
+  return 'the value';
+}
 
 export interface HeldSecretProps {
   field: WizardFieldView;
@@ -23,6 +33,7 @@ export function HeldSecret({ field, value, onChange }: HeldSecretProps) {
       </label>
       <input
         id={id}
+        className="field"
         type="password"
         autoComplete="off"
         spellCheck={false}
@@ -32,7 +43,7 @@ export function HeldSecret({ field, value, onChange }: HeldSecretProps) {
       />
       <p id={`${id}-note`} className="small muted field-help">
         It is sent once, with the setup. The calendar then waits for your approval at the terminal: until you run cardea
-        approve, nothing of it is used and the link is not shown anywhere.
+        approve, nothing of it is used and {heldWhat(field)} is not shown anywhere.
       </p>
       {value === '' ? (
         <StatusLine tone="info">Left empty, the calendar is set up at the terminal later.</StatusLine>

@@ -79,6 +79,8 @@ export function Wizard({ slug, capability }: WizardProps) {
   const [answers, setAnswers] = useState<WizardAnswers>({});
   /** Calendar links typed for a new receptionist, by field: in memory only, never in `answers`. */
   const [heldValues, setHeldValues] = useState<Record<string, string>>({});
+  /** The label each held value was typed under, so the review names it in words. */
+  const [heldLabels, setHeldLabels] = useState<Record<string, string>>({});
   const [plan, setPlan] = useState<WizardNext | null>(null);
   /** The step on screen, or null for the review once the plan is complete. */
   const [shown, setShown] = useState<WizardStepView | null>(null);
@@ -296,7 +298,9 @@ export function Wizard({ slug, capability }: WizardProps) {
   };
   const reviewLines = [
     ...(plan?.review ?? []),
-    ...Object.keys(heldToSend).map((field) => `${field}: ${HELD_NOTE.toLowerCase()} at the terminal`),
+    ...Object.keys(heldToSend).map(
+      (field) => `${heldLabels[field] ?? field}: ${HELD_NOTE.toLowerCase()} at the terminal`,
+    ),
   ];
 
   const all = plan?.steps ?? [];
@@ -341,7 +345,10 @@ export function Wizard({ slug, capability }: WizardProps) {
           problems={problems}
           protectedValues={plan.protected_values}
           heldValues={heldValues}
-          onHeldChange={(name, value) => setHeldValues((current) => ({ ...current, [name]: value }))}
+          onHeldChange={(name, value, label) => {
+            setHeldValues((current) => ({ ...current, [name]: value }));
+            setHeldLabels((current) => ({ ...current, [name]: label }));
+          }}
           refresh={refresh}
           onNext={next}
           onReview={needsDecision(shown) ? undefined : toReview}
