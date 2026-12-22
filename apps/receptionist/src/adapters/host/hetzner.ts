@@ -23,11 +23,11 @@ const id = z.number().int().positive();
 
 export function hetzner(send: typeof fetch = fetch): HostAdapter & Required<Pick<HostAdapter, 'list'>> {
   async function request(token: Secret, path: string, method = 'GET', body?: object): Promise<unknown> {
-    const response = await send('https://api.hetzner.cloud/v1' + path, {
+    const response = await send(`https://api.hetzner.cloud/v1${path}`, {
       method,
       redirect: 'error',
       signal: AbortSignal.timeout(20000),
-      headers: { Authorization: 'Bearer ' + token.reveal(), 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${token.reveal()}`, 'Content-Type': 'application/json' },
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
     if (!response.ok) throw new Error('Hetzner request failed');
@@ -69,7 +69,7 @@ export function hetzner(send: typeof fetch = fetch): HostAdapter & Required<Pick
       if (offer.provider !== HETZNER || current.monthlyUsd !== offer.monthlyUsd) throw new Error('Offer changed');
       const { server } = z.object({ server: z.object({ id }) }).parse(
         await request(token, '/servers', 'POST', {
-          name: 'cardea-' + randomUUID(),
+          name: `cardea-${randomUUID()}`,
           server_type: offer.plan,
           location: offer.region,
           image: 'debian-12',
@@ -97,14 +97,14 @@ export function hetzner(send: typeof fetch = fetch): HostAdapter & Required<Pick
             ]),
           }),
         })
-        .parse(await request(token, '/servers/' + resourceId.parse(service)));
+        .parse(await request(token, `/servers/${resourceId.parse(service)}`));
       if (String(server.id) !== service) throw new Error('Unexpected server');
       return { service, state: server.status };
     },
     async release(service, token) {
       const { action } = z
         .object({ action: z.object({ status: z.enum(['running', 'success']) }) })
-        .parse(await request(token, '/servers/' + resourceId.parse(service), 'DELETE'));
+        .parse(await request(token, `/servers/${resourceId.parse(service)}`, 'DELETE'));
       return action.status === 'success' ? 'confirmed' : 'requested';
     },
   };
