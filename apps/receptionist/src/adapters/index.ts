@@ -31,6 +31,7 @@ import { openaiEmbeddings } from './embeddings/openai.js';
 import { openaiCompatibleEmbeddings } from './embeddings/openai-compatible.js';
 import { ionosDescriptor } from './host/ionos.js';
 import { ovhDescriptor } from './host/ovh-us.js';
+import { vultrDescriptor } from './host/vultr.js';
 import { anthropicLlm } from './llm/anthropic.js';
 import { googleLlm } from './llm/google.js';
 import { openaiLlm } from './llm/openai.js';
@@ -146,6 +147,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   contactsSinkGigRadar,
   ovhDescriptor,
   ionosDescriptor,
+  vultrDescriptor,
 ]);
 
 export { proveDisplay } from './channel/meet-browser/attach.js';
