@@ -40,6 +40,19 @@ The wizard and `cardea doctor` show two Telnyx costs and limits:
 
 The live check `telnyx-calls` in `docs/live-checks.yaml` has not been run yet.
 
+## Bandwidth setup
+
+Choose phone and then Bandwidth; the wizard pairs `numbers.bandwidth` with `channel.phone-bandwidth`.
+
+1. The account step asks for the Bandwidth account ID, an API client ID and secret (OAuth2 client credentials with the Numbers and Voice roles), and the sub-account and location numbers are ordered into. It searches US numbers by area code, orders them into that location and binds them. You type the number back to confirm an order.
+2. Bandwidth does not publish its US number prices; they are quoted on request. The wizard says so and shows no price next to a number. Bidirectional streaming is $0.004 a minute.
+3. Binding creates or reuses one Voice-V2 application named Cardea and points the location at it, so every number in that location rings the same receptionist.
+4. The calls step asks for a Deepgram key. Bandwidth signs nothing, so Cardea sets HTTP Basic credentials on the application and on every verb it returns, and refuses any callback without them. The password is derived from the client secret, which the calls step copies from the account step. The media stream connects with a one-use call ticket as its password.
+
+The call is screened, forwarded and whispered just like a Plivo call. Audio is PCMU at 8 kHz. Bandwidth's stream has no playback marks, so Cardea times the audio it sends to know when a line has finished.
+
+The live check `bandwidth-calls` in `docs/live-checks.yaml` has not been run yet.
+
 ## Twilio setup
 
 How a receptionist takes a phone call: what the caller hears, what the operator's phone does, and what is recorded. The adapter is `channel.phone-twilio` (`apps/receptionist/src/adapters/channel/phone-twilio/`); it speaks through `voice_runtime.carrier_speech`, so the carrier turns speech into text and text into speech and Cardea only ever handles text.
