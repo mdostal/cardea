@@ -72,3 +72,15 @@ Acceptance uses a fake catalog, checkout, order details and termination API with
 For the first login Cardea runs `ssh-copy-id` with the public key `id_ed25519.pub` in your SSH directory. Compare the SSH fingerprint against the server console before accepting it, then enter the initial Debian password at the SSH prompt. The next SSH session requires that known host key and installs Podman with sudo and enables user services at boot. Cardea then runs the same move as for your own server. No provider token goes to the VPS.
 
 To request a new quote outside setup run `cardea host quote --region US-EAST-VA` (or `US-WEST-OR`). Use its exact price in `cardea host rent <slug> --region US-EAST-VA --monthly-usd <amount>`. Each pending rental approval can attempt checkout once. If it fails, check the OVH order list before creating a fresh request.
+
+### Netcup (planned, PANT-3028)
+
+The [Server Control Panel API](https://www.netcup.com/en/helpcenter/documentation/servercontrolpanel/api)
+supports inspecting an existing numeric server ID. Its server collection has only GET, and individual
+servers have GET and PATCH. Stopping a server does not cancel its contract. The
+[netcup API](https://www.netcup.com/en/helpcenter/documentation/netcup-api) lists domain and DNS
+operations. Neither published specification documents a VPS catalog, purchase or contract cancellation.
+
+Keep Netcup unavailable in setup until a supported interface can quote plans and regions with monthly
+prices, recheck the approved offer before ordering, and confirm release. Test that lifecycle against
+a fake before enabling it. Enter credentials only at the terminal and require approval before spending.

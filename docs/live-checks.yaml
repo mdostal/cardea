@@ -157,3 +157,15 @@ checks:
     claims:
       - rent a server
       - OVH US
+  - id: host-rent-netcup
+    title: Rent a VPS at Netcup
+    criterion: >-
+      Compare plans, regions and monthly prices with the live catalog. Approve one
+      order at the terminal, inspect the assigned server and verify contract cancellation.
+    where: docs/where-it-runs.md (Netcup)
+    tickets: [PANT-3028]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - Netcup
