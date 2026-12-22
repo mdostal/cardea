@@ -643,6 +643,9 @@ export interface InboxThreadRow {
   } | null;
 }
 
+/** Who owns an action item in a call's notes (PANT-3308). */
+export type CallNotesOwner = 'operator' | 'caller' | 'receptionist' | 'someone' | 'unassigned';
+
 export type CallReviewRating = 'good' | 'needs_work';
 /** What a reviewed call should have ended in, for its exported test case (PANT-2790). */
 export type CallReviewOutcome = 'forwarded' | 'message_taken' | 'ended';
@@ -743,6 +746,16 @@ export interface Operations {
       state: 'unavailable' | 'waiting' | 'compared' | 'no_match' | 'failed';
       cardea?: { seconds: number };
       circleback?: { seconds: number };
+    };
+  };
+  'calls.notes': {
+    input: { slug: string; id: string };
+    output: {
+      state: 'unavailable' | 'waiting' | 'written' | 'failed';
+      /** Titles and points are under `untrusted` (`topics[i].title`, `topics[i].points[j].text`). */
+      topics?: { points: Record<string, never>[] }[];
+      /** Text and a named owner are under `untrusted` (`actions[i].text`, `actions[i].owner_name`). */
+      actions?: { owner: CallNotesOwner; owner_name?: null }[];
     };
   };
   'calls.review': {

@@ -13,6 +13,7 @@ import INDEX from '../../../receptionist/src/operations/index.ts?raw';
 import {
   callsCompareOperation,
   callsListOperation,
+  callsNotesOperation,
   callsShowOperation,
 } from '../../../receptionist/src/operations/ops/calls.ts';
 import { callsReviewsOperation } from '../../../receptionist/src/operations/ops/calls-review.ts';
@@ -49,6 +50,7 @@ const SCREEN_OPERATIONS = {
   callsListOperation,
   callsShowOperation,
   callsCompareOperation,
+  callsNotesOperation,
   callsReviewsOperation,
   messagesListOperation,
   messagesShowOperation,
@@ -61,6 +63,7 @@ const USED = [
   'calls.list',
   'calls.show',
   'calls.compare',
+  'calls.notes',
   'calls.reviews',
   'messages.list',
   'messages.show',
@@ -105,6 +108,23 @@ interface Exchange {
 /** Answers from the fixtures and records each input with the answer the screen got. */
 function recordingHandlers(log: Exchange[]): Handlers {
   const answers: Record<string, (input: never) => CallResult<unknown>> = {
+    'calls.notes': () =>
+      done(
+        {
+          state: 'written',
+          topics: [{ points: [{}] }],
+          actions: [{ owner: 'someone' }, { owner: 'caller', owner_name: null }],
+        },
+        Object.fromEntries(
+          [
+            'topics[0].title',
+            'topics[0].points[0].text',
+            'actions[0].text',
+            'actions[0].owner_name',
+            'actions[1].text',
+          ].map((path) => [path, { source: 'summary' as const, text: 'Example data', truncated: false }]),
+        ),
+      ),
     'calls.compare': () =>
       done(
         { state: 'compared', cardea: { seconds: 95 }, circleback: { seconds: 98 } },
