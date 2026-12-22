@@ -6,6 +6,7 @@
 // changes either of them (B5.24, B5.27); see the settings service and src/settings/safety.ts.
 import { isSupportedCountry } from 'libphonenumber-js';
 import { z } from 'zod';
+import { STT_CAPABILITY, VOICE_RUNTIME_CAPABILITY } from '../capabilities.js';
 import { AUTONOMY_MODES } from '../channels/autonomy.js';
 import { accountLabel, connectionKey } from '../channels/connection.js';
 
@@ -365,7 +366,7 @@ export const MEETING_SELECT = ['attendee', 'every_event'] as const;
 /** The ways into a meeting, in the order they are tried by default (D33). */
 export const JOIN_KINDS = ['dial_in', 'browser', 'hosted'] as const;
 export type JoinKind = (typeof JOIN_KINDS)[number];
-export const MEETING_STT = ['captions', 'stt.google', 'voice_runtime'] as const;
+export const MEETING_STT = ['captions', 'stt.google', VOICE_RUNTIME_CAPABILITY] as const;
 /** What is a turn in a meeting: everything said, or only what is said to the receptionist. */
 export const MEETING_LISTEN = ['conversation', 'addressed'] as const;
 /**
@@ -460,7 +461,7 @@ const meetings = z.strictObject({
     .refine(noRepeats, joinOrder)
     .optional(),
   record_audio: flag('meetings.record_audio').optional(),
-  stt: meetingChoice('stt', MEETING_STT),
+  stt: meetingChoice(STT_CAPABILITY, MEETING_STT),
   listen: meetingChoice('listen', MEETING_LISTEN),
   stance: meetingChoice('stance', MEETING_STANCE),
   dial_in: z

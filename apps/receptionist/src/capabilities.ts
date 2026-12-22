@@ -34,6 +34,8 @@ export const CAPABILITY_IDS: readonly CapabilityId[] = Object.freeze([
 
 export type CapabilityId = EngineCapabilityId | ApplicationCapabilityId;
 
+export const STT_CAPABILITY = 'stt' satisfies CapabilityId;
+export const VOICE_RUNTIME_CAPABILITY = 'voice_runtime' satisfies CapabilityId;
 export const BOOKING_CAPABILITY: CapabilityId = 'booking';
 
 /** What the operator reads of a capability this build has no adapter for. */

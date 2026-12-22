@@ -36,7 +36,7 @@ export const JOIN_MEETINGS_KEY = 'meetings.join';
 /** What an existing receptionist uses now; Enter keeps it. */
 export type InvitationsAsk = Pick<MeetingSettings, 'select' | 'invite_address' | 'opening_line'> & {
   /** Whether it joins meetings now: Enter keeps it ('off' means it does not). */
-  stt?: MeetingSettings['stt'];
+  stt?: (typeof MEETING_STT)[number];
   auto_join?: MeetingSettings['auto_join'];
   /** Whether at least one configured meeting joiner can record audio. */
   canRecord?: boolean;

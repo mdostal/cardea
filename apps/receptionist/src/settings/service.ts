@@ -23,7 +23,7 @@ import {
 } from '../answers/account-rules.js';
 import { isAnswering } from '../answers/provider.js';
 import { ANSWERS_BLOCK, answerRulesOf, changedAnswerRules, widenedAnswers } from '../answers/rules.js';
-import { BOOKING_CAPABILITY } from '../capabilities.js';
+import { BOOKING_CAPABILITY, STT_CAPABILITY } from '../capabilities.js';
 import {
   AUTONOMY_MODES,
   type Autonomy,
@@ -615,7 +615,15 @@ const meetingAddress = (key: 'invite_address' | 'operator_address'): Settable<st
 
 /** A meeting key that holds one of a closed set of words, or a flag. */
 const meetingWord = <
-  K extends 'auto_join' | 'select' | 'stt' | 'listen' | 'stance' | 'record_audio' | 'ai_clients_may_join' | 'say_title',
+  K extends
+    | 'auto_join'
+    | 'select'
+    | typeof STT_CAPABILITY
+    | 'listen'
+    | 'stance'
+    | 'record_audio'
+    | 'ai_clients_may_join'
+    | 'say_title',
 >(
   key: K,
   allowed: string,
@@ -978,7 +986,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     write: (document, value) => withMeetings(document, { order: [...value] }),
   } satisfies Settable<MeetingSettings['order']>,
   'meetings.record_audio': meetingWord('record_audio', 'true or false', bool),
-  'meetings.stt': meetingWord('stt', MEETING_STT.join(' or '), oneOf(MEETING_STT)),
+  'meetings.stt': meetingWord(STT_CAPABILITY, MEETING_STT.join(' or '), oneOf(MEETING_STT)),
   'meetings.listen': meetingWord('listen', MEETING_LISTEN.join(' or '), oneOf(MEETING_LISTEN)),
   'meetings.stance': meetingWord('stance', MEETING_STANCE.join(' or '), oneOf(MEETING_STANCE)),
   'meetings.opening_line': meetingText('opening_line', MEETING_OPENING_LINE_MAX),
