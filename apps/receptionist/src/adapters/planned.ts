@@ -49,13 +49,6 @@ export const PLANNED_ADAPTERS: readonly PlannedAdapter[] = Object.freeze([
     about: 'A phone company account that holds your number.',
     ticket: 'PANT-3026',
   },
-  {
-    id: 'numbers.sinch',
-    capability: 'numbers',
-    label: 'Sinch',
-    about: 'A phone company account that holds your number.',
-    ticket: 'PANT-3027',
-  },
   // Servers to rent, for the "rent a server for me" choice of "Where it runs". Each is approval-required
   // when it is built (D41); OVH US is first.
   {

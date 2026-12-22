@@ -14,6 +14,7 @@ import { meetHostedDescriptor } from '../adapters/channel/meet-hosted/descriptor
 import { PLIVO } from '../adapters/channel/phone-plivo/adapter.js';
 import { plivoDescriptor } from '../adapters/channel/phone-plivo/descriptor.js';
 import { signalWireDescriptor } from '../adapters/channel/phone-signalwire/descriptor.js';
+import { sinchDescriptor } from '../adapters/channel/phone-sinch/descriptor.js';
 import { phoneTwilioDescriptor } from '../adapters/channel/phone-twilio/descriptor.js';
 import { type CallOwners, createCallOwners } from '../adapters/channel/phone-twilio/owners.js';
 import {
@@ -28,10 +29,12 @@ import {
   phoneTwilioUnwired,
   plivoUnwired,
   signalWireUnwired,
+  sinchUnwired,
 } from '../adapters/index.js';
 import { LLM_KEY_SECRET } from '../adapters/llm/descriptor-common.js';
 import { mnemosyneSpacesHere } from '../adapters/memory/mnemosyne/index.js';
 import type { PlivoNumbers } from '../adapters/numbers/plivo/adapter.js';
+import type { SinchNumbers } from '../adapters/numbers/sinch/adapter.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
 import { roomSoundClips } from '../adapters/room-sound/clips.js';
 import { googleSpeech } from '../adapters/tts/google.js';
@@ -1284,6 +1287,30 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       }),
     ],
     [plivoUnwired, wiredPlivo],
+    [
+      sinchUnwired,
+      sinchDescriptor(async (scope) => {
+        const origin = made.get(scope);
+        if (!origin) throw new Error('Unknown Sinch scope');
+        return {
+          ...(await wirePhone(scope)),
+          async resolveLine() {
+            return undefined;
+          },
+          async tts() {
+            const resolved = await origin.runtime.resolver.get(scope.id, 'tts');
+            return resolved.ok ? (resolved.instance as TtsAdapter) : undefined;
+          },
+          // The Sinch account comes from the receptionist's numbers adapter: one key for both.
+          async sinch() {
+            const resolved = await origin.runtime.resolver.get(scope.id, 'numbers');
+            return resolved.ok && resolved.adapterId === 'numbers.sinch'
+              ? (resolved.instance as SinchNumbers)
+              : undefined;
+          },
+        };
+      }),
+    ],
     [
       livekitUnwired,
       livekitRuntimeDescriptor({

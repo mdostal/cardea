@@ -11,7 +11,12 @@ import { type CountryCode, getExampleNumber, isSupportedCountry, parsePhoneNumbe
 import examples from 'libphonenumber-js/mobile/examples';
 
 /** The answers that name the country a carrier searches numbers in. */
-const CARRIER_COUNTRY_KEYS = ['numbers.twilio.country', 'numbers.plivo.country', 'numbers.signalwire.country'] as const;
+const CARRIER_COUNTRY_KEYS = [
+  'numbers.twilio.country',
+  'numbers.plivo.country',
+  'numbers.signalwire.country',
+  'numbers.sinch.country',
+] as const;
 
 /** The region of a locale like `en-GB`, when it names one. */
 export function localeCountry(locale: string | undefined): CountryCode | undefined {

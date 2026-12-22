@@ -471,6 +471,8 @@ export function planSetup(
     (answers['adapters.numbers'] === 'numbers.signalwire')
   )
     return refused('Choose SignalWire for both calls and numbers.');
+  if ((answers['adapters.channel'] === 'channel.phone-sinch') !== (answers['adapters.numbers'] === 'numbers.sinch'))
+    return refused('Choose Sinch for both calls and numbers.');
   if ((answers['adapters.channel'] === 'channel.phone-plivo') !== (answers['adapters.numbers'] === 'numbers.plivo'))
     return refused('Choose Plivo for both calls and numbers.');
   if (answers[CHARACTER_MODE_KEY] === FLAYR) {

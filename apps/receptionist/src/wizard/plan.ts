@@ -423,6 +423,8 @@ function choiceStep(
         (id) =>
           id !== 'numbers.signalwire' &&
           id !== 'channel.phone-signalwire' &&
+          id !== 'numbers.sinch' &&
+          id !== 'channel.phone-sinch' &&
           id !== 'numbers.plivo' &&
           id !== 'channel.phone-plivo',
       ).length === 1)
@@ -583,12 +585,15 @@ function resolve(
   const carrierDefault = hasPlivo && !legacyTwilio ? 'plivo' : 'twilio';
   const carriers = ['plivo', 'twilio'];
   if (registry.get('numbers.signalwire') && registry.get('channel.phone-signalwire')) carriers.push('signalwire');
+  if (registry.get('numbers.sinch') && registry.get('channel.phone-sinch')) carriers.push('sinch');
   const phonePath: Readonly<Record<string, string>> =
     answers['reach.carrier'] === 'signalwire'
       ? { ...PHONE_PATH_ADAPTERS, channel: 'channel.phone-signalwire', numbers: 'numbers.signalwire' }
-      : (answers['reach.carrier'] ?? carrierDefault) === 'plivo'
-        ? { ...PHONE_PATH_ADAPTERS, channel: 'channel.phone-plivo', numbers: 'numbers.plivo' }
-        : PHONE_PATH_ADAPTERS;
+      : answers['reach.carrier'] === 'sinch'
+        ? { ...PHONE_PATH_ADAPTERS, channel: 'channel.phone-sinch', numbers: 'numbers.sinch' }
+        : (answers['reach.carrier'] ?? carrierDefault) === 'plivo'
+          ? { ...PHONE_PATH_ADAPTERS, channel: 'channel.phone-plivo', numbers: 'numbers.plivo' }
+          : PHONE_PATH_ADAPTERS;
   /** The phone path's own steps apply once its adapters are chosen. */
   let stagesNumber = false;
   let needsPublicAddress = false;
