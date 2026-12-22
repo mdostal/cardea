@@ -309,6 +309,7 @@ it('the terminal says prices are on request and streams are a preview, then buys
       'llm.openai.API_KEY': MODEL_KEY,
       'screening.fit_criteria': FIT_CRITERIA,
       'forward.number': FORWARD_NUMBER,
+      'phone.skip': false,
       'reach.phone': true,
       'reach.carrier': 'sinch',
       'numbers.sinch.PROJECT_ID': SINCH_KEYS.projectId,

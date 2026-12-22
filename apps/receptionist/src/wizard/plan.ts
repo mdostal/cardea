@@ -550,8 +550,6 @@ function storageStep(answers: Answers): CoreWizardStep {
 }
 
 export interface WizardPlanOptions {
-  /** An answers file never opts into a phone line by accepting defaults. */
-  readonly scripted?: boolean;
   /** Browser settings filters the full plan to one capability. */
   readonly settings?: boolean;
   /**
@@ -563,9 +561,10 @@ export interface WizardPlanOptions {
   /** The short names (slugs) of the receptionists that exist: the suggested short name avoids them. */
   readonly takenSlugs?: readonly string[];
   /**
-   * A scripted run (an answers file, flags with --yes). It may leave out what only a person at the
-   * terminal may change on a receptionist that exists, such as the address invitations are sent to (D41,
-   * PANT-3220): that is kept as stored, so the run is never stopped for an answer it could not use.
+   * A scripted run (an answers file, flags with --yes). It never opts into a phone line by accepting
+   * defaults, and may leave out what only a person at the terminal may change on a receptionist that
+   * exists, such as the address invitations are sent to (D41, PANT-3220): that is kept as stored, so
+   * the run is never stopped for an answer it could not use.
    */
   readonly scripted?: boolean;
 }
