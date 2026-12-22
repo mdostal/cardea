@@ -16,7 +16,6 @@ export function googleListening(key: Secret, vocabulary: string[], url = endpoin
     const socket = new WebSocket(url, { headers: { 'x-goog-api-key': key.reveal() }, maxPayload: 65536 });
     let ready = false;
     let closed = false;
-    let words = '';
     const waiting: string[] = [];
     const timeout = setTimeout(fail, 3000);
     function close() {
@@ -37,6 +36,7 @@ export function googleListening(key: Secret, vocabulary: string[], url = endpoin
         JSON.stringify({
           setup: {
             model: 'models/gemini-3.5-transcribe-live',
+            generationConfig: { responseModalities: ['TEXT'] },
             inputAudioTranscription: { customVocabulary: vocabulary },
           },
         }),
@@ -53,15 +53,9 @@ export function googleListening(key: Secret, vocabulary: string[], url = endpoin
           for (const frame of waiting.splice(0)) socket.send(frame);
           return;
         }
-        const transcript = message.serverContent?.inputTranscription;
-        if (!ready || !transcript) return;
-        if (typeof transcript.text === 'string') words += transcript.text;
-        if (words.length > 4000) return fail();
-        if (transcript.finished === true) {
-          const text = words.trim();
-          words = '';
-          if (text) final(text);
-        }
+        // Transcribe Live sends hypotheses separately in interimInputTranscription.
+        const text = message.serverContent?.inputTranscription?.text;
+        if (ready && typeof text === 'string' && text.trim()) final(text.trim());
       } catch {
         fail();
       }
