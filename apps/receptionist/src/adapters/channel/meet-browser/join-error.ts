@@ -14,6 +14,7 @@ export interface JoinErrorInfo {
 }
 
 const MAX_MESSAGE = 200;
+const PLAYWRIGHT_CALL = /^(?:page|frame|locator|browser|browserType|browserContext|elementHandle|keyboard|mouse)\.[A-Za-z]+: /;
 
 /** The reason a known cause gets, or `provider_error` for anything else. */
 export function joinFailureOf(error: unknown): JoinFailure {
@@ -35,7 +36,10 @@ function cleanMessage(raw: unknown): string {
   if (typeof raw !== 'string') return '';
   // Playwright appends a call log and selectors on later lines; the first line says what went wrong.
   const first = (raw.split(/\r?\n/, 1)[0] ?? '').split(/\bCall log:/)[0] ?? '';
+  // A Playwright message starts with the call that failed (`page.goto: `); that name is kept as it is.
+  const call = PLAYWRIGHT_CALL.exec(first)?.[0] ?? '';
   const cleaned = first
+    .slice(call.length)
     .replace(/\b[a-z][a-z0-9+.-]*:\/\/\S*/gi, '<link>')
     .replace(/\b[a-z]{3}-[a-z]{4}-[a-z]{3}\b/gi, '<code>')
     .replace(/[^\s@<>]+@[^\s@<>]+/g, '<address>')
@@ -46,5 +50,6 @@ function cleanMessage(raw: unknown): string {
     // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are removed from the log.
     .replace(/[\u0000-\u001f\u007f]/g, '')
     .trim();
-  return cleaned.length > MAX_MESSAGE ? `${cleaned.slice(0, MAX_MESSAGE)}…` : cleaned;
+  const message = call + cleaned;
+  return message.length > MAX_MESSAGE ? `${message.slice(0, MAX_MESSAGE)}…` : message;
 }

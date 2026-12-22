@@ -158,6 +158,7 @@ import { scopeFor } from './scopes.js';
 import type { MemoryProbe } from './seat-memory.js';
 import { channelFindings } from './service-view.js';
 import { runStartHooks, type StartHook, type StartHookContext, startHooks } from './start-hooks.js';
+import { chromeWarnings } from './start-warnings.js';
 import { receptionistStatus } from './status.js';
 import { createStorageServices } from './storage-services.js';
 import { createStoredTalk } from './stored-talk.js';
@@ -202,6 +203,8 @@ export interface StartedService {
   readonly receptionists: readonly ReceptionistStatus[];
   /** The slugs of the ready receptionists whose settings name an adapter with public routes (a phone channel). */
   readonly answering: readonly string[];
+  /** What `start` warns about: a receptionist that joins meetings by browser with no Chrome found. */
+  readonly warnings: readonly string[];
   readonly listeners: Listeners;
   /** The process's conversation event bus and live journal; the event stream follows them. */
   readonly events: { readonly bus: ConversationEventBus; readonly journal: LiveJournal };
@@ -506,6 +509,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     config = { operator: requested.operator };
   }
   const answering = routed.length === 0 ? [] : await usingRoutedAdapter(mechanism, home, receptionists, routed);
+  const warnings = await chromeWarnings(home, receptionists);
+  for (const warning of warnings) logger.warn(warning);
   if (requested.public === undefined && routed.length > 0) {
     if (answering.length > 0) {
       config = withDefaultPublicListener(requested, env);
@@ -971,6 +976,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     receptionists,
     // Without the public listener nothing can reach a routed adapter.
     answering: listeners.public === undefined ? [] : answering,
+    warnings,
     listeners,
     events: { bus, journal },
     channels: () => connected?.views() ?? [],
