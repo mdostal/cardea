@@ -7,16 +7,15 @@ methodology: bdd
 depends_on:
 - s14-sync-engine
 wave: S14-W5
-action_id: S14-07
+action_id: S14-09
 ticket: TBD
 description: |
-  WHAT. `note_mode` per rule: `link` (description `Cardea block <short id>`, resolved by `cardea blocks show <id>` and the operator UI only), `plain` (source connection name and title as text, max 200), or `none`.
-  WHY. PANT-2553 ask 4.
+  WHAT. `note_mode` per rule: `link` (the description is `Cardea block <short id>`, resolved by `cardea blocks show <id>` and the operator UI only) or `none` (no description).
+  WHY. PANT-2553 ask 4. Grill G2, G12: no source text on a calendar that is not the companion calendar (D4).
 
   IN SCOPE.
-  - Default as the operator answers plan Q1 (recommended `link`).
-  - Choosing `plain` for a target warns that anyone with "see all event details" or edit rights on it sees the note; over API or MCP it is a pending approval.
-  - `blocks.show` returns the source title in the `untrusted` field only.
+  - There is no mode that writes the source's name or title onto the calendar.
+  - `blocks.show` returns the source title only in the `untrusted` field and only to the CLI and an operator-UI session. An MCP client with `read` scope gets times, rule and connection ids only.
 
   OUT OF SCOPE. Resolving a link from outside the operator listener.
 
@@ -24,11 +23,12 @@ description: |
 
   PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
 acceptance_criteria:
-- 'S14.26 — Given `link` mode and a canary source title, When a block is written, Then its description holds only the short id, and `blocks.show <id>` returns the title in `untrusted`. Test: `apps/receptionist/test/blocks/notes-link.test.ts`'
-- 'S14.27 — Given an API client, When it sets a rule to `plain`, Then only a pending approval is created. Test: `apps/receptionist/test/operations/blocks-notes-approval.test.ts`'
+- 'S14.37 — Given `link` mode and a canary source title, When a block is written, Then its description holds only the short id, and `blocks.show <id>` on the CLI returns the title in `untrusted`. Test: `apps/receptionist/test/blocks/notes-link.test.ts`'
+- 'S14.38 — Given an MCP client with `read` scope, When it calls `blocks.show` or `blocks.list`, Then the canary title is in no field of the answer. Test: `apps/receptionist/test/operations/blocks-show-mcp.test.ts`'
 context:
   key_files:
   - apps/receptionist/src/operations/ops/
+  - apps/receptionist/src/control/untrusted.ts
 references:
 - .pHive/epics/cardea-s14-calendar-blocks/docs/plan.md
 - .pHive/epics/cardea-s14-calendar-blocks/docs/grill-record.md

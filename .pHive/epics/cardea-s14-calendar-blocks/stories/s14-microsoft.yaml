@@ -6,29 +6,29 @@ complexity: large
 methodology: bdd
 depends_on:
 - s14-block-contract
-wave: S14-W3
-action_id: S14-04
+wave: S14-W4
+action_id: S14-06
 ticket: TBD
 description: |
-  WHAT. A Microsoft Graph connection: reader (`calendarView`, UTC) and `blocks.microsoft` writer (mark in a fixed-GUID single-value extended property, `sensitivity: private`, `showAs: busy`, no reminder, no attendees), signed in with the device-code flow in the terminal with the operator's own app registration.
+  WHAT. A Microsoft Graph account: a reader (`calendarView` in UTC, `$expand` of single-value extended properties) and a `blocks.microsoft` writer (the mark in a fixed-GUID single-value extended property, `sensitivity: private`, `showAs: busy`, no reminder, no attendees). The operator signs in with the device-code flow in the terminal, using their own app registration.
   WHY. PANT-2553 ask 2; D57 makes this the one exception to D49.
 
   IN SCOPE.
-  - Permissions `Calendars.ReadWrite` and `offline_access`; refresh token in the install secret store.
-  - When the tenant requires admin consent, the wizard says so and offers the calendar's published ICS address through `ics-feed` as a source-only connection (plan Q4).
-  - The reader passes the calendar read suite; the writer passes the calendar_blocks suite, both against recorded-response fakes.
+  - Permissions are `Calendars.ReadWrite` and `offline_access`. The refresh token is kept in the install secret store. The wizard says the app registration needs "Allow public client flows".
+  - When the tenant requires admin consent, the wizard says so and offers the published ICS address through `ics-feed` as a source-only connection, noting that it may lag by hours (plan Q4).
+  - The reader passes the calendar read suite, and the writer passes the calendar_blocks suite, both against recorded-response fakes. Graph details are checked against the provider's documentation (not verified yet, grill G19).
   - `docs/adapters.md` and `docs/calendar.md` say this is the one Microsoft adapter, for D57.
 
-  OUT OF SCOPE. Shared mailboxes, other Microsoft calendars than the signed-in user's, Graph subscriptions.
+  OUT OF SCOPE. Shared mailboxes, Microsoft calendars other than the signed-in user's, Graph subscriptions.
 
   SHARED RULES. Text from outside (calendar event titles, descriptions, attendees, organisers) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line, an event or a block mark. Never commit personal names, real addresses, calendar ids or URLs, or secrets (D60). Accounts, clients and keys come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
 
   PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
 acceptance_criteria:
-- 'S14.12 — Given the Graph fake, When the calendar read suite runs against the Microsoft reader, Then it passes, including a moved and a cancelled occurrence of a series. Test: `apps/receptionist/test/adapters/calendar/microsoft.test.ts`'
-- 'S14.13 — Given the Graph fake, When the calendar_blocks suite runs against `blocks.microsoft`, Then it passes. Test: `apps/receptionist/test/adapters/blocks/microsoft.test.ts`'
-- 'S14.14 — Given the device-code flow, When it is started from the API, MCP or the browser, Then it is refused; at the terminal the refresh token is stored only in the secret store. Test: `apps/receptionist/test/wizard/microsoft-device-code.test.ts`'
-- 'S14.15 — Given a consent answer that needs an administrator, When the wizard sees it, Then it offers the feed address, and the resulting connection has `can_write: false`. Test: `apps/receptionist/test/wizard/microsoft-admin-consent.test.ts`'
+- 'S14.19 — Given the Graph fake, When the calendar read suite runs against the Microsoft reader, Then it passes, including a moved and a cancelled occurrence of a series and a marked block. Test: `apps/receptionist/test/adapters/calendar/microsoft.test.ts`'
+- 'S14.20 — Given the Graph fake, When the calendar_blocks suite runs against `blocks.microsoft`, Then it passes. Test: `apps/receptionist/test/adapters/blocks/microsoft.test.ts`'
+- 'S14.21 — Given the device-code flow, When it is started from the API, MCP or the browser, Then it is refused; at the terminal the refresh token is stored only in the secret store. Test: `apps/receptionist/test/wizard/microsoft-device-code.test.ts`'
+- 'S14.22 — Given a consent answer that needs an administrator, When the wizard sees it, Then it offers the feed address, and the resulting connection has `can_write: false`. Test: `apps/receptionist/test/wizard/microsoft-admin-consent.test.ts`'
 context:
   key_files:
   - apps/receptionist/src/adapters/calendar/

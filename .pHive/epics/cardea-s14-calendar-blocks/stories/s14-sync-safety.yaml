@@ -7,16 +7,18 @@ methodology: bdd
 depends_on:
 - s14-sync-engine
 wave: S14-W5
-action_id: S14-08
+action_id: S14-10
 ticket: TBD
 description: |
-  WHAT. Operations `blocks.sync --dry-run [--rule]`, `blocks.list <connection>`, `blocks.remove-all <connection> [--rule]`, `blocks.undo <run>`, `blocks.runs`, `blocks.run <id>`.
-  WHY. PANT-2553 ask 6.
+  WHAT. Operations `blocks.sync --dry-run [--rule] [--initial-fill N]`, `blocks.list <connection>`, `blocks.remove-all <connection> [--rule]`, `blocks.undo <run>`, `blocks.runs` and `blocks.run <id>`.
+  WHY. PANT-2553 ask 6. Grill G6, G8.
 
   IN SCOPE.
-  - A dry run writes nothing, shows counts per target and times only, and is recorded as the dry run of the rule's current shape.
-  - `remove-all` deletes every block marked by this install in the calendar, also ones missing from the state table (found by `listMarked`), and disables the rules that target it; it runs at once from any surface and, over API or MCP, notifies the operator.
-  - `undo` reverses only changes whose block still matches what the run wrote; others are listed as skipped.
+  - A dry run writes nothing, shows counts per target with times only, the total number of changes and an estimated time to converge, and is recorded as the dry run of the rule's current shape.
+  - A one-time first fill of up to 2000 changes for the first run after enabling, given in the terminal or approved over API or MCP.
+  - `blocks.list` shows each block as `live`, `tombstoned` or `orphaned`.
+  - `remove-all` deletes every block of this install in the calendar, including ones missing from the state table (found by `listMarked`), and disables the rules that target it. It runs at once from any surface and, over API or MCP, notifies the operator.
+  - `undo` first disables the rules involved, then reverses only changes whose block still matches what the run wrote. Others are listed as skipped.
 
   OUT OF SCOPE. The UI (s14-operator-ui).
 
@@ -24,10 +26,11 @@ description: |
 
   PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
 acceptance_criteria:
-- 'S14.28 — Given a new rule, When a dry run is asked, Then the fakes record no write and the plan lists the creates per target. Test: `apps/receptionist/test/blocks/dry-run.test.ts`'
-- 'S14.29 — Given a calendar with the operator''s events, ten blocks and one orphaned marked block, When `remove-all` runs, Then only the eleven marked events are gone. Test: `apps/receptionist/test/blocks/remove-all.test.ts`'
-- 'S14.30 — Given a run that made five blocks, one since moved by its sync, When `undo` runs, Then four are removed and one is listed as skipped. Test: `apps/receptionist/test/blocks/undo.test.ts`'
-- 'S14.31 — Given the parity test, When it runs, Then every `blocks.*` operation is on CLI, API and MCP. Test: `apps/receptionist/test/operations/parity.test.ts`'
+- 'S14.39 — Given a new rule, When a dry run is asked, Then the fakes record no write and the plan lists creates per target, the total and a time to converge. Test: `apps/receptionist/test/blocks/dry-run.test.ts`'
+- 'S14.40 — Given a calendar with the operator''s events, ten blocks and one orphaned marked block, When `remove-all` runs, Then only the eleven marked events are gone. Test: `apps/receptionist/test/blocks/remove-all.test.ts`'
+- 'S14.41 — Given a run that made five blocks, one since moved by its sync, When `undo` runs, Then its rule is disabled, four are removed, one is listed as skipped, and the next sync makes nothing. Test: `apps/receptionist/test/blocks/undo.test.ts`'
+- 'S14.42 — Given 3600 wanted creates and a first fill of 2000, When the first run after enabling runs, Then 2000 are made and later runs use the normal limit. Test: `apps/receptionist/test/blocks/initial-fill.test.ts`'
+- 'S14.43 — Given the parity test, When it runs, Then every `blocks.*` operation is on CLI, API and MCP. Test: `apps/receptionist/test/operations/parity.test.ts`'
 context:
   key_files:
   - apps/receptionist/src/operations/ops/

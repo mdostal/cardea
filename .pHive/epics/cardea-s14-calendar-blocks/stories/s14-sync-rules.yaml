@@ -7,17 +7,18 @@ methodology: bdd
 depends_on:
 - s14-connections
 wave: S14-W2
-action_id: S14-05
+action_id: S14-07
 ticket: TBD
 description: |
-  WHAT. Install-level rules `{ id, name, from, to, title, working_hours, count, days_ahead, note_mode, enabled }` and operations `blocks.rules.list/show/set/enable/disable/remove`.
-  WHY. PANT-2553 asks 3 and 8.
+  WHAT. Install-level rules `{ id, name, from, to, title, working_hours, count, days_ahead, note_mode, enabled }`, settings `blocks.max_changes_per_run` and `blocks.sync_minutes`, and operations `blocks.rules.list/show/set/enable/disable/remove`.
+  WHY. PANT-2553 asks 3 and 8. Grill G8, G11.
 
   IN SCOPE.
-  - `from` and `to` are lists of connection ids or `all`; `all` never includes the target itself and never a connection with `can_write: false` as a target.
-  - Defaults: title "Busy" (operator text, single line, max 100, never from the source), counts all-day no, tentative yes, free no; days_ahead 14 (max 60); working hours absent means all day.
-  - Over API or MCP, enabling, adding a source or target, or widening days or counts is a pending approval (D41); disabling, narrowing and removing run at once.
-  - A rule cannot be enabled without a recorded dry run of its current shape (s14-sync-safety writes it; until then enable is refused).
+  - `from` and `to` are lists of connection ids or `all`. `all` never includes the target itself, never a `can_write: false` connection as a target, and never `concierge` as a source.
+  - Defaults: title "Busy" (operator text, single line, max 100, never taken from the source); counts all-day no, tentative yes, free no; declined and cancelled events never count; days_ahead 14 (max 60); no working hours means all day; note_mode `link`.
+  - Over API or MCP these are pending approvals (D41) through `approvalRequiredWhen`: enabling, adding a source or target, widening days or counts, changing the title, note_mode `none` to `link`, raising `max_changes_per_run`, lowering `sync_minutes`. Disabling, narrowing and removing run at once.
+  - Disabling keeps the rule's blocks as they are. Removing asks whether to remove its blocks (default yes); if not, they show as `orphaned`.
+  - A rule cannot be enabled without a recorded dry run of its current shape; until s14-sync-safety writes one, enable is refused.
 
   OUT OF SCOPE. Running the sync.
 
@@ -25,12 +26,14 @@ description: |
 
   PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
 acceptance_criteria:
-- 'S14.16 — Given an API or MCP client, When it enables a rule or widens one, Then only a pending approval is created; When it disables or narrows one, Then it runs. Test: `apps/receptionist/test/operations/blocks-rules-approval.test.ts`'
-- 'S14.17 — Given a rule `all` to `all` over four connections, one read-only, When it is expanded, Then there are nine directions and none targets its own source or the read-only one. Test: `apps/receptionist/test/blocks/rules-expand.test.ts`'
-- 'S14.18 — Given a rule with no dry run of its current shape, When enable is asked, Then it is refused with `dry_run_required`. Test: `apps/receptionist/test/operations/blocks-rules-enable.test.ts`'
+- 'S14.23 — Given an API or MCP client, When it enables a rule, widens one, changes its title or raises the change limit, Then only a pending approval is created; When it disables or narrows one, Then it runs. Test: `apps/receptionist/test/operations/blocks-rules-approval.test.ts`'
+- 'S14.24 — Given a rule `all` to `all` over four connections, one read-only, When it is expanded, Then there are nine directions and none targets its own source or the read-only one. Test: `apps/receptionist/test/blocks/rules-expand.test.ts`'
+- 'S14.25 — Given a rule with no dry run of its current shape, When enable is asked, Then it is refused with `dry_run_required`. Test: `apps/receptionist/test/operations/blocks-rules-enable.test.ts`'
+- 'S14.26 — Given a rule with blocks, When it is removed keeping its blocks, Then they are listed as `orphaned`. Test: `apps/receptionist/test/operations/blocks-rules-remove.test.ts`'
 context:
   key_files:
   - apps/receptionist/src/operations/ops/
+  - apps/receptionist/src/operations/registry.ts
   - apps/receptionist/src/settings/protected.ts
 references:
 - .pHive/epics/cardea-s14-calendar-blocks/docs/plan.md

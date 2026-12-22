@@ -1,6 +1,6 @@
 id: s14-connections
 epic: cardea-s14-calendar-blocks
-title: Install-level calendar connections
+title: Install-level calendar accounts and connections
 status: pending
 complexity: large
 methodology: bdd
@@ -9,32 +9,36 @@ wave: S14-W1
 action_id: S14-01
 ticket: TBD
 description: |
-  WHAT. An install-level registry of calendar connections, any number, each with a name, a colour, an adapter and an account label, and operations `calendar.connections.list/show/add/rename/recolour/test/remove` on CLI, API and MCP (`cardea calendar connect` runs the adapter's existing wizard steps at install level).
-  WHY. PANT-2553 ask 1. Every later story reads and writes through connections.
+  WHAT. An install-level registry of calendar accounts (`account_id`, adapter, account label, scopes, secrets) and calendar connections under them (`id`, name, colour, calendar, `can_write`), an install id, and operations `calendar.accounts.list/add/remove` and `calendar.connections.list/show/add/rename/recolour/test/remove`.
+  WHY. PANT-2553 ask 1. Every later story reads and writes through connections. Grill G3, G4, G10, G11.
 
   IN SCOPE.
-  - Store `{ id, name, colour, adapter, account_label, settings, can_write }` in the install registry; secrets in the install secret store under the connection id, never in settings, events, approvals or logs.
-  - Adapters are the existing reader adapters (`google`, `caldav`, `ics-feed`, `calcom`, `calendly`) given at install level; `can_write` stays false until a writer story sets it.
-  - Over API or MCP, `add` (an adapter choice and a secret) is a pending approval (D41); rename, recolour and test run. `remove` is refused while a rule or a receptionist setting uses the connection.
-  - Migration: the concierge Google account (`concierge.google.*`) becomes connection `concierge` with its secrets moved, readers unchanged; a no-op on an empty home (plan Q6).
-  - Account addresses shown masked outside the terminal.
+  - Secrets are stored per account in the install secret store, never in settings, events, approvals or logs. Ten calendars in two accounts need two consents.
+  - Adapters are the existing reader adapters (`google`, `caldav`, `ics-feed`, `calcom`, `calendly`), given at install level. `can_write` stays false until a writer story sets it.
+  - A random install id is generated once, kept in the install database, and carried by backup and restore and a host move (the block mark depends on it).
+  - Two connections that resolve to the same provider calendar id are refused, even across accounts.
+  - `calendar.accounts.add` runs only in the terminal (consent or device code) and has a written exclusion from API and MCP in `operations/exclusions.ts`. Adding a calendar under an existing account over API or MCP is a pending approval (D41). Rename, recolour and test run at once. Remove is refused while a rule or receptionist setting uses it.
+  - Account addresses are masked outside the terminal. Calendar names from the provider are returned as `untrusted`.
 
-  OUT OF SCOPE. Giving a connection to a receptionist (s14-free-times for busy times; PANT-2554 grants for the rest). Writing (s14-block-contract).
+  OUT OF SCOPE. The concierge migration (s14-concierge-connection). Giving a connection to a receptionist (s14-free-times for busy times; PANT-2554 grants for the rest). Writing (s14-block-contract).
 
   SHARED RULES. Text from outside (calendar event titles, descriptions, attendees, organisers) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line, an event or a block mark. Never commit personal names, real addresses, calendar ids or URLs, or secrets (D60). Accounts, clients and keys come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
 
   PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
 acceptance_criteria:
-- 'S14.01 — Given a fresh install, When the operator adds three connections in the terminal, Then `calendar.connections.list` shows each with name, colour, adapter and a masked account, and no secret appears in the output, the settings file or the log. Test: `apps/receptionist/test/calendar-connections/registry.test.ts`'
-- 'S14.02 — Given an API or MCP client, When it adds a connection, Then only a pending approval is created and no secret is stored until `cardea approve` runs. Test: `apps/receptionist/test/operations/calendar-connections-approval.test.ts`'
+- 'S14.01 — Given a fresh install, When the operator adds two accounts and three calendars in the terminal, Then `calendar.connections.list` shows each with name, colour, adapter and a masked account, and no secret is in the output, the settings file or the log. Test: `apps/receptionist/test/calendar-connections/registry.test.ts`'
+- 'S14.02 — Given an API or MCP client, When it adds a calendar under an existing account, Then only a pending approval is created; When it tries to add an account, Then the operation is not on that surface. Test: `apps/receptionist/test/operations/calendar-connections-approval.test.ts`'
 - 'S14.03 — Given a connection used by a rule or a receptionist, When remove is asked, Then it is refused naming the user, and nothing changes. Test: `apps/receptionist/test/operations/calendar-connections-remove.test.ts`'
-- 'S14.04 — Given a home with a concierge Google account, When it is opened by this version, Then a `concierge` connection exists, the concierge sync and plus-tag routing read the same events as before, and opening it again changes nothing. Test: `apps/receptionist/test/calendar-connections/migrate-concierge.test.ts`'
-- 'S14.05 — Given the parity test, When it runs, Then every `calendar.connections.*` operation is on CLI, API and MCP. Test: `apps/receptionist/test/operations/parity.test.ts`'
+- 'S14.04 — Given a calendar already connected through account A, When the same provider calendar id is added through account B, Then it is refused with `same_calendar`. Test: `apps/receptionist/test/calendar-connections/same-calendar.test.ts`'
+- 'S14.05 — Given an install, When it is backed up and restored into a new home, Then the install id is the same. Test: `apps/receptionist/test/calendar-connections/install-id.test.ts`'
+- 'S14.06 — Given the parity test, When it runs, Then every `calendar.accounts.*` and `calendar.connections.*` operation is on CLI, API and MCP or has a written exclusion. Test: `apps/receptionist/test/operations/parity.test.ts`'
 context:
   key_files:
   - apps/receptionist/src/settings/install.ts
   - apps/receptionist/src/adapters/calendar/
   - apps/receptionist/src/operations/ops/
+  - apps/receptionist/src/operations/exclusions.ts
+  - apps/receptionist/src/store/
 references:
 - .pHive/epics/cardea-s14-calendar-blocks/docs/plan.md
 - .pHive/epics/cardea-s14-calendar-blocks/docs/grill-record.md
