@@ -110,7 +110,7 @@ it('every calendar chosen in the browser becomes the receptionist plus one pendi
   // Approved at the terminal, the feed is in use and its link is in the receptionist's secrets.
   const approved = await p.h.run(['approve', approvalOf['feed-desk'] ?? ''], {
     isTerminal: true,
-    ask: async () => 'approve',
+    ask: async (question: string) => /Type "([A-Z0-9]+)" to apply this change/.exec(question)?.[1] ?? '',
   });
   expect(approved.exitCode, approved.err).toBe(0);
   expect(await calendarOf(browser, 'feed-desk')).toBe(CALENDAR_ICS_FEED_ID);

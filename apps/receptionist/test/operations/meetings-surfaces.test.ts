@@ -43,6 +43,10 @@ const PLAN = [
   ['meetings.capture.start', 'confirmed', 'write', false, { ...ONE, notice: 'chat' }],
   ['meetings.capture.stop', 'plain', 'write', true, ONE],
   ['meetings.capture.status', 'read', 'read', true, ONE],
+  // Notetaker fallback (PANT-2763): the operator's one tap, and the answer to the offer.
+  ['meetings.fallback.report', 'plain', 'write', true, ONE],
+  ['meetings.fallback.dismiss', 'plain', 'write', true, ONE],
+  ['meetings.fallback.status', 'read', 'read', true, ONE],
   ['meetings.contacts.extract', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1' }],
   ['meetings.contacts.list', 'read', 'read_sensitive', true, { slug: 'studio', id: 'meeting-1' }],
   ['meetings.contacts.approve', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1', contact: 'draft-1' }],
@@ -97,6 +101,7 @@ describe('meetings operations (J3.38)', () => {
         'meetings.joiners.status',
         'meetings.chat.list',
         'meetings.capture.status',
+        'meetings.fallback.status',
       ]);
     } finally {
       await full.close();

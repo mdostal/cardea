@@ -71,6 +71,10 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'meetings.capture.start': 'run',
   'meetings.capture.status': 'run',
   'meetings.capture.stop': 'run',
+  // The notetaker fallback (PANT-2763): "My notetaker was removed" and the offer, in the same panel.
+  'meetings.fallback.dismiss': 'run',
+  'meetings.fallback.report': 'run',
+  'meetings.fallback.status': 'run',
   // Booking requests beside held meetings on the Meetings screen.
   'booking.list': 'run',
   'booking.approve': 'run',

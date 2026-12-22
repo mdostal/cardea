@@ -39,7 +39,7 @@ import type { PlivoNumbers } from '../adapters/numbers/plivo/adapter.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
 import { roomSoundClips } from '../adapters/room-sound/clips.js';
 import { googleSpeech } from '../adapters/tts/google.js';
-import { takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
+import { GEMINI_LIVE_RUNTIME_ID, takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
 import { livekitRuntimeDescriptor, SPEECH_KEY_SECRET } from '../adapters/voice-runtime/livekit/descriptor.js';
 import { phoneRooms } from '../adapters/voice-runtime/livekit/phone.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
@@ -50,6 +50,7 @@ import { followCharacterState } from '../character/states.js';
 import { readInstalledCharacter } from '../character/store.js';
 import { meetingBotVoiceOf, withCharacterVoice, writeMeetingBotEnvFile } from '../character/voice.js';
 import type { StreamingStt } from '../contracts/meeting.js';
+import type { NotesSource } from '../contracts/notes-source.js';
 import { ROOM_SOUND_CAPABILITY, type RoomSoundAdapter, type RoomSoundBed } from '../contracts/room-sound.js';
 import { createApiPlugin } from '../control/api/plugin.js';
 import { createEventStream } from '../control/events-stream/index.js';
@@ -157,8 +158,10 @@ import { meetingDoctor } from './meeting-doctor.js';
 import { calendarDoctorFindings, createMeetingsServices, joinerDoctorFindings } from './meetings.js';
 import { createMeetingCaptureServices } from './meetings-capture.js';
 import { createMeetingChatServices } from './meetings-chat.js';
+import { createMeetingFallbackServices } from './meetings-fallback.js';
 import { createLiveMeetings } from './meetings-live.js';
 import { createLiveMemory } from './memory.js';
+import { startNotetakerWatch } from './notetaker-watch.js';
 import { createPairingSide } from './pairing-side.js';
 import type { StoredSettingsAccess } from './receptionist-runtime.js';
 import { scopeFor } from './scopes.js';
@@ -385,6 +388,7 @@ export function instanceServices(
     }),
     meetingChat: createMeetingChatServices(),
     meetingCapture: createMeetingCaptureServices(),
+    meetingFallback: createMeetingFallbackServices(),
     meetingContacts: meetingContacts(mechanism),
     calendarBusy: createCalendarBusy({ open: (home) => mechanism.open(home) }),
     booking: createBookingServices({
@@ -607,6 +611,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           publicAddress: () => readInstallSetting(home, PUBLIC_BASE_URL_KEY),
           warn: warnFor,
         });
+  // Notetaker fallback (PANT-2763): the offer of local capture goes to the operator's own channels, once.
+  const fallback = createMeetingFallbackServices({ notify: async (slug, text) => notices?.tell(slug, text) });
   const meetings = createLiveMeetings({
     home,
     registry: mechanism.registry,
@@ -630,6 +636,9 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         .catch((error: unknown) => warnFor(slug, error, 'the follow-up packet could not be built'));
       await notices?.tell(slug, harvestLine(slug, id, added, incomplete, packet ?? undefined));
     },
+    fallback: async (slug, id) => {
+      await fallback.observe(home, slug, id);
+    },
   });
   // Local capture (PANT-2762): the running service holds the audio of every capture.
   const capture = createMeetingCaptureServices({
@@ -648,6 +657,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     ...live.services,
     meetingChat: createMeetingChatServices({ bus }),
     meetingCapture: capture,
+    meetingFallback: fallback,
     ...(talk === undefined ? {} : { talk }),
     ...(tryIt === undefined ? {} : { tryIt }),
     meetings: createMeetingsServices({
@@ -978,6 +988,21 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     home,
     receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug),
   );
+  // The notetaker adapter's signal (PANT-2763): asked only where the notes source says whether its bot is in.
+  const notetakers = startNotetakerWatch({
+    home,
+    slugs: receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug),
+    fallback,
+    async source(slug) {
+      const runtime = mechanism.open(home);
+      const resolved = await runtime.resolver.get(slug, 'notes_source').catch(() => undefined);
+      if (resolved?.ok !== true) {
+        await runtime.close();
+        return undefined;
+      }
+      return { source: resolved.instance as NotesSource, close: () => runtime.close() };
+    },
+  });
   const cardRetries = startCardRetries({
     receptionists: receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug),
     waiting: (slug) => hasWaitingMemory(home, slug),
@@ -1006,7 +1031,13 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         streams.dispose();
         live.close();
         nightly.stop();
-        await Promise.all([retention.stop(), cardRetries.stop(), comparisons.stop(), dispatches.stop()]);
+        await Promise.all([
+          retention.stop(),
+          cardRetries.stop(),
+          comparisons.stop(),
+          notetakers.stop(),
+          dispatches.stop(),
+        ]);
         await stopHooks();
         await Promise.all([listeners.operator.close(), listeners.public?.close()]);
         // Open test conversations are hung up and written like any other call.
@@ -1239,8 +1270,10 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   const wiredBrowser = meetBrowserDescriptor({
     async stt(scope) {
       const runtime = made.get(scope)?.runtime;
-      if (!runtime || !opts.loadMeetingSpeech || process.env.CARDEA_TEST === '1') return;
+      if (!runtime) return;
       const choice = await runtime.choose(scope.id, 'voice_runtime');
+      if (choice?.adapterId === GEMINI_LIVE_RUNTIME_ID) return 'realtime';
+      if (!opts.loadMeetingSpeech || process.env.CARDEA_TEST === '1') return;
       const descriptor = livekitRuntimeDescriptor();
       if (choice?.adapterId !== descriptor.id) return;
       const key = await runtime.access.secretsFor(scope.id, descriptor).get(SPEECH_KEY_SECRET);

@@ -74,6 +74,17 @@ describe('PANT-3161 wizard: meetings asked once', () => {
     for (const id of MEETING_SCREENS) expect(ids(answers)).not.toContain(id);
   });
 
+  it('shows the participant audio provider notice only after opting into meetings', () => {
+    const answers = { ...PHONE, ...CALENDAR };
+    const notice = 'Google Meet participant audio goes to Google with Gemini Live or to OpenAI';
+    for (const join of [false, true]) {
+      const screens = plan({ ...answers, 'meetings.join': join }).steps;
+      expect(screens.filter((screen) => screen.help?.includes(notice)).map((screen) => screen.id)).toEqual(
+        join ? ['meeting_opening_line'] : [],
+      );
+    }
+  });
+
   it('defaults to yes off the phone path, where meetings are what a calendar is for', () => {
     expect(field({ ...IDENTITY, ...CALENDAR }, 'meetings.join')?.default).toBe(true);
   });

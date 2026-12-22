@@ -130,9 +130,10 @@ export interface PlanField extends WizardField {
    */
   options?: ChoiceOption[];
   /**
-   * Set on a required carrier key that may be given after setup (PANT-2743): the capability whose
-   * `cardea settings wizard <slug> <capability>` run takes it. Until it is given, the receptionist
-   * answers no phone calls.
+   * Set on a required key that may be given after setup: the capability whose
+   * `cardea settings wizard <slug> <capability>` run takes it. A carrier key may wait in every run
+   * (PANT-2743), and until it is given the receptionist answers no phone calls; any other key may wait
+   * during setup (PANT-3163), and until it is given that capability goes unused.
    */
   later?: string;
 }
@@ -306,7 +307,10 @@ function adapterStep(
   adapter: AdapterDescriptor<string>,
   step: WizardStep,
   current?: TypePreset['current'],
+  setup = false,
 ): ResolvedStep {
+  // During setup every required key may wait (PANT-3163); a settings run on one piece is where it is given.
+  const mayWait = setup || keyMayWait(adapter);
   const view: PlanStep = {
     id: adapterFieldKey(adapter.id, step.id),
     title: step.title,
@@ -321,7 +325,7 @@ function adapterStep(
       const preset = ADAPTER_FIELD_DEFAULTS[adapter.id]?.[field.name];
       if (preset !== undefined && field.kind !== 'secret') copy.default = preset;
       if (ADAPTER_SILENT_FIELDS[adapter.id]?.includes(field.name)) copy.silent = true;
-      if (field.kind === 'secret' && field.required && keyMayWait(adapter)) copy.later = adapter.capability;
+      if (field.kind === 'secret' && field.required && mayWait) copy.later = adapter.capability;
       return copy;
     }),
   };
@@ -677,7 +681,7 @@ function resolve(
             .filter((step) => step.when === undefined || step.when(own))
             // Cal.com booking on the Cal.com calendar of this run: the account is asked once, on the calendar (PANT-3165).
             .filter(() => only !== undefined || sharedCalendar(chosen.id, answers) === undefined)
-            .map((step) => adapterStep(chosen, step, preset.current));
+            .map((step) => adapterStep(chosen, step, preset.current, only === undefined));
     if (inStack) {
       // Piece by piece: each choice, then the chosen adapter's own steps.
       stackSteps.set(ask.capability, [choice, ...steps]);
@@ -765,7 +769,7 @@ function resolve(
       ? []
       : browserVoice.wizardSteps
           .filter((step) => step.when === undefined || step.when(adapterAnswers(browserVoice.id, answers)))
-          .map((step) => adapterStep(browserVoice, step));
+          .map((step) => adapterStep(browserVoice, step, undefined, only === undefined));
   const details = (group: StepGroup) => [...group.choices, ...group.adapterSteps];
   const sections: Record<SetupChoice, ResolvedStep[]> = {
     phone: [
@@ -825,7 +829,7 @@ function resolve(
         ? registry
             .byCapability(CHARACTER_CAPABILITY)
             .filter((a) => a.id === FLAYR)
-            .flatMap((a) => a.wizardSteps.map((step) => adapterStep(a, step)))
+            .flatMap((a) => a.wizardSteps.map((step) => adapterStep(a, step, undefined, only === undefined)))
         : []),
       ...(wantsCharacterFolder(answers) ? [coreStep(CHARACTER_FOLDER_STEP)] : []),
     ],
@@ -906,7 +910,8 @@ export function fieldProblem(field: PlanField, value: AnswerValue): string | und
   if (value === undefined) return `${field.name} has no answer (${field.label}).`;
   const empty = typeof value === 'string' && value.trim() === '';
   if (empty && field.kind !== 'boolean') {
-    return field.required ? `${field.name} is required (${field.label}).` : undefined;
+    // Led by the words the person read (PANT-3163); the key follows for an answers document.
+    return field.required ? `${fieldWords(field.label)} is required (${field.name}).` : undefined;
   }
   switch (field.kind) {
     case 'secret':
@@ -931,6 +936,11 @@ export function fieldProblem(field: PlanField, value: AnswerValue): string | und
     default:
       return typeof value === 'string' ? undefined : `${field.name} must be text.`;
   }
+}
+
+/** A field's label as words in a sentence: no closing "?" or ":", no trailing note in brackets. */
+export function fieldWords(label: string): string {
+  return label.replace(/\s*\([^()]*\)\s*$/, '').replace(/[?:]\s*$/, '');
 }
 
 /** A choice that offers "other" takes the name itself in the answer beside it; say which one. */

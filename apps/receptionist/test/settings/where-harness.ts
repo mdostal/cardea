@@ -66,7 +66,7 @@ export function whereHome(
   };
   const person: Pick<CliRuntime, 'isTerminal' | 'ask' | 'confirm'> = {
     isTerminal: true,
-    ask: async (question) => (question.includes('"approve"') ? 'approve' : 'yes'),
+    ask: async (question) => /Type "([A-Z0-9]+)" to apply this change/.exec(question)?.[1] ?? 'yes',
     confirm: async () => true,
   };
   return {
