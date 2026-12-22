@@ -391,6 +391,21 @@ For each meeting Cardea opens that receptionist's Chrome itself, on the hidden d
 
 The joiner setting `google_meet_chrome` says how Meet is opened: `attach` (the default, above) or `launch`, which starts Chrome under test control through Playwright. Google turns `launch` away; it is kept for tests, and it never gets a display: the hidden display is for attach mode only. Choose it with `--settings <file>` and `{"google_meet_chrome": "launch"}`.
 
+#### When a Meet join fails
+
+A join that fails for a cause Cardea knows gets that cause as its reason, and `cardea meetings show`, `cardea meetings list` and the live view show it with a one-line fix:
+
+| Reason | Means | Fix |
+|---|---|---|
+| `chrome_missing` | No Google Chrome Stable was found | Run `cardea setup chrome`, or put `google-chrome-stable` on the `PATH` of the shell that starts Cardea, then restart it. |
+| `no_display` | Chrome has no hidden display to draw on | Set `display` to `auto` and install Xvfb or gamescope, then run `cardea doctor`. |
+| `profile_in_use` | The receptionist's Chrome profile is open in another window | Close that window, then try again. |
+| `no_voice` | The receptionist has no voice set | Run `cardea settings wizard <slug> tts`. |
+
+The fix is also in the `fix` field of `meetings.list` and `meetings.show` over the API and MCP (`null` for every other reason). Like `unreachable` and `provider_error`, after these reasons the runner tries the next joiner, once; only `bad_target` stops there. Any other error stays `provider_error` and is logged once as a warning, `channel.meet-browser: a Google Meet join failed`, with the error's class and the first line of its message, with links, meeting codes, addresses and quoted page text taken out.
+
+`cardea start` warns, after the list of receptionists, for each ready receptionist that joins meetings by browser while no Google Chrome Stable is found, so the first meeting does not fail unannounced.
+
 ### The display
 
 Chrome needs a display to draw on. A hidden display is not headless mode: it is the same ordinary Chrome, drawing where nobody looks. Cardea starts one hidden display for the whole service at the first Google Meet join, shares it between every receptionist's Chrome profile, starts it again if it stopped, and stops it when the service stops. The joiner setting `display` chooses where Chrome draws:
