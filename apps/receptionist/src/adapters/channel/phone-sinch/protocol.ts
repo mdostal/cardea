@@ -114,6 +114,11 @@ export const say = (text: string) => ({
   messages: [{ type: 'SAY', say: { text: text.slice(0, 600), voiceName: VOICE } }],
 });
 export const hangup = (callName?: string) => ({ command: 'hangup', ...(callName ? { callName } : {}) });
+export const bridge = (callName?: string) => ({
+  command: 'bridgeCall',
+  bridgeName: BRIDGE,
+  ...(callName ? { callName } : {}),
+});
 export const webhook = (name: string, url: string) => ({ command: 'webhook', webhookName: name, url });
 const ended = (name: string, url: string) => {
   const report = [webhook(name, url)];
@@ -134,13 +139,13 @@ export function streamDial(callName: string, endpoint: string, ticket: string, e
       },
     },
     dialTimeoutDurationSeconds: 10,
-    events: { ...ended('stream.ended', eventUrl), onAnswer: [{ command: 'bridgeCall', bridgeName: BRIDGE }] },
+    events: { ...ended('stream.ended', eventUrl), onAnswer: [bridge()] },
   };
 }
 
 /**
- * The operator's leg: on answer it names the caller and waits for 1, which reports the accept and
- * joins the bridge; anything else, or nothing, hangs up. Every end of the leg is reported.
+ * The operator's leg: on answer it names the caller and waits for 1, which reports the accept;
+ * anything else, or nothing, hangs up. Every end of the leg is reported.
  */
 export function operatorDial(from: string, to: string, whisper: string, eventUrl: string) {
   return {
@@ -162,7 +167,8 @@ export function operatorDial(from: string, to: string, whisper: string, eventUrl
               repeatCount: 1,
               maximumInputLength: 1,
               inputMethods: ['DTMF'],
-              matches: { '1': [webhook('operator.accept', eventUrl), { command: 'bridgeCall', bridgeName: BRIDGE }] },
+              // The answer to the accept webhook joins the bridge, or hangs up when it came too late.
+              matches: { '1': [webhook('operator.accept', eventUrl)] },
               onFailure: [hangup()],
             },
           },
@@ -246,7 +252,11 @@ export function sinchSocket(socket: PublicSocket, find: (ticket: string) => stri
   const binary = (data: Buffer) => {
     if (streamId === undefined || data.length === 0 || data.length % 2 || data.length > MAX_FRAME_BYTES)
       return socket.close(1008);
-    pass({ event: 'media', streamId, media: { track: 'inbound', payload: pcmToMulaw8k(data, 8000).toString('base64') } });
+    pass({
+      event: 'media',
+      streamId,
+      media: { track: 'inbound', payload: pcmToMulaw8k(data, 8000).toString('base64') },
+    });
   };
 
   return {
