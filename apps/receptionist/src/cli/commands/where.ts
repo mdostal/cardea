@@ -16,14 +16,25 @@ const SLUG = { name: 'slug', field: 'slug', description: 'the receptionist' };
 
 export function registerCommands(program: Command): void {
   const host = program.command(HOST_CAPABILITY).description('Rent, inspect or release a server.');
-  const region = { flags: '--region <region>', field: 'region', description: 'US-EAST-VA (default) or US-WEST-OR' };
-  const serviceName = { name: 'service', field: 'service', description: 'OVH US VPS service name' };
-  registerOperationCommand(host, hostQuote, { name: 'quote', options: [region] });
+  const provider = {
+    flags: '--provider <provider>',
+    field: 'provider',
+    description: 'host.ovh-us (default) or host.ionos',
+  };
+  const region = {
+    flags: '--region <region>',
+    field: 'region',
+    description: 'US-EAST-VA (default) or US-WEST-OR; an IONOS location such as us/las',
+  };
+  const serviceName = { name: 'service', field: 'service', description: 'OVH US service name or IONOS data center ID' };
+  registerOperationCommand(host, hostQuote, { name: 'quote', options: [provider, region] });
   registerOperationCommand(host, hostRent, {
     name: 'rent',
     arguments: [SLUG],
     options: [
+      provider,
       region,
+      { flags: '--plan <plan>', field: 'plan', description: 'Plan from host quote (IONOS Cube template)' },
       {
         flags: '--monthly-usd <amount>',
         field: 'monthlyUsd',
@@ -31,8 +42,8 @@ export function registerCommands(program: Command): void {
       },
     ],
   });
-  registerOperationCommand(host, hostInspect, { name: 'inspect', arguments: [serviceName] });
-  registerOperationCommand(host, hostRelease, { name: 'release', arguments: [serviceName] });
+  registerOperationCommand(host, hostInspect, { name: 'inspect', arguments: [serviceName], options: [provider] });
+  registerOperationCommand(host, hostRelease, { name: 'release', arguments: [serviceName], options: [provider] });
   const where = program
     .command('where')
     .description("Where Cardea runs: this machine (with a user service at boot) or the operator's own server.");
