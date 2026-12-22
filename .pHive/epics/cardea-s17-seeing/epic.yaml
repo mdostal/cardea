@@ -1,0 +1,98 @@
+name: cardea-s17-seeing
+title: 'The receptionist sees: it looks at a shared screen, or something held up, when somebody asks'
+status: backlog   # planned 2026-12-22 by one author, grilled once by the same author; the operator has not reviewed it; open decisions in docs/plan.md section 7
+ticket: TBD
+target_codebase: .
+methodology: bdd
+depends_on_epic:
+- cardea-s10-live-meetings
+- cardea-s16-conversation-and-intake
+starts_when:
+- 's10: joining Google Meet by real browser and separate voices per speaker are merged and proven in a real meeting'
+- 's16: s16-call-tools is merged, and one real call has scored 70 or more'
+- 'the operator takes the epic off the backlog and answers decisions 1 and 3 of docs/plan.md section 7'
+- 's17-camera-still only: a lawyer has answered the questions in docs/research-brief.md section 5'
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions: [D16, D17, D22, D27, D29, D38, D41, D42, D45, D47, D51, D58]
+done_when: >-
+  In a real Google Meet, on either kind of runtime, a guest shares a page and asks about it, and the receptionist answers
+  correctly within the time and spend limits. A page that gives orders causes nothing, "stop looking" holds for the rest
+  of the meeting, every face found is covered before a picture leaves the machine, no picture is stored, and the operator
+  saw each look live. Phone calls behave exactly as before.
+tracks:
+  L:
+    name: Look when asked
+    stories: [s17-look-shared-screen, s17-realtime-look, s17-looking-rules]
+  P:
+    name: Privacy and safety
+    stories: [s17-picture-safety, s17-cover-faces, s17-live-view]
+  M:
+    name: More to see
+    stories: [s17-camera-still, s17-watch-changes]
+critical_path: [s17-look-shared-screen, s17-picture-safety, s17-realtime-look, s17-looking-rules]
+stories:
+- id: s17-look-shared-screen
+  title: 'Asked "can you see this?", it looks once at the shared screen and answers'
+  complexity: high
+  depends_on:
+  - s16-call-tools
+  - s10-meet-ears
+- id: s17-picture-safety
+  title: 'Words in a picture cannot give it orders'
+  complexity: medium
+  depends_on:
+  - s17-look-shared-screen
+- id: s17-cover-faces
+  title: 'Faces are covered on this machine before a picture leaves it'
+  complexity: high
+  depends_on:
+  - s17-look-shared-screen
+- id: s17-live-view
+  title: 'The operator sees what it looked at, and can stop it'
+  complexity: medium
+  depends_on:
+  - s17-look-shared-screen
+- id: s17-realtime-look
+  title: 'Looking works when a speech-to-speech model runs the meeting'
+  complexity: medium
+  depends_on:
+  - s17-picture-safety
+- id: s17-looking-rules
+  title: 'A standing switch per receptionist, set up in the wizard, proven in a real rehearsal'
+  complexity: high
+  depends_on:
+  - s17-picture-safety
+  - s17-cover-faces
+  - s17-live-view
+  - s17-realtime-look
+- id: s17-camera-still
+  title: 'Look at something the person asking holds up to their camera'
+  complexity: medium
+  depends_on:
+  - s17-looking-rules
+- id: s17-watch-changes
+  title: 'Notice a new shared page, and know when no camera is on'
+  complexity: medium
+  depends_on:
+  - s17-looking-rules
+grill:
+- challenge: Can Cardea get a picture out of Meet's page at all?
+  answer: Nobody knows yet. The first story begins with a proof in a real meeting and stops there if it fails.
+- challenge: Live video is cheap, so why stills?
+  answer: Live video sends the room to a provider every second and puts guests' words straight into the model that can act. Price is not the reason.
+- challenge: What stops a shared page from giving orders?
+  answer: The model that reads it has no powers, and code withholds every action on the turn its text arrives.
+- challenge: Is a shared screen free of the face question?
+  answer: No. Pages show faces too, so faces are covered on this machine before the standing switch exists.
+- challenge: Could it look at guests before the safety work is done?
+  answer: Only in one named meeting the operator approved at the terminal. The standing setting comes with story 6.
+deferred:
+- 'Live video into the speaking model: only if a use in the plan cannot be met by stills'
+- 'Waving, walking off and presence by picture: it means watching people all the time'
+- 'Zoom, Teams and the hosted bot'
+- 'Pictures sent in chat or mail; opening links or QR codes seen in a picture'
+- 'Never: face recognition, naming people by looks, guessing emotion or other sensitive traits'

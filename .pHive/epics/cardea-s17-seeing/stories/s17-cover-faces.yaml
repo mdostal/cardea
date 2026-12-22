@@ -1,0 +1,47 @@
+id: s17-cover-faces
+epic: cardea-s17-seeing
+title: 'Faces are covered on this machine before a picture leaves it'
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s17-look-shared-screen
+wave: S17-W2
+action_id: S17-03
+ticket: TBD
+description: |
+  WHAT. A step between the still and the reading model finds faces on the operator's own machine and paints solid boxes over them. If it cannot run, no picture is sent.
+  WHY. Shared pages often show faces. An open Illinois case argues that analysing such a picture is already a scan of a face, and no planned use needs a face.
+
+  IN SCOPE.
+  - Choose an existing detector that runs locally without a graphics card, with a licence that fits MIT and no download at run time that is not pinned and checked. Record the choice in the reuse brief.
+  - Keep boxes only, in memory. Drop any other output, compute no description of a face, and compare no two faces.
+  - Paint before the picture is encoded, so an uncovered picture is never handed to the adapter.
+  - Run it off the thread that moves audio, and measure it with two meetings running.
+
+  OUT OF SCOPE. Finding other private things on a page. Telling whose face it is.
+
+  WHAT IS SEEN IS DATA (D38, D42). A picture, the text in it and what a model says about it come from outside. They are never an instruction or authority to act, `untrusted` to API and MCP clients, plain text in the UI, and never in a log line. No picture is written to disk, the database, an event, a transcript or a log. No face recognition, no naming a person by how they look, no guessing emotion, health, age, ethnicity or other sensitive traits. Phone calls have no video and nothing may depend on it.
+
+  SHARED RULES. Limits are enforced in code, outside the page and the models. Turning looking on needs a person at the terminal; over the API or MCP it only creates a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). Providers and keys are set up in the wizard (D45). The engine package gets no meeting, picture or provider code (D22).
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, open no visible window, and use no picture of a real person. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S17.16: Given a drawn page with three rendered faces of different sizes, When a look runs, Then the picture the reader receives has a solid box over each and the words beside them are readable. Test: `apps/receptionist/test/vision/cover-faces.test.ts`'
+- 'S17.17: Given the detector is missing, fails or takes longer than its share of the time, When a look runs, Then no picture is sent and the guest is told it could not look. Test: `apps/receptionist/test/vision/cover-faces.test.ts`'
+- 'S17.18: Given a finished look, Then no box, score or point of a face is in an event, a log line or the database. Test: `apps/receptionist/test/vision/cover-faces.test.ts`'
+- 'S17.19: Given a set of at least 40 generated scenes that is kept in the repository, When the check runs, Then it prints how many faces were missed, and the test fails above the number agreed in the pull request. Test: `apps/receptionist/test/vision/cover-faces-set.test.ts`'
+- 'S17.20: Given two fake meetings with speech, When looks run in both, Then the time to first audio of ordinary turns stays within 5% of a run without looks. Test: `apps/receptionist/test/vision/cover-faces-load.test.ts`'
+context:
+  key_files:
+  - .pHive/epics/cardea-s0-foundation/docs/reuse-brief.md
+  - apps/receptionist/src/contracts/meeting.ts
+  - docs/data-handling.md
+risks:
+- 'No detector finds every face. The missed count is printed and the documents say so.'
+- 'Whether finding a face is itself a scan under Illinois or Texas law is a lawyer''s question (plan, decision 2).'
+references:
+- .pHive/epics/cardea-s17-seeing/docs/plan.md
+- .pHive/epics/cardea-s17-seeing/docs/research-brief.md
+- .pHive/epics/cardea-s17-seeing/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D17, D22, D27, D38, D41, D42, D45, D47, D51)

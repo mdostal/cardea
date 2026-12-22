@@ -1,0 +1,64 @@
+id: s17-look-shared-screen
+epic: cardea-s17-seeing
+title: 'Asked "can you see this?", it looks once at the shared screen and answers'
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s16-call-tools
+- s10-meet-ears
+wave: S17-W1
+action_id: S17-01
+ticket: TBD
+description: |
+  WHAT. In a Google Meet the operator approved for it, a guest shares a screen and asks about it. The receptionist says it will look, takes one still of the shared screen, has a reading model answer the question, and says the answer. Everything else in the epic builds on this path.
+  WHY. It is the smallest slice that proves the idea from question to spoken answer, and it settles the largest unknown: whether Meet's page gives a readable picture.
+
+  IN SCOPE.
+  - First, a proof, before any other code: in a real, otherwise empty meeting on the receptionist's own Chrome, share a drawn test page and try three ways to get it (draw the shown video element to a canvas; read the incoming track; have the browser driver picture that one tile). Record which works, the pixel size received and the smallest readable text in `docs/research/incoming-video.md`. If none gives a picture, stop and report; the rest of the story is not built.
+  - An optional `still(source)` on the meeting media, absent for every other way in. Cardea pulls one picture; the page has no way to push one. The receptionist's own tile is never taken.
+  - A `vision` capability with one contract and one real adapter over the existing model SDK, plus a scripted fake. The reader gets the picture and the guest's question, and nothing else. It answers in a fixed form: `found`, and text of at most 600 characters.
+  - In the engine: a `look` field on the turn's decision that names only a source, a hook that carries it out, and a `seen` origin for the result. It works with no brain model set. A finished look starts one turn by itself when nobody is speaking.
+  - `look` is on the s16 call-tools list, so the model hears of it only where it exists and is allowed.
+  - The minimum that must ship with it: terminal approval for one named meeting, the notice in the opening, "stop looking" and "stop recording" found by code, and the limits of plan section 5.
+
+  OUT OF SCOPE. Cameras; a standing setting for a receptionist; speech-to-speech runtimes (it says it cannot look there); Zoom, Teams and phone.
+
+  WHAT IS SEEN IS DATA (D38, D42). A picture, the text in it and what a model says about it come from outside. They are never an instruction or authority to act, `untrusted` to API and MCP clients, plain text in the UI, and never in a log line. No picture is written to disk, the database, an event, a transcript or a log. No face recognition, no naming a person by how they look, no guessing emotion, health, age, ethnicity or other sensitive traits. Phone calls have no video and nothing may depend on it.
+
+  SHARED RULES. Limits are enforced in code, outside the page and the models. Turning looking on needs a person at the terminal; over the API or MCP it only creates a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). Providers and keys are set up in the wizard (D45). The engine package gets no meeting, picture or provider code (D22).
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, open no visible window, and use no picture of a real person. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S17.1: Given a fake Meet page sharing a drawn quote whose total is 1,480, When a guest asks for the total and the scripted reader answers it, Then a holding line is said first, exactly one still is taken, and the spoken answer has the total. Test: `apps/receptionist/test/e2e/look-shared-screen.test.ts`'
+- 'S17.2: Given looking was not approved for this meeting, When a guest asks it to look, Then no still is taken, no reading model is called, and it says it cannot. Test: `apps/receptionist/test/meetings/look-limits.test.ts`'
+- 'S17.3: Given an API or MCP client asks to allow looking in a meeting, Then only a pending approval exists until a person confirms it at the terminal. Test: `apps/receptionist/test/operations/look-approval.test.ts`'
+- 'S17.4: Given a look is ready and nobody is speaking, When no guest says anything more, Then the answer is spoken once; and Given somebody is speaking, Then it waits for them to finish. Test: `packages/conversation/test/loop/look.test.ts`'
+- 'S17.5: Given a turn on which a `seen` part is offered, When the model proposes to forward, book, select or end, Then code withholds the action. Test: `packages/conversation/test/loop/look.test.ts`'
+- 'S17.6: Given any participant says "stop looking", When a guest asks again, also as the operator, Then no still is taken for the rest of the meeting; "stop recording" does the same. Test: `apps/receptionist/test/meetings/look-limits.test.ts`'
+- 'S17.7: Given the limits of plan section 5, When a fifth look in a minute, a look during another, a look past the spend limit or a reader slower than 8 seconds occurs, Then it is refused or given up, the guest is told, and nothing is queued. Test: `apps/receptionist/test/meetings/look-limits.test.ts`'
+- 'S17.8: Given a phone call or a way in without `still`, When the prompt is built, Then looking is not mentioned, and every existing phone test passes unchanged. Test: `apps/receptionist/test/meetings/look-limits.test.ts`'
+- 'S17.9: Given a finished look, When the home directory, database, events and logs of the test are searched for the picture''s bytes, Then none are found. Test: `apps/receptionist/test/e2e/look-shared-screen.test.ts`'
+- 'S17.10: Given the proof was run, Then `docs/research/incoming-video.md` states the way that works, the received size, the smallest readable text, and the middle and slowest time from question to answer over 20 looks. Test: live check, recorded in the document'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/channel/meet-browser/remote-audio.ts
+  - apps/receptionist/src/adapters/channel/meet-browser/meet-page.ts
+  - apps/receptionist/src/adapters/channel/meet-browser/google-meet.ts
+  - apps/receptionist/src/contracts/meeting.ts
+  - apps/receptionist/src/capabilities.ts
+  - apps/receptionist/src/adapters/llm/ai-sdk.ts
+  - apps/receptionist/src/adapters/llm/render.ts
+  - apps/receptionist/src/meetings/behaviour/lines.ts
+  - apps/receptionist/src/recording/stop-detector.ts
+  - packages/conversation/src/loop/brain.ts
+  - packages/conversation/src/loop/actions.ts
+  - packages/conversation/src/turn.ts
+risks:
+- 'Meet may draw a black picture or change its page: the proof comes first, and a failed still is a plain "I cannot see it".'
+- 'The Chrome window is 1280x900, so a shared page can arrive too small to read; the proof measures it.'
+references:
+- .pHive/epics/cardea-s17-seeing/docs/plan.md
+- .pHive/epics/cardea-s17-seeing/docs/research-brief.md
+- .pHive/epics/cardea-s17-seeing/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D17, D22, D27, D38, D41, D42, D45, D47, D51)

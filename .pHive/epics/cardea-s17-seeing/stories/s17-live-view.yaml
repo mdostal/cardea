@@ -1,0 +1,49 @@
+id: s17-live-view
+epic: cardea-s17-seeing
+title: 'The operator sees what it looked at, and can stop it'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s17-look-shared-screen
+wave: S17-W2
+action_id: S17-04
+ticket: TBD
+description: |
+  WHAT. The live view shows whether looking is off, on or stopped, and each look with its source, question, answer and time. The picture sent to the reader shows for up to 60 seconds. A button stops looking at once.
+  WHY. The operator is answerable for what the receptionist looks at (D47).
+
+  IN SCOPE.
+  - One new event for a look: ids, source, state, reason and duration in `data`; question and answer under `untrusted` with a new `seen` source.
+  - The picture as the reader got it, after covering, held in memory for 60 seconds and served only to a signed-in operator browser with caching off.
+  - `calls.look.stop` on the CLI, API and MCP. The picture itself is not on the API or MCP, with a written exclusion.
+  - A "Looking" badge on the receptionist's own camera while a look runs, where it has a character.
+  - The stored answers follow the transcript's retention, export and erasure.
+
+  OUT OF SCOPE. Keeping or downloading pictures. Any view of the meeting's video.
+
+  WHAT IS SEEN IS DATA (D38, D42). A picture, the text in it and what a model says about it come from outside. They are never an instruction or authority to act, `untrusted` to API and MCP clients, plain text in the UI, and never in a log line. No picture is written to disk, the database, an event, a transcript or a log. No face recognition, no naming a person by how they look, no guessing emotion, health, age, ethnicity or other sensitive traits. Phone calls have no video and nothing may depend on it.
+
+  SHARED RULES. Limits are enforced in code, outside the page and the models. Turning looking on needs a person at the terminal; over the API or MCP it only creates a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). Providers and keys are set up in the wizard (D45). The engine package gets no meeting, picture or provider code (D22).
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, open no visible window, and use no picture of a real person. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S17.21: Given a look in a live call, When the operator has the live view open, Then the source, question, answer, time and count appear, and an answer holding HTML shows as plain text. Test: `apps/operator-ui/test/live/look.test.tsx`'
+- 'S17.22: Given a finished look, When 60 seconds pass or the call ends, Then the picture''s address answers 404 and the picture is no longer in memory. Test: `apps/receptionist/test/operations/look-picture.test.ts`'
+- 'S17.23: Given an API token or an MCP client, When it asks for the picture, Then it is refused, and the parity test lists the exclusion with its reason. Test: `apps/receptionist/test/operations/look-picture.test.ts`'
+- 'S17.24: Given a look is running, When the operator stops looking, Then the look is given up, its answer is never spoken, and no other look runs in that call. Test: `apps/receptionist/test/operations/look-stop.test.ts`'
+- 'S17.25: Given a contact is erased or transcripts pass their retention period, Then the questions and answers of their looks are gone too. Test: `apps/receptionist/test/data-handling/look-erase.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/events/types.ts
+  - apps/operator-ui/src/live/reduce.ts
+  - apps/operator-ui/src/screens/LivePanel.tsx
+  - apps/receptionist/src/operations/exclusions.ts
+  - apps/receptionist/src/adapters/channel/meet-browser/meet-page.ts
+  - docs/data-handling.md
+  - docs/events.md
+references:
+- .pHive/epics/cardea-s17-seeing/docs/plan.md
+- .pHive/epics/cardea-s17-seeing/docs/research-brief.md
+- .pHive/epics/cardea-s17-seeing/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D17, D22, D27, D38, D41, D42, D45, D47, D51)

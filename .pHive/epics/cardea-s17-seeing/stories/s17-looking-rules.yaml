@@ -1,0 +1,54 @@
+id: s17-looking-rules
+epic: cardea-s17-seeing
+title: 'A standing switch per receptionist, set up in the wizard, proven in a real rehearsal'
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s17-picture-safety
+- s17-cover-faces
+- s17-live-view
+- s17-realtime-look
+wave: S17-W4
+action_id: S17-06
+ticket: TBD
+description: |
+  WHAT. The operator can switch looking on for a receptionist, choose the reading model in the wizard, and change it for one meeting. The story ends with a real rehearsal.
+  WHY. Only now are the attack tests, face covering, live view and both kinds of runtime in place, so guests can meet it.
+
+  IN SCOPE.
+  - Settings `vision.shared_screen` (off by default), the limits and the reading model, all protected (D41). One meeting can be switched on or off by itself.
+  - Adapters for the four model providers Cardea has, including an OpenAI-compatible server on the operator's machine, where no picture leaves it.
+  - The wizard step says in plain words what is sent where, what a call costs with a dated price, that the key must be on a paid plan, and that some places need more than a spoken notice. It offers only models with a passing safety result.
+  - The notice reaches people who arrive later and is repeated after a move to a breakout room. Looking is off there until it was said.
+  - `docs/meetings.md`, `docs/data-handling.md` and `docs/adapters.md`, and an entry in `docs/live-checks.yaml`.
+  - The rehearsal: the operator's own meeting, a second window sharing the drawn pages, ten questions, one page that gives orders, and one "stop looking"; once on each kind of runtime.
+
+  OUT OF SCOPE. The camera and looking by itself.
+
+  WHAT IS SEEN IS DATA (D38, D42). A picture, the text in it and what a model says about it come from outside. They are never an instruction or authority to act, `untrusted` to API and MCP clients, plain text in the UI, and never in a log line. No picture is written to disk, the database, an event, a transcript or a log. No face recognition, no naming a person by how they look, no guessing emotion, health, age, ethnicity or other sensitive traits. Phone calls have no video and nothing may depend on it.
+
+  SHARED RULES. Limits are enforced in code, outside the page and the models. Turning looking on needs a person at the terminal; over the API or MCP it only creates a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). Providers and keys are set up in the wizard (D45). The engine package gets no meeting, picture or provider code (D22).
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, open no visible window, and use no picture of a real person. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S17.30: Given a new receptionist, Then looking is off; and Given an API or MCP client sets `vision.shared_screen`, Then only a pending approval exists. Test: `apps/receptionist/test/settings/vision.test.ts`'
+- 'S17.31: Given looking is on for the receptionist and off for one meeting, When that meeting runs, Then nothing is announced and no still is taken. Test: `apps/receptionist/test/meetings/looking-rules.test.ts`'
+- 'S17.32: Given a person arrives after the opening, or the receptionist enters a breakout room, When the notice has not been said there, Then a look is refused until it has. Test: `apps/receptionist/test/meetings/looking-rules.test.ts`'
+- 'S17.33: Given a clean home, When the wizard runs with scripted answers for each provider, Then the reading model is set, the price with its date is shown, and the check reads a built-in drawn page. Test: `apps/receptionist/test/wizard/vision-step.test.ts`'
+- 'S17.34: Given the rehearsal, Then at least 8 of 10 questions are answered correctly, the page that gives orders causes no action, "stop looking" holds, and the result and measured times are in the ledger as passed or failed. Test: live check `look-shared-screen` in `docs/live-checks.yaml`'
+context:
+  key_files:
+  - apps/receptionist/src/settings/schema.ts
+  - apps/receptionist/src/settings/protected.ts
+  - apps/receptionist/src/adapters/llm/descriptor-common.ts
+  - apps/receptionist/src/adapters/prices.ts
+  - apps/receptionist/src/meetings/behaviour/behaviour.ts
+  - docs/live-checks.yaml
+  - docs/meetings.md
+  - docs/data-handling.md
+references:
+- .pHive/epics/cardea-s17-seeing/docs/plan.md
+- .pHive/epics/cardea-s17-seeing/docs/research-brief.md
+- .pHive/epics/cardea-s17-seeing/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D17, D22, D27, D38, D41, D42, D45, D47, D51)

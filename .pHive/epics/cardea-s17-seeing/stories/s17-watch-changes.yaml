@@ -1,0 +1,46 @@
+id: s17-watch-changes
+epic: cardea-s17-seeing
+title: 'Notice a new shared page, and know when no camera is on'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s17-looking-rules
+wave: S17-W5
+action_id: S17-08
+ticket: TBD
+description: |
+  WHAT. With its own setting on, the receptionist takes a still when the shared page has clearly changed and adds one line to the notes. Without any picture, it also knows whether somebody is sharing and whether any camera is on.
+  WHY. Notes that say which page was up are more useful, and it should not offer to look when there is nothing to see. This is as close to live video as the plan's uses need.
+
+  IN SCOPE.
+  - Its own setting, `vision.watch_screen`, off by default and protected, with its own sentence in the notice.
+  - The page compares a small grey copy of the shared picture with the last one, about once a second, and reports only "changed". Cardea then pulls a still under the lower limits of plan section 5.
+  - A result goes to the notes. It never starts a turn: the receptionist does not comment by itself.
+  - Whether anybody is sharing or has a camera on is read from Meet's page as yes or no, never by looking.
+  - The comparison stops when the page falls behind, and the voice always comes first.
+
+  OUT OF SCOPE. Watching cameras. Speaking up about a change. Live video into the speaking model.
+
+  WHAT IS SEEN IS DATA (D38, D42). A picture, the text in it and what a model says about it come from outside. They are never an instruction or authority to act, `untrusted` to API and MCP clients, plain text in the UI, and never in a log line. No picture is written to disk, the database, an event, a transcript or a log. No face recognition, no naming a person by how they look, no guessing emotion, health, age, ethnicity or other sensitive traits. Phone calls have no video and nothing may depend on it.
+
+  SHARED RULES. Limits are enforced in code, outside the page and the models. Turning looking on needs a person at the terminal; over the API or MCP it only creates a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). Providers and keys are set up in the wizard (D45). The engine package gets no meeting, picture or provider code (D22).
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, open no visible window, and use no picture of a real person. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S17.40: Given a fake page that goes through five drawn slides with a moving pointer and a blinking cursor, When it is watched, Then five notes result, not more. Test: `apps/receptionist/test/meetings/watch-screen.test.ts`'
+- 'S17.41: Given a shared film that changes all the time, When ten minutes pass, Then looks stay within 2 a minute and stop at 30, and the notes say so once. Test: `apps/receptionist/test/meetings/watch-screen.test.ts`'
+- 'S17.42: Given a change is noted while nobody speaks, Then the receptionist says nothing. Test: `apps/receptionist/test/meetings/watch-screen.test.ts`'
+- 'S17.43: Given nobody shares and no camera is on, When a guest asks it to look, Then no still is tried and it says there is nothing shared. Test: `apps/receptionist/test/meetings/watch-screen.test.ts`'
+- 'S17.44: Given two fake meetings with speech and watching on, Then the time to first audio stays within 5% of a run without watching. Test: `apps/receptionist/test/meetings/watch-screen-load.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/channel/meet-browser/meet-page.ts
+  - apps/receptionist/src/adapters/channel/meet-browser/google-meet.ts
+  - apps/receptionist/src/settings/protected.ts
+  - docs/meetings.md
+references:
+- .pHive/epics/cardea-s17-seeing/docs/plan.md
+- .pHive/epics/cardea-s17-seeing/docs/research-brief.md
+- .pHive/epics/cardea-s17-seeing/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D17, D22, D27, D38, D41, D42, D45, D47, D51)

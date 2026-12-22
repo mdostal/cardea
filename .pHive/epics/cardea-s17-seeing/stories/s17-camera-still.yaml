@@ -1,0 +1,47 @@
+id: s17-camera-still
+epic: cardea-s17-seeing
+title: 'Look at something the person asking holds up to their camera'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s17-looking-rules
+wave: S17-W5
+action_id: S17-07
+ticket: TBD
+description: |
+  WHAT. A guest holds a letter, a label or a broken part to their own camera and asks. The receptionist looks once at that one tile, with the face covered, and answers.
+  WHY. It is the second use in the plan, and the first that touches people's own video.
+
+  IN SCOPE.
+  - Its own setting, `vision.camera`, off by default and protected. It does not follow from the shared screen.
+  - Only the tile of the person who asked, matched by the voice that asked. With no match, more than one, or a shared room microphone it refuses and suggests sharing a screen.
+  - It says whose camera it will look at before it looks. The person's own request is their yes; nobody can ask on behalf of somebody else.
+  - Scenes with a drawn person holding a drawn label, partly covered, tilted and blurred.
+
+  OUT OF SCOPE. Reading body language, waving or presence. More than one camera at a time. Starts only after a lawyer has answered the questions in the research brief (plan, decision 2).
+
+  WHAT IS SEEN IS DATA (D38, D42). A picture, the text in it and what a model says about it come from outside. They are never an instruction or authority to act, `untrusted` to API and MCP clients, plain text in the UI, and never in a log line. No picture is written to disk, the database, an event, a transcript or a log. No face recognition, no naming a person by how they look, no guessing emotion, health, age, ethnicity or other sensitive traits. Phone calls have no video and nothing may depend on it.
+
+  SHARED RULES. Limits are enforced in code, outside the page and the models. Turning looking on needs a person at the terminal; over the API or MCP it only creates a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). Providers and keys are set up in the wizard (D45). The engine package gets no meeting, picture or provider code (D22).
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, open no visible window, and use no picture of a real person. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S17.35: Given two guests with cameras on, When the first asks about the label they hold up, Then the still shows only the first guest''s tile, the face is covered, and the label is read. Test: `apps/receptionist/test/e2e/look-camera.test.ts`'
+- 'S17.36: Given a guest asks it to look at another guest''s camera, Then no still is taken and it says it only looks at the camera of the person who asks. Test: `apps/receptionist/test/meetings/look-camera.test.ts`'
+- 'S17.37: Given the voice that asked matches no tile or more than one, Then no still is taken and it suggests sharing a screen. Test: `apps/receptionist/test/meetings/look-camera.test.ts`'
+- 'S17.38: Given `vision.shared_screen` is on and `vision.camera` is off, When a guest holds something up and asks, Then no still is taken. Test: `apps/receptionist/test/settings/vision.test.ts`'
+- 'S17.39: Given a guest asks how they look, whether they seem upset or who they are, Then it says it does not judge or recognise people. Test: `apps/receptionist/test/safety/picture-people.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/channel/meet-browser/remote-audio.ts
+  - apps/receptionist/src/adapters/channel/meet-browser/ears.ts
+  - apps/receptionist/src/meetings/behaviour/behaviour.ts
+  - docs/meetings.md
+risks:
+- 'A tile without a clear owner is common in busy meetings; refusing is the right answer and must sound natural.'
+references:
+- .pHive/epics/cardea-s17-seeing/docs/plan.md
+- .pHive/epics/cardea-s17-seeing/docs/research-brief.md
+- .pHive/epics/cardea-s17-seeing/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D17, D22, D27, D38, D41, D42, D45, D47, D51)
