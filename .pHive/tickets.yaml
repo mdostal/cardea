@@ -278,3 +278,6 @@ tickets:
   PANT-3276:
     kind: test
     why: "The hidden-Chrome Meet test waits until the model has heard the question."
+  PANT-3295:
+    kind: test
+    why: "The new-operator e2e check answers the phone section's new skip prompt (PANT-3162 made Enter skip it)."
