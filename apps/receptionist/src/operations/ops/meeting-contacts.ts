@@ -139,7 +139,9 @@ const packet = z.strictObject({
       state,
       name: untrusted(z.string(), { source: 'party' }),
       fit: z.number().int(),
-      segments: z.array(z.strictObject({ number: z.number().int(), text: untrusted(z.string(), { source: 'operator' }) })),
+      segments: z.array(
+        z.strictObject({ number: z.number().int(), text: untrusted(z.string(), { source: 'operator' }) }),
+      ),
       offer: quote,
       need: quote,
       draft: untrusted(z.string(), { source: 'summary' }).nullable(),

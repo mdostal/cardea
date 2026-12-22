@@ -146,7 +146,9 @@ export async function buildFollowUps(
         item.need = need;
         // A segment rests on a quote the model could cite, or it does not count.
         if (offer || need)
-          item.segments = [...new Set(row.segments)].filter((n) => n >= 1 && n <= segments.length).sort((a, b) => a - b);
+          item.segments = [...new Set(row.segments)]
+            .filter((n) => n >= 1 && n <= segments.length)
+            .sort((a, b) => a - b);
         const draft = oneLine(row.draft);
         item.draft =
           draft && draft.length <= DRAFT_MAX && !suspicious.test(draft) && !contactish.test(draft) ? draft : null;
