@@ -6,6 +6,7 @@
 // changes either of them (B5.24, B5.27); see the settings service and src/settings/safety.ts.
 import { isSupportedCountry } from 'libphonenumber-js';
 import { z } from 'zod';
+import { VOICE_RUNTIME_CAPABILITY } from '../capabilities.js';
 import { AUTONOMY_MODES } from '../channels/autonomy.js';
 import { accountLabel, connectionKey } from '../channels/connection.js';
 
@@ -365,6 +366,7 @@ export const MEETING_SELECT = ['attendee', 'every_event'] as const;
 /** The ways into a meeting, in the order they are tried by default (D33). */
 export const JOIN_KINDS = ['dial_in', 'browser', 'hosted'] as const;
 export type JoinKind = (typeof JOIN_KINDS)[number];
+export const MEETING_STT = ['captions', 'stt.google', VOICE_RUNTIME_CAPABILITY] as const;
 /** What is a turn in a meeting: everything said, or only what is said to the receptionist. */
 export const MEETING_LISTEN = ['conversation', 'addressed'] as const;
 /**
@@ -462,6 +464,7 @@ const meetings = z.strictObject({
     .refine(noRepeats, joinOrder)
     .optional(),
   record_audio: flag('meetings.record_audio').optional(),
+  hearing: meetingChoice('hearing', MEETING_STT),
   listen: meetingChoice('listen', MEETING_LISTEN),
   stance: meetingChoice('stance', MEETING_STANCE),
   dial_in: z
@@ -774,6 +777,7 @@ export function textLimitsOf(document: SettingsDocument): TextLimits {
 /** The meeting settings of a receptionist with every default filled in. */
 /** What setup was told about which events are invitations. Without an address the one in use, if any, stands. */
 export interface InvitationsChoice {
+  hearing?: (typeof MEETING_STT)[number];
   /** Whether it joins meetings at all (PANT-3161): no turns auto_join off, yes turns an 'off' back on. */
   join?: boolean;
   /** Left out with a no to joining: which events are invitations was not asked. */
@@ -795,6 +799,7 @@ export interface MeetingSettings {
   joiners: readonly AdapterChoice[];
   order: readonly JoinKind[];
   record_audio: boolean;
+  hearing: (typeof MEETING_STT)[number];
   listen: (typeof MEETING_LISTEN)[number];
   /** `meeting` (the default) takes part in the meeting; `screen` screens it as a call. */
   stance: (typeof MEETING_STANCE)[number];
@@ -861,6 +866,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     joiners: stored.joiners ?? [],
     order: stored.order ?? JOIN_KINDS,
     record_audio: stored.record_audio ?? false,
+    hearing: stored.hearing ?? 'captions',
     listen: stored.listen ?? 'conversation',
     stance: stored.stance ?? 'meeting',
     dial_in: {
