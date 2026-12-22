@@ -1317,7 +1317,9 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
         // The Sinch account comes from the receptionist's numbers adapter: one key for both.
         async sinch() {
           const resolved = await made.get(scope)?.runtime.resolver.get(scope.id, 'numbers');
-          return resolved?.ok && resolved.adapterId === 'numbers.sinch' ? (resolved.instance as SinchNumbers) : undefined;
+          return resolved?.ok && resolved.adapterId === 'numbers.sinch'
+            ? (resolved.instance as SinchNumbers)
+            : undefined;
         },
       })),
     ],

@@ -65,9 +65,7 @@ describe('PANT-3021: the planned list', () => {
       expect(entry.label, entry.id).not.toMatch(/_|^[a-z-]+\.[a-z-]+$/);
       expect(entry.about.length, entry.id).toBeGreaterThan(20);
     }
-    expect(plannedFor('numbers').map((entry) => entry.label)).toEqual([
-      'A phone line from a SIP trunk company',
-    ]);
+    expect(plannedFor('numbers').map((entry) => entry.label)).toEqual(['A phone line from a SIP trunk company']);
     expect(plannedFor(HOST_CAPABILITY)).toHaveLength(6);
   });
 
@@ -298,9 +296,7 @@ describe('PANT-3021: the wizard lists them after the built choices', () => {
       'Sinch',
       'A phone line from a SIP trunk company',
     ]);
-    expect(options.filter((option) => option.planned).map((option) => option.planned?.ticket)).toEqual([
-      'PANT-3025',
-    ]);
+    expect(options.filter((option) => option.planned).map((option) => option.planned?.ticket)).toEqual(['PANT-3025']);
     expect(options.slice(0, 6).every((option) => option.planned === undefined)).toBe(true);
     // The planned ones are never an answer: refused naming the ticket, by id or by the short name.
     expect(fieldProblem(field, 'numbers.sip-trunk')).toContain('PANT-3025');
@@ -353,7 +349,9 @@ describe('PANT-3021: the wizard lists them after the built choices', () => {
     output.on('data', (chunk: Buffer) => {
       screen += chunk.toString('utf8');
     });
-    input.end(['7', 'A phone line from a SIP trunk company', 'numbers.sip-trunk', 'Twilio'].map((line) => `${line}\n`).join(''));
+    input.end(
+      ['7', 'A phone line from a SIP trunk company', 'numbers.sip-trunk', 'Twilio'].map((line) => `${line}\n`).join(''),
+    );
     const prompter = createLinePrompter({ input, output });
     expect(await prompter.ask(field, () => undefined)).toBe('twilio');
     expect(screen).toContain('  1. Plivo');
