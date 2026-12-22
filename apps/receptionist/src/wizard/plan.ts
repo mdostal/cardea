@@ -89,7 +89,7 @@ import {
   withCurrent,
 } from './steps/stack.js';
 import { needsStorageFolder, STORAGE_ADAPTER_CHOICES, STORAGE_FOLDER_STEP, STORAGE_STEP } from './steps/storage.js';
-import { preferLocalModel, whereSteps } from './steps/where.js';
+import { preferLocalModel, setsUpHostedModel, whereSteps } from './steps/where.js';
 
 /** One value of an answers document. */
 export type AnswerValue = Answers[string];
@@ -402,6 +402,13 @@ function choiceStep(
   // and speed; the ids are shown only on request (PANT-2740).
   const recommended = piece ? recommendedFor(ask.capability, context.answers) : null;
   const marked = recommended !== null && ids.includes(recommended) ? recommended : null;
+  if (
+    ask.capability === LLM_CAPABILITY &&
+    field.default === NO_ADAPTER &&
+    marked !== null &&
+    setsUpHostedModel(context.answers)
+  )
+    field.default = marked;
   // The planned adapters of the capability follow the built ones, greyed and never a choice (PANT-3021).
   field.options = [...choiceOptions(field, marked), ...plannedOptions(ask.capability)];
   const why = stackPiece(ask.capability)?.recommended === recommended ? stackPiece(ask.capability)?.why : undefined;
@@ -423,7 +430,10 @@ function choiceStep(
     ...(marked !== null
       ? [`Not sure? ${optionLabel(field.name, marked)} is recommended${why === undefined ? '.' : `: ${why}`}`]
       : []),
-    ...(ask.required || !words.known ? [] : [`Optional: leave it on ${none} if you do not need it.`]),
+    // Not for the model: without one the receptionist cannot hold a conversation (PANT-3162, walkthrough #2).
+    ...(ask.required || !words.known || ask.capability === LLM_CAPABILITY
+      ? []
+      : [`Optional: leave it on ${none} if you do not need it.`]),
     ...unsafe,
     ...(extraHelp ? [extraHelp] : []),
   ];
