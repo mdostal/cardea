@@ -9,6 +9,7 @@ import type { AnswerRules, AnswerRulesChange } from '../answers/rules.js';
 import type { CallRecordsAccess } from '../calls/records.js';
 import type { TalkSessions } from '../channels/local/types.js';
 import type { AccountMemoryAccess } from '../core/account-memory.js';
+import type { CallJudge } from '../core/call-judge.js';
 import type { CallerCardsAccess } from '../core/caller-cards.js';
 import type { ContactsSinkAccess } from '../core/contacts-sink.js';
 import type { MeetingContactServices } from '../core/meeting-contacts.js';
@@ -546,6 +547,11 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    * refused. Absent in a process built without the adapter mechanism.
    */
   speech?(home: HomePath, slug: Slug, adapterId: string, settings: Record<string, unknown>): Promise<TtsAdapter>;
+  /**
+   * The model that scores finished calls (`judge.model`, PANT-3286). The caller closes it. Fails with a
+   * message Cardea wrote when none is chosen or it cannot be opened. Absent in a stub.
+   */
+  callJudge?(home: HomePath, slug: Slug): Promise<CallJudge>;
   /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */
   meetingDoctor?(home: HomePath, slug: Slug): Promise<DoctorFinding[]>;
   setupChrome?(home: HomePath): Promise<void>;

@@ -133,6 +133,7 @@ import {
 import { agentChannelFindings, createAgentPeerServices, createAgentPeers } from './agent-peers.js';
 import { createBookingServices } from './booking.js';
 import { createCalendarBusy } from './calendar-busy.js';
+import { openCallJudge } from './call-judge.js';
 import { hasWaitingMemory, openCallerCards, startCardRetries } from './caller-cards.js';
 import { bookingNoticeFindings, createChannelsServices } from './channels-services.js';
 import { startComparisons } from './comparisons.js';
@@ -280,6 +281,7 @@ const SEND_ANSWER_MS = 60_000;
 export function instanceServices(
   env: NodeJS.ProcessEnv,
   mechanism: AdapterMechanism = createAdapterMechanism(),
+  logger?: Pick<Logger, 'warn'>,
 ): OperationServices {
   // The settings services check an adapter choice against this mechanism's registry.
   const settingsServices = createSettingsServices({ registry: mechanism.registry });
@@ -365,6 +367,7 @@ export function instanceServices(
     accountMemory: (home, slug) => openAccountMemory(mechanism, home, slug),
     callerCards: (home, slug) => openCallerCards(mechanism, home, slug),
     speech: (home, slug, adapterId, settings) => openSampleSpeaker(mechanism, home, slug, adapterId, settings),
+    callJudge: (home, slug) => openCallJudge(mechanism, home, slug, logger),
     ...mechanism.services,
     showSettings,
     setSetting,
@@ -653,7 +656,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       speech: (slug) => mechanism.captureSpeech(openedHome(), slug),
     },
   });
-  const baseServices = instanceServices(env, mechanism);
+  const baseServices = instanceServices(env, mechanism, logger);
   const services: OperationServices = {
     ...baseServices,
     linkedin: linkedinService(mechanism, linkedinPolicy, live),

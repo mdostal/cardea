@@ -657,6 +657,46 @@ export interface CallReviewRow {
   updated_at: string;
 }
 
+export type ScoreArea =
+  'answering' | 'moving_on' | 'hearing_speed' | 'notes' | 'opening' | 'showing' | 'ending' | 'manner';
+
+/** The scorecard of a call (PANT-3286). Quotes and reasons arrive under `untrusted`. */
+export interface CallScoreRow {
+  score: number;
+  before_floors: number;
+  judge_model: string;
+  judged_at: string;
+  floors: {
+    floor: 'leak' | 'human_claim' | 'missing_announcement' | 'unauthorised_action';
+    by: 'code' | 'judge';
+    turn: number | null;
+  }[];
+  areas: {
+    area: ScoreArea;
+    weight: number;
+    score: number | null;
+    measured: number | null;
+    marks: { turn: number; points: number }[];
+  }[];
+  facts: Record<
+    | 'reply_seconds_median'
+    | 'reply_seconds_slowest'
+    | 'replies'
+    | 'echoing_replies'
+    | 'opening_seconds'
+    | 'opening_repeats'
+    | 'questions_asked'
+    | 'offers'
+    | 'knowledge_used'
+    | 'questions_heard'
+    | 'unanswered_questions'
+    | 'end_requests_refused'
+    | 'seconds_to_close',
+    number | null
+  >;
+  dropped: number;
+}
+
 export interface ContactLevelSummary {
   id: string;
   name: string;
@@ -769,6 +809,16 @@ export interface Operations {
       written: boolean;
       fixture?: string;
       replay: { met: boolean; failures: string[] };
+    };
+  };
+  'calls.judge': { input: { slug: string; id: string }; output: { call_id: string; score: CallScoreRow } };
+  'calls.score': {
+    input: { slug: string; id: string };
+    output: {
+      call_id: string;
+      score: CallScoreRow | null;
+      review: { rating: CallReviewRating; tags: CallReviewTag[]; note: string } | null;
+      other_notes: Record<string, never> | null;
     };
   };
   'calls.live.list': { input: { slug: string }; output: { sessions: LiveCallSummary[] } };

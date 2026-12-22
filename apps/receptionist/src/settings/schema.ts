@@ -358,6 +358,21 @@ export function brainOf(document: object): BrainSettings {
   };
 }
 
+/** The model that scores finished calls (PANT-3286): `<model>` of the receptionist's own llm adapter, or `llm.<adapter>/<model>`. */
+const judge = z.strictObject({
+  model: z
+    .string()
+    .max(BRAIN_MODEL_MAX, `judge.model must be at most ${BRAIN_MODEL_MAX} characters`)
+    .regex(BRAIN_MODEL_PATTERN, 'judge.model must be a model name, or llm.<adapter>/<model>')
+    .optional(),
+});
+
+/** The judge's model as a document has it; undefined while none is chosen. */
+export function judgeModelOf(document: object): string | undefined {
+  const model = (document as { judge?: { model?: unknown } }).judge?.model;
+  return typeof model === 'string' && model !== '' ? model : undefined;
+}
+
 /** Which invitations the receptionist joins with no person involved (meetings plan 4.6, 4.7). */
 export const AUTO_JOIN = ['trusted_organisers', 'anyone', 'off'] as const;
 /** Which calendar events are invitations: those that list `invite_address`, or every event. */
@@ -681,6 +696,8 @@ export const settingsDocument = z.strictObject({
   memory: memory.optional(),
   /** The background brain (PANT-2904). Absent or without a model: off. `brain.model` is a protected key (D41). */
   brain: brain.optional(),
+  /** What scores finished calls (PANT-3286). Absent: calls are not scored. `judge.model` is a protected key (D41). */
+  judge: judge.optional(),
   meetings: meetings.optional(),
   booking: booking.optional(),
   replies: replies.optional(),

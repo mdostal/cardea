@@ -166,6 +166,8 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'calls review': 'calls.review',
       'calls reviews': 'calls.reviews',
       'calls review-export': 'calls.review.export',
+      'calls judge': 'calls.judge',
+      'calls score': 'calls.score',
       'calls live': 'calls.live.list',
       'calls events': 'calls.events',
       'calls recording-stop': 'calls.recording.stop',
