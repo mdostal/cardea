@@ -90,6 +90,14 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Phone line through Bandwidth',
     about: 'Answers calls to your Bandwidth number and asks you to press 1 to accept.',
   },
+  'numbers.sinch': {
+    label: 'Sinch',
+    about: 'A phone company account that holds your number. US prices are on request from Sinch.',
+  },
+  'channel.phone-sinch': {
+    label: 'Phone line through Sinch',
+    about: 'Answers calls to your Sinch number and asks you to press 1 to accept. Its audio streams are a preview.',
+  },
   'numbers.plivo': {
     label: 'Plivo',
     about: 'A phone company account that holds your number; often a lower price per minute.',
@@ -193,6 +201,7 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     about: 'Lets another AI agent leave a message, with a token you give it.',
   },
   'host.ovh-us': { label: 'OVH (United States)', about: 'A US server billed monthly after your approval.' },
+  'host.ionos': { label: 'IONOS', about: 'An IONOS Cloud server billed by the hour after your approval.' },
   'storage.local': {
     label: 'This machine',
     about: 'Backups, exports and recordings stay in the Cardea folder here.',
@@ -302,6 +311,11 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
   },
   'reach.carrier': {
     // Deepgram named for what it is (PANT-2746, f22).
+    sinch: {
+      label: 'Sinch',
+      about:
+        'Uses Deepgram for speech. Prices are on request, and its call audio streams are in preview: if one drops, the call ends.',
+    },
     signalwire: {
       label: 'SignalWire',
       about: 'Uses Deepgram for speech. Ask SignalWire for vetting before forwarding.',
@@ -395,6 +409,15 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     search_and_buy: {
       label: 'Buy a new number',
       about: 'Search numbers in your country and buy the one you pick; the phone company charges it monthly.',
+    },
+    use_existing: { label: 'Use a number the account already has' },
+    skip: { label: 'No number for now', about: 'The terminal and browser voice still work.' },
+  },
+  'numbers.sinch.number_choice': {
+    search_and_buy: {
+      label: 'Buy a new number',
+      about:
+        'Search numbers in your country and buy the one you pick; Sinch charges it monthly at the price it quotes.',
     },
     use_existing: { label: 'Use a number the account already has' },
     skip: { label: 'No number for now', about: 'The terminal and browser voice still work.' },

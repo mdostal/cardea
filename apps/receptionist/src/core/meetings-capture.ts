@@ -7,7 +7,8 @@
 //   gave, in the chat from their own account or aloud. A prepared notice is not enough: without one the
 //   start is refused, with the line to give. The notice is written to the file before any track opens.
 // - An objection, or the receptionist having been removed or kept out of the meeting, stops room audio on
-//   that meeting for good: local capture never listens around it. The operator's own voice notes (the
+//   that meeting for good: local capture never listens around it. So does the notetaker having been
+//   removed or kept out (PANT-2763, meetings-fallback.ts). The operator's own voice notes (the
 //   microphone only) and the chat stay open to them.
 // - Local capture keeps a transcript and no audio: `meetings.record_audio` cannot be met by this way in,
 //   as for a joiner that cannot record. Segments go with the meeting after `meetings.keep_days`.
@@ -31,6 +32,7 @@ import {
   type OperatorStopReason,
 } from '../meetings/capture/types.js';
 import { createMeetingChatStore } from '../meetings/chat/store.js';
+import { createMeetingFallbackStore, type MeetingFallbackStore } from '../meetings/fallback/store.js';
 import { createMeetingStore, type StoredMeeting } from '../meetings/store.js';
 import type { ChangeBy } from '../operations/types.js';
 import type { Slug } from '../store/slug.js';
@@ -111,7 +113,8 @@ export const NOTICE_FIRST = `Tell everyone in the meeting first, then start agai
 
 const OBJECTED_TEXT = {
   objection: 'Someone in this meeting objected, so its room audio is not captured again.',
-  removed: 'The receptionist was removed from this meeting, or kept out of it, so its room audio is not captured.',
+  removed:
+    'The receptionist or the notetaker was removed from this meeting, or kept out of it, so its room audio is not captured.',
 } as const;
 const NOT_AROUND =
   ' Local capture never listens around that. You can still keep your own voice notes (--tracks mic) or import the meeting chat.';
@@ -130,8 +133,11 @@ const refusal = (error: unknown): { ok: false; reason: string } => {
 async function objectionOf(
   meeting: StoredMeeting,
   captures: ReturnType<typeof createMeetingCaptureStore>,
+  fallbacks: MeetingFallbackStore,
 ): Promise<'objection' | 'removed' | null> {
   if (meeting.reason !== null && REMOVAL_REASONS.includes(meeting.reason)) return 'removed';
+  // The notetaker removed or kept out, by its adapter or by the operator's word (PANT-2763).
+  if (await fallbacks.objected(meeting.id)) return 'removed';
   const stopped = await captures.objected(meeting.id);
   return stopped === 'objection' || stopped === 'removed' ? stopped : null;
 }
@@ -214,8 +220,9 @@ export function createMeetingCaptureServices(
             }
             if (sessions.has(key)) throw new MeetingRefusal('This meeting is being captured already.');
             const captures = createMeetingCaptureStore(tx, now);
+            const fallbacks = createMeetingFallbackStore(tx, now);
             if (request.tracks === 'room_and_mic') {
-              const objected = await objectionOf(meeting, captures);
+              const objected = await objectionOf(meeting, captures, fallbacks);
               if (objected !== null) throw new MeetingRefusal(OBJECTED_TEXT[objected] + NOT_AROUND);
               if (request.notice === undefined) throw new MeetingRefusal(NOTICE_FIRST);
             }
@@ -238,6 +245,8 @@ export function createMeetingCaptureServices(
               audioKept,
             });
             await auditMeeting(tx, store.receptionistId, 'capture_start', meeting.id, by);
+            // A start is the operator's answer to an offer of local capture, if one stands (PANT-2763).
+            await fallbacks.answer(meeting.id, request.tracks === 'mic' ? 'voice_notes' : 'capture');
             const chat = await createMeetingChatStore(tx, now).list(meeting.id, { limit: PARTICIPANTS_READ });
             const participants = [...new Set(chat.map((message) => message.author.trim()).filter(Boolean))];
             return { capture, source, participants, audioKept };
@@ -353,7 +362,7 @@ export function createMeetingCaptureServices(
             id,
             capturing,
             latest,
-            objected: await objectionOf(meeting, captures),
+            objected: await objectionOf(meeting, captures, createMeetingFallbackStore(store, now)),
             live:
               state === undefined
                 ? null
