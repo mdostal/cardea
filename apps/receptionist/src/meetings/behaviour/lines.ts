@@ -140,6 +140,13 @@ export function meetingLeavingLine(receptionistName: string, customOpeningLine =
     : `This is ${receptionistName}, the AI assistant. I am leaving the meeting now. Goodbye.`;
 }
 
+/** Asked once before it ends the meeting for everybody (D104). */
+export const MEETING_END_QUESTION =
+  'Sure. Everything you told me is in my notes for the team. Shall I end the call for everyone now?';
+
+/** Its last words before it ends the meeting. */
+export const MEETING_ENDING_LINE = 'Thank you for the call. I am ending it for everyone now. Goodbye.';
+
 /** Said when the operator takes the conversation over, and when they hand it back. */
 export function meetingTakeoverLines({ receptionistName, answersFor, openingLine }: MeetingNames): {
   taken: string;

@@ -537,6 +537,34 @@ interface MeetWindow {
 }
 
 // Read only caption rows, never chat, notices or arbitrary live regions.
+/** The part of a DOM element that finding a tile needs. */
+interface Tile {
+  querySelector(selector: string): unknown;
+  parentElement: Tile | null;
+}
+
+/**
+ * The people in the call besides the receptionist, by the names on their tiles. Page code: self-contained. A
+ * recorder or note-taking bot is no person (D104): with only those left, the receptionist is alone.
+ */
+export function others(): { name: string; recorder: boolean }[] {
+  const bots =
+    /\b(?:note ?-?taker|recorder|circleback|otter(?:\.ai| ?pilot)|fireflies|fathom|read\.ai|tl;?dv|avoma|granola|meetgeek|sembly|krisp)\b/i;
+  const names = new Map<string, boolean>();
+  for (const more of Array.from(document.querySelectorAll('button[aria-label^="More options for "]'))) {
+    const name = (more.getAttribute('aria-label') ?? '').slice('More options for '.length).trim().slice(0, 120);
+    // Its own tile is the one with its own camera controls.
+    let tile: Tile | null = more as unknown as Tile;
+    for (let up = 0; tile && up < 8 && !tile.querySelector('button[aria-label^="Pin "]'); up += 1) {
+      if (tile.querySelector('button[aria-label="Backgrounds and effects"], button[aria-label="Reframe"]')) break;
+      tile = tile.parentElement;
+    }
+    const own = tile?.querySelector('button[aria-label="Backgrounds and effects"], button[aria-label="Reframe"]');
+    if (name && !own) names.set(name, bots.test(name));
+  }
+  return Array.from(names, ([name, recorder]) => ({ name, recorder }));
+}
+
 export function snapshot() {
   const state = window;
   state.captionIds ??= new WeakMap();
@@ -594,6 +622,9 @@ export function captionReader() {
     return fresh;
   };
 }
+
+/** The longest it spends on removing others before it leaves anyway. */
+const CLEAR_ROOM_MS = 15_000;
 
 export function meetPage(page: Page, capture = false) {
   const button = (name: RegExp) => page.getByRole('button', { name }).first();
@@ -707,11 +738,49 @@ export function meetPage(page: Page, capture = false) {
       page.evaluate((data) => window.cardeaVoice.roomSound(data), Buffer.from(wav).toString('base64')),
     stopRoomSound: () => page.evaluate(() => window.cardeaVoice.stopRoomSound()),
     setCameraState: (state: CharacterState) => page.evaluate((next) => window.cardeaCamera?.setState(next), state),
-    async leave() {
+    others: () => page.evaluate(others),
+    /** Host controls are on the bar only for the host of the meeting. */
+    hosts: () => button(/^host controls$/i).isVisible(),
+    /**
+     * Leaves. As the host it first removes the recorders when nobody else is left, and with `everyone` whoever
+     * is still there: leaving alone keeps the meeting open for them. Meet offers its own "end the call for
+     * everyone" only sometimes, so that is taken when shown and never waited for long.
+     */
+    async leave(everyone = false) {
+      if (admitted && new URL(page.url()).origin === 'https://meet.google.com')
+        await this.clearRoom(everyone).catch(() => {});
       if (admitted && new URL(page.url()).origin === 'https://meet.google.com') {
         await page.evaluate(() => window.cardeaVoice?.stopRoomSound()).catch(() => {});
         await page.evaluate(() => window.cardeaCamera?.stop()).catch(() => {});
         if (await hangup.isVisible()) await hangup.click({ timeout: 2000 });
+        if (everyone) {
+          const endAll = button(/^end (?:the )?call(?: for everyone)?$/i);
+          await endAll.click({ timeout: 1500 }).catch(() => {});
+        }
+      }
+    },
+    async clearRoom(everyone: boolean) {
+      if (!(await this.hosts())) return;
+      const until = Date.now() + CLEAR_ROOM_MS;
+      const tried = new Set<string>();
+      while (Date.now() < until) {
+        const there = await page.evaluate(others);
+        if (!everyone && there.some(({ recorder }) => !recorder)) return;
+        const next = there.find(({ name }) => !tried.has(name));
+        if (next === undefined) return;
+        tried.add(next.name);
+        const pressed = async () => {
+          await page
+            .getByRole('button', { name: `More options for ${next.name}`, exact: true })
+            .first()
+            .click({ timeout: 2000 });
+          await page
+            .getByRole('menuitem', { name: /remove from the call/i })
+            .first()
+            .click({ timeout: 2000 });
+          await page.getByRole('button', { name: 'Remove', exact: true }).first().click({ timeout: 2000 });
+        };
+        await pressed().catch(() => page.keyboard.press('Escape').catch(() => {}));
       }
     },
   };

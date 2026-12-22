@@ -184,7 +184,7 @@ describe('the receptionist takes part in a meeting (PANT-2716)', () => {
     h.media().signal('alone');
     const quiet = h.spoken().length;
     await h.pass(DEAF_NOTICE_MS + 5_000);
-    expect(h.spoken()).toHaveLength(quiet);
+    expect(h.spoken().slice(quiet)).not.toContain(MEETING_DEAF_LINE);
   });
 
   it('`meetings.deaf_notice_seconds` 0 never says it', async () => {

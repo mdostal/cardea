@@ -1,7 +1,7 @@
 // J3.84: the receptionist never stays past its limits, whatever is being said. Each limit is code and a
 // clock, with its own reason in the record, and it says that it leaves wherever it still can.
 import { describe, expect, it } from 'vitest';
-import { leaveRule, OVERTIME_MS, SILENT_MS } from '../../src/meetings/behaviour/leave-rules.js';
+import { DESERTED_MS, leaveRule, OVERTIME_MS, SILENT_MS } from '../../src/meetings/behaviour/leave-rules.js';
 import { meetingLeavingLine } from '../../src/meetings/behaviour/lines.js';
 import { LAST_LINE_MS } from '../../src/meetings/text-session.js';
 import { type ScriptedJoiner, type ScriptedTextMedia, scriptedJoiner } from '../support/scripted-joiner.js';
@@ -79,8 +79,9 @@ describe('the leave rules (J3.84)', () => {
     await alone.pass(4 * MINUTE);
     alone.media.signal('participant_joined');
     await alone.talk(4);
+    // Once there was company, an empty room is over: it does not sit there for minutes.
     alone.media.signal('alone');
-    await alone.pass(SILENT_MS - MINUTE - 2000);
+    await alone.pass(DESERTED_MS - 2000);
     expect(alone.left()).toBeUndefined();
     await alone.pass(2000);
     expect(alone.left()).toBe('silent');

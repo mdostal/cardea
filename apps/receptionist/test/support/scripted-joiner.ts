@@ -69,6 +69,8 @@ export interface ScriptedJoiner extends MeetingJoiner {
   readonly recordings: { started: string[]; stopped: string[] };
   /** Sets what the next joins do, in order; the last step repeats. */
   script(...steps: ScriptedJoinStep[]): void;
+  /** The receptionist hosts the meetings it joins, and may end them. */
+  hosts: boolean;
   /** Lets a held join in. */
   admit(): void;
   /** Makes `canJoin` answer this. */
@@ -189,6 +191,7 @@ export function scriptedJoiner(opts: ScriptedJoinerOptions = {}): ScriptedJoiner
 
   const open = (kind: 'text' | 'runtime'): JoinResult => {
     const media = kind === 'text' ? scriptedTextMedia() : scriptedRuntimeMedia();
+    if (media.kind === 'text' && joiner.hosts) media.canEndForAll = async () => true;
     joiner.media.push(media);
     return { state: 'joined', media };
   };
@@ -197,6 +200,7 @@ export function scriptedJoiner(opts: ScriptedJoinerOptions = {}): ScriptedJoiner
     id: opts.id ?? 'channel.meeting-scripted',
     abilities: { can_wait: true, labels_speakers: true, reports_participants: true, ...opts.abilities },
     accepts: true,
+    hosts: false,
     leaveCalls: [],
     media: [],
     recordings: { started: [], stopped: [] },

@@ -4,6 +4,7 @@ import type { CharacterState } from '../../../character/format.js';
 import type {
   JoinRequest,
   JoinResult,
+  LeaveReason,
   MeetingAudioMetric,
   MeetingHearingSample,
   MeetingRoomSignal,
@@ -123,6 +124,10 @@ export function mediaFor(
       moved(signal);
     }
   }
+  const countRecorders = async (): Promise<number> => {
+    const there: unknown = await page.others().catch(() => undefined);
+    return Array.isArray(there) ? there.filter(({ recorder }) => recorder).length : 0;
+  };
   async function poll() {
     try {
       reads += 1;
@@ -136,10 +141,14 @@ export function mediaFor(
         timer = clock.setTimeout(poll, 200);
         return;
       }
-      if (sample.count && sample.count !== people) {
-        if (sample.count === 1) emit('alone');
-        else if (people !== undefined && sample.count > people) emit('participant_joined');
-        people = sample.count;
+      // Recorders are no people: with only those left the receptionist is alone (D104).
+      const recorders = sample.count && sample.count > 1 ? await countRecorders() : 0;
+      if (left.aborted) return;
+      const count = sample.count ? Math.max(1, sample.count - recorders) : undefined;
+      if (count && count !== people) {
+        if (count === 1) emit('alone');
+        else if (people !== undefined && count > people) emit('participant_joined');
+        people = count;
       }
       ears.captions(read(sample.captions, clock.now()));
       if (!left.aborted && !rooms.moving()) {
@@ -225,6 +234,7 @@ export function mediaFor(
       if (left.aborted) throw new Error('Meet chat unavailable');
       await chat(text);
     },
+    canEndForAll: () => page.hosts(),
     interrupt() {
       speaking?.abort();
       void page.stop().catch(() => {});
@@ -277,7 +287,7 @@ export function googleMeet(
   authenticated?: (browser: MeetBrowser) => Promise<boolean>,
   onJoinError?: (info: JoinErrorInfo) => void,
 ) {
-  let active: { id: string; close: () => Promise<void> } | undefined;
+  let active: { id: string; close: (endForAll?: boolean) => Promise<void> } | undefined;
   const stopped: JoinResult = { state: 'refused', reason: 'not_admitted' };
   async function enter({ target, meetingId, signal, onWaiting, onKnocks }: JoinRequest): Promise<JoinResult> {
     if (!target.link || !URL.canParse(target.link)) return { state: 'failed', reason: 'bad_target' };
@@ -296,12 +306,12 @@ export function googleMeet(
     let browser: MeetBrowser | undefined;
     let unsubscribeState: (() => void) | undefined;
     let closing: Promise<void> | undefined;
-    const close = () => {
+    const close = (endForAll = false) => {
       closing ??= (async () => {
         left.abort();
         unsubscribeState?.();
         unsubscribeState = undefined;
-        await page?.leave().catch(() => {});
+        await page?.leave(endForAll).catch(() => {});
         await browser?.close().catch(() => {});
         active = undefined;
       })();
@@ -366,7 +376,7 @@ export function googleMeet(
       // Room sound never holds up or fails a join; it stops while a person has the conversation.
       const bed = await Promise.resolve(roomSound?.resolve()).catch(() => undefined);
       const chat = panelWriter(tab, url.pathname.split('/')[1] ?? '');
-      const media = mediaFor(page, voice, clock, close, left.signal, chat, stt, !!resolveStt);
+      const media = mediaFor(page, voice, clock, () => close(), left.signal, chat, stt, !!resolveStt);
       if (bed !== undefined && !left.signal.aborted) {
         const joinedPage = page;
         const play = (on: boolean) => {
@@ -395,8 +405,8 @@ export function googleMeet(
   }
   return {
     enter,
-    async leave(id: string) {
-      if (active?.id === id) await active.close();
+    async leave(id: string, reason?: LeaveReason) {
+      if (active?.id === id) await active.close(reason === 'asked_to_end');
     },
     async dispose() {
       await active?.close();

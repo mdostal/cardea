@@ -47,6 +47,8 @@ export const LeaveReasonSchema = z.enum([
   'max_minutes',
   'silent',
   'asked_to_leave',
+  /** It hosts the meeting, somebody asked to end it, and nobody objected: it ended for everybody. */
+  'asked_to_end',
   'operator',
   'handed_over',
   'not_admitted',
@@ -160,6 +162,11 @@ export const TextMeetingMediaSchema = z.object({
    * intro, PANT-2766). Never anything a guest wrote. Absent where the way in cannot post to chat.
    */
   sendChat: fn<(text: string) => Promise<void>>().optional(),
+  /**
+   * Whether it hosts this meeting and so may end it for everybody (D104). Asked when somebody wants the call
+   * ended. Absent where the way in cannot end a meeting.
+   */
+  canEndForAll: fn<() => Promise<boolean>>().optional(),
   /**
    * Each look at what it can hear (PANT-2804). Absent where the way in cannot tell; the runner then
    * cannot notice that it is deaf.

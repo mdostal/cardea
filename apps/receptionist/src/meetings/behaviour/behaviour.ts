@@ -13,10 +13,12 @@ import { tapRealtime } from '../../channels/realtime-taps.js';
 import type { ConversationHost, LiveConversation } from '../../contracts/channel.js';
 import { NAME_FACT } from '../../screening/policy.js';
 import { FOLLOW_UP_MS, isAddressed, isDirectQuestion, type OwnTurn } from './addressed.js';
-import { asksToLeave } from './leave-phrase.js';
+import { agreesToEnd, asksToEnd, asksToLeave } from './leave-phrase.js';
 import {
   type Kept,
   MEETING_DEAF_LINE,
+  MEETING_END_QUESTION,
+  MEETING_ENDING_LINE,
   type MeetingNames,
   meetingAnnouncement,
   meetingForwardFailedLine,
@@ -40,6 +42,7 @@ import {
 
 /** The reason of the `end` event a request to leave gives; the runner leaves with it. */
 export const ASKED_TO_LEAVE = 'asked_to_leave';
+export const ASKED_TO_END = 'asked_to_end';
 /** More people than this besides the receptionist, and it speaks only when it is spoken to. */
 export const CONVERSATION_PEOPLE = 2;
 /** Where nobody reports who joins: how often the announcement is repeated. */
@@ -84,7 +87,7 @@ export interface MeetingBehaviour {
   /** The first line of a conversation: the fixed opening, or the offer to take a message. */
   openingLine(mode: 'screen' | 'message_only', kept?: Kept): string;
   /** The receptionist was let in and is about to say its opening line. */
-  joined(way: { reportsParticipants: boolean }): void;
+  joined(way: { reportsParticipants: boolean; canEndForAll?: () => Promise<boolean> }): void;
   /** The joiner reports that somebody came in. */
   participantJoined(): void;
   /** The announcement that has to be said again now, if any. Saying it is up to the caller. */
@@ -115,6 +118,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   let onlyAddressed =
     deps.listen === 'addressed' || deps.operatorAttends === true || (deps.otherAttendees ?? 0) > CONVERSATION_PEOPLE;
   let reportsParticipants = true;
+  /** Whether it hosts this meeting, asked when somebody wants it ended. */
+  let canEndForAll: () => Promise<boolean> = async () => false;
   /** Somebody was heard: from then on a repeated announcement does not open the conversation again. */
   let heard = false;
   let spokenTo = false;
@@ -176,6 +181,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     let speaker: string | undefined;
     /** It said that it leaves: what is still heard on the way out is not answered. */
     let leaving = false;
+    /** It asked whether to end the meeting for everybody, and the next words answer that. */
+    let closing = false;
     /** Fragments heard since the last turn it answered; they go to the model with the next one. */
     let held = '';
     const line = (text: string): ReplyEvent => ({
@@ -212,6 +219,23 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         leaving = true;
         yield line(meetingLeavingLine(names.receptionistName, names.openingLine !== undefined));
         yield { type: 'end', sessionId, reason: ASKED_TO_LEAVE };
+        return;
+      }
+      // Ending it for everybody (D104): only as the host, and only after it asked and nobody held it back.
+      const wantsEnd = asksToEnd(text, { receptionistName: names.receptionistName, group: onlyAddressed });
+      const agreed = closing && (wantsEnd || agreesToEnd(text));
+      closing = false;
+      if ((wantsEnd || agreed) && (await canEndForAll().catch(() => false))) {
+        inner.noteExchange?.({ party: turn });
+        if (!agreed) {
+          closing = true;
+          inner.noteExchange?.({ said: MEETING_END_QUESTION });
+          yield* answer(MEETING_END_QUESTION);
+          return;
+        }
+        leaving = true;
+        yield line(MEETING_ENDING_LINE);
+        yield { type: 'end', sessionId, reason: ASKED_TO_END };
         return;
       }
       // Decided already (the operator was asked to come): nothing is answered, and nothing is counted.
@@ -323,7 +347,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       return (
         text !== undefined &&
         (isAddressed(text, names.receptionistName, last, clock.now()) ||
-          asksToLeave(text, { receptionistName: names.receptionistName, group: true }))
+          asksToLeave(text, { receptionistName: names.receptionistName, group: true }) ||
+          asksToEnd(text, { receptionistName: names.receptionistName, group: true }))
       );
     },
     wrap: (host) => ({ begin: async (init) => wrapped(await host.begin(init)) }),
@@ -336,6 +361,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     },
     joined(way) {
       reportsParticipants = way.reportsParticipants;
+      if (way.canEndForAll !== undefined) canEndForAll = way.canEndForAll;
       announcedAt = clock.now();
       heardAt = clock.now();
     },
