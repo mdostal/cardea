@@ -23,6 +23,23 @@ A Plivo call is spoken by the receptionist's `tts` setting, read afresh for ever
 
 Transcription stays with Deepgram either way. Only words that have passed the fixed rules and the output guard reach a voice. A character's speaking style goes to the voice and never to the model, so it cannot change a rule. Switching voices is a settings change, and the next call uses the new one. `apps/receptionist/test/wizard-e2e/plivo-voice.test.ts` holds this to account with two fake voices.
 
+## Telnyx setup
+
+Choose phone and then Telnyx; the wizard pairs `numbers.telnyx` with `channel.phone-telnyx`.
+
+1. The account step asks for a Telnyx API key (Keys & Credentials in the Telnyx portal). It searches, buys and binds numbers. A purchase is a number order, and you type the number back to confirm it.
+2. The calls step asks for the account's public key (Keys & Credentials, Public Key) and a Deepgram key. Every Telnyx request is checked against the public key: the Ed25519 signature over the `telnyx-timestamp` header and the raw body, within five minutes. The media stream carries a one-use call ticket in its signed URL.
+3. Binding creates or reuses a TeXML application named after the number and route, and links the number to it.
+
+The call is screened, forwarded and whispered just like a Plivo call. Audio is PCMU at 8 kHz. Telnyx's media stream can carry 16 kHz L16, but TeXML (the call control this adapter uses) only converts between PCMU and PCMA. G722 would need a wideband codec on the speech side, which Cardea does not have yet.
+
+The wizard and `cardea doctor` show two Telnyx costs and limits:
+
+- Trial and Paid accounts start every call with "This is an automated call generated on the Telnyx platform". Only the Verified tier removes it, so complete verification in the Telnyx portal before you go live.
+- Telnyx charges $0.10 for each transfer. The forward step says so, because every forwarded call costs that on top of the minutes.
+
+The live check `telnyx-calls` in `docs/live-checks.yaml` has not been run yet.
+
 ## Twilio setup
 
 How a receptionist takes a phone call: what the caller hears, what the operator's phone does, and what is recorded. The adapter is `channel.phone-twilio` (`apps/receptionist/src/adapters/channel/phone-twilio/`); it speaks through `voice_runtime.carrier_speech`, so the carrier turns speech into text and text into speech and Cardea only ever handles text.
