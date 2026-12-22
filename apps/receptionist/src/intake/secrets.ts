@@ -49,6 +49,16 @@ const SPELLED =
 const spelled = (words: readonly string[]): boolean =>
   words.length > 1 && words.every((word) => SPELLED.test(word.replace(/[\s,.!-]+/g, '')));
 
+const DIGIT_WORD = '(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)';
+/** A phone number, in digits or spelled out: seven or more in a row. */
+const PHONE = new RegExp(
+  `(?:\\+|\\()?\\d(?:[\\s().-]*\\d){6,}|\\b(?:(?:(?:double|triple)\\s+)?${DIGIT_WORD}[\\s,-]+){6,}${DIGIT_WORD}\\b`,
+  'gi',
+);
+export const NUMBER = '[number]';
+/** `text` without phone numbers: one to forward to is entered in the setup wizard, and no draft holds it. */
+export const withoutNumbers = (text: string): string => text.replace(PHONE, NUMBER);
+
 /** What the turn before says about this one: the secret itself comes now, or the rest of it may. */
 export type Expecting = 'value' | 'more' | undefined;
 

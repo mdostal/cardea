@@ -27,13 +27,30 @@ import {
   assume,
   type Checklist,
   COMPANY,
+  type Default,
   type Gap,
   gapsOf,
   isOwnItem,
+  keepUnfiled,
   keyOf,
-  toConfirm,
+  type Note,
 } from './checklist.js';
-import { CHOICES, ITEM_IDS, ITEMS, OFFERS_DEFAULT } from './items.js';
+import {
+  agreesTo,
+  asksSomething,
+  filedBy,
+  fileTelling,
+  insiderRule,
+  isBareNo,
+  isNothing,
+  isPlainYes,
+  namesZone,
+  sentences,
+  unfiledIn,
+  wantsAgain,
+  zoneIn,
+} from './hearing.js';
+import { CHOICES, ITEM_IDS, ITEMS, type ItemId, OFFERS_DEFAULT } from './items.js';
 import {
   FINISHED_LINE,
   openingLine,
@@ -42,8 +59,10 @@ import {
   STOPPED_LINE,
   STUMBLES,
   spoken,
-  summaryOf,
+  wordsIn,
+  zoneAloud,
 } from './lines.js';
+import { agree, correctionPiece, linesOf, nextPiece, type Piece, samePiece, skip, TRIES_MAX } from './readback.js';
 import { type Cleaned, type Expecting, withoutSecrets } from './secrets.js';
 
 const MINUTE = 60_000;
@@ -82,7 +101,8 @@ const NoteSchema = z.strictObject({
 export const IntakeDecisionSchema = z.strictObject({
   notes: z.array(NoteSchema),
   drop: z.array(z.string().max(80)),
-  confirms: z.array(z.string().max(80)),
+  /** They said that what was just read out is right. */
+  agrees: z.boolean(),
   asks: z.strictObject({ item: z.enum(ITEM_IDS), about: z.string().max(80), follow_up: z.boolean() }).nullable(),
   end: z.boolean(),
   say: z.string().max(2000),
@@ -94,6 +114,8 @@ export interface IntakeSessionDeps {
   /** The interview was started before. */
   resumed: boolean;
   clock: { now(): number };
+  /** The time zone suggested with the working hours; this machine's when left out. */
+  timeZone?: string;
   /** Called after every turn with what is held now; `finished` once everything was asked and agreed. */
   save(checklist: Checklist, finished: boolean): Promise<void>;
   warn?(error: unknown, message: string): void;
@@ -116,28 +138,30 @@ const partyText = (turn: Turn): string =>
 
 const STOPS =
   /\b(?:good ?bye|bye|(?:have|need|got|gotta) (?:to )?(?:go|run|leave|jump)|gotta (?:go|run)|stop (?:here|now|there|for|this|the)|lets stop|pause|later|another (?:time|day)|tomorrow|hang up|leave it (?:there|here)|enough for (?:today|now)|out of time|finish (?:here|up)|call (?:you|me) back|pick (?:this|it) up|wrap (?:up|this up|it up))\b/;
-const YES =
-  /^(?:(?:um|uh|oh|well|ok|okay|so|and) )*(?:yes|yeah|yep|yup|correct|right|exactly|perfect|great|lovely|sounds (?:good|right|great|fine|perfect)|thats (?:right|it|correct|fine|good|perfect|great)|looks good|spot on|all good|good|fine|sure|absolutely|ok|okay|works for me)\b/;
-const HEDGE = /\b(?:but|except|change|actually|although|though|not|no|instead|only|also|add|wait)\b/;
-/** A plain yes: agreement and nothing else. */
-export const isPlainYes = (text: string): boolean => {
-  const said = plain(text);
-  return YES.test(said) && !HEDGE.test(said) && said.split(' ').length <= 12;
-};
 /** A question the interview never asks, whatever the model writes. */
 const ASKS_SECRET = /\b(?:pass ?(?:word|code|phrase)|pin|api key|card number|security code)s?\b/i;
 
-const sentences = (text: string): string[] =>
-  text
-    .split(/(?<=[.!?])\s+/)
-    .map((one) => one.trim())
-    .filter(Boolean);
-const asksSomething = (sentence: string): boolean => /\?["')\]]*$/.test(sentence);
+/** The most words of a reply that reads something back, its reaction included. */
+const READING_WORDS = 60;
+/** Items whose first question is worded by code, because it carries a suggestion a plain yes agrees to. */
+const PROPOSED: readonly ItemId[] = ['call_kinds', 'hours', 'time_zone'];
+/** An open question about which calls there are, in whatever words. */
+const ASKS_CALLS = /\b(?:what|which|every|all|any|only some|kinds?|sorts?|types?)\b.*\bcalls?\b/i;
+
+/** Something said to them that a yes agrees to. */
+interface Offer {
+  gap: Gap;
+  by: Default;
+  /** Suggested beside another question: a yes anywhere in the answer takes it. */
+  beside?: true;
+}
 
 /** What is said next when code decides it. */
 type Move =
-  | { kind: 'ask'; gap: Gap; text: string; offers: boolean }
-  | { kind: 'read'; id: string; text: string }
+  | { kind: 'ask'; gap: Gap; text: string; offers: Offer[] }
+  | ({ kind: 'read' } & Piece)
+  /** About what was just read out; it goes on waiting. */
+  | { kind: 'again'; text: string }
   | { kind: 'done' };
 
 export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
@@ -156,9 +180,11 @@ export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
   /** Replies in a row that asked something outside the checklist. */
   let loose = 0;
   let looseNext = 0;
-  /** The default the last reply offered, and the question it ended with. */
-  let offered: Gap | undefined;
-  let offeredNext: Gap | undefined;
+  /** What the last reply suggested, the item it asked about, and the question it ended with. */
+  let offered: Offer[] = [];
+  let offeredNext: Offer[] = [];
+  let about: Gap | undefined;
+  let aboutNext: Gap | undefined;
   let lastQuestion = '';
   let questionNext = '';
   let now: Cleaned = { text: '', removed: false, next: undefined };
@@ -167,10 +193,11 @@ export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
   // An item asked about in a call that dropped was never refused: it is asked again from the start.
   for (const gap of gapsOf(committed)) delete committed.asked[keyOf(gap)];
   if (committed.company.other === undefined) delete committed.asked.other;
-  for (const one of committed.receptionists) {
-    one.readBack = false;
-    if (!one.confirmed) one.readings = 0;
-  }
+  // What was being read when the call ended is read again; what was agreed to before stays agreed.
+  committed.pending = [];
+  committed.tries = {};
+  committed.skipped = {};
+  const zone = deps.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   const clean = (turn: Turn): Cleaned => {
     const seen = cleaned.get(turn);
@@ -183,57 +210,110 @@ export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
 
   const timeUp = (): boolean => deps.clock.now() - startedAt >= WRAP_UP_AFTER_MS;
 
+  /** What is suggested for an item, and taken when nobody answers it. */
+  const defaultOf = (list: Checklist, item: ItemId): Default => {
+    const { fallback, choice } = ITEMS[item];
+    if (item === 'time_zone') return { value: zone };
+    // With one receptionist, the calls it takes are the ones they already told about.
+    const callers = list.company.callers;
+    if (item === 'call_kinds' && active(list).length === 1 && callers?.state === 'known') {
+      return { value: callers.value };
+    }
+    return { value: fallback, ...(choice === undefined ? {} : { choice }) };
+  };
+
+  /** The question for a gap, `asked` times asked before, with what a yes to it takes. */
+  const questionFor = (list: Checklist, gap: Gap, asked: number): { text: string; offers: Offer[] } => {
+    const item = ITEMS[gap.item];
+    const by = defaultOf(list, gap.item);
+    const one = active(list).find(({ id }) => id === gap.about);
+    const who = one ? spoken(one) : 'your receptionist';
+    const words = (text: string) => text.replace('{who}', who).replace('{zone}', zoneAloud(zone));
+    if (gap.item === 'call_kinds' && asked === 0 && by.value !== item.fallback) {
+      const calls = by.value.replace(/[.\s]+$/, '');
+      return {
+        text:
+          wordsIn(calls) > 30
+            ? `So ${who} takes all the calls you told me about, right?`
+            : `So ${who} takes all of those: ${calls}. Is that right?`,
+        offers: [{ gap, by }],
+      };
+    }
+    const offers: Offer[] =
+      (asked > 0 && OFFERS_DEFAULT.has(gap.item)) || gap.item === 'time_zone' ? [{ gap, by }] : [];
+    if (gap.item === 'hours' && list.company.time_zone?.state !== 'known') {
+      offers.push({ gap: { item: 'time_zone', about: COMPANY }, by: { value: zone }, beside: true });
+    }
+    return { text: words(asked === 0 ? item.ask : item.again), offers };
+  };
+
   const nextMove = (list: Checklist): Move => {
     for (;;) {
       const gap = gapsOf(list)[0];
       if (gap === undefined) break;
       const asked = list.asked[keyOf(gap)] ?? 0;
       const item = ITEMS[gap.item];
-      if (asked >= 2 || (timeUp() && item.needed !== true)) {
-        assume(list, gap);
+      // The zone was suggested with the question about the hours: it is not asked about once more.
+      const suggested = gap.item === 'time_zone' && (list.asked.hours ?? 0) > 0;
+      if (suggested || asked >= (item.once ? 1 : 2) || (timeUp() && item.needed !== true)) {
+        assume(list, gap, undefined, defaultOf(list, gap.item));
         continue;
       }
-      const one = active(list).find(({ id }) => id === gap.about);
-      const text = (asked === 0 ? item.ask : item.again).replace('{who}', one ? spoken(one) : 'your receptionist');
-      return { kind: 'ask', gap, text, offers: asked > 0 && OFFERS_DEFAULT.has(gap.item) };
+      return { kind: 'ask', gap, ...questionFor(list, gap, asked) };
     }
-    const one = toConfirm(list);
-    if (one !== undefined) return { kind: 'read', id: one.id, text: summaryOf(list, one, one.readings > 0) };
+    const piece = nextPiece(list);
+    if (piece !== undefined) return { kind: 'read', ...piece };
     if (list.company.other === undefined && (list.asked.other ?? 0) === 0) {
-      return { kind: 'ask', gap: { item: 'other', about: COMPANY }, text: ITEMS.other.ask, offers: false };
+      return { kind: 'ask', gap: { item: 'other', about: COMPANY }, text: ITEMS.other.ask, offers: [] };
     }
     return { kind: 'done' };
   };
 
   /** Counts what is about to be said. */
   const count = (list: Checklist, move: Move): void => {
-    if (move.kind === 'ask') list.asked[keyOf(move.gap)] = (list.asked[keyOf(move.gap)] ?? 0) + 1;
-    if (move.kind !== 'read') return;
-    const one = active(list).find(({ id }) => id === move.id);
-    if (one === undefined) return;
-    one.readings += 1;
-    one.readBack = true;
+    if (move.kind === 'ask') {
+      list.asked[keyOf(move.gap)] = (list.asked[keyOf(move.gap)] ?? 0) + 1;
+      aboutNext = move.gap;
+      offeredNext = move.offers;
+    }
+    if (move.kind === 'ask') list.pending = [];
+    if (move.kind === 'read') list.pending = [...new Set([...list.pending, ...move.ids])];
   };
 
   const notice = (list: Checklist): string => {
     const open = gapsOf(list);
     const lines = open.slice(0, 6).map((gap) => {
-      const { about, fallback } = ITEMS[gap.item];
+      const { about: what, fallback } = ITEMS[gap.item];
       const whose = gap.about === COMPANY ? '' : ` for ${gap.about}`;
-      return `- ${gap.item}${whose}: ${about}. If they are unsure, suggest: ${fallback}.`;
+      const suggest = gap.item === 'time_zone' ? zoneAloud(zone) : fallback;
+      return `- ${gap.item}${whose}: ${what}. If they are unsure, suggest: ${suggest}.`;
     });
-    const read = active(list).filter((one) => one.readBack && !one.confirmed);
+    const guessed = [
+      ...Object.entries(list.company).map(([item, answer]) => [item, answer] as const),
+      ...active(list).flatMap(({ id, items }) =>
+        Object.entries(items).map(([item, answer]) => [`${item} for ${id}`, answer] as const),
+      ),
+    ].filter(([, answer]) => answer?.state === 'assumed');
     return [
       open.length === 0
-        ? 'Nothing is missing. The summaries are read out for you: only react, set asks to null and ask nothing.'
+        ? 'Nothing is missing. What you know is read out for you: only react in a few words, set asks to null and ask nothing.'
         : `Open items, in order:\n${lines.join('\n')}`,
       ...(open.length > 6 ? [`After those: ${open.slice(6).map(keyOf).join(', ')}.`] : []),
+      ...(guessed.length === 0
+        ? []
+        : [
+            `Only guessed so far, note them again when they say anything about them: ${guessed.map(([key]) => key).join(', ')}.`,
+          ]),
       `Receptionist ids: ${
         active(list)
           .map(({ id }) => id)
           .join(', ') || 'none yet'
       }.`,
-      ...(read.length === 0 ? [] : [`Just read out, waiting for their yes or a correction: ${read[0]?.id}.`]),
+      ...(list.pending.length === 0
+        ? []
+        : [
+            `Just read out, waiting for their yes or a correction: ${list.pending.join(', ')}. Note a correction under the item it changes.`,
+          ]),
       ...(timeUp() ? ['The time is nearly over: keep it very short.'] : []),
     ].join('\n');
   };
@@ -251,6 +331,7 @@ export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
       company: values(list.company),
       receptionists: active(list).map((one) => ({ id: one.id, name: one.label, ...values(one.items) })),
       ...(unheard.length === 0 ? {} : { said_but_not_noted_yet: unheard }),
+      ...(list.unfiled.length === 0 ? {} : { said_but_not_filed: list.unfiled }),
     })}`;
   };
 
@@ -268,34 +349,127 @@ export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
     const key = keyOf(gap);
     if (gap.item === 'other') return undefined;
     if (answerAt(list, gap) !== undefined) {
+      // A suggestion was made and answered: asking again in other words is what tires people.
+      if (PROPOSED.includes(gap.item) || ITEMS[gap.item].once) return undefined;
       if (!asks.follow_up || !noted.has(key) || list.followed.includes(key)) return undefined;
       list.followed.push(key);
       return gap;
     }
-    if ((list.asked[key] ?? 0) >= 2 || (timeUp() && ITEMS[gap.item].needed !== true)) return undefined;
+    if (!gapsOf(list).some((open) => keyOf(open) === key)) return undefined;
+    if ((list.asked[key] ?? 0) >= (ITEMS[gap.item].once ? 1 : 2) || (timeUp() && ITEMS[gap.item].needed !== true))
+      return undefined;
     return gap;
+  };
+
+  /** The model's notes, with what it dropped or filed in the wrong place put right. */
+  const corrected = (list: Checklist, given: IntakeDecision, text: string): Note[] => {
+    const notes = fileTelling(given.notes, text, list.company.may_say?.state !== 'known').filter(
+      ({ item, value, quote, sure }) => {
+        if (item === 'other') return !isNothing(text);
+        if (item !== 'time_zone') return true;
+        // Working hours alone say nothing about the zone; a yes does when one was suggested.
+        const offer = offered.some(({ gap }) => gap.item === 'time_zone');
+        return sure && (namesZone(value, quote) || (offer && isPlainYes(quote)));
+      },
+    );
+    const hours = notes.find(({ item, sure }) => item === 'hours' && sure);
+    const named = hours && (zoneIn(hours.quote) ?? zoneIn(hours.value));
+    if (hours && named && !notes.some(({ item }) => item === 'time_zone')) {
+      notes.push({ ...hours, item: 'time_zone', value: named, choice: null });
+    }
+    // "If one of us calls it can just take a message": half of an answer about whom it serves.
+    const insider = insiderRule(text);
+    const whom = notes.find(({ item }) => item === 'levels');
+    const only = active(list).length === 1 ? active(list)[0] : undefined;
+    const before = only && answerAt(list, { item: 'levels', about: only.id });
+    if (insider !== undefined && (whom !== undefined || before !== undefined)) {
+      const value = whom?.value ?? before?.value ?? '';
+      const choice = whom?.choice ?? before?.choice ?? null;
+      const has = new Set(plain(value).split(' '));
+      if (!insider.words.every((word) => has.has(word))) {
+        const full: Note = {
+          item: 'levels',
+          about: whom?.about ?? only?.id ?? COMPANY,
+          value: `${value.replace(/[.\s]+$/, '')}; ${insider.rule[0]?.toLowerCase()}${insider.rule.slice(1)}`,
+          quote: text,
+          sure: true,
+          // More than a message for their own people means it serves them too.
+          choice: insider.onlyMessage ? choice : 'both',
+        };
+        if (whom === undefined) notes.push(full);
+        else notes[notes.indexOf(whom)] = full;
+      }
+    }
+    return notes;
+  };
+
+  /** What a yes takes, and every sentence that no note covers. */
+  const settle = (list: Checklist, notes: readonly Note[], text: string): void => {
+    for (const { gap, by, beside } of offered) {
+      const yes = beside
+        ? /\b(?:yes|yeah|yep|right|correct|fine|good|sure|exactly)\b/.test(plain(text)) &&
+          !/\b(?:no|not|isnt)\b/.test(plain(text))
+        : isPlainYes(text);
+      if (yes && answerAt(list, gap)?.state !== 'known') assume(list, gap, text, by);
+    }
+    list.unfiled = list.unfiled.filter((sentence) => !filedBy(sentence, notes));
+    for (const sentence of unfiledIn(text, notes)) keepUnfiled(list, sentence);
+  };
+
+  /** What follows from their answer to something read out, or to the last question; undefined to go on. */
+  const answered = (list: Checklist, before: ReadonlyMap<string, string>, text: string, agrees: boolean) => {
+    const waiting = list.pending.length > 0;
+    if (!waiting && about?.item !== 'other') return undefined;
+    // A correction may open a new question, such as the job of one more receptionist: that comes first.
+    if (gapsOf(list).length > 0) return undefined;
+    const changes = () => linesOf(list).filter((line) => before.get(line.id) !== line.text);
+    let changed = changes();
+    const question = sentences(text).some(asksSomething);
+    const yes = agreesTo(text) || agrees;
+    if (changed.length === 0 && !yes && !question && !isNothing(text) && !wantsAgain(text) && wordsIn(text) >= 4) {
+      // They want something changed and the model wrote nothing down that shows.
+      applyNotes(
+        list,
+        { notes: [{ item: 'other', about: COMPANY, value: text, quote: text, sure: true, choice: null }], drop: [] },
+        said,
+      );
+      list.unfiled = list.unfiled.filter((sentence) => !text.includes(sentence));
+      changed = changes();
+    }
+    if (changed.length > 0) {
+      list.tries = {};
+      return { kind: 'read', ...correctionPiece(list, changed) } satisfies Move;
+    }
+    if (!waiting) return undefined;
+    if (yes) {
+      agree(list, text);
+      return undefined;
+    }
+    const tries = Math.max(0, ...list.pending.map((id) => list.tries[id] ?? 0)) + 1;
+    if (tries >= TRIES_MAX) {
+      skip(list);
+      return undefined;
+    }
+    for (const id of list.pending) list.tries[id] = tries;
+    if (wantsAgain(text)) return { kind: 'read', ...samePiece(list) } satisfies Move;
+    if (isBareNo(text)) return { kind: 'again', text: 'What should I change?' } satisfies Move;
+    return { kind: 'again', text: 'Is what I read out right, or should I change something?' } satisfies Move;
   };
 
   /** Turns the model's answer into the engine's, writing what it changes into `list`. */
   const decide = (list: Checklist, given: IntakeDecision): TurnDecision => {
     const text = now.text;
-    const read = active(list).filter((one) => one.readBack && !one.confirmed);
-    const noted = applyNotes(list, given, said);
-    // A plain yes to an offered default takes it, also when the model did not write it down.
-    if (offered !== undefined && answerAt(list, offered) === undefined && isPlainYes(text)) assume(list, offered, text);
-    for (const one of read) {
-      const changed = !one.readBack;
-      if (given.confirms.includes(one.id) || (!changed && isPlainYes(text))) {
-        one.confirmed = true;
-        one.readBack = true;
-      }
-    }
+    const before = new Map(linesOf(list).map(({ id, text: line }) => [id, line]));
+    const notes = corrected(list, given, text);
+    const noted = applyNotes(list, { notes, drop: given.drop }, said);
+    settle(list, notes, text);
+    const follows = answered(list, before, text, given.agrees);
 
     const spokenBefore = sentences(withoutSecrets(given.say.replace(/\s+/g, ' ').trim()).text);
     const reaction = now.removed ? SECRET_LINE : spokenBefore.filter((one) => !asksSomething(one)).join(' ');
-    const join = (first: string, then: string): string => {
+    const join = (first: string, then: string, words = SAY_MAX): string => {
       const whole = `${first} ${then}`.trim();
-      return whole.length <= SAY_MAX ? whole : then.slice(0, SAY_MAX);
+      return whole.length <= SAY_MAX && wordsIn(whole) <= words ? whole : then.slice(0, SAY_MAX);
     };
 
     if (given.end && STOPS.test(plain(text))) {
@@ -306,13 +480,35 @@ export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
 
     const questions = spokenBefore.filter(asksSomething);
     const question = questions.at(-1);
-    const own = allowed(list, given.asks, noted);
+    // The company's name comes right after what it does, whatever the model would ask next.
+    const next = gapsOf(list)[0];
+    const nameFirst =
+      next?.item === 'company_name' && (list.asked.company_name ?? 0) === 0 && given.asks?.item !== 'company_name';
+    const own =
+      follows === undefined && list.pending.length === 0 && !nameFirst ? allowed(list, given.asks, noted) : undefined;
+    // Where code has a suggestion to make, that is asked in place of the model's open question.
+    const scripted =
+      own !== undefined && PROPOSED.includes(own.item) && answerAt(list, own) === undefined
+        ? questionFor(list, own, list.asked[keyOf(own)] ?? 0)
+        : undefined;
+    if (own !== undefined && scripted !== undefined && scripted.offers.length > 0) {
+      count(list, { kind: 'ask', gap: own, ...scripted });
+      questionNext = scripted.text;
+      return { facts: {}, action: null, say: join(reaction, scripted.text) };
+    }
     // A question outside the checklist (to understand an answer, or an answer to theirs) is fine once in a row.
-    const mayBeLoose = given.asks === null && question !== undefined && loose === 0 && !finishedAsking(list);
+    const mayBeLoose =
+      given.asks === null &&
+      question !== undefined &&
+      loose === 0 &&
+      !finishedAsking(list) &&
+      !nameFirst &&
+      !ASKS_CALLS.test(question);
     const mayAsk = question === undefined || !ASKS_SECRET.test(question);
     if (mayAsk && (own !== undefined || mayBeLoose)) {
       if (own !== undefined && answerAt(list, own) === undefined)
-        count(list, { kind: 'ask', gap: own, text: '', offers: false });
+        count(list, { kind: 'ask', gap: own, text: '', offers: [] });
+      if (own !== undefined) aboutNext = own;
       looseNext = own === undefined ? loose + 1 : 0;
       const kept = spokenBefore.filter((one) => !asksSomething(one) || one === question).join(' ');
       const say = now.removed ? join(SECRET_LINE, question ?? '') : kept;
@@ -322,7 +518,7 @@ export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
       }
     }
 
-    const move = nextMove(list);
+    const move: Move = follows ?? nextMove(list);
     if (move.kind === 'done') {
       finished = true;
       return {
@@ -332,9 +528,22 @@ export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
       };
     }
     count(list, move);
-    offeredNext = move.kind === 'ask' && move.offers ? move.gap : undefined;
     questionNext = move.text;
-    return { facts: {}, action: null, say: join(reaction, move.text) };
+    if (move.kind !== 'read') return { facts: {}, action: null, say: join(reaction, move.text) };
+    if (now.removed) {
+      const whole = `${SECRET_LINE} ${move.text}`;
+      if (whole.length <= SAY_MAX) return { facts: {}, action: null, say: whole };
+      // Too long together: the warning now, and everything not agreed to is read again after it.
+      list.pending = [];
+      questionNext = 'Shall we go on?';
+      return { facts: {}, action: null, say: `${SECRET_LINE} ${questionNext}` };
+    }
+    // A correction starts with what changed, and a piece stays short: the model's reaction gives way.
+    return {
+      facts: {},
+      action: null,
+      say: join(follows === undefined ? reaction : '', move.text, READING_WORDS),
+    };
   };
 
   const finishedAsking = (list: Checklist): boolean => gapsOf(list).length === 0;
@@ -357,7 +566,8 @@ export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
       }
       const list = structuredClone(committed);
       looseNext = 0;
-      offeredNext = undefined;
+      offeredNext = [];
+      aboutNext = undefined;
       finished = false;
       const context: ContentPart[] = [
         memoryPart(held(list)),
@@ -400,6 +610,7 @@ export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
       questionNext = lastQuestion;
       looseNext = loose;
       offeredNext = offered;
+      aboutNext = about;
       return as({ facts: {}, action: null, say: `${again} ${lastQuestion}`.trim().slice(0, SAY_MAX) }, usage);
     },
   });
@@ -426,6 +637,7 @@ export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
         committed = working;
         loose = looseNext;
         offered = offeredNext;
+        about = aboutNext;
         lastQuestion = questionNext;
         now = clean(turn);
         if (now.removed) committed.secretsRemoved += 1;

@@ -6,8 +6,9 @@
 import { stringify } from 'yaml';
 import { freeShortName, shortNameFrom } from '../wizard/short-name.js';
 import { SOUND_KEY } from '../wizard/steps/sound.js';
-import { type Answer, active, answerOf, type Checklist, type Draftee } from './checklist.js';
+import { type Answer, active, answerOf, type Checklist, type Draftee, given } from './checklist.js';
 import { COMPANY_ITEMS, ITEMS, type ItemId, OWN_ITEMS } from './items.js';
+import { confirmed } from './readback.js';
 
 const BRAND_MAX = 80;
 const BLURB_MAX = 280;
@@ -17,6 +18,8 @@ export interface DraftView {
   slug: string;
   label: string;
   confirmed: boolean;
+  /** The name the receptionist goes by, when one was given. Never the company's: that is `setup.answers.brand`. */
+  receptionistName?: string;
   setup: {
     slug: string;
     answers: Record<string, string>;
@@ -34,22 +37,27 @@ export const NEEDS_A_PERSON = [
   'Let it answer callers (it starts with answering off).',
   'Choose what callers may hear, and write that information down.',
   'Choose whether calls are recorded.',
+  'Enter the number to forward to in the setup wizard.',
   'Enter keys and passwords in the setup wizard.',
 ] as const;
 
-const known = (answer: Answer | undefined): string | undefined =>
-  answer?.state === 'known' ? answer.value : undefined;
-
 const cut = (text: string, max: number): string => (text.length <= max ? text : text.slice(0, max).trimEnd());
+
+/** Why one item is still open; undefined when it is not. Fixed text and the item id. */
+function openLine(item: ItemId, answer: Answer | undefined): string | undefined {
+  const { about, blank } = ITEMS[item];
+  if (answer === undefined) return `${item}: not asked yet (${about}).`;
+  if (answer.state === 'known') return undefined;
+  return blank ? `${item}: not given (${about}).` : `${item}: assumed, not confirmed (${about}).`;
+}
 
 function openOf(list: Checklist, one: Draftee): string[] {
   const open: string[] = [];
   for (const item of OWN_ITEMS) {
-    const answer = answerOf(list, one, item);
-    if (answer === undefined) open.push(`${item}: not asked yet (${ITEMS[item].about}).`);
-    else if (answer.state === 'assumed') open.push(`${item}: assumed, not confirmed (${ITEMS[item].about}).`);
+    const line = openLine(item, answerOf(list, one, item));
+    if (line !== undefined) open.push(line);
   }
-  if (!one.confirmed) open.push('Its summary was not agreed to yet.');
+  if (!confirmed(list, one)) open.push('Not all of what was read back was agreed to yet.');
   return open;
 }
 
@@ -58,12 +66,14 @@ export function openQuestionsOf(list: Checklist): string[] {
   const open: string[] = [];
   for (const item of COMPANY_ITEMS) {
     if (item === 'other') continue;
-    const answer = list.company[item];
-    if (answer === undefined) open.push(`${item}: not asked yet (${ITEMS[item].about}).`);
-    else if (answer.state === 'assumed') open.push(`${item}: assumed, not confirmed (${ITEMS[item].about}).`);
+    const line = openLine(item, list.company[item]);
+    if (line !== undefined) open.push(line);
   }
   if (list.company.booking?.choice !== undefined && list.company.booking.choice !== 'off') {
     open.push('booking: connect the calendar in the setup wizard.');
+  }
+  if (list.unfiled.length > 0) {
+    open.push('Some of what was said fits none of the questions: see also_said.');
   }
   if (list.secretsRemoved > 0) {
     open.push('A password or code was read out and not kept: they enter it themselves in the setup wizard.');
@@ -82,7 +92,9 @@ export function draftsOf(list: Checklist, taken: Iterable<string> = []): DraftVi
     const purpose = answerOf(list, one, 'purpose');
     const tone = list.company.tone?.choice;
     const booking = list.company.booking?.choice;
-    const blurb = [purpose?.value, known(list.company.business)].filter(Boolean).join('. ');
+    const blurb = [purpose?.value, given('business', list.company.business)].filter(Boolean).join('. ');
+    const brand = given('company_name', list.company.company_name);
+    const name = given('name', list.company.name);
     const items = [...COMPANY_ITEMS, ...OWN_ITEMS].flatMap((item) => {
       const answer = answerOf(list, one, item);
       return answer === undefined
@@ -93,11 +105,12 @@ export function draftsOf(list: Checklist, taken: Iterable<string> = []): DraftVi
       id: one.id,
       slug,
       label: one.label,
-      confirmed: one.confirmed,
+      confirmed: confirmed(list, one),
+      ...(name === undefined ? {} : { receptionistName: name }),
       setup: {
         slug,
         answers: {
-          brand: cut(known(list.company.name) ?? one.label, BRAND_MAX),
+          ...(brand === undefined ? {} : { brand: cut(brand, BRAND_MAX) }),
           ...(blurb === '' ? {} : { blurb: cut(blurb, BLURB_MAX) }),
           type: levels?.choice === 'inside' ? 'internal-call-centre' : 'full',
           ...(tone === 'casual' || tone === 'polished' || tone === 'brief' ? { [SOUND_KEY]: tone } : {}),
@@ -117,6 +130,7 @@ export function draftFile(list: Checklist, draft: DraftView): string {
   const wantsBook = list.company.booking?.choice === 'book';
   return `# Draft from a setup interview. Nothing here is applied. "said" is in the person's own words.\n${stringify({
     setup: draft.setup,
+    ...(draft.receptionistName === undefined ? {} : { receptionist_name: draft.receptionistName }),
     needs_a_person: [
       ...NEEDS_A_PERSON,
       ...(wantsBook ? ['They asked for bookings straight into the calendar; the draft holds each for a person.'] : []),
@@ -125,6 +139,7 @@ export function draftFile(list: Checklist, draft: DraftView): string {
     answers: Object.fromEntries(
       draft.items.map(({ item, state, value, quote }) => [item, { state, value, ...(quote ? { said: quote } : {}) }]),
     ),
+    ...(list.unfiled.length === 0 ? {} : { also_said: list.unfiled }),
     open_questions: [...draft.open, ...openQuestionsOf(list)],
   })}`;
 }

@@ -30,15 +30,17 @@ Over the API and MCP that is `meetings.join` with `intake`. Interviewing somebod
 
 It says that this is the setup call and that later calls are different, then asks one question at a time. The order follows the conversation. Whatever was answered already is not asked again.
 
-- What the company does, and who gets in touch and why.
-- How many receptionists, and for each one its job, the calls it takes, and whether it serves people outside, your own people or both.
+- What the company does, what it is called, and who gets in touch and why.
+- How many receptionists, and for each one its job, the calls it takes, and whether it serves people outside, your own people or both. With one receptionist it proposes the calls from what you said about your callers, and you say yes or correct it.
 - Who counts as one of your own people.
-- What it may tell anybody, what it must never say, and what always goes to a person.
-- Bookings, and working hours.
+- What it may tell anybody, what it must never say, what always goes to a person, and who takes those calls. A phone number read out here is not kept in the draft: it is entered in the setup wizard.
+- Bookings, and working hours. It suggests the time zone of this computer.
 - What it does when it does not know the answer.
 - How it sounds, its name and its voice.
 
-When somebody is unsure, it suggests something sensible. If a question gets no answer twice, the suggestion is written down as assumed. After 18 minutes it only asks what it cannot do without. Then it reads each receptionist back and corrects what was wrong. A summary is read at most three times; one that nobody agreed to stays marked as open.
+When somebody is unsure, it suggests something sensible. If a question gets no answer twice, the suggestion is written down as assumed. After 18 minutes it only asks what it cannot do without.
+
+Then it reads everything back in short pieces and asks after each one whether it is right: first what holds for the whole company, then each receptionist. A long answer is spread over pieces, never cut. When you correct something, it says what changed and asks whether the rest stands. A suggestion that was read out and got a yes counts as your answer. A piece that gets neither a yes nor a correction three times stays marked as open.
 
 ## Stopping and going on
 
@@ -61,7 +63,7 @@ cardea intake remove <slug> first-interview
 
 `show` lists every answer. `known` has the words it came from; `assumed` is a guess or a suggestion that nobody confirmed. Under it are the receptionists (`r1`, `r2`, …), whether each summary was agreed to, and the open questions.
 
-`draft` writes one receptionist's file. `setup` holds the fields scripted setup takes: the short name, `answers` and `booking`. `needs_a_person` lists what the interview cannot decide, such as letting it answer callers, what callers may hear, recording and keys. `answers` has everything that was said, and `open_questions` what is left. A draft holds each booking for a person to confirm, also when they asked for bookings straight into the calendar.
+`draft` writes one receptionist's file. `setup` holds the fields scripted setup takes: the short name, `answers` and `booking`. `answers.brand` is the company's name; when it was not given, it is left out and listed as open. `receptionist_name` is the name the receptionist goes by. `needs_a_person` lists what the interview cannot decide, such as letting it answer callers, what callers may hear, recording and keys. `answers` has everything that was said, `also_said` the sentences that fit none of the questions, and `open_questions` what is left. A draft holds each booking for a person to confirm, also when they asked for bookings straight into the calendar.
 
 What an interviewee said is outside text. `show` and `draft` need the `read_sensitive` scope and return it as marked data ([control-surfaces.md](control-surfaces.md)). It fills in the draft and never changes how the interview runs.
 

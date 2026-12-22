@@ -5,14 +5,17 @@
 /** Items about the whole company, in the order they are asked. */
 export const COMPANY_ITEMS = [
   'business',
+  'company_name',
   'callers',
   'how_many',
   'people',
   'may_say',
   'never_say',
   'hand_over',
+  'hand_over_to',
   'booking',
   'hours',
+  'time_zone',
   'unknown',
   'tone',
   'name',
@@ -54,6 +57,10 @@ export interface ItemText {
   choice?: Choice;
   /** Never skipped for want of time. */
   needed?: true;
+  /** The fallback only says that nothing was given: it is never read out or taken as an answer. */
+  blank?: true;
+  /** Asked once; without an answer it stays open. */
+  once?: true;
 }
 
 export const ITEMS: Readonly<Record<ItemId, ItemText>> = Object.freeze({
@@ -63,6 +70,15 @@ export const ITEMS: Readonly<Record<ItemId, ItemText>> = Object.freeze({
     again: 'In a sentence or two, how would you describe your work to somebody new?',
     fallback: 'Not described yet',
     needed: true,
+    blank: true,
+  },
+  company_name: {
+    about: 'what the company is called (never the name of the receptionist)',
+    ask: 'What is your company called?',
+    again: 'And the name of the company, the way callers know it?',
+    fallback: 'Not given yet',
+    needed: true,
+    blank: true,
   },
   callers: {
     about: 'who gets in touch and why',
@@ -84,22 +100,31 @@ export const ITEMS: Readonly<Record<ItemId, ItemText>> = Object.freeze({
     fallback: 'Staff are inside; everybody else is outside',
   },
   may_say: {
-    about: 'what a receptionist may freely tell a caller',
-    ask: 'What can a receptionist happily tell anybody who calls?',
+    about:
+      'facts a receptionist may freely tell a caller, such as opening hours or where they are; "it can tell people ..." always belongs here, never under call_kinds',
+    ask: 'What can it happily tell anybody who calls, such as your hours or where you are?',
     again: "I'd keep it to what is already on your website. Does that work?",
     fallback: 'Only what is already public, such as on the website',
   },
   never_say: {
-    about: 'what must never be said to a caller',
+    about: 'everything that must never be said to a caller, each point of it',
     ask: 'Is there anything a receptionist must never talk about?',
     again: "I'd keep prices, private details and other customers off limits. Would you add anything?",
     fallback: 'Private details, internal matters and other customers',
   },
   hand_over: {
-    about: 'what always goes to a person, and to whom',
-    ask: 'Which calls should always go to a person, and who takes them?',
+    about: 'which calls always go to a person',
+    ask: 'Which calls should always go straight to a person?',
     again: "I'd pass on complaints and anything urgent, and take a message for the rest. Sound right?",
     fallback: 'Complaints and urgent calls go to a person; a message is taken for the rest',
+  },
+  hand_over_to: {
+    about: 'who takes the calls that go to a person: a name or a role, never a phone number',
+    ask: 'And who takes those calls?',
+    again: 'And who takes those calls?',
+    fallback: 'Not named yet',
+    blank: true,
+    once: true,
   },
   booking: {
     about: 'whether it books appointments: off, hold (a person confirms each) or book (straight in)',
@@ -109,10 +134,17 @@ export const ITEMS: Readonly<Record<ItemId, ItemText>> = Object.freeze({
     choice: 'hold',
   },
   hours: {
-    about: 'working hours, days off and the time zone',
-    ask: 'What are your working hours, and in which time zone?',
-    again: "I'd go with Monday to Friday, nine to five. Is that close?",
-    fallback: 'Monday to Friday, nine to five, local time',
+    about: 'working hours and days off',
+    ask: "What are your working hours? I'd go by {zone}, if that is right for you.",
+    again: "I'd go with Monday to Friday, nine to five, {zone}. Is that close?",
+    fallback: 'Monday to Friday, nine to five',
+  },
+  time_zone: {
+    about: 'the time zone of those hours, only when they said it or said yes to the one suggested',
+    ask: 'And is that {zone}?',
+    again: 'And is that {zone}?',
+    fallback: 'The time zone of this computer',
+    once: true,
   },
   unknown: {
     about: 'what it does when it does not know the answer',
@@ -121,14 +153,14 @@ export const ITEMS: Readonly<Record<ItemId, ItemText>> = Object.freeze({
     fallback: 'It says it does not know and takes a message',
   },
   tone: {
-    about: 'how it sounds: casual, polished or brief',
+    about: 'how it sounds, in their words, and one of casual, polished or brief',
     ask: 'How should it sound: relaxed, polished, or short and to the point?',
     again: "I'd make it relaxed and friendly. Good with you?",
     fallback: 'Relaxed and friendly',
     choice: 'casual',
   },
   name: {
-    about: 'the name it goes by',
+    about: 'the name the receptionist itself goes by (never the company name)',
     ask: 'What name should it go by when it answers?',
     again: "It can simply say it's your assistant. Shall we leave it at that?",
     fallback: 'No name of its own: it says it is the assistant',
@@ -153,16 +185,17 @@ export const ITEMS: Readonly<Record<ItemId, ItemText>> = Object.freeze({
     needed: true,
   },
   call_kinds: {
-    about: 'the kinds of call one receptionist takes',
-    ask: 'What kinds of call should {who} take?',
-    again: 'For {who}, should it take every call, or only some?',
+    about:
+      'which calls one receptionist takes, such as bookings, urgent calls or sales calls; not what it may tell people. Suggest them from the callers you know instead of asking openly',
+    ask: 'Of those calls, which should {who} take?',
+    again: 'Are there calls {who} should not take?',
     fallback: 'Every call that comes in',
     needed: true,
   },
   levels: {
     about:
-      'whom one receptionist serves and so what they may hear: outside (public things only), inside (your own people) or both',
-    ask: 'Is {who} for people outside the company, for your own people, or both?',
+      'whom one receptionist serves and so what they may hear: outside (public things only), inside (your own people) or both; keep any rule for when their own people ring, such as taking a message, in the value',
+    ask: 'Is {who} only for people from outside, or should it also help your own people when they ring?',
     again: "I'd have {who} treat everybody as an outsider and share only public things. Is that all right?",
     fallback: 'Callers from outside, who hear public things only',
     choice: 'outside',
@@ -178,6 +211,7 @@ export const OFFERS_DEFAULT: ReadonlySet<ItemId> = new Set<ItemId>([
   'hand_over',
   'booking',
   'hours',
+  'time_zone',
   'unknown',
   'tone',
   'name',

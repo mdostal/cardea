@@ -12,15 +12,16 @@ import {
   OWN_ITEMS,
   type OwnItem,
 } from './items.js';
-import { withoutSecrets } from './secrets.js';
+import { NUMBER, withoutNumbers, withoutSecrets } from './secrets.js';
 
-export const VALUE_MAX = 300;
+/** As long as the model may write one: what is noted is never cut. */
+export const VALUE_MAX = 1000;
 export const QUOTE_MAX = 240;
 export const LABEL_MAX = 40;
 /** More receptionists than this are not drafted from one interview. */
 export const RECEPTIONISTS_MAX = 8;
-/** A summary is read out this often at most; after that it stays open for the operator. */
-export const READINGS_MAX = 3;
+/** Sentences kept that no answer covers. */
+const UNFILED_MAX = 20;
 
 export interface Answer {
   state: 'known' | 'assumed';
@@ -36,10 +37,8 @@ export interface Draftee {
   items: Partial<Record<OwnItem, Answer>>;
   /** The person said they do not want this one after all. */
   dropped?: true;
-  readings: number;
-  /** Its summary was read out and is still as it was read. */
-  readBack: boolean;
-  confirmed: boolean;
+  /** Made by code, because one was agreed on before it had a job: the first one they describe is this one. */
+  unnamed?: true;
 }
 
 export interface Checklist {
@@ -50,6 +49,16 @@ export interface Checklist {
   asked: Record<string, number>;
   /** Items followed up once; a known item is not asked about again after that. */
   followed: string[];
+  /** The lines of the read-back (readback.ts) they agreed to, each with the text they heard. */
+  agreed: Record<string, string>;
+  /** Lines nobody said yes to after several tries, with the text: left open. */
+  skipped: Record<string, string>;
+  /** Lines just read out, waiting for a yes or a correction. */
+  pending: string[];
+  /** How often each waiting line got neither. */
+  tries: Record<string, number>;
+  /** Whole sentences that no note covers, so that no half of an answer is lost. */
+  unfiled: string[];
   /** Passwords, codes or keys taken out of what was said. */
   secretsRemoved: number;
 }
@@ -60,6 +69,11 @@ export const emptyChecklist = (): Checklist => ({
   receptionists: [],
   asked: {},
   followed: [],
+  agreed: {},
+  skipped: {},
+  pending: [],
+  tries: {},
+  unfiled: [],
   secretsRemoved: 0,
 });
 
@@ -88,7 +102,11 @@ export function answerAt(list: Checklist, gap: Gap): Answer | undefined {
   return one === undefined ? undefined : answerOf(list, one, gap.item);
 }
 
-/** What is still missing, in the order it is asked. `other` comes last, after the summaries. */
+/** An answer in somebody's own words, not a default that says nothing. */
+export const given = (item: ItemId, answer: Answer | undefined): string | undefined =>
+  answer?.state === 'known' && plain(answer.value) !== plain(ITEMS[item].fallback) ? answer.value : undefined;
+
+/** What is still missing, in the order it is asked. `other` comes last, after the read-back. */
 export function gapsOf(list: Checklist): Gap[] {
   const missing: Gap[] = [];
   const company = (item: CompanyItem) => {
@@ -96,6 +114,9 @@ export function gapsOf(list: Checklist): Gap[] {
   };
   for (const item of COMPANY_ITEMS) {
     if (item === 'other') continue;
+    // These two only make sense once there is something they belong to.
+    if (item === 'hand_over_to' && list.company.hand_over === undefined) continue;
+    if (item === 'time_zone' && list.company.hours === undefined) continue;
     company(item);
     if (item !== 'how_many') continue;
     for (const one of active(list)) {
@@ -106,10 +127,6 @@ export function gapsOf(list: Checklist): Gap[] {
   }
   return missing;
 }
-
-/** The receptionist whose summary is read out next, once nothing is missing. */
-export const toConfirm = (list: Checklist): Draftee | undefined =>
-  active(list).find((one) => !one.confirmed && one.readings < READINGS_MAX);
 
 /** One note as the model gives it: untrusted text around an item id. */
 export interface Note {
@@ -135,8 +152,22 @@ const tidy = (text: string, max: number): string => {
       .trim(),
   ).text;
   if (one.length <= max) return one;
-  const cut = one.slice(0, max);
-  return cut.slice(0, Math.max(cut.lastIndexOf(' '), max / 2)).trimEnd();
+  const cut = one.slice(0, max - 1);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), max / 2)).trimEnd()}…`;
+};
+/** Working hours may look like a phone number ("0900 1700"); nothing else with that many digits is kept. */
+const quoteOf = (item: ItemId, text: string): string => tidy(item === 'hours' ? text : withoutNumbers(text), QUOTE_MAX);
+const heldAs = (item: ItemId, text: string): string => {
+  const value = tidy(text, VALUE_MAX);
+  if (item === 'hours') return value;
+  const masked = withoutNumbers(value);
+  if (masked === value) return value;
+  const rest = masked
+    .replaceAll(NUMBER, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/(?:[\s,;:(]|\b(?:on|at|under|number|phone|mobile|is|her|his|their|my))+[\s).]*$/i, '')
+    .trim();
+  return rest === '' ? 'Somebody on a number they gave' : rest;
 };
 
 /** The person's own words for a quote: as given when they said it, else the sentence it was taken from. */
@@ -170,20 +201,23 @@ function drafteeFor(list: Checklist, about: string): Draftee | undefined {
     if (same.dropped && about.startsWith('new:')) delete same.dropped;
     return same.dropped ? undefined : same;
   }
+  const [only, ...more] = active(list);
+  if (about.startsWith('new:') && only?.unnamed && more.length === 0) {
+    delete only.unnamed;
+    only.label = label;
+    return only;
+  }
   if (!about.startsWith('new:') || list.receptionists.length >= RECEPTIONISTS_MAX) return undefined;
-  const made: Draftee = { id: nextId(list), label, items: {}, readings: 0, readBack: false, confirmed: false };
+  const made: Draftee = { id: nextId(list), label, items: {} };
   list.receptionists.push(made);
   return made;
 }
 
-/** What a summary says (lines.ts); a change of anything else leaves an agreed summary as it is. */
-const IN_SUMMARY: readonly ItemId[] = ['purpose', 'call_kinds', 'levels', 'never_say', 'hand_over', 'booking'];
-
-/** A summary that was read out no longer says what is held. */
-const reopen = (one: Draftee): void => {
-  one.confirmed = false;
-  one.readBack = false;
-};
+/** One was agreed on without a name for it: it is still drafted, and asked about. */
+function unnamedOne(list: Checklist): void {
+  const made = drafteeFor(list, 'new:Front desk');
+  if (made !== undefined) made.unnamed = true;
+}
 
 /** Writes the model's notes into `list`. `said` is everything the person said. Returns the keys noted. */
 export function applyNotes(list: Checklist, { notes, drop }: Decided, said: readonly string[]): Set<string> {
@@ -193,45 +227,69 @@ export function applyNotes(list: Checklist, { notes, drop }: Decided, said: read
     if (one !== undefined) one.dropped = true;
   }
   for (const note of notes) {
-    const value = tidy(note.value, VALUE_MAX);
+    let value = heldAs(note.item, note.value);
     if (value === '' || value === '[removed]') continue;
     const own = isOwnItem(note.item);
     const one = own && note.about !== COMPANY ? drafteeFor(list, note.about) : undefined;
     if (own && note.about !== COMPANY && one === undefined) continue;
     const quote = note.sure ? quoteFrom(note.quote, said) : undefined;
     const choice = choiceFor(note.item, note.choice);
+    const items: Partial<Record<ItemId, Answer>> = one?.items ?? list.company;
+    const before = items[note.item];
+    // What else they want is a list: a new point never pushes out an earlier one.
+    if (note.item === 'other' && before !== undefined) {
+      if (plain(before.value).includes(plain(value))) continue;
+      if (!plain(value).includes(plain(before.value))) value = `${before.value.replace(/[.\s]+$/, '')}; ${value}`;
+    }
     const answer: Answer = {
       state: quote === undefined ? 'assumed' : 'known',
       value,
       ...(choice === undefined ? {} : { choice }),
-      ...(quote === undefined ? {} : { quote: tidy(quote, QUOTE_MAX) }),
+      ...(quote === undefined ? {} : { quote: quoteOf(note.item, quote) }),
     };
-    const items: Partial<Record<ItemId, Answer>> = one?.items ?? list.company;
-    const before = items[note.item];
     // A guess never replaces what the person said.
     if (before?.state === 'known' && answer.state === 'assumed') continue;
     items[note.item] = answer;
     noted.add(keyOf({ item: note.item, about: one?.id ?? COMPANY }));
-    if (before !== undefined && plain(before.value) === plain(value) && before.choice === answer.choice) continue;
-    if (IN_SUMMARY.includes(note.item)) for (const each of one === undefined ? active(list) : [one]) reopen(each);
   }
-  // One was agreed on without a name for it: it is still drafted, and asked about.
-  if (list.company.how_many !== undefined && active(list).length === 0) drafteeFor(list, 'new:Front desk');
+  if (list.company.how_many !== undefined && active(list).length === 0) unnamedOne(list);
   return noted;
 }
 
+/** What an item takes when nobody gives an answer; the words may depend on what is known already. */
+export interface Default {
+  value: string;
+  choice?: Choice;
+}
+
 /** The default stands: agreed to in the person's own words (`quote`), or assumed when nobody knows. */
-export function assume(list: Checklist, gap: Gap, quote?: string): void {
-  if (answerAt(list, gap) !== undefined) return;
+export function assume(list: Checklist, gap: Gap, quote?: string, by?: Default): void {
+  if (answerAt(list, gap)?.state === 'known' || (quote === undefined && answerAt(list, gap) !== undefined)) return;
   const { fallback, choice } = ITEMS[gap.item];
+  const { value, choice: chosen } = by ?? { value: fallback, ...(choice === undefined ? {} : { choice }) };
   const answer: Answer = {
     state: quote === undefined ? 'assumed' : 'known',
-    value: fallback,
-    ...(choice === undefined ? {} : { choice }),
-    ...(quote === undefined ? {} : { quote: tidy(quote, QUOTE_MAX) }),
+    value,
+    ...(chosen === undefined ? {} : { choice: chosen }),
+    ...(quote === undefined ? {} : { quote: quoteOf(gap.item, quote) }),
   };
   const one = active(list).find(({ id }) => id === gap.about);
   const items: Partial<Record<ItemId, Answer>> = one?.items ?? list.company;
   items[gap.item] = answer;
-  if (gap.item === 'how_many' && active(list).length === 0) drafteeFor(list, 'new:Front desk');
+  if (gap.item === 'how_many' && active(list).length === 0) unnamedOne(list);
+}
+
+/** What was guessed or suggested, was read out, and got a yes: it is theirs now, with that yes as the words. */
+export function accept(list: Checklist, gap: Gap, quote: string): void {
+  const answer = answerAt(list, gap);
+  if (answer?.state !== 'assumed' || ITEMS[gap.item].blank) return;
+  answer.state = 'known';
+  answer.quote = quoteOf(gap.item, quote);
+}
+
+/** Keeps a sentence nobody filed; it is shown to the model again and listed in the draft. */
+export function keepUnfiled(list: Checklist, sentence: string): void {
+  const kept = quoteOf('other', sentence);
+  if (list.unfiled.includes(kept) || list.unfiled.length >= UNFILED_MAX) return;
+  list.unfiled.push(kept);
 }

@@ -27,13 +27,19 @@ interface Row {
   checklist: string;
 }
 
+/** One written by an earlier version lacks what was added since. */
+const checklistIn = (row: Row): Checklist => ({
+  ...emptyChecklist(),
+  ...(JSON.parse(row.checklist) as Partial<Checklist>),
+});
+
 const interviewOf = (row: Row): Interview => ({
   name: row.name,
   state: row.state,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   sessions: row.sessions,
-  checklist: JSON.parse(row.checklist) as Checklist,
+  checklist: checklistIn(row),
 });
 
 export interface IntakeStore {
@@ -72,7 +78,7 @@ export function createIntakeStore(store: Store, now: () => string = () => new Da
         JSON.stringify([...contacts]),
         name,
       ]);
-      const checklist = JSON.parse(found.checklist) as Checklist;
+      const checklist = checklistIn(found);
       return { checklist, resumed: Object.keys(checklist.company).length > 0 };
     },
     async save(name, checklist, finished) {

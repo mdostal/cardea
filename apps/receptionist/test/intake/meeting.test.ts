@@ -15,7 +15,7 @@ afterEach(async () => {
   h = undefined;
 });
 
-const none: IntakeDecision = { notes: [], drop: [], confirms: [], asks: null, end: false, say: 'Thanks.' };
+const none: IntakeDecision = { notes: [], drop: [], agrees: false, asks: null, end: false, say: 'Thanks.' };
 const answers: IntakeDecision[] = [
   {
     ...none,
@@ -30,6 +30,20 @@ const answers: IntakeDecision[] = [
       },
     ],
     say: 'Gardens, lovely.',
+  },
+  {
+    ...none,
+    notes: [
+      {
+        item: 'company_name',
+        about: 'company',
+        value: 'Sample Gardens',
+        quote: 'Sample Gardens',
+        sure: true,
+        choice: null,
+      },
+    ],
+    say: 'Nice.',
   },
   {
     ...none,
@@ -67,7 +81,9 @@ describe('a setup interview in a meeting', () => {
     expect(said()).toContain('This is the setup call');
 
     room.hear('We look after gardens for people.', 'Sam');
-    await expect.poll(said).toContain('Gardens, lovely. Who usually gets in touch with you');
+    await expect.poll(said).toContain('Gardens, lovely. What is your company called?');
+    room.hear('Sample Gardens.', 'Sam');
+    await expect.poll(said).toContain('Nice. Who usually gets in touch with you');
     // A second voice, in one word: still part of the interview.
     room.hear('Homeowners.', 'Riley');
     await expect.poll(said).toContain('Clear. Would one receptionist cover all of that');

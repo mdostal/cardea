@@ -84,6 +84,8 @@ const showOutput = z.strictObject({
       open_questions: z.array(z.string()),
     }),
   ),
+  /** Sentences that fit none of the questions. */
+  also_said: z.array(theirs()),
   open_questions: z.array(z.string()),
 });
 
@@ -115,6 +117,7 @@ export const intakeShowOperation: Operation<typeof oneInput, typeof showOutput> 
         answers: answersOf(held.receptionists.find(({ id }) => id === draft.id)?.items ?? {}),
         open_questions: draft.open,
       })),
+      also_said: held.unfiled,
       open_questions: openQuestionsOf(held),
     };
   },

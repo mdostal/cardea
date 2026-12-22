@@ -7,9 +7,10 @@ import { firstNumberLimits, type LlmAdapter, type LlmRequest, type LlmResponse }
 import { afterEach, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { emptyChecklist, quoteFrom } from '../../src/intake/checklist.js';
+import { isPlainYes } from '../../src/intake/hearing.js';
 import { FINISHED_LINE, PAUSED_LINE, SECRET_LINE, STOPPED_LINE } from '../../src/intake/lines.js';
 import { withoutSecrets } from '../../src/intake/secrets.js';
-import { createIntakeSession, type IntakeDecision, isPlainYes, WRAP_UP_AFTER_MS } from '../../src/intake/session.js';
+import { createIntakeSession, type IntakeDecision, WRAP_UP_AFTER_MS } from '../../src/intake/session.js';
 import { runTalk } from '../../src/operations/interactive/talk.js';
 import { type FakeInstall, fakeInstall, NO_PHONE, SLUG } from '../support/fake-providers.js';
 
@@ -41,7 +42,7 @@ function model(steps: readonly Step[]): LlmAdapter & { requests: LlmRequest<unkn
       const value: IntakeDecision = {
         notes: [],
         drop: [],
-        confirms: [],
+        agrees: false,
         asks: null,
         end: false,
         say: 'Got it.',
@@ -87,6 +88,14 @@ const OWNER: { line: string; step: Step }[] = [
       notes: [note('business', 'a three-person bicycle repair shop', 'we repair bicycles')],
       asks: { item: 'callers', about: 'company', follow_up: false },
       say: 'A repair shop, nice. Who calls you most?',
+    },
+  },
+  {
+    line: 'Sample Bikes.',
+    step: {
+      notes: [note('company_name', 'Sample Bikes', 'Sample Bikes')],
+      asks: { item: 'callers', about: 'company', follow_up: false },
+      say: 'Thanks. Who calls you most?',
     },
   },
   {
@@ -142,7 +151,8 @@ const OWNER: { line: string; step: Step }[] = [
     line: 'Complaints come to me. And no bookings, just take the request.',
     step: {
       notes: [
-        note('hand_over', 'complaints go to the owner', 'Complaints come to me'),
+        note('hand_over', 'complaints', 'Complaints come to me'),
+        note('hand_over_to', 'the owner', 'Complaints come to me'),
         note('booking', 'no bookings, it takes the request', 'no bookings, just take the request', { choice: 'off' }),
       ],
       say: 'Understood.',
@@ -159,8 +169,8 @@ const OWNER: { line: string; step: Step }[] = [
     step: { notes: [note('tone', 'relaxed', 'Relaxed please', { choice: 'casual' })], say: 'Lovely.' },
   },
   {
-    line: 'Call it Sample Bikes.',
-    step: { notes: [note('name', 'Sample Bikes', 'Call it Sample Bikes')], say: 'Nice name.' },
+    line: 'Call it Robin.',
+    step: { notes: [note('name', 'Robin', 'Call it Robin')], say: 'Nice name.' },
   },
   { line: 'A calm voice.', step: { notes: [note('voice', 'calm', 'A calm voice')], say: 'Fine.' } },
 ];
@@ -172,31 +182,37 @@ describe('the setup interview', () => {
       h,
       [
         ...OWNER.map(({ line }) => line),
-        // The first summary has a mistake; it is put right, and read again.
-        'Almost, it should also take quotes.',
         'Yes, that is right.',
-        'Perfect.',
+        'Right.',
+        // The front desk has a mistake: it is put right, and only that is read again.
+        'Almost, it should also take quotes.',
+        'Yes.',
+        'That is all correct.',
         'No, that is all.',
       ],
       [
         ...OWNER.map(({ step }) => step),
+        { say: 'Good.' },
+        { say: 'Good.' },
         {
           notes: [
             note('call_kinds', 'repair status, new repairs and quotes', 'it should also take quotes', { about: 'r1' }),
           ],
           say: 'Sure.',
         },
-        { confirms: ['r1'], say: 'Great.' },
+        { agrees: true, say: 'Great.' },
         { say: 'Good.' },
         { say: 'Alright.' },
       ],
     );
     expect(run.said).toContain('This is the setup call');
     expect(run.said).toContain('what does your company do?');
-    expect(run.said).toContain('Let me read back the front desk.');
-    expect(run.said).toContain('Here it is again, the front desk. ');
-    expect(run.said).toContain('repair status, new repairs and quotes');
-    expect(run.said).toContain('Let me read back the team line.');
+    expect(run.said).toContain('Let me read it back in short pieces. Sample Bikes. What you do: a three-person');
+    expect(run.said).toContain('The front desk. Its job: tell customers how their repair is going.');
+    expect(run.said).toContain(
+      'Got it. Calls it takes: repair status, new repairs and quotes. Does the rest of what I read stand?',
+    );
+    expect(run.said).toContain('The team line. Its job: help the team on the road.');
     expect(run.said).toContain(FINISHED_LINE);
     expect(run.outcome).toMatchObject({ kind: 'ended', why: 'completed' });
 
@@ -221,8 +237,9 @@ describe('the setup interview', () => {
       ]);
     }
     expect(every.find(({ item }) => item === 'hours')).toMatchObject({ state: 'known', quote: 'Yes, sure.' });
-    expect(every.find(({ item }) => item === 'unknown')).toMatchObject({ state: 'assumed', quote: null });
-    expect(seen.open_questions.join()).toContain('unknown: assumed');
+    // Nobody answered this one: it was read out as suggested, and the yes to that is what it rests on.
+    expect(every.find(({ item }) => item === 'unknown')).toMatchObject({ state: 'known', quote: 'Right.' });
+    expect(seen.open_questions.join()).not.toContain('unknown');
 
     // The draft file: only fields setup takes, held for a person, with the words it came from.
     const to = join(h.scratch, 'r2.yaml');
@@ -239,6 +256,7 @@ describe('the setup interview', () => {
       },
       booking: { mode: 'off' },
     });
+    expect(file.receptionist_name).toBe('Robin');
     expect(file.answers.purpose).toEqual({
       state: 'known',
       value: 'help the team on the road',
@@ -268,6 +286,7 @@ describe('the setup interview', () => {
       h,
       [
         'We clean windows, mostly shops call us for a price, and one receptionist is enough.',
+        'Sample Windows.',
         'I told you, anybody who wants a price.',
       ],
       [
@@ -280,18 +299,21 @@ describe('the setup interview', () => {
           asks: { item: 'callers', about: 'company', follow_up: false },
           say: 'Windows, good. And who usually calls you?',
         },
+        { notes: [note('company_name', 'Sample Windows', 'Sample Windows')], say: 'Fine.' },
         { asks: { item: 'business', about: 'company', follow_up: true }, say: 'Right. What was it your company does?' },
       ],
     );
     const spoken = out.slice(2).join('\n');
+    expect(spoken).toContain('What is your company called?');
     expect(spoken).not.toContain('who usually calls you');
     expect(spoken).not.toContain('What was it your company does');
-    expect(spoken).toContain('Windows, good. What is the main job of the front desk?');
+    expect(spoken).toContain('Fine. What is the main job of the front desk?');
     const seen = await show(h);
     expect(seen.answers.map((one: { item: string; state: string }) => [one.item, one.state])).toEqual([
       ['business', 'known'],
       ['callers', 'known'],
       ['how_many', 'known'],
+      ['company_name', 'known'],
     ]);
   });
 
@@ -303,19 +325,22 @@ describe('the setup interview', () => {
 
     const second = await call(
       h,
-      ['Customers.', 'I have to go now, bye.'],
+      ['Sample Bikes, and customers call.', 'I have to go now, bye.'],
       [
-        { notes: [note('callers', 'customers', 'Customers')], say: 'Thanks.' },
+        {
+          notes: [note('company_name', 'Sample Bikes', 'Sample Bikes'), note('callers', 'customers', 'customers call')],
+          say: 'Thanks.',
+        },
         { end: true, say: 'Bye.' },
       ],
     );
-    expect(second.said).toContain('we carry on from where we stopped. Who usually gets in touch with you');
+    expect(second.said).toContain('we carry on from where we stopped. What is your company called?');
     expect(second.said).not.toContain('what does your company do');
     expect(second.said).toContain(PAUSED_LINE);
     expect(JSON.stringify(second.llm.requests[0]?.input.context)).toContain('bicycle repair shop');
     const seen = await show(h);
     expect(seen.interview).toMatchObject({ state: 'open', sessions: 2 });
-    expect(seen.answers.map((one: { item: string }) => one.item)).toEqual(['business', 'callers']);
+    expect(seen.answers.map((one: { item: string }) => one.item)).toEqual(['business', 'company_name', 'callers']);
   });
 
   it('S16.93 a password read out is kept nowhere, and they are told where to enter it', async () => {
@@ -440,11 +465,19 @@ describe('what code decides', () => {
   it('late in the call only what is needed is still asked', async () => {
     let now = 0;
     const { turn, made } = session(
-      [{ notes: [note('business', 'lamps', 'We sell lamps'), note('how_many', 'one', 'just one')] }],
+      [
+        {
+          notes: [
+            note('business', 'lamps', 'We sell lamps'),
+            note('company_name', 'Sample Lamps', 'We are Sample Lamps'),
+            note('how_many', 'one', 'just one'),
+          ],
+        },
+      ],
       { now: () => now },
     );
     now = WRAP_UP_AFTER_MS;
-    expect((await turn('We sell lamps, just one receptionist.')).say).toContain('main job');
+    expect((await turn('We are Sample Lamps. We sell lamps, just one receptionist.')).say).toContain('main job');
     expect(made.checklist().company.callers?.state).toBe('assumed');
   });
 

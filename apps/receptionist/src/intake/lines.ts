@@ -1,9 +1,7 @@
-// What the setup interview says in fixed words (S16-09): the opening, the read-back of each receptionist,
-// the goodbyes, and what is said when a password was read out. The read-back is built from the checklist by
-// code, so what somebody agrees to is what the draft holds.
+// What the setup interview says in fixed words (S16-09): the opening, the goodbyes, and what is said when a
+// password was read out. What is read back is in readback.ts.
 import type { ScriptedLines } from '@cardea/conversation';
-import { answerOf, type Checklist, type Draftee } from './checklist.js';
-import type { ItemId } from './items.js';
+import type { Draftee } from './checklist.js';
 
 export const SECRET_LINE =
   'Please do not tell me passwords or codes. I did not keep that one. You enter those yourself, in the setup wizard on your own computer.';
@@ -43,42 +41,22 @@ export const INTAKE_LINES: ScriptedLines = Object.freeze({
   emptyReply: 'Go on, I am listening.',
 });
 
-const lower = (text: string): string => (/^[A-Z][a-z]/.test(text) ? text[0]?.toLowerCase() + text.slice(1) : text);
-const clip = (text: string, max: number): string => {
-  const plain = text.replace(/[.\s]+$/, '');
-  if (plain.length <= max) return plain;
-  const cut = plain.slice(0, max);
-  return cut.slice(0, Math.max(cut.lastIndexOf(' '), 1)).replace(/[,;:\s]+$/, '');
-};
+/** Words a phrase may start with that are not somebody's name: those are not lowered. */
+const ORDINARY =
+  /^(?:the|an?|our|my|their|your|its?|only|every|all|any|anything|anybody|no|not|none|new|existing|mostly|one|two|both|staff|people|patients|customers|clients|callers|complaints|private|prices|answers?|relaxed|friendly|calm|warm|urgent|questions|when|if|say|take)\b/i;
+/** A phrase as it reads after a colon; a name keeps its capital. */
+export const lower = (text: string): string =>
+  ORDINARY.test(text) ? `${text[0]?.toLowerCase()}${text.slice(1)}` : text;
+
+const labelAloud = (label: string): string =>
+  /^[A-Z][a-z]/.test(label) ? label[0]?.toLowerCase() + label.slice(1) : label;
 
 /** How a receptionist is named aloud: "the front desk". */
 export const spoken = (one: Draftee): string =>
-  /^(?:the|my|our|your) /i.test(one.label) ? lower(one.label) : `the ${lower(one.label)}`;
+  /^(?:the|my|our|your) /i.test(one.label) ? lower(one.label) : `the ${labelAloud(one.label)}`;
 
-const HEARS = {
-  outside: 'It is for people outside, who hear public things only.',
-  inside: 'It is for your own people.',
-  both: 'It is for your own people and for outsiders, who hear public things only.',
-} as const;
+/** A time zone as people say it: `America/New_York` is "New York time". */
+export const zoneAloud = (zone: string): string =>
+  /^[A-Za-z_]+(?:\/[A-Za-z_+\-0-9]+)+$/.test(zone) ? `${zone.split('/').at(-1)?.replaceAll('_', ' ')} time` : zone;
 
-/** The summary of one receptionist, as it is read out: at most about 550 characters. */
-export function summaryOf(list: Checklist, one: Draftee, again: boolean): string {
-  const say = (item: ItemId, max = 70): string | undefined => {
-    const answer = answerOf(list, one, item);
-    return answer === undefined ? undefined : lower(clip(answer.value, max));
-  };
-  const levels = answerOf(list, one, 'levels');
-  const hears =
-    levels?.choice !== undefined && levels.choice in HEARS ? HEARS[levels.choice as keyof typeof HEARS] : undefined;
-  const parts = [
-    `${again ? 'Here it is again' : 'Let me read back'}${again ? ', ' : ' '}${spoken(one)}.`,
-    `Its job: ${say('purpose', 90)}.`,
-    `Calls it takes: ${say('call_kinds')}.`,
-    hears,
-    `It never talks about: ${say('never_say', 60)}.`,
-    `Goes to a person: ${say('hand_over', 60)}.`,
-    `Booking: ${say('booking', 50)}.`,
-    'Is that right, or should I change something?',
-  ];
-  return parts.filter((part) => part !== undefined).join(' ');
-}
+export const wordsIn = (text: string): number => text.split(/\s+/).filter(Boolean).length;
