@@ -69,6 +69,8 @@ export async function runApprove(
   }
   const answer = await runtime.ask(`Type "${code}" to apply this change: `);
   if (answer.trim().toUpperCase() !== code) {
+    // A code-checked operation records the wrong code, so the attempt is on the audit trail.
+    if (operation?.terminalCode === true) await port.rejectCode(id, currentOsUser());
     throw new Error('Cancelled; nothing changed.');
   }
   // An operation that needs protected values (a channel's token) asks for them now, at this terminal:
@@ -81,7 +83,10 @@ export async function runApprove(
       secrets = await askTerminalSecrets(operation, parsed.data, runtime);
     }
   }
-  const res = await port.approve(id, currentOsUser(), secrets === undefined ? undefined : { secrets });
+  const res = await port.approve(id, currentOsUser(), {
+    ...(secrets === undefined ? {} : { secrets }),
+    codeConfirmed: true,
+  });
   if (!res.ok) throw new Error(res.message);
   return { approved: true, id, output: res.output };
 }

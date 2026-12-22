@@ -137,4 +137,4 @@ Use dispatch.submit terminal approval for one call per distinct E.164 recipient.
 
 ## Shared intake proposal
 
-[Desk orchestration](orchestration.md) proposes an install router and per-item backlog (PANT-3215). The existing isolation rules remain in force pending approval.
+[Desk orchestration](orchestration.md) proposes an install router and per-item backlog (PANT-3215). Its routing-only rules are recorded as [D103](../../../../docs/deep-dive/02-decisions-and-open-questions.md) (S13.16, PANT-3239); everything else keeps the existing isolation rules.

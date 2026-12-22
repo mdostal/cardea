@@ -107,6 +107,11 @@ export type MeetCameraBoot = Omit<MeetCameraConfig, 'liveFace'> & {
 // Serialized by Playwright before Meet's first script. Never fall back to a physical device.
 export function installVoice(camera?: MeetCameraBoot) {
   if (location.origin !== 'https://meet.google.com' || window !== window.top) return;
+  // Constants live inside: Playwright sends this function's source alone.
+  // The voice envelope above which the camera counts the receptionist as talking.
+  const VOICE_FLOOR = 0.04;
+  // The radius of the state ring round the character on the 1280x720 camera.
+  const RING_RADIUS = 262;
   const context = new AudioContext();
   const output = context.createMediaStreamDestination();
   const analyser = typeof context.createAnalyser === 'function' ? context.createAnalyser() : undefined;
@@ -190,10 +195,13 @@ export function installVoice(camera?: MeetCameraBoot) {
         faceStats = () => budget?.stats();
 
         let tick = 0;
+        let voice = 0;
+        const ripples: { r: number; alpha: number; out: boolean }[] = [];
         const draw = () => {
           tick++;
           const now = performance.now();
           face?.budget.tick(now);
+          // The analyser hears the voice only (clips and streamed speech, never room sound).
           let level = 0;
           if ((current || queued.size > 0) && analyser && samples) {
             analyser.getByteTimeDomainData(samples);
@@ -204,6 +212,10 @@ export function installVoice(camera?: MeetCameraBoot) {
             }
             level = Math.min(1, Math.sqrt(sum / samples.length) * 3.5);
           }
+          // The voice envelope: up at once with each syllable, down over a few frames, so the speaking
+          // cue follows the words without flickering between them.
+          voice = level > voice ? voice + (level - voice) * 0.7 : voice * 0.72;
+          const talking = voice > VOICE_FLOOR;
 
           const bgImg = images.get('__bg__');
           if (bgImg?.complete && bgImg.naturalWidth > 0) {
@@ -261,7 +273,7 @@ export function installVoice(camera?: MeetCameraBoot) {
             const browImg = images.get(`__layer_brows_${browKey}__`) ?? images.get('__layer_brows_neutral__');
             if (browImg?.complete && browImg.naturalWidth > 0) drawCentered(browImg, bounce);
 
-            const blinking = !current && tick % 60 >= 58;
+            const blinking = !talking && tick % 60 >= 58;
             const eyeKey = blinking
               ? 'closed'
               : currentState === 'confused' || currentState === 'pleased'
@@ -310,7 +322,7 @@ export function installVoice(camera?: MeetCameraBoot) {
             }
 
             // Periodic blink every ~4s (60 ticks at 15 fps) when not speaking.
-            if (!current && tick % 60 >= 58) {
+            if (!talking && tick % 60 >= 58) {
               ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
               ctx.fillRect(canvas.width / 2 - 70, canvas.height / 2 - 40, 140, 8);
             }
@@ -318,26 +330,82 @@ export function installVoice(camera?: MeetCameraBoot) {
 
           // The state, the same one the operator's live panel shows: a ring and a labelled badge, so a
           // character with one picture still shows listening, thinking and speaking apart (PANT-2801).
+          // Each state also moves its own way, big enough to read on a small meeting tile (PANT-3309):
+          // speaking swells and sends waves out with the voice itself, listening draws waves in, and
+          // thinking turns a bright arc round the ring.
+          const cx = canvas.width / 2;
+          const cy = canvas.height / 2 - bounce;
           const cue = camera.cues?.[currentState as keyof NonNullable<MeetCameraConfig['cues']>];
-          if (cue) {
-            const speakingNow = currentState === 'speaking';
-            const pulse = speakingNow ? Math.max(level, 0.4 + 0.3 * Math.sin(tick / 2)) : 0;
+          const voiceCue = talking ? (camera.cues?.speaking ?? cue) : undefined;
+          if (voiceCue && tick % 3 === 0 && voice > VOICE_FLOOR * 2) {
+            ripples.push({ r: RING_RADIUS + 12, alpha: Math.min(1, 0.35 + voice), out: true });
+          } else if (!talking && currentState === 'listening' && tick % 10 === 0) {
+            ripples.push({ r: RING_RADIUS + 96, alpha: 0.3, out: false });
+          }
+          for (let i = ripples.length - 1; i >= 0; i--) {
+            const ripple = ripples[i];
+            if (!ripple) continue;
+            const colour = ripple.out ? (camera.cues?.speaking ?? cue)?.colour : camera.cues?.listening?.colour;
+            const done = ripple.out ? ripple.alpha < 0.05 : ripple.r <= RING_RADIUS + 14;
+            if (!colour || done || (!ripple.out && currentState !== 'listening')) {
+              ripples.splice(i, 1);
+              continue;
+            }
+            ctx.globalAlpha = ripple.out ? ripple.alpha : Math.min(0.9, ripple.alpha);
+            ctx.strokeStyle = colour;
+            ctx.lineWidth = ripple.out ? 10 : 16;
             ctx.beginPath();
-            ctx.strokeStyle = cue.colour;
-            ctx.lineWidth = speakingNow ? 12 + Math.round(pulse * 12) : 8;
-            ctx.arc(canvas.width / 2, canvas.height / 2 - bounce, 262 + Math.round(pulse * 16), 0, Math.PI * 2);
+            ctx.arc(cx, cy, ripple.r, 0, Math.PI * 2);
             ctx.stroke();
+            if (ripple.out) {
+              ripple.r += 9;
+              ripple.alpha *= 0.75;
+            } else {
+              ripple.r -= 8;
+              ripple.alpha += 0.07;
+            }
+          }
+          ctx.globalAlpha = 1;
+          const ring = voiceCue ?? cue;
+          if (ring) {
+            const swell = voiceCue ? voice : 0;
+            ctx.beginPath();
+            ctx.strokeStyle = ring.colour;
+            const breath = currentState === 'listening' ? 4 + Math.round(4 * Math.sin(tick / 4)) : 0;
+            ctx.lineWidth = voiceCue ? 14 + Math.round(swell * 26) : currentState === 'speaking' ? 14 : 10 + breath;
+            ctx.arc(cx, cy, RING_RADIUS + Math.round(swell * 20), 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          if (currentState === 'thinking' && cue) {
+            const turn = (tick / 15) * Math.PI * 1.4;
+            ctx.beginPath();
+            ctx.strokeStyle = '#f8fafc';
+            ctx.lineWidth = 18;
+            ctx.arc(cx, cy, RING_RADIUS, turn, turn + Math.PI * 0.55);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(cx, cy, RING_RADIUS, turn + Math.PI, turn + Math.PI * 1.55);
+            ctx.stroke();
+          }
+          if (cue) {
             ctx.fillStyle = cue.colour;
-            ctx.fillRect(32, 32, 320, 72);
+            ctx.fillRect(32, 32, 440, 104);
             ctx.fillStyle = '#0f172a';
-            ctx.font = 'bold 40px sans-serif';
+            ctx.font = 'bold 60px sans-serif';
             ctx.textAlign = 'left';
-            ctx.fillText(cue.label, 56, 82, 220);
+            ctx.fillText(cue.label, 56, 106, 300);
             if (currentState === 'thinking') {
               for (let dot = 0; dot < 3; dot++) {
                 ctx.beginPath();
-                ctx.arc(292 + dot * 18, 68, dot === Math.floor(tick / 5) % 3 ? 8 : 5, 0, Math.PI * 2);
+                ctx.arc(388 + dot * 28, 84, dot === Math.floor(tick / 5) % 3 ? 12 : 7, 0, Math.PI * 2);
                 ctx.fill();
+              }
+            } else if (talking || currentState === 'speaking') {
+              // Three bars that move with the voice, still when it is quiet.
+              for (let bar = 0; bar < 3; bar++) {
+                const lift = talking ? voice * (bar === 1 ? 1 : 0.7) * (0.7 + 0.3 * Math.sin(tick + bar * 2)) : 0;
+                const h = 12 + Math.round(Math.min(1, lift) * 56);
+                ctx.fillRect(376 + bar * 28, 84 - h / 2, 16, h);
               }
             }
           }
