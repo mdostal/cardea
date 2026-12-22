@@ -5,7 +5,7 @@
 #
 # It needs no Node, no git and no npm on the machine: it downloads Node 24 from nodejs.org (checked
 # against the release's SHASUMS256.txt) unless a Node 24.15 or newer is already there, downloads the
-# Cardea source as an archive, builds it in its own folder, puts a `cardea` command in ~/.local/bin and
+# Cardea source as an archive, builds it in its own folder, puts a `cardea` command in $HOME/.local/bin and
 # starts the setup wizard. Run it again to update; your receptionists and keys are kept, because they
 # live in the instance home, never in the program folder. Nothing is installed system-wide and no
 # administrator password is asked for. macOS and Linux; on Windows, run it inside WSL.
@@ -168,6 +168,9 @@ main() {
   command -v curl >/dev/null 2>&1 || fail 'needs curl, which is missing on this computer'
   command -v tar >/dev/null 2>&1 || fail 'needs tar, which is missing on this computer'
   platform >/dev/null
+  if [ -e "$bin/cardea" ] && ! grep -qF "$LAUNCHER_MARK" "$bin/cardea" 2>/dev/null; then
+    fail "$bin/cardea exists and was not written by this installer; move it aside and run the command again"
+  fi
 
   umask 022
   mkdir -p "$dir"
