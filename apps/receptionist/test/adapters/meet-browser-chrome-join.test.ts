@@ -13,7 +13,11 @@ const target = {
   link: 'https://meet.google.com/abc-defg-hij?authuser=1',
   displayName: 'Example Desk',
 };
-function harness(label: string, hold = false, opts: { guest?: boolean; authenticate?: () => Promise<boolean> } = {}) {
+function harness(
+  label: string,
+  hold = false,
+  opts: { host?: boolean; guest?: boolean; authenticate?: () => Promise<boolean> } = {},
+) {
   const clock = meetingClock();
   const clicks: string[] = [];
   const filled: string[] = [];
@@ -35,7 +39,13 @@ function harness(label: string, hold = false, opts: { guest?: boolean; authentic
     release = resolve;
   });
   const close = vi.fn(async () => release());
-  const visible = ['Leave call', label, 'Turn on captions', ...(opts.guest ? ['Your name'] : [])];
+  const visible = [
+    ...(opts.host ? ['Host controls'] : []),
+    'Leave call',
+    label,
+    'Turn on captions',
+    ...(opts.guest ? ['Your name'] : []),
+  ];
   const locator = (name: RegExp) => ({
     first() {
       return this;
@@ -60,7 +70,16 @@ function harness(label: string, hold = false, opts: { guest?: boolean; authentic
     },
   });
   const page = {
-    getByRole: (_: string, opts: { name: RegExp }) => locator(opts.name),
+    getByRole: (role: string, opts: { name: RegExp }) =>
+      role === 'dialog'
+        ? {
+            getByRole: (kind: string, choice: { name: RegExp }) => ({
+              async click() {
+                if (kind === 'button' && choice.name.test('End the call for everyone')) clicks.push('End for everyone');
+              },
+            }),
+          }
+        : locator(opts.name),
     getByText: locator,
     addInitScript: vi.fn(),
     goto: vi.fn(),
@@ -84,6 +103,16 @@ function harness(label: string, hold = false, opts: { guest?: boolean; authentic
   const joiner = createMeetBrowserJoiner({ botUrl: 'http://127.0.0.1:8765', clock, meet });
   return { onChat, hostile, page, clock, joiner, clicks, filled, spoken, audio, close, open };
 }
+
+it('ends the call for everyone from the host dialog after leaving', async () => {
+  const h = harness('Join now', false, { host: true });
+  const rig = meetingRig([{ id: 'channel.meet-browser', joiner: h.joiner }]);
+  const run = rig.runner.start({ meetingId: MEETING_ID, source: { eventUid: 'example' }, target });
+  await settle();
+  await run.leave('operator');
+  await h.joiner.dispose();
+  expect(h.clicks.slice(-2)).toEqual(['Leave call', 'End for everyone']);
+});
 
 it.each(['Join now', 'Ask to join'])('S10.02 handles %s through the real meeting runner', async (label) => {
   const h = harness(label);

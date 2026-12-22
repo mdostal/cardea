@@ -755,7 +755,18 @@ export function meetPage(page: Page, capture = false) {
       if (admitted && new URL(page.url()).origin === 'https://meet.google.com') {
         await page.evaluate(() => window.cardeaVoice?.stopRoomSound()).catch(() => {});
         await page.evaluate(() => window.cardeaCamera?.stop()).catch(() => {});
-        if (await hangup.isVisible()) await hangup.click({ timeout: 2000 });
+        if (!(await hangup.isVisible())) return;
+        const host = await button(/^host controls$/i).isVisible();
+        await hangup.click({ timeout: 2000 });
+        if (host) {
+          // Meet renders the host choice after the leave click. Never match a caption or a chat message.
+          await page
+            .getByRole('dialog')
+            .getByRole('button', {
+              name: /^end (?:the )?(?:call |meeting )?for (?:everyone|all)$/i,
+            })
+            .click({ timeout: 2000 });
+        }
       }
     },
   };
