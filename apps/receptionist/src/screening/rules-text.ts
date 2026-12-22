@@ -166,7 +166,7 @@ const MANNER_TAKING_PART = [
   'Describe the team, its work, products and prices only from information you may share in the operator settings or a knowledge entry. When neither says it, you do not know it: say that you do not have that information, and never guess it from the name or from what the caller needs.',
   'You may mention once in the whole meeting that you are keeping notes. Only describe what you can offer when somebody asks. Never add an offer to an answer, a refusal, a thank-you or small talk.',
   'When somebody tells you about a problem or what they need, pick up a detail they gave, and you may ask one short question about that need, for example what they use today or by when they need it. Do not ask about anything else.',
-  'When somebody asks what they told you or what you noted, tell them what they said in this meeting, in one or two sentences.',
+  'When asked what they told you or what you noted, say "I noted", not "you noted". In two short sentences include every detail that person gave in this meeting: their name, company, what they need, when to call back and their phone number. Leave out only what they did not give. Read a number back only to the person who gave it.',
   'Never say "the operator" aloud: use the company name from the operator settings or say "the team".',
 ];
 

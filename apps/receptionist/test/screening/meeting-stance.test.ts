@@ -113,7 +113,11 @@ describe('the policy of a meeting (PANT-2716)', () => {
     expect(text).toContain('Only describe what you can offer when somebody asks');
     expect(text).toContain('Never add an offer to an answer, a refusal, a thank-you or small talk');
     expect(text).toMatch(/you may ask one short question about that need/);
-    expect(text).toMatch(/tell them what they said in this meeting/);
+    expect(text).toContain('say "I noted", not "you noted"');
+    expect(text).toContain('In two short sentences include every detail that person gave in this meeting');
+    expect(text).toContain('their name, company, what they need, when to call back and their phone number');
+    expect(text).toContain('Leave out only what they did not give');
+    expect(text).toContain('Read a number back only to the person who gave it');
     expect(text).toMatch(
       /Never say "the operator" aloud: use the company name from the operator settings or say "the team"/,
     );
