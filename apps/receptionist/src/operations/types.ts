@@ -1063,6 +1063,16 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
   surfaces: Record<OperationVia, boolean>;
   /** The input field that names the receptionist; a token limited to other receptionists is refused. */
   slugArg?: string;
+  /**
+   * Needs install authority (D10): it reads or changes what belongs to the whole install, so a token
+   * limited to some receptionists is refused on every surface, before any approval is stored.
+   */
+  installWide?: boolean;
+  /**
+   * Every approval is typed back as a one-time code at the terminal (D93). For these operations the
+   * approval port itself also refuses to apply without that check, and a wrong code is audited.
+   */
+  terminalCode?: boolean;
   class?: 'approval_required';
   /**
    * Conditional membership in the `approval_required` class, e.g. `settings.set` for protected keys.

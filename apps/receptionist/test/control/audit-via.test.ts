@@ -1247,6 +1247,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio' },
     output: { receptionist: 'studio', removed: true, next: 'cardea settings show studio' },
   },
+  'desk.rules.set': {
+    input: { base_revision: 0, proposal: { rules: [], default: 'studio' } },
+    output: { status: 'applied', revision: 1, pending_approval: null },
+  },
   'operator_address.set': { input: { provider: 'none' }, output: { provider: 'none', url: null, lines: [] } },
   'where.service.install': {
     input: { kind: 'systemd' },
