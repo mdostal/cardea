@@ -2,7 +2,7 @@
 // RTP) is the fake control and the fake worker; everything after the room is the line's own: the caller's
 // contact, the real host screening the call, and the forward leaving over the trunk.
 import { describe, expect, it } from 'vitest';
-import { loadConvoScript, createScriptedHost } from '../../../../src/channels/scripted.js';
+import { createScriptedHost, loadConvoScript } from '../../../../src/channels/scripted.js';
 import { deriveContactId } from '../../../../src/contracts/index.js';
 import { baseConfig } from '../../../screening/fixtures.js';
 import {
@@ -25,9 +25,13 @@ async function fitForwardHost() {
 describe('the SIP trunk line', () => {
   it('sets the trunk up on serve and takes it down on close', async () => {
     const rig = await sipRig(createStubHost({ replies: [] }));
-    expect(rig.control.provisioned.map((t) => [t.host, t.numbers])).toEqual([['sip.example.com', [SIP_FIXTURE_NUMBER]]]);
+    expect(rig.control.provisioned.map((t) => [t.host, t.numbers])).toEqual([
+      ['sip.example.com', [SIP_FIXTURE_NUMBER]],
+    ]);
     await rig.line.close();
-    expect(rig.control.released).toEqual([{ inboundTrunkId: 'ST_in', outboundTrunkId: 'ST_out', dispatchRuleId: 'SDR_1' }]);
+    expect(rig.control.released).toEqual([
+      { inboundTrunkId: 'ST_in', outboundTrunkId: 'ST_out', dispatchRuleId: 'SDR_1' },
+    ]);
   });
 
   it('a SIP call is screened and forwarded end to end, bridged over the outbound trunk', async () => {

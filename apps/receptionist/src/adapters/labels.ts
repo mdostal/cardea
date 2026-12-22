@@ -309,7 +309,8 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     twilio: { label: 'Twilio', about: 'One account for the calls and the speech; nothing else to connect.' },
     'sip-trunk': {
       label: 'A SIP trunk (Commio, Flowroute, DIDWW, voip.ms, Plivo Zentrunk)',
-      about: 'Calls arrive over SIP on the LiveKit voice runtime; this machine must be reachable from the trunk company.',
+      about:
+        'Calls arrive over SIP on the LiveKit voice runtime; this machine must be reachable from the trunk company.',
     },
   },
   'meetings.select': {

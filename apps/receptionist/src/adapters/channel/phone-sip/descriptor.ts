@@ -19,7 +19,9 @@ export const SIP_PASSWORD = 'SIP_PASSWORD';
 
 const e164 = z.string().regex(/^\+[1-9]\d{1,14}$/);
 /** A host name or IPv4 address, with an optional port; no scheme, no path. */
-const host = z.string().regex(/^[A-Za-z0-9.-]+(:\d{1,5})?$/, 'Give the host only, like sip.example.com or sip.example.com:5060');
+const host = z
+  .string()
+  .regex(/^[A-Za-z0-9.-]+(:\d{1,5})?$/, 'Give the host only, like sip.example.com or sip.example.com:5060');
 const address = z.string().regex(/^[0-9A-Fa-f:.]+(\/\d{1,3})?$/, 'Give an IP address or a CIDR range');
 
 /** Where the SIP bridge listens; the company sends the calls here. */
@@ -120,7 +122,13 @@ export function phoneSipDescriptor(): AdapterDescriptor<'channel'> {
           { name: 'trunk_host', kind: 'text', label: 'Trunk host (for calls out and forwards)', required: true },
           { name: 'numbers', kind: 'text', label: 'Numbers on the trunk, in +E.164, comma separated', required: true },
           { name: 'transport', kind: 'choice', label: 'SIP transport', required: true, choices: SIP_TRANSPORTS },
-          { name: 'forward_mode', kind: 'choice', label: 'How a forward leaves', required: true, choices: SIP_FORWARD_MODES },
+          {
+            name: 'forward_mode',
+            kind: 'choice',
+            label: 'How a forward leaves',
+            required: true,
+            choices: SIP_FORWARD_MODES,
+          },
           { name: SIP_USERNAME, kind: 'secret', label: 'SIP trunk username', required: true },
           { name: SIP_PASSWORD, kind: 'secret', label: 'SIP trunk password', required: true },
         ],

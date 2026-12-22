@@ -36,11 +36,7 @@ export interface SipBridgeProcess {
   stop(): Promise<void>;
 }
 
-export function startSipBridge(
-  binary: string,
-  configBody: string,
-  log?: (line: string) => void,
-): SipBridgeProcess {
+export function startSipBridge(binary: string, configBody: string, log?: (line: string) => void): SipBridgeProcess {
   const child: ChildProcess = spawn(binary, [], {
     env: {
       ...(process.env.PATH === undefined ? {} : { PATH: process.env.PATH }),

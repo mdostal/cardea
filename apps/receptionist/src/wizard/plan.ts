@@ -551,10 +551,10 @@ function resolve(
     answers['reach.carrier'] === 'sip-trunk'
       ? { channel: 'channel.phone-sip', numbers: 'numbers.sip-trunk', voice_runtime: 'voice_runtime.livekit' }
       : answers['reach.carrier'] === 'signalwire'
-      ? { ...PHONE_PATH_ADAPTERS, channel: 'channel.phone-signalwire', numbers: 'numbers.signalwire' }
-      : (answers['reach.carrier'] ?? carrierDefault) === 'plivo'
-        ? { ...PHONE_PATH_ADAPTERS, channel: 'channel.phone-plivo', numbers: 'numbers.plivo' }
-        : PHONE_PATH_ADAPTERS;
+        ? { ...PHONE_PATH_ADAPTERS, channel: 'channel.phone-signalwire', numbers: 'numbers.signalwire' }
+        : (answers['reach.carrier'] ?? carrierDefault) === 'plivo'
+          ? { ...PHONE_PATH_ADAPTERS, channel: 'channel.phone-plivo', numbers: 'numbers.plivo' }
+          : PHONE_PATH_ADAPTERS;
   /** The phone path's own steps apply once its adapters are chosen. */
   let stagesNumber = false;
   let needsPublicAddress = false;

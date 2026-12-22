@@ -1,5 +1,11 @@
 import { firstNumberLimits } from '@cardea/conversation';
-import { PHONE_SIP_ID, SIP_PASSWORD, SIP_USERNAME, SipSettingsSchema, sipChannel } from '../adapters/channel/phone-sip/descriptor.js';
+import {
+  PHONE_SIP_ID,
+  SIP_PASSWORD,
+  SIP_USERNAME,
+  SipSettingsSchema,
+  sipChannel,
+} from '../adapters/channel/phone-sip/descriptor.js';
 import { LiveKitSettingsSchema, SPEECH_KEY_SECRET } from '../adapters/voice-runtime/livekit/descriptor.js';
 import { DEFAULT_SIGNAL_PORT } from '../adapters/voice-runtime/livekit/local.js';
 import { phoneRooms } from '../adapters/voice-runtime/livekit/phone.js';

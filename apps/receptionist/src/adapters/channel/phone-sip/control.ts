@@ -1,12 +1,7 @@
 // The slice of LiveKit's SIP service the SIP trunk channel uses (PANT-3025): the trunks and the dispatch rule
 // that put each call to the operator's numbers in its own `sip-<slug>-` room, who called, and the forward.
 // The real one talks to the local livekit-server; livekit-sip does the SIP and RTP. Tests use a fake.
-import {
-  type CreateSipOutboundTrunkOptions,
-  RoomServiceClient,
-  SipCallError,
-  SipClient,
-} from 'livekit-server-sdk';
+import { type CreateSipOutboundTrunkOptions, RoomServiceClient, SipCallError, SipClient } from 'livekit-server-sdk';
 
 export const SIP_TRANSPORTS = ['udp', 'tcp', 'tls'] as const;
 export type SipTransport = (typeof SIP_TRANSPORTS)[number];

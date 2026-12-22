@@ -67,11 +67,7 @@ describe('PANT-3021: the planned list', () => {
       expect(entry.label, entry.id).not.toMatch(/_|^[a-z-]+\.[a-z-]+$/);
       expect(entry.about.length, entry.id).toBeGreaterThan(20);
     }
-    expect(plannedFor('numbers').map((entry) => entry.label)).toEqual([
-      'Telnyx',
-      'Bandwidth',
-      'Sinch',
-    ]);
+    expect(plannedFor('numbers').map((entry) => entry.label)).toEqual(['Telnyx', 'Bandwidth', 'Sinch']);
     expect(plannedFor(HOST_CAPABILITY)).toHaveLength(6);
   });
 
