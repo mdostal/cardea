@@ -9,7 +9,9 @@ import type { HomePath } from '../../home/resolve.js';
 import {
   APPROVAL_APPLIED,
   APPROVAL_REFUSED,
+  APPROVAL_REJECTED,
   APPROVAL_REQUESTED,
+  type ApprovalRejectedReason,
   type AuditSurface,
   writeSystemAudit,
 } from '../../log/audit.js';
@@ -86,6 +88,17 @@ export interface ApprovalStore {
   markApplied(id: string, approver: string): Promise<PendingApproval>;
   markRefused(id: string, approver?: string): Promise<PendingApproval>;
   markExpired(id: string, approver?: string): Promise<PendingApproval>;
+  /**
+   * Records a rejected attempt to apply `id` (D93) as `approval_rejected` with its reason. With
+   * `close`, the approval is also decided as refused and can never apply; without it (a wrong code,
+   * a replay) it stays as it is.
+   */
+  markRejected(
+    id: string,
+    reason: ApprovalRejectedReason,
+    approver: string,
+    opts?: { close?: boolean },
+  ): Promise<PendingApproval>;
   /** The protected values held with a pending approval; empty once it is decided or expired. */
   held(id: string): Promise<Map<string, Secret>>;
 }
@@ -252,6 +265,28 @@ export function createApprovalStore(store: Store, now: () => number = () => Date
         return toPendingApproval({ ...row, status: 'refused' });
       });
       await clearWriteAheadLog(store);
+      return decided;
+    },
+
+    async markRejected(id, reason, approver, opts = {}): Promise<PendingApproval> {
+      const current = now();
+      const safeApprover = sanitizeApprover(approver);
+      const close = opts.close === true;
+      const decided = await store.transaction(async (tx) => {
+        const row = await tx.get<ApprovalRow>('select * from approvals where id = ?', [id]);
+        if (row === undefined) throw new Error(`Approval ${id} not found`);
+        if (close && row.status === 'pending') await decide(tx, id, 'refused');
+        await writeSystemAudit(tx, {
+          kind: APPROVAL_REJECTED,
+          operation: row.operation,
+          approvalId: id,
+          reason,
+          approver: safeApprover,
+          at: new Date(current).toISOString(),
+        });
+        return toPendingApproval(close && row.status === 'pending' ? { ...row, status: 'refused' } : row);
+      });
+      if (close) await clearWriteAheadLog(store);
       return decided;
     },
 

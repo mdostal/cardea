@@ -68,37 +68,44 @@ export function plivoDescriptor(wire?: (scope: Scope) => Promise<PlivoWiring>): 
       {
         id: 'calls',
         title: 'Plivo calls',
-        // In plain words, and the shared-line fields marked as such (PANT-2746, f37, f45, f13).
+        // In plain words (PANT-2746, f37, f45).
         help: [
           'Plivo carries the call; this receptionist’s speech-to-text adapter turns what callers say into text. That is Deepgram, a speech service, unless you choose another; its key is asked in its own step. Replies use this receptionist’s voice when one is set, otherwise Deepgram’s. Cardea keeps only the written words of the call.',
           // What Deepgram costs when it listens and speaks, as it does unless other adapters are set (PANT-3164).
           deepgramPriceLine(),
-          'The last three questions are only for a number shared by several receptionists. For a number of its own, leave them empty.',
         ].join('\n'),
         fields: [
           {
             name: 'same_account_as_number',
             kind: 'boolean',
             required: true,
-            label: 'Check that calls really come from your Plivo account, with the key you gave for the number',
+            label: 'Verify incoming calls with the Plivo account token',
           },
+          { name: 'shared', kind: 'boolean', required: true, label: 'This number is shared with another receptionist' },
+        ],
+      },
+      {
+        id: 'routing',
+        title: 'Shared Plivo number',
+        when: (own) => own.shared === true,
+        fields: [
           {
             name: 'callers',
             kind: 'text',
             required: false,
-            label: 'Shared number only: callers sent to another receptionist by short name (e.g. +14155550123=sales)',
+            label: 'Callers sent to another receptionist by short name (e.g. +14155550123=sales)',
           },
           {
             name: 'menu',
             kind: 'text',
             required: false,
-            label: 'Shared number only: keypad menu to other receptionists by short name (e.g. 1=sales,2=support)',
+            label: 'Keypad menu to other receptionists by short name (e.g. 1=sales,2=support)',
           },
           {
             name: 'acceptFrom',
             kind: 'text',
             required: false,
-            label: 'Shared number only: short name of the receptionist that owns the number',
+            label: 'Short name of the receptionist that owns the number',
           },
         ],
         check(answers) {

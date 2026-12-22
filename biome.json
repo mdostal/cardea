@@ -15,6 +15,7 @@
       "!docs",
       "!.pHive",
       "!apps/operator-ui/src/styles/tokens.css",
+      "!apps/receptionist/test/fixtures/meet",
       "!apps/receptionist/scripts/research/model-study/report"
     ]
   },

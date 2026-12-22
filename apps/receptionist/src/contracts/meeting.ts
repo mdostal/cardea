@@ -263,6 +263,9 @@ export const POLICY_REASONS = [
 ] as const;
 export type PolicyReason = (typeof POLICY_REASONS)[number];
 
+/** The label of a voice whose name is not known. It is nobody in particular, so never a second person. */
+export const UNNAMED_SPEAKER = 'Participant';
+
 /** One isolated 24 kHz mono PCM16 input. Only final transcripts become turns. */
 export type StreamingStt = (
   final: (text: string) => void,

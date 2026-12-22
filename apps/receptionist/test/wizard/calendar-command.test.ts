@@ -38,6 +38,23 @@ const holding = (home: string, text: string): string[] =>
   files(home).filter((rel) => readFileSync(join(home, rel)).includes(text));
 
 describe('the calendar setup command (J3.24, J3.25, J3.131)', { timeout: 120_000 }, () => {
+  it('copies only this receptionist’s Google key for listening', async () => {
+    rig = await calendarRig();
+    const { setup, server } = rig;
+    const key = 'test-google-listening';
+    writeFileSync(join(setup.home, 'secrets.env'), `CARDEA_SECRET__STUDIO__LLM_PGOOGLE__API_KEY=${key}\n`, {
+      mode: 0o600,
+      flag: 'a',
+    });
+    const run = await rig.atTerminal(CALENDAR_WIZARD, { ...feedReplies(server.url), 'meetings.hearing': 'stt.google' });
+    expect(run.err).toBe('');
+    expect(run.code).toBe(0);
+    expect(await meetingsOf(rig)).toMatchObject({ hearing: 'stt.google' });
+    expect(secretsEnv(setup.home)).toContain(`CARDEA_SECRET__STUDIO__STT_PGOOGLE__API_KEY=${key}`);
+    expect(holding(setup.home, key)).toEqual(['secrets.env']);
+    expect(run.out + run.prompter.shown.join(' ')).not.toContain(key);
+  });
+
   it('the command sets up a calendar that finds invitations', async () => {
     rig = await calendarRig();
     const { setup, server } = rig;
@@ -54,6 +71,7 @@ describe('the calendar setup command (J3.24, J3.25, J3.131)', { timeout: 120_000
       'meetings.join',
       'meetings.select',
       'meetings.invite_address',
+      'meetings.hearing',
       'meetings.opening_line',
     ]);
 
@@ -236,6 +254,7 @@ describe('the calendar setup command (J3.24, J3.25, J3.131)', { timeout: 120_000
       'meetings.join',
       'meetings.select',
       'meetings.invite_address',
+      'meetings.hearing',
       'meetings.opening_line',
     ]);
     expect(await calendarOf(rig)).toEqual({ id: 'calendar.other', settings: {} });

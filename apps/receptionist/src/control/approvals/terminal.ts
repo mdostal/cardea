@@ -3,6 +3,7 @@
 // through the operations registry with `via: 'cli'` and `confirmedVia: 'prompt'`.
 import type { HomePath } from '../../home/resolve.js';
 import { createOperationContext } from '../../operations/context.js';
+import { RejectedApprovalError } from '../../operations/registry.js';
 import type { OperationRegistry, OperationServices } from '../../operations/types.js';
 import type { ApprovalRequest, ApprovalResult, ApprovalsPort, PendingApproval } from './port.js';
 import { type ApprovalStore, withApprovalsStore } from './store.js';
@@ -36,8 +37,26 @@ export function createTerminalApprovals(deps: TerminalApprovalsDeps): ApprovalsP
 
     async approve(id, approver, opts): Promise<ApprovalResult> {
       const open = await stillPending(id, approver);
-      if (!open.ok) return open;
+      if (!open.ok) {
+        // A decided approval of a code-checked operation tried again is a replay (D93): recorded as such.
+        if (open.reason === 'already_applied' || open.reason === 'refused') {
+          const record = await run((store) => store.get(id));
+          if (record !== undefined && deps.ops.get(record.operation)?.terminalCode === true) {
+            await run((store) => store.markRejected(id, 'replayed', approver));
+          }
+        }
+        return open;
+      }
       const record = open.approval;
+      const operation = deps.ops.get(record.operation);
+      if (operation?.terminalCode === true && opts?.codeConfirmed !== true) {
+        await run((store) => store.markRejected(id, 'wrong_code', approver));
+        return {
+          ok: false,
+          reason: 'rejected',
+          message: `Approval "${id}" needs the code shown at the terminal typed back; nothing changed.`,
+        };
+      }
 
       const storedInput: unknown = JSON.parse(record.inputJson);
       const held = await run((store) => store.held(id));
@@ -52,9 +71,23 @@ export function createTerminalApprovals(deps: TerminalApprovalsDeps): ApprovalsP
         services: deps.services,
         ...(opts?.secrets === undefined && held.size === 0 ? {} : { secrets }),
       });
-      const output = await deps.ops.invoke(ctx, record.operation, storedInput, { confirmed: true });
+      let output: unknown;
+      try {
+        output = await deps.ops.invoke(ctx, record.operation, storedInput, { confirmed: true });
+      } catch (error) {
+        if (!(error instanceof RejectedApprovalError)) throw error;
+        // It can never apply as approved: closed, so it cannot be tried again, and audited with why.
+        await run((store) => store.markRejected(id, error.reason, approver, { close: true }));
+        return { ok: false, reason: 'rejected', message: error.message };
+      }
       const updated = await run((store) => store.markApplied(id, approver));
       return { ok: true, approval: updated, output };
+    },
+
+    async rejectCode(id, approver): Promise<void> {
+      const record = await run((store) => store.get(id));
+      if (record === undefined) return;
+      await run((store) => store.markRejected(id, 'wrong_code', approver));
     },
 
     async refuse(id, approver): Promise<ApprovalResult> {
