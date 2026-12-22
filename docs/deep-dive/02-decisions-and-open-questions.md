@@ -189,6 +189,14 @@ D82 belongs to PANT-2919. D83 to D85 remain reserved. See D97 to D101 for meetin
 
 104. **D102 — Sign in the dedicated Google profile (PANT-3219, operator decision 20 Dec 2026).** This replaces manual-only sign-in for Meet. Approve the account and bind joiner.google_password through the receptionist secret store (Portunus injection in Pantheon). Only the hidden browser driver may use the password. Verify the account before joining. Stop on any challenge. Never copy a session between profiles or save account screenshots, page contents or credentials in events.
 
+106. **D104 — In-call tools are listed per environment and authorised in code (PROPOSED 2026-12-22, s16).** Each joiner or channel says what it can do. The model hears only about tools that exist, are allowed and are on. Anybody may send the receptionist away. Ending for everybody needs the host role and a spoken notice nobody objects to. Removing a person needs the operator on an authenticated surface; a spoken claim is never enough. Recorders do not count as people.
+
+107. **D105 — Setup starts with an interview (PROPOSED 2026-12-22, s16).** The first call is an intake interview that drafts the receptionists, their levels, call kinds and rules. A person confirms the drafts once at the terminal. Connections come after it, and only the ones the drafts need. Each receptionist then gets its own rehearsal and test call.
+
+108. **D106 — The 70 bar (PROPOSED 2026-12-22, s16).** Every call is scored from 0 to 100 in eight areas. Below the bar (70 by default) Cardea tests changes on a copy and applies unprotected wording by itself. At or above it, every change waits for a person. Protected settings (D41) always wait for one confirmation at the terminal, whatever the score.
+
+109. **D107 — A test call has a brief (PROPOSED 2026-12-22, s16).** The invitation says what is tested, how to try it and what should happen, with pass numbers. A test call is not booked while the readiness check fails or the rehearsal is below the bar, unless the operator says so.
+
 ---
 
 ## Decision History (D3–D7 as presented at kickoff)
