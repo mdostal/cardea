@@ -12,6 +12,7 @@ import {
 import type { FaceDocument, FaceRenderer } from '../../../character/live-face/renderer.js';
 import type { JoinRefusal, MeetingUtterance } from '../../../contracts/meeting.js';
 import type { MeetCameraConfig } from './camera.js';
+import { words } from './ears.js';
 import { installReceivers, toggleCapture } from './remote-audio.js';
 import { readRooms } from './rooms.js';
 
@@ -595,6 +596,21 @@ export function snapshot() {
   };
 }
 
+/** A caption still for this long is finished. A number is often said in parts, so one is given longer. */
+const SETTLED_MS = 600;
+const NUMBER_SETTLED_MS = 1800;
+
+/**
+ * What `text` adds to what was already passed on. Meet goes back over a caption: a full stop becomes a comma,
+ * a capital goes. That is not said again; another word or another number is, with its sentence.
+ */
+function added(sent: string, text: string): string {
+  if (text.startsWith(sent)) return text.slice(sent.length).trim();
+  const tokens = text.split(/\s+/);
+  const before = sent.split(/\s+/).length;
+  return words(tokens.slice(0, before).join(' ')) === words(sent) ? tokens.slice(before).join(' ') : text;
+}
+
 export function captionReader() {
   const rows = new Map<number, { text: string; sent: string; since: number }>();
   return (captions: ReturnType<typeof snapshot>['captions'], now: number): MeetingUtterance[] => {
@@ -606,8 +622,8 @@ export function captionReader() {
       const last = rows.get(id);
       if (!last || last.text !== text) {
         rows.set(id, { text, sent: last?.sent ?? '', since: now });
-      } else if (last.sent !== text && now - last.since >= 600) {
-        const delta = text.startsWith(last.sent) ? text.slice(last.sent.length).trim() : text;
+      } else if (last.sent !== text && now - last.since >= (/\d\W*$/.test(text) ? NUMBER_SETTLED_MS : SETTLED_MS)) {
+        const delta = added(last.sent, text);
         last.sent = text;
         if (delta) fresh.push({ speaker, text: delta });
       }
