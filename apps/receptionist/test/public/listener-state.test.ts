@@ -65,6 +65,7 @@ describe('S1.76 the public listener and its limits', () => {
     // Of the adapters of this build, the phone channels, the hosted meeting bot, Slack and the agent channel declare routes.
     expect(routedAdapters(createAdapterMechanism({ env: {} }).registry).map((adapter) => adapter.adapterId)).toEqual([
       'channel.phone-signalwire',
+      'channel.phone-telnyx',
       'channel.phone-plivo',
       'channel.phone-twilio',
       'channel.meet-hosted',

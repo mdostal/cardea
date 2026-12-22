@@ -110,6 +110,19 @@ checks:
     evidence: null
     claims: [signalwire]
 
+  - id: telnyx-calls
+    title: Telnyx purchase, audio and forwarding
+    criterion: >-
+      On a Verified-tier account, check a confirmed number order, Ed25519-signed callbacks, PCMU at 8 kHz
+      in both directions, the operator whisper (including whether the whisper request carries ParentCallSid),
+      press 1, decline, no platform notice, and the $0.10 transfer charge.
+    where: Telnyx account on the Verified tier with an operator phone
+    tickets: [PANT-3024]
+    status: not_run
+    date: null
+    evidence: null
+    claims: [telnyx]
+
   - id: plivo-callbacks
     title: Plivo callbacks on a live call
     criterion: >-

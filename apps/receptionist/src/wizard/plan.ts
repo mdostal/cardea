@@ -9,6 +9,7 @@ import { ADDRESS_STEP, ADDRESS_URL_STEP } from './steps/operator-address.js';
 // the adapter's `when` and `check` still see their fields under the names the adapter gave them.
 
 import type { AdapterDescriptor, Answers, Registry, WizardField, WizardStep } from '@cardea/conversation';
+import { TELNYX_TRANSFER } from '../adapters/channel/phone-telnyx/protocol.js';
 import { FLAYR } from '../adapters/character/flayr.js';
 import { plannedRefusal } from '../adapters/planned.js';
 import { STACK_ASK_ORDER, stackPiece } from '../adapters/stack.js';
@@ -423,6 +424,8 @@ function choiceStep(
         (id) =>
           id !== 'numbers.signalwire' &&
           id !== 'channel.phone-signalwire' &&
+          id !== 'numbers.telnyx' &&
+          id !== 'channel.phone-telnyx' &&
           id !== 'numbers.plivo' &&
           id !== 'channel.phone-plivo',
       ).length === 1)
@@ -583,9 +586,14 @@ function resolve(
   const carrierDefault = hasPlivo && !legacyTwilio ? 'plivo' : 'twilio';
   const carriers = ['plivo', 'twilio'];
   if (registry.get('numbers.signalwire') && registry.get('channel.phone-signalwire')) carriers.push('signalwire');
+  if (registry.get('numbers.telnyx') && registry.get('channel.phone-telnyx')) carriers.push('telnyx');
   const phonePath: Readonly<Record<string, string>> =
-    answers['reach.carrier'] === 'signalwire'
-      ? { ...PHONE_PATH_ADAPTERS, channel: 'channel.phone-signalwire', numbers: 'numbers.signalwire' }
+    answers['reach.carrier'] === 'signalwire' || answers['reach.carrier'] === 'telnyx'
+      ? {
+          ...PHONE_PATH_ADAPTERS,
+          channel: `channel.phone-${answers['reach.carrier']}`,
+          numbers: `numbers.${answers['reach.carrier']}`,
+        }
       : (answers['reach.carrier'] ?? carrierDefault) === 'plivo'
         ? { ...PHONE_PATH_ADAPTERS, channel: 'channel.phone-plivo', numbers: 'numbers.plivo' }
         : PHONE_PATH_ADAPTERS;
@@ -863,7 +871,12 @@ function resolve(
           ? screeningWithBrain()
           : SCREENING_STEP,
       ),
-      coreStep(forwardTargetStep(homeCountry(answers))),
+      coreStep(
+        forwardTargetStep(
+          homeCountry(answers),
+          answers['adapters.channel'] === 'channel.phone-telnyx' ? TELNYX_TRANSFER : undefined,
+        ),
+      ),
       // How it sounds (PANT-3007): defaulted, so Enter or a script that leaves it out keeps the defaults.
       coreStep(soundStep(answers)),
       // Asking for context first (PANT-2946): one question, Enter for later; the lines only when written now.

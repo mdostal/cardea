@@ -18,6 +18,7 @@ import { MEET_BROWSER_ID } from './channel/meet-browser/settings.js';
 import { meetHostedDescriptor } from './channel/meet-hosted/descriptor.js';
 import { plivoDescriptor } from './channel/phone-plivo/descriptor.js';
 import { signalWireDescriptor } from './channel/phone-signalwire/descriptor.js';
+import { telnyxDescriptor } from './channel/phone-telnyx/descriptor.js';
 import { phoneTwilioDescriptor } from './channel/phone-twilio/descriptor.js';
 import { slackChannelDescriptor } from './channel/slack/descriptor.js';
 import { telegramChannelDescriptor } from './channel/telegram/descriptor.js';
@@ -40,6 +41,7 @@ import { memoryMnemosyne } from './memory/mnemosyne/index.js';
 import { circleback } from './notes-source/circleback.js';
 import { numbersPlivo } from './numbers/plivo/descriptor.js';
 import { numbersSignalWire } from './numbers/signalwire/descriptor.js';
+import { numbersTelnyx } from './numbers/telnyx/descriptor.js';
 import { numbersTwilioDescriptor } from './numbers/twilio/descriptor.js';
 import { bothOutreach, heyreach, instantly } from './outreach-check.js';
 import { roomSoundClipsDescriptor } from './room-sound/clips.js';
@@ -73,6 +75,7 @@ export { storageRestic } from './storage/restic.js';
  * with one wired to each receptionist's stored settings (core/main.ts).
  */
 export const signalWireUnwired = signalWireDescriptor();
+export const telnyxUnwired = telnyxDescriptor();
 export const plivoUnwired = plivoDescriptor();
 export const livekitUnwired = livekitRuntimeDescriptor();
 export const phoneTwilioUnwired = phoneTwilioDescriptor();
@@ -108,6 +111,8 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   numbersTwilioDescriptor(),
   numbersSignalWire,
   signalWireUnwired,
+  numbersTelnyx,
+  telnyxUnwired,
   numbersPlivo,
   plivoUnwired,
   phoneTwilioUnwired,

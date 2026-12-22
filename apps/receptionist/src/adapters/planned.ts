@@ -29,13 +29,6 @@ export const PLANNED_ADAPTERS: readonly PlannedAdapter[] = Object.freeze([
   // Phone carriers, from docs/research/carriers.md. Each is the carrier account that holds the number;
   // the phone line and the speech come with it when it is built.
   {
-    id: 'numbers.telnyx',
-    capability: 'numbers',
-    label: 'Telnyx',
-    about: 'A phone company account that holds your number; for accounts that have passed its identity check.',
-    ticket: 'PANT-3024',
-  },
-  {
     id: 'numbers.sip-trunk',
     capability: 'numbers',
     label: 'A phone line from a SIP trunk company',
