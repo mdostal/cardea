@@ -99,6 +99,8 @@ export interface MeetingRunnerDeps {
   displayName?: string;
   /** Operator's configured opening line (`meetings.opening_line`). */
   openingLine?: string;
+  waitForPeople?: boolean;
+  expectedGuests?: number;
   /** The receptionist's contact salt. */
   salt: string;
   joiners: readonly OrderedJoiner[];
@@ -389,6 +391,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         /** The operator is being fetched, or is there on this way in: the meeting waits for a person. */
         let fetching: 'waiting' | 'ringing' | undefined;
         /** Somebody in the meeting has said something; a joiner never passes on what a bridge says. */
+        let welcoming = false;
         let heard = false;
         let quietSince = joinedAt;
         let aloneSince: number | undefined;
@@ -535,6 +538,21 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         let duplex: TextSessionDeps['duplex'];
         const openText = (text: TextMeetingMedia, conversation: LiveConversation): TextSession =>
           startTextSession({
+            ...(text.guests && deps.waitForPeople !== false
+              ? {
+                  welcome: {
+                    guests: text.guests,
+                    name: receptionistName,
+                    expected: deps.expectedGuests ?? 0,
+                    ...behaviour.welcomeLines(),
+                    started() {
+                      welcoming = false;
+                      quietSince = deps.clock.now();
+                      behaviour.joined({ reportsParticipants: entry.joiner.abilities.reports_participants });
+                    },
+                  },
+                }
+              : {}),
             media: text,
             duplex,
             onEvent: (event) => deps.onRuntimeEvent?.(conversation.sessionId, event),
@@ -577,6 +595,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         try {
           if (stopper.signal.aborted) throw new Error('stopped before the conversation began');
           if (media.kind === 'text' && media.pcm) duplex = await deps.duplex?.();
+          welcoming = media.kind === 'text' && !!media.guests && deps.waitForPeople !== false;
           const first = await begin('screen');
           live = first;
           if (media.kind === 'text') session = openText(media, first);
@@ -619,7 +638,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             // The last words of a conversation that ended by itself were part of it.
             const silent = isMeetingEnd(reason) || reason === endedWith || asked?.reached === 'yes';
             const line =
-              silent && fetching !== 'waiting'
+              welcoming || (silent && fetching !== 'waiting')
                 ? undefined
                 : meetingLeavingLine(receptionistName, behaviour.names.openingLine !== undefined);
             if (session !== undefined) {
@@ -667,7 +686,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             return;
           }
           // Between rooms nobody is listening to what it is.
-          if (changing || fetching !== undefined || deps.holds?.(sessionNow()) === true) return;
+          if (welcoming || changing || fetching !== undefined || deps.holds?.(sessionNow()) === true) return;
           if (media.kind === 'runtime' && media.speak === undefined) return;
           // Nothing heard for a while though people are there: it says so, once, instead of going quiet. Not
           // while it is still saying something itself.
@@ -736,6 +755,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             return;
           }
           live = next;
+          welcoming = !!text.guests && deps.waitForPeople !== false;
           session = openText(text, next);
           changing = false;
           watch(session);
@@ -757,13 +777,13 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             if (onHearing !== undefined) {
               // Words said aloud came through; a chat message proves nothing about hearing.
               media.onUtterance((line) => {
-                if (line.kind !== 'chat') {
+                if (!welcoming && line.kind !== 'chat') {
                   restored();
                   hearingChanged(hearing.heard());
                 }
               });
               onHearing((sample) => {
-                if (result !== undefined || changing) return;
+                if (welcoming || result !== undefined || changing) return;
                 // Somebody is talking: a meeting it cannot hear is not a silent one.
                 if (sample.othersSpeaking) quietSince = deps.clock.now();
                 if (duplex && behaviour.mayInterrupt()) return;
@@ -771,7 +791,13 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
                 hearingChanged(hearing.sample(sample));
               });
             }
-            deps.onText?.(meetingId, media);
+            deps.onText?.(meetingId, {
+              ...media,
+              onUtterance: (cb) =>
+                media.onUtterance((line) => {
+                  if (!welcoming) cb(line);
+                }),
+            });
           }
         } else if (media.kind === 'runtime') {
           const ringOperator = async (targetId: string): Promise<void> => {

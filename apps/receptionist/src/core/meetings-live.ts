@@ -514,6 +514,8 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       },
       onRuntimeEvent: (id, event) => runtimeEventSink(live.bus, id)(event),
       onKnocks: guests.poll,
+      waitForPeople: settings.wait_for_people,
+      expectedGuests: expected?.otherAttendees ?? 0,
       scopeId: slug,
       receptionistName,
       answersFor,

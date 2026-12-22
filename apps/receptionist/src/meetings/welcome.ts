@@ -1,0 +1,93 @@
+import type { TextSessionTimers } from './text-session.js';
+
+export interface Welcome {
+  guests(): number | undefined;
+  expected: number;
+  name: string;
+  notice: string;
+  purpose: string;
+  started(): void;
+}
+
+export function asksToStart(text: string, name: string): boolean {
+  const words = text
+    .toLowerCase()
+    .trim()
+    .replace(/[.!?]+$/, '');
+  const prefix = name.toLowerCase();
+  const request =
+    words.startsWith(prefix + ' ') || words.startsWith(prefix + ',')
+      ? words.slice(prefix.length).replace(/^[, ]+/, '')
+      : words;
+  return /^(?:please |let['’]s |we can |you can |can we |go ahead and )?(?:start|begin|get started|go ahead)(?: now| the meeting| please)?$|^(?:everyone(?:'s| is) here|that['’]s everyone|no one else|nobody else|just us|just me)$/.test(
+    request,
+  );
+}
+
+/** Poll the current count, including people already present at admission. Never infer a count from joins. */
+export function welcomeRoom(
+  welcome: Welcome,
+  timers: TextSessionTimers,
+  signal: AbortSignal,
+  say: (line: string) => Promise<void>,
+) {
+  let start = false;
+  let check = () => {};
+  let waiting = false;
+  function until(ready: () => boolean, timeout?: number) {
+    return new Promise<void>((resolve) => {
+      const done = () => {
+        timers.clearInterval(poll);
+        if (deadline !== undefined) timers.clearInterval(deadline);
+        signal.removeEventListener('abort', done);
+        check = () => {};
+        resolve();
+      };
+      check = () => {
+        if (ready()) done();
+      };
+      const poll = timers.setInterval(check, 1000);
+      const deadline = timeout === undefined ? undefined : timers.setInterval(done, timeout);
+      signal.addEventListener('abort', done, { once: true });
+      if (signal.aborted) done();
+      else check();
+    });
+  }
+  const count = () => welcome.guests() ?? 0;
+  return {
+    waiting: () => waiting,
+    request() {
+      if (waiting && count() > 0) {
+        start = true;
+        check();
+      }
+    },
+    async open() {
+      while (!signal.aborted) {
+        await until(() => count() > 0);
+        if (signal.aborted) return;
+        if (!count()) continue;
+        const more = welcome.expected - count();
+        const question =
+          more > 0
+            ? `The invitation lists ${more === 1 ? 'one more person' : more + ' more people'}. Are we waiting for anyone? I can wait two minutes, or say "start now".`
+            : 'Are we expecting anyone else?';
+        await say(`${welcome.notice} ${question}`);
+        if (signal.aborted) return;
+        if (more > 0) {
+          waiting = true;
+          await until(() => start || !count() || count() >= welcome.expected, 120_000);
+          waiting = false;
+        }
+        if (signal.aborted) return;
+        if (!count()) {
+          start = false;
+          continue;
+        }
+        await say(welcome.purpose);
+        if (!signal.aborted) welcome.started();
+        return;
+      }
+    },
+  };
+}

@@ -24,6 +24,7 @@ import {
   meetingLeavingLine,
   meetingNameReadBack,
   meetingOpening,
+  meetingPurposeLine,
   meetingRecordingAnswer,
   type Stance,
 } from './lines.js';
@@ -80,6 +81,7 @@ export interface MeetingBehaviourDeps {
 export interface MeetingBehaviour {
   readonly names: MeetingNames;
   readonly stance: Stance;
+  welcomeLines(): { notice: string; purpose: string };
   /** Raw audio has no words yet. In a group, wait for the address matcher. */
   mayInterrupt(text?: string, speaker?: string): boolean;
   /** The rules around the engine of every conversation held in this meeting. */
@@ -323,6 +325,10 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   return {
     names,
     stance,
+    welcomeLines: () => ({
+      notice: meetingAnnouncement(names, keptNow()),
+      purpose: meetingPurposeLine(names, !onlyAddressed, stance),
+    }),
     mayInterrupt(text, speaker) {
       const label = speaker?.trim();
       const group = onlyAddressed || (label && label !== UNNAMED_SPEAKER && voices.size > 0 && !voices.has(label));
@@ -343,6 +349,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       return opening;
     },
     joined(way) {
+      somebodyCame = false;
       reportsParticipants = way.reportsParticipants;
       announcedAt = clock.now();
       heardAt = clock.now();
