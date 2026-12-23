@@ -86,6 +86,7 @@ export function tapRealtime(governor: RealtimeGovernor, tap: RealtimeTap): Realt
       const verdict = governor.tick();
       return verdict === undefined ? undefined : answered(verdict);
     },
+    hold: (held: boolean) => governor.hold(held),
     outcome: () => governor.outcome(),
     state: () => governor.state(),
     end: (cause: Parameters<RealtimeGovernor['end']>[0]) => governor.end(cause),
