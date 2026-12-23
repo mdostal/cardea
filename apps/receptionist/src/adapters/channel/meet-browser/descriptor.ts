@@ -24,6 +24,7 @@ import {
   type GoogleMeetCameraCopy,
   type GoogleMeetLiveKit,
   type GoogleMeetRoomSound,
+  type GoogleMeetVoiceCopy,
   googleMeet,
 } from './google-meet.js';
 import type { JoinErrorInfo } from './join-error.js';
@@ -71,6 +72,8 @@ export interface MeetBrowserOptions {
   subscribeCharacterState?: (scope: Scope, onState: (state: CharacterState) => void) => () => void;
   /** Optional hook that takes the operator's copy of the meeting camera, in memory (s20-camera-mirror). */
   cameraCopy?: (scope: Scope) => GoogleMeetCameraCopy | undefined;
+  /** Optional hook that takes the operator's copy of the character's voice, in memory (s20-voice-listen). */
+  voiceCopy?: (scope: Scope) => GoogleMeetVoiceCopy | undefined;
   /** Optional hook that gives the receptionist's room sound for a Google Meet (D79). */
   roomSound?: (scope: Scope) => GoogleMeetRoomSound | undefined;
   /**
@@ -325,6 +328,7 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
               ? {}
               : { subscribeState: (fn) => opts.subscribeCharacterState?.(scope, fn) ?? (() => {}) }),
             ...(opts.cameraCopy === undefined ? {} : { openCameraCopy: () => opts.cameraCopy?.(scope) }),
+            ...(opts.voiceCopy === undefined ? {} : { openVoiceCopy: () => opts.voiceCopy?.(scope) }),
           },
           opts.roomSound?.(scope),
           async () => opts.stt?.(scope),

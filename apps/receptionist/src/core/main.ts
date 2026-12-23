@@ -1472,6 +1472,9 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     cameraCopy(scope) {
       return made.get(scope)?.live?.media?.openSeat(scope.id, 'channel.meet-browser');
     },
+    voiceCopy(scope) {
+      return made.get(scope)?.live?.media?.openVoice(scope.id, 'channel.meet-browser');
+    },
     liveKit(scope) {
       const origin = made.get(scope);
       if (origin === undefined) return undefined;

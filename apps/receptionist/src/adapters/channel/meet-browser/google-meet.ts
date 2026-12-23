@@ -42,6 +42,17 @@ export interface GoogleMeetCameraOptions {
    * receptionist's live media, in memory. Undefined leaves the page without the bridge.
    */
   openCameraCopy?: () => GoogleMeetCameraCopy | undefined;
+  /**
+   * Where the operator's copy of the character's voice goes while the meeting lasts (s20-voice-listen):
+   * the receptionist's live media, in memory. Undefined leaves the page without the bridge.
+   */
+  openVoiceCopy?: () => GoogleMeetVoiceCopy | undefined;
+}
+
+/** One meeting's feed of voice chunks (Opus in WebM); closed when the seat leaves. */
+export interface GoogleMeetVoiceCopy {
+  chunk(bytes: Uint8Array): unknown;
+  close(): void;
 }
 
 /** One meeting's feed of camera copies; closed when the seat leaves. */
@@ -414,6 +425,7 @@ export function googleMeet(
     let browser: MeetBrowser | undefined;
     let unsubscribeState: (() => void) | undefined;
     let cameraCopy: GoogleMeetCameraCopy | undefined;
+    let voiceCopy: GoogleMeetVoiceCopy | undefined;
     let heardBy: GoogleMeetLiveKitRoom | undefined;
     let closing: Promise<void> | undefined;
     const close = (endForAll = false) => {
@@ -423,6 +435,8 @@ export function googleMeet(
         unsubscribeState = undefined;
         cameraCopy?.close();
         cameraCopy = undefined;
+        voiceCopy?.close();
+        voiceCopy = undefined;
         await heardBy?.close().catch(() => {});
         await page?.leave(endForAll).catch(() => {});
         await browser?.close().catch(() => {});
@@ -460,6 +474,8 @@ export function googleMeet(
       page = meetPage(tab, !!stt && !heardBy);
       cameraCopy = camera ? cameraOpts?.openCameraCopy?.() : undefined;
       const copies = cameraCopy;
+      voiceCopy = cameraOpts?.openVoiceCopy?.();
+      const voiceCopies = voiceCopy;
       // Drop invitation query parameters including account selectors and redirect targets.
       const refusal = await page.enter(
         url.origin + url.pathname,
@@ -468,6 +484,7 @@ export function googleMeet(
         camera,
         heardBy && liveKit ? { client: liveKit.client } : undefined,
         copies && ((jpeg) => void copies.frame(jpeg)),
+        voiceCopies && ((bytes) => void voiceCopies.chunk(bytes)),
       );
       if (left.signal.aborted) return stopped;
       if (refusal) return { state: 'refused', reason: refusal };

@@ -120,6 +120,18 @@ declare const AudioContext: new () => {
 declare const MediaStream: (new (tracks?: unknown[]) => PageStream) | undefined;
 declare const Image: (new () => PageImage) | undefined;
 declare const Audio: (new () => PageSink) | undefined;
+interface PageRecorder {
+  state: string;
+  ondataavailable: ((event: { data: Blob }) => void) | null;
+  start(timesliceMs: number): void;
+  stop(): void;
+}
+declare const MediaRecorder:
+  | ((new (
+      stream: PageStream,
+      options: { mimeType: string; audioBitsPerSecond: number },
+    ) => PageRecorder) & { isTypeSupported(type: string): boolean })
+  | undefined;
 declare const navigator: {
   mediaDevices: { getUserMedia(request?: { audio?: unknown; video?: unknown }): Promise<unknown> };
 };
@@ -157,6 +169,17 @@ const JPEG_DATA_URL = 'data:image/jpeg;base64,';
 /** A 320x180 copy is a few kilobytes; a longer data URL is not decoded at all. */
 const MAX_COPY_URL_LENGTH = JPEG_DATA_URL.length + Math.ceil((64 * 1024 * 4) / 3) + 4;
 
+/** A 500 ms Opus chunk at 32 kbit/s is about 2 KB; the header chunk is a little more. */
+const MAX_VOICE_CHUNK_LENGTH = Math.ceil((128 * 1024 * 4) / 3) + 4;
+
+/** The bytes of one chunk of the page's voice recording, or undefined when it is not small base64. */
+export function voiceCopyBytes(chunk: unknown): Uint8Array | undefined {
+  if (typeof chunk !== 'string' || chunk.length === 0 || chunk.length > MAX_VOICE_CHUNK_LENGTH) return undefined;
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(chunk)) return undefined;
+  const bytes = Buffer.from(chunk, 'base64');
+  return bytes.byteLength > 0 ? new Uint8Array(bytes) : undefined;
+}
+
 /** The bytes of the page's camera copy, or undefined when it is not a small JPEG data URL. */
 export function cameraCopyBytes(jpeg: unknown): Uint8Array | undefined {
   if (typeof jpeg !== 'string' || jpeg.length > MAX_COPY_URL_LENGTH || !jpeg.startsWith(JPEG_DATA_URL))
@@ -178,6 +201,8 @@ export function installVoice(camera?: MeetCameraBoot) {
   const analyser = typeof context.createAnalyser === 'function' ? context.createAnalyser() : undefined;
   if (analyser) analyser.fftSize = 256;
   const samples = analyser ? new Uint8Array(analyser.fftSize) : undefined;
+  // The character's voice alone, never the room sound or the meeting: the operator's "Listen" (s20-voice-listen).
+  const voiceTap = context.createMediaStreamDestination();
 
   let current: AudioSource | undefined;
   /** The agent's LiveKit track while one plays (s1-livekit-meetings). */
@@ -538,6 +563,38 @@ export function installVoice(camera?: MeetCameraBoot) {
     throw new DOMException('No camera', 'NotFoundError');
   };
 
+  // The operator's copy of the character's voice (s20-voice-listen): Opus in WebM, in 500 ms chunks, handed
+  // to the receptionist through the page bridge, in order, and kept nowhere. It starts once the bridge is
+  // there; without one nothing is recorded.
+  const voiceWait = setInterval(() => {
+    const send = window.cardeaVoiceCopy;
+    if (typeof send !== 'function') return;
+    clearInterval(voiceWait);
+    const type = 'audio/webm;codecs=opus';
+    if (typeof MediaRecorder !== 'function' || !MediaRecorder.isTypeSupported(type)) return;
+    let sent = Promise.resolve();
+    try {
+      const recorder = new MediaRecorder(voiceTap.stream, { mimeType: type, audioBitsPerSecond: 32000 });
+      recorder.ondataavailable = (event) => {
+        if (event.data.size === 0) return;
+        const data = event.data;
+        sent = sent
+          .then(async () => {
+            const bytes = new Uint8Array(await data.arrayBuffer());
+            let text = '';
+            for (let at = 0; at < bytes.length; at += 0x8000) {
+              text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+            }
+            await send(btoa(text));
+          })
+          .catch(() => {});
+      };
+      recorder.start(500);
+    } catch {
+      /* The meeting goes on without the operator's copy of the voice. */
+    }
+  }, 500);
+
   // Bound the sum for every loop position, even for an imported clip with isolated loud peaks.
   // Measure after decoding/resampling. Only the room gain changes, never the voice or mouth signal.
   const peak = (buffer: PageAudioBuffer) => {
@@ -672,6 +729,7 @@ export function installVoice(camera?: MeetCameraBoot) {
     source.connect(delay);
     delay.connect(voice);
     voice.connect(output);
+    voice.connect(voiceTap);
     if (analyser) voice.connect(analyser);
     let sink: PageSink | undefined;
     if (typeof Audio === 'function') {
@@ -775,6 +833,7 @@ export function installVoice(camera?: MeetCameraBoot) {
           data[i] = value / 32768;
         });
         source.connect(output);
+        source.connect(voiceTap);
         if (analyser) source.connect(analyser);
         queued.add(source);
         limitRoom();
@@ -805,6 +864,7 @@ export function installVoice(camera?: MeetCameraBoot) {
         const source = context.createBufferSource();
         source.buffer = buffer;
         source.connect(output);
+        source.connect(voiceTap);
         if (analyser) source.connect(analyser);
         current = source;
         limitRoom();
@@ -880,6 +940,8 @@ interface MeetWindow {
   };
   /** The page bridge for the operator's copy of the camera; present only when the receptionist asked for it. */
   cardeaCameraCopy?: (jpeg: string) => Promise<void> | void;
+  /** The page bridge for the operator's copy of the voice; present only when the receptionist asked for it. */
+  cardeaVoiceCopy?: (chunk: string) => Promise<void> | void;
   cardeaLiveFaceKit?: LiveFaceKit;
   captionIds?: WeakMap<CaptionElement, number>;
   lastId?: number;
@@ -1079,6 +1141,8 @@ export function meetPage(page: Page, capture = false) {
       liveKit?: { client: string },
       /** Receives the operator's copy of the camera, a small JPEG twice a second (s20-camera-mirror). */
       onCameraCopy?: (jpeg: Uint8Array) => void,
+      /** Receives the operator's copy of the voice, Opus in WebM in 500 ms chunks (s20-voice-listen). */
+      onVoiceCopy?: (chunk: Uint8Array) => void,
     ): Promise<JoinRefusal | undefined> {
       const { liveFace, states, layers, background, ...small } = camera ?? {
         background: CHARACTER_DEFAULT_BACKGROUND,
@@ -1112,6 +1176,18 @@ export function meetPage(page: Page, capture = false) {
           })
           .catch(() => {
             /* The meeting goes on without the operator's copy. */
+          });
+      }
+      if (onVoiceCopy) {
+        // The same rule for the voice: Meet's own top frame, small base64 chunks only.
+        await page
+          .exposeBinding('cardeaVoiceCopy', ({ frame }, chunk: unknown) => {
+            if (frame !== page.mainFrame() || new URL(frame.url()).origin !== 'https://meet.google.com') return;
+            const bytes = voiceCopyBytes(chunk);
+            if (bytes) onVoiceCopy(bytes);
+          })
+          .catch(() => {
+            /* The meeting goes on without the operator's copy of the voice. */
           });
       }
       if (capture) {

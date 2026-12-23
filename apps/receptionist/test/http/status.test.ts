@@ -9,9 +9,9 @@ import { instanceServices, type StartedService, startService } from '../../src/c
 import type { HomePath } from '../../src/home/resolve.js';
 import { createOperatorToken, OPERATOR_TOKEN_KEY, secretsPath } from '../../src/home/token.js';
 import { startListeners } from '../../src/http/listeners.js';
+import { liveMediaMount } from '../../src/http/live-media.js';
 import { createOperatorServer, operatorRoutes } from '../../src/http/operator.js';
 import { createPublicServer, PUBLIC_NOT_FOUND_BODY } from '../../src/http/public.js';
-import { liveMediaMount } from '../../src/http/live-media.js';
 import { recordingPlaybackMount } from '../../src/http/recording-playback.js';
 import type { StatusEntry } from '../../src/http/routes/status.js';
 import { operations } from '../../src/operations/index.js';

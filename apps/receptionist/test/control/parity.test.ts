@@ -222,7 +222,10 @@ describe('R0.18 control surface parity (B6b.15, B6b.29)', () => {
       port: 0,
       logger: captureLogger().log,
       api: { readToken: async () => TOKEN, listReceptionists: async () => [] },
-      control: createApiPlugin(operations, { home: join(tmpdir(), 'cardea-parity-stub') as HomePath, services: {} as never }),
+      control: createApiPlugin(operations, {
+        home: join(tmpdir(), 'cardea-parity-stub') as HomePath,
+        services: {} as never,
+      }),
       liveMedia: liveMediaMount({ media: { camera: () => undefined, voice: () => undefined } }),
     });
     try {
