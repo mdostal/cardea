@@ -103,7 +103,12 @@ export function createFakePushService(origin = 'https://push.example.test'): Fak
         },
         format: 'jwk',
       });
-      const ok = verify('sha256', Buffer.from(`${header}.${claims}`), { key, dsaEncoding: 'ieee-p1363' }, Buffer.from(signature ?? '', 'base64url'));
+      const ok = verify(
+        'sha256',
+        Buffer.from(`${header}.${claims}`),
+        { key, dsaEncoding: 'ieee-p1363' },
+        Buffer.from(signature ?? '', 'base64url'),
+      );
       const aud = (JSON.parse(Buffer.from(claims ?? '', 'base64url').toString('utf8')) as { aud?: string }).aud;
       return ok && aud === new URL(push.endpoint).origin;
     },
