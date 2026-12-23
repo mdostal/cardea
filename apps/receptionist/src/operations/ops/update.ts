@@ -268,6 +268,8 @@ const quietOutput = z.strictObject({
   meetingsInProgress: z.number().int(),
   nextMeetingAt: z.string().optional(),
   windowMinutes: z.number().int(),
+  /** Receptionists whose database could not be opened, so a meeting there is not ruled out. */
+  unreadable: z.array(z.string()).optional(),
 });
 
 export const updateQuietOperation: Operation<typeof emptyInput, typeof quietOutput> = {
@@ -291,6 +293,7 @@ export const updateQuietOperation: Operation<typeof emptyInput, typeof quietOutp
         ? {}
         : { nextMeetingAt: new Date(report.facts.nextMeetingAt).toISOString() }),
       windowMinutes: report.windowMinutes,
+      ...(report.facts.unreadable === undefined ? {} : { unreadable: report.facts.unreadable }),
     };
   },
 };
