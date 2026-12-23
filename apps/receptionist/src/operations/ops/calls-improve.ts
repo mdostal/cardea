@@ -45,7 +45,7 @@ const versionField = z
 const valueText = (value: unknown): string | null => (value === undefined ? null : JSON.stringify(value));
 
 const changeShape = {
-  key: keyField,
+  setting: keyField,
   kind: kindField,
   area: areaField,
   /** The area's score before and in the replay. */
@@ -57,7 +57,7 @@ const changeShape = {
 };
 
 const formatChange = (change: ImproveChange) => ({
-  key: keyField.parse(change.key),
+  setting: keyField.parse(change.key),
   kind: change.kind,
   area: change.area,
   from: Math.round(change.from),
@@ -108,10 +108,10 @@ const improveOutput = z.strictObject({
   applied: z.array(z.strictObject({ version: z.string(), ...changeShape })),
   proposed: z.array(z.strictObject({ proposal: z.string(), ...changeShape })),
   /** The one pending approval that holds every protected change of this run. */
-  held: z.strictObject({ approval_id: z.string(), keys: z.array(keyField), expires_at: z.string() }).nullable(),
+  held: z.strictObject({ approval_id: z.string(), settings: z.array(keyField), expires_at: z.string() }).nullable(),
   dropped: z.array(
     z.strictObject({
-      key: keyField,
+      setting: keyField,
       why: z.enum(['caller_words', 'not_better', 'floor', 'adversarial', 'no_change']),
     }),
   ),
@@ -189,15 +189,12 @@ export const callsImproveOperation: Operation<typeof improveInput, typeof improv
             ? null
             : {
                 approval_id: held.id,
-                keys: (JSON.parse(held.inputJson) as { changes: { key: string }[] }).changes.map((c) =>
+                settings: (JSON.parse(held.inputJson) as { changes: { key: string }[] }).changes.map((c) =>
                   keyField.parse(c.key),
                 ),
                 expires_at: new Date(held.expiresAt).toISOString(),
               },
-        dropped: result.dropped.filter((d) => isImproveSettingKey(d.key)) as {
-          key: (typeof IMPROVE_SETTING_KEYS)[number];
-          why: 'caller_words' | 'not_better' | 'floor' | 'adversarial' | 'no_change';
-        }[],
+        dropped: result.dropped.flatMap(({ key, why }) => (isImproveSettingKey(key) ? [{ setting: key, why }] : [])),
         rounds: result.rounds,
         spent_cents: Math.round(result.spentCents),
         stopped: result.stopped,
@@ -247,7 +244,7 @@ const listOutput = z.strictObject({
       call_id: z.string().nullable(),
       created_at: z.string(),
       undone_at: z.string().nullable(),
-      keys: z.array(keyField),
+      settings: z.array(keyField),
       before: summaryText(),
       after: summaryText(),
     }),
@@ -268,7 +265,7 @@ const formatVersion = (v: StoredVersion) => ({
   call_id: v.callId,
   created_at: v.createdAt,
   undone_at: v.undoneAt,
-  keys: Object.keys(v.after).filter(isImproveSettingKey),
+  settings: Object.keys(v.after).filter(isImproveSettingKey),
   before: JSON.stringify(v.before),
   after: JSON.stringify(v.after),
 });
@@ -390,7 +387,7 @@ const applyInput = z.strictObject({
 const applyOutput = z.strictObject({
   receptionist: z.string(),
   version: z.string(),
-  keys: z.array(keyField),
+  settings: z.array(keyField),
   next: z.string(),
 });
 
@@ -421,6 +418,6 @@ export const callsImproveApplyOperation: Operation<typeof applyInput, typeof app
     if (new Set(keys).size !== keys.length) throw new OperationError('Each setting may appear once.');
     const history = await historyOf(ctx, slug);
     const version = await refused(() => history.apply(Object.fromEntries(changes.map((c) => [c.key, c.after]))));
-    return { receptionist: slug, version: version.id, keys, next: `cardea calls improve-undo ${version.id}` };
+    return { receptionist: slug, version: version.id, settings: keys, next: `cardea calls improve-undo ${version.id}` };
   },
 };

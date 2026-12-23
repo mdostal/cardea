@@ -31,7 +31,7 @@ const change = (after: unknown, before?: unknown) => ({
   before,
   after,
   why: 'Shorter replies kept the caller on track.',
-  area: 'flow' as const,
+  area: 'moving_on' as const,
   from: 52,
   to: 66,
 });

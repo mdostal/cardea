@@ -46,6 +46,14 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "calls.improve.accept",
+          "when": "a proposal for persona.*",
+        },
+        {
+          "operation": "calls.improve.apply",
+          "when": "always",
+        },
+        {
           "operation": "channels.audience",
           "when": "audience=guests",
         },
