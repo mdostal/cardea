@@ -58,6 +58,9 @@ const PLAN = [
     true,
     { slug: 'studio', id: 'meeting-1', contact: 'draft-1', field: 'role', value: 'Designer' },
   ],
+  // Follow-up packet (PANT-2767).
+  ['meetings.followup.build', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1' }],
+  ['meetings.followup.show', 'read', 'read_sensitive', true, { slug: 'studio', id: 'meeting-1' }],
   ['meetings.sync', 'plain', 'write', true, { slug: 'studio' }],
 ] as const;
 

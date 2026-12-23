@@ -41,6 +41,7 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'meetings.contacts.approve': { slug: 'studio', id: 'meeting-1', contact: 'draft-1' },
   'meetings.contacts.reject': { slug: 'studio', id: 'meeting-1', contact: 'draft-1' },
   'meetings.contacts.edit': { slug: 'studio', id: 'meeting-1', contact: 'draft-1', field: 'role', value: 'Designer' },
+  'meetings.followup.build': { slug: 'studio', id: 'meeting-1' },
   'quarantine.add': { slug: 'studio', thread: 'thread1' },
   'dispatch.cancel': { slug: 'studio', id: 'dsp_0123456789abcdef' },
   'dispatch.webhook.clear': { slug: 'studio' },
@@ -206,6 +207,7 @@ function makeRecordingRegistry(op: AnyOperation) {
         };
       }
       if (op.name === 'meetings.contacts.extract') return { added: 1, incomplete: false };
+      if (op.name === 'meetings.followup.build') return { people: 1, fits: 0, incomplete: false };
       if (op.name.startsWith('meetings.contacts.')) return { id: 'draft-1', state: 'draft' };
       if (op.name === 'meetings.capture.start') {
         return {
