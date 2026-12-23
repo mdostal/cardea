@@ -15,11 +15,11 @@ import type { CallResult, Confirm } from '../api/client';
 import type { WizardAnswers, WizardNext, WizardStepView } from '../api/operations';
 import { useServices } from '../app/services';
 import { StatusLine } from '../components/StatusLine';
+import { Finished } from './Finished';
 import { HELD_CARD_TITLE, HELD_NOTE } from './HeldSecret';
 import { waitsForProtectedValue } from './protected-values';
 import { Review, type ReviewCard } from './Review';
 import { StepForm } from './StepForm';
-import { TryIt } from './TryIt';
 
 export interface WizardProps {
   /** The receptionist being reconfigured; left out to set up a new one. */
@@ -404,8 +404,14 @@ export function Wizard({ slug, capability }: WizardProps) {
           label={slug ? 'Apply' : 'Create the receptionist'}
           apply={apply}
           onBack={history.length > 0 ? back : undefined}
-          // A new receptionist can be tried at once (PANT-3007); skipping it is not starting it.
-          {...(slug ? {} : { afterApplied: <TryIt slug={text(answers.slug)} /> })}
+          // A new receptionist gets a finished page with its commands and a way to talk to it (PANT-3007, PANT-3321).
+          {...(slug
+            ? {}
+            : {
+                finished: (next: string | null) => (
+                  <Finished slug={text(answers.slug)} browserVoice={answers['reach.browser_voice'] === true} next={next} />
+                ),
+              })}
         />
       ) : null}
     </section>

@@ -1,0 +1,55 @@
+// The finished page (PANT-3321): once the browser wizard has created a receptionist, the review gives way to a
+// page that says it is ready, lists the few commands an operator needs next, and offers to talk to it at once
+// (the "Try it now" conversation, PANT-3007). Every command is built from the receptionist's short name only.
+import { TryIt } from './TryIt';
+
+export const FINISHED_TITLE = 'Your receptionist is ready';
+export const TALK_LABEL = 'Talk to the receptionist';
+
+export interface FinishedCommand {
+  command: string;
+  what: string;
+}
+
+/** The commands worth knowing right after setup, in the order they are usually needed. */
+export function finishedCommands(slug: string, browserVoice: boolean, next: string | null): FinishedCommand[] {
+  const commands: FinishedCommand[] = [
+    { command: 'cardea start', what: 'runs the service, so it answers' },
+    { command: `cardea talk ${slug}`, what: 'type to it in the terminal' },
+  ];
+  if (browserVoice) commands.push({ command: `cardea talk ${slug} --voice`, what: 'talk to it by voice in a browser' });
+  commands.push(
+    { command: 'cardea doctor', what: 'checks that everything it needs is in place' },
+    { command: `cardea settings wizard ${slug}`, what: 'changes a setting later' },
+  );
+  if (next !== null && !commands.some((entry) => entry.command === next)) {
+    commands.push({ command: next, what: 'what setup suggests next' });
+  }
+  return commands;
+}
+
+export interface FinishedProps {
+  slug: string;
+  browserVoice: boolean;
+  /** The `next` command the create call answered with, if any. */
+  next: string | null;
+}
+
+export function Finished({ slug, browserVoice, next }: FinishedProps) {
+  return (
+    <section className="finished" aria-labelledby="finished-title">
+      <h2 id="finished-title">{FINISHED_TITLE}</h2>
+      <p>
+        <code>{slug}</code> is set up. These commands, in a terminal on this machine, are the ones you need next.
+      </p>
+      <ul className="finished-commands" aria-label="Commands">
+        {finishedCommands(slug, browserVoice, next).map((entry) => (
+          <li key={entry.command}>
+            <code>{entry.command}</code> <span className="muted">{entry.what}</span>
+          </li>
+        ))}
+      </ul>
+      <TryIt slug={slug} startLabel={TALK_LABEL} />
+    </section>
+  );
+}
