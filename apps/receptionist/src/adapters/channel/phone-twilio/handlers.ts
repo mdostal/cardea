@@ -200,9 +200,11 @@ export interface PhoneCallDeps {
    * and the carrier's assurance only, never the number, and must resolve within its own budget.
    * Absent, every call is this receptionist's (single-owner mode).
    */
-  deskAnswer?(call: { callSid: string; contactId: string; assurance: ContactRef['assurance'] }): Promise<
-    string | undefined
-  >;
+  deskAnswer?(call: {
+    callSid: string;
+    contactId: string;
+    assurance: ContactRef['assurance'];
+  }): Promise<string | undefined>;
   runtime: CarrierSpeechRuntime;
   /** The conversation host, once the channel runs. */
   host(): ConversationHost | undefined;

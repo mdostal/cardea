@@ -1,0 +1,28 @@
+id: s13-desk-mail-calls
+epic: cardea-s13-inbound-desk
+title: "Route shared mail and incoming calls through the desk (S13.20)"
+status: in_review
+ticket: PANT-3243
+proof:
+- apps/receptionist/test/desk/mail-calls.test.ts
+- apps/receptionist/test/adapters/phone/desk-redirect.test.ts
+- apps/receptionist/test/desk/intake.test.ts
+description: |
+  The S13.17 desk router takes two more providers. A shared mailbox is one mail connection with one
+  cursor per mailbox: a page is admitted in one transaction keyed by mailbox, UIDVALIDITY and UID,
+  the cursor only moves forward, and a delivery that fails stays pending for resume. A call line is
+  one call connection naming the receptionist whose number it is: each call (by carrier call id) is
+  admitted once and answered once, by the approved rules, within a fixed budget; past the budget the
+  approved default answers and the item is held as decision_timeout. The line's receptionist
+  redirects the call to the answering receptionist's own phone route, which screens it with its own
+  signature check, cap, recording announcement and conversation safeguards. With no call
+  connection, or on any other receptionist, phone calls are answered exactly as before. The live
+  shared-mailbox reader and mail delivery to a destination are a follow-up; the router path is
+  proven with a fake delivery.
+acceptance_criteria:
+- "A replayed mail page gives one decision per message and never moves the cursor back; a new UIDVALIDITY starts a new epoch."
+- "A delivery that crashed leaves the item pending with the cursor committed, and resume delivers it once."
+- "A replayed call webhook, also from two routers at once, gives one answer and one decision event."
+- "A decision past its budget is answered by the approved default once and held as decision_timeout."
+- "The redirect keeps the phone safeguards: forged requests and the forwarding test never reach the desk, the destination re-checks the carrier signature."
+- "With no call connection, or on any receptionist but the line's, calls are answered as before (single-owner mode)."

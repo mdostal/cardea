@@ -542,7 +542,8 @@ export function createDeskRouter(home: HomePath, deps: DeskRouterDeps) {
         }
         const seen = page.messages.reduce((max, m) => Math.max(max, m.uid + 1), page.next);
         const stored = await cursorIn(tx, page.connectionId, page.mailbox);
-        const next = stored !== undefined && stored.uidValidity === page.uidValidity ? Math.max(stored.next, seen) : seen;
+        const next =
+          stored !== undefined && stored.uidValidity === page.uidValidity ? Math.max(stored.next, seen) : seen;
         await tx.run(
           `insert into desk_cursors (connection_id, mailbox, uid_validity, next_uid, updated_at) values (?, ?, ?, ?, ?)
              on conflict (connection_id, mailbox) do update set uid_validity = excluded.uid_validity,
@@ -682,7 +683,14 @@ export function createDeskRouter(home: HomePath, deps: DeskRouterDeps) {
           [d.state, d.rule, d.to, d.category, d.verdict, JSON.stringify(d.flags), d.hold, d.answer, at, id],
         );
         if (changed.changes !== 1) return;
-        const data = { rule: d.rule, to: d.to, category: d.category, class: 'unknown', verdict: d.verdict, revision: d.revision };
+        const data = {
+          rule: d.rule,
+          to: d.to,
+          category: d.category,
+          class: 'unknown',
+          verdict: d.verdict,
+          revision: d.revision,
+        };
         if (d.state === 'held') await addEvent(tx, id, 'held', at, { ...data, answer: d.answer }, d.hold);
         else {
           await addEvent(tx, id, 'assigned', at, data);
