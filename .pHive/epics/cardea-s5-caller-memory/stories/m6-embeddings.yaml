@@ -1,7 +1,12 @@
 id: m6-embeddings
 epic: cardea-s5-caller-memory
 title: Search by meaning, with the vectors beside the transcripts
-status: pending
+status: done
+ticket: PANT-2582
+proof:
+- apps/receptionist/test/calls/recall-meaning.test.ts
+- apps/receptionist/test/data-handling/erase-vectors.test.ts
+- apps/receptionist/test/adapters/embeddings/conformance.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

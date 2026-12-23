@@ -1,7 +1,10 @@
 id: f6-readme-readthrough
 epic: cardea-s0-foundation
 title: Isolation at six receptionists, README rewritten around the wizard, timed read-through
-status: pending
+status: done
+ticket: PANT-2238
+proof:
+- apps/receptionist/test/wizard/isolation.test.ts
 complexity: small
 methodology: bdd
 depends_on:

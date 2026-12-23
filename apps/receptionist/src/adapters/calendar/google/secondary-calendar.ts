@@ -357,6 +357,8 @@ export function createGoogleSecondaryBookingAdapter(options: GoogleSecondaryBook
   };
 
   return Object.freeze({
+    everyHour: true,
+
     eventsSource: googleSource(options.calendarId),
 
     listEvents: (window, signal) => reader.list(window, signal),
@@ -378,7 +380,9 @@ export function createGoogleSecondaryBookingAdapter(options: GoogleSecondaryBook
         const fromMs = Date.parse(window.from);
         const toMs = Date.parse(window.to);
         const slots: BookingSlot[] = [];
-        for (let cursor = fromMs; cursor + slotMs <= toMs; cursor += slotMs) {
+        // On the clock (10:00, 10:30), never at the minute somebody happened to ask.
+        const gridMs = 3_600_000 % slotMs === 0 ? slotMs : 1_800_000;
+        for (let cursor = Math.ceil(fromMs / gridMs) * gridMs; cursor + slotMs <= toMs; cursor += slotMs) {
           const end = cursor + slotMs;
           const blocked = busyRanges.some((b) => overlaps(cursor, end, b.start, b.end));
           if (!blocked) {

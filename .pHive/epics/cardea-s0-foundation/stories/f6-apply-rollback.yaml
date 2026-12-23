@@ -2,7 +2,13 @@ id: f6-apply-rollback
 epic: cardea-s0-foundation
 title: Apply the wizard transactionally with secret rollback, the simplest path, doctor secret check and
   init wiring
-status: pending
+status: done
+ticket: PANT-2235
+proof:
+- apps/receptionist/test/core/doctor.test.ts
+- apps/receptionist/test/wizard/apply.test.ts
+- apps/receptionist/test/wizard/rollback.test.ts
+- apps/receptionist/test/wizard/simplest-path.test.ts
 complexity: large
 methodology: bdd
 depends_on:

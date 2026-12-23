@@ -1,13 +1,19 @@
 id: s11-wizard-four-choices
 epic: cardea-s11-install-and-launch
 title: "The wizard opens with four choices, each with skip: phone, where it runs, integrations, characters"
-status: pending
+status: done
 complexity: large
 methodology: bdd
 depends_on: []
 wave: S11-W1
 action_id: S11-02
 ticket: PANT-2698
+proof:
+- apps/receptionist/test/settings/wizard-four-choices.test.ts
+- apps/receptionist/test/settings/wizard-skip-all.test.ts
+- apps/operator-ui/test/wizard/four-choices.test.tsx
+- apps/receptionist/test/settings/wizard-skip-later.test.ts
+- apps/receptionist/test/settings/wizard-answers-skip.test.ts
 description: |
   WHAT. Reshape the setup wizard, in the CLI and the operator UI over the same plan, so that after naming the receptionist and choosing its type it asks four choices in order: phone provider, where it runs, integrations, character. Each choice offers "skip for now". The existing capability steps move under these four, and the review lists what was skipped with the settings command that does it later.
   WHY. D75: the operator wants a slick wizard a newcomer can finish. Four obvious choices with skip reach a working receptionist fast; the rest waits in settings (D19).

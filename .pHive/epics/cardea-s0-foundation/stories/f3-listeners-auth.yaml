@@ -1,7 +1,15 @@
 id: f3-listeners-auth
 epic: cardea-s0-foundation
 title: Operator and public listeners, bearer auth, status route and the import boundaries around them
-status: pending
+status: done
+ticket: PANT-2213
+proof:
+- apps/receptionist/test/http/auth.test.ts
+- apps/receptionist/test/http/listeners.test.ts
+- apps/receptionist/test/boundary/public-imports.test.ts
+- apps/receptionist/test/boundary/store-imports.test.ts
+- apps/receptionist/test/http/public-empty.test.ts
+- apps/receptionist/test/http/status.test.ts
 complexity: medium
 methodology: bdd
 depends_on: []

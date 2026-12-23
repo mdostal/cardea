@@ -1,0 +1,15 @@
+id: ui-live-controls-cli-mcp
+epic: cardea-s1-conversation-calls
+title: "Live call controls work from the terminal and stdio MCP, and the parity test invokes every operation"
+status: done
+ticket: PANT-2787
+proof:
+- apps/receptionist/test/e2e/live-controls-cli.test.ts
+- apps/receptionist/test/control/parity.test.ts
+description: |
+  Shipped as PANT-2787 (pull request #330) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and the tests that prove it. A follow-up to
+  ui-takeover-ops: calls.live.* and calls.recording.* from the CLI and stdio MCP are forwarded
+  to the running cardea start instead of failing with "this process runs none".
+acceptance_criteria:
+- "The tests under proof, added or changed by PANT-2787, pass in scripts/verify."

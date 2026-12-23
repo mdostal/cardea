@@ -1,7 +1,18 @@
 id: s1-wizard-e2e
 epic: cardea-s1-conversation-calls
 title: 'Wizard end to end: one setup builds the receptionist, the number and the voice, then the acceptance run'
-status: pending
+status: done
+ticket: PANT-2298
+proof:
+- apps/receptionist/test/wizard-e2e/scripted-setup.test.ts
+- apps/receptionist/test/wizard-e2e/full-call.test.ts
+- apps/receptionist/test/wizard-e2e/sentinel-scan.test.ts
+- apps/receptionist/test/wizard-e2e/effect-failure.test.ts
+- apps/receptionist/test/wizard-e2e/plan-order.test.ts
+- apps/receptionist/test/wizard-e2e/foundation-rules.test.ts
+- apps/receptionist/test/wizard-e2e/approval-required.test.ts
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/wizard-e2e/runtime-parity.test.ts
 complexity: large
 methodology: bdd
 depends_on:

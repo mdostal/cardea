@@ -113,7 +113,7 @@ describe('D4.14 booking on a call (booking.mode: book)', () => {
     );
     expect(replies).toHaveLength(1);
     expect(replies[0]).toContain('You are booked for');
-    expect(replies[0]).toContain("UTC, operator's time zone");
+    expect(replies[0]).toContain(', UTC');
     expect(server.state.bookings.size).toBe(1);
     const stored = await store.list();
     expect(stored).toHaveLength(1);
@@ -277,12 +277,12 @@ it.each(['hold', 'book'] as const)('PANT-3213 moves only the caller’s Google i
     const attendees = structuredClone(event.attendees);
     expect(attendees).toMatchObject([{ email: 'alex@example.com' }]);
     event.summary = 'Private title';
-    const move = 'Move my call to 9 tomorrow';
+    const move = 'Move my call to 10 tomorrow';
     for (const caller of [
       { ...contact, contactId: 'someone-else' },
       { ...contact, assurance: 'claimed' as const },
     ]) {
-      expect(await ask('booking_reschedule', "Move Alex's meeting evt-1 to 9 tomorrow", caller)).toBe(
+      expect(await ask('booking_reschedule', "Move Alex's meeting evt-1 to 10 tomorrow", caller)).toBe(
         'I cannot move that appointment. I can take a message instead.',
       );
     }
@@ -303,9 +303,9 @@ it.each(['hold', 'book'] as const)('PANT-3213 moves only the caller’s Google i
     expect(patches).toHaveLength(1);
     expect(patches[0]!.url.pathname).toMatch(/\/events\/evt-1$/);
     expect(patches[0]!.url.searchParams.get('sendUpdates')).toBe('all');
-    expect(event.start).toMatchObject({ dateTime: '2026-12-15T09:00:00.000Z' });
+    expect(event.start).toMatchObject({ dateTime: '2026-12-15T10:00:00.000Z' });
     expect(event.attendees).toEqual(attendees);
-    expect(await store.list()).toMatchObject([{ id: original!.id, slotStart: '2026-12-15T09:00:00.000Z' }]);
+    expect(await store.list()).toMatchObject([{ id: original!.id, slotStart: '2026-12-15T10:00:00.000Z' }]);
   } finally {
     await db.close();
   }

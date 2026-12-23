@@ -1,0 +1,10 @@
+id: s11-wizard-recommended-defaults
+epic: cardea-s11-install-and-launch
+title: Setup suggests the recommended answers from the trial walkthrough
+status: done
+ticket: PANT-3162
+proof:
+- apps/receptionist/test/wizard/recommended-defaults.test.ts
+- apps/operator-ui/test/wizard/time-zone.test.tsx
+acceptance_criteria:
+- Offer the walkthrough's recommended answers as suggestions that Enter and Next take, while a script takes none and Enter through setup still gives a terminal-only receptionist.
