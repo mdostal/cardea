@@ -2,6 +2,10 @@ id: s12-push
 epic: cardea-s12-app
 title: "Push for approvals, handovers, bookings and messages, with a handover that never depends on it"
 status: done   # PANT-2706
+proof:
+- apps/receptionist/test/events/push-notify.test.ts
+- apps/receptionist/test/settings/push-kinds.test.ts
+- apps/receptionist/test/handover/handover-fallback.test.ts
 complexity: medium
 methodology: bdd
 depends_on:
