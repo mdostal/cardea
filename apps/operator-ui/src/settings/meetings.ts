@@ -30,6 +30,7 @@ const PROTECTED: Readonly<Record<string, string>> = {
   'meetings.when_not_ready': 'join|hold',
   'meetings.few_entries_ok': 'true|false',
   'meetings.greet_arrivals': 'true|false',
+  'meetings.wait_for_people': 'true|false',
   'meetings.networking.intro_text': '<intro>',
   [INTRO_LINKS]: '<https link>',
   'meetings.networking.intro_post': 'ask|auto',

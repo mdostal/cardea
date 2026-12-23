@@ -362,6 +362,7 @@ export function createMeetHostedJoiner(deps: MeetHostedDeps): MeetHostedJoiner {
 
     const media: TextMeetingMedia = {
       kind: 'text',
+      guests: hearing.guests,
       onUtterance(cb) {
         utter.push(cb);
         for (const utterance of early.splice(0)) cb(utterance);

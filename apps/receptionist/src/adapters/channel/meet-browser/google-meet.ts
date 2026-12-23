@@ -72,6 +72,13 @@ const ROOMS_EVERY = 5;
 /** How often, in reads, captions found off are turned on again (PANT-2804). */
 const CAPTIONS_EVERY = 25;
 
+async function humanCount(page: Controls, count: number | undefined) {
+  if (!count || count <= 1) return count;
+  const there: unknown = await page.others().catch(() => undefined);
+  const recorders = Array.isArray(there) ? there.filter(({ recorder }) => recorder).length : 0;
+  return Math.max(1, count - recorders);
+}
+
 export function mediaFor(
   page: Controls,
   voice: TtsAdapter,
@@ -81,6 +88,7 @@ export function mediaFor(
   chat: (text: string) => Promise<void>,
   stt?: StreamingStt | 'realtime',
   configured = false,
+  initialCount?: number,
 ): TextMeetingMedia {
   const states = new Set<(event: MeetingStateSignal) => void>();
   const counters = new Set<(others: number) => void>();
@@ -99,7 +107,7 @@ export function mediaFor(
   let listening = false;
   /** Somebody else's caption rows as last seen, to tell words still coming through. */
   let theirs = new Map<number, string>();
-  let people: number | undefined;
+  let people = initialCount;
   let speaking: AbortController | undefined;
   let timer: unknown;
   const emit = (event: MeetingStateSignal) => {
@@ -154,10 +162,7 @@ export function mediaFor(
       moved(signal);
     }
   }
-  const countRecorders = async (): Promise<number> => {
-    const there: unknown = await page.others().catch(() => undefined);
-    return Array.isArray(there) ? there.filter(({ recorder }) => recorder).length : 0;
-  };
+
   async function poll() {
     try {
       reads += 1;
@@ -179,9 +184,8 @@ export function mediaFor(
       }
       misses = 0;
       // Recorders are no people: with only those left the receptionist is alone (D104).
-      const recorders = sample.count && sample.count > 1 ? await countRecorders() : 0;
+      const count = await humanCount(page, sample.count);
       if (left.aborted) return;
-      const count = sample.count ? Math.max(1, sample.count - recorders) : undefined;
       // A departure can mask an arrival. Compare consecutive lists, baseline after a
       // missing panel, and keep the headcount fallback for tabs without a roster.
       const previous = roster;
@@ -249,6 +253,7 @@ export function mediaFor(
   }
   return {
     kind: 'text',
+    guests: () => (people === undefined ? undefined : people - 1),
     ...(stt === 'realtime'
       ? {
           pcm: () => ({
@@ -350,6 +355,8 @@ export function mediaFor(
 export function liveKitMedia(text: TextMeetingMedia, room: GoogleMeetLiveKitRoom): MeetingMedia {
   return {
     kind: 'runtime',
+    welcomeMedia: () => text,
+    ...(text.onPeople ? { onPeople: text.onPeople } : {}),
     onState(cb) {
       text.onState(cb);
       room.onState(cb);
@@ -495,6 +502,11 @@ export function googleMeet(
           await joinedPage.leaveLiveKit().catch(() => {});
         }
       }
+      // A guest present at admission need not send a join event. An exit or overlay
+      // gives no count; the caption loop reports the exit on its next read.
+      const initial = await page.read().catch(() => undefined);
+      const initialCount = await humanCount(page, typeof initial === 'object' ? initial.count : undefined);
+      if (left.signal.aborted) return stopped;
       const text = mediaFor(
         page,
         voice,
@@ -504,6 +516,7 @@ export function googleMeet(
         chat,
         heardBy ? undefined : stt,
         !heardBy && unavailable,
+        initialCount,
       );
       const media: MeetingMedia = heardBy ? liveKitMedia(text, heardBy) : text;
       if (bed !== undefined && !left.signal.aborted) {

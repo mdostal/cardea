@@ -29,6 +29,7 @@ import {
   meetingMoveOnLines,
   meetingNameReadBack,
   meetingOpening,
+  meetingPurposeLine,
   meetingRecordingAnswer,
 } from './lines.js';
 import { createStanceKeeper, type Stance, type StanceSetting } from './stance.js';
@@ -104,6 +105,7 @@ export interface MeetingBehaviour {
   readonly names: MeetingNames;
   /** How it is in the meeting now; with `auto` it changes as people come and go (PANT-3281). */
   stance(): Stance;
+  welcomeLines(): { notice: string; purpose: string };
   /**
    * The model ends the call while it hosts. True: the end is held back, and it asks first whether there is anything
    * else (PANT-3307). False where it cannot ask, outside a turn it hears in words: then the end passes as it is.
@@ -557,6 +559,10 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   return {
     names,
     stance,
+    welcomeLines: () => ({
+      notice: meetingAnnouncement(names, keptNow()),
+      purpose: meetingPurposeLine(names, !onlyAddressed(), stance()),
+    }),
     proposeEnd() {
       if (!inTurn) return false;
       proposed = true;
@@ -588,6 +594,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       return opening;
     },
     joined(way) {
+      somebodyCame = false;
+      openedToNobody = false;
       reportsParticipants = way.reportsParticipants;
       if (way.realtimeAllowed) realtimeAllowed = way.realtimeAllowed;
       available = way.available ?? (async () => ['leave']);

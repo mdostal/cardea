@@ -47,6 +47,7 @@
               {
                 "type": "object",
                 "properties": {
+                  "guests": {},
                   "removePerson": {},
                   "removeRecorders": {},
                   "endRoom": {},
@@ -92,6 +93,7 @@
                     "type": "string",
                     "const": "runtime"
                   },
+                  "welcomeMedia": {},
                   "attach": {},
                   "speak": {},
                   "forward": {}
@@ -330,6 +332,7 @@
       {
         "type": "object",
         "properties": {
+          "guests": {},
           "removePerson": {},
           "removeRecorders": {},
           "endRoom": {},
@@ -375,6 +378,7 @@
             "type": "string",
             "const": "runtime"
           },
+          "welcomeMedia": {},
           "attach": {},
           "speak": {},
           "forward": {}
@@ -437,6 +441,7 @@
         "type": "string",
         "const": "runtime"
       },
+      "welcomeMedia": {},
       "attach": {},
       "speak": {},
       "forward": {}
@@ -452,6 +457,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
+      "guests": {},
       "removePerson": {},
       "removeRecorders": {},
       "endRoom": {},

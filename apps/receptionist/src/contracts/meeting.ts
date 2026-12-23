@@ -162,6 +162,8 @@ const mediaBase = {
 
 /** The service transcribes and speaks (browser join, hosted bot). */
 export const TextMeetingMediaSchema = z.object({
+  /** Current headcount excluding the receptionist, unknown until the first reading. */
+  guests: fn<() => number | undefined>().optional(),
   ...mediaBase,
   kind: z.literal('text'),
   onUtterance: fn<(cb: (utterance: MeetingUtterance) => void) => void>(),
@@ -197,6 +199,8 @@ export type MeetingForward = { reached: 'yes'; over: Promise<void> } | { reached
 export const RuntimeMeetingMediaSchema = z.object({
   ...mediaBase,
   kind: z.literal('runtime'),
+  /** A browser that can announce notes before attaching a voice worker. Absent for dial-in. */
+  welcomeMedia: fn<() => TextMeetingMedia>().optional(),
   attach: fn<(conversation: LiveConversation, contact: ContactRef) => Promise<void>>(),
   /**
    * Says a line outside a turn: one of the receptionist's fixed lines, or the operator's. With `last`
