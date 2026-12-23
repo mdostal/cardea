@@ -578,6 +578,7 @@ export function operatorBlockText(config: ScreeningConfig): string {
   const lines = [
     OPERATOR_BLOCK_START,
     `Receptionist: ${config.receptionistName}`,
+    ...(config.assistantName ? [`Your own name, given when asked who you are: ${config.assistantName}`] : []),
     ...(role ? [`Role: ${role}`] : []),
     ...(tone ? [`Tone: ${tone}`] : []),
     ...(bio ? [`Persona: ${bio}`] : []),

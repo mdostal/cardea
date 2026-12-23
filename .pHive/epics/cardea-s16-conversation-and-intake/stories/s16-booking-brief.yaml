@@ -4,7 +4,7 @@ ticket: PANT-3324
 title: Research a booked meeting for the operator
 status: done
 description: |
-  D108 keeps company research in the operator UI and operator-only notices.
+  D109 keeps company research in the operator UI and operator-only notices.
   Read the company homepage through the public HTTPS guard. Quote any description as untrusted data.
   A protected setting controls whether notices include text.
 acceptance_criteria:

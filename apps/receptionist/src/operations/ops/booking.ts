@@ -49,6 +49,8 @@ const bookingFields = {
   origin: z.enum(BOOKING_ORIGINS),
   /** True when booking this sends calendar invitations to the attendee and every guest. */
   invites_go_out: z.boolean(),
+  /** The attendee's first booking on a setup link: the setup interview (S16-11). */
+  intake_call: z.boolean(),
 };
 
 const toRow = (b: StoredBooking) => ({
@@ -72,6 +74,7 @@ const toRow = (b: StoredBooking) => ({
   meeting_url: b.meetingUrl,
   origin: b.origin,
   invites_go_out: b.attendeeEmail !== null || b.guests.length > 0,
+  intake_call: b.intakeCall === true,
 });
 
 const listInput = z.strictObject({ slug: slugField, limit: limitField });
@@ -169,6 +172,10 @@ const createInput = z.strictObject({
     .describe('who is invited; the first is the main attendee'),
   note: z.string().max(500).optional().describe('the invitation description'),
   meeting_link: z.boolean().optional().describe('add a video meeting link; default booking.meet_link'),
+  setup_link: z
+    .boolean()
+    .optional()
+    .describe("booked on a setup link: the attendee's first one is the setup call, and its invitation says so"),
 });
 
 export const bookingCreateOperation: Operation<typeof createInput, typeof oneOutput> = {
@@ -193,6 +200,7 @@ export const bookingCreateOperation: Operation<typeof createInput, typeof oneOut
         attendees: input.attendees,
         ...(input.note ? { note: input.note } : {}),
         ...(input.meeting_link === undefined ? {} : { meetingLink: input.meeting_link }),
+        ...(input.setup_link ? { setupLink: true } : {}),
       },
       { holdOnly: surfaceOf(ctx) === 'mcp' },
     );

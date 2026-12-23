@@ -8,6 +8,7 @@
 //
 // A failure here never undoes the receptionist: it is reported with the command that retries it.
 import type { Answers } from '@cardea/conversation';
+import { DIGITALOCEAN } from '../adapters/host/digitalocean.js';
 import { HETZNER } from '../adapters/host/hetzner.js';
 import { IONOS } from '../adapters/host/ionos.js';
 import { OVH, regions } from '../adapters/host/ovh-us.js';
@@ -49,7 +50,7 @@ export async function settleWhere(
       return [
         `Nothing rented yet. Run cardea host quote --provider host.hetzner --json at the terminal, then cardea host rent ${slug} --provider host.hetzner --plan <plan> --region <region> --monthly-usd <amount> --ssh-id <id>`,
       ];
-    if (provider === IONOS || provider === VULTR)
+    if (provider === IONOS || provider === VULTR || provider === DIGITALOCEAN)
       return [
         `Nothing rented yet. Run cardea host quote --provider ${provider} at the terminal, then cardea host rent ${slug} --provider ${provider} --plan <plan> --region <${provider === IONOS ? 'location' : 'region'}> --monthly-usd <amount>`,
       ];

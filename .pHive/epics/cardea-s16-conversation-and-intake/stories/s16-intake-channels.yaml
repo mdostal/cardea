@@ -1,7 +1,10 @@
 id: s16-intake-channels
 epic: cardea-s16-conversation-and-intake
 title: Take the intake call by phone, by meeting or in the browser
-status: pending
+ticket: PANT-3291
+status: done
+proof:
+- apps/receptionist/test/intake/channels.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

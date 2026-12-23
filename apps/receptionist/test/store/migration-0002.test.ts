@@ -130,6 +130,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0051',
       '0052',
       '0053',
+      '0054',
     ]);
     expect(await tables(store)).toEqual([
       'a2a_peers',
@@ -292,6 +293,8 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0008_approval_secrets.sql',
       '0009_desk_rules.sql',
       '0010_desk_intake.sql',
+      '0011_assistants.sql',
+      '0012_assistant_presence.sql',
     ]);
     expect(registry.instanceId).toBe(instanceId);
     expect(await registry.listReceptionists()).toEqual(receptionists);
@@ -314,6 +317,7 @@ describe('R0.4 forward migrations on an existing home', () => {
     expect(Object.keys(upgraded).sort()).toEqual([
       'approval_secrets',
       'approvals',
+      'assistants',
       'desk_connections',
       'desk_item_events',
       'desk_items',
@@ -322,6 +326,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       'install_settings',
       'meta',
       'receptionists',
+      'role_assistants',
       'route_bindings',
       'schema_migrations',
       'system_audit',

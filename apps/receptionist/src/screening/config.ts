@@ -125,6 +125,12 @@ const SellersConfigSchema = z.strictObject({
     .default(SELLERS_KEEP_LIMIT.default),
 });
 
+/** The greeting used when the operator wrote none: whom it answers for, and the assistant answering when one has a name. */
+export function defaultGreeting(receptionistName: string, assistantName?: string): string {
+  const who = assistantName === undefined ? 'the' : `${assistantName}, the`;
+  return `Hello, this is ${who} automated assistant for ${receptionistName}. Who am I speaking with?`;
+}
+
 /** Strict schema for the operator's screening configuration; parses to a `ScreeningSetup`. */
 export const ScreeningConfigSchema = z
   .strictObject({
@@ -152,9 +158,7 @@ export const ScreeningConfigSchema = z
   .transform(
     (config): ScreeningSetup => ({
       ...config,
-      greeting:
-        config.greeting ??
-        `Hello, this is the automated assistant for ${config.receptionistName}. Who am I speaking with?`,
+      greeting: config.greeting ?? defaultGreeting(config.receptionistName),
     }),
   );
 

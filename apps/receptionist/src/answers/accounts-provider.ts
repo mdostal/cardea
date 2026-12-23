@@ -40,6 +40,11 @@ export interface AccountSettings {
 export interface AccountsProviderDeps {
   memory: Pick<MemoryCapability, 'get'>;
   settings(): Promise<AccountSettings>;
+  /**
+   * True for an inside role on a path not verified as inside (PANT-3339): it reads no account values, as an outside
+   * persona does not.
+   */
+  outsideOnly?: boolean;
 }
 
 export interface AccountsProvider {
@@ -54,7 +59,8 @@ export interface AccountsProvider {
   contextFor(contact: ContactRef, protect?: (text: string) => void): Promise<readonly ContentPart[]>;
 }
 
-function activeAccountRules(settings: AccountSettings): AccountRules | undefined {
+function activeAccountRules(settings: AccountSettings, outsideOnly = false): AccountRules | undefined {
+  if (outsideOnly) return undefined;
   if (settings.knowledge && !settings.knowledge.levels.includes('role')) return undefined;
   // Account values are a contact's records, internal knowledge an outside persona never reads (PANT-3315, D58).
   if ((settings.persona as { audience?: unknown } | undefined)?.audience === 'outside') return undefined;
@@ -87,12 +93,12 @@ export function createAccountsProvider(deps: AccountsProviderDeps): AccountsProv
 
   return Object.freeze({
     async isActive(): Promise<boolean> {
-      return activeAccountRules(await stored()) !== undefined;
+      return activeAccountRules(await stored(), deps.outsideOnly) !== undefined;
     },
 
     async contextFor(contact: ContactRef, protect?: (text: string) => void): Promise<readonly ContentPart[]> {
       const settings = await stored();
-      const rules = activeAccountRules(settings);
+      const rules = activeAccountRules(settings, deps.outsideOnly);
       if (rules === undefined) return [];
 
       if (!meetsAssurance(contact.assurance, rules.min_assurance)) {

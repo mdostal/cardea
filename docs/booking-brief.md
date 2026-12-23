@@ -1,4 +1,4 @@
-# Booking research (PANT-3324, D108)
+# Booking research (PANT-3324, D109)
 
 For a future confirmed booking, quote a public company description and the stated purpose on the operator’s Meetings screen. Use only a validated company host from the attendee address or a domain in the note. Never send the note or the attendee’s address to a lookup service. No model interprets the result.
 

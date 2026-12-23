@@ -138,8 +138,10 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
     // the one reader and setup's writers below.
     // The wizard asks the recording question (D26, B6.19): its step names the fields as answer keys
     // and turns its own answers into the choice to store, the plan notes the answer keys and setup
-    // maps a flag to the answer and hands it to the seed. They write the block; none reads it.
+    // maps a flag to the answer and hands it to the seed. A setup interview's card does the same (S16-10).
+    // They write the block; none reads it.
     const WRITERS = [
+      join('intake', 'apply.ts'),
       join('operations', 'ops', 'setup.ts'),
       join('wizard', 'plan.ts'),
       join('wizard', 'steps', 'recording.ts'),
@@ -155,7 +157,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
 
     // Imports: the settings modules are reached from the composition root (to build the operation
     // services for the CLI and the running service), the create path (to seed a new receptionist) and
-    // setup, which reads the type presets, hands its choices to the seed and reads the adapters of the
+    // setup and a setup interview's cards, which read the type presets; setup also hands its choices to the seed and reads the adapters of the
     // receptionist it made; the retention sweep reads its periods; settings.set imports only the protected keys. The one reader is the recording reader.
     // The connected text channels (channels plan 4.2) read the `channels` and `text` blocks, never `recording`,
     // and the join policy, the joiner list and who is expected in a meeting (meetings plan 4.7) read the `meetings` block only;
@@ -180,6 +182,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'agent-peers.ts'),
       // Booking reads the `booking` block (event type, time zone, meet_link, create_mode; PANT-2718).
       join('core', 'booking.ts'),
+      // Booking research reads only notices.include_brief (PANT-3324).
+      join('core', 'briefs.ts'),
       // Reads `adapters.contacts_sink` and `contacts_sink.auto_send`, to offer a finished call's person (PANT-2881).
       join('core', 'call-contacts.ts'),
       join('core', 'call-improve.ts'),
@@ -222,6 +226,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'storage-services.ts'),
       // A try-it conversation reads how it sounds now: `persona.fillers` and `chattiness` (PANT-3007).
       join('core', 'stored-try.ts'),
+      join('intake', 'apply.ts'),
       join('lifecycle', 'backup-restore.ts'),
       join('lifecycle', 'remove.ts'),
       join('meetings', 'hosted.ts'),
