@@ -47,7 +47,7 @@ function greeting(untrusted: Untrusted, path: string): Line[] {
   return entry === undefined ? [] : [{ kind: 'receptionist', text: entry.text, truncated: entry.truncated }];
 }
 
-export function TryIt({ slug }: { slug: string }) {
+export function TryIt({ slug, startLabel = TRY_TITLE }: { slug: string; startLabel?: string }) {
   const { client } = useServices();
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [lines, setLines] = useState<Line[]>([]);
@@ -149,7 +149,7 @@ export function TryIt({ slug }: { slug: string }) {
       {sessionId === null ? (
         <div className="actions">
           <Button disabled={busy} onClick={start}>
-            {lines.length > 0 ? 'Try again' : TRY_TITLE}
+            {lines.length > 0 ? 'Try again' : startLabel}
           </Button>
         </div>
       ) : (
