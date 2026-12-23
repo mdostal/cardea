@@ -8,7 +8,7 @@ depends_on:
 - s18-sit-in
 wave: S18-W2
 action_id: S18-05
-ticket: TBD
+ticket: PANT-3351
 description: |
   WHAT. A separate outside step, built from the call's outside role, writes candidate room lines from the call and outside levels only. Code makes it impossible to hand it inside text.
   WHY. What the room hears must be written by something that has nothing inside to give. A prompt rule is not enough; the ticket asks for code and adversarial tests.

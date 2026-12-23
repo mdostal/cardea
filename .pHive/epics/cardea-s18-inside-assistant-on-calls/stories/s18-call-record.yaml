@@ -9,7 +9,7 @@ depends_on:
 - s18-speak-up
 wave: S18-W6
 action_id: S18-08
-ticket: TBD
+ticket: PANT-3354
 description: |
   WHAT. Every note and room line, and what became of it, is on the call record and shown in the call's history.
   WHY. The operator asked for the notes and their outcomes on the record, and scoring (D106) needs them.

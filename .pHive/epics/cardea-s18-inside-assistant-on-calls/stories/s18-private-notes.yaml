@@ -8,7 +8,7 @@ depends_on:
 - s18-notice
 wave: S18-W3
 action_id: S18-03
-ticket: TBD
+ticket: PANT-3349
 description: |
   WHAT. Notes are shown in the operator live view and, when set up, sent as a Slack direct message to the operator's own Slack user, verified at the terminal.
   WHY. The operator asked for Slack and the UI. The Slack notice destination today is any channel or DM id, checked for shape only.

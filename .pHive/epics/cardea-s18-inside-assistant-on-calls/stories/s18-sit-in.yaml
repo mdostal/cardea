@@ -8,7 +8,7 @@ depends_on:
 - s17-assistants-and-roles
 wave: S18-W1
 action_id: S18-01
-ticket: TBD
+ticket: PANT-3347
 description: |
   WHAT. A meeting the operator attends can have the internal assistant switched on for it. The Meet seat then stays when the operator joins, as a second, listening role, and says only its announcement.
   WHY. Every later story needs a seat that hears the call on behalf of the inside role. Today "I am in it, leave" sends the seat away.

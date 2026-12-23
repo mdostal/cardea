@@ -8,7 +8,7 @@ depends_on:
 - s18-private-notes
 wave: S18-W4
 action_id: S18-04
-ticket: TBD
+ticket: PANT-3350
 description: |
   WHAT. The operator can answer the internal assistant from the live view or the verified Slack DM.
   WHY. The operator asked to steer it during the call ("ask about their timeline", "stay quiet").

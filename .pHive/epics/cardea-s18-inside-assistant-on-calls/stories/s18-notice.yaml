@@ -8,7 +8,7 @@ depends_on:
 - s18-sit-in
 wave: S18-W2
 action_id: S18-02
-ticket: TBD
+ticket: PANT-3348
 description: |
   WHAT. An inside step reads the call as it goes, with the brief (PANT-3324), the agenda and the inside levels of the internal role, and writes short notes of three kinds: forgot, question, fact. Local capture feeds it too.
   WHY. This is what the operator asked for: something that notices what was missed. It must be few and useful, not a stream.

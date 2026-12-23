@@ -10,7 +10,7 @@ depends_on:
 - s18-call-record
 wave: S18-W7
 action_id: S18-09
-ticket: TBD
+ticket: PANT-3355
 description: |
   WHAT. One end-to-end scripted call proves the done-when line, and one real rehearsal in the operator's own meeting is recorded.
   WHY. Nothing may claim the feature works before a real run has passed.
