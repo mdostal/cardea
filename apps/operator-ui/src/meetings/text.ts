@@ -55,6 +55,7 @@ export const REASONS: Record<string, string> = {
   max_minutes: 'it stayed as long as it may',
   silent: 'nothing was said for too long',
   asked_to_leave: 'somebody asked it to leave',
+  asked_to_end: 'it was asked to end the meeting for everybody',
   operator: 'you had it leave',
   handed_over: 'you took over in the meeting',
   drain: 'Cardea was stopping',

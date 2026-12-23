@@ -89,6 +89,11 @@ export interface LiveConversation {
    */
   noteInterrupted?(heardText: string): void;
   /**
+   * A fixed notice for the model with the next turn only, for example that the call is closing (PANT-3283).
+   * Code's own words, never anything that was said.
+   */
+  noteForModel?(notice: string): void;
+  /**
    * Somebody else is present or joined (a meeting participant): a passphrase unlock re-locks, and is
    * not offered again in this session (D94). Returns the re-lock announcement when it was unlocked.
    */

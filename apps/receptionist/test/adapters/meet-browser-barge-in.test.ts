@@ -26,6 +26,9 @@ it('S10.06 stops active playback before transcription, keeps the interrupting tu
       stopRoomSound: vi.fn(),
       setCameraState: vi.fn(),
       leave: vi.fn(),
+      others: vi.fn(async () => []),
+      hosts: vi.fn(async () => false),
+      clearRoom: vi.fn(async () => {}),
       read: vi.fn(),
       async capture(cb) {
         if (cb) send = cb;

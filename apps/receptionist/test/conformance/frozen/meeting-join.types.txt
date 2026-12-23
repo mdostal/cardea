@@ -65,6 +65,8 @@ onRoom: fn<(cb: (signal: MeetingRoomSignal) => void) => void>().optional(),
 
 sendChat: fn<(text: string) => Promise<void>>().optional(),
 
+canEndForAll: fn<() => Promise<boolean>>().optional(),
+
 onHearing: fn<(cb: (sample: MeetingHearingSample) => void) => void>().optional(),
 
 attach: fn<(conversation: LiveConversation, contact: ContactRef) => Promise<void>>(),
