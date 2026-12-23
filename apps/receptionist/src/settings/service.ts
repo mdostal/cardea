@@ -90,6 +90,14 @@ import {
   contextAsksOf,
   parseContextAskLine,
 } from './context-asks.js';
+import {
+  AUTO_KINDS,
+  type AutoKind,
+  IMPROVE_BUDGET_MAX_CENTS,
+  IMPROVE_MODES,
+  type ImproveMode,
+  improveOf,
+} from './improve.js';
 import { openInstalledRegistry, parseInstallSetting, readInstallDocument } from './install.js';
 import {
   PERSONA_CAPS,
@@ -620,6 +628,21 @@ const brainNumber = (key: BrainKey): Settable<number> => ({
   write: (document, value) => ({ ...document, brain: { ...document.brain, [key]: value } }),
 });
 
+/** The document with some improve keys changed; only what was set is stored (PANT-3316). */
+const withImprove = (
+  document: SettingsDocument,
+  change: NonNullable<SettingsDocument['improve']>,
+): SettingsDocument => ({ ...document, improve: { ...document.improve, ...change } });
+
+/** `improve.auto.<kind>` (PANT-3316, D106): protected, so only a person at the terminal switches a kind to auto. */
+const improveAuto = (kind: AutoKind): Settable<ImproveMode> => ({
+  allowed: IMPROVE_MODES.join(', '),
+  parse: oneOf(IMPROVE_MODES),
+  read: (document) => improveOf(document).auto[kind],
+  write: (document, value) => withImprove(document, { auto: { ...document.improve?.auto, [kind]: value } }),
+  raises: (from, to) => from === 'ask' && to === 'auto',
+});
+
 /** The document with some meeting keys changed; only what was set is stored. */
 const withMeetings = (
   document: SettingsDocument,
@@ -967,6 +990,26 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'brain.timeout_ms': brainNumber('timeout_ms'),
   'brain.max_thoughts': brainNumber('max_thoughts'),
   // Protected: a finished call then goes to another model, at its own cost (PANT-3286, D41).
+  // The improvement loop (PANT-3316, D106): which kinds apply by themselves, the bar and the money limit of a run.
+  ...Object.fromEntries(AUTO_KINDS.map((kind) => [`improve.auto.${kind}`, improveAuto(kind)])),
+  'improve.bar': {
+    allowed: 'a whole number from 1 to 100',
+    parse: (value) => {
+      const n = /^[1-9][0-9]{0,2}$/.test(value) ? Number(value) : -1;
+      return n >= 1 && n <= 100 ? n : INVALID;
+    },
+    read: (document) => improveOf(document).bar,
+    write: (document, value) => withImprove(document, { bar: value }),
+  } satisfies Settable<number>,
+  'improve.budget_cents': {
+    allowed: `a whole number of cents from 0 to ${IMPROVE_BUDGET_MAX_CENTS}`,
+    parse: (value) => {
+      const n = /^(0|[1-9][0-9]{0,4})$/.test(value) ? Number(value) : -1;
+      return n >= 0 && n <= IMPROVE_BUDGET_MAX_CENTS ? n : INVALID;
+    },
+    read: (document) => improveOf(document).budget_cents,
+    write: (document, value) => withImprove(document, { budget_cents: value }),
+  } satisfies Settable<number>,
   'judge.model': {
     allowed: `off, a model name of the receptionist's llm provider, or llm.<adapter>/<model> (at most ${BRAIN_MODEL_MAX} characters)`,
     parse: (value) => {
@@ -1371,6 +1414,19 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   ...Object.fromEntries(CONTEXT_ASK_KEYS.map((key) => [`context_asks.${key}`, contextAskLine(key)])),
 });
 
+function improveRows(document: SettingsDocument): SettingsView['settings'] {
+  const improve = improveOf(document);
+  const list = (values: readonly string[]) => (values.length === 0 ? 'none' : values.join(' | '));
+  return [
+    ...AUTO_KINDS.map((kind) => ({ setting: `improve.auto.${kind}`, value: improve.auto[kind] })),
+    { setting: 'improve.bar', value: improve.bar },
+    { setting: 'improve.budget_cents', value: improve.budget_cents },
+    { setting: 'improve.question_order', value: list(improve.question_order) },
+    { setting: 'improve.knowledge_drafts', value: improve.knowledge_drafts.length },
+    { setting: 'improve.style_notes', value: list(improve.style_notes) },
+  ];
+}
+
 function roomSoundRows(document: SettingsDocument): SettingsView['settings'] {
   const sound = roomSoundOf(document);
   return [
@@ -1549,6 +1605,7 @@ function view(
     { setting: 'brain.timeout_ms', value: brainOf(document).timeout_ms },
     { setting: 'brain.max_thoughts', value: brainOf(document).max_thoughts },
     { setting: 'judge.model', value: judgeModelOf(document) ?? 'off' },
+    ...improveRows(document),
     ...Object.entries(textLimitsOf(document)).map(([key, value]) => ({ setting: `text.${key}`, value })),
     // Each connected text channel: its adapter id and audience; its settings are shown by `channels list`.
     ...(document.channels ?? []).map((entry) => ({

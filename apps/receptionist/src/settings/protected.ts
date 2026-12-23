@@ -21,7 +21,8 @@ export type ProtectedBlock =
   | 'persona'
   | 'context_asks'
   | 'brain'
-  | 'judge';
+  | 'judge'
+  | 'improve';
 
 const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.freeze({
   'recording.audio_default': 'recording',
@@ -107,6 +108,13 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'brain.model': 'brain',
   // Sends finished calls to another model, with its own cost (PANT-3286): like choosing an adapter (D41).
   'judge.model': 'judge',
+  // Lets the improvement loop change that setting on its own, below the bar (PANT-3316, D106): the person's standing
+  // agreement, given at the terminal (D41).
+  'improve.auto.examples': 'improve',
+  'improve.auto.offer_wording': 'improve',
+  'improve.auto.question_order': 'improve',
+  'improve.auto.knowledge_drafts': 'improve',
+  'improve.auto.style_notes': 'improve',
 });
 
 /** The protected block `key` changes, or undefined for any other key, settable or not. */
