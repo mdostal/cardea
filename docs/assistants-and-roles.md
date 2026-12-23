@@ -27,6 +27,22 @@ cardea roles show
 
 Each one is a receptionist set up with that audience and knowledge level.
 
+## Voice, meeting name and look
+
+An assistant carries its own voice, the name a meeting shows and its look to every role it holds:
+
+```bash
+cardea assistants set ada --name "Ada" --character-of front \
+  --voice-provider google --voice-model gemini-3.8-flash-tts --voice Charon \
+  --voice-instructions "calm and unhurried" --meeting-name "Ada from Example Studio"
+```
+
+- **Voice**: the assistant's own voice (`--voice-provider`, `--voice-model`, `--voice`, `--voice-instructions`) replaces the role's speech settings on calls and in meetings. Without one, it speaks with the voice of the character it wears; with neither, the role's speech settings stand.
+- **Meeting name**: a meeting shows `--meeting-name`; without one it shows the assistant's name followed by "(AI assistant)". The assistant speaks by its own name. A paired role's `meetings.display_name` is not used.
+- **Look**: the character it wears (`--character-of`) is on the meeting camera. An assistant that wears no character shows no character camera.
+
+So one assistant on two roles sounds the same and shows the same name on both. The role still decides knowledge, permissions and rules. A role with no stored pairing keeps its own name, character and voice.
+
 ## One assistant or one each
 
 By default each role is locked to its own assistant. An assistant may also hold several roles:
