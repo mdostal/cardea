@@ -17,6 +17,7 @@ From the repository root (Node 24.15 or newer):
 | `npx vitest run --project operator-ui` | Only the UI tests |
 | `npm run ui:e2e` | Browser smoke (see below) |
 | `npm run ui:e2e:service -w @cardea/operator-ui` | The live controls in a browser against the real service (see below) |
+| `npm run ui:e2e:phone -w @cardea/operator-ui` | The phone path end to end: address, sign-in, push, handover (see below) |
 | `npm run tokens -w @cardea/operator-ui` | Regenerates `src/styles/tokens.css` |
 | `npm run icons -w @cardea/operator-ui` | Regenerates the app icons in `public/` from the logo files |
 | `npm run dev -w @cardea/operator-ui` | Vite development server with the API proxy |
@@ -555,6 +556,19 @@ takes over, speaks on, releases, puts through and ends a call, checking what the
 opens the other screens on the real service. `CARDEA_UI_E2E_SHOTS=<folder>` saves a picture of each
 state, at phone and desktop size, light and dark; keep that folder outside the repository.
 
-Both run in `scripts/verify` separately from `npm test`. The [browser gate](browser-gate.md)
-also walks setup, audits contrast and checks PWA installability. A missing browser skips both
-steps and fails verification.
+`npm run ui:e2e:phone -w @cardea/operator-ui` (`e2e/phone-path.e2e.ts`, after `npm run build`) is the
+phone path from the operator's side. The wizard sets the operator address to a local https proxy in
+front of the operator listener, whose certificate a CA made for this run alone signs; Chromium at phone
+size trusts that CA only through its SPKI hash on the command line, and nothing is added to a trust
+store. The test checks a secure context and an installable app, signs in with the code `cardea ui pair`
+shows at a real terminal (Python's `pty`), turns push on, checks that the fake push service received
+only `{kind, id}` for a pending approval, delivers that push to the service worker and clicks its
+notification there, and checks that the approval opened. It then leaves a handover push unopened and
+checks that the caller on the fake carrier hears the message line after `handover.wait_seconds` and that
+the handover ends `message_taken`. It needs python3 and openssl as well as a browser.
+`node scripts/live-phone-path.mjs <slug>` runs the same steps on a real Android phone over adb, with
+the real push service; it is the live check `pwa-on-a-phone` in `docs/live-checks.yaml`.
+
+All three run in `scripts/verify` separately from `npm test`. The [browser gate](browser-gate.md)
+also walks setup, audits contrast and checks PWA installability. A missing browser (or, for the phone
+path, python3 or openssl) skips the step and fails verification.

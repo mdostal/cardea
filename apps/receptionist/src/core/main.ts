@@ -219,6 +219,8 @@ export interface StartServiceOptions {
   memory?: MemoryProbe;
   /** Test seam: how often the connected channels read the settings again; 0 turns the poll off. */
   channelsPollMs?: number;
+  /** Test seam: how web pushes reach the push service (the fake push service of the phone path e2e). */
+  pushFetch?: typeof fetch;
 }
 
 /** The running service: where it listens, what it loaded, and how to stop it. */
@@ -847,6 +849,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     bus,
     vapid: () => readVapidKeys(secretsBackend),
     publicBaseUrl: () => readInstallSetting(home, PUBLIC_BASE_URL_KEY),
+    ...(opts.pushFetch === undefined ? {} : { fetch: opts.pushFetch }),
     warn: (fields, message) => logger.warn(fields, message),
   });
   pushing = push;
