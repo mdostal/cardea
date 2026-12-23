@@ -305,3 +305,6 @@ tickets:
   PANT-3303:
     kind: fix
     why: "A held call hears no silence or turn limit line; proved by test/takeover/held-limits.test.ts."
+  PANT-3313:
+    kind: chore
+    why: "Lands finished pull requests together so the story records and the code arrive in one merge."
