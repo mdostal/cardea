@@ -195,6 +195,7 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.few_entries_ok': false,
       'meetings.greet_arrivals': true,
       'meetings.wait_for_people': true,
+      'meetings.room_picture': 'off',
       'meetings.hearing': 'captions',
       'meetings.listen': 'conversation',
       'meetings.tools': 'default',

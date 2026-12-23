@@ -198,6 +198,7 @@ import {
   RETENTION_DAYS_MAX,
   type RecallKey,
   type RetentionSettings,
+  ROOM_PICTURE,
   RULE_BLOCK_NAME,
   recallOf,
   repliesExpireDaysOf,
@@ -711,7 +712,8 @@ const meetingWord = <
     | 'when_not_ready'
     | 'few_entries_ok'
     | 'greet_arrivals'
-    | 'wait_for_people',
+    | 'wait_for_people'
+    | 'room_picture',
 >(
   key: K,
   allowed: string,
@@ -1183,6 +1185,8 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'meetings.few_entries_ok': meetingWord('few_entries_ok', 'true or false', bool),
   'meetings.greet_arrivals': meetingWord('greet_arrivals', 'true or false', bool),
   'meetings.wait_for_people': meetingWord('wait_for_people', 'true or false', bool),
+  // A picture of the meeting room in the live view (PANT-3375): who sees it is the operator.
+  'meetings.room_picture': meetingWord('room_picture', ROOM_PICTURE.join(' or '), oneOf(ROOM_PICTURE)),
   // Networking mode's intro (PANT-2766): operator text posted to a meeting chat, and whether it waits for the operator.
   'meetings.networking.intro_text': {
     allowed: `1 to ${INTRO_TEXT_MAX} characters on one line, or none`,
@@ -1632,6 +1636,7 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.few_entries_ok', value: meetings.few_entries_ok },
     { setting: 'meetings.greet_arrivals', value: meetings.greet_arrivals },
     { setting: 'meetings.wait_for_people', value: meetings.wait_for_people },
+    { setting: 'meetings.room_picture', value: meetings.room_picture },
     { setting: 'meetings.networking.intro_text', value: meetings.networking.intro_text ?? 'none' },
     { setting: 'meetings.networking.intro_links', value: list(meetings.networking.intro_links) },
     { setting: 'meetings.networking.intro_post', value: meetings.networking.intro_post },

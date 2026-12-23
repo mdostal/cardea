@@ -102,6 +102,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'meetings.few_entries_ok             false',
         'meetings.greet_arrivals             true',
         'meetings.wait_for_people            true',
+        'meetings.room_picture               off',
         'meetings.networking.intro_text      none',
         'meetings.networking.intro_links     none',
         'meetings.networking.intro_post      ask',
