@@ -493,9 +493,13 @@ export function googleMeet(
           await joinedPage.leaveLiveKit().catch(() => {});
         }
       }
-      // A guest present at admission need not send a join event.
+      // A guest present at admission need not send a join event. An exit or overlay
+      // gives no count; the caption loop reports the exit on its next read.
       const initial = await page.read().catch(() => undefined);
-      const initialCount = await humanCount(page, initial?.count);
+      const initialCount = await humanCount(
+        page,
+        typeof initial === 'object' ? initial.count : undefined,
+      );
       if (left.signal.aborted) return stopped;
       const text = mediaFor(
         page,
