@@ -257,7 +257,8 @@ export async function assistantForCall(
  */
 function allowedIn(current: AssistantsState, role: string, assistant: string, what: string): void {
   const pairing = current.pairings.find((p) => p.role === role);
-  if (pairing === undefined) throw new AssistantsError('unknown_role', `${role} is not a receptionist of this install.`);
+  if (pairing === undefined)
+    throw new AssistantsError('unknown_role', `${role} is not a receptionist of this install.`);
   if (!allowedAssistants(pairing).includes(assistant)) {
     throw new AssistantsError(
       'not_allowed',

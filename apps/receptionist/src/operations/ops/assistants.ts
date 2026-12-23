@@ -18,6 +18,7 @@
 // The assistants and roles operations need install authority: a token limited to some receptionists is refused (D10, D58). The role's walls do
 // not move with any of this: knowledge, audience of each channel, permissions and memory stay the role's.
 import { z } from 'zod';
+import { writeMeetingAssistant } from '../../assistants/meeting.js';
 import {
   ASSISTANT_CAPS,
   assistantNameField,
@@ -29,7 +30,6 @@ import {
   wallCrossings,
   wallWarning,
 } from '../../assistants/model.js';
-import { writeMeetingAssistant } from '../../assistants/meeting.js';
 import {
   AssistantsError,
   checkAllowed,

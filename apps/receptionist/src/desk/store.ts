@@ -4,11 +4,11 @@
 // revision cannot both apply: the second is stale. The revision number is the primary key, so even two
 // processes racing past the check cannot both write it.
 import { join } from 'node:path';
+import { AssistantsError, checkAllowedIn } from '../assistants/store.js';
 import type { HomePath } from '../home/resolve.js';
 import { migrate } from '../store/migrate.js';
 import { openStore, type Store } from '../store/sqlite.js';
 import { INSTANCE_DB, REGISTRY_APPLICATION_ID, REGISTRY_MIGRATIONS } from '../store/system-store.js';
-import { AssistantsError, checkAllowedIn } from '../assistants/store.js';
 import { checkDeskTargets, type DeskRule, type DeskRules, deskRulesSchema } from './rules.js';
 
 export interface ActiveDeskRules {
