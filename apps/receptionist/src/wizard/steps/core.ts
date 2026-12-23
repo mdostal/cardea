@@ -481,7 +481,11 @@ export function reviewSections(
   const shown = (field: PlanField, value: AnswerValue): string => {
     if (typeof value === 'boolean') return (value ? field.labels?.yes : field.labels?.no) ?? (value ? 'yes' : 'no');
     if (field.kind !== 'choice') return String(value);
-    return optionWords(field.name, String(value))?.label ?? named(String(value));
+    return (
+      optionWords(field.name, String(value))?.label ??
+      field.options?.find((option) => option.value === String(value))?.label ??
+      named(String(value))
+    );
   };
   const stackIndex = SETUP_CHOICES.length;
   const asksMode = steps.some((step) => step.fields.some((field) => field.name === CHARACTER_MODE_KEY));
@@ -522,7 +526,10 @@ export function reviewSections(
       return value !== undefined && value !== '' && value !== SECRET_LATER;
     });
     if (fields.length === 0) continue;
-    const lines = under(step.choiceIndex === stackIndex ? STACK_SECTION_TITLE : (choice?.title ?? step.title));
+    // The assistants and roles steps share one card, under their section's title (PANT-3336).
+    const lines = under(
+      step.choiceIndex === stackIndex ? STACK_SECTION_TITLE : (choice?.title ?? step.section?.title ?? step.title),
+    );
     for (const field of fields) {
       const value = answers[field.name] as AnswerValue;
       lines.push(`${plainLabel(field.label)}: ${field.kind === 'secret' ? 'set' : shown(field, value)}`);

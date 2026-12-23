@@ -67,6 +67,14 @@ export function testRegistry(extra: readonly AdapterDescriptor<string>[] = []): 
 /** The three answers of the simplest path. */
 export const IDENTITY = { slug: 'studio', brand: 'Example Studio', blurb: 'Design consulting.' } satisfies Answers;
 
+/** What Enter answers to the assistants and roles steps (PANT-3336): one each, an external receptionist. */
+export const ROLE_DEFAULTS = {
+  'assistant.mode': 'each',
+  'role.template': 'external-receptionist',
+  'role.assistant': IDENTITY.slug,
+  'role.knowledge': 'public',
+} satisfies Answers;
+
 /** What Enter answers to "Where it runs" (s11-where-it-runs): this machine, started by hand, a hosted model. */
 export const WHERE_DEFAULTS = {
   'where.place': 'this-machine',

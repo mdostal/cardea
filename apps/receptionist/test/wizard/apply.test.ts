@@ -31,7 +31,7 @@ import {
   setupHome,
   snapshot,
 } from './setup-support.js';
-import { scriptedPrompter, testRegistry, WHERE_DEFAULTS } from './support.js';
+import { ROLE_DEFAULTS, scriptedPrompter, testRegistry, WHERE_DEFAULTS } from './support.js';
 
 // Distinctive and not shaped like any provider's key, so the repository scan stays clean.
 const TYPED = 'sentinel-typed-7f3a9c2e-never-shown';
@@ -111,6 +111,9 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
     ).toEqual([
       ['settings_changed', 'recording.audio_default', 'not_chosen', 'true', 'cli', OS_USER],
       ['adapter_changed', 'adapters.numbers', 'none', 'numbers.alpha', 'cli', OS_USER],
+      // The role's audience, and its knowledge levels by their key alone (PANT-3336).
+      ['settings_changed', 'persona.audience', null, 'outside', 'cli', OS_USER],
+      ['settings_changed', 'knowledge.levels', null, null, 'cli', OS_USER],
       // The screening rules are audited by their key alone.
       ['settings_changed', 'response_rules.screening', null, null, 'cli', OS_USER],
     ]);
@@ -308,6 +311,7 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
       answers: {
         ...plainAnswers('studio'),
         type: 'incoming-calls',
+        ...ROLE_DEFAULTS,
         'phone.skip': false,
         'where.skip': false,
         ...WHERE_DEFAULTS,

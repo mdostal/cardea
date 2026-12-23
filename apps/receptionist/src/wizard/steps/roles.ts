@@ -184,6 +184,8 @@ export function pairingStep(answers: Answers, onFile?: RolesOnFile): CoreWizardS
         required: true,
         choices,
         ...(choices[0] === undefined ? {} : { default: choices[0] }),
+        // One each leaves one choice, the role's own: it is taken without asking and shown on the review.
+        ...(choices.length === 1 ? { silent: true } : {}),
         options: choices.map((slug) => ({
           value: slug,
           label: slug === ownSlug(answers) ? `${slug} (its own)` : slug,
