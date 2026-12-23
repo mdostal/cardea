@@ -4,18 +4,8 @@
 // to agree, and goes stale when its setting changed since it was drafted.
 //
 // Audit rows name the key only: the values are text the loop drafted, and stay out of the log.
-import { type AuditActor, type AuditSurface, type ConfirmedVia, SETTINGS_CHANGED, writeAudit } from '../log/audit.js';
-import {
-  type ImproveSettingsOf,
-  improveOf,
-  improveSettingsIn,
-  isImproveSettingKey,
-  withImproveSettings,
-} from '../settings/improve.js';
-import { SettingsError } from '../settings/schema.js';
-import { readSettings, writeSettings } from '../settings/service.js';
-import type { ReceptionistStore } from '../store/receptionist-store.js';
-import type { Store } from '../store/sqlite.js';
+
+import type { JudgeArea } from '../calls/judge-facts.js';
 import {
   type AutoKind,
   type ImproveChange,
@@ -24,8 +14,19 @@ import {
   type ImproveSettings,
   ImproveUndoError,
   type ImproveVersion,
+} from '../core/improve.js';
+import { type AuditActor, type AuditSurface, type ConfirmedVia, SETTINGS_CHANGED, writeAudit } from '../log/audit.js';
+import type { ReceptionistStore } from '../store/receptionist-store.js';
+import type { Store } from '../store/sqlite.js';
+import {
+  type ImproveSettingsOf,
+  improveOf,
+  improveSettingsIn,
+  isImproveSettingKey,
+  withImproveSettings,
 } from './improve.js';
-import type { JudgeArea } from './judge-facts.js';
+import { SettingsError } from './schema.js';
+import { readSettings, writeSettings } from './service.js';
 
 /** Who a change is recorded as made by. */
 export interface ImproveBy {

@@ -3,8 +3,8 @@
 // what it found, and is refused once a later change touched the same key. A proposal is accepted as a version, or
 // goes stale when its setting changed since. Invented wording only.
 import { describe, expect, it } from 'vitest';
-import { ImproveUndoError } from '../../src/calls/improve.js';
-import { improveStore } from '../../src/calls/improve-store.js';
+import { ImproveUndoError } from '../../src/core/improve.js';
+import { improveStore } from '../../src/settings/improve-store.js';
 import { ReceptionistStores } from '../../src/store/receptionist-store.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { settingsHome } from '../settings/helpers.js';

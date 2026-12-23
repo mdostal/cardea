@@ -29,7 +29,6 @@ import {
   type TrustedRules,
 } from '@cardea/conversation';
 import { z } from 'zod';
-import type { DraftedChange, DraftRequest, ImproveSettings, Simulated } from '../calls/improve.js';
 import { type CallScore, judgeCall } from '../calls/judge.js';
 import { JUDGE_AREAS, type JudgeArea, type JudgeInput, type JudgeLine } from '../calls/judge-facts.js';
 import type { ConsoleTimers } from '../channels/console/session.js';
@@ -49,6 +48,7 @@ import { readReceptionistFile } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import { type CallJudge, openCallJudge } from './call-judge.js';
+import type { DraftedChange, DraftRequest, ImproveSettings, Simulated } from './improve.js';
 import type { AdapterMechanism } from './main.js';
 import { openTrialReceptionist } from './stored-try.js';
 

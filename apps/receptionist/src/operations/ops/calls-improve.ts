@@ -8,13 +8,13 @@
 // is refused once a later change touched the same keys.
 import { LlmError } from '@cardea/conversation';
 import { z } from 'zod';
-import { type ImproveChange, ImproveUndoError, improveCall } from '../../calls/improve.js';
-import type { ImproveBy, ImproveStore, StoredProposal, StoredVersion } from '../../calls/improve-store.js';
 import { CallJudgeError } from '../../calls/judge.js';
 import { JUDGE_AREAS, type JudgeArea, readJudgeInput } from '../../calls/judge-facts.js';
 import { withApprovalsStore } from '../../control/approvals/store.js';
 import { CallImproveError, type CallImprover } from '../../core/call-improve.js';
+import { type ImproveChange, ImproveUndoError, improveCall } from '../../core/improve.js';
 import { acceptNeedsAPerson, IMPROVE_SETTING_KEYS, isImproveSettingKey } from '../../settings/improve.js';
+import type { ImproveBy, ImproveStore, StoredProposal, StoredVersion } from '../../settings/improve-store.js';
 import { SettingsError } from '../../settings/schema.js';
 import type { Slug } from '../../store/slug.js';
 import { OperationError } from '../registry.js';

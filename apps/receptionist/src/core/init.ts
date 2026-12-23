@@ -25,7 +25,6 @@ import { join } from 'node:path';
 import type { DoctorFinding } from '@cardea/conversation';
 import type { PublicKnowledgeReader } from '@cardea/conversation/public';
 import { z } from 'zod';
-import { improveStore } from '../calls/improve-store.js';
 import { callRecordsFromStores } from '../calls/sqlite-store.js';
 import { mkdirPrivate, openPrivate } from '../home/guards.js';
 import type { HomePath } from '../home/resolve.js';
@@ -40,6 +39,7 @@ import type {
   OperationServices,
   ReceptionistSummary,
 } from '../operations/types.js';
+import { improveStore } from '../settings/improve-store.js';
 import type { TypeId } from '../settings/schema.js';
 import { type SeedChoices, seedSettings } from '../settings/service.js';
 import {

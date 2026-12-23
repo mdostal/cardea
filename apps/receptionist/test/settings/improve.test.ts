@@ -4,9 +4,9 @@
 // in a stored document like any other operator text. Invented wording only.
 import { firstNumberLimits } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
-import { AUTO_KIND_KEYS as CORE_AUTO_KIND_KEYS } from '../../src/calls/improve.js';
 import { consoleContact } from '../../src/channels/console/adapter.js';
 import { storedSettings } from '../../src/cli/services.js';
+import { AUTO_KIND_KEYS as CORE_AUTO_KIND_KEYS } from '../../src/core/improve.js';
 import { openReceptionistRuntime } from '../../src/core/receptionist-runtime.js';
 import { deskSectionOf } from '../../src/screening/rules-text.js';
 import { AUTO_KIND_KEYS, improveOf, inQuestionOrder } from '../../src/settings/improve.js';

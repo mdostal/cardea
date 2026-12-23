@@ -6,7 +6,6 @@ import type { PublicKnowledgeReader } from '@cardea/conversation/public';
 import type { ZodTypeAny, z } from 'zod';
 import type { AccountRules, AccountRulesChange } from '../answers/account-rules.js';
 import type { AnswerRules, AnswerRulesChange } from '../answers/rules.js';
-import type { ImproveBy, ImproveStore } from '../calls/improve-store.js';
 import type { CallScore } from '../calls/judge.js';
 import type { JudgeInput } from '../calls/judge-facts.js';
 import type { CallRecordsAccess } from '../calls/records.js';
@@ -33,6 +32,7 @@ import type { MeetingStateEntry, MeetingStoreState, MeetingTarget, StoredMeeting
 import type { SyncFailure } from '../meetings/sync-state.js';
 import type { HandWay } from '../meetings/ways.js';
 import type { OperatorAddressService } from '../operator-address/service.js';
+import type { ImproveBy, ImproveStore } from '../settings/improve-store.js';
 import type { Slug } from '../store/slug.js';
 import type { ReceptionistState } from '../store/system-store.js';
 import type { TakeoverAccess, TakeoverActor } from '../takeover/types.js';
