@@ -155,6 +155,35 @@ describe('contacts_sink.rolodex in serve mode', () => {
     expect(JSON.stringify({ source: body.source, outside })).not.toContain(INJECTION);
   });
 
+  it('puts a networking account in the labelled summary, under fixed labels, since Rolodex has no networking fields (PANT-3325)', async () => {
+    const fake = fakeRolodex();
+    const base = proposalOf();
+    const proposal = {
+      ...base,
+      untrusted: {
+        ...base.untrusted,
+        networking: {
+          whatTheyDo: 'Bookkeeping systems for small studios.',
+          whoTheyServe: 'Design studios.',
+          referralFit: `Pays 10% on referrals. ${INJECTION}`,
+        },
+      },
+    };
+    await sink(SERVE, fake).propose(proposal);
+    const body = fake.seen[0]?.body as { contact: { untrusted: Record<string, unknown> } };
+    expect(body.contact.untrusted.summary).toBe(
+      [
+        proposal.untrusted.summary,
+        'What they do: Bookkeeping systems for small studios.',
+        'Who they serve: Design studios.',
+        `Referrals: Pays 10% on referrals. ${INJECTION}`,
+      ].join('\n'),
+    );
+    expect(body.contact.untrusted).not.toHaveProperty('networking');
+    const { untrusted: _, ...outside } = body.contact;
+    expect(JSON.stringify(outside)).not.toContain('Pays 10%');
+  });
+
   it('sends only phones and handles shaped like one, since Rolodex keeps them unlabelled', async () => {
     const fake = fakeRolodex();
     const proposal = proposalOf();
