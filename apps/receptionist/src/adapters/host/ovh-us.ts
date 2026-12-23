@@ -1,6 +1,6 @@
 import type { AdapterDescriptor, Secret } from '@cardea/conversation';
 import { z } from 'zod';
-import type { HostAdapter } from '../../contracts/host.js';
+import { type HostAdapter, OrderNotPlaced } from '../../contracts/host.js';
 
 export const OVH = 'host.ovh-us';
 export const regions = ['US-EAST-VA', 'US-WEST-OR'] as const;
@@ -82,7 +82,7 @@ export function ovhUs(send: typeof fetch = fetch): HostAdapter {
     async rent(offer, token) {
       const current = await quote(offer.region);
       if (offer.provider !== OVH || offer.plan !== current.plan || offer.monthlyUsd !== current.monthlyUsd)
-        throw new Error('Offer changed. Request a new quote.');
+        throw new OrderNotPlaced('Offer changed. Request a new quote.');
       const { cartId } = z
         .object({ cartId: z.string().regex(/^[a-zA-Z0-9-]+$/) })
         .parse(await request('/order/cart', token, { ovhSubsidiary: 'US' }));
@@ -102,7 +102,7 @@ export function ovhUs(send: typeof fetch = fetch): HostAdapter {
         .object({ prices: z.object({ withTax: z.object({ currencyCode: z.literal('USD'), value: z.number() }) }) })
         .parse(await request(checkout, token));
       if (preview.prices.withTax.value !== Number(offer.monthlyUsd))
-        throw new Error('Checkout total differs from the approved amount.');
+        throw new OrderNotPlaced('Checkout total differs from the approved amount.');
       const { orderId: order } = z
         .object({ orderId: id })
         .parse(await request(checkout, token, { autoPayWithPreferredPaymentMethod: true }));

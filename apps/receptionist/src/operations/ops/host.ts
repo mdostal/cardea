@@ -1,10 +1,12 @@
-import { writeFile } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { code, HETZNER, resourceId } from '../../adapters/host/hetzner.js';
 import { cubePlan, datacenterId, IONOS, location as ionosLocation } from '../../adapters/host/ionos.js';
 import { OVH, regions, serviceName } from '../../adapters/host/ovh-us.js';
 import { instanceId, VULTR, vultrPlan, vultrRegion } from '../../adapters/host/vultr.js';
+import { OrderNotPlaced } from '../../contracts/host.js';
 import { rentSummary } from '../../where/rental.js';
 import { OperationError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
@@ -116,6 +118,35 @@ async function call<T>(run: () => Promise<T>): Promise<T> {
     );
   }
 }
+// A rent order whose outcome is unknown: written before the provider is asked to buy, removed once it answers.
+const PENDING = 'host-pending-';
+const pendingRecord = z.strictObject({ label: z.string(), provider: z.string(), region: z.string(), plan: z.string() });
+async function pendingOrders(home: string): Promise<z.infer<typeof pendingRecord>[]> {
+  const names = await readdir(home).catch(() => [] as string[]);
+  const orders = [];
+  for (const name of names.filter((n) => n.startsWith(PENDING) && n.endsWith('.json')).sort()) {
+    const read = pendingRecord.safeParse(
+      await readFile(join(home, name), 'utf8')
+        .then(JSON.parse)
+        .catch(() => undefined),
+    );
+    if (read.success) orders.push(read.data);
+  }
+  return orders;
+}
+async function rentWarning(ctx: OperationContext): Promise<string> {
+  const orders = await pendingOrders(ctx.home);
+  if (orders.length === 0) return '';
+  const list = orders.map((o) => `${o.label} (${o.provider} ${o.region} ${o.plan})`).join(', ');
+  return `Warning: an earlier order has an unknown outcome: ${list}. Check the provider for it before renting again, then delete ${PENDING}<label>.json from the Cardea home.`;
+}
+function unknownOutcome(provider: string, label: string): string {
+  if (provider === OVH)
+    return `OVH US order ${label} has an unknown outcome. Check your OVH US orders for one placed now before renting again.`;
+  const where =
+    provider === HETZNER ? 'a Hetzner server' : provider === IONOS ? 'an IONOS data center' : 'a Vultr instance';
+  return `Order ${label} has an unknown outcome. Look for ${where} named ${label} before renting again.`;
+}
 export const hostQuote: Operation<typeof quoteInput, typeof quoteOutput> = {
   name: 'host.quote',
   description: 'Show current monthly server prices in USD.',
@@ -142,7 +173,7 @@ export const hostRent: Operation<typeof rentInput, typeof rentOutput> = {
   slugArg: 'slug',
   input: rentInput,
   output: rentOutput,
-  confirm: { required: () => true, scriptable: false, describe: rentSummary },
+  confirm: { required: () => true, scriptable: false, describe: rentSummary, preview: rentWarning },
   async handler(ctx, input) {
     const token = credential(ctx, input.provider);
     const adapter = adapterFor(ctx, input.provider);
@@ -160,7 +191,23 @@ export const hostRent: Operation<typeof rentInput, typeof rentOutput> = {
         throw new OperationError('Cannot claim this order. Check provider orders before requesting another rental.');
       }
     }
-    const order = await call(() => adapter.rent(input, token));
+    // Each order has its own name at the provider, so one whose answer is lost can be found there (PANT-3323).
+    const label = `cardea-${input.slug}-${randomBytes(4).toString('hex')}`;
+    const pending = join(ctx.home, `${PENDING}${label}.json`);
+    const record = { label, provider: input.provider, region: input.region, plan: input.plan };
+    await writeFile(pending, JSON.stringify(record), { flag: 'wx', mode: 0o600 });
+    let order: Awaited<ReturnType<typeof adapter.rent>>;
+    try {
+      order = await adapter.rent({ ...input, label }, token);
+    } catch (error) {
+      // Never return a provider response body or transport exception to a caller.
+      if (!(error instanceof OrderNotPlaced)) throw new OperationError(unknownOutcome(input.provider, label));
+      await rm(pending, { force: true });
+      throw new OperationError(
+        'The provider did not take the order; nothing was bought. Check the offer and permissions before retrying.',
+      );
+    }
+    await rm(pending, { force: true });
     if (input.provider === HETZNER)
       return {
         ...order,
