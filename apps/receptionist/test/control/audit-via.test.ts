@@ -179,6 +179,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       },
     },
   },
+  'intake.apply': {
+    input: { slug: 'studio', name: 'first-interview' },
+    output: { created: [{ id: 'one', slug: 'front-desk' }], skipped: [], connections: [], next: 'cardea start' },
+  },
   'intake.remove': {
     input: { slug: 'studio', name: 'first-interview' },
     output: { name: 'first-interview', removed: true },

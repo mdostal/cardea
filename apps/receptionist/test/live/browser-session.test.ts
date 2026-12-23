@@ -263,9 +263,9 @@ describe('a browser signed in with a pairing code', () => {
       'inbound.cheatsheet',
       // The setup interview (PANT-3289) is on the CLI, API and MCP; the review screen comes with S16-10.
       'intake.draft',
-      'intake.list',
       'intake.remove',
       'intake.show',
+      'intake.ways',
       'knowledge.add',
       'knowledge.approve',
       'knowledge.draft',
