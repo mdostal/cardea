@@ -49,6 +49,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'brain.model                         off',
         'brain.timeout_ms                    20000',
         'brain.max_thoughts                  4',
+        'judge.model                         off',
         'text.idle_minutes                   30',
         'text.messages_per_minute            20',
         'text.sessions_per_contact_day       10',

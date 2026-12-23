@@ -144,6 +144,7 @@ import {
   isIntroLink,
   JOIN_KINDS,
   JOINERS_MAX,
+  judgeModelOf,
   LEVELS,
   MEETING_ADDRESS,
   MEETING_DISPLAY_NAME_MAX,
@@ -940,6 +941,17 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<string | undefined>,
   'brain.timeout_ms': brainNumber('timeout_ms'),
   'brain.max_thoughts': brainNumber('max_thoughts'),
+  // Protected: a finished call then goes to another model, at its own cost (PANT-3286, D41).
+  'judge.model': {
+    allowed: `off, a model name of the receptionist's llm provider, or llm.<adapter>/<model> (at most ${BRAIN_MODEL_MAX} characters)`,
+    parse: (value) => {
+      if (value === 'off') return undefined;
+      return value.length <= BRAIN_MODEL_MAX && BRAIN_MODEL_PATTERN.test(value) ? value : INVALID;
+    },
+    read: judgeModelOf,
+    write: (document, value) => ({ ...document, judge: value === undefined ? {} : { model: value } }),
+    raises: (from, to) => to !== undefined && to !== from,
+  } satisfies Settable<string | undefined>,
   'text.idle_minutes': textLimit('idle_minutes'),
   'text.messages_per_minute': textLimit('messages_per_minute'),
   'text.sessions_per_contact_day': textLimit('sessions_per_contact_day'),
@@ -1506,6 +1518,7 @@ function view(
     { setting: 'brain.model', value: brainOf(document).model ?? 'off' },
     { setting: 'brain.timeout_ms', value: brainOf(document).timeout_ms },
     { setting: 'brain.max_thoughts', value: brainOf(document).max_thoughts },
+    { setting: 'judge.model', value: judgeModelOf(document) ?? 'off' },
     ...Object.entries(textLimitsOf(document)).map(([key, value]) => ({ setting: `text.${key}`, value })),
     // Each connected text channel: its adapter id and audience; its settings are shown by `channels list`.
     ...(document.channels ?? []).map((entry) => ({

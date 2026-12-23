@@ -88,7 +88,7 @@ A browser signed in with a code from `cardea ui pair` holds a `ui` token: `read`
 | --- | --- |
 | Shell, approvals, devices | `receptionist.list`, `approvals.list`, `ui.sessions.list`, `ui.sessions.revoke` |
 | Live call | `calls.live.list`, `calls.live.say`, `.take`, `.release`, `.forward`, `.end`, and the event stream |
-| Calls and messages | `calls.list`, `calls.show`, `calls.events`, `messages.list`, `messages.show`, `messages.mark_read` |
+| Calls and messages | `calls.list`, `calls.show`, `calls.judge`, `calls.score`, `calls.events`, `messages.list`, `messages.show`, `messages.mark_read` |
 | Character | `character.gallery`, `character.voices`, `character.sample`; `character.place` as a request only |
 | Settings and setup | `settings.show`, `settings.set`, `settings.install.show`, `wizard.next`, `wizard.stack`, `receptionist.add`; `settings.wizard` and `settings.install.set` as requests only |
 | Talk | `talk.start`, `talk.say`, `talk.end`, `talk.voice` |
@@ -115,6 +115,8 @@ Each operation reads only the named receptionist's own file (D10).
 | `calls.list` | `cardea calls list <slug>` | `read` | Calls, newest first: ids, times, channel, runtime and model ids, outcome, the message id, recording state, `recording_mode` (`audio` or `transcript_only`) and `vouched_by` (`channel` when the channel vouched for the caller, `terminal` when the operator did with `cardea talk --vouched`, null for a claim) |
 | `usage.list` | `cardea usage list <slug> [--limit <n>]` | `read` | Finished calls and meetings, newest first, each with its usage facts per adapter: carrier and STT time in `ms`, TTS `chars`, model `input_tokens` and `output_tokens`. Amounts only, no prices ([usage](usage.md)) |
 | `calls.show` | `cardea calls show <slug> <id>` | `read` (`read_sensitive` for summary and transcript) | One call with its counters and `recording_mode`; with `read_sensitive`, also its summary, transcript and the carrier's audio recording ids |
+| `calls.judge` | `cardea calls judge <id> [--slug <slug>]` | `read_sensitive`, `write` | Scores a finished call from 0 to 100 with the model set as `judge.model`, and keeps the score ([scorecard](scorecard.md)). It sends the transcript and notes to that model. Quotes and reasons are under `untrusted` |
+| `calls.score` | `cardea calls score <id> [--slug <slug>]` | `read_sensitive` | The kept score (or null), beside your own review and another note-taker's notes when there are any |
 | `calls.recording.stop` | `cardea calls recording-stop <slug> <session-id>` | `write`, with a confirmation (`--yes` on the CLI) | Stops the recording of a live call (`docs/recording.md`): `recording: "stopped"` and whether this call changed it. A call that is not live fails with `call_not_live` |
 | `calls.recording.start` | `cardea calls recording-start <slug> <session-id>` | `write`, with a confirmation; not on MCP | Speaks the recording announcement to the caller, then starts the audio recording of a live call: `recording: "recording"`. Refused once the caller asked to stop, and where the channel cannot record audio |
 
@@ -270,7 +272,7 @@ The text channels of a receptionist ([channels.md](channels.md)). All four are o
 | `channels.audience` | `cardea channels audience <slug> <adapter> operator_only\|guests` | approval-required to `guests`; confirmed to `operator_only`; `admin` | Widening to `guests` only creates a pending approval, whatever `confirm` says. Narrowing runs with `confirm` equal to its description |
 | `channels.disconnect` | `cardea channels disconnect <slug> <adapter>` | confirmed (`--yes` on the CLI); `admin` | Runs with `confirm` equal to its description: open sessions finish, then the entry, its secrets and its route binding are removed |
 
-`settings.set` refuses the `channels` key on every surface: only these operations write it. `notices.include_summary`, `identity.self_pairing`, `memory.mention_first`, `brain.model` and `chattiness` are protected keys of `settings.set`, so over the API and MCP they only create a pending approval. `chattiness` is protected because it changes the fixed rules text (D41). The `persona.*` keys (`persona.offers.add`, `persona.offers.remove`, `persona.fillers`, `persona.examples.add`, `persona.examples.remove`, `persona.department`, `persona.purpose`, PANT-3003) are protected too, because callers hear their text ([screening.md](screening.md#what-can-you-do)).
+`settings.set` refuses the `channels` key on every surface: only these operations write it. `notices.include_summary`, `identity.self_pairing`, `memory.mention_first`, `brain.model`, `judge.model` and `chattiness` are protected keys of `settings.set`, so over the API and MCP they only create a pending approval. `chattiness` is protected because it changes the fixed rules text (D41). The `persona.*` keys (`persona.offers.add`, `persona.offers.remove`, `persona.fillers`, `persona.examples.add`, `persona.examples.remove`, `persona.department`, `persona.purpose`, PANT-3003) are protected too, because callers hear their text ([screening.md](screening.md#what-can-you-do)).
 
 A change made with an exact `confirm` over the API or MCP is recorded as typed (`ChangeBy.typedConfirmation`): it lets a narrowing or a disconnect through and is never accepted for a widening, which needs a person at a terminal.
 

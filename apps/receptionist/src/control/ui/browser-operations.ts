@@ -46,6 +46,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'calls.review': 'run',
   'calls.reviews': 'run',
   'calls.review.export': 'run',
+  'calls.judge': 'run',
+  'calls.score': 'run',
   'calls.events': 'run',
   'messages.list': 'run',
   'messages.show': 'run',

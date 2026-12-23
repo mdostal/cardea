@@ -15,6 +15,7 @@ import { approvalsListOperation } from './ops/approvals.js';
 import { BOOKING_OPERATIONS } from './ops/booking.js';
 import { callsEventsOperation, callsLiveListOperation } from './ops/call-events.js';
 import { callsCompareOperation, callsListOperation, callsShowOperation } from './ops/calls.js';
+import { callsJudgeOperation, callsScoreOperation } from './ops/calls-judge.js';
 import {
   callsLiveEndOperation,
   callsLiveForwardOperation,
@@ -139,6 +140,8 @@ export const ALL_OPERATIONS = [
   callsReviewOperation,
   callsReviewsOperation,
   callsReviewExportOperation,
+  callsJudgeOperation,
+  callsScoreOperation,
   callsLiveListOperation,
   callsEventsOperation,
   uiSessionsListOperation,
