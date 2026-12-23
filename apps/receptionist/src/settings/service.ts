@@ -36,6 +36,7 @@ import {
 } from '../channels/autonomy.js';
 import { isChannel } from '../channels/kind.js';
 import { type InstalledCharacter, readInstalledCharacter } from '../character/store.js';
+import { PUSH_KINDS } from '../contracts/push.js';
 import { OFFER_KINDS, type OfferKind } from '../contracts/screening.js';
 import { SECRETS_CAPABILITY } from '../core/adapters.js';
 import type { HomePath } from '../home/resolve.js';
@@ -137,6 +138,8 @@ import {
   describeIssues,
   effectiveRepliesHold,
   elevationOf,
+  HANDOVER_WAIT_SECONDS,
+  handoverWaitSecondsOf,
   INTRO_LINKS_MAX,
   INTRO_POST,
   INTRO_TEXT_MAX,
@@ -165,6 +168,7 @@ import {
   type PronunciationMap,
   parseSettingsDocument,
   pronunciationsOf,
+  pushKindOn,
   RECALL_LIMITS,
   REPLIES_EXPIRE_DAYS,
   RETENTION_DAYS_MAX,
@@ -903,6 +907,31 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     write: (document, value) => ({ ...document, identity: { self_pairing: value } }),
     raises: (from, to) => !from && to,
   } satisfies Settable<boolean>,
+  // Push notifications to the operator's browsers (s12-push), one switch per kind; the body never holds caller text.
+  ...Object.fromEntries(
+    PUSH_KINDS.map((kind) => [
+      `push.${kind}`,
+      {
+        allowed: 'true or false',
+        parse: bool,
+        read: (document: SettingsDocument) => pushKindOn(document, kind),
+        write: (document: SettingsDocument, value: boolean) => ({
+          ...document,
+          push: { ...document.push, [kind]: value },
+        }),
+      } satisfies Settable<boolean>,
+    ]),
+  ),
+  'handover.wait_seconds': {
+    allowed: `a whole number from ${HANDOVER_WAIT_SECONDS.min} to ${HANDOVER_WAIT_SECONDS.max}`,
+    parse: (value) => {
+      if (!/^[1-9][0-9]{0,2}$/.test(value)) return INVALID;
+      const n = Number(value);
+      return n >= HANDOVER_WAIT_SECONDS.min && n <= HANDOVER_WAIT_SECONDS.max ? n : INVALID;
+    },
+    read: handoverWaitSecondsOf,
+    write: (document, value) => ({ ...document, handover: { wait_seconds: value } }),
+  } satisfies Settable<number>,
   // An explicit grant replaces owner-only access.
   'knowledge.levels': {
     allowed: 'comma-separated knowledge level ids or none',
@@ -1537,6 +1566,8 @@ function view(
     { setting: 'notices.include_summary', value: document.notices?.include_summary ?? false },
     { setting: 'identity.self_pairing', value: document.identity?.self_pairing ?? false },
     { setting: 'contacts_sink.auto_send', value: document.contacts_sink?.auto_send ?? false },
+    ...PUSH_KINDS.map((kind) => ({ setting: `push.${kind}`, value: pushKindOn(document, kind) })),
+    { setting: 'handover.wait_seconds', value: handoverWaitSecondsOf(document) },
     {
       setting: 'knowledge.levels',
       value: document.knowledge?.levels === undefined ? 'owner default' : document.knowledge.levels.join(',') || 'none',
