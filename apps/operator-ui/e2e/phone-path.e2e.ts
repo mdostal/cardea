@@ -185,7 +185,7 @@ it('S12.14: a code from a real terminal signs the phone in, a push opens its app
   // Headless Chromium has nowhere to show a notification (`getNotifications()` stays empty), so the worker
   // records what its push handler asked to show, and still shows it.
   await worker.evaluate(() => {
-    const scope = self as unknown as ServiceWorkerGlobalScope & { cardeaShown: unknown[] };
+    const scope = self as unknown as { cardeaShown: unknown[] };
     scope.cardeaShown = [];
     const show = ServiceWorkerRegistration.prototype.showNotification;
     ServiceWorkerRegistration.prototype.showNotification = function record(title, options) {
@@ -209,7 +209,9 @@ it('S12.14: a code from a real terminal signs the phone in, a push opens its app
   expect(notification?.options).toMatchObject({ tag: `approval:${approvalId}`, data: { url: approvalUrl } });
   // The notification is clicked in the worker; a person's click lets it bring the window forward.
   await worker.evaluate(async (options) => {
-    WindowClient.prototype.focus = function focus(this: WindowClient) {
+    // The test's types know no worker globals; `WindowClient` is one in the service worker.
+    const client = (self as unknown as { WindowClient: { prototype: { focus(): Promise<unknown> } } }).WindowClient;
+    client.prototype.focus = function focus() {
       return Promise.resolve(this);
     };
     const click = new Event('notificationclick') as Event & { waitUntil(p: Promise<unknown>): void };

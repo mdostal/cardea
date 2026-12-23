@@ -162,7 +162,11 @@ try {
   pending.push(approvalId);
   await until(async () => (await pushes()).length > 0, 120_000, 'the approval push on the phone');
   const body = JSON.parse((await pushes())[0]);
-  if (JSON.stringify(Object.keys(body).sort()) !== '["id","kind"]' || body.kind !== 'approval' || body.id !== approvalId) {
+  if (
+    JSON.stringify(Object.keys(body).sort()) !== '["id","kind"]' ||
+    body.kind !== 'approval' ||
+    body.id !== approvalId
+  ) {
     fail(`the approval push carried ${JSON.stringify(body)}`);
   }
   say('4. the approval push reached the phone as {kind, id}; tap its notification on the phone');
@@ -182,7 +186,8 @@ try {
   );
   const handover = (await pushes()).slice(before).map((text) => JSON.parse(text));
   const push = handover.find((p) => p.kind === 'handover');
-  if (push === undefined || Object.keys(push).length !== 2) fail(`no handover push as {kind, id}: ${JSON.stringify(handover)}`);
+  if (push === undefined || Object.keys(push).length !== 2)
+    fail(`no handover push as {kind, id}: ${JSON.stringify(handover)}`);
   const events = await api('calls.events', { slug, session_id: push.id, limit: 500 });
   const states = (events.body?.data?.events ?? []).filter((e) => e.type === 'handover.state').map((e) => e.data.state);
   if (JSON.stringify(states) !== '["waiting","message_taken"]') fail(`the handover went ${JSON.stringify(states)}`);
