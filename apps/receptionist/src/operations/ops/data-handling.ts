@@ -114,6 +114,8 @@ export const contactsForgetOperation: Operation<typeof forgetInput, typeof forge
   },
   async handler(ctx, input) {
     const result = await withData(ctx, input.slug, (data) => data.forget(refOf(input), by(ctx)));
+    // Database copies kept from earlier updates still hold the person: they go too (PANT-3318).
+    const copies = result.found ? await discardUpdateCopies(ctx) : [];
     return {
       receptionist: input.slug,
       found: result.found,
@@ -121,10 +123,24 @@ export const contactsForgetOperation: Operation<typeof forgetInput, typeof forge
       erased: result.erased,
       recordings: { deleted: result.recordings.deleted, held_by_provider_not_erased: result.recordings.held },
       held_recording_ids: result.heldRecordingIds,
-      notes: result.notes,
+      notes: [...result.notes, ...copies],
     };
   },
 };
+
+/** Deletes the database copies earlier updates kept; returns a note when one has to stay. */
+async function discardUpdateCopies(ctx: OperationContext): Promise<string[]> {
+  try {
+    const { pendingKept } = (await ctx.services.update?.discardBackups(ctx.home)) ?? { pendingKept: false };
+    return pendingKept
+      ? [
+          'An update that has not finished keeps a database copy that still holds this person; it is deleted when the update ends.',
+        ]
+      : [];
+  } catch (error) {
+    return [`The database copies kept from earlier updates could not be deleted: ${(error as Error).message}`];
+  }
+}
 
 // --- memory.export -----------------------------------------------------------------------------
 

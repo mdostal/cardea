@@ -77,6 +77,7 @@ import {
 } from '../recording/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
 import { type MeetingStance, meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.js';
+import { improveOf, inQuestionOrder } from '../settings/improve.js';
 import { personaOf, referralOf } from '../settings/persona.js';
 import {
   bookingOf,
@@ -134,6 +135,8 @@ export interface MeetingPath {
    * a function where that changes while the meeting runs (`meetings.stance` `auto`, PANT-3281).
    */
   stance?: MeetingStance | (() => 'host' | 'meeting');
+  /** A host model's `end`, held back so that it first asks whether there is anything else (PANT-3307). */
+  proposeEnd?(): boolean;
   /** Puts the meeting's rules around the engine's conversations (meetings/behaviour). */
   wrap(host: ConversationHost): ConversationHost;
 }
@@ -282,7 +285,11 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
      */
     const frontDesk = async (document: object): Promise<FrontDesk> => {
       const persona = personaOf(document);
-      const readable = persona.examples.length === 0 ? new Set<string>() : await readableLevelIds(store, audience);
+      const improve = improveOf(document);
+      const readable =
+        persona.examples.length === 0 && improve.knowledge_drafts.length === 0
+          ? new Set<string>()
+          : await readableLevelIds(store, audience);
       return {
         offers: persona.offers,
         examples: persona.examples.filter((example) => readable.has(example.level)).map((example) => example.text),
@@ -290,6 +297,11 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         fillers: persona.fillers && (deps.trial !== undefined || deps.path.channelKind !== 'message'),
         ...(persona.department === undefined ? {} : { department: persona.department }),
         ...(persona.purpose === undefined ? {} : { purpose: persona.purpose }),
+        // What the improvement loop wrote (PANT-3316): style notes everywhere, knowledge drafts at the private level.
+        ...(improve.style_notes.length === 0 ? {} : { styleNotes: improve.style_notes }),
+        ...(improve.knowledge_drafts.length === 0 || !readable.has('private')
+          ? {}
+          : { knowledgeDrafts: improve.knowledge_drafts }),
         ...referralOf(persona),
         ...(persona.playbook === undefined ? {} : { playbook: persona.playbook }),
       };
@@ -304,8 +316,13 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         const chattiness = chattinessSettingOf(document);
         const withPersona = persona ? { ...setup, characterPersona: persona } : setup;
         const withManner = chattiness === undefined ? withPersona : { ...withPersona, chattiness };
+        // The order the improvement loop chose for the screening questions (PANT-3316); the rest keep their place.
+        const ordered = {
+          ...withManner,
+          questions: inQuestionOrder(withManner.questions, improveOf(document).question_order),
+        };
         const desk = await frontDesk(document);
-        const configured = deps.trial === undefined ? { ...withManner, desk } : trialSetup(withManner, desk);
+        const configured = deps.trial === undefined ? { ...ordered, desk } : trialSetup(ordered, desk);
         if (meeting === undefined) return configured;
         // A meeting hears the character's name, as the opening line and the shown name say (PANT-2801).
         const named = {
@@ -882,7 +899,13 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           ...(takeover === undefined && meeting === undefined ? {} : { wrapEngine: steered }),
           ...(meeting === undefined
             ? {}
-            : { policy: meetingScreeningPolicy((mode) => meeting.openingLine(mode), meeting.stance ?? 'meeting') }),
+            : {
+                policy: meetingScreeningPolicy(
+                  (mode) => meeting.openingLine(mode),
+                  meeting.stance ?? 'meeting',
+                  meeting.proposeEnd,
+                ),
+              }),
         }),
       );
 

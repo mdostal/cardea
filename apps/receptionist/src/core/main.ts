@@ -124,6 +124,7 @@ import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
 import { claimReport, reportText, yesterday } from '../triage/report.js';
 import { readTunnelStatus } from '../tunnel/status.js';
+import { createUpdateServices } from '../update/services.js';
 import { createWhereServices } from '../where/services.js';
 import { createSetupServices } from '../wizard/setup.js';
 import { openAccountMemory } from './account-memory.js';
@@ -142,6 +143,7 @@ import {
 import { agentChannelFindings, createAgentPeerServices, createAgentPeers } from './agent-peers.js';
 import { createBookingServices } from './booking.js';
 import { createCalendarBusy } from './calendar-busy.js';
+import { openCallImprover } from './call-improve.js';
 import { openCallJudge } from './call-judge.js';
 import { hasWaitingMemory, openCallerCards, startCardRetries } from './caller-cards.js';
 import { bookingNoticeFindings, createChannelsServices } from './channels-services.js';
@@ -332,6 +334,8 @@ export function instanceServices(
   });
   // Where Cardea runs: this machine's user service, a move over SSH, the local model's check call.
   const where = createWhereServices({ open: mechanism.open, adapters: mechanism.registry, env, version });
+  // Cardea checking for, verifying and installing its own releases (PANT-3318).
+  const update = createUpdateServices({ version, env });
   // The trusted https address a phone reaches the operator listener on (D92).
   const operatorAddress = createOperatorAddressService({
     store: systemStoreSettings,
@@ -351,6 +355,7 @@ export function instanceServices(
       mnemosyneSpaces: () => mnemosyneSpacesHere(env),
     }),
     where,
+    update,
     operatorAddress,
     async finishPhoneSetup(home, slug, by) {
       const outcome = await phone.finish(home, slug, by);
@@ -405,6 +410,7 @@ export function instanceServices(
     callerCards: (home, slug) => openCallerCards(mechanism, home, slug),
     speech: (home, slug, adapterId, settings) => openSampleSpeaker(mechanism, home, slug, adapterId, settings),
     callJudge: (home, slug) => openCallJudge(mechanism, home, slug, logger),
+    callImprover: (home, slug, scored) => openCallImprover(mechanism, home, slug, scored, logger),
     ...mechanism.services,
     showSettings,
     setSetting,

@@ -172,7 +172,7 @@ export async function recordCall(
         call.callId,
       ]);
     }
-    // A column of migration 0050; only with the audio it is measured to.
+    // A column of migration 0051; only with the audio it is measured to.
     if (audioId !== null && facts.audioLeadMs !== undefined && Number.isSafeInteger(Math.round(facts.audioLeadMs))) {
       await tx.run('update calls set audio_lead_ms = ? where id = ?', [
         Math.max(0, Math.round(facts.audioLeadMs)),

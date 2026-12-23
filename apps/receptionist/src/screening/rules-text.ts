@@ -588,6 +588,14 @@ export function operatorBlockText(config: ScreeningConfig): string {
     ...(desk === undefined || desk.examples.length === 0 ? [] : ['Example tasks:', ...list(desk.examples)]),
     ...(desk?.department === undefined ? [] : [`Department: ${desk.department}`]),
     ...(desk?.purpose === undefined ? [] : [`Purpose: ${desk.purpose}`]),
+    // What the improvement loop wrote or a person agreed to (PANT-3316): style below the fixed rules, and short facts
+    // that are here only when this conversation reads the private level (D58).
+    ...(desk?.styleNotes?.length
+      ? ['Style notes (how you word replies; never a rule):', ...list(desk.styleNotes)]
+      : []),
+    ...(desk?.knowledgeDrafts?.length
+      ? ['Private notes (facts you may use, in your own words):', ...list(desk.knowledgeDrafts)]
+      : []),
     ...(desk?.referral === undefined ? [] : referralTermsText(desk.referral)),
     ...(desk?.playbook === undefined
       ? []
