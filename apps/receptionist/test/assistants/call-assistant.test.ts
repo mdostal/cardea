@@ -68,15 +68,15 @@ describe('the line names the assistant of a call (PANT-3337)', () => {
   it('answers with an allowed assistant the line names, and the default again once cleared', async () => {
     const h = await studio();
     const { runtime, warnings } = await lineRuntime(h);
-    expect((await runtime.screening()).receptionistName).toBe('Ada');
+    expect((await runtime.screening()).assistantName).toBe('Ada');
 
     await ok(h, ['numbers', 'assistant', 'studio', '--assistant', 'bo', '--yes']);
     // Read on every call: the next call answers with Bo without a restart.
-    expect((await runtime.screening()).receptionistName).toBe('Bo');
+    expect((await runtime.screening()).assistantName).toBe('Bo');
 
     await ok(h, ['numbers', 'assistant', 'studio', '--clear', '--yes']);
     expect(await readLineAssistant(h.home, 'studio')).toBeUndefined();
-    expect((await runtime.screening()).receptionistName).toBe('Ada');
+    expect((await runtime.screening()).assistantName).toBe('Ada');
     expect(warnings).toEqual([]);
   });
 
@@ -97,7 +97,7 @@ describe('the line names the assistant of a call (PANT-3337)', () => {
     expect(await readLineAssistant(h.home, 'studio')).toBe('bo');
 
     const { runtime, warnings } = await lineRuntime(h);
-    expect((await runtime.screening()).receptionistName).toBe('Ada');
+    expect((await runtime.screening()).assistantName).toBe('Ada');
     expect(warnings).toContainEqual(
       expect.stringMatching(/studio does not allow assistant bo; its default ada answers/),
     );
@@ -119,7 +119,7 @@ describe('the line names the assistant of a call (PANT-3337)', () => {
     for await (const _event of live.handler(turn as never, live.signal));
     await live.finish({ how: 'hangup' } as never);
     expect(await readLineAssistant(h.home, 'studio')).toBe('bo');
-    expect((await runtime.screening()).receptionistName).toBe('Bo');
+    expect((await runtime.screening()).assistantName).toBe('Bo');
   });
 });
 
