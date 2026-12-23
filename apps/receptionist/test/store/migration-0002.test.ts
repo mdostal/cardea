@@ -125,6 +125,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0046',
       '0047',
       '0048',
+      '0049',
       '0050',
     ]);
     expect(await tables(store)).toEqual([

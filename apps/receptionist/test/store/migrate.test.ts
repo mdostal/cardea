@@ -147,6 +147,7 @@ describe('migrations (B2.1, B2.4)', () => {
       '0046',
       '0047',
       '0048',
+      '0049',
       '0050',
     ]);
     writeFileSync(join(migrations, '0099_notes.sql'), 'create table notes (id text primary key) strict;\n');
@@ -224,6 +225,7 @@ describe('migrations (B2.1, B2.4)', () => {
     const versions = names.map((name) => name.slice(0, 4));
     expect(new Set(versions).size).toBe(versions.length);
     expect(names).toContain('0050_improve.sql');
+    expect(names).toContain('0049_turn_times.sql');
     expect(names.filter((name) => name.startsWith('0049_') && name !== '0049_turn_times.sql')).toEqual([]);
 
     // A database migrated before 0049 lands still opens, and takes 0049 later.
