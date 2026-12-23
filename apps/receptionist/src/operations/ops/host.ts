@@ -6,10 +6,11 @@ import { z } from 'zod';
 import { DIGITALOCEAN, doRegion, doSize, dropletId } from '../../adapters/host/digitalocean.js';
 import { code, HETZNER, resourceId } from '../../adapters/host/hetzner.js';
 import { cubePlan, datacenterId, IONOS, location as ionosLocation } from '../../adapters/host/ionos.js';
-import { OVH, OVH_WALKTHROUGH, ovhKeys, regions, serviceName } from '../../adapters/host/ovh-us.js';
+import { OVH, ovhDescriptor, ovhKeys, regions, serviceName } from '../../adapters/host/ovh-us.js';
 import { instanceId, VULTR, vultrPlan, vultrRegion } from '../../adapters/host/vultr.js';
 import { OrderNotPlaced } from '../../contracts/host.js';
 import { rentSummary } from '../../where/rental.js';
+import { guideLines } from '../../wizard/guide.js';
 import { OperationError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
@@ -100,7 +101,7 @@ const protectedCall = {
           ? 'Use a Vultr API key from Account, API. Cardea does not save it.'
           : provider === DIGITALOCEAN
             ? 'Use a DigitalOcean personal access token with read and write scope (API, Tokens). Cardea does not save it.'
-            : OVH_WALKTHROUGH,
+            : guideLines(ovhDescriptor).join('\n'),
 } as const;
 
 function adapterFor(ctx: OperationContext, provider: string) {

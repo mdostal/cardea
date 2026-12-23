@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { AdapterDescriptor, Secret } from '@cardea/conversation';
+import type { AdapterDescriptor, AdapterGuide, Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import { type HostAdapter, OrderNotPlaced } from '../../contracts/host.js';
 
@@ -19,13 +19,34 @@ export const OVH_KEY_PAGE = `https://api.us.ovhcloud.com/createToken/?${[
   'POST=/vps/*',
 ].join('&')}`;
 
-/** What to do at OVH, in order; shown by setup and again where the keys are typed (PANT-3358). */
-export const OVH_WALKTHROUGH = [
-  '1. Make an OVHcloud US account, or sign in: https://us.ovhcloud.com/auth/',
-  '2. Add a card or another payment method in the control panel, under Billing: https://us.ovhcloud.com/manager/',
-  `3. Open the key page, name the application Cardea, leave the validity at one day and make the keys: ${OVH_KEY_PAGE}`,
-  '4. The page shows three values once: application key, application secret and consumer key. Type them at the terminal when asked. Cardea uses them for this one step and does not save them.',
-].join('\n');
+/**
+ * What to do at OVH, in order (PANT-3358, PANT-3360); setup shows it where renting is chosen and again
+ * where the keys are typed. The keys are typed at the terminal for one order and never saved, so there
+ * is nothing to check ahead of it.
+ */
+export const ovhGuide: AdapterGuide = {
+  provider: 'OVHcloud US',
+  cost: 'An account is free. The server is billed monthly to your card; setup shows the plan and its monthly price before anything is ordered.',
+  steps: [
+    { text: 'Make an OVHcloud US account, or sign in', url: 'https://us.ovhcloud.com/auth/' },
+    {
+      text: 'Add a card or another payment method in the control panel, under Billing',
+      url: 'https://us.ovhcloud.com/manager/',
+    },
+    {
+      text: 'Open the key page, name the application Cardea, leave the validity at one day and make the keys',
+      url: OVH_KEY_PAGE,
+    },
+    {
+      text: 'The page shows three values once: application key, application secret and consumer key. Type them at the terminal when asked. Cardea uses them for this one step and does not save them.',
+    },
+  ],
+  values: [
+    { field: 'Application key', where: 'first line of the key page.', looksLike: '16 letters and digits.' },
+    { field: 'Application secret', where: 'second line.', looksLike: '32 letters and digits.' },
+    { field: 'Consumer key', where: 'third line.', looksLike: '32 letters and digits.' },
+  ],
+};
 
 /** The three values of the key page as one credential. An OAuth access token has no colon in it. */
 export const ovhKeys = (application: string, secret: string, consumer: string): string =>
@@ -235,6 +256,7 @@ export const ovhDescriptor: AdapterDescriptor<'host'> = {
       fields: [],
     },
   ],
+  guide: ovhGuide,
   async doctor() {
     return [{ level: 'ok', message: 'OVH US uses a terminal token per operation. No saved credentials.' }];
   },
