@@ -215,7 +215,8 @@ describe('Google Meet 2D canvas character camera (S9.40, S9.41)', () => {
       getByRole: (_: string, opts: { name: RegExp }) => locator(opts.name),
       getByText: locator,
       addInitScript: vi.fn(),
-      goto: vi.fn(),
+      // The first load times out, as on a busy machine: the join tries once more (PANT-3314).
+      goto: vi.fn().mockRejectedValueOnce(new Error('Timeout 30000ms exceeded.')),
       url: () => 'https://meet.google.com/abc-defg-hij',
       async evaluate(fn: unknown, arg?: unknown) {
         if (fn === snapshot) return { count: 2, captions: [] };

@@ -1021,7 +1021,9 @@ export function meetPage(page: Page, capture = false) {
           /* Captions remain available. */
         }
       }
-      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      // A busy machine or a slow line gets one more try; a closed tab fails the second one at once.
+      const load = async () => page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      await load().catch(load);
       if (new URL(page.url()).origin !== 'https://meet.google.com') return 'sign_in_required';
       // The pictures and the model are large, so they go to the open Meet tab once rather than into every
       // frame's script: a character's pictures there kept Meet from opening at all (PANT-3314).
