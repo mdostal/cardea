@@ -1,7 +1,12 @@
 id: s9-operator-ui-character
 epic: cardea-s9-character
 title: The operator sees the character live, with its backgrounds
-status: pending
+status: done
+ticket: PANT-2674
+proof:
+- apps/operator-ui/test/live-character.test.tsx
+- apps/receptionist/test/http/character-assets.test.ts
+- apps/receptionist/test/character/background.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

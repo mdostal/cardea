@@ -1,7 +1,28 @@
 id: c4-channel-message-contract
 epic: cardea-s3-channels
 title: Message kind of the channel contract, the text session runner and its conformance suite
-status: pending
+status: done
+ticket: PANT-2410
+proof:
+- apps/receptionist/test/conformance/message-channel.test.ts
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/boundary/engine-text.test.ts
+- apps/receptionist/test/channels/text/session.test.ts
+- apps/receptionist/test/channels/text/idle.test.ts
+- apps/receptionist/test/channels/text/message-only.test.ts
+- apps/receptionist/test/channels/text/guard-first.test.ts
+- apps/receptionist/test/channels/text/split.test.ts
+- apps/receptionist/test/channels/text/edits.test.ts
+- apps/receptionist/test/channels/text/inbound.test.ts
+- apps/receptionist/test/channels/text/direct-only.test.ts
+- apps/receptionist/test/channels/text/flood.test.ts
+- apps/receptionist/test/channels/text/audience.test.ts
+- apps/receptionist/test/channels/text/drain.test.ts
+- apps/receptionist/test/channels/text/records-events.test.ts
+- apps/receptionist/test/channels/text/recording.test.ts
+- apps/receptionist/test/safety/text-channel.test.ts
 complexity: large
 methodology: bdd
 depends_on: []

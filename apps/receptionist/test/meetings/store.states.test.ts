@@ -13,7 +13,7 @@ const DOCUMENTED: Record<MeetingStoreState, MeetingStoreState[]> = {
   held: ['held', 'scheduled', 'declined', 'missed', 'cancelled', 'skipped'],
   scheduled: ['held', 'declined', 'joining', 'missed', 'cancelled', 'skipped', 'failed'],
   joining: ['joining', 'in_meeting', 'ended', 'failed'],
-  in_meeting: ['ended', 'failed'],
+  in_meeting: ['joining', 'ended', 'failed'],
   skipped: ['skipped', 'held', 'scheduled', 'cancelled'],
   declined: [],
   ended: [],

@@ -1,7 +1,21 @@
 id: j3-browser-join
 epic: cardea-s2-meetings
 title: Joining by link with a local browser bot
-status: pending
+status: done
+ticket: PANT-2498
+proof:
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/conformance/meeting-join.test.ts
+- apps/receptionist/test/adapters/meet-browser/loopback.test.ts
+- apps/receptionist/test/wizard/meet-browser.test.ts
+- apps/receptionist/test/adapters/meet-browser/states.test.ts
+- apps/receptionist/test/adapters/meet-browser/speech.test.ts
+- apps/receptionist/test/adapters/meet-browser/lost.test.ts
+- apps/receptionist/test/adapters/meet-browser/untrusted.test.ts
+- apps/receptionist/test/boundary/meet-browser-import.test.ts
+- apps/receptionist/test/adapters/meet-browser/doctor.test.ts
 complexity: large
 methodology: bdd
 depends_on:

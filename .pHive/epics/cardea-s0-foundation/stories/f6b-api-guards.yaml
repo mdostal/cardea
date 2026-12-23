@@ -1,7 +1,14 @@
 id: f6b-api-guards
 epic: cardea-s0-foundation
 title: 'Guard the operator API: bearer from the header only, Host validation, scopes, rate limit and HTTP hardening'
-status: pending
+status: done
+ticket: PANT-2241
+proof:
+- apps/receptionist/test/control/auth.test.ts
+- apps/receptionist/test/control/host.test.ts
+- apps/receptionist/test/control/scopes.test.ts
+- apps/receptionist/test/control/rate-limit.test.ts
+- apps/receptionist/test/control/http-hardening.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

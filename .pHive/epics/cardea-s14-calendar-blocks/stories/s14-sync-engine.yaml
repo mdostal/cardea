@@ -9,7 +9,6 @@ depends_on:
 - s14-sync-rules
 wave: S14-W4
 action_id: S14-08
-ticket: TBD
 description: |
   WHAT. One reconcile loop per install every `blocks.sync_minutes` (default 5, min 2). It holds the install sync lock, reads each source once, drops marked events and known blocks, filters by the rule, diffs against the block state table and `listMarked`, writes through the block writers and logs every change.
   WHY. PANT-2553 asks 3 and 5. Grill G3, G5, G6, G7, G9, G16, G17, G20.

@@ -9,7 +9,6 @@ depends_on:
 - s14-read-contract-v2
 wave: S14-W3
 action_id: S14-11
-ticket: TBD
 description: |
   WHAT. The times a receptionist offers are checked against the busy times of its own calendar and of every connection in `calendar.busy_connections`, through `busyAcross`.
   WHY. PANT-2553 ask 7. Grill G13.

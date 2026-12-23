@@ -2,7 +2,13 @@ id: f2-store-migrate
 epic: cardea-s0-foundation
 title: Build the Promise store, the registry and per-receptionist databases, and forward-only migrations
   with isolation
-status: pending
+status: done
+ticket: PANT-2208
+proof:
+- apps/receptionist/test/core/audit.test.ts
+- apps/receptionist/test/store/migrate.test.ts
+- apps/receptionist/test/store/isolation.test.ts
+- apps/receptionist/test/store/receptionist-store.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

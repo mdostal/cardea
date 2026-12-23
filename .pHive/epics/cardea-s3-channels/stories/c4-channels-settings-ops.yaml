@@ -1,7 +1,23 @@
 id: c4-channels-settings-ops
 epic: cardea-s3-channels
 title: 'Several channels on one receptionist: settings, channel operations, audiences and notices'
-status: pending
+status: done
+ticket: PANT-2411
+proof:
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/settings/channels.test.ts
+- apps/receptionist/test/settings/channels-protected.test.ts
+- apps/receptionist/test/channels/compose.test.ts
+- apps/receptionist/test/public/mount-channels.test.ts
+- apps/receptionist/test/operations/channels-connect.test.ts
+- apps/receptionist/test/operations/channels-audience.test.ts
+- apps/receptionist/test/operations/channels-disconnect.test.ts
+- apps/receptionist/test/operations/channels-list.test.ts
+- apps/receptionist/test/channels/notices.test.ts
+- apps/receptionist/test/channels/notices-summary.test.ts
+- apps/receptionist/test/operations/channels-surfaces.test.ts
 complexity: large
 methodology: bdd
 depends_on: []

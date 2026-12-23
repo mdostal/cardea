@@ -1,0 +1,16 @@
+id: s6-meeting-contact-proposals
+epic: cardea-s6-mail-and-sellers
+title: "Contacts found in a meeting become held proposals in the contacts outbox; nothing leaves until the operator sends and approves"
+status: done
+ticket: PANT-2884
+proof:
+- apps/receptionist/test/contacts-outbox/meeting.test.ts
+- apps/receptionist/test/operations/meeting-contacts-outbox.test.ts
+description: |
+  Shipped as PANT-2884 (pull request #333) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and the tests that prove it. Each person a meeting's
+  contact extraction finds becomes one ContactProposal in the outbox as waiting, held even with
+  contacts_sink.auto_send on (D41), and is removed with the meeting on erase. Design notes in
+  docs/meeting-contacts.md.
+acceptance_criteria:
+- "The tests under proof, added by PANT-2884, pass in scripts/verify."

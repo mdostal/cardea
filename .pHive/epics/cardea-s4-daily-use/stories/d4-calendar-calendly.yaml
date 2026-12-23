@@ -2,6 +2,13 @@ id: d4-calendar-calendly
 epic: cardea-s4-daily-use
 title: 'Calendar adapter: Calendly'
 status: done
+ticket: PANT-2547
+proof:
+- apps/receptionist/test/conformance/calendar.test.ts
+- apps/receptionist/test/adapters/calendar/calendly.window.test.ts
+- apps/receptionist/test/adapters/calendar/calendly.mapping.test.ts
+- apps/receptionist/test/adapters/calendar/calendly.limits.test.ts
+- apps/receptionist/test/adapters/calendar/calendly.secret.test.ts
 complexity: medium
 methodology: bdd
 depends_on: []

@@ -1,6 +1,6 @@
 name: cardea-s9-character
 title: 'A receptionist with a character: its look, expressions, backgrounds and voice, imported from any maker'
-status: planned
+status: done   # every story merged (reconciled 2026-12-18, PANT-2783)
 target_codebase: .
 methodology: bdd
 depends_on_epic: cardea-s2-meetings
@@ -25,11 +25,15 @@ tracks:
     - s9-character-format
     - s9-character-flayr
     - s9-character-states
+    - s9-likeness-consent
+    - s9-flayr-live-agent
+    - s9-flayr-models
   V:
     name: Voice and camera
     stories:
     - s9-character-voice
     - s9-meeting-camera
+    - s9-live-face
     - s9-operator-ui-character
 critical_path:
 - s9-character-format

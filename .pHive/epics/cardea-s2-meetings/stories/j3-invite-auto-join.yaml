@@ -1,7 +1,26 @@
 id: j3-invite-auto-join
 epic: cardea-s2-meetings
 title: From a calendar invitation to joining by itself (headline, D35)
-status: pending
+status: done
+ticket: PANT-2497
+proof:
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/e2e/meeting-headline.test.ts
+- apps/receptionist/test/meetings/sync.held.test.ts
+- apps/receptionist/test/meetings/sync.changes.test.ts
+- apps/receptionist/test/meetings/sync.retarget.test.ts
+- apps/receptionist/test/meetings/scheduler.once.test.ts
+- apps/receptionist/test/meetings/scheduler.late.test.ts
+- apps/receptionist/test/meetings/recovery.test.ts
+- apps/receptionist/test/meetings/sync.private.test.ts
+- apps/receptionist/test/meetings/sync.model-input.test.ts
+- apps/receptionist/test/meetings/sync.failure.test.ts
+- apps/receptionist/test/operations/meetings-sync.test.ts
+- apps/receptionist/test/meetings/drain.test.ts
+- apps/receptionist/test/meetings/wiring.test.ts
+- apps/receptionist/test/meetings/sync.series.test.ts
 complexity: large
 methodology: bdd
 depends_on:

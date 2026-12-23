@@ -1,0 +1,15 @@
+id: s9-flayr-v2-fields
+epic: cardea-s9-character
+title: "Map the Flayr v2 character fields that exist"
+status: done
+ticket: PANT-2892
+proof:
+- apps/receptionist/test/adapters/character-flayr-bounds.test.ts
+description: |
+  Shipped as PANT-2892 (pull request #350) without a story file of its own; written after the
+  fact by PANT-2783 so the record names the ticket and the test that proves it. The scope is
+  the PANT-2892 line in s9-character-flayr: missing look and tagline are filled from kind,
+  styleNotes and oneLiner; treatsAudience, catchphrases and bannedPhrases are appended to tone,
+  sample lines and boundaries within the shared caps (D38 rules kept).
+acceptance_criteria:
+- "The tests under proof, added or changed by PANT-2892, pass in scripts/verify."

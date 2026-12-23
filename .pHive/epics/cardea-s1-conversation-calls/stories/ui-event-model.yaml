@@ -2,7 +2,16 @@ id: ui-event-model
 epic: cardea-s1-conversation-calls
 title: 'Conversation event model: typed events, an in-process event bus, the live journal and the decorators that
   emit from the host, the channel and the runtime'
-status: pending
+status: done
+ticket: PANT-2307
+proof:
+- apps/receptionist/test/events/instrument.test.ts
+- apps/receptionist/test/events/untrusted.test.ts
+- apps/receptionist/test/events/bus.test.ts
+- apps/receptionist/test/events/journal.test.ts
+- apps/receptionist/test/events/instrument-forward.test.ts
+- apps/receptionist/test/events/no-leak.test.ts
+- apps/receptionist/test/boundary/public-imports.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

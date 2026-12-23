@@ -542,6 +542,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       onSpeech: (sessionId, speaker) => runtimeEventSink(live.bus, sessionId)({ type: 'speech', speaker }),
       admitWaitSeconds: settings.admit_wait_seconds,
       operatorWaitSeconds: settings.operator_wait_seconds,
+      rejoinSeconds: settings.rejoin_seconds,
       maxMinutes: settings.max_minutes,
       onSaid: (sessionId, line) => held?.noteSaid(sessionId, line),
       holds: (sessionId) => held?.holds(sessionId) ?? false,
