@@ -64,6 +64,7 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'meetings.when_not_ready': 'meetings',
   'meetings.few_entries_ok': 'meetings',
   'meetings.greet_arrivals': 'meetings',
+  'meetings.wait_for_people': 'meetings',
   // Networking mode's intro: operator text and links posted to a meeting chat, and whether it waits (PANT-2766).
   'meetings.networking.intro_text': 'meetings',
   'meetings.networking.intro_links.add': 'meetings',

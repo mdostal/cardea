@@ -28,6 +28,7 @@ import type {
 import { MeetingEndSchema } from '../contracts/meeting.js';
 import { applyPronunciations, type PronunciationMap } from '../speech/pronunciation.js';
 import type { OperatorOutput } from '../takeover/service.js';
+import { type Welcome, welcomeRoom } from './welcome.js';
 
 /** The runtime id a call record of a text-joined meeting carries. */
 export const MEETING_TEXT_RUNTIME_ID = 'meeting.text';
@@ -67,6 +68,7 @@ export type MeetingDuplex = (input: {
 }) => Promise<void>;
 
 export interface TextSessionDeps {
+  welcome?: Welcome;
   duplex?: MeetingDuplex;
   heard?(): void;
   held?(): boolean;
@@ -196,7 +198,15 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
   async function converse(): Promise<void> {
     const held = current;
     try {
-      if (held.openingLine !== undefined) await say(held.openingLine);
+      if (deps.welcome && held === conversation) {
+        const ready = await welcomeRoom(deps.welcome, timers, stopper.signal, media, held, contact, (line) =>
+          say(line, { whole: true }),
+        );
+        if (!ready) {
+          stopper.abort();
+          return;
+        }
+      } else if (held.openingLine !== undefined) await say(held.openingLine);
     } finally {
       deaf = false;
       markAnnounced();
@@ -242,6 +252,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
         });
         continue;
       }
+
       const turn: Turn = {
         sessionId: current.sessionId,
         contact,
@@ -263,7 +274,6 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
       }
     }
   }
-
   async function loop(): Promise<void> {
     await converse();
     if (conversation.realtime) stopper.abort();

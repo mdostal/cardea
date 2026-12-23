@@ -61,6 +61,8 @@ close: fn<() => Promise<void>>(),
 
 pauseRoomSound: fn<(paused: boolean) => void>().optional(),
 
+guests: fn<() => number | undefined>().optional(),
+
 onUtterance: fn<(cb: (utterance: MeetingUtterance) => void) => void>(),
 
 pcm: fn<() => MeetingPcm>().optional(),
@@ -76,6 +78,8 @@ onRoom: fn<(cb: (signal: MeetingRoomSignal) => void) => void>().optional(),
 sendChat: fn<(text: string) => Promise<void>>().optional(),
 
 onHearing: fn<(cb: (sample: MeetingHearingSample) => void) => void>().optional(),
+
+welcomeMedia: fn<() => TextMeetingMedia>().optional(),
 
 attach: fn<(conversation: LiveConversation, contact: ContactRef) => Promise<void>>(),
 
