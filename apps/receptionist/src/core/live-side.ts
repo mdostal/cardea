@@ -12,6 +12,7 @@ import type { ConversationEventBus } from '../events/bus.js';
 import type { LiveJournal } from '../events/journal.js';
 import { createLiveCalls } from '../events/live-calls.js';
 import type { OperationServices, RecordingAccess } from '../operations/types.js';
+import type { HandoverPush } from '../push/service.js';
 import { RecordingStartError } from '../recording/index.js';
 import type { Slug } from '../store/slug.js';
 import type { TakeoverService } from '../takeover/service.js';
@@ -45,11 +46,15 @@ export interface LiveSide {
   /** Linking chat accounts to phones: shared by a receptionist's text channels and its phone channel. */
   bookingRequested?(slug: Slug, request: StoredBooking): void;
   pairing?(slug: Slug): Pairing;
+  /** The handover push of a receptionist (s12-push); absent, a decided forward goes ahead as before. */
+  handover?(slug: Slug): HandoverPush | undefined;
 }
 
 export type LiveServices = Required<Pick<OperationServices, 'liveCalls' | 'recording' | 'takeover'>>;
 
-export function createLiveSide(deps: Pick<LiveSide, 'bus' | 'journal' | 'pairing' | 'bookingRequested'>): LiveSide & {
+export function createLiveSide(
+  deps: Pick<LiveSide, 'bus' | 'journal' | 'pairing' | 'bookingRequested' | 'handover'>,
+): LiveSide & {
   readonly services: LiveServices;
   /** The channels that hold calls of this receptionist, and of no other (D10). */
   channels(slug: Slug): readonly LiveChannel[];

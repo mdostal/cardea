@@ -4,7 +4,13 @@
 import type { Command } from 'commander';
 import { cliRuntimeOf, registerOperationCommand } from '../../operations/commander.js';
 import { runUiPair } from '../../operations/interactive/ui-pair.js';
-import { uiSessionsListOperation, uiSessionsRevokeOperation } from '../../operations/ops/ui.js';
+import {
+  uiPushKeyOperation,
+  uiPushSubscribeOperation,
+  uiPushUnsubscribeOperation,
+  uiSessionsListOperation,
+  uiSessionsRevokeOperation,
+} from '../../operations/ops/ui.js';
 import { formatError } from '../output.js';
 
 const collect = (value: string, previous: string[] = []) => [...previous, value];
@@ -41,5 +47,32 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(sessions, uiSessionsRevokeOperation, {
     name: 'revoke',
     arguments: [{ name: 'id', field: 'id', description: 'the session id, from `cardea ui sessions list`' }],
+  });
+  const push = ui
+    .command('push')
+    .description("Web push to browser sessions: the install's key, subscribe, unsubscribe.");
+  registerOperationCommand(push, uiPushKeyOperation, { name: 'key' });
+  registerOperationCommand(push, uiPushSubscribeOperation, {
+    name: 'subscribe',
+    options: [
+      { flags: '--session <id>', field: 'session', description: 'the browser session, from `cardea ui sessions list`' },
+      {
+        flags: '--endpoint <url>',
+        field: 'endpoint',
+        description: "the push service address from the browser's subscription",
+      },
+      {
+        flags: '--keys-file <path>',
+        field: 'keys',
+        read: 'json-file',
+        description: 'a JSON file holding the subscription keys {"p256dh": ..., "auth": ...}',
+      },
+    ],
+  });
+  registerOperationCommand(push, uiPushUnsubscribeOperation, {
+    name: 'unsubscribe',
+    options: [
+      { flags: '--session <id>', field: 'session', description: 'the browser session, from `cardea ui sessions list`' },
+    ],
   });
 }

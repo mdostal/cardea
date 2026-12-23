@@ -36,6 +36,7 @@ import {
 } from '../channels/autonomy.js';
 import { isChannel } from '../channels/kind.js';
 import { type InstalledCharacter, readInstalledCharacter } from '../character/store.js';
+import { PUSH_KINDS } from '../contracts/push.js';
 import { OFFER_KINDS, type OfferKind } from '../contracts/screening.js';
 import { SECRETS_CAPABILITY } from '../core/adapters.js';
 import type { HomePath } from '../home/resolve.js';
@@ -90,6 +91,14 @@ import {
   contextAsksOf,
   parseContextAskLine,
 } from './context-asks.js';
+import {
+  AUTO_KINDS,
+  type AutoKind,
+  IMPROVE_BUDGET_MAX_CENTS,
+  IMPROVE_MODES,
+  type ImproveMode,
+  improveOf,
+} from './improve.js';
 import { openInstalledRegistry, parseInstallSetting, readInstallDocument } from './install.js';
 import {
   PERSONA_CAPS,
@@ -142,6 +151,8 @@ import {
   describeIssues,
   effectiveRepliesHold,
   elevationOf,
+  HANDOVER_WAIT_SECONDS,
+  handoverWaitSecondsOf,
   INTRO_LINKS_MAX,
   INTRO_POST,
   INTRO_TEXT_MAX,
@@ -170,6 +181,7 @@ import {
   type PronunciationMap,
   parseSettingsDocument,
   pronunciationsOf,
+  pushKindOn,
   RECALL_LIMITS,
   REPLIES_EXPIRE_DAYS,
   RETENTION_DAYS_MAX,
@@ -241,7 +253,7 @@ export async function storedMailConnections(store: Store) {
 }
 
 /** Validates and stores `document` and bumps the revision. Call it inside a transaction. */
-async function writeSettings(tx: Store, document: SettingsDocument): Promise<number> {
+export async function writeSettings(tx: Store, document: SettingsDocument): Promise<number> {
   const valid = parseSettingsDocument(document);
   await tx.run(
     `insert into settings (singleton, document, updated_at) values (1, ?, ?)
@@ -625,6 +637,21 @@ const brainNumber = (key: BrainKey): Settable<number> => ({
   write: (document, value) => ({ ...document, brain: { ...document.brain, [key]: value } }),
 });
 
+/** The document with some improve keys changed; only what was set is stored (PANT-3316). */
+const withImprove = (
+  document: SettingsDocument,
+  change: NonNullable<SettingsDocument['improve']>,
+): SettingsDocument => ({ ...document, improve: { ...document.improve, ...change } });
+
+/** `improve.auto.<kind>` (PANT-3316, D106): protected, so only a person at the terminal switches a kind to auto. */
+const improveAuto = (kind: AutoKind): Settable<ImproveMode> => ({
+  allowed: IMPROVE_MODES.join(', '),
+  parse: oneOf(IMPROVE_MODES),
+  read: (document) => improveOf(document).auto[kind],
+  write: (document, value) => withImprove(document, { auto: { ...document.improve?.auto, [kind]: value } }),
+  raises: (from, to) => from === 'ask' && to === 'auto',
+});
+
 /** The document with some meeting keys changed; only what was set is stored. */
 const withMeetings = (
   document: SettingsDocument,
@@ -933,6 +960,31 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     write: (document, value) => ({ ...document, identity: { self_pairing: value } }),
     raises: (from, to) => !from && to,
   } satisfies Settable<boolean>,
+  // Push notifications to the operator's browsers (s12-push), one switch per kind; the body never holds caller text.
+  ...Object.fromEntries(
+    PUSH_KINDS.map((kind) => [
+      `push.${kind}`,
+      {
+        allowed: 'true or false',
+        parse: bool,
+        read: (document: SettingsDocument) => pushKindOn(document, kind),
+        write: (document: SettingsDocument, value: boolean) => ({
+          ...document,
+          push: { ...document.push, [kind]: value },
+        }),
+      } satisfies Settable<boolean>,
+    ]),
+  ),
+  'handover.wait_seconds': {
+    allowed: `a whole number from ${HANDOVER_WAIT_SECONDS.min} to ${HANDOVER_WAIT_SECONDS.max}`,
+    parse: (value) => {
+      if (!/^[1-9][0-9]{0,2}$/.test(value)) return INVALID;
+      const n = Number(value);
+      return n >= HANDOVER_WAIT_SECONDS.min && n <= HANDOVER_WAIT_SECONDS.max ? n : INVALID;
+    },
+    read: handoverWaitSecondsOf,
+    write: (document, value) => ({ ...document, handover: { wait_seconds: value } }),
+  } satisfies Settable<number>,
   // An explicit grant replaces owner-only access.
   'knowledge.levels': {
     allowed: 'comma-separated knowledge level ids or none',
@@ -997,6 +1049,26 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'brain.timeout_ms': brainNumber('timeout_ms'),
   'brain.max_thoughts': brainNumber('max_thoughts'),
   // Protected: a finished call then goes to another model, at its own cost (PANT-3286, D41).
+  // The improvement loop (PANT-3316, D106): which kinds apply by themselves, the bar and the money limit of a run.
+  ...Object.fromEntries(AUTO_KINDS.map((kind) => [`improve.auto.${kind}`, improveAuto(kind)])),
+  'improve.bar': {
+    allowed: 'a whole number from 1 to 100',
+    parse: (value) => {
+      const n = /^[1-9][0-9]{0,2}$/.test(value) ? Number(value) : -1;
+      return n >= 1 && n <= 100 ? n : INVALID;
+    },
+    read: (document) => improveOf(document).bar,
+    write: (document, value) => withImprove(document, { bar: value }),
+  } satisfies Settable<number>,
+  'improve.budget_cents': {
+    allowed: `a whole number of cents from 0 to ${IMPROVE_BUDGET_MAX_CENTS}`,
+    parse: (value) => {
+      const n = /^(0|[1-9][0-9]{0,4})$/.test(value) ? Number(value) : -1;
+      return n >= 0 && n <= IMPROVE_BUDGET_MAX_CENTS ? n : INVALID;
+    },
+    read: (document) => improveOf(document).budget_cents,
+    write: (document, value) => withImprove(document, { budget_cents: value }),
+  } satisfies Settable<number>,
   'judge.model': {
     allowed: `off, a model name of the receptionist's llm provider, or llm.<adapter>/<model> (at most ${BRAIN_MODEL_MAX} characters)`,
     parse: (value) => {
@@ -1406,6 +1478,19 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   ...Object.fromEntries(CONTEXT_ASK_KEYS.map((key) => [`context_asks.${key}`, contextAskLine(key)])),
 });
 
+function improveRows(document: SettingsDocument): SettingsView['settings'] {
+  const improve = improveOf(document);
+  const list = (values: readonly string[]) => (values.length === 0 ? 'none' : values.join(' | '));
+  return [
+    ...AUTO_KINDS.map((kind) => ({ setting: `improve.auto.${kind}`, value: improve.auto[kind] })),
+    { setting: 'improve.bar', value: improve.bar },
+    { setting: 'improve.budget_cents', value: improve.budget_cents },
+    { setting: 'improve.question_order', value: list(improve.question_order) },
+    { setting: 'improve.knowledge_drafts', value: improve.knowledge_drafts.length },
+    { setting: 'improve.style_notes', value: list(improve.style_notes) },
+  ];
+}
+
 function roomSoundRows(document: SettingsDocument): SettingsView['settings'] {
   const sound = roomSoundOf(document);
   return [
@@ -1572,6 +1657,8 @@ function view(
     { setting: 'notices.include_summary', value: document.notices?.include_summary ?? false },
     { setting: 'identity.self_pairing', value: document.identity?.self_pairing ?? false },
     { setting: 'contacts_sink.auto_send', value: document.contacts_sink?.auto_send ?? false },
+    ...PUSH_KINDS.map((kind) => ({ setting: `push.${kind}`, value: pushKindOn(document, kind) })),
+    { setting: 'handover.wait_seconds', value: handoverWaitSecondsOf(document) },
     {
       setting: 'knowledge.levels',
       value: document.knowledge?.levels === undefined ? 'owner default' : document.knowledge.levels.join(',') || 'none',
@@ -1584,6 +1671,7 @@ function view(
     { setting: 'brain.timeout_ms', value: brainOf(document).timeout_ms },
     { setting: 'brain.max_thoughts', value: brainOf(document).max_thoughts },
     { setting: 'judge.model', value: judgeModelOf(document) ?? 'off' },
+    ...improveRows(document),
     ...Object.entries(textLimitsOf(document)).map(([key, value]) => ({ setting: `text.${key}`, value })),
     // Each connected text channel: its adapter id and audience; its settings are shown by `channels list`.
     ...(document.channels ?? []).map((entry) => ({

@@ -77,12 +77,14 @@ import {
 } from '../recording/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
 import { type MeetingStance, meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.js';
+import { improveOf, inQuestionOrder } from '../settings/improve.js';
 import { personaOf, referralOf } from '../settings/persona.js';
 import {
   bookingOf,
   brainOf,
   chattinessSettingOf,
   elevationOf,
+  handoverWaitSecondsOf,
   mentionFirstOf,
   recallOf,
   sellersOf,
@@ -94,6 +96,7 @@ import { openReceptionistFile, type ReceptionistStore } from '../store/reception
 import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import { withTakeover } from '../takeover/host-wrapper.js';
+import { createLiveHandover, type LiveHandover } from '../takeover/live-handover.js';
 import { createTakeoverService, type OperatorOutput, type TakeoverService } from '../takeover/service.js';
 import { CALENDAR_CAPABILITY } from '../wizard/steps/core.js';
 import type { ChooseAdapter, HomeRuntime } from './adapters.js';
@@ -284,7 +287,11 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
      */
     const frontDesk = async (document: object): Promise<FrontDesk> => {
       const persona = personaOf(document);
-      const readable = persona.examples.length === 0 ? new Set<string>() : await readableLevelIds(store, audience);
+      const improve = improveOf(document);
+      const readable =
+        persona.examples.length === 0 && improve.knowledge_drafts.length === 0
+          ? new Set<string>()
+          : await readableLevelIds(store, audience);
       return {
         offers: persona.offers,
         examples: persona.examples.filter((example) => readable.has(example.level)).map((example) => example.text),
@@ -292,6 +299,11 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         fillers: persona.fillers && (deps.trial !== undefined || deps.path.channelKind !== 'message'),
         ...(persona.department === undefined ? {} : { department: persona.department }),
         ...(persona.purpose === undefined ? {} : { purpose: persona.purpose }),
+        // What the improvement loop wrote (PANT-3316): style notes everywhere, knowledge drafts at the private level.
+        ...(improve.style_notes.length === 0 ? {} : { styleNotes: improve.style_notes }),
+        ...(improve.knowledge_drafts.length === 0 || !readable.has('private')
+          ? {}
+          : { knowledgeDrafts: improve.knowledge_drafts }),
         ...referralOf(persona),
         ...(persona.playbook === undefined ? {} : { playbook: persona.playbook }),
       };
@@ -306,8 +318,13 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         const chattiness = chattinessSettingOf(document);
         const withPersona = persona ? { ...setup, characterPersona: persona } : setup;
         const withManner = chattiness === undefined ? withPersona : { ...withPersona, chattiness };
+        // The order the improvement loop chose for the screening questions (PANT-3316); the rest keep their place.
+        const ordered = {
+          ...withManner,
+          questions: inQuestionOrder(withManner.questions, improveOf(document).question_order),
+        };
         const desk = await frontDesk(document);
-        const configured = deps.trial === undefined ? { ...withManner, desk } : trialSetup(withManner, desk);
+        const configured = deps.trial === undefined ? { ...ordered, desk } : trialSetup(ordered, desk);
         if (meeting === undefined) return configured;
         // A meeting hears the character's name, as the opening line and the shown name say (PANT-2801).
         const named = {
@@ -636,10 +653,24 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       });
 
     const takeover = deps.live && deps.operator ? takeoverOf(deps.live, deps.operator) : undefined;
+    /** A decided forward is handed over live to a paired device first, when there is one (s12-push). */
+    const handoverOf = (live: LiveSide): LiveHandover | undefined => {
+      const push = live.handover?.(slug);
+      if (push === undefined) return undefined;
+      return createLiveHandover({
+        bus: live.bus,
+        timers: realTimers,
+        applies: push.applies,
+        notify: push.notify,
+        waitSeconds: async () => handoverWaitSecondsOf(await deps.settings.document(store)),
+        screening,
+      });
+    };
+    const handover = takeover === undefined || deps.live === undefined ? undefined : handoverOf(deps.live);
 
     /** What steers a conversation from outside the model: the operator, and in a meeting its own rules. */
     const steered = (inner: ConversationHost): ConversationHost => {
-      const held = takeover === undefined ? inner : withTakeover(inner, takeover);
+      const held = takeover === undefined ? inner : withTakeover(inner, takeover, handover);
       return meeting?.wrap(held) ?? held;
     };
 
