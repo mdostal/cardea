@@ -524,6 +524,8 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
                     ? () => (behaviour.stance() === 'host' ? 'host' : 'meeting')
                     : settings.stance,
               announcement: () => meetingAnnouncement(names, held?.recording.kept(id)),
+              // A setup interview ends with its own goodbye, not with the host's "anything else?" (PANT-3307).
+              ...(intake === undefined ? { proposeEnd: behaviour.proposeEnd } : {}),
               openingLine: (mode) => behaviour.openingLine(mode),
               wrap: (inner) => behaviour.wrap(inner),
             },

@@ -180,6 +180,9 @@ export const MEETING_CLOSING_LINE = 'Goodbye, everyone. I am ending the call now
 /** Its last words when somebody answers that. */
 export const MEETING_ENDING_LINE = 'Thank you. Goodbye.';
 
+/** Said when somebody says "wait" or "hold on" while it says goodbye (PANT-3307). */
+export const MEETING_STILL_HERE_LINE = "I'm still here. Go ahead.";
+
 /** Said when the operator takes the conversation over, and when they hand it back. */
 export function meetingTakeoverLines({ receptionistName, answersFor, openingLine }: MeetingNames): {
   taken: string;
