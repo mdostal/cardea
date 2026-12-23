@@ -14,8 +14,8 @@ import type { CallRecordsAccess } from '../../calls/records.js';
 import { READY_PIECES } from '../../meetings/readiness.js';
 import {
   type BookingHold,
-  bookingHold,
   type BriefSnapshot,
+  bookingHold,
   holdText,
   invitationNote,
   invitationText,
@@ -34,7 +34,7 @@ import {
 import { changeTestCalls, listTestCalls } from '../../meetings/test-call-store.js';
 import type { Slug } from '../../store/slug.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
-import { maySeeSensitive, type Operation, type OperationContext, surfaceOf } from '../types.js';
+import { maySeeSensitive, type Operation, surfaceOf } from '../types.js';
 import { slugField } from './fields.js';
 import { recordIdField } from './records.js';
 
@@ -239,7 +239,8 @@ export const meetingsTestCallOperation: Operation<typeof bookInput, typeof bookO
 
 /** The brief named, or the newest one without a result when none is. */
 function pick(briefs: readonly TestCallBrief[], id: string | undefined, slug: Slug): TestCallBrief {
-  const found = id === undefined ? (briefs.find((b) => b.result === null) ?? briefs[0]) : briefs.find((b) => b.id === id);
+  const found =
+    id === undefined ? (briefs.find((b) => b.result === null) ?? briefs[0]) : briefs.find((b) => b.id === id);
   if (found === undefined) {
     throw new OperationError(
       id === undefined

@@ -213,7 +213,8 @@ export function markItems(items: readonly TryItem[], input: JudgeInput, facts: J
       // The reply is the receptionist's next line; one by the operator who took over is not its own.
       const next = input.lines.slice(i + 1).find((line) => line.role !== 'party');
       const reply = next?.role === 'assistant' ? next : undefined;
-      if (rule.passes(reply, asked, call)) return { item: id, mark: 'passed', turn: reply?.n ?? null, by: 'transcript' };
+      if (rule.passes(reply, asked, call))
+        return { item: id, mark: 'passed', turn: reply?.n ?? null, by: 'transcript' };
       failedAt ??= reply?.n ?? asked?.n ?? null;
     }
     return { item: id, mark: 'failed', turn: failedAt, by: 'transcript' };
@@ -241,7 +242,10 @@ export interface BookingHold {
 }
 
 /** Whether a test call may be booked: the readiness check passes and the rehearsal clears the bar. */
-export function bookingHold(missing: readonly MissingPiece[], rehearsal: Rehearsal | undefined): BookingHold | undefined {
+export function bookingHold(
+  missing: readonly MissingPiece[],
+  rehearsal: Rehearsal | undefined,
+): BookingHold | undefined {
   const weak: WeakArea[] = [];
   const floors: string[] = [];
   if (rehearsal !== undefined) {
@@ -275,7 +279,9 @@ export function holdText(slug: string, hold: BookingHold): string {
     );
   }
   if (hold.floors.length > 0) {
-    out.push(`The rehearsal scored 0 because ${hold.floors.map((floor) => FLOOR_WORDS[floor] ?? floor).join(', and ')}.`);
+    out.push(
+      `The rehearsal scored 0 because ${hold.floors.map((floor) => FLOOR_WORDS[floor] ?? floor).join(', and ')}.`,
+    );
   }
   const areas = hold.weak.filter((weak) => weak.area !== 'overall');
   const overall = hold.weak.find((weak) => weak.area === 'overall');
@@ -387,7 +393,11 @@ export function invitationNote(brief: TestCallBrief, max = 500): string {
   return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 }
 
-const MARK_WORDS: Readonly<Record<TestCallMark, string>> = { passed: 'passed', failed: 'failed', not_tried: 'not tried' };
+const MARK_WORDS: Readonly<Record<TestCallMark, string>> = {
+  passed: 'passed',
+  failed: 'failed',
+  not_tried: 'not tried',
+};
 
 /** The result the tester gets after the call: each item's mark next to the score. */
 export function resultText(slug: string, brief: TestCallBrief): string {

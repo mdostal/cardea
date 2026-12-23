@@ -117,9 +117,18 @@ export function registerCommands(program: Command): void {
     arguments: [slug],
     options: [
       { flags: '--start <time>', field: 'start', description: 'when it starts, an ISO 8601 time with its offset' },
-      { flags: '--tester <who>', field: 'tester', description: 'who tries it out, as "Name <address>"', parse: parseTester },
+      {
+        flags: '--tester <who>',
+        field: 'tester',
+        description: 'who tries it out, as "Name <address>"',
+        parse: parseTester,
+      },
       { flags: '--minutes <n>', field: 'minutes', description: 'how long it takes (default 15)', parse: Number },
-      { flags: '--rehearsal <call-id>', field: 'rehearsal', description: 'the scored call that counts as the rehearsal' },
+      {
+        flags: '--rehearsal <call-id>',
+        field: 'rehearsal',
+        description: 'the scored call that counts as the rehearsal',
+      },
       { flags: '--go-ahead', field: 'go_ahead', description: 'book it although the check or the rehearsal fails' },
     ],
   });
@@ -127,7 +136,9 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(meetings, meetingsTestCallResultOperation, {
     name: 'test-call-result',
     arguments: [slug, { name: 'call', field: 'call_id', description: 'the call id, from cardea calls list' }],
-    options: [{ flags: '--brief <id>', field: 'brief', description: 'the test call; default the newest without a result' }],
+    options: [
+      { flags: '--brief <id>', field: 'brief', description: 'the test call; default the newest without a result' },
+    ],
   });
   registerOperationCommand(meetings, meetingsTestCallCorrectOperation, {
     name: 'test-call-correct',
