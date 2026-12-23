@@ -32,3 +32,47 @@ export interface WizardStep {
   when?(answers: Answers): boolean;
   check?(answers: Answers): string | undefined;
 }
+
+/** One numbered step of a guide, in plain words, with the exact page where it is done. */
+export interface GuideStep {
+  text: string;
+  /** The direct page: sign up, add credit or a payment method, the page that shows the key. */
+  url?: string;
+}
+
+/** Which value goes in which box, and what it looks like. `field` is a field name of the adapter's steps. */
+export interface GuideValue {
+  field: string;
+  /** Where on the provider's pages the value is shown. */
+  where: string;
+  /** What it looks like, so a wrong value is spotted before it is typed: "starts with sk-ant-". */
+  looksLike: string;
+}
+
+/** The result of a guide's live check: the reason is plain words, and `redo` is the number of the step to do again. */
+export type GuideCheckResult = { ok: true; detail?: string } | { ok: false; reason: string; redo: number };
+
+/**
+ * How a new operator gets what an adapter needs from its provider (PANT-3360): every adapter that
+ * needs an account carries one, and a test holds every such adapter to it. The setup wizard shows it
+ * on the step named by `step` at the terminal and in the browser.
+ */
+export interface AdapterGuide {
+  /** The provider, as the operator knows it: "Plivo". */
+  provider: string;
+  /** What it costs before anything is bought, including what is free. */
+  cost: string;
+  /** In order, from making the account to the page that shows the key. */
+  steps: readonly GuideStep[];
+  /** One entry per value the steps ask for. */
+  values: readonly GuideValue[];
+  /** The adapter's wizard step that shows the guide; the first step with a secret field when left out. */
+  step?: string;
+  /** The fields `check` needs, all typed, before the wizard runs it. */
+  checkFields?: readonly string[];
+  /**
+   * A live check of the typed values against the provider, read-only. It must not buy, change or
+   * store anything; `fetch` is passed in so a test can stand in for the provider.
+   */
+  check?(values: Readonly<Record<string, string>>, fetch: typeof globalThis.fetch): Promise<GuideCheckResult>;
+}
