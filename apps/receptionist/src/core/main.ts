@@ -156,6 +156,7 @@ import { type ConnectedSide, channelAwareResolve, createConnectedSide } from './
 import { createContactLinksServices } from './contact-links.js';
 import { openContactsSink } from './contacts-sink.js';
 import { hasSomethingToExpire, openDataHandling, type RetentionSchedule, startRetention } from './data-handling.js';
+import { deskService } from './desk.js';
 import { type AdapterFinding, runDoctor } from './doctor.js';
 import {
   closeCoreStores,
@@ -453,6 +454,7 @@ export function instanceServices(
       open: (home) => mechanism.open(home),
     }),
     linkedin: linkedinService(mechanism, linkedinPolicy),
+    desk: deskService(mechanism, linkedinService(mechanism, linkedinPolicy)),
     replies: createRepliesService({
       deliver: async () => {
         throw new Error('The receptionist service must be running to send an approved reply.');
@@ -727,9 +729,11 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     },
   });
   const baseServices = instanceServices(env, mechanism, logger);
+  const liveLinkedin = linkedinService(mechanism, linkedinPolicy, live);
   const services: OperationServices = {
     ...baseServices,
-    linkedin: linkedinService(mechanism, linkedinPolicy, live),
+    linkedin: liveLinkedin,
+    desk: deskService(mechanism, liveLinkedin),
     ...live.services,
     meetingChat: createMeetingChatServices({ bus }),
     meetingCapture: capture,
