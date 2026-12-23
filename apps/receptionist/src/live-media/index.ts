@@ -1,5 +1,5 @@
-// Live media (s20-camera-mirror): the latest picture of the character as a meeting sees it, kept for
-// the operator's live view and for nothing else.
+// Live media (s20-camera-mirror, s20-voice-listen): the latest picture of the character as a meeting
+// sees it, and its voice as it speaks, kept for the operator's live view and for nothing else.
 //
 // Trust rules: a picture is live only. This module holds the latest frame of each conversation in
 // memory, replaces it with the next, and drops it when the conversation ends or its seat closes. It
@@ -8,6 +8,12 @@
 // it by accident: the engine package and the model adapters never import this module, which
 // `test/boundary/live-media-imports.test.ts` proves. The only reader is the operator listener's
 // camera route (`http/live-media.ts`), behind the token and `read_sensitive`.
+//
+// The voice is relayed, never kept: each chunk of the page's recorder (Opus in WebM) goes to the
+// listeners there are at that moment and is then dropped. A listener who comes in late needs the
+// recording's header and the cluster in progress to decode at all, so only those are held, in memory,
+// up to `VOICE_BACKLOG_MAX_BYTES`, and dropped with the conversation. The voice route of the same
+// file is the only listener.
 import type { Clock } from '@cardea/conversation';
 import { type ConversationEventBus, emitSafely } from '../events/bus.js';
 import type { SessionRef } from '../events/types.js';
@@ -21,6 +27,17 @@ export const CAMERA_COPY_FPS = 2;
 export const CAMERA_COPY_MAX_BYTES = 64 * 1024;
 /** Copies closer together than this are dropped: 2 fps with room for timer jitter. */
 const MIN_GAP_MS = Math.floor(1000 / CAMERA_COPY_FPS) - 100;
+
+/** The voice route's type: what the meeting page's recorder makes. */
+export const VOICE_CONTENT_TYPE = 'audio/webm;codecs=opus';
+/** A 500 ms chunk of Opus is a few kilobytes; anything larger than this is not a voice chunk. */
+export const VOICE_CHUNK_MAX_BYTES = 128 * 1024;
+/** The most a late listener is given before live chunks: the header and the cluster in progress. */
+export const VOICE_BACKLOG_MAX_BYTES = 1024 * 1024;
+/** WebM's Cluster element: a decoder can start at one, after the header. */
+const CLUSTER_ID = [0x1f, 0x43, 0xb6, 0x75] as const;
+/** Every WebM file starts with the EBML magic. */
+const EBML_ID = [0x1a, 0x45, 0xdf, 0xa3] as const;
 
 /** One picture of the character as it is on camera now. Only this module and the camera route hold one. */
 export interface CameraFrame {
@@ -39,11 +56,32 @@ export interface CameraSeat {
   close(): void;
 }
 
+/** What a meeting seat feeds: chunks of the character's outgoing voice, until it closes. */
+export interface VoiceSeat {
+  /** Hands over a chunk; refused (false) when no conversation is live on the seat or it is too large. */
+  chunk(bytes: Uint8Array): boolean;
+  /** The seat has no voice any more: its conversation's listeners are ended. */
+  close(): void;
+}
+
+/** One listener of a conversation's voice: chunks as they come, then the end. */
+export interface VoiceListener {
+  chunk(bytes: Uint8Array): void;
+  end(): void;
+}
+
 export interface LiveMedia {
   /** A seat of receptionist `scopeId` that draws the camera of the conversations of channel `channelId`. */
   openSeat(scopeId: string, channelId: string): CameraSeat;
+  /** A seat of receptionist `scopeId` that relays the voice of the conversations of channel `channelId`. */
+  openVoice(scopeId: string, channelId: string): VoiceSeat;
   /** The latest frame of a live conversation and its receptionist; undefined when there is none. */
   camera(sessionId: string): { scopeId: string; frame: CameraFrame } | undefined;
+  /**
+   * The voice of a live conversation and its receptionist; undefined when it has none. `listen` starts
+   * relaying (header first, then whole clusters) and returns the function that stops it.
+   */
+  voice(sessionId: string): { scopeId: string; listen(to: VoiceListener): () => void } | undefined;
   /** Stops following the bus and drops every frame. */
   dispose(): void;
 }
@@ -78,73 +116,204 @@ export function jpegSize(bytes: Uint8Array): { width: number; height: number } |
   return undefined;
 }
 
+/**
+ * Where the last WebM cluster id in `bytes` starts, counted from the start of `bytes`; negative when it
+ * starts in `before` (the last bytes of the chunk before), undefined when there is none.
+ */
+function clusterAt(bytes: Uint8Array, before: Uint8Array): number | undefined {
+  let found: number | undefined;
+  const total = before.length + bytes.length;
+  const at = (i: number) => (i < before.length ? before[i] : bytes[i - before.length]);
+  for (let i = 0; i + CLUSTER_ID.length <= total; i++) {
+    if (CLUSTER_ID.every((byte, k) => at(i + k) === byte)) found = i - before.length;
+  }
+  return found;
+}
+
 interface Seat {
+  readonly kind: 'camera' | 'voice';
   readonly scopeId: string;
   readonly channelId: string;
   sessionId?: string;
   frame?: CameraFrame;
   last?: number;
+  voice?: VoiceRelay;
+}
+
+/** One voice seat's relay: the header, the cluster in progress, and who listens. Memory only. */
+interface VoiceRelay {
+  /** The recording's header, up to its first cluster; it holds no sound. */
+  head?: Uint8Array;
+  /** Bytes before the header was complete. */
+  start: Uint8Array[];
+  /** The cluster in progress, for a listener who comes in now; undefined while it is too long to hold. */
+  cluster?: Uint8Array[];
+  clusterBytes: number;
+  /** The last three bytes seen, for a cluster id cut across two chunks. */
+  tail: Uint8Array;
+  /** Listeners, and whether they have had the header and a cluster start yet. */
+  readonly listeners: Map<VoiceListener, boolean>;
+}
+
+const concat = (parts: readonly Uint8Array[]) => {
+  const out = new Uint8Array(parts.reduce((sum, part) => sum + part.byteLength, 0));
+  let at = 0;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.byteLength;
+  }
+  return out;
+};
+
+function newRelay(): VoiceRelay {
+  return { start: [], clusterBytes: 0, tail: new Uint8Array(0), listeners: new Map() };
+}
+
+/** Relays one chunk: to listeners in step, to waiting ones from the next cluster on; keeps that cluster. */
+function relay(voice: VoiceRelay, bytes: Uint8Array): void {
+  if (voice.head === undefined) {
+    voice.start.push(bytes);
+    const all = concat(voice.start);
+    if (!EBML_ID.every((byte, k) => all.length <= k || all[k] === byte)) {
+      // Not the start of a recording: wait for one.
+      voice.start = [];
+      return;
+    }
+    const at = clusterAt(all, new Uint8Array(0));
+    if (at === undefined) {
+      // A header is a few hundred bytes; a stream without a cluster this long is not one.
+      if (all.byteLength > VOICE_CHUNK_MAX_BYTES) voice.start = [];
+      return;
+    }
+    voice.start = [];
+    voice.head = all.slice(0, at);
+    voice.tail = all.slice(Math.max(0, all.byteLength - 3));
+    bytes = all.slice(at);
+    voice.cluster = [bytes];
+    voice.clusterBytes = bytes.byteLength;
+    for (const [listener, synced] of voice.listeners) {
+      if (!synced) listener.chunk(voice.head);
+      voice.listeners.set(listener, true);
+      listener.chunk(bytes);
+    }
+    return;
+  }
+  const at = clusterAt(bytes, voice.tail);
+  const before = voice.tail;
+  voice.tail = concat([before, bytes]).slice(-3);
+  for (const [listener, synced] of voice.listeners) if (synced) listener.chunk(bytes);
+  if (at !== undefined) {
+    // A new cluster starts here (or in the last bytes of the chunk before): late listeners start with it.
+    const from = at >= 0 ? bytes.slice(at) : concat([before.slice(before.length + at), bytes]);
+    voice.cluster = [from];
+    voice.clusterBytes = from.byteLength;
+    for (const [listener, synced] of voice.listeners) {
+      if (synced) continue;
+      voice.listeners.set(listener, true);
+      listener.chunk(voice.head);
+      listener.chunk(from);
+    }
+    return;
+  }
+  if (voice.cluster === undefined) return;
+  voice.clusterBytes += bytes.byteLength;
+  if (voice.clusterBytes > VOICE_BACKLOG_MAX_BYTES) {
+    // Too long to hold: a listener who comes in now waits for the next cluster.
+    voice.cluster = undefined;
+    voice.clusterBytes = 0;
+  } else {
+    voice.cluster.push(bytes);
+  }
+}
+
+/** Ends every listener and drops the sound; the header (no sound) stays with the seat. */
+function endListeners(voice: VoiceRelay): void {
+  const listeners = [...voice.listeners.keys()];
+  voice.listeners.clear();
+  voice.cluster = undefined;
+  voice.clusterBytes = 0;
+  for (const listener of listeners) listener.end();
 }
 
 /**
  * Follows the bus: a conversation that starts on a channel with an open seat of the same receptionist
- * gets that seat's frames, and every conversation says once whether it has a camera (`media.available`).
+ * gets that seat's frames and voice, and every conversation says whether it has a camera and a voice
+ * (`media.available`) when that changes.
  */
 export function createLiveMedia(deps: { bus: ConversationEventBus; clock: Clock }): LiveMedia {
   const { bus, clock } = deps;
   const seats = new Set<Seat>();
   /** Live conversations, as `session.started` named them, until `session.ended`. */
   const live = new Map<string, SessionRef>();
-  /** The last `camera` each conversation was told, so a change is said once. */
-  const told = new Map<string, boolean>();
+  /** What each conversation was last told, so a change is said once. */
+  const told = new Map<string, string>();
 
+  const has = (sessionId: string, kind: Seat['kind']) =>
+    [...seats].some((seat) => seat.kind === kind && seat.sessionId === sessionId);
   const say = (sessionId: string) => {
     // After the event in hand has reached every listener, so `media.available` follows `session.started`.
     queueMicrotask(() => {
       const ref = bus.session(sessionId);
       if (ref === undefined || !live.has(sessionId)) return;
-      const camera = [...seats].some((seat) => seat.sessionId === sessionId);
-      if (told.get(sessionId) === camera) return;
-      told.set(sessionId, camera);
-      emitSafely(bus, { ...ref, type: 'media.available', data: { camera, room: false, voice: false } });
+      const data = { camera: has(sessionId, 'camera'), room: false, voice: has(sessionId, 'voice') };
+      const key = JSON.stringify(data);
+      if (told.get(sessionId) === key) return;
+      told.set(sessionId, key);
+      emitSafely(bus, { ...ref, type: 'media.available', data });
     });
   };
-  const freeSeatFor = (ref: SessionRef) =>
+  const freeSeatFor = (ref: SessionRef, kind: Seat['kind']) =>
     [...seats].find(
-      (seat) => seat.sessionId === undefined && seat.scopeId === ref.scopeId && seat.channelId === ref.channel.id,
+      (seat) =>
+        seat.kind === kind &&
+        seat.sessionId === undefined &&
+        seat.scopeId === ref.scopeId &&
+        seat.channelId === ref.channel.id,
     );
+  /** Ends a seat's part in its conversation: its frame is dropped and its listeners are ended. */
+  const release = (seat: Seat) => {
+    delete seat.sessionId;
+    delete seat.frame;
+    if (seat.voice) endListeners(seat.voice);
+  };
 
   const unsubscribe = bus.subscribeAll((event) => {
     if (event.type === 'session.started') {
       const ref = { scopeId: event.scopeId, sessionId: event.sessionId, channel: event.channel };
       live.set(event.sessionId, ref);
-      const seat = freeSeatFor(ref);
-      if (seat !== undefined) seat.sessionId = event.sessionId;
+      for (const kind of ['camera', 'voice'] as const) {
+        const seat = freeSeatFor(ref, kind);
+        if (seat !== undefined) seat.sessionId = event.sessionId;
+      }
       say(event.sessionId);
     } else if (event.type === 'session.ended') {
       live.delete(event.sessionId);
       told.delete(event.sessionId);
-      for (const seat of seats) {
-        if (seat.sessionId !== event.sessionId) continue;
-        delete seat.sessionId;
-        delete seat.frame;
-      }
+      for (const seat of seats) if (seat.sessionId === event.sessionId) release(seat);
     }
   });
 
+  const open = (kind: Seat['kind'], scopeId: string, channelId: string): Seat => {
+    const seat: Seat = { kind, scopeId, channelId, ...(kind === 'voice' ? { voice: newRelay() } : {}) };
+    // A conversation of that channel may already be live: a meeting starts before its camera does.
+    const waiting = [...live.values()].findLast(
+      (ref) => ref.scopeId === scopeId && ref.channel.id === channelId && !has(ref.sessionId, kind),
+    );
+    if (waiting !== undefined) seat.sessionId = waiting.sessionId;
+    seats.add(seat);
+    if (seat.sessionId !== undefined) say(seat.sessionId);
+    return seat;
+  };
+  const close = (seat: Seat) => {
+    if (!seats.delete(seat)) return;
+    const sessionId = seat.sessionId;
+    release(seat);
+    if (sessionId !== undefined) say(sessionId);
+  };
+
   return {
     openSeat(scopeId, channelId) {
-      const seat: Seat = { scopeId, channelId };
-      // A conversation of that channel may already be live: a meeting starts before its camera does.
-      const waiting = [...live.values()].findLast(
-        (ref) =>
-          ref.scopeId === scopeId &&
-          ref.channel.id === channelId &&
-          ![...seats].some((other) => other.sessionId === ref.sessionId),
-      );
-      if (waiting !== undefined) seat.sessionId = waiting.sessionId;
-      seats.add(seat);
-      if (seat.sessionId !== undefined) say(seat.sessionId);
+      const seat = open('camera', scopeId, channelId);
       return {
         frame(jpeg) {
           if (!seats.has(seat) || seat.sessionId === undefined) return false;
@@ -157,29 +326,62 @@ export function createLiveMedia(deps: { bus: ConversationEventBus; clock: Clock 
           seat.frame = { jpeg: Uint8Array.from(jpeg), ...size, at: now };
           return true;
         },
-        close() {
-          if (!seats.delete(seat)) return;
-          const sessionId = seat.sessionId;
-          delete seat.sessionId;
-          delete seat.frame;
-          if (sessionId !== undefined) say(sessionId);
+        close: () => close(seat),
+      };
+    },
+    openVoice(scopeId, channelId) {
+      const seat = open('voice', scopeId, channelId);
+      return {
+        chunk(bytes) {
+          const voice = seat.voice;
+          if (!seats.has(seat) || voice === undefined || bytes.byteLength > VOICE_CHUNK_MAX_BYTES) return false;
+          // The recording runs for the whole meeting: its header and cluster starts are read even with no
+          // conversation, but sound is held for a live conversation only.
+          relay(voice, Uint8Array.from(bytes));
+          if (seat.sessionId === undefined) {
+            voice.cluster = undefined;
+            voice.clusterBytes = 0;
+            return false;
+          }
+          return true;
         },
+        close: () => close(seat),
       };
     },
     camera(sessionId) {
       for (const seat of seats) {
-        if (seat.sessionId === sessionId && seat.frame !== undefined) {
+        if (seat.kind === 'camera' && seat.sessionId === sessionId && seat.frame !== undefined) {
           return { scopeId: seat.scopeId, frame: seat.frame };
         }
       }
       return undefined;
     },
+    voice(sessionId) {
+      const seat = [...seats].find((one) => one.kind === 'voice' && one.sessionId === sessionId);
+      const voice = seat?.voice;
+      if (seat === undefined || voice === undefined) return undefined;
+      return {
+        scopeId: seat.scopeId,
+        listen(to) {
+          if (!seats.has(seat) || seat.sessionId !== sessionId) {
+            to.end();
+            return () => {};
+          }
+          const ready = voice.head !== undefined && voice.cluster !== undefined;
+          voice.listeners.set(to, ready);
+          if (ready && voice.head && voice.cluster) {
+            to.chunk(voice.head);
+            for (const part of voice.cluster) to.chunk(part);
+          }
+          return () => {
+            voice.listeners.delete(to);
+          };
+        },
+      };
+    },
     dispose() {
       unsubscribe();
-      for (const seat of seats) {
-        delete seat.sessionId;
-        delete seat.frame;
-      }
+      for (const seat of seats) release(seat);
       seats.clear();
       live.clear();
       told.clear();
