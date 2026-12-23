@@ -11,6 +11,7 @@ import type {
 } from '@cardea/conversation';
 import { z } from 'zod';
 import { LLM_KEY_SECRET } from '../llm/descriptor-common.js';
+import { googleKeyGuide } from '../provider-guides.js';
 import { createGoogleSpeech } from './ai-sdk-speech.js';
 import type { TtsVoice, TtsVoiceList } from './voices.js';
 
@@ -167,6 +168,7 @@ export const googleSpeech: AdapterDescriptor<'tts'> & TtsVoiceList = Object.free
   secrets: Object.freeze([
     { name: LLM_KEY_SECRET, purpose: 'Google API key used to speak this receptionist’s replies', required: true },
   ]),
+  guide: googleKeyGuide('API_KEY'),
   wizardSteps: STEPS,
   /** Google's 30 documented prebuilt voices with its notes on each (PANT-2918). */
   voices: () => GOOGLE_VOICE_LIST,

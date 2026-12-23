@@ -729,3 +729,84 @@ export const flayrGuide: AdapterGuide = {
       fetch,
     ),
 };
+
+export const recallGuide: AdapterGuide = {
+  provider: 'Recall.ai',
+  cost: 'Recall.ai charges for the time its bot spends in a meeting; its prices are at https://www.recall.ai/pricing. Billed by Recall.ai, not Cardea; meetings.max_minutes and meetings.max_joins_per_day limit it.',
+  steps: [
+    { text: 'Make a Recall.ai account in the us-west-2 region, or sign in', url: 'https://us-west-2.recall.ai/' },
+    { text: 'In its dashboard open Developers, API Keys & Secrets, create an API key and copy it' },
+    { text: 'On the same page copy the workspace secret its requests are signed with' },
+    { text: 'Paste both below. Cardea keeps them in this receptionist’s secrets' },
+  ],
+  values: [
+    { field: 'API_KEY', where: 'the API key you just created.', looksLike: 'A long run of letters and digits.' },
+    { field: 'SIGNING_SECRET', where: 'the workspace secret.', looksLike: 'Starts with whsec_.' },
+  ],
+};
+
+// Servers to rent -------------------------------------------------------------------------------------------------
+
+/** The last step of a host guide: the quote and the rental continue at the terminal, which takes the token. */
+const hostTerminal = (provider: string): GuideStep => ({
+  text: `At the terminal run cardea host quote --provider ${provider} and type the token when asked. Cardea shows the monthly price before anything is rented and does not save the token`,
+});
+
+const HOST_COST = (name: string) =>
+  `Cardea reads each plan’s monthly price from ${name} with your token and shows it before you approve a rental. Billed by ${name}, not Cardea.`;
+
+export const hetznerGuide: AdapterGuide = {
+  provider: 'Hetzner',
+  cost: HOST_COST('Hetzner'),
+  steps: [
+    { text: 'Make a Hetzner account, or sign in', url: 'https://accounts.hetzner.com/signUp' },
+    {
+      text: 'In the Cloud Console open a project, then Security, API tokens, and generate a Read & Write token; copy it',
+      url: 'https://console.hetzner.com/',
+    },
+    { text: 'In the same project add your SSH key under Security, SSH keys; the rental asks for its ID' },
+    hostTerminal('host.hetzner'),
+  ],
+  values: [],
+};
+
+export const ionosGuide: AdapterGuide = {
+  provider: 'IONOS',
+  cost: HOST_COST('IONOS'),
+  steps: [
+    { text: 'Make an IONOS Cloud account, or sign in', url: 'https://cloud.ionos.com/compute/sign-up' },
+    {
+      text: 'In the Data Center Designer open Management, Token Manager, and generate a token for the contract; copy it',
+      url: 'https://dcd.ionos.com/',
+    },
+    hostTerminal('host.ionos'),
+  ],
+  values: [],
+};
+
+// Vultr's pages answer scripted requests with 403, so these two addresses were not confirmed on 2026-12-23.
+export const vultrGuide: AdapterGuide = {
+  provider: 'Vultr',
+  cost: HOST_COST('Vultr'),
+  steps: [
+    { text: 'Make a Vultr account, or sign in', url: 'https://www.vultr.com/register/' },
+    { text: 'Open Account, API, turn on the API and copy the key', url: 'https://my.vultr.com/settings/#settingsapi' },
+    hostTerminal('host.vultr'),
+  ],
+  values: [],
+};
+
+export const digitaloceanGuide: AdapterGuide = {
+  provider: 'DigitalOcean',
+  cost: HOST_COST('DigitalOcean'),
+  steps: [
+    { text: 'Make a DigitalOcean account, or sign in', url: 'https://cloud.digitalocean.com/registrations/new' },
+    { text: 'Add a payment method under Billing', url: 'https://cloud.digitalocean.com/account/billing' },
+    {
+      text: 'Generate a personal access token with read and write scope, and copy it',
+      url: 'https://cloud.digitalocean.com/account/api/tokens',
+    },
+    hostTerminal('host.digitalocean'),
+  ],
+  values: [],
+};
