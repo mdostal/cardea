@@ -7,7 +7,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { AdapterDescriptor, Secret } from '@cardea/conversation';
 import { z } from 'zod';
-import type { HostAdapter, Offer } from '../../contracts/host.js';
+import { type HostAdapter, type Offer, OrderNotPlaced } from '../../contracts/host.js';
 
 export const VULTR = 'host.vultr';
 export const vultrRegion = z.string().regex(/^[a-z]{3}$/);
@@ -124,18 +124,19 @@ export function vultr(send: typeof fetch = fetch, options: VultrOptions = {}): H
     async rent(offer, token) {
       const current = await quote(offer.region, token, offer.plan);
       if (offer.provider !== VULTR || offer.monthlyUsd !== current.monthlyUsd)
-        throw new Error('Offer changed. Request a new quote.');
+        throw new OrderNotPlaced('Offer changed. Request a new quote.');
       const key = (await (options.publicKey ?? defaultKey)()).trim();
-      if (!/^ssh-ed25519 [A-Za-z0-9+/=]+( [^\n]*)?$/.test(key)) throw new Error('No Ed25519 public key to install.');
+      if (!/^ssh-ed25519 [A-Za-z0-9+/=]+( [^\n]*)?$/.test(key))
+        throw new OrderNotPlaced('No Ed25519 public key to install.');
       // The newest Debian Vultr offers, by its major version in the name ("Debian 13 x64 (trixie)").
       const debian = (await all('/os', 'os', os))
         .filter((o) => o.family === 'debian' && o.arch === 'x64')
         .map((o) => ({ id: o.id, version: Number(/^Debian (\d+) x64/.exec(o.name)?.[1] ?? 0) }))
         .filter((o) => o.version > 0)
         .sort((a, b) => b.version - a.version)[0];
-      if (!debian) throw new Error('Vultr has no Debian image.');
+      if (!debian) throw new OrderNotPlaced('Vultr has no Debian image.');
       const sshkey = await keyId(key, token);
-      const label = `cardea-${offer.region}`;
+      const label = offer.label ?? `cardea-${offer.region}`;
       const { instance: made } = instance.parse(
         await request('/instances', token, 'POST', {
           region: offer.region,
