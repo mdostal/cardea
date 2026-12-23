@@ -1,0 +1,328 @@
+// Assistants (who) and roles (what) (PANT-3333, D108), on the CLI, the operator API and MCP alike (D27):
+//
+//   assistants.list    every assistant (stored, and each receptionist's own derived one) and the roles it holds
+//   assistants.set     stores an assistant: the name callers hear, its manner, the character it wears
+//   assistants.remove  removes a stored assistant no role uses
+//   roles.templates    the three ready-made roles
+//   roles.show         each role's audience, default assistant and the others it allows
+//   roles.assign         sets one role's audience, default assistant and allowed list. A change that puts one
+//                      assistant on both sides of the wall (an outside role and an inside role) shows a warning
+//                      and needs a person: at the terminal it is confirmed by typing yes (--yes does not apply);
+//                      over the API and MCP it only creates a pending approval (D41).
+//
+// All need install authority: a token limited to some receptionists is refused (D10, D58). The role's walls do
+// not move with any of this: knowledge, audience of each channel, permissions and memory stay the role's.
+import { z } from 'zod';
+import {
+  ASSISTANT_CAPS,
+  assistantNameField,
+  assistantSlugField,
+  personalitySchema,
+  ROLE_AUDIENCES,
+  ROLE_TEMPLATES,
+  type RolePairing,
+  wallCrossings,
+  wallWarning,
+} from '../../assistants/model.js';
+import {
+  AssistantsError,
+  checkPairing,
+  readAssistants,
+  removeAssistant,
+  writeAssistant,
+  writePairing,
+} from '../../assistants/store.js';
+import { untrusted } from '../../control/untrusted.js';
+import type { HomePath } from '../../home/resolve.js';
+import { ForbiddenOperationError, OperationError, RejectedApprovalError } from '../registry.js';
+import type { Operation, OperationContext } from '../types.js';
+
+export const ROLES_ASSIGN = 'roles.assign';
+
+function requireInstallAuthority(ctx: OperationContext, operation: string): void {
+  if (ctx.receptionists !== undefined) throw new ForbiddenOperationError(operation);
+}
+
+function refused(error: unknown): never {
+  if (error instanceof AssistantsError) throw new OperationError(error.message);
+  throw error;
+}
+
+const operatorText = untrusted(z.string(), { source: 'operator' });
+
+const assistantOut = z.strictObject({
+  slug: z.string(),
+  name: operatorText,
+  tone: operatorText.nullable(),
+  bio: operatorText.nullable(),
+  character_of: z.string().nullable(),
+  /** True for a receptionist's own name and character, before anything is stored for it. */
+  derived: z.boolean(),
+  /** The roles that use it by default or allow it. */
+  roles: z.array(z.strictObject({ role: z.string(), audience: z.enum(ROLE_AUDIENCES), default: z.boolean() })),
+});
+
+const listInput = z.strictObject({});
+const listOutput = z.strictObject({ assistants: z.array(assistantOut) });
+
+export const assistantsListOperation: Operation<typeof listInput, typeof listOutput> = {
+  name: 'assistants.list',
+  description:
+    "List this install's assistants: the name callers hear, the manner (tone and bio), the receptionist whose character it wears, whether it is a receptionist's own derived one, and which roles use it by default or allow it. Names and manner come back under untrusted.",
+  input: listInput,
+  output: listOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  installWide: true,
+  scopes: ['read'],
+  mutates: false,
+  async handler(ctx) {
+    requireInstallAuthority(ctx, 'assistants.list');
+    const { assistants, pairings } = await readAssistants(ctx.home);
+    return {
+      assistants: assistants.map((a) => ({
+        slug: a.slug,
+        name: a.name,
+        tone: a.personality.tone ?? null,
+        bio: a.personality.bio ?? null,
+        character_of: a.characterOf,
+        derived: a.derived,
+        roles: pairings
+          .filter((p) => p.defaultAssistant === a.slug || p.allowed.includes(a.slug))
+          .map((p) => ({ role: p.role, audience: p.audience, default: p.defaultAssistant === a.slug })),
+      })),
+    };
+  },
+};
+
+const setInput = z.strictObject({
+  assistant: assistantSlugField,
+  name: assistantNameField,
+  tone: personalitySchema.shape.tone,
+  bio: personalitySchema.shape.bio,
+  /** A receptionist of this install whose installed character it wears; absent wears none. */
+  character_of: assistantSlugField.optional(),
+});
+const changedOutput = z.strictObject({ slug: z.string(), status: z.enum(['stored', 'removed']) });
+
+export const assistantsSetOperation: Operation<typeof setInput, typeof changedOutput> = {
+  name: 'assistants.set',
+  description:
+    "Store or replace one assistant: its slug, the name callers hear (at most 60 characters), an optional tone and bio, and optionally the receptionist whose installed character it wears. An assistant changes only who answers; what a role may know, say and do stays the role's. A receptionist's own assistant has its slug; storing that slug replaces its derived name.",
+  input: setInput,
+  output: changedOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  installWide: true,
+  scopes: ['admin'],
+  mutates: true,
+  confirm: {
+    required: () => true,
+    describe: ({ assistant, name }) => `Store assistant ${assistant}, heard as "${name}".`,
+    scriptable: true,
+  },
+  async handler(ctx, input) {
+    requireInstallAuthority(ctx, 'assistants.set');
+    await writeAssistant(ctx.home, {
+      slug: input.assistant,
+      name: input.name,
+      personality: {
+        ...(input.tone === undefined ? {} : { tone: input.tone }),
+        ...(input.bio === undefined ? {} : { bio: input.bio }),
+      },
+      characterOf: input.character_of ?? null,
+    }).catch(refused);
+    return { slug: input.assistant, status: 'stored' };
+  },
+};
+
+const removeInput = z.strictObject({ assistant: assistantSlugField });
+
+export const assistantsRemoveOperation: Operation<typeof removeInput, typeof changedOutput> = {
+  name: 'assistants.remove',
+  description:
+    'Remove one stored assistant. Refused while any role uses it by default or allows it; pair those roles with another assistant first.',
+  input: removeInput,
+  output: changedOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  installWide: true,
+  scopes: ['admin'],
+  mutates: true,
+  confirm: { required: () => true, describe: ({ assistant }) => `Remove assistant ${assistant}.`, scriptable: true },
+  async handler(ctx, { assistant }) {
+    requireInstallAuthority(ctx, 'assistants.remove');
+    await removeAssistant(ctx.home, assistant).catch(refused);
+    return { slug: assistant, status: 'removed' };
+  },
+};
+
+const templatesInput = z.strictObject({});
+const templatesOutput = z.strictObject({
+  templates: z.array(
+    z.strictObject({
+      id: z.string(),
+      title: z.string(),
+      audience: z.enum(ROLE_AUDIENCES),
+      knowledge: z.string(),
+      about: z.string(),
+    }),
+  ),
+});
+
+export const rolesTemplatesOperation: Operation<typeof templatesInput, typeof templatesOutput> = {
+  name: 'roles.templates',
+  description:
+    'List the three ready-made roles: external receptionist (people outside, public information), general screener (people outside, base information only) and internal assistant (the team only; may read information that must not leave).',
+  input: templatesInput,
+  output: templatesOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  installWide: true,
+  scopes: ['read'],
+  mutates: false,
+  async handler(ctx) {
+    requireInstallAuthority(ctx, 'roles.templates');
+    return { templates: ROLE_TEMPLATES.map((t) => ({ ...t })) };
+  },
+};
+
+const pairingOut = z.strictObject({
+  role: z.string(),
+  audience: z.enum(ROLE_AUDIENCES),
+  default_assistant: z.string(),
+  allowed: z.array(z.string()),
+  /** True while nothing is stored: the receptionist's own assistant, locked to it, audience outside. */
+  derived: z.boolean(),
+});
+
+function pairingView(p: RolePairing): z.infer<typeof pairingOut> {
+  return {
+    role: p.role,
+    audience: p.audience,
+    default_assistant: p.defaultAssistant,
+    allowed: p.allowed,
+    derived: p.derived,
+  };
+}
+
+const showInput = z.strictObject({});
+const showOutput = z.strictObject({ roles: z.array(pairingOut) });
+
+export const rolesShowOperation: Operation<typeof showInput, typeof showOutput> = {
+  name: 'roles.show',
+  description:
+    'Show each role (receptionist) of this install with its audience (outside or inside), its default assistant and the other assistants it allows. A receptionist with nothing stored keeps its own name and character, locked to it.',
+  input: showInput,
+  output: showOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  installWide: true,
+  scopes: ['read'],
+  mutates: false,
+  async handler(ctx) {
+    requireInstallAuthority(ctx, 'roles.show');
+    const { pairings } = await readAssistants(ctx.home);
+    return { roles: pairings.map(pairingView) };
+  },
+};
+
+const pairInput = z.strictObject({
+  /** The receptionist slug: the role. */
+  role: assistantSlugField,
+  audience: z.enum(ROLE_AUDIENCES),
+  default_assistant: assistantSlugField,
+  /** Other assistants this role allows; a pairing outside this list is refused at call time. */
+  allowed: z.array(assistantSlugField).max(ASSISTANT_CAPS.allowed).default([]),
+});
+const pairOutput = z.strictObject({
+  status: z.literal('stored'),
+  role: pairingOut,
+  /** Set when one of its assistants also answers on the other side of the wall. */
+  warning: z.string().nullable(),
+});
+
+type PairInput = z.infer<typeof pairInput>;
+
+function nextPairing(input: PairInput): Omit<RolePairing, 'derived'> {
+  return {
+    role: input.role,
+    audience: input.audience,
+    defaultAssistant: input.default_assistant,
+    allowed: input.allowed,
+  };
+}
+
+/** The assistants that would answer on both sides of the wall after this change. */
+async function crossingsOf(home: HomePath, input: PairInput): Promise<string[]> {
+  const next = nextPairing(input);
+  const all = await checkPairing(home, next);
+  return wallCrossings({ ...next, derived: false }, all);
+}
+
+function assignSummary(input: PairInput): string {
+  const others = (input.allowed ?? []).filter((a) => a !== input.default_assistant);
+  return `Pair role ${input.role} (${input.audience}) with assistant ${input.default_assistant}${others.length === 0 ? '' : `, also allowing ${others.join(', ')}`}.`;
+}
+
+export const rolesAssignOperation: Operation<typeof pairInput, typeof pairOutput> = {
+  name: ROLES_ASSIGN,
+  description:
+    "Set one role's audience (outside or inside), its default assistant and the other assistants it allows. The role and assistant of a call are fixed by what brought it, never by what a caller says. A change that puts one assistant on both an outside and an inside role returns a warning and needs a person: confirmed at the terminal (--yes does not apply), and over the API and MCP only stored as a pending approval.",
+  input: pairInput,
+  output: pairOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  installWide: true,
+  scopes: ['admin'],
+  mutates: true,
+  approvalRequiredWhen: async (input, check) => {
+    if (check === undefined) return true;
+    return (await crossingsOf(check.home, pairInput.parse(input))).length > 0;
+  },
+  approvalRequiredWhenLabel: 'an assistant would hold both an outside and an inside role',
+  confirm: {
+    required: () => true,
+    describe: assignSummary,
+    async preview(ctx, input) {
+      const crossings = await crossingsOf(ctx.home, input).catch(() => []);
+      return crossings.length === 0 ? '' : `Warning: ${wallWarning(input.role, crossings)}`;
+    },
+    scriptable: true,
+  },
+  async handler(ctx, input) {
+    requireInstallAuthority(ctx, ROLES_ASSIGN);
+    const crossings = await crossingsOf(ctx.home, input).catch(refused);
+    const warning = crossings.length === 0 ? null : wallWarning(input.role, crossings);
+    const byPerson = ctx.approvalId !== undefined || (ctx.via === 'cli' && ctx.confirmedVia === 'prompt');
+    if (warning !== null && !byPerson) {
+      if (ctx.via === 'cli') {
+        throw new OperationError(
+          `${warning} A person must confirm this in an interactive terminal; --yes does not apply.`,
+        );
+      }
+      // Reached only if the approval gate was passed by: never store it from here.
+      throw new ForbiddenOperationError(ROLES_ASSIGN);
+    }
+    try {
+      await writePairing(ctx.home, nextPairing(input));
+    } catch (error) {
+      if (error instanceof AssistantsError && ctx.approvalId !== undefined) {
+        throw new RejectedApprovalError('invalid', error.message);
+      }
+      refused(error);
+    }
+    return {
+      status: 'stored',
+      role: pairingView({
+        ...nextPairing(input),
+        allowed: input.allowed.filter((a) => a !== input.default_assistant),
+        derived: false,
+      }),
+      warning,
+    };
+  },
+};
+
+export const ASSISTANTS_OPERATIONS = [
+  assistantsListOperation,
+  assistantsSetOperation,
+  assistantsRemoveOperation,
+  rolesTemplatesOperation,
+  rolesShowOperation,
+  rolesAssignOperation,
+] as const;
