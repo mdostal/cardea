@@ -1142,9 +1142,12 @@ export function meetPage(page: Page, capture = false) {
       await page.getByRole('button', { name: 'Remove', exact: true }).click({ timeout: 2000 });
       await tile.waitFor({ state: 'hidden', timeout: 3000 });
     },
-    async clearRoom() {
+    async clearRoom(onlyIfAlone = false) {
+      if (!(await this.hosts())) throw new Error('Host controls unavailable');
+      const roster = await page.evaluate(others);
+      if (onlyIfAlone && roster.some((other) => !other.recorder)) return;
       const until = Date.now() + CLEAR_ROOM_MS;
-      for (const other of await page.evaluate(others)) {
+      for (const other of roster) {
         if (!other.recorder) continue;
         if (Date.now() >= until) throw new Error('Recorder cleanup timed out');
         await this.removePerson(other.name);

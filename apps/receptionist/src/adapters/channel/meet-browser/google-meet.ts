@@ -295,7 +295,7 @@ export function mediaFor(
     },
     canEndForAll: () => page.hosts(),
     removePerson: (name) => page.removePerson(name),
-    removeRecorders: () => page.clearRoom(),
+    removeRecorders: (onlyIfAlone) => page.clearRoom(onlyIfAlone),
     endRoom: (clear) => page.endRoom(clear),
     interrupt() {
       speaking?.abort();

@@ -141,7 +141,7 @@ export interface MeetingHearingSample {
 
 const mediaBase = {
   removePerson: fn<(name: string) => Promise<void>>().optional(),
-  removeRecorders: fn<() => Promise<void>>().optional(),
+  removeRecorders: fn<(onlyIfAlone?: boolean) => Promise<void>>().optional(),
   endRoom: fn<(clear: boolean) => Promise<'empty' | 'not_confirmed'>>().optional(),
   /**
    * Whether it hosts this meeting and so may end it for everybody (D104). Asked when somebody wants the call

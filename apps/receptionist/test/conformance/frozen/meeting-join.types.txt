@@ -47,7 +47,7 @@ export type PolicyReason = (typeof POLICY_REASONS)[number];
 
 removePerson: fn<(name: string) => Promise<void>>().optional(),
 
-removeRecorders: fn<() => Promise<void>>().optional(),
+removeRecorders: fn<(onlyIfAlone?: boolean) => Promise<void>>().optional(),
 
 endRoom: fn<(clear: boolean) => Promise<'empty' | 'not_confirmed'>>().optional(),
 

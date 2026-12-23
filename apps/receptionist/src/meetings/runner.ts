@@ -766,12 +766,12 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
                 .endRoom(operatorEnd || allowed('remove_recorders'))
                 .catch(() => 'not_confirmed' as const);
             } else if (
-              reason === 'silent' &&
-              aloneSince !== undefined &&
+              reason !== 'asked_to_end' &&
+              media.removeRecorders &&
               allowed('remove_recorders') &&
               (await hosting())
             ) {
-              await media.removeRecorders?.().catch(() => {});
+              await media.removeRecorders(true).catch(() => {});
             }
             await entry.joiner.leave(meetingId, reason).catch(() => {});
             await media.close().catch(() => {});
