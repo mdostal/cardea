@@ -3,11 +3,17 @@ import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Secret } from '@cardea/conversation';
 import { z } from 'zod';
-import { DIGITALOCEAN, doRegion, doSize, dropletId } from '../../adapters/host/digitalocean.js';
-import { code, HETZNER, resourceId } from '../../adapters/host/hetzner.js';
-import { cubePlan, datacenterId, IONOS, location as ionosLocation } from '../../adapters/host/ionos.js';
+import { DIGITALOCEAN, digitaloceanDescriptor, doRegion, doSize, dropletId } from '../../adapters/host/digitalocean.js';
+import { code, HETZNER, hetznerDescriptor, resourceId } from '../../adapters/host/hetzner.js';
+import {
+  cubePlan,
+  datacenterId,
+  IONOS,
+  ionosDescriptor,
+  location as ionosLocation,
+} from '../../adapters/host/ionos.js';
 import { OVH, ovhDescriptor, ovhKeys, regions, serviceName } from '../../adapters/host/ovh-us.js';
-import { instanceId, VULTR, vultrPlan, vultrRegion } from '../../adapters/host/vultr.js';
+import { instanceId, VULTR, vultrDescriptor, vultrPlan, vultrRegion } from '../../adapters/host/vultr.js';
 import { OrderNotPlaced } from '../../contracts/host.js';
 import { rentSummary } from '../../where/rental.js';
 import { guideLines } from '../../wizard/guide.js';
@@ -86,22 +92,24 @@ function field(provider: string) {
         ? vultrKey
         : doToken;
 }
+function hostDescriptor(provider: string) {
+  return provider === HETZNER
+    ? hetznerDescriptor
+    : provider === IONOS
+      ? ionosDescriptor
+      : provider === VULTR
+        ? vultrDescriptor
+        : provider === DIGITALOCEAN
+          ? digitaloceanDescriptor
+          : ovhDescriptor;
+}
 const protectedCall = {
   surfaces,
   scopes: ['admin'],
   class: 'approval_required',
   mutates: true,
   terminalSecrets: ({ provider }: { provider: string }) => fields(provider),
-  terminalHelp: ({ provider }: { provider: string }) =>
-    provider === HETZNER
-      ? 'Use a Hetzner project token. Cardea does not save it.'
-      : provider === IONOS
-        ? 'Use an IONOS Cloud API token with access to the contract. Cardea does not save it.'
-        : provider === VULTR
-          ? 'Use a Vultr API key from Account, API. Cardea does not save it.'
-          : provider === DIGITALOCEAN
-            ? 'Use a DigitalOcean personal access token with read and write scope (API, Tokens). Cardea does not save it.'
-            : guideLines(ovhDescriptor).join('\n'),
+  terminalHelp: ({ provider }: { provider: string }) => guideLines(hostDescriptor(provider)).join('\n'),
 } as const;
 
 function adapterFor(ctx: OperationContext, provider: string) {
