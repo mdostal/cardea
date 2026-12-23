@@ -238,6 +238,11 @@ describe('a browser signed in with a pairing code', () => {
       'host.rent',
       // The pre-call cheatsheet (PANT-2946) is on the CLI, API and MCP; the Inbox cards show it later (S13.12).
       'inbound.cheatsheet',
+      // The setup interview (PANT-3289) is on the CLI, API and MCP; the review screen comes with S16-10.
+      'intake.draft',
+      'intake.list',
+      'intake.remove',
+      'intake.show',
       'knowledge.add',
       'knowledge.approve',
       'knowledge.draft',
