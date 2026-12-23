@@ -14,7 +14,17 @@ it('S11.04 offers a skip prompt for each numbered choice after identity and type
   };
   const result = await collectAnswers({ registry: h.mechanism.registry, prompter, answers: {} });
   expect(result.ok).toBe(true);
-  expect(prompter.asked.slice(0, 5)).toEqual(['brand', 'slug', 'blurb', 'type', 'phone.skip']);
+  // The assistants and roles questions (PANT-3336) come between the type and the numbered choices.
+  expect(prompter.asked.slice(0, 8)).toEqual([
+    'brand',
+    'slug',
+    'blurb',
+    'type',
+    'assistant.mode',
+    'role.template',
+    'role.knowledge',
+    'phone.skip',
+  ]);
   // Each choice opens with its own header, "<choice> · step 1 of n".
   const openers = prompter.shown.filter((line) => /^[^·]+ · step 1 of \d+$/.test(line));
   expect(openers.map((line) => line.split(' · ')[0]).slice(0, 4)).toEqual([

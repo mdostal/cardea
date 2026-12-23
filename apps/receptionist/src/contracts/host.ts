@@ -20,4 +20,12 @@ export interface HostAdapter {
 }
 
 /** A rental that stopped before the provider was asked to buy: nothing was ordered (PANT-3323). */
-export class OrderNotPlaced extends Error {}
+export class OrderNotPlaced extends Error {
+  /** `tell` is Cardea's own sentence for the operator: what to redo. Never a provider's words. */
+  constructor(
+    message: string,
+    readonly tell?: string,
+  ) {
+    super(message);
+  }
+}

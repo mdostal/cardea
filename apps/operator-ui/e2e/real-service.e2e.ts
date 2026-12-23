@@ -286,14 +286,18 @@ it('a channel that cannot speak a typed line explains the controls that are off'
 // Ariadne counts navigation and button presses, including the final Create affordance.
 // Stop at review: applying a number purchase or handling carrier credentials is out of scope.
 for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE })) {
-  for (const path of ['all-skip', 'phone']) {
-    it(`walks ${path} setup on ${size} in at most ten presses plus recording consent`, async () => {
+  // Phone setup passes the assistant, the role and its knowledge (PANT-3336), one press each with the default kept.
+  for (const [path, limit] of [
+    ['all-skip', 10],
+    ['phone', 12],
+  ] as const) {
+    it(`walks ${path} setup on ${size} in at most ${limit} presses plus recording consent`, async () => {
       const page = await signIn({ viewport });
       page.setDefaultTimeout(15000);
       const presses: string[] = [];
       const press = async (role: 'link' | 'button' | 'radio', name: string) => {
         presses.push(name);
-        expect(presses.length, presses.join(' → ')).toBeLessThanOrEqual(10);
+        expect(presses.length, presses.join(' → ')).toBeLessThanOrEqual(limit);
         await page.getByRole(role, { name, exact: role !== 'radio' }).click();
       };
       if (size === 'phone') await press('button', 'More');
@@ -305,6 +309,10 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
         await press('button', 'Next');
         await page.getByRole('heading', { name: 'What kind of receptionist' }).waitFor();
         await press('button', 'Next');
+        for (const title of ['Assistants', 'Role', 'What this role knows']) {
+          await page.getByRole('heading', { name: title, exact: true }).waitFor();
+          await press('button', 'Next');
+        }
         await press('button', 'Set up now');
         const phone = page.getByRole('radio', { name: 'yes, set up a phone number' });
         await phone.waitFor();
@@ -326,7 +334,7 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
       await create.waitFor();
       expect(await create.isEnabled()).toBe(true);
       presses.push('Create');
-      expect(presses.length, presses.join(' → ')).toBeLessThanOrEqual(10);
+      expect(presses.length, presses.join(' → ')).toBeLessThanOrEqual(limit);
       const review = await page.getByRole('region', { name: 'Changes' }).innerText();
       if (path === 'phone') {
         expect(review).toContain('Answer a phone number: yes, set up a phone number');
