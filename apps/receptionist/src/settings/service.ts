@@ -351,6 +351,11 @@ export interface SeedChoices {
   chattiness?: Chattiness;
   /** Asking for context first (PANT-2946): the `context_asks` lines the wizard's step wrote; left out, none. */
   contextAsks?: ContextAsks;
+  /**
+   * The role the wizard set up (PANT-3336, D108): its audience and, unless it keeps the owner default (the
+   * receptionist's own entries only), the knowledge levels it is granted. Both are protected (D41).
+   */
+  role?: { audience: PersonaAudience; knowledge?: readonly string[] };
   /** Who chose, for the audit rows of these values. */
   by?: { actor: AuditActor; surface?: AuditSurface; osUser?: string; confirmedVia?: ConfirmedVia };
 }
@@ -450,6 +455,19 @@ export function withChoices(
       rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'persona.fillers', to: auditValue(persona.fillers) });
     }
     if ((persona.offers?.length ?? 0) > 0) rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'persona.offers' });
+  }
+  if (choices.role !== undefined) {
+    document = withPersona(document, { audience: choices.role.audience });
+    rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'persona.audience', to: choices.role.audience });
+    if (choices.role.knowledge !== undefined) {
+      document = { ...document, knowledge: { ...document.knowledge, levels: [...choices.role.knowledge] } };
+      rows.push({
+        kind: SETTINGS_CHANGED,
+        ...by,
+        key: 'knowledge.levels',
+        to: choices.role.knowledge.join(',') || 'none',
+      });
+    }
   }
   if (choices.chattiness !== undefined) {
     document = { ...document, chattiness: choices.chattiness };
