@@ -74,6 +74,7 @@
   { "method": "POST", "url": "/api/v1/operations/desk.rules.show" },
   { "method": "POST", "url": "/api/v1/operations/dispatch.cancel" },
   { "method": "POST", "url": "/api/v1/operations/dispatch.list" },
+  { "method": "POST", "url": "/api/v1/operations/dispatch.one_pager" },
   { "method": "POST", "url": "/api/v1/operations/dispatch.show" },
   { "method": "POST", "url": "/api/v1/operations/dispatch.submit" },
   { "method": "POST", "url": "/api/v1/operations/dispatch.webhook.clear" },
