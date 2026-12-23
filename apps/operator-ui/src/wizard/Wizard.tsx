@@ -21,6 +21,11 @@ import { waitsForProtectedValue } from './protected-values';
 import { Review, type ReviewCard } from './Review';
 import { StepForm } from './StepForm';
 
+/** The commands of the keys the new receptionist still lacks, each once; a calendar link has its own note. */
+function missingKeyCommands(values: WizardNext['protected_values']): string[] {
+  return [...new Set(values.filter((v) => !v.present && !v.held_for_approval).map((v) => v.command))];
+}
+
 export interface WizardProps {
   /** The receptionist being reconfigured; left out to set up a new one. */
   slug?: string;
@@ -421,6 +426,7 @@ export function Wizard({ slug, capability }: WizardProps) {
                     browserVoice={answers['reach.browser_voice'] === true}
                     next={next}
                     notes={calendarNotes}
+                    keyCommands={missingKeyCommands(plan?.protected_values ?? [])}
                   />
                 ),
               })}

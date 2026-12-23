@@ -4,6 +4,7 @@
 import { TryIt } from './TryIt';
 
 export const FINISHED_TITLE = 'Your receptionist is ready';
+export const KEYS_TITLE = 'Your receptionist needs its keys';
 export const TALK_LABEL = 'Talk to the receptionist';
 
 export interface FinishedCommand {
@@ -35,12 +36,28 @@ export interface FinishedProps {
   next: string | null;
   /** What setup said about the calendar (set up at the terminal, waiting for approval), one line each. */
   notes?: readonly string[];
+  /** The commands that give the keys still missing, each once (PANT-3319): no key is ever typed here (D41). */
+  keyCommands?: readonly string[];
 }
 
-export function Finished({ slug, browserVoice, next, notes = [] }: FinishedProps) {
+export function Finished({ slug, browserVoice, next, notes = [], keyCommands = [] }: FinishedProps) {
   return (
     <section className="finished" aria-labelledby="finished-title">
-      <h2 id="finished-title">{FINISHED_TITLE}</h2>
+      <h2 id="finished-title">{keyCommands.length > 0 ? KEYS_TITLE : FINISHED_TITLE}</h2>
+      {keyCommands.length > 0 ? (
+        <>
+          <p>
+            Do this first. In a terminal on the computer running Cardea, run each command and paste the key when asked.
+          </p>
+          <ul className="finished-commands" aria-label="Keys still needed">
+            {keyCommands.map((command) => (
+              <li key={command}>
+                <code>{command}</code>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
       <p>
         <code>{slug}</code> is set up. These commands, in a terminal on this machine, are the ones you need next.
       </p>
