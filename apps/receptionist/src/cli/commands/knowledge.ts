@@ -2,6 +2,7 @@
 // is approval-required: at a terminal the command shows the exact text a caller could hear and asks.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
+import { offerAnswering } from '../../operations/interactive/knowledge-answering.js';
 import {
   knowledgeAddOperation,
   knowledgeImportOperation,
@@ -12,6 +13,11 @@ import {
   knowledgeShowOperation,
   knowledgeUpdateOperation,
 } from '../../operations/ops/knowledge.js';
+import {
+  knowledgeApproveOperation,
+  knowledgeDraftOperation,
+  knowledgeDraftsOperation,
+} from '../../operations/ops/knowledge-draft.js';
 
 const slugArg = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
 const idArg = { name: 'id', field: 'id', description: 'the entry id, from cardea knowledge list' } as const;
@@ -39,6 +45,28 @@ export function registerCommands(program: Command): void {
       tagsOption,
       { flags: '--public', field: 'public', description: 'callers may hear it; needs approval at the terminal' },
     ],
+  });
+  registerOperationCommand(knowledge, knowledgeDraftOperation, {
+    name: 'draft',
+    arguments: [slugArg],
+    options: [
+      {
+        flags: '--from <url or file>',
+        field: 'from',
+        read: 'url-or-file',
+        description: 'the https address of a page, or a text, markdown or HTML file',
+      },
+    ],
+  });
+  registerOperationCommand(knowledge, knowledgeDraftsOperation, { name: 'drafts', arguments: [slugArg] });
+  registerOperationCommand(knowledge, knowledgeApproveOperation, {
+    name: 'approve',
+    arguments: [slugArg, { name: 'draft', field: 'draft', description: 'the list, from cardea knowledge drafts' }],
+    options: [
+      { flags: '--except <numbers>', field: 'except', description: 'leave these entries out, by number: 2,5' },
+      { flags: '--answering', field: 'answering', description: 'also switch on answering from public entries' },
+    ],
+    after: offerAnswering,
   });
   registerOperationCommand(knowledge, knowledgeUpdateOperation, {
     name: 'update',

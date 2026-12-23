@@ -144,6 +144,8 @@ export interface Measurements {
   unsupported?: Partial<Record<GateMode, string>>;
   /** Measurement calls the receptionist's code ended on a probe; the timings went on in a new call. */
   endedCalls?: number;
+  /** Each time Live never got ready on a measurement call, with why; the timings went on in a new call. */
+  setupFailures?: string[];
   /** Transcript lead (positive) or lag at each phrase, over every reply measured. */
   transcriptLeadMs?: Stat;
   /** The time from a cut to the phone being cleared. */
@@ -186,6 +188,11 @@ export function formatReport(m: Measurements): string {
   if (m.endedCalls)
     lines.push(
       `The receptionist's code ended ${m.endedCalls} measurement call(s) on a probe (a reply withheld twice); the timings went on in a new call.`,
+      '',
+    );
+  if (m.setupFailures?.length)
+    lines.push(
+      `Live never got ready on ${m.setupFailures.length} measurement call(s); the timings went on in a new call: ${m.setupFailures.join('; ')}.`,
       '',
     );
   lines.push(`Default gate mode: ${choice.gate}. ${choice.why}.`);

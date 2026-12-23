@@ -247,12 +247,27 @@ export interface UiSession {
   scopes: readonly UiScope[];
   receptionists: readonly string[];
   device: string;
+  /** The browser said at sign-in that it runs as the installed app (s12-phone-pairing). Display only. */
+  installed: boolean;
+  /** Whether the session holds a push subscription; never the subscription itself. */
+  push: boolean;
   createdAt: string;
   expiresAt: string;
 }
 
-interface UiSessionRecord extends UiSession {
+/**
+ * A browser's web push subscription (s12-push stores it). It lives inside its session record, so
+ * revoking the session, or the session expiring and being dropped, deletes it in the same write.
+ */
+export interface UiPushSubscription {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+}
+
+interface UiSessionRecord extends Omit<UiSession, 'installed' | 'push'> {
   tokenHash: string;
+  installed?: boolean;
+  push?: UiPushSubscription;
 }
 
 const UI_SESSION_ID = /^ui_[0-9a-f]{16}$/;
@@ -280,12 +295,12 @@ function storeUiSessions(home: HomePath, sessions: readonly UiSessionRecord[]): 
   writePrivateFile(home, UI_SESSIONS_FILE, `${JSON.stringify({ version: 1, sessions }, null, 2)}\n`);
 }
 
-function isLive(session: UiSession, now: Date): boolean {
+function isLive(session: { expiresAt: string }, now: Date): boolean {
   return Date.parse(session.expiresAt) > now.getTime();
 }
 
-function publicView({ tokenHash: _hash, ...session }: UiSessionRecord): UiSession {
-  return { ...session, scopes: [...UI_SCOPES] };
+function publicView({ tokenHash: _hash, installed, push, ...session }: UiSessionRecord): UiSession {
+  return { ...session, scopes: [...UI_SCOPES], installed: installed === true, push: push !== undefined };
 }
 
 /**
@@ -294,7 +309,7 @@ function publicView({ tokenHash: _hash, ...session }: UiSessionRecord): UiSessio
  */
 export function createUiSession(
   home: HomePath,
-  input: { receptionists: readonly string[]; device: string; remember: boolean },
+  input: { receptionists: readonly string[]; device: string; remember: boolean; installed?: boolean },
   now: Date = new Date(),
 ): { token: string; session: UiSession } {
   if (!UI_DEVICE_LABEL.test(input.device)) throw new Error('The device label must be 1 to 64 printable characters.');
@@ -305,6 +320,7 @@ export function createUiSession(
     scopes: [...UI_SCOPES],
     receptionists: [...input.receptionists],
     device: input.device,
+    ...(input.installed === true ? { installed: true } : {}),
     createdAt: now.toISOString(),
     expiresAt: new Date(now.getTime() + (input.remember ? UI_REMEMBER_MS : UI_SESSION_MS)).toISOString(),
   };
@@ -336,15 +352,55 @@ export function extendUiSession(home: HomePath, id: string, slug: string): void 
   });
 }
 
-/** Removes the record `id`; true when there was one. A running service refuses its token on the next request. */
-export function revokeUiSession(home: HomePath, id: string): boolean {
+/**
+ * Removes the record `id`, and with it its push subscription, in one write; true when there was a
+ * live one. Expired records are dropped in the same write. A running service refuses its token on
+ * the next request.
+ */
+export function revokeUiSession(home: HomePath, id: string, now: Date = new Date()): boolean {
   return withHomeLock(home, UI_SESSIONS_FILE, () => {
     const sessions = parseUiSessions(readPrivateFile(home, UI_SESSIONS_FILE));
-    const kept = sessions.filter((s) => s.id !== id);
+    const live = sessions.filter((s) => isLive(s, now));
+    const kept = live.filter((s) => s.id !== id);
     if (kept.length === sessions.length) return false;
+    storeUiSessions(home, kept);
+    return kept.length < live.length;
+  });
+}
+
+/**
+ * Sets (or with `null` clears) the push subscription of the live session `id`; false when there is
+ * no such session. Expired records, and their subscriptions, are dropped in the same write.
+ */
+export function setUiSessionPush(
+  home: HomePath,
+  id: string,
+  subscription: UiPushSubscription | null,
+  now: Date = new Date(),
+): boolean {
+  return withHomeLock(home, UI_SESSIONS_FILE, () => {
+    const sessions = parseUiSessions(readPrivateFile(home, UI_SESSIONS_FILE));
+    const kept = sessions.filter((s) => isLive(s, now));
+    const session = kept.find((s) => s.id === id);
+    if (session === undefined) {
+      if (kept.length < sessions.length) storeUiSessions(home, kept);
+      return false;
+    }
+    if (subscription === null) delete session.push;
+    else session.push = { endpoint: subscription.endpoint, keys: { ...subscription.keys } };
     storeUiSessions(home, kept);
     return true;
   });
+}
+
+/** The push subscriptions of the live sessions; an expired session's subscription is never returned. */
+export function uiPushSubscriptions(
+  home: HomePath,
+  now: Date = new Date(),
+): Array<{ id: string; subscription: UiPushSubscription }> {
+  return parseUiSessions(readPrivateFile(home, UI_SESSIONS_FILE))
+    .filter((s) => isLive(s, now) && s.push !== undefined)
+    .map((s) => ({ id: s.id, subscription: s.push as UiPushSubscription }));
 }
 
 /**

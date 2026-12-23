@@ -72,8 +72,6 @@ export interface TextSessionDeps {
   held?(): boolean;
   onEvent?(event: import('../contracts/index.js').RuntimeEvent): void;
   media: TextMeetingMedia;
-  closing?(): 'check' | 'goodbye' | undefined;
-  cancelEnd?(): void;
   mayInterrupt?(text?: string, speaker?: string): boolean;
   onAudio?(metric: MeetingAudioMetric): void;
   conversation: LiveConversation;
@@ -158,12 +156,6 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
   // Browser TTS supplies no word offsets. Drop the interrupted reply from model
   // history instead of assuming the caller heard a complete answer.
   function interruptible(text?: string, speaker?: string) {
-    // The recognizer may deliver words after the entire listening window.
-    if (text === undefined && deps.closing?.() && !stopper.signal.aborted) {
-      deps.cancelEnd?.();
-      kick();
-      return speaking === 'reply';
-    }
     if (deps.mayInterrupt?.(text, speaker) === false) return false;
     if (deaf || stopper.signal.aborted || !speaking || speaking === 'whole') return false;
     if (media.listen && speaking === 'reply') {
@@ -238,25 +230,6 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
     }
   }
 
-  // Playback may have been interrupted before the final caption reached the queue.
-  // Wait from the end of playback, waking immediately on speech or an external stop.
-  async function listenBeforeLeaving(stop: AbortSignal) {
-    const phase = deps.closing?.();
-    if (!phase || stop.aborted) return;
-    if (!queue.length) {
-      let timer: unknown;
-      await new Promise<void>((resolve) => {
-        wake = resolve;
-        // Meet can take 3.5 seconds to fall back from speech recognition to a caption.
-        timer = timers.setInterval(kick, 5000);
-      });
-      timers.clearInterval(timer);
-    }
-    if (phase === 'check' ? queue.length : queue.some(({ text }) => /\b(?:wait|hold on)\b/i.test(text))) {
-      deps.cancelEnd?.();
-    }
-  }
-
   /** Hands what is heard to the conversation, one turn at a time, until `stop` or `over`. */
   async function turns(stop: AbortSignal, over: () => boolean): Promise<void> {
     stop.addEventListener('abort', kick, { once: true });
@@ -283,7 +256,6 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
             reply: true,
             speechEnd,
           });
-          await listenBeforeLeaving(stop);
           speechEnd = undefined;
         } else if (event.type === 'end') {
           endEvent = true;

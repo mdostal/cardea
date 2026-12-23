@@ -1,7 +1,9 @@
 id: s13-recovery
 epic: cardea-s13-meetings-you-attend
 title: Distinguish removal from connection loss
-status: pending
+status: done
+proof:
+- apps/receptionist/test/adapters/meet-browser/lost.test.ts
 methodology: bdd
 depends_on:
 - s13-fallback

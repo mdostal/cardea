@@ -203,6 +203,31 @@ checks:
     claims:
       - rent a server
       - OVH US
+  - id: host-hetzner
+    title: Rent a Hetzner Cloud server
+    criterion: >-
+      List project prices, approve a rental with an SSH key, inspect the server and verify deletion.
+    where: docs/where-it-runs.md (Hetzner Cloud)
+    tickets: [PANT-3031]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - Hetzner
+
+  - id: livekit-meetings
+    title: Google Meet heard and spoken through LiveKit, with room sound
+    criterion: >-
+      With speech voice_runtime and LiveKit running, the bot joins a Google Meet, the other participant hears
+      the agent with the home loop under it at -30 dBFS, the agent never answers its own voice, and taking over
+      one of two meetings quiets only that one until release.
+    where: A Google Meet with a second participant and the receptionist's local LiveKit pair
+    tickets: [PANT-3074, PANT-3075]
+    status: not_run
+    date: null
+    evidence: null
+    claims: [voice runtime in Google Meet]
+
   - id: host-rent-ionos
     title: Rent an IONOS Cloud Cube
     criterion: >-
@@ -216,3 +241,19 @@ checks:
     evidence: null
     claims:
       - IONOS
+
+  - id: sip-trunk-calls
+    title: A call over a real SIP trunk
+    criterion: >-
+      With livekit-server and livekit-sip on a reachable host and a trunk at a real SIP company (Commio
+      first), a call to the trunk's number is answered, screened and forwarded both by bridging the
+      target in and by REFER, the trunk credentials and the forward caller ID are accepted by the
+      company, and the audio is clear both ways.
+    where: docs/adapters.md (SIP trunk); test/adapters/channel/phone-sip/calls.test.ts covers the fake path
+    tickets: [PANT-3025]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - sip trunk
+      - livekit sip

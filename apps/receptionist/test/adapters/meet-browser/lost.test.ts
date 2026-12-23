@@ -1,7 +1,9 @@
 // J3.97: a bot that stops answering is noticed within the documented time; the meeting ends once, with
-// that reason, and nothing tries to come back.
+// that reason, and nothing tries to come back once it has ended. Before it ends, the runner tries the one
+// rejoin of PANT-2764 (a dead bot does not let it in, and a join that never got in has nothing to leave).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMeetBrowserJoiner, LOST_WITHIN_MS } from '../../../src/adapters/channel/meet-browser/joiner.js';
+import { DEFAULT_REJOIN_SECONDS } from '../../../src/meetings/runner.js';
 import { LINK_TARGET, MEETING_ID, meetingRig, settle } from '../../meetings/rig.js';
 import { BOT_MARKER, fakeMeetBot } from '../../support/fake-meet-bot.js';
 import { BOT_URL, browserRig, MEETING } from './rig.js';
@@ -35,18 +37,22 @@ describe('a bot that stops (J3.97)', () => {
       expect(rig.events.at(-1)?.data.state, how).toBe('in_meeting');
 
       bot.state = how;
-      const connections = bot.connections;
       await vi.advanceTimersByTimeAsync(LOST_WITHIN_MS);
-      // Leaving is tried once, for a few seconds, before the meeting is closed.
+      // Leaving is tried once, for a few seconds, then the one rejoin (PANT-2764) gets its window.
       await vi.advanceTimersByTimeAsync(15_000);
+      await vi.advanceTimersByTimeAsync(DEFAULT_REJOIN_SECONDS * 1000);
       await expect(run.done, how).resolves.toMatchObject({ state: 'ended', reason: 'lost' });
       const left = rig.events.filter(({ data }) => data.state === 'left');
       expect(left.map(({ data }) => data.reason)).toEqual(['lost']);
-      expect(leave).toHaveBeenCalledTimes(1);
+      // A gone bot refuses the rejoin at once, so there is nothing more to leave; a silent one keeps the
+      // rejoin waiting until its window closes, and that wait is left too.
+      expect(leave, how).toHaveBeenCalledTimes(how === 'gone' ? 1 : 2);
+      expect(rig.events.filter(({ data }) => data.state === 'rejoining')).toHaveLength(1);
       expect(JSON.stringify([rig.events, rig.logs])).not.toContain(BOT_MARKER);
 
       // Back again: nobody asks it anything.
       bot.state = 'up';
+      const connections = bot.connections;
       const asked = [bot.calls.length, bot.reads.length];
       await vi.advanceTimersByTimeAsync(10 * 60_000);
       expect([bot.calls.length, bot.reads.length], how).toEqual(asked);
@@ -73,7 +79,10 @@ describe('a bot that stops (J3.97)', () => {
   it('notices that it is alone, that somebody came, and that it was put out', async () => {
     const rig = browserRig();
     rig.bot.people = ['Example Desk (AI assistant) (You)'];
-    const { states } = await rig.inside();
+    const { media, states } = await rig.inside();
+    // How many are there besides itself: known on listening, and at every change (PANT-3281).
+    const counts: number[] = [];
+    media.onPeople?.((others) => void counts.push(others));
     await settle();
     expect(states).toEqual(['alone']);
     rig.bot.people = [...rig.bot.people, 'Example Person'];
@@ -82,6 +91,7 @@ describe('a bot that stops (J3.97)', () => {
     rig.bot.people = rig.bot.people.slice(0, 1);
     await rig.pass(15_000);
     expect(states).toEqual(['alone', 'participant_joined', 'alone']);
+    expect(counts).toEqual([0, 1, 0]);
     rig.bot.putOut();
     await rig.pass(45_000);
     expect(states.at(-1)).toBe('ended');
