@@ -121,9 +121,9 @@ export interface MeetingBehaviour {
   participantJoined(): void;
   /**
    * It said that it ends the call now, or that it leaves, and nobody held it back: the reason, once, when it is
-   * time to go.
+   * time to go. While a person holds the conversation it does not end the call.
    */
-  dueToEnd(speaking: boolean | undefined): typeof ASKED_TO_END | typeof ASKED_TO_LEAVE | undefined;
+  dueToEnd(speaking: boolean | undefined, byPerson?: boolean): typeof ASKED_TO_END | typeof ASKED_TO_LEAVE | undefined;
   /** The joiner reports that nobody else is there. */
   alone(): void;
   /** The joiner counts this many people besides the receptionist. */
@@ -561,9 +561,10 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       keeper.people(others);
       if (others === 0) voices.clear();
     },
-    dueToEnd(speaking) {
+    dueToEnd(speaking, byPerson = false) {
       if (closing === undefined) return undefined;
       const leaves = closingFor === ASKED_TO_LEAVE;
+      if (byPerson && !leaves) return undefined;
       if (leaves && sayingLeave) return undefined;
       // The quiet counts from the end of its own words; where nobody reports that, from about when they are over.
       if (speaking === true) {

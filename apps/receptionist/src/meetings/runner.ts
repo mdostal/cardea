@@ -740,8 +740,8 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             return;
           }
           // It said that it ends the call now, or that it leaves, and nobody had anything else or said "wait". A
-          // person who took over decides instead.
-          const ending = deps.holds?.(sessionNow()) === true ? undefined : behaviour.dueToEnd(session?.speaking());
+          // person who took over decides on ending the call instead; asked to leave, it leaves all the same.
+          const ending = behaviour.dueToEnd(session?.speaking(), deps.holds?.(sessionNow()) === true);
           if (ending !== undefined) {
             endedWith = ending;
             leaveWith(ending);
