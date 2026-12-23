@@ -187,6 +187,12 @@ export function writeAssistant(home: HomePath, assistant: Omit<Assistant, 'deriv
         throw new AssistantsError('unknown_role', `${assistant.characterOf} is not a receptionist of this install.`);
       }
     }
+    const current = await state(store);
+    const assistants = [...current.assistants.filter((a) => a.slug !== assistant.slug), { ...assistant, derived: false }];
+    for (const pairing of current.pairings) {
+      const look = mixVoiceProblem(pairing, assistants);
+      if (look !== null) throw new AssistantsError('bad_mix', `${pairing.role}: ${look}.`);
+    }
     await store.run(
       `insert into assistants
          (slug, name, personality_json, character_of, voice_json, meeting_name, created_at, updated_at)
@@ -253,8 +259,30 @@ export function checkPairing(home: HomePath, next: Omit<RolePairing, 'derived'>)
         );
       }
     }
+    const look = mixVoiceProblem(next, current.assistants);
+    if (look !== null) throw new AssistantsError('bad_mix', `${next.role}: ${look}.`);
     return current.pairings;
   });
+}
+
+/**
+ * Why the assistants of a role's mix cannot share one call yet (PANT-3359), or null. The voice and the look are
+ * chosen before the caller is known (the carrier's first line, the speech voice, a meeting camera), so every
+ * assistant in a mix speaks with one voice and wears one character until those follow the per-call pick.
+ */
+export function mixVoiceProblem(pairing: Pick<RolePairing, 'mix'>, assistants: readonly Assistant[]): string | null {
+  if (pairing.mix === undefined) return null;
+  const mixed = Object.entries(pairing.mix.weights)
+    .filter(([, weight]) => weight > 0)
+    .map(([slug]) => assistants.find((a) => a.slug === slug))
+    .filter((a): a is Assistant => a !== undefined);
+  const first = mixed[0];
+  if (first === undefined) return null;
+  const voiceOf = (a: Assistant): string => JSON.stringify(a.voice ?? null);
+  const odd = mixed.find((a) => a.characterOf !== first.characterOf || voiceOf(a) !== voiceOf(first));
+  return odd === undefined
+    ? null
+    : `${odd.slug} and ${first.slug} differ in voice or character; the assistants in one mix share a voice and a look for now`;
 }
 
 /** Stores one role's pairing, after `checkPairing`. */
@@ -366,13 +394,13 @@ export async function assistantForCall(
 ): Promise<CallAssistant | undefined> {
   const found = await readRole(home, role);
   if (found === undefined) return undefined;
+  // Without a call to pick for (the carrier's first line, the speech voice, a meeting), a mixed role gives its
+  // default: the same every time, never a second draw that could differ from the call's own pick.
+  const { mix: _mix, ...unmixed } = found.pairing;
   const picked =
     found.pairing.mix !== undefined && mix !== undefined
       ? await pickFromMix(found.pairing, requested, mix)
-      : pickAssistant(found.pairing, {
-          ...(requested === undefined ? {} : { requested }),
-          random: mix?.random ?? Math.random,
-        });
+      : pickAssistant(unmixed, { ...(requested === undefined ? {} : { requested }), random: Math.random });
   const assistant = found.assistants.find((a) => a.slug === picked.assistant);
   if (assistant === undefined || (assistant.derived && assistant.slug === role)) return undefined;
   return {
