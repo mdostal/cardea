@@ -322,6 +322,8 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
         expect(await page.locator('.secret-hand-off').innerText()).toContain(
           'cardea settings wizard front-desk numbers',
         );
+        // The Plivo walkthrough is on this step, with links that open (PANT-3360).
+        expect(await page.locator('.step-help a[href="https://cx.plivo.com/signup"]').count()).toBe(1);
       }
       await press('button', 'Skip to review');
       // Skip to review stops at the call recording choice, which has no default (PANT-2808).
