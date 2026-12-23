@@ -198,6 +198,7 @@ D82 belongs to PANT-2919. D83 to D85 remain reserved. See D97 to D101 for meetin
 108. **D106 — Changes come from scoring, not from the receptionist (2026-12-22, s16).** A receptionist never changes itself, in a call or after one. Scoring is a separate step: it reads the finished call, scores it from 0 to 100 in eight areas, and proposes changes tested on a copy. A person normally agrees to a change. Per kind of change that is a setting: `ask`, or `auto`, which applies it and iterates by itself while the score is below the bar (70 by default). At or above the bar every change asks. Protected settings (D41) always wait for one confirmation at the terminal.
 
 109. **D107 — A test call has a brief (PROPOSED 2026-12-22, s16).** The invitation says what is tested, how to try it and what should happen, with pass numbers. A test call is not booked while the readiness check fails or the rehearsal is below the bar, unless the operator says so.
+110. **D108 — Booking research is for the operator alone (LOCKED 2026-12-23, PANT-3324).** Show a sourced brief on the booking and notify configured operator channels. Send a link by default. Including text requires terminal approval per receptionist. Outside pages are quoted data. Keep them out of conversation context, meeting openings and guest channels.
 
 ---
 
