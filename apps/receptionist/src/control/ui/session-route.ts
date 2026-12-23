@@ -25,6 +25,8 @@ const sessionBody = z.strictObject({
   code: z.string().min(1).max(32),
   device: z.string().regex(UI_DEVICE_LABEL).optional(),
   remember: z.boolean().optional(),
+  /** The page runs as the installed app (display only, shown in `ui.sessions.list`). */
+  installed: z.boolean().optional(),
 });
 
 /** The fixed answers: none of them repeats what was sent or says why a code failed. */
@@ -87,6 +89,7 @@ export function registerSessionRoute(app: FastifyInstance, deps: SessionRouteDep
           receptionists: pending.receptionists,
           device: parsed.data.device ?? pending.name ?? DEFAULT_DEVICE,
           remember: parsed.data.remember === true,
+          installed: parsed.data.installed === true,
         },
         now,
       );
