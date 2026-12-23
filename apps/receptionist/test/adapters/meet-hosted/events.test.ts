@@ -47,6 +47,22 @@ describe('what the service tells (J3.105)', () => {
     expect(states).toEqual(['participant_joined', 'participant_joined', 'alone']);
   });
 
+  it('counts the people besides itself, at every change and for whoever listens later (PANT-3281)', async () => {
+    const rig = hostedRig();
+    const result = await rig.join();
+    if (result.state !== 'joined') throw new Error('not joined');
+    const botId = rig.service.bots[0]?.id as string;
+    await rig.send(moved(botId, SELF, true));
+    await rig.send(moved(botId, SAM, true));
+    const counts: number[] = [];
+    result.media.onPeople?.((others) => void counts.push(others));
+    await rig.send(moved(botId, ALEX, true));
+    await rig.send(moved(botId, ALEX, true));
+    await rig.send(moved(botId, SAM, false));
+    await rig.send(moved(botId, ALEX, false));
+    expect(counts).toEqual([1, 2, 1, 0]);
+  });
+
   it('what is said before the runner listens is not lost', async () => {
     const rig = hostedRig();
     const result = await rig.join();

@@ -30,6 +30,7 @@ import {
   SELLERS_STANDING_OFFER_MAX,
 } from '../contracts/screening.js';
 import { grants } from '../knowledge/catalogue.js';
+import { STANCE_SETTINGS } from '../meetings/behaviour/stance.js';
 import {
   ROOM_SOUND_CHOICES,
   ROOM_SOUND_DEFAULTS,
@@ -385,10 +386,11 @@ export const MEETING_STT = ['captions', 'stt.google', VOICE_RUNTIME_CAPABILITY] 
 /** What is a turn in a meeting: everything said, or only what is said to the receptionist. */
 export const MEETING_LISTEN = ['conversation', 'addressed'] as const;
 /**
- * How the receptionist takes part in a meeting (PANT-2716): `meeting` answers the room and keeps notes, asking
- * for a name at most once; `screen` runs the screening of a call. Calls always screen.
+ * How the receptionist is in a meeting (PANT-2716, PANT-3281): `host` runs the conversation, `meeting` takes part
+ * as a guest that answers and keeps notes, `screen` runs the screening of a call, and `auto` hosts a meeting its
+ * own account organises or one with a single other person, and is a guest in any other. Calls always screen.
  */
-export const MEETING_STANCE = ['meeting', 'screen'] as const;
+export const MEETING_STANCE = STANCE_SETTINGS;
 
 /** What becomes of a meeting whose receptionist is not ready (PANT-3284): `join` tells the operator and goes in. */
 export const WHEN_NOT_READY = ['join', 'hold'] as const;
@@ -826,7 +828,7 @@ export interface MeetingSettings {
   record_audio: boolean;
   hearing: (typeof MEETING_STT)[number];
   listen: (typeof MEETING_LISTEN)[number];
-  /** `meeting` (the default) takes part in the meeting; `screen` screens it as a call. */
+  /** `auto` (the default) decides between `host` and `meeting` for each meeting; `screen` screens it as a call. */
   stance: (typeof MEETING_STANCE)[number];
   dial_in: {
     /** Empty means the country of the receptionist's own number and no other, never any country. */
@@ -894,7 +896,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     record_audio: stored.record_audio ?? false,
     hearing: stored.hearing ?? 'captions',
     listen: stored.listen ?? 'conversation',
-    stance: stored.stance ?? 'meeting',
+    stance: stored.stance ?? 'auto',
     dial_in: {
       allowed_countries: stored.dial_in?.allowed_countries ?? [],
       settle_seconds: stored.dial_in?.settle_seconds ?? MEETING_NUMBERS['dial_in.settle_seconds'].default,

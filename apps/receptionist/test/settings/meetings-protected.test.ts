@@ -26,7 +26,7 @@ const DEFAULTS = {
   greet_arrivals: true,
   hearing: 'captions',
   listen: 'conversation',
-  stance: 'meeting',
+  stance: 'auto',
   dial_in: { allowed_countries: [], settle_seconds: 8 },
   sync_minutes: 5,
   join_before_seconds: 30,
@@ -74,7 +74,9 @@ const CHANGES: readonly (readonly [key: string, value: string, stored: Record<st
   ['meetings.max_joins_per_day', '1', { max_joins_per_day: 1 }],
   // Which fixed rules a meeting runs under (D41, PANT-2716).
   ['meetings.stance', 'screen', { stance: 'screen' }],
+  ['meetings.stance', 'host', { stance: 'host' }],
   ['meetings.stance', 'meeting', { stance: 'meeting' }],
+  ['meetings.stance', 'auto', { stance: 'auto' }],
   // Networking mode's intro (PANT-2766): operator text posted to a meeting chat.
   [
     'meetings.networking.intro_text',

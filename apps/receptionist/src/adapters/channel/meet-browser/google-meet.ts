@@ -60,6 +60,7 @@ export function mediaFor(
   configured = false,
 ): TextMeetingMedia {
   const states = new Set<(event: MeetingStateSignal) => void>();
+  const counters = new Set<(others: number) => void>();
   const listeners = new Set<(line: MeetingUtterance) => void>();
   const movers = new Set<(signal: MeetingRoomSignal) => void>();
   const hearingListeners = new Set<(sample: MeetingHearingSample) => void>();
@@ -156,6 +157,7 @@ export function mediaFor(
       else if (arrival || (count && people !== undefined && count > people)) emit('participant_joined');
       if (count && count !== people) {
         people = count;
+        for (const cb of counters) cb(people - 1);
       }
       ears.captions(read(sample.captions, clock.now()));
       if (!left.aborted && !rooms.moving()) {
@@ -241,6 +243,10 @@ export function mediaFor(
     close,
     onState(cb) {
       states.add(cb);
+    },
+    onPeople(cb) {
+      counters.add(cb);
+      if (people !== undefined) cb(people - 1);
     },
     onUtterance(cb) {
       listeners.add(cb);

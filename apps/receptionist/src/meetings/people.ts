@@ -12,6 +12,22 @@ export interface ExpectedPeople {
   operatorAttends: boolean;
 }
 
+/** The address without its plus tag: the account it belongs to. */
+const accountOf = (address: string): string => normaliseCalendarAddress(address).replace(/\+[^@]*(?=@)/, '');
+
+/**
+ * Whether the receptionist's own account organises the meeting (PANT-3281): the organiser is its invite address, or
+ * the account that address is a plus tag of. Never when the organiser is the operator, who may share that account.
+ */
+export function organisedByAccount(
+  organiser: string | undefined,
+  settings: Pick<MeetingSettings, 'invite_address' | 'operator_address'>,
+): boolean {
+  if (organiser === undefined || settings.invite_address === undefined) return false;
+  const by = normaliseCalendarAddress(organiser);
+  return by !== settings.operator_address && accountOf(by) === accountOf(settings.invite_address);
+}
+
 export function expectedPeople(
   event: Pick<CalendarEvent, 'attendees' | 'organiser'>,
   settings: Pick<MeetingSettings, 'invite_address' | 'operator_address'>,

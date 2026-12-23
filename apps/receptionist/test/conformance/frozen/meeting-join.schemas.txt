@@ -48,6 +48,7 @@
                 "type": "object",
                 "properties": {
                   "onState": {},
+                  "onPeople": {},
                   "close": {},
                   "kind": {
                     "type": "string",
@@ -77,6 +78,7 @@
                 "type": "object",
                 "properties": {
                   "onState": {},
+                  "onPeople": {},
                   "close": {},
                   "kind": {
                     "type": "string",
@@ -321,6 +323,7 @@
         "type": "object",
         "properties": {
           "onState": {},
+          "onPeople": {},
           "close": {},
           "kind": {
             "type": "string",
@@ -350,6 +353,7 @@
         "type": "object",
         "properties": {
           "onState": {},
+          "onPeople": {},
           "close": {},
           "kind": {
             "type": "string",
@@ -406,6 +410,7 @@
     "type": "object",
     "properties": {
       "onState": {},
+      "onPeople": {},
       "close": {},
       "kind": {
         "type": "string",
@@ -427,6 +432,7 @@
     "type": "object",
     "properties": {
       "onState": {},
+      "onPeople": {},
       "close": {},
       "kind": {
         "type": "string",

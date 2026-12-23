@@ -108,6 +108,41 @@ const NAME_ASK =
 /** True when a sentence the receptionist would say asks for somebody's name. */
 export const asksForName = (sentence: string): boolean => NAME_ASK.test(plain(sentence));
 
+/** A sentence that only gives back what was heard: "I hear you want...", "So you need...", "You asked about...". */
+const ECHO =
+  /^(?:[\p{L}'’-]+(?: it| you)?, )*(?:i (?:hear|understand|gather)(?: that)? (?:you|your)\b|(?:it )?sounds like you\b|so,? you (?:want|need|have|said|mentioned|are looking|would like)\b|you (?:asked|are asking|were asking|want to know|would like to know)\b)/iu;
+/** What such a sentence goes on to say for itself: "..., but we can help with that." */
+const ECHO_THEN = /^.*?,? (?:but|and|so) ((?:i|we|our)\b.*)$/i;
+
+/**
+ * What a sentence says besides giving back what was heard (PANT-3281): the sentence itself, the part after the
+ * echo, or nothing. A question is never an echo: "So you need it by Friday?" checks something.
+ */
+export function withoutEcho(sentence: string): string {
+  if (asks(sentence) || !ECHO.test(sentence)) return sentence;
+  const rest = ECHO_THEN.exec(sentence)?.[1] ?? '';
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
+}
+
+/** "What did I say?", "Can you read that back?": then giving back what was heard is the answer. */
+export const asksForRecall = (text: string): boolean =>
+  /\b(?:repeat|recap|back to me|remind me|remember|noted|note down|written down|what did (?:i|we)|did (?:i|we) (?:say|tell)|(?:have|got) (?:all )?my)\b/.test(
+    plain(text),
+  );
+
+const CANNOT =
+  /\b(?:i|we) (?:do not|dont|cannot|cant|can not|am unable|am not able|am not sure|have no)\b.*\b(?:know|information|help|do that|do this|share|provide|tell|answer|details|end|sure)\b/;
+const STILL_HERE = /\b(?:still here|right here|here listening|here to help)\b/;
+const SORRY = /^(?:(?:i am|im) )?(?:very |so )?sorry$/;
+
+/** True when a sentence leads nowhere: it cannot, it does not know, or it is still there. */
+export function isDeadEnd(sentence: string): boolean {
+  const said = plain(sentence);
+  if (SORRY.test(said) || STILL_HERE.test(said)) return true;
+  // "..., but I can take a message" goes somewhere.
+  return CANNOT.test(said) && !/\b(?:i|we) can\b(?! not)/.test(said);
+}
+
 const FAREWELL =
   /\b(?:goodbye|good bye|bye|bye bye|farewell|thank you for calling|thanks for calling|have a (?:good|great|nice|lovely) (?:day|meeting|one|rest of your day|afternoon|evening))\b/;
 

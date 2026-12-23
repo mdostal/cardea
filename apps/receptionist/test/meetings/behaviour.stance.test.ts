@@ -35,10 +35,13 @@ const GOODBYE = {
 } as const;
 
 describe('the receptionist takes part in a meeting (PANT-2716)', () => {
-  it('takes part by default: the meeting rules of its own, no screening questions, no actions', async () => {
-    h = await behaviourHome({ decisions: [talk('Happy to help. What would you like to look at first?')] });
+  it('takes part: the meeting rules of its own, no screening questions, no actions', async () => {
+    h = await behaviourHome({
+      settings: { 'meetings.stance': 'meeting' },
+      decisions: [talk('Happy to help. What would you like to look at first?')],
+    });
     await h.arrive();
-    expect(h.spoken()[0]).toContain('I am here to take notes for Example Studio');
+    expect(h.spoken()[0]).toContain('How can I help');
     expect(h.spoken()[0]).not.toContain('Who is here');
     await h.say('What can you do?');
     const [request] = h.modelRequests();
@@ -97,6 +100,7 @@ describe('the receptionist takes part in a meeting (PANT-2716)', () => {
 
   it('stays when people say they are dropping off: no goodbye, no end', async () => {
     h = await behaviourHome({
+      settings: { 'meetings.stance': 'meeting' },
       decisions: [
         talk('Hello, I am listening.'),
         GOODBYE,

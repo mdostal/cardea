@@ -1,5 +1,5 @@
 // PANT-2716: how the receptionist is in a meeting is a setting of each receptionist, `meetings.stance`
-// (`meeting`, the default, or `screen`), with `meetings.deaf_notice_seconds` beside it. Both are one
+// (`auto`, the default, `host`, `meeting` or `screen`), with `meetings.deaf_notice_seconds` beside it. Both are one
 // operation, `settings.set`, on every surface (D27): the CLI, the operator API and MCP. The stance picks
 // which fixed rules text a meeting runs under, so it is protected (D41): only a person at the terminal
 // prompt changes it, and the API and MCP only create a pending approval.
@@ -18,15 +18,15 @@ async function meetingSettings(h: Awaited<ReturnType<typeof settingsHome>>) {
 }
 
 describe('meetings.stance and meetings.deaf_notice_seconds (PANT-2716)', () => {
-  it('default to taking part and a 90 second notice, and are set on the CLI, the API and MCP', async () => {
+  it('default to deciding it for each meeting and a 90 second notice, and are set on the CLI, the API and MCP', async () => {
     const h = await settingsHome();
-    expect(await meetingSettings(h)).toMatchObject({ stance: 'meeting', deaf_notice_seconds: 90 });
+    expect(await meetingSettings(h)).toMatchObject({ stance: 'auto', deaf_notice_seconds: 90 });
     const yes = { confirm: async () => true };
 
     // CLI: a wrong value is refused naming what is allowed; the stance needs the prompt, the notice does not.
     const wrong = await h.run(['settings', 'set', 'studio', 'meetings.stance', 'phone'], yes);
     expect(wrong.code).toBe(1);
-    expect(wrong.err).toMatch(/meeting or screen/);
+    expect(wrong.err).toMatch(/auto, host, meeting, screen/);
     const scripted = await h.run(['settings', 'set', 'studio', 'meetings.stance', 'screen', '--yes']);
     expect(scripted.code).toBe(1);
     expect(scripted.err).toMatch(/A person must confirm this in an interactive terminal/);

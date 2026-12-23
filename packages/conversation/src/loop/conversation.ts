@@ -2,8 +2,8 @@
 // voice runtime calls `handler` once per turn. The rules in this file hold in
 // code, outside the model (D38, D42):
 // - tool-free: every model call carries the no-tools marker and no tool field;
-// - rules immutable: `ModelInput.rules` is the configured `TrustedRules`
-//   object on every call; party, memory and engine text reach the model only
+// - rules immutable: `ModelInput.rules` is a configured `TrustedRules`
+//   object on every call (`rules`, or one of the fixed `rulesChoice.texts`); party, memory and engine text reach the model only
 //   as origin-tagged context parts or as history;
 // - guard before output: a model reply passes the `OutputGuard`, then the
 //   limit counter, before the one `reply` event leaves; there are no partials;
@@ -102,6 +102,13 @@ export interface ConversationMemory {
 /** Everything one conversation needs; all time comes from `clock`. */
 export interface ConversationConfig {
   rules: TrustedRules;
+  /**
+   * For an application whose situation changes during a conversation: the finished rules it may switch
+   * between, and which of them holds now, read at each model call. A pick that is not one of `texts`
+   * counts as `rules`, so no rules can be made up while the conversation runs. The application decides
+   * from facts of its own, never from what anybody says.
+   */
+  rulesChoice?: { texts: readonly TrustedRules[]; pick(): TrustedRules };
   limits: ConversationLimits;
   llm: LlmAdapter;
   guard: OutputGuard;
@@ -346,6 +353,12 @@ export async function createConversation(
   const schema = modelDecisionSchema(cfg.factKeys, { thought: cfg.brain !== undefined });
   const decisionSchema = cfg.brain === undefined ? TurnDecisionSchema : ThoughtfulDecisionSchema;
 
+  const choices: ReadonlySet<TrustedRules> = new Set(cfg.rulesChoice?.texts);
+  const rulesNow = (): TrustedRules => {
+    const picked = cfg.rulesChoice?.pick();
+    return picked !== undefined && choices.has(picked) ? picked : cfg.rules;
+  };
+
   const memoryParts: ContentPart[] = [];
   if (cfg.memory) {
     for (const key of cfg.memoryKeys ?? []) {
@@ -403,7 +416,7 @@ export async function createConversation(
     cfg.brain === undefined
       ? undefined
       : createThoughtDesk(cfg.brain, {
-          rules: cfg.rules,
+          rules: rulesNow,
           clock: cfg.clock,
           charge: (usage) => {
             const units = costUnits(usage);
@@ -583,7 +596,7 @@ export async function createConversation(
     const ask = (parts: ContentPart[], maxOutputTokens: number) =>
       abortable(
         cfg.llm.generate({
-          input: buildModelInput(cfg.rules, parts),
+          input: buildModelInput(rulesNow(), parts),
           history: Object.freeze(history.map((line) => Object.freeze({ ...line }))),
           schema,
           maxOutputTokens,
