@@ -292,7 +292,7 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
       const create = adapter.create as (scope: Scope, settings: unknown, context: ChannelContext) => Promise<unknown>;
       // Another account of the adapter reads its own secrets under the adapter's names (PANT-2937).
       const scope = accountScope(await deps.scopeFor(accountDescriptor(adapter, account)), account);
-      if (adapter.id === 'channel.gmail' && scope.storage) {
+      if ((adapter.id === 'channel.gmail' || adapter.id === 'channel.imap') && scope.storage) {
         const store = storeForScopeStorage(scope.storage);
         if (store && deps.runtime) context.stayOut = outreachGuard(deps.runtime(), deps.slug, store, adapter.id);
         if (store) context.mailbox = mailboxReplies(store, key, (await deps.read()).expireDays ?? 7);

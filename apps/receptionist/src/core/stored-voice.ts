@@ -1,9 +1,18 @@
+import { firstNumberLimits } from '@cardea/conversation';
+import {
+  PHONE_SIP_ID,
+  SIP_PASSWORD,
+  SIP_USERNAME,
+  SipSettingsSchema,
+  sipChannel,
+} from '../adapters/channel/phone-sip/descriptor.js';
 import { LiveKitSettingsSchema, SPEECH_KEY_SECRET } from '../adapters/voice-runtime/livekit/descriptor.js';
 import { DEFAULT_SIGNAL_PORT } from '../adapters/voice-runtime/livekit/local.js';
 import { phoneRooms } from '../adapters/voice-runtime/livekit/phone.js';
 import { LIVEKIT_START_HOOK, livekitStartHook, type VoiceReceptionist } from '../channels/local/voice-start-hook.js';
 import { TALK_LIMITS } from '../operations/interactive/talk.js';
 import { voiceServerBinary } from '../operations/interactive/talk-voice.js';
+import { forwardTargetsFrom } from '../phone/forward-targets.js';
 import { readReceptionistFile } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import { openReceptionistRuntime, type ReceptionistRuntimeDeps } from './receptionist-runtime.js';
@@ -56,9 +65,17 @@ export async function openStoredVoice(
     ...(trial === undefined ? {} : { trial }),
   });
   let labels = new Map<string, string>();
+  let sip: Awaited<ReturnType<typeof openSipLine>>;
+  try {
+    sip = await openSipLine(deps, adapter.id, speechKey);
+  } catch (error) {
+    await opened.close();
+    throw error;
+  }
   return {
     slug,
     phone: phoneRooms(runtime, slug),
+    ...(sip ? { sip: sip.sip } : {}),
     settings,
     serverBinary,
     speechKey,
@@ -72,7 +89,53 @@ export async function openStoredVoice(
       },
     },
     labelOf: (id) => labels.get(id),
-    close: () => opened.close(),
+    close: async () => {
+      await sip?.close();
+      await opened.close();
+    },
+  };
+}
+
+/**
+ * The receptionist's SIP trunk line, when its channel is one (PANT-3025): its callers are guests on the phone
+ * path, under the first-number limits, on this LiveKit pair.
+ */
+async function openSipLine(deps: VoiceDeps, runtimeId: string, speechKey: string) {
+  const { slug, runtime, registry } = deps;
+  const choice = await runtime.choose(slug, 'channel');
+  const adapter = choice?.adapterId === PHONE_SIP_ID ? registry.get(PHONE_SIP_ID) : undefined;
+  if (!choice || !adapter) return undefined;
+  const settings = SipSettingsSchema.parse(choice.settings ?? {});
+  const secrets = runtime.access.secretsFor(slug, adapter);
+  const username = (await secrets.get(SIP_USERNAME))?.reveal();
+  const password = (await secrets.get(SIP_PASSWORD))?.reveal();
+  if (!username || !password) throw new Error(`Set up the SIP trunk credentials for ${slug} in the setup wizard.`);
+  const channel = sipChannel(settings, username, password, slug);
+  const opened = await openReceptionistRuntime({
+    ...deps,
+    path: { channelId: PHONE_SIP_ID, audience: 'guests', runtimeId, runtimeAudioRecording: false },
+    limits: firstNumberLimits,
+    extraSecrets: [speechKey, password],
+  });
+  let labels = new Map<string, string>();
+  return {
+    sip: {
+      line: channel.line,
+      bridge: channel.bridge,
+      salt: opened.salt,
+      targets: forwardTargetsFrom(() => opened.screening()),
+      host: {
+        async begin(init) {
+          labels = new Map((await opened.screening()).forwardTargets.map(({ id, label }) => [id, label]));
+          return opened.host.begin(init);
+        },
+      },
+      labelOf: (id: string) => labels.get(id),
+    } satisfies NonNullable<VoiceReceptionist['sip']>,
+    close: async () => {
+      await channel.line.close();
+      await opened.close();
+    },
   };
 }
 

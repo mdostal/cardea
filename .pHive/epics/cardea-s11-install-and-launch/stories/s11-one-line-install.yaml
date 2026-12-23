@@ -1,0 +1,8 @@
+id: s11-one-line-install
+epic: cardea-s11-install-and-launch
+title: "One-line install for operators who are not developers"
+status: done
+ticket: PANT-2745
+proof:
+- test/scripts/install.test.ts
+description: "Recorded with the merge; pull request 396 carries the plan and the verify output."

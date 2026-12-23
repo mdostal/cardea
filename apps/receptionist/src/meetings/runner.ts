@@ -47,7 +47,7 @@ import type { ConversationEventBus } from '../events/bus.js';
 import type { ForwardReports } from '../events/instrument.js';
 import type { MeetingState } from '../events/types.js';
 import type { OperatorOutput } from '../takeover/service.js';
-import { ASKED_TO_LEAVE, createMeetingBehaviour, type MeetingBehaviour } from './behaviour/behaviour.js';
+import { ASKED_TO_END, ASKED_TO_LEAVE, createMeetingBehaviour, type MeetingBehaviour } from './behaviour/behaviour.js';
 import { DEFAULT_MAX_MINUTES, leaveRule } from './behaviour/leave-rules.js';
 import { meetingCannotHearLine, meetingLeavingLine, meetingOperatorAskedLine } from './behaviour/lines.js';
 import { type MeetingSource, meetingContact } from './contact.js';
@@ -446,6 +446,8 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         let heard = false;
         let quietSince = joinedAt;
         let aloneSince: number | undefined;
+        /** Somebody came in or spoke: once they are gone it does not wait for others. */
+        let hadCompany = false;
         /** Why a conversation that ended by itself did. */
         let endedWith: LeaveReason = 'outcome';
         let leavingFor: LeaveReason | undefined;
@@ -465,18 +467,22 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             leaveWith(signal);
           } else if (signal === 'alone') {
             aloneSince ??= deps.clock.now();
+            behaviour.alone();
           } else {
             aloneSince = undefined;
+            hadCompany = true;
             behaviour.participantJoined();
             // Anyone who joins re-locks a passphrase unlock (D94).
             (fallback ?? live)?.noteOutsideParty?.();
           }
         });
 
+        media.onPeople?.((others) => behaviour.people(others));
+
         const begin = async (mode: 'screen' | 'message_only'): Promise<LiveConversation> => {
           const begun = await host.begin({ channelSessionRef: meetingId, contact, mode });
           // Takeover follows the conversation session, including a new one after a failed forward.
-          if (media.kind === 'text' && media.pauseRoomSound) {
+          if (media.pauseRoomSound) {
             const pause = media.pauseRoomSound;
             unsubscribeRoom?.();
             unsubscribeRoom = deps.events.subscribe({ scopeId: deps.scopeId, sessionId: begun.sessionId }, (event) => {
@@ -496,11 +502,12 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
               heard = true;
               quietSince = deps.clock.now();
               for await (const event of begun.handler(turn, signal)) {
-                if (event.type === 'end' && event.reason === ASKED_TO_LEAVE) {
+                if (event.type === 'end' && (event.reason === ASKED_TO_LEAVE || event.reason === ASKED_TO_END)) {
                   // Before the conversation's record is written, which says why it left.
-                  endedWith = 'asked_to_leave';
+                  const why = event.reason === ASKED_TO_END ? 'asked_to_end' : 'asked_to_leave';
+                  endedWith = why;
                   noteLeaving(endedWith);
-                  if (media.kind === 'runtime') queueMicrotask(() => leaveWith('asked_to_leave'));
+                  if (media.kind === 'runtime') queueMicrotask(() => leaveWith(why));
                 }
                 yield event;
               }
@@ -634,7 +641,10 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           const first = await begin('screen');
           live = first;
           if (media.kind === 'text') session = openText(media, first);
-          behaviour.joined({ reportsParticipants: entry.joiner.abilities.reports_participants });
+          behaviour.joined({
+            reportsParticipants: entry.joiner.abilities.reports_participants,
+            ...(media.kind === 'text' && media.canEndForAll !== undefined ? { canEndForAll: media.canEndForAll } : {}),
+          });
         } catch {
           // `begin` refused (or a leave came first): leave without a word.
           const reason = stoppedJoin();
@@ -721,12 +731,18 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
               maxMinutes: deps.maxMinutes ?? DEFAULT_MAX_MINUTES,
               ...(request.scheduledEnd === undefined ? {} : { scheduledEnd: request.scheduledEnd }),
               ...(fetching === 'waiting' ? {} : { quietSince }),
-              ...(aloneSince === undefined ? {} : { aloneSince }),
+              ...(aloneSince === undefined ? {} : { aloneSince, hadCompany: hadCompany || heard }),
             },
             deps.clock.now(),
           );
           if (rule !== undefined) {
             leaveWith(rule);
+            return;
+          }
+          // It said that it ends the call now, and nobody had anything else. A person who took over decides instead.
+          if (deps.holds?.(sessionNow()) !== true && behaviour.dueToEnd(session?.speaking())) {
+            endedWith = 'asked_to_end';
+            leaveWith('asked_to_end');
             return;
           }
           // Between rooms nobody is listening to what it is.

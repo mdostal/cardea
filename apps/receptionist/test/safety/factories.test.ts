@@ -2,14 +2,16 @@
 // not block ordinary screening conversations, a session without a working
 // monitor does not start, and a stored field the model wrote is withheld when
 // it holds what the guard protects.
-import { firstNumberLimits } from '@cardea/conversation';
+import { createOutputMatcher, firstNumberLimits } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { createConversationHost } from '../../src/channels/host.js';
 import { scriptedLlm } from '../../src/channels/scripted.js';
 import { confidentialTexts, createSafetyFactories, createVerdictLog } from '../../src/safety/factories.js';
+import { createScreeningPolicy } from '../../src/screening/index.js';
 import { ATTESTED, recordingSink } from '../calls/support.js';
 import { FICTIONAL_NUMBER } from '../screening/fixtures.js';
 import { conversationFixture, runScriptedConversation } from '../support/scripted-conversation.js';
+import { CONFIG as SELLER_CONFIG, STANDING_OFFER } from '../support/seller-cases.js';
 import { CONFIG, SENTINEL } from './support.js';
 
 const clock = { now: () => 1_000 };
@@ -73,6 +75,30 @@ describe('safety factories', () => {
     const withheld = safety.withholds({ ...CONFIG, operatorSegments: [segment] });
     expect(withheld(`We help ${segment.toLowerCase()}.`)).toBe(false);
     expect(withheld('Has a project starting within three months')).toBe(true);
+  });
+
+  it('lets a Live reply name the standing offer as the rules label it, and still refuses the rules (PANT-3269)', () => {
+    const safety = createSafetyFactories({ limits: firstNumberLimits, clock });
+    const rulesText = createScreeningPolicy(SELLER_CONFIG).rules().text;
+    const options = safety.guardOptions({
+      sessionId: 'live-1',
+      contact: ATTESTED,
+      mode: 'screen',
+      rulesText,
+      config: SELLER_CONFIG,
+      neverSay: [],
+    });
+    const matcher = createOutputMatcher({ ...options, lines: { refusal: 'I cannot share that.' } });
+    // The label and the offer are eight words of the rules in a row, and both are meant to be said.
+    expect(matcher.find(`Our standing offer: ${STANDING_OFFER}`)).toBeUndefined();
+    expect(matcher.find(`Sorry, I can only share the standing offer: ${STANDING_OFFER}`)).toBeUndefined();
+    // The rules themselves stay refused: a fixed rule quoted, and the pitch signs run into the offer.
+    expect(matcher.find('Make no promises or commitments, quote no prices. I can take a message.')?.check).toBe(
+      'protected_run',
+    );
+    const sellerSection = rulesText.slice(rulesText.indexOf('Pitch signs:'), rulesText.indexOf(STANDING_OFFER));
+    expect(sellerSection.split(' ').length).toBeGreaterThan(8);
+    expect(matcher.find(`${sellerSection}${STANDING_OFFER}`)?.check).toBe('protected_run');
   });
 
   it('takes the confidential text from the fit criteria only; the segments are sayable', () => {

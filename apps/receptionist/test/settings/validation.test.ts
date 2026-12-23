@@ -19,12 +19,13 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'retention.card_follows_transcripts, safety.rules_version, ' +
         'safety.operator_segments.add, safety.operator_segments.remove, notices.include_summary, contacts_sink.auto_send, replies.hold, replies.expire_days, identity.self_pairing, knowledge.levels, knowledge.elevation.passphrase, knowledge.elevation.internal_call, ' +
         'memory.mention_first, memory.recall_max_chars, memory.last_call_max_chars, memory.recall_wait_ms, ' +
-        'brain.model, brain.timeout_ms, brain.max_thoughts, ' +
+        'brain.model, brain.timeout_ms, brain.max_thoughts, judge.model, ' +
         'text.idle_minutes, ' +
         'text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day, meetings.auto_join, ' +
         'meetings.trusted_organisers.add, meetings.trusted_organisers.remove, meetings.select, ' +
         'meetings.invite_address, meetings.operator_address, meetings.order, meetings.record_audio, meetings.hearing, meetings.listen, meetings.stance, ' +
-        'meetings.opening_line, meetings.display_name, meetings.ai_clients_may_join, meetings.say_title, meetings.greet_arrivals, ' +
+        'meetings.opening_line, meetings.display_name, meetings.ai_clients_may_join, meetings.say_title, ' +
+        'meetings.when_not_ready, meetings.few_entries_ok, meetings.greet_arrivals, ' +
         'meetings.networking.intro_text, meetings.networking.intro_links.add, meetings.networking.intro_links.remove, ' +
         'meetings.networking.intro_post, meetings.networking.chat_invites, ' +
         'meetings.dial_in.allowed_countries, meetings.dial_in.settle_seconds, meetings.sync_minutes, ' +

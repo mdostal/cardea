@@ -34,6 +34,7 @@ const written = (organiser: string): Partial<CalendarEvent> => ({
 describe('the words of an invitation (J3.75)', () => {
   it('invitation text never reaches the model', async () => {
     h = await feedHome();
+    await h.set('meetings.stance', 'meeting');
     h.script([
       { say: 'Thank you. What should I pass on?', action: null },
       { say: 'Is there anything else?', action: null },
@@ -49,7 +50,7 @@ describe('the words of an invitation (J3.75)', () => {
       h.media().hear(line, 'Riley');
     }
     await expect.poll(() => h?.asked.length).toBeGreaterThanOrEqual(3);
-    // The model's end is withheld in a meeting (PANT-2716): it stays until the meeting is over.
+    // The model's end is withheld where it takes part (PANT-2716): it stays until the meeting is over.
     await expect.poll(() => h?.states()).toEqual([['in_meeting', null]]);
     const sent = JSON.stringify(h.asked);
     expect(sent).toContain('The proofs are ready.');
