@@ -160,7 +160,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   const onlyAddressed = (): boolean => alwaysAddressed || (voices.size > 1 && !(present !== undefined && present <= 1));
   let reportsParticipants = true;
   /** Whether it hosts this meeting, asked when somebody wants it ended. */
-  let realtimeAllowed = (name: string) => name === 'end' || name === 'look_up';
+  let realtimeAllowed = (name: string): boolean => name === 'end' || name === 'look_up';
   let available: () => Promise<string[]> = async () => ['leave'];
   let canEndForAll: () => Promise<boolean> = async () => false;
   /** When it last said, or heard somebody begin to speak after saying, that it ends the call now. */
