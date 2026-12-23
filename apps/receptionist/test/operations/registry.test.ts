@@ -34,6 +34,8 @@ const NOT_SECRET: Record<string, readonly string[]> = {
   'dispatch.show': ['key'],
   // The same context label, shown on the pre-call cheatsheet of a thread a dispatch started (PANT-2946).
   'inbound.cheatsheet': ['key'],
+  // The install's public VAPID key, which every browser that subscribes to push is given (s12-push).
+  'ui.push.key': ['public_key'],
 };
 const home = '/nonexistent/cardea-home' as HomePath;
 
