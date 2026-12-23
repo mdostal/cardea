@@ -41,6 +41,8 @@ export interface Turn {
   contact: ContactRef;
   modality: 'text' | 'audio' | 'dtmf';
   parts: readonly (ContentPart & { origin: 'party' })[];
+  /** How sure the transcriber is of the words, 0 to 1, when it says; a typed turn has none (PANT-3314). */
+  confidence?: number;
 }
 
 export interface Reply {
