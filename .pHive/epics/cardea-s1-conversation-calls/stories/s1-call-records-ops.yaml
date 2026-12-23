@@ -1,7 +1,17 @@
 id: s1-call-records-ops
 epic: cardea-s1-conversation-calls
 title: Messages and call records in SQLite with `messages` and `calls` operations on the CLI, API and MCP
-status: pending
+status: done
+ticket: PANT-2287
+proof:
+- apps/receptionist/test/store/migration-0004.test.ts
+- apps/receptionist/test/calls-store/isolation.test.ts
+- apps/receptionist/test/calls-store/write-once.test.ts
+- apps/receptionist/test/control/call-untrusted.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/cli/messages-command.test.ts
+- apps/receptionist/test/control/call-scopes.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

@@ -4,6 +4,7 @@ import { INBOUND_OPERATIONS } from './ops/inbound.js';
 import { dmConfigure, dmIntake, linkedinMarkSentOperation, linkedinPasteOperation } from './ops/linkedin.js';
 import { outreachMark, outreachUnmark } from './ops/outreach.js';
 import { QUARANTINE_OPERATIONS } from './ops/quarantine.js';
+import { setupApplyOperation } from './ops/setup-apply.js';
 import { THREADS_OPERATIONS } from './ops/threads.js';
 import { TRUST_OPERATIONS } from './ops/trust.js';
 // The one operations registry. Add an operation by defining it under ops/ and listing it here; the
@@ -15,6 +16,7 @@ import { approvalsListOperation } from './ops/approvals.js';
 import { BOOKING_OPERATIONS } from './ops/booking.js';
 import { callsEventsOperation, callsLiveListOperation } from './ops/call-events.js';
 import { callsCompareOperation, callsListOperation, callsNotesOperation, callsShowOperation } from './ops/calls.js';
+import { callsJudgeOperation, callsScoreOperation } from './ops/calls-judge.js';
 import {
   callsLiveEndOperation,
   callsLiveForwardOperation,
@@ -49,6 +51,7 @@ import {
 import { HANDOVER_OPERATIONS } from './ops/handover.js';
 import { initOperation } from './ops/init.js';
 import { KNOWLEDGE_OPERATIONS, knowledgePublicOperation } from './ops/knowledge.js';
+import { KNOWLEDGE_DRAFT_OPERATIONS } from './ops/knowledge-draft.js';
 import {
   receptionistBackupOperation,
   receptionistReleaseOperation,
@@ -140,6 +143,8 @@ export const ALL_OPERATIONS = [
   callsReviewOperation,
   callsReviewsOperation,
   callsReviewExportOperation,
+  callsJudgeOperation,
+  callsScoreOperation,
   callsLiveListOperation,
   callsEventsOperation,
   uiSessionsListOperation,
@@ -155,6 +160,7 @@ export const ALL_OPERATIONS = [
   contactsForgetOperation,
   memoryExportOperation,
   retentionRunOperation,
+  setupApplyOperation,
   wizardNextOperation,
   wizardStackOperation,
   numbersSearchOperation,
@@ -173,6 +179,7 @@ export const ALL_OPERATIONS = [
   trySayOperation,
   tryEndOperation,
   ...KNOWLEDGE_OPERATIONS,
+  ...KNOWLEDGE_DRAFT_OPERATIONS,
   ...CONTACTS_OPERATIONS,
   ...CONTACTS_CARD_OPERATIONS,
   ...CONTACTS_SINK_OPERATIONS,

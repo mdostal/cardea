@@ -1,13 +1,17 @@
 id: s10-name-pronunciation
 epic: cardea-s10-live-meetings
 title: Operator sets how names are pronounced; callers cannot
-status: pending
+status: done
 complexity: medium
 methodology: bdd
 depends_on: []
 wave: S10-W1
 action_id: S10-03
 ticket: PANT-2685
+proof:
+- apps/receptionist/test/speech/pronunciation.test.ts
+- apps/receptionist/test/safety/pronunciation-override.test.ts
+- apps/receptionist/test/control/parity.test.ts
 description: |
   WHAT. An operator setting for how the receptionist pronounces names (company, people, products): a respelling or phonetic hint per name, applied to TTS input only, never shown to the model as instructions. Callers cannot change or override it (D38).
   WHY. In the first live call the voice mispronounced the company name and the operator had to correct it aloud.

@@ -1,4 +1,7 @@
 ticket: PANT-3027
+status: done
+proof:
+- apps/receptionist/test/wizard-e2e/sinch.test.ts
 title: Answer and forward a Sinch call
 plan:
   - Reuse the Twilio number contract and confirmation, and the Plivo streaming call lifecycle.

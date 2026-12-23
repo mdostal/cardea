@@ -91,6 +91,8 @@ describe('the signals, as pure functions (PANT-2763)', () => {
     expect(joinerSignal(meeting('ended', 'ended'), Date.parse(at(61)))).toBeUndefined();
     expect(joinerSignal(meeting('ended', 'scheduled_end'), Date.parse(at(45)))).toBeUndefined();
     expect(joinerSignal(meeting('ended', 'operator'), Date.parse(at(45)))).toBeUndefined();
+    // PANT-2764: a drop the one rejoin did not get back from.
+    expect(joinerSignal(meeting('ended', 'lost'), Date.parse(at(45)))).toBe('dropped');
   });
   it("reads the notetaker adapter's bot status", () => {
     const all: NotetakerPresence[] = ['present', 'removed', 'not_admitted', 'not_invited', 'unknown'];
@@ -191,6 +193,41 @@ describe("Cardea's own joiner as the signal (PANT-2763)", () => {
       expect(r.told).toEqual([]);
       expect(await r.fallbacks().get(r.id)).toBeUndefined();
     }
+  });
+});
+
+describe('kick recovery: dropped, rejoined once, then the fallback (PANT-2764)', () => {
+  it('a drop that did not get back in is offered once, as no objection, and nothing opens', async () => {
+    const r = await rig();
+    r.setClock(Date.parse(at(30)));
+    await r.meetings.move(r.id, 'scheduled', { reason: 'operator' });
+    await r.meetings.move(r.id, 'joining', { joinerId: 'channel.test-meet' });
+    await r.meetings.move(r.id, 'in_meeting', {});
+    // The one rejoin: the store takes in_meeting -> joining, with the reason `lost`.
+    await r.meetings.move(r.id, 'joining', { joinerId: 'channel.test-meet', reason: 'lost' });
+    await r.meetings.move(r.id, 'ended', { reason: 'lost' });
+    const offer = await r.fallback.observe(r.home, r.slug, r.id);
+    expect(offer).toMatchObject({ offered: true, fallback: { signal: 'dropped', objection: false } });
+    expect(r.told).toHaveLength(1);
+    expect(r.told[0]).toContain('could not get back in');
+    expect(r.told[0]).toContain('--notice chat');
+    expect(r.told[0]).not.toContain(TITLE);
+    expect(r.source.opened()).toEqual([]);
+    expect(await r.fallback.observe(r.home, r.slug, r.id)).toMatchObject({ offered: false });
+    expect(r.told).toHaveLength(1);
+  });
+
+  it('a drop the rejoin came back from, ending by its outcome, is no signal', async () => {
+    const r = await rig();
+    r.setClock(Date.parse(at(30)));
+    await r.meetings.move(r.id, 'scheduled', { reason: 'operator' });
+    await r.meetings.move(r.id, 'joining', { joinerId: 'channel.test-meet' });
+    await r.meetings.move(r.id, 'in_meeting', {});
+    await r.meetings.move(r.id, 'joining', { joinerId: 'channel.test-meet', reason: 'lost' });
+    await r.meetings.move(r.id, 'in_meeting', {});
+    await r.meetings.move(r.id, 'ended', { reason: 'outcome' });
+    expect(await r.fallback.observe(r.home, r.slug, r.id)).toBeUndefined();
+    expect(r.told).toEqual([]);
   });
 });
 

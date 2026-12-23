@@ -167,6 +167,8 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'calls review': 'calls.review',
       'calls reviews': 'calls.reviews',
       'calls review-export': 'calls.review.export',
+      'calls judge': 'calls.judge',
+      'calls score': 'calls.score',
       'calls live': 'calls.live.list',
       'calls events': 'calls.events',
       'calls recording-stop': 'calls.recording.stop',
@@ -236,6 +238,8 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'meetings contacts approve': 'meetings.contacts.approve',
       'meetings contacts reject': 'meetings.contacts.reject',
       'meetings contacts edit': 'meetings.contacts.edit',
+      'meetings followup build': 'meetings.followup.build',
+      'meetings followup show': 'meetings.followup.show',
     });
     expect(programFindings(program, [])).toEqual([]);
   });
@@ -270,6 +274,9 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'knowledge search': 'knowledge.search',
       'knowledge remove': 'knowledge.remove',
       'knowledge import': 'knowledge.import',
+      'knowledge draft': 'knowledge.draft',
+      'knowledge drafts': 'knowledge.drafts',
+      'knowledge approve': 'knowledge.approve',
       'contacts add': 'contacts.add',
       'contacts card show': 'contacts.card.show',
       'contacts card set': 'contacts.card.set',

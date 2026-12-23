@@ -8,6 +8,7 @@ import {
   callsNotesOperation,
   callsShowOperation,
 } from '../../operations/ops/calls.js';
+import { callsJudgeOperation, callsScoreOperation } from '../../operations/ops/calls-judge.js';
 import {
   callsLiveEndOperation,
   callsLiveForwardOperation,
@@ -46,6 +47,18 @@ export function registerCommands(program: Command): void {
       { flags: '--slug <slug>', field: 'slug', description: 'receptionist (required for multiple receptionists)' },
     ],
   });
+  for (const [name, operation] of [
+    ['judge', callsJudgeOperation],
+    ['score', callsScoreOperation],
+  ] as const) {
+    registerOperationCommand(calls, operation, {
+      name,
+      arguments: [{ name: 'id', field: 'id', description: 'the call id, from cardea calls list' }],
+      options: [
+        { flags: '--slug <slug>', field: 'slug', description: 'receptionist (required for multiple receptionists)' },
+      ],
+    });
+  }
   registerOperationCommand(calls, callsNotesOperation, {
     name: 'notes',
     arguments: [{ name: 'id', field: 'id', description: 'recorded call id' }],

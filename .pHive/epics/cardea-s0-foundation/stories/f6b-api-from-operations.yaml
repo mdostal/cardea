@@ -1,7 +1,10 @@
 id: f6b-api-from-operations
 epic: cardea-s0-foundation
 title: Generate the operator API and OpenAPI document from the operations registry
-status: pending
+status: done
+ticket: PANT-2240
+proof:
+- apps/receptionist/test/control/api-generated.test.ts
 complexity: medium
 methodology: bdd
 depends_on: []

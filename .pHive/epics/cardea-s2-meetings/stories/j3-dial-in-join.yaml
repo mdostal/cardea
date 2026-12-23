@@ -1,7 +1,26 @@
 id: j3-dial-in-join
 epic: cardea-s2-meetings
 title: Joining by dialling in, through the phone adapter
-status: pending
+status: done
+ticket: PANT-2494
+proof:
+- apps/receptionist/test/boundary/no-dial-in-calls.test.ts
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/conformance/meeting-join.test.ts
+- apps/receptionist/test/phone/meeting-join.call.test.ts
+- apps/receptionist/test/phone/meeting-join.digits.test.ts
+- apps/receptionist/test/phone/meeting-join.number-policy.test.ts
+- apps/receptionist/test/phone/meeting-join.settle.test.ts
+- apps/receptionist/test/phone/meeting-join.signature.test.ts
+- apps/receptionist/test/phone/meeting-join.failures.test.ts
+- apps/receptionist/test/phone/meeting-join.leave.test.ts
+- apps/receptionist/test/phone/meeting-forward.test.ts
+- apps/receptionist/test/boundary/meeting-dial-only-from-join.test.ts
+- apps/receptionist/test/phone/meeting-join.secrets.test.ts
+- apps/receptionist/test/phone/meeting-join.prompts.test.ts
+- apps/receptionist/test/phone/meeting-join.revision.test.ts
 complexity: large
 methodology: bdd
 depends_on:

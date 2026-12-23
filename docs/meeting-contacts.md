@@ -45,6 +45,34 @@ terminal. A meeting's proposals are always held, even with `contacts_sink.auto_s
   `avery@`, belongs to a different person and stays. A later `extract` of that meeting has nothing left
   to propose them from. The lines are counted as `messages` and `turns` in the erase.
 
+## The follow-up packet (PANT-2767)
+
+`cardea meetings followup build <slug> <meeting>` (confirmed) reads the people of the review, leaves out
+those you rejected, and sends their own chat lines and labelled turns to the configured model as numbered
+party data, with your segments (`safety.operator_segments`) as the only operator rules. Lines that read
+like instructions are left out first, as extraction leaves them out. For each person the packet keeps:
+
+- what they offer and what they need, each only as a verbatim quote of one of their own messages, with
+  where it was said (`chat` or `transcript`) and the chat id or `call:turn` it came from;
+- the numbers of the segments their quoted offer or need fits. A segment without a quote counts for nothing;
+- one suggested follow-up line of at most 280 characters. A line with a link, an address, a number or an
+  instruction is dropped, never stored.
+
+Cardea ranks, never the model: two points per evidenced segment, one for an explicit need, then people
+with an offer, then the review's order. Without a model the packet keeps each intro the review quoted,
+ranks nobody by segment, writes no line and says it is `incomplete`. Building again replaces the packet.
+
+`cardea meetings followup show <slug> <meeting>` returns it best fit first, with each person's review
+state. Names, quotes, segment texts and suggested lines are under `untrusted`; segments removed since the
+build no longer count, and a person rejected since then drops out. The operator UI shows it as marked text
+under the meeting's details. A networking meeting builds it after extraction and mentions it in its one
+push ([networking-mode.md](networking-mode.md#after-the-meeting)).
+
+The suggested lines are drafts for your outreach product (D55). Cardea never sends them, and building the
+packet writes nothing to the contacts outbox: a contact reaches the contact book only after you approve
+them in the review (D99). A packet row goes with its review row, with the chat line or turn its quote came
+from, and with the meeting.
+
 ## Review boundaries and checks
 
 - A new extraction must preserve reviewed rows. A meeting deletion must remove its review data.

@@ -229,7 +229,7 @@ const record = (thought: Thought): ThoughtRecord =>
  */
 export function createThoughtDesk(
   cfg: BrainConfig,
-  deps: { rules: TrustedRules; clock: Clock; charge: (usage: LlmResponse<unknown>['usage']) => boolean },
+  deps: { rules: () => TrustedRules; clock: Clock; charge: (usage: LlmResponse<unknown>['usage']) => boolean },
 ): ThoughtDesk {
   const timeoutMs = count(cfg.timeoutMs, BRAIN_DEFAULTS.timeoutMs, 'timeoutMs');
   const maxOutputTokens = count(cfg.maxOutputTokens, BRAIN_DEFAULTS.maxOutputTokens, 'maxOutputTokens');
@@ -316,7 +316,7 @@ export function createThoughtDesk(
       let response: LlmResponse<BrainAnswer>;
       try {
         response = await cfg.llm.generate({
-          input: buildModelInput(deps.rules, context),
+          input: buildModelInput(deps.rules(), context),
           history: thought.history,
           schema: BrainAnswerSchema,
           maxOutputTokens,

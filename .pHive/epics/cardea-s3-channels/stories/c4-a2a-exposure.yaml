@@ -1,7 +1,26 @@
 id: c4-a2a-exposure
 epic: cardea-s3-channels
 title: 'A2A: another agent can talk to a receptionist, with a card, tasks and a token per peer'
-status: pending
+status: done
+ticket: PANT-2415
+proof:
+- apps/receptionist/test/control/mcp-http.test.ts
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/boundary/a2a-sdk.test.ts
+- apps/receptionist/test/adapters/channel/a2a/routes.test.ts
+- apps/receptionist/test/adapters/channel/a2a/card.test.ts
+- apps/receptionist/test/operations/a2a/peers.test.ts
+- apps/receptionist/test/adapters/channel/a2a/auth.test.ts
+- apps/receptionist/test/adapters/channel/a2a/conversation.test.ts
+- apps/receptionist/test/adapters/channel/a2a/peer-isolation.test.ts
+- apps/receptionist/test/adapters/channel/a2a/refusals.test.ts
+- apps/receptionist/test/adapters/channel/a2a/slow.test.ts
+- apps/receptionist/test/safety/a2a.test.ts
+- apps/receptionist/test/conformance/message-channel.test.ts
+- apps/receptionist/test/adapters/channel/a2a/audit.test.ts
+- apps/receptionist/test/operations/a2a-surfaces.test.ts
 complexity: large
 methodology: bdd
 depends_on:

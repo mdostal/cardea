@@ -1,7 +1,17 @@
 id: s1-screening-policy
 epic: cardea-s1-conversation-calls
 title: 'Screening policy: fixed rules, operator segments, questions and the action gate'
-status: pending
+status: done
+ticket: PANT-2285
+proof:
+- apps/receptionist/test/screening/rules-text.test.ts
+- apps/receptionist/test/screening/rules-no-numbers.test.ts
+- apps/receptionist/test/screening/rules-immutable.test.ts
+- apps/receptionist/test/screening/gate.test.ts
+- apps/receptionist/test/screening/no-target.test.ts
+- apps/receptionist/test/screening/config.test.ts
+- apps/receptionist/test/screening/facts.test.ts
+- apps/receptionist/test/screening/settings-source.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

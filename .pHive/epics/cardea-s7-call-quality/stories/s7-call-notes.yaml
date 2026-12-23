@@ -1,7 +1,11 @@
 id: s7-call-notes
 epic: cardea-s7-call-quality
 title: Call notes grouped by topic, with action items and who owns each
-status: in_progress
+status: done
+ticket: PANT-3308
+proof:
+- apps/receptionist/test/calls/call-notes.test.ts
+- apps/operator-ui/test/call-notes.test.tsx
 complexity: medium
 methodology: bdd
 depends_on: []

@@ -1,7 +1,12 @@
 id: f0-verify-ci
 epic: cardea-s0-foundation
 title: Add the verify script, the gate summary script and the no-workflows test
-status: pending
+status: done
+ticket: PANT-2200
+proof:
+- test/repo/no-workflows.test.ts
+- test/scripts/verify.test.ts
+- test/scripts/gate-summary.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

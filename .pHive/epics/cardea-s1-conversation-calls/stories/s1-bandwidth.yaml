@@ -1,4 +1,7 @@
 ticket: PANT-3026
+status: done
+proof:
+- apps/receptionist/test/wizard-e2e/bandwidth.test.ts
 title: Answer and forward a Bandwidth call
 plan:
   - Reuse the number contract and confirmation, and run the Plivo call flow through a Bandwidth (BXML) dialect.

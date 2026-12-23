@@ -72,7 +72,11 @@ export async function gateApprovalRequired(opts: {
   held?: ReadonlyMap<string, Secret>;
 }): Promise<ApprovalGateResult> {
   if (!(await isApprovalRequired(opts.op, opts.input, opts.check))) return { gated: false };
-  const summary = buildApprovalSummary(opts.op, opts.input);
+  let summary = buildApprovalSummary(opts.op, opts.input);
+  if (opts.op.confirm?.batch) {
+    if (!opts.check) throw new Error('Setup needs the wizard services.');
+    summary = (await opts.op.confirm.batch(opts.check, opts.op.input.parse(opts.input))).summary;
+  }
   const pending = await opts.approvals.request({
     operation: opts.op.name,
     receptionistSlug: receptionistSlugOf(opts.input),

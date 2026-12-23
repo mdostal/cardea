@@ -18,6 +18,7 @@
     "test": "vitest run",
     "test:verify": "node scripts/test-rerun-crashed.mjs",
     "test:hidden-chrome": "node scripts/test-hidden-chrome.mjs",
+    "test:latency": "CARDEA_LATENCY_BUDGETS=1 vitest run --maxWorkers=1 --project application apps/receptionist/test/e2e/call-latency.test.ts -t 'latency budgets'",
     "verify": "scripts/verify",
     "smoke:service": "node scripts/smoke.mjs",
     "acceptance:daily-use": "CARDEA_DAILY_USE=1 vitest run --maxWorkers=1 daily-use.test.ts",
@@ -41,7 +42,8 @@
     "cardea": "node apps/receptionist/dist/cli/main.js",
     "ui:e2e": "npm run ui:e2e -w @cardea/operator-ui",
     "test-caller": "tsx apps/receptionist/test/support/test-caller.ts",
-    "model-study": "tsx apps/receptionist/scripts/research/model-study/cli.ts"
+    "model-study": "tsx apps/receptionist/scripts/research/model-study/cli.ts",
+    "judge-calibration": "tsx apps/receptionist/scripts/judge-calibration.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

@@ -1,7 +1,7 @@
 id: s11-wizard-under-the-hood
 epic: cardea-s11-install-and-launch
 title: "Wizard choice: how it is built, recommended stack by default or piece by piece"
-status: pending
+status: done
 complexity: medium
 methodology: bdd
 depends_on:
@@ -9,6 +9,12 @@ depends_on:
 wave: S11-W2
 action_id: S11-09
 ticket: PANT-2709
+proof:
+- apps/receptionist/test/settings/wizard-stack-default.test.ts
+- apps/receptionist/test/settings/wizard-stack-manual.test.ts
+- apps/receptionist/test/settings/wizard-stack-incompatible.test.ts
+- apps/receptionist/test/settings/wizard-stack-answers.test.ts
+- apps/operator-ui/test/wizard/stack.test.tsx
 description: |
   WHAT. A wizard choice "How it is built", after the four main choices (D75): the technical stack under the receptionist. By default it takes the recommended set (the voice runtime, conversation model, speech-to-text, text-to-speech, memory, embeddings and storage that Cardea recommends for this machine) and the operator can skip it entirely. Or the operator chooses piece by piece: swap the voice runtime (Pipecat or LiveKit Agents), pick another model or a local endpoint, another speech-to-text or text-to-speech, another memory backend, or point a piece at their own service through an adapter that accepts a custom endpoint.
   WHY. The operator wants the tech decisions visible but out of the way: defaulted and skippable for most people, fully swappable for people who want LiveKit or their own pieces (D16 to D19, D29).

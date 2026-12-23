@@ -1,7 +1,18 @@
 id: m5-response-rules
 epic: cardea-s3-memory-rules
 title: 'Response rules: the receptionist answers from public knowledge inside rules the operator sets'
-status: pending
+status: done
+ticket: PANT-2375
+proof:
+- apps/receptionist/test/answers/answer.test.ts
+- apps/receptionist/test/answers/off.test.ts
+- apps/receptionist/test/answers/unknown.test.ts
+- apps/receptionist/test/answers/never-say.test.ts
+- apps/receptionist/test/answers/injection.test.ts
+- packages/conversation/test/loop/context-hook.test.ts
+- apps/receptionist/test/settings/rules-set.test.ts
+- apps/receptionist/test/wizard/answers-step.test.ts
+- apps/receptionist/test/safety/answers-suite.test.ts
 complexity: large
 methodology: bdd
 depends_on:

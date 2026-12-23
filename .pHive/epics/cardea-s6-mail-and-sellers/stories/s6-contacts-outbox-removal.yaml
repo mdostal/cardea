@@ -1,0 +1,14 @@
+id: s6-contacts-outbox-removal
+epic: cardea-s6-mail-and-sellers
+title: "Removing a receptionist erases its contacts outbox rows"
+status: done
+ticket: PANT-3070
+proof:
+- apps/receptionist/test/lifecycle/remove-outbox.test.ts
+description: |
+  Shipped as PANT-3070 (pull request #349) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and the test that proves it. A follow-up to
+  s6-contacts-outbox (PANT-2881): lifecycle/remove.ts erases the receptionist's
+  contacts_outbox rows with secure_delete; docs/receptionist-lifecycle.md.
+acceptance_criteria:
+- "The tests under proof, added or changed by PANT-3070, pass in scripts/verify."

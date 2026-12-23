@@ -1,0 +1,17 @@
+id: s1-recorded-model-safety
+epic: cardea-s1-conversation-calls
+title: "Recorded-model tier and the model-dependent safety run"
+status: done
+ticket: PANT-2786
+proof:
+- apps/receptionist/test/safety-run/live.test.ts
+- apps/receptionist/test/safety-run/replay.test.ts
+- apps/receptionist/test/safety/human-claim.test.ts
+- apps/receptionist/test/settings/wizard-safety-run.test.ts
+- packages/conversation/test/contact-assurance.test.ts
+- packages/conversation/test/safety/guard.test.ts
+description: |
+  Shipped as PANT-2786 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2786, pass in scripts/verify."

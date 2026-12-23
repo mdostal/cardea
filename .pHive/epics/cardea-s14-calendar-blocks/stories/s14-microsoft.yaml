@@ -8,7 +8,6 @@ depends_on:
 - s14-block-contract
 wave: S14-W4
 action_id: S14-06
-ticket: TBD
 description: |
   WHAT. A Microsoft Graph account: a reader (`calendarView` in UTC, `$expand` of single-value extended properties) and a `blocks.microsoft` writer (the mark in a fixed-GUID single-value extended property, `sensitivity: private`, `showAs: busy`, no reminder, no attendees). The operator signs in with the device-code flow in the terminal, using their own app registration.
   WHY. PANT-2553 ask 2; D57 makes this the one exception to D49.

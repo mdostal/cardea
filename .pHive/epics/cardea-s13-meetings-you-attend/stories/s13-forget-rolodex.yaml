@@ -1,0 +1,9 @@
+id: s13-forget-rolodex
+epic: cardea-s13-meetings-you-attend
+title: "Forget deletes what Cardea offered to Rolodex"
+status: done   # PANT-3057 merged as pull request #341 (reconciled 2026-12-22, PANT-3257)
+ticket: PANT-3057
+proof:
+- apps/receptionist/test/adapters/contacts-sink/rolodex.test.ts
+- apps/receptionist/test/conformance/contacts-sink.test.ts
+description: Recorded after merge by PANT-3257 so the story record matches what shipped; the pull request #341 body carries the plan and verify output.

@@ -176,6 +176,7 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
   /** A speech-to-speech session: the governor is the engine, and nothing here calls a model. */
   const beginRealtime = (init: { contact: ContactRef }, realtime: NonNullable<CallHostDeps['realtime']>) => {
     const { engine } = deps;
+    const startedAt = engine.clock.now();
     if (engine.monitor === undefined) throw new Error('a realtime conversation needs a monitor');
     const built = createRealtimeGovernor(
       {
@@ -203,6 +204,8 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
       { sessionId: deps.newSessionId(), contact: init.contact },
     );
     const governor = realtime.wrap?.(built) ?? built;
+    // The governor counted the call length from its own start, which is no earlier than this.
+    const endsAt = startedAt + engine.limits.maxDurationMs;
     let finished: Promise<CallOutcome> | undefined;
     let operatorChars = 0;
     // The handler takes the caller's turns while an operator holds the call (Live is closed then):
@@ -221,6 +224,8 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
       // The runtime tells the governor what was heard of an interrupted reply.
       noteInterrupted: () => {},
       noteActivity: () => void governor.observe({ type: 'activity' }),
+      hold: (held: boolean) => governor.hold(held),
+      endsAt: () => endsAt,
       noteExchange: (line: ExchangedLine) => {
         operatorChars += operatorCharsOf(line);
         return asGuardVerdict(
@@ -242,6 +247,8 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
   return {
     async begin(init): Promise<LiveConversation> {
       if (deps.realtime !== undefined) return beginRealtime(init, deps.realtime);
+      // Read before the engine starts its own clock, so the limit is never later than this says.
+      const endsAt = deps.engine.clock.now() + deps.engine.limits.maxDurationMs;
       const conversation = await createConversation(
         { ...deps.engine, ...startWith(init.contact) },
         { sessionId: deps.newSessionId(), contact: init.contact },
@@ -258,6 +265,8 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
         facts: () => conversation.state().facts,
         noteInterrupted: (heardText: string) => conversation.noteInterrupted(heardText),
         noteActivity: () => conversation.noteActivity(),
+        hold: (held: boolean) => conversation.hold(held),
+        endsAt: () => endsAt,
         noteExchange: (line: ExchangedLine) => {
           operatorChars += operatorCharsOf(line);
           return conversation.noteExchange(line);

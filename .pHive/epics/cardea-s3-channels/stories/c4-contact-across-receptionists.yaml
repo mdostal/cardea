@@ -1,0 +1,16 @@
+id: c4-contact-across-receptionists
+epic: cardea-s3-channels
+title: "One contact across receptionists under D58: with shared memory on, a link made at one receptionist resolves at another, read-only"
+status: done
+ticket: PANT-2796
+proof:
+- apps/receptionist/test/acceptance/channels-shared-link.test.ts
+- apps/receptionist/test/knowledge/contact-links/resolve.test.ts
+description: |
+  Shipped as PANT-2796 (pull request #329) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and the tests that prove it. With
+  callers.shared_memory on (the D58 default) resolveContact also reads the other receptionists'
+  links read-only; callers.keep_receptionist is removed until the chooser is built. Design notes in
+  docs/channels.md.
+acceptance_criteria:
+- "The tests under proof, added by PANT-2796, pass in scripts/verify."

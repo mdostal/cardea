@@ -1,7 +1,13 @@
 id: f5-memory-contract-builtin
 epic: cardea-s0-foundation
 title: Memory contract, memory.builtin, conformance suite, namespaced storage, assurance and provenance
-status: pending
+status: done
+ticket: PANT-2229
+proof:
+- apps/receptionist/test/store/storage.test.ts
+- packages/conversation/test/memory-conformance.test.ts
+- packages/conversation/test/no-tools.test.ts
+- packages/conversation/test/entries.test.ts
 complexity: medium
 methodology: bdd
 depends_on: []
