@@ -14,6 +14,7 @@ export function fakeVultr(options: { key?: string; keys?: { id: string; ssh_key:
   let monthly = 24;
   let server: 'none' | 'created' | 'deleted' = 'none';
   let failing = false;
+  let losing = false;
   const keys = [...(options.keys ?? [])];
   const host = vultr(
     async (url, init) => {
@@ -74,6 +75,10 @@ export function fakeVultr(options: { key?: string; keys?: { id: string; ssh_key:
         }
         case 'POST /v2/instances':
           server = 'created';
+          if (losing) {
+            losing = false;
+            throw new Error('The connection timed out.');
+          }
           return json(
             { instance: { id: INSTANCE, status: 'pending', power_status: 'running', main_ip: '0.0.0.0' } },
             202,
@@ -106,6 +111,10 @@ export function fakeVultr(options: { key?: string; keys?: { id: string; ssh_key:
     /** Every later call answers HTTP 500 with the token echoed in the body. */
     fail: () => {
       failing = true;
+    },
+    /** The next instance is created but its answer never arrives, as when the request times out. */
+    loseCreate: () => {
+      losing = true;
     },
     spent: () => server !== 'none',
     released: () => server === 'deleted',

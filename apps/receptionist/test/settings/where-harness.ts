@@ -30,6 +30,8 @@ export interface WhereHome extends ReturnType<typeof setupHome> {
   services: OperationServices;
   /** Runs `cardea <argv>` as a person at an interactive terminal who approves what is asked. */
   cli(argv: string[]): Promise<{ out: string; err: string; code: number }>;
+  /** Every question put to that person, in order. */
+  questions: string[];
 }
 
 export function whereHome(
@@ -64,16 +66,24 @@ export function whereHome(
     ...createSetupServices({ registry: h.mechanism.registry, open: h.mechanism.open, where, osUser: () => OS_USER }),
     where,
   };
+  const questions: string[] = [];
   const person: Pick<CliRuntime, 'isTerminal' | 'ask' | 'confirm'> = {
     isTerminal: true,
-    ask: async (question) => /Type "([A-Z0-9]+)" to apply this change/.exec(question)?.[1] ?? 'yes',
-    confirm: async () => true,
+    ask: async (question) => {
+      questions.push(question);
+      return /Type "([A-Z0-9]+)" to apply this change/.exec(question)?.[1] ?? 'yes';
+    },
+    confirm: async (question) => {
+      questions.push(question);
+      return true;
+    },
   };
   return {
     ...h,
     local,
     remote,
     services,
+    questions,
     async cli(argv) {
       const out: string[] = [];
       const err: string[] = [];

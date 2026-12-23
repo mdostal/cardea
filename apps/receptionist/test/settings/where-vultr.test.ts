@@ -70,4 +70,33 @@ describe('PANT-3032 Vultr rental', () => {
     expect(vultr.released()).toBe(true);
     expect(new Set(asked)).toEqual(new Set(['vultrApiKey']));
   });
+
+  it('names each order, shows the name when the answer is lost and warns before renting again (PANT-3323)', async () => {
+    const vultr = fakeVultr();
+    const h = whereHome({ deps: { vultr: vultr.host }, askSecret: async () => Secret.of(VULTR_TOKEN) });
+    const made = await h.services.initInstance(
+      h.home,
+      request(alphaAnswers('studio'), { [ACCOUNT_KEY]: Secret.of('test-account-key') }),
+    );
+    expect(made).toMatchObject({ ok: true });
+    const rent = ['host', 'rent', 'studio', ...VULTR, '--region', 'ewr', '--plan', 'vc2-2c-4gb', '--json'];
+    const warning = 'an earlier order has an unknown outcome';
+
+    // A refused offer buys nothing and leaves no order to look for.
+    expect((await h.cli([...rent, '--monthly-usd', '23.00'])).code).not.toBe(0);
+    vultr.loseCreate();
+    const lost = await h.cli([...rent, '--monthly-usd', '24.00']);
+    expect(lost.code).not.toBe(0);
+    expect(vultr.spent()).toBe(true);
+    const { label } = vultr.bodies['POST /v2/instances'] as { label: string };
+    expect(label).toMatch(/^cardea-studio-[0-9a-f]{8}$/);
+    expect(vultr.bodies['POST /v2/instances']).toMatchObject({ hostname: label });
+    expect(lost.err).toContain(`Look for a Vultr instance named ${label} before renting again.`);
+    expect(h.questions.join('\n')).not.toContain(warning);
+
+    const again = await h.cli([...rent, '--monthly-usd', '24.00']);
+    expect(h.questions.at(-1)).toContain(`${warning}: ${label} (host.vultr ewr vc2-2c-4gb)`);
+    expect(again.code).toBe(0);
+    expect((vultr.bodies['POST /v2/instances'] as { label: string }).label).not.toBe(label);
+  });
 });
