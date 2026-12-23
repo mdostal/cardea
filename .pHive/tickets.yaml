@@ -287,3 +287,6 @@ tickets:
   PANT-3280:
     kind: test
     why: "The Meet chat test ignores stream keep-alives when counting chat frames."
+  PANT-3303:
+    kind: fix
+    why: "An operator-held call no longer counts silence or party turns toward the limits, so it is not ended with the limit line."
