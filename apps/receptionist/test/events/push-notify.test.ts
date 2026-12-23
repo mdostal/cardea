@@ -26,7 +26,7 @@ describe('S12.05 a pending approval is pushed to a subscribed browser', () => {
     service = startPushService({
       home,
       bus: createEventBus({ clock: { now: () => Date.now() } }),
-      vapid,
+      vapid: async () => vapid,
       fetch: pushService.fetch,
       warn: () => {},
     });

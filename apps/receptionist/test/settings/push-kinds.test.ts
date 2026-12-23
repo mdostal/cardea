@@ -28,11 +28,12 @@ async function subscribed() {
   const server = uiServer(home);
   const session = await signIn(server, home);
   const pushService = createFakePushService();
+  const vapid = generateVapidKeys();
   expect(setUiSessionPush(home, session.id, pushService.subscribe())).toBe(true);
   service = startPushService({
     home,
     bus: createEventBus({ clock: { now: () => Date.now() } }),
-    vapid: generateVapidKeys(),
+    vapid: async () => vapid,
     fetch: pushService.fetch,
     warn: () => {},
   });
