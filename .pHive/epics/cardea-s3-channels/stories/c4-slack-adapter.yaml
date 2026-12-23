@@ -1,7 +1,23 @@
 id: c4-slack-adapter
 epic: cardea-s3-channels
 title: Slack text channel through the Chat SDK boundary
-status: pending
+status: done
+ticket: PANT-2413
+proof:
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/boundary/chat-sdk.test.ts
+- apps/receptionist/test/conformance/message-channel.test.ts
+- apps/receptionist/test/adapters/channel/slack/modes.test.ts
+- apps/receptionist/test/adapters/channel/slack/identity.test.ts
+- apps/receptionist/test/adapters/channel/slack/conversation.test.ts
+- apps/receptionist/test/adapters/channel/slack/operator-only.test.ts
+- apps/receptionist/test/adapters/channel/slack/own-messages.test.ts
+- apps/receptionist/test/adapters/channel/slack/wizard.test.ts
+- apps/receptionist/test/adapters/channel/slack/secrets.test.ts
+- apps/receptionist/test/adapters/channel/slack/takeover.test.ts
+- apps/receptionist/test/adapters/channel/slack/reconnect.test.ts
 complexity: large
 methodology: bdd
 depends_on:

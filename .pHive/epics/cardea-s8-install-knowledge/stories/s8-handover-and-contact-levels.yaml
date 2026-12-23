@@ -1,0 +1,19 @@
+id: s8-handover-and-contact-levels
+epic: cardea-s8-install-knowledge
+title: "Hand a person over for screening, and each contact's level with basic lists"
+status: done
+ticket: PANT-2689
+proof:
+- apps/operator-ui/test/app/shell.test.tsx
+- apps/operator-ui/test/screens/levels.test.tsx
+- apps/receptionist/test/control/audit-via.test.ts
+- apps/receptionist/test/handover/handover.test.ts
+- apps/receptionist/test/live/browser-session.test.ts
+- apps/receptionist/test/operations/registry.test.ts
+- apps/receptionist/test/store/migrate.test.ts
+- apps/receptionist/test/store/migration-0002.test.ts
+description: |
+  Shipped as PANT-2689 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2689, pass in scripts/verify."

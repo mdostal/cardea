@@ -2,6 +2,13 @@ id: d4-calendar-calcom
 epic: cardea-s4-daily-use
 title: 'Calendar adapter: Cal.com'
 status: done
+ticket: PANT-2546
+proof:
+- apps/receptionist/test/conformance/calendar.test.ts
+- apps/receptionist/test/adapters/calendar/calcom.window.test.ts
+- apps/receptionist/test/adapters/calendar/calcom.mapping.test.ts
+- apps/receptionist/test/adapters/calendar/calcom.secret.test.ts
+- apps/receptionist/test/adapters/calendar/calcom.setup.test.ts
 complexity: medium
 methodology: bdd
 depends_on: []

@@ -1,7 +1,20 @@
 id: c4-shared-memory-voice-text
 epic: cardea-s3-channels
 title: Voice and text share one memory per linked contact
-status: pending
+status: done
+ticket: PANT-2416
+proof:
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/channels/shared-memory/both-ways.test.ts
+- apps/receptionist/test/channels/shared-memory/not-linked.test.ts
+- apps/receptionist/test/channels/shared-memory/key-walk.test.ts
+- apps/receptionist/test/channels/shared-memory/assurance.test.ts
+- apps/receptionist/test/channels/shared-memory/two-receptionists.test.ts
+- apps/receptionist/test/channels/shared-memory/unlink.test.ts
+- apps/receptionist/test/channels/shared-memory/concurrent.test.ts
+- apps/receptionist/test/channels/shared-memory/resolved-first.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

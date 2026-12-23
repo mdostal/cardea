@@ -1,0 +1,19 @@
+id: s7-warm-never-pushover
+epic: cardea-s7-call-quality
+title: "Warm and a little chatty, never a pushover: chattiness setting and firmness suite (D80)"
+status: done
+ticket: PANT-2720
+proof:
+- apps/receptionist/test/answers/off.test.ts
+- apps/receptionist/test/control/approval-surfaces.test.ts
+- apps/receptionist/test/safety/pushover.test.ts
+- apps/receptionist/test/screening/chattiness-rules.test.ts
+- apps/receptionist/test/screening/small-talk.test.ts
+- apps/receptionist/test/settings/chattiness.test.ts
+- apps/receptionist/test/settings/show.test.ts
+- apps/receptionist/test/settings/validation.test.ts
+description: |
+  Shipped as PANT-2720 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2720, pass in scripts/verify."

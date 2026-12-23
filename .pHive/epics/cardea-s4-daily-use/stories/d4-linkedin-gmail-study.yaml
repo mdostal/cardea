@@ -1,7 +1,10 @@
 id: d4-linkedin-gmail-study
 epic: cardea-s4-daily-use
 title: 'Study: LinkedIn and Gmail as channels, and what they allow'
-status: pending
+status: done
+ticket: PANT-2590
+proof:
+- apps/receptionist/test/research/linkedin-gmail-study.test.ts
 complexity: small
 methodology: bdd
 depends_on: []

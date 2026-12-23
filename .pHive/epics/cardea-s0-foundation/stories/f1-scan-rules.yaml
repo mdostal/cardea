@@ -1,7 +1,10 @@
 id: f1-scan-rules
 epic: cardea-s0-foundation
 title: Add the personal-data scan with its rules, strict mode and external denylist
-status: pending
+status: done
+ticket: PANT-2201
+proof:
+- test/scripts/scan.test.ts
 complexity: medium
 methodology: bdd
 depends_on: []

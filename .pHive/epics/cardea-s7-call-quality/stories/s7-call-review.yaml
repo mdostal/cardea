@@ -1,7 +1,12 @@
 id: s7-call-review
 epic: cardea-s7-call-quality
 title: Review calls and turn them into test cases
-status: pending
+status: done
+ticket: PANT-2625
+proof:
+- apps/receptionist/test/calls/review.test.ts
+- apps/receptionist/test/calls/review-export.test.ts
+- apps/receptionist/test/control/parity.test.ts
 complexity: medium
 methodology: bdd
 depends_on: []

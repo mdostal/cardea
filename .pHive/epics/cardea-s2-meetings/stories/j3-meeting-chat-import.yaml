@@ -1,0 +1,25 @@
+id: j3-meeting-chat-import
+epic: cardea-s2-meetings
+title: "Import a saved meeting chat (Meet, Zoom, Teams) as meeting data"
+status: done
+ticket: PANT-2758
+proof:
+- apps/operator-ui/test/contract/browser-access.test.ts
+- apps/operator-ui/test/screens/Meetings.chat.test.tsx
+- apps/operator-ui/test/screens/Meetings.test.tsx
+- apps/receptionist/test/control/audit-via.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/meetings/chat/parse.test.ts
+- apps/receptionist/test/meetings/chat/store.test.ts
+- apps/receptionist/test/operations/meetings-chat.test.ts
+- apps/receptionist/test/operations/meetings-surfaces.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/settings/recording.test.ts
+- apps/receptionist/test/store/meetings-migration.test.ts
+- apps/receptionist/test/store/migrate.test.ts
+- apps/receptionist/test/store/migration-0002.test.ts
+description: |
+  Shipped as PANT-2758 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2758, pass in scripts/verify."

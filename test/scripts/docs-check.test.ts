@@ -29,6 +29,7 @@ const CHECKED = [
   'docs/knowledge.md',
   'docs/receptionist-lifecycle.md',
   'docs/data-handling.md',
+  'docs/research/company-assistant.md',
   'docs/handoff-epic-2.md',
   'docs/response-rules.md',
   'docs/receptionist-types.md',
@@ -53,6 +54,8 @@ const REQUIRED: Array<{ file: string; statement: string }> = [
     file: 'docs/control-surfaces.md',
     statement: 'reference the header file, never paste the token',
   },
+  { file: 'docs/research/company-assistant.md', statement: '## Threats and controls' },
+  { file: 'docs/research/company-assistant.md', statement: '## Stories for a later epic' },
 ];
 
 /** The stale strings, split so this file never reads as stale itself. */

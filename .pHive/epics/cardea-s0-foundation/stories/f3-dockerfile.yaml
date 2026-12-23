@@ -1,7 +1,10 @@
 id: f3-dockerfile
 epic: cardea-s0-foundation
 title: Hardened Dockerfile, .dockerignore and the Dockerfile lint tests
-status: pending
+status: done
+ticket: PANT-2217
+proof:
+- apps/receptionist/test/container/dockerfile.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

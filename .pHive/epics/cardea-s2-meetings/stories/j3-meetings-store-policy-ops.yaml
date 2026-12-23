@@ -1,7 +1,27 @@
 id: j3-meetings-store-policy-ops
 epic: cardea-s2-meetings
 title: Meetings store, join policy, settings and operations
-status: pending
+status: done
+ticket: PANT-2493
+proof:
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/operations/meetings.test.ts
+- apps/receptionist/test/store/meetings-migration.test.ts
+- apps/receptionist/test/meetings/store.states.test.ts
+- apps/receptionist/test/meetings/policy.test.ts
+- apps/receptionist/test/meetings/policy.claims.test.ts
+- apps/receptionist/test/meetings/policy.limits.test.ts
+- apps/receptionist/test/operations/meetings-joiners.test.ts
+- apps/receptionist/test/operations/meetings-join.test.ts
+- apps/receptionist/test/operations/meetings-read.test.ts
+- apps/receptionist/test/operations/meetings-surfaces.test.ts
+- apps/receptionist/test/operations/meetings-leave.test.ts
+- apps/receptionist/test/meetings/retention.test.ts
+- apps/receptionist/test/operations/meetings-forward.test.ts
+- apps/receptionist/test/meetings/store.occurrences.test.ts
+- apps/receptionist/test/data-handling/forget-meetings.test.ts
 complexity: large
 methodology: bdd
 depends_on:

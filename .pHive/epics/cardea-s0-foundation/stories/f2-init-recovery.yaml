@@ -1,7 +1,10 @@
 id: f2-init-recovery
 epic: cardea-s0-foundation
 title: Make init and add survive crashes, clean leftovers and adopt only matching directories
-status: pending
+status: done
+ticket: PANT-2211
+proof:
+- apps/receptionist/test/core/init-failure.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

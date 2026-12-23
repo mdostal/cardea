@@ -1,0 +1,9 @@
+id: s13-remote-sign-in
+epic: cardea-s13-meetings-you-attend
+title: "Approve and control hidden Google sign-in from operator Settings"
+status: done   # PANT-3226 merged as pull request #385 (reconciled 2026-12-22, PANT-3257)
+ticket: PANT-3226
+proof:
+- apps/operator-ui/test/screens/JoinerSignIn.test.tsx
+- apps/receptionist/test/control/ui/sign-in-view.test.ts
+description: Recorded after merge by PANT-3257 so the story record matches what shipped; the pull request #385 body carries the plan and verify output.

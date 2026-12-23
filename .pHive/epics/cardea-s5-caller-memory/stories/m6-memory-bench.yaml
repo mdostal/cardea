@@ -1,7 +1,10 @@
 id: m6-memory-bench
 epic: cardea-s5-caller-memory
 title: A memory test that runs against any adapter and model
-status: pending
+status: done
+ticket: PANT-2581
+proof:
+- apps/receptionist/test/research/memory-bench.test.ts
 complexity: medium
 methodology: bdd
 depends_on:
@@ -27,7 +30,7 @@ description: |
   PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
 acceptance_criteria:
 - 'M6.40 — Given fake models, When the bench runs on two callers, Then it writes the table and the JSON without network.
-  Test: `scripts/test/memory-bench.test.ts`'
+  Test: `apps/receptionist/test/research/memory-bench.test.ts`'
 - 'M6.41 — Given a real key, When it runs on the built-in memory with two separately built sets of cards, Then at least
   36 of 45 reworded questions are right once m6-embeddings is in, and the result is in the study. Evidence: the JSON file
   in the pull request.'

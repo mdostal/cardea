@@ -1,7 +1,17 @@
 id: m5-graph-sqlite-builtin
 epic: cardea-s3-memory-rules
 title: Knowledge graph in SQLite for the built-in memory, with full-text search and the data move
-status: pending
+status: done
+ticket: PANT-2371
+proof:
+- apps/receptionist/test/adapters/memory/builtin.test.ts
+- apps/receptionist/test/knowledge/isolation.test.ts
+- apps/receptionist/test/adapters/memory/move-kv.test.ts
+- apps/receptionist/test/knowledge/fts-quoting.test.ts
+- apps/receptionist/test/knowledge/scale.test.ts
+- apps/receptionist/test/knowledge/remove-bytes.test.ts
+- apps/receptionist/test/adapters/memory/doctor-fts.test.ts
+- apps/receptionist/test/knowledge/contact-id.test.ts
 complexity: large
 methodology: bdd
 depends_on:

@@ -1,0 +1,15 @@
+id: s12-phone-nav
+epic: cardea-s12-app
+title: "On a phone the operator UI reaches every screen within two taps: a bottom bar and a More sheet"
+status: done
+ticket: PANT-2739
+proof:
+- apps/operator-ui/test/app/phone-nav.test.tsx
+description: |
+  Shipped as PANT-2739 (pull request #259) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and the tests that prove it. Below 900 px the bottom
+  bar holds Live, Messages, Meetings and Approvals plus a More button; More opens a bottom sheet
+  with the other screens in route order and its own navigation landmark. Design notes in
+  docs/operator-ui.md.
+acceptance_criteria:
+- "The tests under proof, added by PANT-2739, pass in scripts/verify."

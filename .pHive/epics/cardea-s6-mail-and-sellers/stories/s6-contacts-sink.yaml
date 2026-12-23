@@ -1,0 +1,24 @@
+id: s6-contacts-sink
+epic: cardea-s6-mail-and-sellers
+title: "contacts_sink capability, contract and conformance suite"
+status: done
+ticket: PANT-2880
+proof:
+- apps/operator-ui/test/wizard/no-capability-ids.test.ts
+- apps/receptionist/test/adapters/adapters-cli.test.ts
+- apps/receptionist/test/boundary/contacts-sink-isolation.test.ts
+- apps/receptionist/test/conformance/contacts-sink.test.ts
+- apps/receptionist/test/control/approval-surfaces.test.ts
+- apps/receptionist/test/control/audit-via.test.ts
+- apps/receptionist/test/live/browser-session.test.ts
+- apps/receptionist/test/operations/contacts-sink.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/settings/recording.test.ts
+- apps/receptionist/test/settings/show.test.ts
+- apps/receptionist/test/wizard/plan.test.ts
+- apps/receptionist/test/wizard/simplest-path.test.ts
+description: |
+  Shipped as PANT-2880 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2880, pass in scripts/verify."

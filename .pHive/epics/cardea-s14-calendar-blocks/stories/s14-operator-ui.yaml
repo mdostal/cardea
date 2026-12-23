@@ -9,7 +9,6 @@ depends_on:
 - s14-block-notes
 wave: S14-W6
 action_id: S14-12
-ticket: TBD
 description: |
   WHAT. An operator UI screen showing:
   - accounts and connections (colour, adapter, read or write, last read, errors, back-off);

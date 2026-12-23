@@ -1,7 +1,18 @@
 id: m5-memory-contract-v2
 epic: cardea-s3-memory-rules
 title: 'Memory contract, second version: graph, search, erase and export, with conformance cases'
-status: pending
+status: done
+ticket: PANT-2370
+proof:
+- packages/conversation/test/memory-conformance.test.ts
+- packages/conversation/test/memory/features.test.ts
+- packages/conversation/test/memory/graph-visibility.test.ts
+- packages/conversation/test/memory/public-search.test.ts
+- packages/conversation/test/memory/neighbours.test.ts
+- packages/conversation/test/memory/lookup.test.ts
+- packages/conversation/test/memory/validate.test.ts
+- packages/conversation/test/memory/writer-role.test.ts
+- packages/conversation/test/memory/put-for-contact.test.ts
 complexity: medium
 methodology: bdd
 depends_on: []
