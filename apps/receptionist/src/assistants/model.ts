@@ -153,5 +153,5 @@ export function wallCrossings(next: RolePairing, all: readonly RolePairing[]): s
 
 /** The warning shown before a pairing change that puts one assistant on both sides of the wall. */
 export function wallWarning(role: string, crossings: readonly string[]): string {
-  return `Assistant ${crossings.join(', ')} would answer for ${role} and for a role that serves the team. It reads nothing internal on an outside call and never says it holds other roles, but callers on both sides hear the same name and manner.`;
+  return `With this change to ${role}, assistant ${crossings.join(', ')} would answer both for people outside and for the team. It reads nothing internal on an outside call and never says it holds other roles, but callers on both sides hear the same name and manner.`;
 }
