@@ -20,6 +20,7 @@ import type { HomePath } from '../home/resolve.js';
 import { runningService } from '../home/run-file.js';
 import { isInsideGitWorkTree } from '../lifecycle/paths.js';
 import type { ChangeBy } from '../operations/types.js';
+import { storeUpdateSetting } from '../settings/update.js';
 import { openSystemStore } from '../store/system-store.js';
 import { type HostShell, inertShell, localShell, shQuote, sshShell } from '../where/host.js';
 import { checkoutRoot, HEALTH_JS, PROBE, parseFacts, REMOTE_BASE, REMOTE_PORT } from '../where/move.js';
@@ -55,13 +56,13 @@ export interface UpdateSettings {
   source: string;
   meetingWindowMinutes: number;
   /** Whether a read-only token is stored; the token itself is never read back. */
-  token: boolean;
+  tokenStored: boolean;
   /** The newest version the last notify check found, if it was newer. */
   available?: string;
 }
 
 /** The update settings as stored, with their defaults. */
-export function updateSettingsOf(stored: Readonly<Record<string, string>>): Omit<UpdateSettings, 'token'> {
+export function updateSettingsOf(stored: Readonly<Record<string, string>>): Omit<UpdateSettings, 'tokenStored'> {
   const mode = UPDATE_MODES.find((m) => m === stored[UPDATE_KEYS.mode]) ?? 'off';
   const window = Number(stored[UPDATE_KEYS.window]);
   const { min, max } = MEETING_WINDOW_MINUTES;
@@ -205,18 +206,13 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
     }
   }
 
-  async function store(home: HomePath, key: string, value: string, by: By | undefined): Promise<void> {
-    const registry = await openSystemStore(home);
-    try {
-      await registry.setInstallSetting(key, value, by === undefined ? {} : { surface: by.via });
-    } finally {
-      await registry.close();
-    }
+  async function store(home: HomePath, key: `update.${string}`, value: string, by: By | undefined): Promise<void> {
+    await storeUpdateSetting(home, key, value, by?.via);
   }
 
   async function settings(home: HomePath): Promise<UpdateSettings> {
     const token = await backend(home).read(tokenKey);
-    return { ...updateSettingsOf(await stored(home)), token: token !== undefined && token !== '' };
+    return { ...updateSettingsOf(await stored(home)), tokenStored: token !== undefined && token !== '' };
   }
 
   async function source(home: HomePath): Promise<ReleaseSource> {

@@ -15,6 +15,7 @@ import { createTerminalApprovals } from '../../src/control/approvals/terminal.js
 import { createMcpServer } from '../../src/control/mcp/server.js';
 import { createOperatorServer } from '../../src/http/operator.js';
 import { operations } from '../../src/operations/index.js';
+import { updateModeOperation } from '../../src/operations/ops/update.js';
 import { createUpdateServices, type UpdateDeps } from '../../src/update/services.js';
 import { shellTarget } from '../../src/update/target.js';
 import { RELEASE_KEYS_DIR, signedMessage } from '../../src/update/verify.js';
@@ -115,13 +116,22 @@ describe('turning on automatic updates', () => {
     expect(local.enabled.has('cardea-update.timer')).toBe(true);
   });
 
-  it('notify needs no approval, and off removes the timer', async () => {
+  it('notify needs no approval, only its confirmation, and off removes the timer', async () => {
     const { h, local, update, api } = await surfaces();
-    const notify = await api('update.mode', { mode: 'notify' });
+    const unconfirmed = await api('update.mode', { mode: 'notify' });
+    expect(unconfirmed.status).toBe(409);
+    expect(local.files.has('systemd/user/cardea-update.timer')).toBe(false);
+    const notify = await api('update.mode', {
+      mode: 'notify',
+      confirm: updateModeOperation.confirm?.describe({ mode: 'notify' }),
+    });
     expect(notify.status).toBe(200);
     expect((await update.settings(h.home)).mode).toBe('notify');
     expect(local.files.has('systemd/user/cardea-update.timer')).toBe(true);
-    const off = await api('update.mode', { mode: 'off' });
+    const off = await api('update.mode', {
+      mode: 'off',
+      confirm: updateModeOperation.confirm?.describe({ mode: 'off' }),
+    });
     expect(off.status).toBe(200);
     expect((await update.settings(h.home)).mode).toBe('off');
     expect(local.files.has('systemd/user/cardea-update.timer')).toBe(false);
@@ -171,7 +181,7 @@ describe('the update source', () => {
     });
     expect(result.ok).toBe(true);
     const settings = await update.settings(h.home);
-    expect(settings).toMatchObject({ source: 'github:example/cardea', token: true });
+    expect(settings).toMatchObject({ source: 'github:example/cardea', tokenStored: true });
     expect(JSON.stringify(result)).not.toContain(token);
     expect(JSON.stringify(settings)).not.toContain(token);
     const checked = await api('update.check', {});

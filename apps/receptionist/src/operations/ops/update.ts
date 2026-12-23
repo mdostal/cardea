@@ -121,7 +121,7 @@ const settingsOutput = z.strictObject({
   mode: z.enum(UPDATE_MODES),
   source: z.string(),
   meetingWindowMinutes: z.number().int(),
-  token: z.boolean(),
+  tokenStored: z.boolean(),
   available: z.string().optional(),
   lines: z.array(z.string()).optional(),
 });
@@ -141,10 +141,15 @@ export const updateModeOperation: Operation<typeof modeInput, typeof settingsOut
   approvalRequiredWhen: ({ mode }) => mode === 'auto',
   approvalRequiredWhenLabel: 'mode=auto',
   confirm: {
-    required: ({ mode }) => mode === 'auto',
-    describe: () =>
-      'Let Cardea install each new verified release by itself, restarting its service when no call is live and no meeting is near.',
-    scriptable: false,
+    required: () => true,
+    describe: ({ mode }) =>
+      mode === 'auto'
+        ? 'Let Cardea install each new verified release by itself, restarting its service when no call is live and no meeting is near.'
+        : mode === 'notify'
+          ? 'Let Cardea check for a new release every hour and only say so: it installs nothing by itself.'
+          : 'Stop Cardea checking for updates by itself.',
+    // auto needs a person at the terminal (D41); notify and off may come from a script.
+    scriptable: ({ mode }) => mode !== 'auto',
   },
   async handler(ctx, { mode }) {
     return plainly(async () => {
@@ -160,7 +165,8 @@ const windowInput = z.strictObject({
 
 export const updateWindowOperation: Operation<typeof windowInput, typeof settingsOutput> = {
   name: 'update.window',
-  description: `How many minutes before a scheduled meeting auto never restarts Cardea (default ${MEETING_WINDOW_MINUTES.default}, ${MEETING_WINDOW_MINUTES.min} to ${MEETING_WINDOW_MINUTES.max}). Shortening it needs approval at the terminal.`,
+  description:
+    'How many minutes before a scheduled meeting auto never restarts Cardea (default 60, 0 to 1440). Shortening it needs approval at the terminal.',
   input: windowInput,
   output: settingsOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -173,10 +179,11 @@ export const updateWindowOperation: Operation<typeof windowInput, typeof setting
   },
   approvalRequiredWhenLabel: 'minutes=<fewer than now>',
   confirm: {
-    required: ({ minutes }) => minutes < MEETING_WINDOW_MINUTES.default,
+    required: () => true,
     describe: ({ minutes }) =>
       `Let auto restart Cardea as close as ${minutes} minutes before a scheduled meeting (default ${MEETING_WINDOW_MINUTES.default}).`,
-    scriptable: false,
+    // A window shorter than the default needs a person at the terminal; a longer one may come from a script.
+    scriptable: ({ minutes }) => minutes >= MEETING_WINDOW_MINUTES.default,
   },
   async handler(ctx, { minutes }) {
     return plainly(async () => {

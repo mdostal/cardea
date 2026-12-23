@@ -30,7 +30,7 @@ export async function migrateHome(home: HomePath): Promise<MigrateReport> {
       report.failed.push({ database: 'install/memory.db', reason: (error as Error).message });
     }
     for (const row of await registry.listReceptionists()) {
-      const database = `receptionists/${row.slug}`;
+      const database = `receptionist ${row.slug}`;
       try {
         const store = await openReceptionistStore(home, row.slug, registry);
         await store.close();
