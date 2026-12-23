@@ -19,10 +19,11 @@ cardea roles assign front --audience outside --default ada
 cardea roles show
 ```
 
-`cardea roles templates` lists the three ready-made roles:
+`cardea roles templates` lists the four ready-made roles:
 
 - **external receptionist**: people outside, public information.
 - **general screener**: people outside, base information only.
+- **sales**: people outside, about the work on offer. Give it the background it may use (services, past work, price ranges, referral terms) as its own public entries: a guest may hear any of it.
 - **internal assistant**: the team only; it may read information that must not leave.
 
 Each one is a receptionist set up with that audience and knowledge level.
@@ -49,7 +50,7 @@ So one assistant on two roles sounds the same and shows the same name on both. T
 
 1. **Assistants**: one each (the default) or one assistant for all roles.
 2. **The assistant for all roles** (shared only): its short name and the name callers hear. A second receptionist is offered the assistant already stored; a new short name adds one.
-3. **Role**: one of the three templates.
+3. **Role**: one of the four templates.
 4. **Which assistant holds it**: with one each, the receptionist's own assistant is the only choice and is taken without asking. With one for all roles, the shared assistant is chosen.
 5. **Knowledge levels it reads**: the template's level is filled in; change it here.
 6. Then phone, calendar and where it runs.
@@ -97,7 +98,7 @@ A receptionist set up before assistants existed keeps working unchanged. Its own
 | `assistants.list` | `cardea assistants list` | Every assistant and the roles it holds. |
 | `assistants.set` | `cardea assistants set <assistant>` | Stores or replaces an assistant. |
 | `assistants.remove` | `cardea assistants remove <assistant>` | Removes an assistant that no role uses. |
-| `roles.templates` | `cardea roles templates` | The three ready-made roles. |
+| `roles.templates` | `cardea roles templates` | The four ready-made roles. |
 | `roles.show` | `cardea roles show` | Each role's audience, default and allowed assistants. |
 | `roles.assign` | `cardea roles assign <role>` | Sets a role's audience, default assistant and allowed list. |
 

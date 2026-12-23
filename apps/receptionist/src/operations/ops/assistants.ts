@@ -4,7 +4,7 @@
 //   assistants.set     stores an assistant: the name callers hear, its manner, the character it wears (its look),
 //                      its own voice and the name a meeting shows (PANT-3338), the same on every role it holds
 //   assistants.remove  removes a stored assistant no role uses
-//   roles.templates    the three ready-made roles
+//   roles.templates    the four ready-made roles
 //   roles.show         each role's audience, default assistant and the others it allows
 //   roles.assign         sets one role's audience, default assistant and allowed list. A change that puts one
 //                      assistant on both sides of the wall (an outside role and an inside role) shows a warning
@@ -215,7 +215,7 @@ const templatesOutput = z.strictObject({
 export const rolesTemplatesOperation: Operation<typeof templatesInput, typeof templatesOutput> = {
   name: 'roles.templates',
   description:
-    'List the three ready-made roles: external receptionist (people outside, public information), general screener (people outside, base information only) and internal assistant (the team only; may read information that must not leave).',
+    'List the four ready-made roles: external receptionist (people outside, public information), general screener (people outside, base information only), sales (people outside, the background cleared for them) and internal assistant (the team only; may read information that must not leave).',
   input: templatesInput,
   output: templatesOutput,
   surfaces: { cli: true, api: true, mcp: true },

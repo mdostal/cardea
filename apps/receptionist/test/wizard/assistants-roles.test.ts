@@ -196,6 +196,30 @@ describe('PANT-3336 setup: assistants, roles, pairing', { timeout: 120_000 }, ()
     });
   });
 
+  it('two assistants, three roles: one screens, the other sells and works with the team (PANT-3343)', async () => {
+    const h = setupHome();
+    const screener = await atTerminal(h, 'screener', { 'role.template': 'general-screener' }, true);
+    expect(screener.err).toBe('');
+    const ada = { 'assistant.mode': 'shared', 'assistant.slug': 'ada', 'assistant.name': 'Ada' };
+    const sales = await atTerminal(h, 'sales', { ...ada, 'role.template': 'sales' });
+    expect(sales.err).toBe('');
+    // The same assistant for the team: a person at the terminal sees the warning and confirms.
+    const inside = await atTerminal(h, 'inside', { ...ada, 'role.template': 'internal-assistant' });
+    expect(inside.err).toBe('');
+    expect(inside.prompter.shown.join('\n')).toContain(
+      'assistant ada would answer both for people outside and for the team',
+    );
+
+    expect(await pairings(h)).toEqual({
+      screener: { assistant: 'screener', stored: false },
+      sales: { assistant: 'ada', stored: true },
+      inside: { assistant: 'ada', stored: true },
+    });
+    // The same assistant, and still two walls: the sales role reads what a guest may hear and nothing above it.
+    expect((await h.settings('sales')).knowledge).toEqual({ levels: ['public'] });
+    expect((await h.settings('inside')).knowledge).toMatchObject({ levels: expect.arrayContaining(['private']) });
+  });
+
   it('receptionist.add asks for approval for a role for the team, or a pairing across the wall', async () => {
     const h = setupHome();
     expect((await atTerminal(h, 'studio', SHARED, true)).code).toBe(0);
