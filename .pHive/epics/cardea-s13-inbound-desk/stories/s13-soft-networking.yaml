@@ -1,0 +1,15 @@
+id: s13-soft-networking
+epic: cardea-s13-inbound-desk
+title: "Soft networkers are ROLODEX_ONLY: a rules-only networking signal skips the pitch controller and files them to the contacts outbox"
+status: done
+ticket: PANT-2996
+proof:
+- apps/receptionist/test/triage/networking.test.ts
+description: |
+  Shipped as PANT-2996 (pull request #362) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and the test that proves it. Triage raises a rules-only
+  `networking` signal; a soft networker routes to `rolodex_or_deflect` without the pitch controller,
+  is never offered a booking, and is offered to the contacts outbox with outcome `rolodex_only`.
+  Design notes in docs/screening.md (vetting signals and the router).
+acceptance_criteria:
+- "The test under proof, added by PANT-2996, passes in scripts/verify."

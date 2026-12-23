@@ -1,7 +1,11 @@
 id: f4-conformance-testing
 epic: cardea-s0-foundation
 title: 'Conformance harness: one suite runs against many adapters, with no vitest import in the engine'
-status: pending
+status: done
+ticket: PANT-2224
+proof:
+- packages/conversation/test/conformance.test.ts
+- packages/conversation/test/testing-entry.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

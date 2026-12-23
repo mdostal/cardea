@@ -1,13 +1,18 @@
 id: s11-one-phone
 epic: cardea-s11-install-and-launch
 title: "Bring existing numbers to one phone: forward or port old lines, connect fit callers to the operator's phone"
-status: pending
+status: done
 complexity: large
 methodology: bdd
 depends_on: []
 wave: S11-W1
 action_id: S11-04
 ticket: PANT-2700
+proof:
+- apps/receptionist/test/phone/existing-numbers.test.ts
+- apps/receptionist/test/phone/connect-whisper.test.ts
+- apps/receptionist/test/safety/whisper-injection.test.ts
+- apps/receptionist/test/operations/retire-line.test.ts
 description: |
   WHAT. A wizard step "Your existing numbers" under the phone choice: the operator lists numbers they already have; for each, Cardea either shows the forwarding steps for that number's carrier (unconditional forward to the receptionist's number) or starts a port-in through the carrier adapter (Plivo first). Cardea then places a test call to the old number and confirms it rings through to the receptionist. Fit callers are connected to one operator phone with the caller's number kept, after a short whisper to the operator ("A call from <name> about <reason>; press 1 to take it"). The operator can mark an old line retired only after its test passes.
   WHY. D74: the operator wants every number forwarded to one phone through Cardea, so old lines can be shut down.

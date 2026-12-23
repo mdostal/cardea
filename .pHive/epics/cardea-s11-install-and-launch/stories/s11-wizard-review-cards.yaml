@@ -1,0 +1,10 @@
+id: s11-wizard-review-cards
+epic: cardea-s11-install-and-launch
+title: Review setup decisions by section
+status: done
+ticket: PANT-3165
+proof:
+- apps/receptionist/test/wizard/review-cards.test.ts
+- apps/operator-ui/test/wizard/review.test.tsx
+acceptance_criteria:
+- Show each section's decisions in a separate card and give the cost estimate its own card.

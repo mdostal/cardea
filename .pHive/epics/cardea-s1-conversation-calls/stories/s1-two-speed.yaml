@@ -1,0 +1,16 @@
+id: s1-two-speed
+epic: cardea-s1-conversation-calls
+title: "Two-speed conversation: a fast front voice answers every turn while a slower brain works on thoughts in the background"
+status: done
+ticket: PANT-2904
+proof:
+- packages/conversation/test/loop/brain.test.ts
+- apps/receptionist/test/calls/two-speed.test.ts
+- apps/receptionist/test/calls/brain-off-forward.test.ts
+- apps/receptionist/test/safety/brain-cases.test.ts
+description: |
+  Shipped as PANT-2904 (pull request #314) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and the tests that prove it. Design notes in
+  docs/two-speed.md of this epic.
+acceptance_criteria:
+- "The tests under proof, added or changed by PANT-2904, pass in scripts/verify."

@@ -1,7 +1,11 @@
 id: f1-guard-hooks
 epic: cardea-s0-foundation
 title: Add the pre-push hook, the PR-body check script and contributing notes
-status: pending
+status: done
+ticket: PANT-2204
+proof:
+- test/scripts/check-pr-body.test.ts
+- test/scripts/hooks.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

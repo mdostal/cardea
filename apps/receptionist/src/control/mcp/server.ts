@@ -69,6 +69,7 @@ export function createMcpServer(
     const tool = operationToMcpTool(op, effectiveOps, deps, grantedScopes, undefined, {
       getClientName: () => recordedClientName,
       ...(opts.token?.id !== undefined ? { tokenId: opts.token.id } : {}),
+      ...(opts.token !== undefined ? { token: opts.token } : {}),
       deniedLimiter,
     });
     handlers.set(op.name, tool.handler);

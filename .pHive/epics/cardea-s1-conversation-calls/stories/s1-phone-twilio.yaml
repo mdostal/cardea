@@ -2,7 +2,20 @@ id: s1-phone-twilio
 epic: cardea-s1-conversation-calls
 title: 'channel.phone.twilio: voice webhook, signed relay socket, forward with whisper accept and message fallback,
   and a development launcher'
-status: pending
+status: done
+ticket: PANT-2295
+proof:
+- apps/receptionist/test/adapters/phone/signature.test.ts
+- apps/receptionist/test/adapters/phone/relay-handshake.test.ts
+- apps/receptionist/test/adapters/phone/forward.test.ts
+- apps/receptionist/test/adapters/phone/forward-failed.test.ts
+- apps/receptionist/test/adapters/phone/message.test.ts
+- apps/receptionist/test/adapters/phone/target-isolation.test.ts
+- apps/receptionist/test/adapters/phone/assurance.test.ts
+- apps/receptionist/test/adapters/phone/concurrency.test.ts
+- apps/receptionist/test/phone/dev-launcher.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/adapters/phone/descriptor.test.ts
 complexity: large
 methodology: bdd
 depends_on:

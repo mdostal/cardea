@@ -1,0 +1,21 @@
+id: s13-inbox-page
+epic: cardea-s13-inbound-desk
+title: "S13.12 Inbox page: triage cards with approve, take over, quarantine"
+status: done
+ticket: PANT-2943
+proof:
+- apps/operator-ui/test/app/shell.test.tsx
+- apps/operator-ui/test/screens/inbox.test.tsx
+- apps/receptionist/test/adapters/channel/gmail/triage.test.ts
+- apps/receptionist/test/control/audit-via.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/live/browser-session.test.ts
+- apps/receptionist/test/store/migrate.test.ts
+- apps/receptionist/test/store/migration-0002.test.ts
+- apps/receptionist/test/triage/inbox-ops.test.ts
+- apps/receptionist/test/triage/quarantine-ops.test.ts
+description: |
+  Shipped as PANT-2943 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2943, pass in scripts/verify."

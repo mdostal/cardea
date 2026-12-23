@@ -9,7 +9,6 @@ depends_on:
 - s15-calendar-grants
 wave: S15-W4
 action_id: S15-09
-ticket: TBD
 description: |
   WHAT. The Receptionists screen shows each receptionist's granted calendars (name and colour from the connection, permissions as chips) and changes grants, with the pending-approval behaviour of `calendar.grants.set`.
   WHY. PANT-2554 ask 5 with calendars.

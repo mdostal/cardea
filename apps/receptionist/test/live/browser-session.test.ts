@@ -214,6 +214,9 @@ describe('a browser signed in with a pairing code', () => {
       'contacts.show',
       'contacts.sink.propose',
       'contacts.sink.show',
+      // Install desk rules (PANT-3239) are on the CLI, API and MCP; no screen shows them yet.
+      'desk.rules.set',
+      'desk.rules.show',
       'dispatch.cancel',
       'dispatch.list',
       'dispatch.show',
@@ -249,6 +252,7 @@ describe('a browser signed in with a pairing code', () => {
       'meetings.contacts.extract',
       'meetings.contacts.list',
       'meetings.contacts.reject',
+      'meetings.followup.build',
       'meetings.intro.approve',
       'meetings.intro.decline',
       'meetings.joiners.remove',

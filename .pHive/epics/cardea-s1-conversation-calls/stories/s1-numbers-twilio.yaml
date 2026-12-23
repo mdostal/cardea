@@ -1,7 +1,16 @@
 id: s1-numbers-twilio
 epic: cardea-s1-conversation-calls
 title: 'numbers.twilio: connect the account, search, buy or pick a number and bind its voice webhook'
-status: pending
+status: done
+ticket: PANT-2293
+proof:
+- apps/receptionist/test/adapters/numbers/connect.test.ts
+- apps/receptionist/test/adapters/numbers/search.test.ts
+- apps/receptionist/test/adapters/numbers/buy.test.ts
+- apps/receptionist/test/adapters/numbers/bind.test.ts
+- apps/receptionist/test/adapters/numbers/errors.test.ts
+- apps/receptionist/test/adapters/numbers/conformance.test.ts
+- apps/receptionist/test/adapters/numbers/descriptor.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

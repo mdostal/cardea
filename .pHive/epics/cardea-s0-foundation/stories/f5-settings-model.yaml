@@ -1,7 +1,20 @@
 id: f5-settings-model
 epic: cardea-s0-foundation
 title: Settings model, presets, confirmation, audit and install-level public_base_url
-status: pending
+status: done
+ticket: PANT-2227
+proof:
+- apps/receptionist/test/swap/revision.test.ts
+- apps/receptionist/test/settings/defaults.test.ts
+- apps/receptionist/test/settings/validation.test.ts
+- apps/receptionist/test/settings/confirmation.test.ts
+- apps/receptionist/test/settings/audit.test.ts
+- apps/receptionist/test/settings/blocked.test.ts
+- apps/receptionist/test/settings/response-rules.test.ts
+- apps/receptionist/test/settings/show.test.ts
+- apps/receptionist/test/store/migration-0002.test.ts
+- apps/receptionist/test/settings/install.test.ts
+- apps/receptionist/test/settings/recording.test.ts
 complexity: medium
 methodology: bdd
 depends_on: []

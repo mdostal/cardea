@@ -1,0 +1,9 @@
+id: s10-join-failure-reasons
+epic: cardea-s10-live-meetings
+title: Explain browser join failures
+status: done
+ticket: PANT-3268
+proof:
+- apps/receptionist/test/adapters/meet-browser/join-reasons.test.ts
+acceptance_criteria:
+- Identify missing Chrome, display or voice and omit meeting links and page text from unknown error logs.

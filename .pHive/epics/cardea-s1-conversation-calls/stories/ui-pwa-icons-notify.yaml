@@ -2,7 +2,15 @@ id: ui-pwa-icons-notify
 epic: cardea-s1-conversation-calls
 title: 'Installable app and call-start alert: logo and app icon exports from the Doorway Voice mark, web manifest,
   shell-only service worker and a notification when a call starts'
-status: pending
+status: done
+ticket: PANT-2310
+proof:
+- apps/operator-ui/test/pwa/icons.test.ts
+- apps/operator-ui/test/pwa/manifest.test.ts
+- apps/operator-ui/test/pwa/service-worker.test.ts
+- apps/operator-ui/test/pwa/call-start.test.ts
+- apps/operator-ui/test/pwa/in-page-alert.test.tsx
+- apps/operator-ui/test/pwa/install-hint.test.tsx
 complexity: medium
 methodology: bdd
 depends_on:

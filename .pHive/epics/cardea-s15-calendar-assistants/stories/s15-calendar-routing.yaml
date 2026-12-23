@@ -8,7 +8,6 @@ depends_on:
 - s15-calendar-grants
 wave: S15-W4
 action_id: S15-07
-ticket: TBD
 description: |
   WHAT. For a receptionist with several granted calendars: an ordered booking rule list `{ when, connection }` (same closed `when` conditions as pass rules plus meeting kind), first match wins, a default connection required once more than one has `book`; and a `join_kinds` order per `join` grant overriding the receptionist's default.
   WHY. PANT-2554 ask 2.

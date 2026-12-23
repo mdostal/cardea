@@ -1,0 +1,18 @@
+id: s13-context-asks
+epic: cardea-s13-inbound-desk
+title: "S13.8 Context-first asks and the pre-call cheatsheet"
+status: done
+ticket: PANT-2946
+proof:
+- apps/receptionist/test/triage/context-ask.test.ts
+- apps/receptionist/test/triage/cheatsheet.test.ts
+- apps/receptionist/test/triage/cheatsheet-ops.test.ts
+- apps/receptionist/test/settings/context-asks.test.ts
+- apps/receptionist/test/wizard/context-asks-step.test.ts
+description: |
+  Shipped as PANT-2946 (pull request #353) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and the tests that prove it. Adds the context-asks
+  wizard step and settings, the context-first ask for `request_context_first` messages, and the
+  pre-call cheatsheet operations. Design notes in docs/screening.md; story row in docs/plan.md (S13.8).
+acceptance_criteria:
+- "The tests under proof, added by PANT-2946, pass in scripts/verify."

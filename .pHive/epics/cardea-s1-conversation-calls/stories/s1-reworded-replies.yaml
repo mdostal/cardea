@@ -1,0 +1,9 @@
+ticket: PANT-3273
+title: Keep the call going when a repeated answer is reworded before delivery
+status: done
+proof:
+- apps/receptionist/test/safety/loop.test.ts
+- packages/conversation/test/loop/limits.test.ts
+acceptance:
+- Answer six different questions with distinct wording without ending the call.
+- Count repeated spoken replies toward the handoff limit.

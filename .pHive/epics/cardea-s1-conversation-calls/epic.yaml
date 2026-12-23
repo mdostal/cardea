@@ -1,6 +1,6 @@
 name: cardea-s1-conversation-calls
 title: "Conversation engine and phone calls: wizard binds a number, the receptionist takes a real call, screens it, forwards or books"
-status: in_planning   # weekend slice planned 2026-12-12 (see weekend_slice and docs/first-receptionist-plan.md); the rest stays an outline, status later (operator, 2026-12-11; amended 2026-12-12 for D25, D26, D31, D33; D34 to D40 added 2026-12-12; D41 and D42 and the delta security audit applied 2026-12-12); run /plugin-hive:plan in full before executing
+status: in_progress   # every story file merged (reconciled 2026-12-18, PANT-2783); the outline under "stories" is not all planned yet
 target_codebase: .
 methodology: bdd
 depends_on_epic: cardea-s0-foundation

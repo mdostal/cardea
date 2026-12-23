@@ -2,7 +2,12 @@ id: f5-swap-proof
 epic: cardea-s0-foundation
 title: 'Swap proof: running service, in-flight call, hostile adapter, wiring the chooser and guarded reader
   into main'
-status: pending
+status: done
+ticket: PANT-2231
+proof:
+- apps/receptionist/test/swap/swap.test.ts
+- apps/receptionist/test/swap/in-flight.test.ts
+- packages/conversation/test/public-reader.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

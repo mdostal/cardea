@@ -8,7 +8,6 @@ depends_on:
 - s14-sync-engine
 wave: S14-W5
 action_id: S14-09
-ticket: TBD
 description: |
   WHAT. `note_mode` per rule: `link` (the description is `Cardea block <short id>`, resolved by `cardea blocks show <id>` and the operator UI only) or `none` (no description).
   WHY. PANT-2553 ask 4. Grill G2, G12: no source text on a calendar that is not the companion calendar (D4).

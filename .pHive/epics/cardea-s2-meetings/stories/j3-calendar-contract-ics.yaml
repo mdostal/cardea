@@ -1,7 +1,23 @@
 id: j3-calendar-contract-ics
 epic: cardea-s2-meetings
 title: Calendar read contract, invitation selection and the calendar-feed adapter
-status: pending
+status: done
+ticket: PANT-2492
+proof:
+- apps/receptionist/test/conformance/calendar.test.ts
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/calendar/select.test.ts
+- apps/receptionist/test/adapters/calendar/ics-feed.time.test.ts
+- apps/receptionist/test/adapters/calendar/ics-feed.changes.test.ts
+- apps/receptionist/test/adapters/calendar/ics-feed.bounds.test.ts
+- apps/receptionist/test/adapters/calendar/ics-feed.malformed.test.ts
+- apps/receptionist/test/wizard/calendar-ics.test.ts
+- apps/receptionist/test/adapters/calendar/ics-feed.secret.test.ts
+- apps/receptionist/test/adapters/calendar/ics-feed.doctor.test.ts
+- apps/receptionist/test/boundary/calendar-parser-import.test.ts
+- apps/receptionist/test/wizard/calendar-ics.address.test.ts
 complexity: large
 methodology: bdd
 depends_on:

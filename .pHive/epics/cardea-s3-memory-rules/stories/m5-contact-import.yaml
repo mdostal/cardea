@@ -1,7 +1,16 @@
 id: m5-contact-import
 epic: cardea-s3-memory-rules
 title: Import contacts from CSV and vCard with a dry run, a report and no privilege
-status: pending
+status: done
+ticket: PANT-2374
+proof:
+- apps/receptionist/test/knowledge/contact-import/formats.test.ts
+- apps/receptionist/test/knowledge/contact-import/idempotent.test.ts
+- apps/receptionist/test/knowledge/contact-import/no-downgrade.test.ts
+- apps/receptionist/test/knowledge/contact-import/hostile.test.ts
+- apps/receptionist/test/knowledge/contact-import/no-privilege.test.ts
+- apps/receptionist/test/knowledge/contact-import/limits.test.ts
+- apps/receptionist/test/knowledge/contact-import/atomic.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

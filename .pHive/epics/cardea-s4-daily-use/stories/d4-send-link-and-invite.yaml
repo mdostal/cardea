@@ -1,0 +1,17 @@
+id: d4-send-link-and-invite
+epic: cardea-s4-daily-use
+title: "Send the one-use link and a calendar invite from a call"
+status: done
+ticket: PANT-2799
+proof:
+- apps/receptionist/test/adapters/calendar/google-invites.test.ts
+- apps/receptionist/test/booking/rules.test.ts
+- apps/receptionist/test/booking/through-the-app.test.ts
+- apps/receptionist/test/meetings/behaviour.booking.test.ts
+- apps/receptionist/test/settings/show.test.ts
+- apps/receptionist/test/settings/validation.test.ts
+description: |
+  Shipped as PANT-2799 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2799, pass in scripts/verify."

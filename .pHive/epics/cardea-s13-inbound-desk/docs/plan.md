@@ -1,6 +1,6 @@
 # S13 plan: the inbound desk and the pipeline requests
 
-Epic ticket PANT-2935, plan ticket PANT-2936. Decisions D86, D87 and D88 (recorded with this plan). Status: planned; grill round 1 (`grill-record.md`, 47 findings, 11 blockers) answered below.
+Epic ticket PANT-2935, plan ticket PANT-2936. Decisions D86, D87 and D88 (recorded with this plan). Status: in progress, its seven P0 stories merged (reconciled 2026-12-18, PANT-2783); grill round 1 (`grill-record.md`, 47 findings, 11 blockers) answered below.
 
 ## Why
 
@@ -137,4 +137,4 @@ Use dispatch.submit terminal approval for one call per distinct E.164 recipient.
 
 ## Shared intake proposal
 
-[Desk orchestration](orchestration.md) proposes an install router and per-item backlog (PANT-3215). The existing isolation rules remain in force pending approval.
+[Desk orchestration](orchestration.md) proposes an install router and per-item backlog (PANT-3215). Its routing-only rules are recorded as [D103](../../../../docs/deep-dive/02-decisions-and-open-questions.md) (S13.16, PANT-3239); everything else keeps the existing isolation rules.
