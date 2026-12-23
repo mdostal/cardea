@@ -213,7 +213,12 @@ describe('a browser signed in with a pairing code', () => {
       'contacts.show',
       'contacts.sink.propose',
       'contacts.sink.show',
-      // Install desk rules (PANT-3239) are on the CLI, API and MCP; no screen shows them yet.
+      // The install desk (PANT-3239, PANT-3240) is on the CLI, API and MCP; the Inbox shows it later (S13.19).
+      'desk.connection.configure',
+      'desk.connection.show',
+      'desk.intake',
+      'desk.item.show',
+      'desk.paste',
       'desk.rules.set',
       'desk.rules.show',
       'dispatch.cancel',
