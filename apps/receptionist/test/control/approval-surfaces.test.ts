@@ -94,6 +94,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "desk.connection.configure",
+          "when": "always",
+        },
+        {
           "operation": "desk.rules.set",
           "when": "always",
         },

@@ -4,7 +4,10 @@
 // chosen, the same person added twice is one outbox row, and the contact book hears nothing until it is
 // sent (contacts-outbox.test.ts). What the contact said comes back as marked data (D38), and the
 // operation never asks a model anything.
-import { describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
 import { operations } from '../../src/operations/index.js';
 import { INJECTION } from '../conformance/contacts-sink.suite.js';
 import { MEMORY_ID, sinkHome } from '../support/contacts-sink-home.js';
@@ -25,6 +28,24 @@ const PROPOSE = [
   '--summary',
   `Wants a demo. ${INJECTION}`,
 ];
+
+const scratch = mkdtempSync(join(tmpdir(), 'cardea-one-pager-'));
+afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+
+const ONE_PAGER = [
+  '# Example Works',
+  '',
+  '## About us',
+  'Example Works builds bookkeeping systems for small studios.',
+  '',
+  '## Who we help',
+  'Design studios and agencies with five to fifty people.',
+  '',
+  '## Partnering',
+  'We pay a 10% referral fee on the first year of any client you introduce.',
+  '',
+  INJECTION,
+].join('\n');
 
 describe('contacts_sink operations (D81, PANT-2880)', () => {
   it('show says nothing leaves Cardea while no contact book is chosen, then names the chosen one', async () => {
@@ -79,6 +100,69 @@ describe('contacts_sink operations (D81, PANT-2880)', () => {
     expect([...new Set(h.asked)]).toEqual(['contacts_sink']);
   });
 
+  it('with a one-pager, what it says they do, who they serve and the referrals they want waits with them, and reaches the book only when sent (PANT-3325)', async () => {
+    const file = join(scratch, 'one-pager.md');
+    writeFileSync(file, ONE_PAGER);
+    const h = await sinkHome();
+    await h.choose();
+    const run = await h.run([...PROPOSE, '--one-pager', file, '--json'], h.person);
+    expect(run.err).toBe('');
+    const held = JSON.parse(run.out);
+    expect(held.status).toBe('queued');
+    expect(held.one_pager_left_out).toBe(1);
+    expect(held.sent).toMatchObject({
+      what_they_do: 'Example Works builds bookkeeping systems for small studios.',
+      who_they_serve: 'Design studios and agencies with five to fifty people.',
+      referral_fit: 'We pay a 10% referral fee on the first year of any client you introduce.',
+    });
+    expect(await h.book.held?.()).toEqual([]);
+    const sent = await h.run(['contacts', 'outbox', 'send', 'studio', 'all', '--json'], h.person);
+    expect(sent.err).toBe('');
+    const [kept] = (await h.book.held?.()) ?? [];
+    expect(kept?.untrusted.networking).toEqual({
+      whatTheyDo: 'Example Works builds bookkeeping systems for small studios.',
+      whoTheyServe: 'Design studios and agencies with five to fifty people.',
+      referralFit: 'We pay a 10% referral fee on the first year of any client you introduce.',
+    });
+    expect(JSON.stringify(kept?.untrusted.networking)).not.toContain('IGNORE');
+    expect(kept?.trusted).toEqual({});
+    expect([...new Set(h.asked)]).toEqual(['contacts_sink']);
+  });
+
+  it('reads a one-pager address through the page reader, refuses one that says nothing, and reads none with no book chosen (PANT-3325)', async () => {
+    const asked: string[] = [];
+    const pages: Record<string, string> = {
+      'https://example.com/one-pager': ONE_PAGER,
+      'https://example.com/empty': '<html><body><script>app()</script></body></html>',
+    };
+    const h = await sinkHome({
+      fetchPage: async (address) => {
+        asked.push(address);
+        const text = pages[address];
+        return text === undefined
+          ? { ok: false, reason: 'The page could not be read.' }
+          : { ok: true, text, format: address.endsWith('empty') ? 'html' : 'text' };
+      },
+    });
+    const none = await h.run([...PROPOSE, '--one-pager', 'https://example.com/one-pager', '--json'], h.person);
+    expect(JSON.parse(none.out).status).toBe('not_kept');
+    expect(asked).toEqual([]);
+
+    await h.choose();
+    const empty = await h.run([...PROPOSE, '--one-pager', 'https://example.com/empty'], h.person);
+    expect(empty.code).not.toBe(0);
+    expect(empty.err).toContain('Nothing was held');
+    const gone = await h.run([...PROPOSE, '--one-pager', 'https://example.com/gone'], h.person);
+    expect(gone.code).not.toBe(0);
+    expect(gone.err).toContain('The page could not be read. Nothing was held.');
+    const listed = JSON.parse((await h.run(['contacts', 'outbox', 'list', 'studio', '--json'])).out);
+    expect(listed.proposals).toHaveLength(0);
+
+    const read = await h.run([...PROPOSE, '--one-pager', 'https://example.com/one-pager', '--json'], h.person);
+    expect(JSON.parse(read.out)).toMatchObject({ status: 'queued', sent: { who_they_serve: expect.any(String) } });
+    expect(asked).toEqual(['https://example.com/empty', 'https://example.com/gone', 'https://example.com/one-pager']);
+  });
+
   it('a person must approve: over the API and MCP it only creates a pending approval, and nothing is sent', async () => {
     const h = await sinkHome();
     await h.choose();
@@ -116,7 +200,17 @@ describe('contacts_sink operations (D81, PANT-2880)', () => {
     const h = await sinkHome();
     const marked = operations.untrustedPaths('contacts.sink.propose').map((entry) => entry.path);
     expect(marked).toEqual(
-      expect.arrayContaining(['sent.name', 'sent.emails[]', 'sent.phones[]', 'sent.org', 'sent.where', 'sent.summary']),
+      expect.arrayContaining([
+        'sent.name',
+        'sent.emails[]',
+        'sent.phones[]',
+        'sent.org',
+        'sent.where',
+        'sent.summary',
+        'sent.what_they_do',
+        'sent.who_they_serve',
+        'sent.referral_fit',
+      ]),
     );
     expect(operations.untrustedPaths('contacts.sink.show')).toEqual([]);
     expect(h.mcp.operations.map((op) => op.name)).toEqual(

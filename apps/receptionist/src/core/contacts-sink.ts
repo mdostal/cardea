@@ -30,6 +30,7 @@ import {
   contactProposalSchema,
   deriveInstallRef,
   idempotencyKey,
+  type UntrustedContact,
 } from '../contracts/contacts-sink.js';
 import { contactIdFor } from '../knowledge/contact-id.js';
 import { normaliseValidPhone } from '../knowledge/contact-import/parse.js';
@@ -62,6 +63,8 @@ export interface ManualContact {
   title?: string | undefined;
   where?: string | undefined;
   summary?: string | undefined;
+  /** What their one-pager says about them (PANT-3325): their words, read by fixed rules. */
+  networking?: UntrustedContact['networking'] | undefined;
 }
 
 /** What one `propose` did: held in the outbox, or kept nothing because no contact book is chosen. */
@@ -205,6 +208,9 @@ export async function openContactsSink(
             ...(contact.title === undefined ? {} : { title: contact.title }),
             ...(contact.where === undefined ? {} : { met: { where: contact.where } }),
             ...(contact.summary === undefined ? {} : { summary: contact.summary }),
+            ...(contact.networking === undefined || Object.keys(contact.networking).length === 0
+              ? {}
+              : { networking: contact.networking }),
           },
           trusted: {},
         });

@@ -6,9 +6,12 @@
 // operator's outbox unasked. The text of the contact comes back as marked data in the separate
 // `untrusted` field (D38) and the approval text never holds it.
 import { z } from 'zod';
+import { networkingFromOnePager, type OnePagerNetworking } from '../../contacts-outbox/one-pager.js';
 import { OUTBOX_OPEN_LIMIT } from '../../contacts-outbox/store.js';
 import { untrusted } from '../../control/untrusted.js';
 import { type ContactsSinkAccess, ContactsSinkError } from '../../core/contacts-sink.js';
+import { fetchPage, type PageFormat } from '../../knowledge/page.js';
+import { PAGE_MAX_CHARS } from '../../knowledge/page-lines.js';
 import type { Slug } from '../../store/slug.js';
 import { RefusedOperationError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
@@ -98,6 +101,23 @@ const proposeInput = z
     title: text(200).optional(),
     where: text(500).optional(),
     summary: text(2000).optional(),
+    /** Their one-pager (PANT-3325): a public https address, or a file as its name and its text. */
+    one_pager: z
+      .union(
+        [
+          z.string().min(1).max(2000),
+          z.strictObject({
+            name: z
+              .string()
+              .min(1)
+              .max(200)
+              .regex(/^[^/\\\0]+$/, 'must be a file name, not a path'),
+            text: z.string().max(PAGE_MAX_CHARS, `the file is larger than ${PAGE_MAX_CHARS} characters`),
+          }),
+        ],
+        { error: () => 'pass the https address of the one-pager, or a file as its name and its text' },
+      )
+      .optional(),
   })
   .refine((input) => input.email !== undefined || input.phone !== undefined, {
     message: 'name the person by --email or --phone, so the same person is one record',
@@ -105,6 +125,30 @@ const proposeInput = z
   });
 
 const party = () => untrusted(z.string(), { source: 'operator' });
+const oneSheet = () => untrusted(z.string(), { source: 'party' });
+
+const formatOf = (name: string, text: string): PageFormat =>
+  /\.x?html?$/i.test(name) || /^\s*<(!doctype html|html)\b/i.test(text.slice(0, 500)) ? 'html' : 'text';
+
+/** Reads a one-pager into its author's networking fields; a page that says none of them is refused. */
+async function readOnePager(
+  ctx: OperationContext,
+  from: string | { name: string; text: string },
+): Promise<{ networking: OnePagerNetworking; leftOut: number }> {
+  let read: { text: string; format: PageFormat };
+  if (typeof from === 'string') {
+    const page = await (ctx.services.fetchPage ?? fetchPage)(from);
+    if (!page.ok) throw new RefusedOperationError(`${page.reason} Nothing was held.`);
+    read = page;
+  } else read = { text: from.text, format: formatOf(from.name, from.text) };
+  const found = networkingFromOnePager(read.text, read.format);
+  if (Object.keys(found.networking).length === 0) {
+    throw new RefusedOperationError(
+      'Nothing in the one-pager says what they do, who they serve or which referrals they give or want. A page that builds itself in the browser has no text to read: pass a file with the text instead. Nothing was held.',
+    );
+  }
+  return found;
+}
 const proposeOutput = z.strictObject({
   receptionist: z.string(),
   adapter: z.string(),
@@ -126,7 +170,13 @@ const proposeOutput = z.strictObject({
     title: party().optional(),
     where: party().optional(),
     summary: party().optional(),
+    /** Read from the one-pager: their words, never Cardea's judgement of the fit. */
+    what_they_do: oneSheet().optional(),
+    who_they_serve: oneSheet().optional(),
+    referral_fit: oneSheet().optional(),
   }),
+  /** Lines of the one-pager left out because they talk to an assistant; null without a one-pager. */
+  one_pager_left_out: z.number().nullable(),
 });
 
 /** The outbox is full: the operator is asked to send or drop before adding more. */
@@ -139,7 +189,7 @@ function refuseFull(slug: string): never {
 export const contactsSinkProposeOperation: Operation<typeof proposeInput, typeof proposeOutput> = {
   name: 'contacts.sink.propose',
   description:
-    'Add one person you name to the receptionist’s contacts outbox, where it waits for you to send it to the contact book. The same person added again is the same row. Nothing is sent, and with no contact book chosen nothing is held. A person approves it at the terminal.',
+    'Add one person you name to the receptionist’s contacts outbox, where it waits for you to send it to the contact book. With their one-pager (https or file), what it says they do, who they serve and which referrals they give or want is held with them, in its own words. The same person added again is the same row. Nothing is sent, and with no contact book chosen nothing is held or read. A person approves it at the terminal.',
   input: proposeInput,
   output: proposeOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -150,8 +200,8 @@ export const contactsSinkProposeOperation: Operation<typeof proposeInput, typeof
   confirm: {
     required: () => true,
     scriptable: false,
-    describe: ({ slug, email, phone }) =>
-      `Add the contact ${email ?? phone} to the contacts outbox of ${slug}. Nothing leaves Cardea until you send it.`,
+    describe: ({ slug, email, phone, one_pager }) =>
+      `Add the contact ${email ?? phone} to the contacts outbox of ${slug}${one_pager === undefined ? '' : ', with what their one-pager says they do, who they serve and which referrals they want'}. Nothing leaves Cardea until you send it.`,
     preview: (ctx, { slug }) =>
       withSink(ctx, slug, async (sink) => {
         const use = sink.inUse();
@@ -163,6 +213,8 @@ export const contactsSinkProposeOperation: Operation<typeof proposeInput, typeof
   async handler(ctx, input) {
     return withSink(ctx, input.slug, async (sink) => {
       const use = sink.inUse();
+      // With no contact book chosen nothing is held, so the one-pager is not read either.
+      const read = input.one_pager === undefined || !use.chosen ? undefined : await readOnePager(ctx, input.one_pager);
       const { proposal, key, result } = await sink.propose({
         name: input.name,
         email: input.email,
@@ -172,6 +224,7 @@ export const contactsSinkProposeOperation: Operation<typeof proposeInput, typeof
         title: input.title,
         where: input.where,
         summary: input.summary,
+        networking: read?.networking,
       });
       const u = proposal.untrusted;
       return {
@@ -191,7 +244,11 @@ export const contactsSinkProposeOperation: Operation<typeof proposeInput, typeof
           ...(u.title === undefined ? {} : { title: u.title }),
           ...(u.met?.where === undefined ? {} : { where: u.met.where }),
           ...(u.summary === undefined ? {} : { summary: u.summary }),
+          ...(u.networking?.whatTheyDo === undefined ? {} : { what_they_do: u.networking.whatTheyDo }),
+          ...(u.networking?.whoTheyServe === undefined ? {} : { who_they_serve: u.networking.whoTheyServe }),
+          ...(u.networking?.referralFit === undefined ? {} : { referral_fit: u.networking.referralFit }),
         },
+        one_pager_left_out: read?.leftOut ?? null,
       };
     });
   },
