@@ -1424,7 +1424,9 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       // A role paired with an assistant speaks with the assistant's voice (PANT-3338).
       const paired = await pairedPresence(home, scope.id);
       const spec =
-        paired === undefined ? meetingBotVoiceOf(readInstalledCharacter(home, scope.id)) : meetingBotVoiceFrom(paired.voice);
+        paired === undefined
+          ? meetingBotVoiceOf(readInstalledCharacter(home, scope.id))
+          : meetingBotVoiceFrom(paired.voice);
       if (spec === undefined) return undefined;
       const apiKey = await runtime.access.secretsFor(scope.id, googleSpeech).get(LLM_KEY_SECRET);
       const envFile = writeMeetingBotEnvFile(home, scope.id, apiKey);
