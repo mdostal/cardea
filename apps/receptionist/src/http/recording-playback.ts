@@ -61,13 +61,14 @@ function rangeOf(header: string, total: number): { start: number; end: number } 
 async function readAll(body: ReadableStream<Uint8Array>): Promise<Buffer | undefined> {
   const chunks: Uint8Array[] = [];
   let size = 0;
-  for await (const chunk of body) {
-    size += chunk.byteLength;
+  const reader = body.getReader();
+  for (let next = await reader.read(); !next.done; next = await reader.read()) {
+    size += next.value.byteLength;
     if (size > MAX_SLICED_BYTES) {
-      await body.cancel().catch(() => {});
+      await reader.cancel().catch(() => {});
       return undefined;
     }
-    chunks.push(chunk);
+    chunks.push(next.value);
   }
   return Buffer.concat(chunks);
 }
