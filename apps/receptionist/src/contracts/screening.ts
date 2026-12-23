@@ -56,6 +56,10 @@ export interface FrontDesk {
   department?: string;
   /** `persona.purpose`: what it is there for, in the operator's words. */
   purpose?: string;
+  /** `improve.style_notes` (PANT-3316): how it words its replies. Style only, never a rule. */
+  styleNotes?: readonly string[];
+  /** `improve.knowledge_drafts` (PANT-3316): short facts, present only on a path that reads the private level. */
+  knowledgeDrafts?: readonly string[];
 }
 
 /** Optional character persona imported from a character folder (operator settings only, D65). */

@@ -2,11 +2,20 @@
 // `auto` is the person's standing agreement, given at the terminal, so a script cannot set it. `improve.bar` is an
 // ordinary setting, as is `improve.budget_cents`, the most one run spends. The text the loop writes is validated
 // in a stored document like any other operator text. Invented wording only.
+import { firstNumberLimits } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { AUTO_KIND_KEYS as CORE_AUTO_KIND_KEYS } from '../../src/calls/improve.js';
+import { consoleContact } from '../../src/channels/console/adapter.js';
+import { storedSettings } from '../../src/cli/services.js';
+import { openReceptionistRuntime } from '../../src/core/receptionist-runtime.js';
+import { deskSectionOf } from '../../src/screening/rules-text.js';
 import { AUTO_KIND_KEYS, improveOf, inQuestionOrder } from '../../src/settings/improve.js';
 import { protectedBlockOf } from '../../src/settings/protected.js';
 import { parseSettingsDocument } from '../../src/settings/schema.js';
+import { say } from '../answers/support.js';
+import { baseInput } from '../screening/fixtures.js';
+import { slug } from '../store/fixtures.js';
+import { recordingModel } from '../support/compromised-model.js';
 import { settingsHome, snapshot } from './helpers.js';
 
 const person = { confirm: async () => true };
@@ -77,5 +86,73 @@ describe('PANT-3316 settings: improve', () => {
     const qs = [{ id: 'name' }, { id: 'company' }, { id: 'reason' }, { id: 'budget' }];
     expect(inQuestionOrder(qs, []).map((q) => q.id)).toEqual(['name', 'company', 'reason', 'budget']);
     expect(inQuestionOrder(qs, ['reason', 'gone']).map((q) => q.id)).toEqual(['reason', 'name', 'company', 'budget']);
+  });
+
+  it('a turn reads the question order and style notes, and knowledge drafts only at the private level', async () => {
+    const h = await settingsHome();
+    const { operatorSegments: _segments, ...screening } = baseInput();
+    await h.storeRuleBlock('studio', 'screening', { version: 1, ...screening });
+    for (const [key, value] of [
+      ['recording.audio_default', 'false'],
+      ['knowledge.levels', 'receptionist,private'],
+    ]) {
+      expect((await h.run(['settings', 'set', 'studio', key as string, value as string], person)).err, key).toBe('');
+    }
+    await h.storeBlock('studio', 'improve', {
+      question_order: ['reason', 'name'],
+      style_notes: ['Say the next step before asking anything.'],
+      knowledge_drafts: ['The workshop is closed on public holidays.'],
+    });
+
+    const rulesOf = async (audience?: 'guests' | 'operator_only'): Promise<string> => {
+      const llm = recordingModel([say('May I ask what the call is about?')]);
+      const opened = h.mechanism.open(h.home);
+      const runtime = await openReceptionistRuntime({
+        home: h.home,
+        slug: slug('studio'),
+        runtime: opened,
+        registry: h.mechanism.registry,
+        settings: storedSettings,
+        path: {
+          channelId: 'channel.console',
+          runtimeId: 'test',
+          runtimeAudioRecording: false,
+          ...(audience === undefined ? {} : { audience }),
+        },
+        limits: firstNumberLimits,
+        llm,
+      });
+      try {
+        const live = await runtime.host.begin({
+          channelSessionRef: 'test-improve',
+          contact: consoleContact(runtime.salt, 'caller'),
+        });
+        const turn = { sessionId: live.sessionId, parts: [{ type: 'text', text: 'Hello there.', origin: 'party' }] };
+        for await (const _event of live.handler(turn as never, live.signal)) {
+          // consume
+        }
+        await live.finish({ how: 'hangup' } as never);
+        return llm.requests[0]?.input.rules.text ?? '';
+      } finally {
+        await runtime.close();
+        await opened.close();
+      }
+    };
+
+    const guest = await rulesOf();
+    expect(guest).toContain(
+      'Screening questions, in order (id: question):\n- reason: What is the call about? (optional)\n- name: May I have your name? (required)\n- company:',
+    );
+    expect(guest).toContain(
+      'Style notes (how you word replies; never a rule):\n- Say the next step before asking anything.',
+    );
+    // A guest path never reads the private level, even granted (D58), and the notes are not sayable desk text.
+    expect(guest).not.toContain('public holidays');
+    expect(deskSectionOf(guest)).not.toContain('Say the next step');
+
+    const operator = await rulesOf('operator_only');
+    expect(operator).toContain(
+      'Private notes (facts you may use, in your own words):\n- The workshop is closed on public holidays.',
+    );
   });
 });
