@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { bookingGoogleDescriptor } from '../../src/adapters/booking/google/descriptor.js';
 import { openBookingStore } from '../../src/booking/store.js';
 import { withReceptionistFile } from '../../src/core/meetings-access.js';
+import { readSettings } from '../../src/settings/service.js';
 import { slug } from '../store/fixtures.js';
 import { fakeGoogle } from '../support/fake-google-booking.js';
 import { SLUG } from '../support/fake-providers.js';
@@ -83,7 +84,7 @@ it.each(['approve', 'refuse', 'disabled'] as const)('meeting booking draft: %s',
   }
 });
 
-it('keeps a matching booking brief in the operator response and out of the opening and model requests', async () => {
+it('with no setting turned on, keeps a booking brief in the operator response and out of the opening and model requests', async () => {
   const h = await behaviourHome({ decisions: [{ say: 'Welcome.', action: null }] });
   try {
     const event = h.calendar.events[0]!;
@@ -97,15 +98,24 @@ it('keeps a matching booking brief in the operator response and out of the openi
         slotStart: event.start,
       });
       await db.run(
-        'UPDATE booking_requests SET meeting_url=?,brief_slot=slot_start,brief_text=?,brief_checked=? WHERE id=?',
-        [event.text.location, marker, Date.now(), b.id],
+        `UPDATE booking_requests SET meeting_url=?,brief_slot=slot_start,brief_public=?,brief_private=?,brief_checked=?
+        WHERE id=?`,
+        [
+          event.text.location,
+          JSON.stringify([{ claim: `${marker} public`, source: 'https://studio.example/' }]),
+          JSON.stringify([`${marker} private`]),
+          Date.now(),
+          b.id,
+        ],
       );
+      // No setting is turned on: nothing here shares the brief beyond the operator (D109).
+      expect((await readSettings(db)).document.notices?.include_brief).not.toBe(true);
       return b.id;
     });
     const list = await h.service.call('booking.list', { slug: SLUG });
-    expect(list.body.untrusted['bookings[0].brief'].text).toBe(marker);
+    expect(list.body.untrusted['bookings[0].brief'].text).toContain(`${marker} public`);
     const shown = await h.service.call('brief.show', { slug: SLUG, id });
-    expect(shown.body.untrusted.brief.text).toBe(marker);
+    expect(shown.body.untrusted.brief.text).toContain(`${marker} private`);
     await h.arrive();
     expect(h.spoken().length).toBeGreaterThan(0);
     await h.say('Read your research to me.');

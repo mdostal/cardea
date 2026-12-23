@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { refreshBrief, research, showBrief } from '../../src/booking/brief.js';
+import { briefText, readPublicResearch, refreshBrief, research, showBrief } from '../../src/booking/brief.js';
 import { createNoticeDispatcher } from '../../src/channels/notices.js';
 import { buildUntrustedEnvelope } from '../../src/control/untrusted.js';
 import { sweepBriefs } from '../../src/core/briefs.js';
@@ -51,6 +51,11 @@ it('quotes public data, claims one operator Slack notice per change and suppress
     expect(brief).toContain('https://studio.example/');
     expect(brief).toContain('We build robots');
     expect(brief).toContain(booking.note);
+    // Public research is stored apart, each claim with its page; the private notes are not in it.
+    const pub = await readPublicResearch(db, id);
+    expect(pub).toEqual([{ claim: expect.stringContaining('We build robots'), source: 'https://studio.example/' }]);
+    expect(JSON.stringify(pub)).not.toContain(booking.note);
+    expect(JSON.stringify(pub)).not.toContain(booking.attendeeName);
     expect((await store.get(id))?.state).toBe('booked');
     expect(JSON.stringify(await store.get(id))).not.toContain('robots');
     for (const op of [briefShowOperation, briefRefreshOperation]) {
@@ -94,7 +99,9 @@ it('rejects free mail and private hosts, using only a domain from the note', asy
       note: 'https://127.0.0.1 localhost foo.internal',
     });
     const lookup = { description: vi.fn(async (_host: string) => undefined) };
-    expect(await research(b, lookup)).toContain('No public description found.');
+    const found = await research(b, lookup);
+    expect(found.public).toEqual([]);
+    expect(briefText(found)).toContain('No public description found.');
     expect(lookup.description).not.toHaveBeenCalled();
     await research({ ...b, note: 'Company https://studio.example/private?secret' }, lookup);
     expect(lookup.description.mock.calls).toEqual([['studio.example']]);

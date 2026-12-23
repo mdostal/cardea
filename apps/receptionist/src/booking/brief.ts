@@ -30,7 +30,22 @@ function companyHost(raw: string | undefined) {
   return host;
 }
 
-export async function research(b: StoredBooking, lookup: CompanyLookup) {
+/** One public claim and the page it was read from. */
+export interface PublicClaim {
+  claim: string;
+  source: string;
+}
+
+/**
+ * Public research is stored apart from the operator's private notes, so a hosting assistant (PANT-3342)
+ * can be handed `public` alone. Private notes come from the booking itself and stay with the operator.
+ */
+export interface Brief {
+  public: PublicClaim[];
+  private: string[];
+}
+
+export async function research(b: StoredBooking, lookup: CompanyLookup): Promise<Brief> {
   const email = b.attendeeEmail?.match(/^[^@\s]+@([^@\s]+)$/)?.[1];
   const fromEmail = companyHost(email);
   const host =
@@ -47,43 +62,70 @@ export async function research(b: StoredBooking, lookup: CompanyLookup) {
       )
       .find(Boolean);
   const quote = host ? await lookup.description(host) : undefined;
-  return [
-    `Booking: ${b.slotStart} · ${plainLine(b.attendeeName)}`,
-    `Purpose (booking): ${plainLine(b.note || b.title || '') || 'Not stated.'}`,
-    host ? `Company domain (booking ${fromEmail ? 'email' : 'note'}): ${host}` : 'No company domain found.',
-    quote
-      ? `Company description (https://${host}/): “${plainLine(quote).slice(0, 500)}”`
-      : 'No public description found.',
-    'Questions: What outcome would help? Who should be involved in the next step?',
-  ].join('\n');
+  return {
+    public: quote
+      ? [{ claim: `Company description: “${plainLine(quote).slice(0, 500)}”`, source: `https://${host}/` }]
+      : [],
+    private: [
+      `Booking: ${b.slotStart} · ${plainLine(b.attendeeName)}`,
+      `Purpose (booking): ${plainLine(b.note || b.title || '') || 'Not stated.'}`,
+      host ? `Company domain (booking ${fromEmail ? 'email' : 'note'}): ${host}` : 'No company domain found.',
+      'Questions: What outcome would help? Who should be involved in the next step?',
+    ],
+  };
+}
+
+/** The operator's plain-text view: private notes, then each public claim with its source page. */
+export function briefText(brief: Brief) {
+  const claims = brief.public.map((c) => `${c.claim} (source: ${c.source})`);
+  return [...brief.private, ...(claims.length ? claims : ['No public description found.'])].join('\n');
+}
+
+/** SQL for the stored brief as one value, so a notice is claimed only when either part changed. */
+export const BRIEF_VERSION = "(brief_public || char(10) || brief_private)";
+
+interface BriefRow {
+  brief_public: string | null;
+  brief_private: string | null;
+}
+
+const CURRENT = "FROM booking_requests WHERE id=? AND state='booked' AND slot_start=brief_slot";
+
+function parseBrief(row: BriefRow | undefined): Brief | null {
+  if (!row?.brief_public || !row.brief_private) return null;
+  return { public: JSON.parse(row.brief_public), private: JSON.parse(row.brief_private) };
+}
+
+/** The stored brief for a current booking, public research and private notes kept apart. */
+export async function readBrief(db: Store, id: string) {
+  return parseBrief(await db.get<BriefRow>(`SELECT brief_public,brief_private ${CURRENT}`, [id]));
+}
+
+/** Only the public research with its sources, never the private notes (for PANT-3342). */
+export async function readPublicResearch(db: Store, id: string) {
+  return (await readBrief(db, id))?.public ?? null;
 }
 
 export async function showBrief(db: Store, id: string) {
-  return (
-    (
-      await db.get<{ brief_text: string | null }>(
-        "SELECT brief_text FROM booking_requests WHERE id=? AND state='booked' AND slot_start=brief_slot",
-        [id],
-      )
-    )?.brief_text ?? null
-  );
+  const brief = await readBrief(db, id);
+  return brief ? briefText(brief) : null;
 }
 
 export async function refreshBrief(db: Store, id: string, lookup = publicCompany) {
   const b = await (await openBookingStore(db)).get(id);
   if (!b || b.state !== 'booked' || Date.parse(b.slotStart) <= Date.now()) return null;
-  let text: string;
+  let brief: Brief;
   try {
-    text = await research(b, lookup);
+    brief = await research(b, lookup);
   } catch {
     // A temporary network failure must not replace a good description.
-    const prior = await showBrief(db, id);
-    text = prior ?? (await research(b, { description: async () => undefined }));
+    const fresh = await research(b, { description: async () => undefined });
+    brief = { public: (await readBrief(db, id))?.public ?? [], private: fresh.private };
   }
   const result = await db.run(
-    `UPDATE booking_requests SET brief_text=?,brief_slot=slot_start,brief_checked=?
+    `UPDATE booking_requests SET brief_public=?,brief_private=?,brief_slot=slot_start,brief_checked=?
     WHERE id=? AND state='booked' AND slot_start=? AND updated_at=? AND julianday(slot_start)>julianday('now')`,
-    [text, Date.now(), id, b.slotStart, b.updatedAt],
+    [JSON.stringify(brief.public), JSON.stringify(brief.private), Date.now(), id, b.slotStart, b.updatedAt],
   );
-  return result.changes ? text : null;
+  return result.changes ? briefText(brief) : null;
 }

@@ -1,4 +1,11 @@
-import { type CompanyLookup, publicCompany, refreshBrief, showBrief } from '../booking/brief.js';
+import {
+  BRIEF_VERSION,
+  briefText,
+  type CompanyLookup,
+  publicCompany,
+  readBrief,
+  refreshBrief,
+} from '../booking/brief.js';
 import type { NoticeDispatcher } from '../channels/notices.js';
 import type { HomePath } from '../home/resolve.js';
 import { readSettings } from '../settings/service.js';
@@ -24,24 +31,25 @@ export async function sweepBriefs(
     `SELECT id,
     (brief_slot IS NOT slot_start OR brief_checked IS NULL OR brief_checked < ?) AS stale
     FROM booking_requests WHERE state='booked' AND julianday(slot_start)>julianday('now')
-    AND (stale OR brief_sent IS NOT brief_text)
+    AND (stale OR brief_sent IS NOT ${BRIEF_VERSION})
     ORDER BY julianday(slot_start)`,
     [Date.now() - 3600000],
   );
   for (const { id, stale } of due) {
     if (stopped()) return;
-    const text = stale ? await refreshBrief(db, id, lookup) : await showBrief(db, id);
-    if (!notices || !text || stopped()) continue;
+    if (stale) await refreshBrief(db, id, lookup);
+    const brief = await readBrief(db, id);
+    if (!notices || !brief || stopped()) continue;
     const include = (await readSettings(db)).document.notices?.include_brief === true;
     const claimed = await db.run(
-      `UPDATE booking_requests SET brief_sent=brief_text WHERE id=? AND state='booked'
+      `UPDATE booking_requests SET brief_sent=${BRIEF_VERSION} WHERE id=? AND state='booked'
      AND slot_start=brief_slot AND julianday(slot_start)>julianday('now')
-     AND brief_text=? AND brief_sent IS NOT brief_text`,
-      [id, text],
+     AND ${BRIEF_VERSION}=? AND brief_sent IS NOT ${BRIEF_VERSION}`,
+      [id, `${JSON.stringify(brief.public)}\n${JSON.stringify(brief.private)}`],
     );
     if (!claimed.changes) continue;
     const link = `${operatorUrl.replace(/\/$/, '')}/ui/meetings#${encodeURIComponent(slug)}/${encodeURIComponent(id)}`;
-    await notices.tell(slug, `Booking brief\n${link}${include ? '\nUntrusted data:\n' + text : ''}`);
+    await notices.tell(slug, `Booking brief\n${link}${include ? '\nUntrusted data:\n' + briefText(brief) : ''}`);
   }
 }
 

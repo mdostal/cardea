@@ -7,10 +7,13 @@ description: |
   D109 keeps company research in the operator UI and operator-only notices.
   Read the company homepage through the public HTTPS guard. Quote any description as untrusted data.
   A protected setting controls whether notices include text.
+  Public research (claims with sources) is stored apart from private notes; a hosting
+  assistant may use the public part by setting (PANT-3342).
 acceptance_criteria:
 - Render the sourced brief as plain text and send a link to the operator by default.
 - Refresh a moved booking or changed description, suppress duplicates and skip cancellations.
-- Keep page instructions out of model inputs, the opening and guest channels.
+- Store public research, each claim with its source, apart from private notes.
+- With no setting turned on, keep the brief out of model inputs, the opening and guest channels.
 proof:
 - apps/receptionist/test/booking/brief.test.ts
 - apps/operator-ui/test/bookings.test.tsx
