@@ -18,6 +18,7 @@
     "test": "vitest run",
     "test:verify": "node scripts/test-rerun-crashed.mjs",
     "test:hidden-chrome": "node scripts/test-hidden-chrome.mjs",
+    "test:latency": "CARDEA_LATENCY_BUDGETS=1 vitest run --maxWorkers=1 --project application apps/receptionist/test/e2e/call-latency.test.ts -t 'latency budgets'",
     "verify": "scripts/verify",
     "smoke:service": "node scripts/smoke.mjs",
     "acceptance:daily-use": "CARDEA_DAILY_USE=1 vitest run --maxWorkers=1 daily-use.test.ts",
