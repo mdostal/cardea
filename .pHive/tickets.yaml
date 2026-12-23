@@ -320,6 +320,3 @@ tickets:
   PANT-2805:
     kind: fix
     why: "The Meet joiner recovers its microphone and captions and tells removed, ended and lost apart; proved by test/adapters/meet-browser/recovery.test.ts."
-  PANT-3287:
-    kind: fix
-    why: "The improvement loop tests changes on a copy; the rest of the ticket stays in story s16-improve-loop, still pending. Proved by test/calls/improve-loop.test.ts."
