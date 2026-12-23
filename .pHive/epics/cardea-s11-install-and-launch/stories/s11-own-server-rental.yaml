@@ -1,0 +1,25 @@
+id: s11-own-server-rental
+epic: cardea-s11-install-and-launch
+title: "Quote and approve an OVH US server rental from setup as the place Cardea runs"
+status: done
+ticket: PANT-3022
+proof:
+- apps/receptionist/test/settings/where-own-server.test.ts
+- apps/receptionist/test/operations/where-approval.test.ts
+- apps/receptionist/test/adapters/planned.test.ts
+- apps/receptionist/test/control/approval-surfaces.test.ts
+- apps/receptionist/test/settings/show.test.ts
+depends_on:
+- s11-where-it-runs
+description: |
+  Shipped as PANT-3022 (pull request #379) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and what proves it. The OVH US host adapter moves
+  from planned to available: setup ("Rent a server for me") and `cardea host quote` show the
+  monthly quote and leave a pending request that only a human approves at the terminal (D41);
+  API and MCP can only create pending requests. Once approved, the server is ordered, set up over
+  SSH and the receptionist moves there as to its own server; `cardea host release` requests
+  termination. The tests run against a fake OVH (`apps/receptionist/test/support/fake-ovh.ts`);
+  the live rental is `host-rent-ovh` in `docs/live-checks.yaml`, not run yet. See
+  `docs/where-it-runs.md`.
+acceptance_criteria:
+- "Against the fake OVH a rental is quoted, needs terminal approval, and once approved the server becomes the own server; the tests under proof pass."

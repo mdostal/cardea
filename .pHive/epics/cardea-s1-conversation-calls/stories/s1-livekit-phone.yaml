@@ -1,0 +1,20 @@
+id: s1-livekit-phone
+epic: cardea-s1-conversation-calls
+title: "Answer Plivo calls through LiveKit with the D79 room sound"
+status: done
+ticket: PANT-3073
+proof:
+- apps/receptionist/test/adapters/livekit/phone-leg.test.ts
+- apps/receptionist/test/adapters/livekit/phone-room-sound.test.ts
+- apps/receptionist/test/phone/stored-runtime.test.ts
+- apps/receptionist/test/adapters/room-sound/doctor.test.ts
+depends_on:
+- s1-livekit-runtime
+description: |
+  Shipped as PANT-3073 (pull request #372) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and the tests that prove it. Cardea joins the call's
+  LiveKit room as the caller and bridges Plivo's raw media stream (16 kHz PCM in, 8 kHz mu-law
+  out), mixing the receptionist's selected D79 room sound on the outbound side only. The wizard
+  and stored wiring accept LiveKit on Plivo and give the carrier-speech repair command on Twilio;
+  usage attributes both speech directions to LiveKit. Live carrier verification belongs to
+  PANT-3075.

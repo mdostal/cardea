@@ -1,7 +1,9 @@
 id: m5-memory-mem0-adapter
 epic: cardea-s3-memory-rules
 title: Memory adapter for mem0, behind the same contract
-status: pending
+status: dropped
+ticket: PANT-2377
+reason: The build-time gate failed, so the story ended with the written record in docs/mem0-check.md and no adapter (PANT-2377). The four mem0 tests it names were never written.
 complexity: medium
 methodology: bdd
 depends_on:

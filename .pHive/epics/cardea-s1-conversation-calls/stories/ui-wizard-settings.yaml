@@ -2,7 +2,15 @@ id: ui-wizard-settings
 epic: cardea-s1-conversation-calls
 title: 'Setup wizard and settings in the browser: the foundation wizard plan rendered step by step through a `wizard.next`
   operation, with secrets handed to the terminal and protected changes shown as pending approvals'
-status: pending
+status: done
+ticket: PANT-2317
+proof:
+- apps/receptionist/test/operations/wizard-next.test.ts
+- apps/operator-ui/test/wizard/step-form.test.tsx
+- apps/operator-ui/test/wizard/secret-hand-off.test.tsx
+- apps/operator-ui/test/wizard/review.test.tsx
+- apps/operator-ui/test/screens/settings.test.tsx
+- apps/operator-ui/test/wizard/no-capability-ids.test.ts
 complexity: large
 methodology: bdd
 depends_on:

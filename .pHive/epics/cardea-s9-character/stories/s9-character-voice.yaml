@@ -1,7 +1,12 @@
 id: s9-character-voice
 epic: cardea-s9-character
 title: The receptionist speaks with its character's voice everywhere
-status: pending
+status: done
+ticket: PANT-2671
+proof:
+- apps/receptionist/test/character/voice-phone.test.ts
+- apps/receptionist/test/adapters/meet-browser-voice.test.ts
+- apps/receptionist/test/character/voice-none.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

@@ -1,7 +1,12 @@
 id: m5-acceptance-handoff
 epic: cardea-s3-memory-rules
 title: Epic 5 acceptance run, contract freeze and handoff
-status: pending
+status: done
+ticket: PANT-2381
+proof:
+- packages/conversation/test/memory/contract-snapshot.test.ts
+- apps/receptionist/test/acceptance/no-leak.test.ts
+- apps/receptionist/test/acceptance/destructive-approval.test.ts
 complexity: small
 methodology: bdd
 depends_on:

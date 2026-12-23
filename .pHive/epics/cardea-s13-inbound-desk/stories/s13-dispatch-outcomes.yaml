@@ -1,0 +1,15 @@
+id: s13-dispatch-outcomes
+epic: cardea-s13-inbound-desk
+title: "S13.10 Dispatch and outcomes operations; an outbound-role receptionist works a message list"
+status: done
+ticket: PANT-2939
+proof:
+- apps/receptionist/test/dispatch/engine.test.ts
+- apps/receptionist/test/dispatch/ops.test.ts
+- apps/receptionist/test/adapters/channel/gmail/compose.test.ts
+description: |
+  Shipped as PANT-2939 (pull request #319) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and the tests that prove it. Implementation
+  checks: docs/plan.md, S13.10 (D86 to D88).
+acceptance_criteria:
+- "The tests under proof, added or changed by PANT-2939, pass in scripts/verify."

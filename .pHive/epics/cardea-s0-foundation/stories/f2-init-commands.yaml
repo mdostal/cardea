@@ -1,7 +1,11 @@
 id: f2-init-commands
 epic: cardea-s0-foundation
 title: Add init, receptionist add and receptionist list on the operations layer
-status: pending
+status: done
+ticket: PANT-2210
+proof:
+- apps/receptionist/test/cli/init.test.ts
+- apps/receptionist/test/cli/no-secret-flags.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

@@ -1,7 +1,10 @@
 id: f2-smoke
 epic: cardea-s0-foundation
 title: 'Add scripts/smoke: a fresh clone runs the README commands and isolation holds'
-status: pending
+status: done
+ticket: PANT-2212
+proof:
+- test/scripts/smoke.test.ts
 complexity: small
 methodology: bdd
 depends_on:

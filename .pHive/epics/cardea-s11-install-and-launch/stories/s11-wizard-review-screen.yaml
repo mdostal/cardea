@@ -1,0 +1,18 @@
+id: s11-wizard-review-screen
+epic: cardea-s11-install-and-launch
+title: "Wizard review screen in plain words, including keys marked not set"
+status: done
+ticket: PANT-2742
+proof:
+- apps/operator-ui/test/wizard/four-choices.test.tsx
+- apps/receptionist/test/operations/wizard-next.test.ts
+- apps/receptionist/test/settings/wizard-skip-all.test.ts
+- apps/receptionist/test/wizard-e2e/key-later.test.ts
+- apps/receptionist/test/wizard/apply.test.ts
+- apps/receptionist/test/wizard/review-plain.test.ts
+- apps/receptionist/test/wizard/runner.test.ts
+description: |
+  Shipped as PANT-2742 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2742, pass in scripts/verify."

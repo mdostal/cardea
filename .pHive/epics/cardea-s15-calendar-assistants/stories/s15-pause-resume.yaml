@@ -7,7 +7,6 @@ methodology: bdd
 depends_on: []
 wave: S15-W1
 action_id: S15-01
-ticket: TBD
 description: |
   WHAT. A fourth registry state `paused` and operations `receptionist.pause` / `receptionist.resume` on CLI, API and MCP. Pausing is not a registry flip: every subsystem that takes the `ready` list once at boot gets a live stop/start hook, and paused routes stay mounted so a call gets a busy answer instead of an unknown-number miss (grill G9). Pausing drains like removal through a shared helper that takes the target state, and deletes or closes nothing (G10).
   WHY. PANT-2554 ask 4: today the only way to stop a receptionist is to remove it.

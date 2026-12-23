@@ -1,0 +1,13 @@
+id: s1-never-silent
+epic: cardea-s1-conversation-calls
+title: "Never silent: every end, failure and pause speaks a line"
+status: done
+ticket: PANT-2780
+proof:
+- apps/receptionist/test/wizard-e2e/model-failure.test.ts
+- apps/receptionist/test/wizard-e2e/never-silent.test.ts
+description: |
+  Shipped as PANT-2780 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2780, pass in scripts/verify."

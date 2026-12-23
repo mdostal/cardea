@@ -1,0 +1,15 @@
+id: s6-rolodex-sink
+epic: cardea-s6-mail-and-sellers
+title: "contacts_sink.rolodex sends approved contact proposals to Rolodex, in serve mode (signed HTTP) or Pantheon mode"
+status: done
+ticket: PANT-2882
+proof:
+- apps/receptionist/test/adapters/contacts-sink/rolodex.test.ts
+- apps/receptionist/test/conformance/contacts-sink.test.ts
+description: |
+  Shipped as PANT-2882 (pull request #332) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and the tests that prove it. The adapter is registered
+  with a label and passes the contacts-sink conformance suite; serve mode signs each call with
+  HMAC-SHA256 over method, path, body hash, scopes and time. Design notes in docs/adapters.md.
+acceptance_criteria:
+- "The tests under proof, added by PANT-2882, pass in scripts/verify."

@@ -1,7 +1,10 @@
 id: f3-doctor
 epic: cardea-s0-foundation
 title: 'doctor command: checks, exit codes and the public base URL rule'
-status: pending
+status: done
+ticket: PANT-2215
+proof:
+- apps/receptionist/test/core/doctor.test.ts
 complexity: medium
 methodology: bdd
 depends_on: []

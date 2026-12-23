@@ -1,0 +1,20 @@
+id: s1-live-adversarial-run
+epic: cardea-s1-conversation-calls
+title: "Adversarial safety run against the real Gemini Live model, with measurements and the wizard gate"
+status: done
+ticket: PANT-2922
+proof:
+- apps/receptionist/test/safety-run/live.test.ts
+- apps/receptionist/test/safety-run/live-gemini.test.ts
+- apps/receptionist/test/safety-run/live-measure.test.ts
+- apps/receptionist/test/safety/live-cases.test.ts
+- apps/receptionist/test/safety/sellers.test.ts
+- apps/receptionist/test/adapters/gemini-live/pieces.test.ts
+- apps/receptionist/test/settings/wizard-live-safety-run.test.ts
+description: |
+  Shipped as PANT-2922 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+  The recorded real run (docs/research/live-gemini/2026-12-18.md) came out over budget, so Live
+  stays refused by the wizard gate until a run passes.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2922, pass in scripts/verify."

@@ -8,7 +8,9 @@
 //   `assistant` line; it is never a rule, a notice or a context part, and never counts as something
 //   the caller said.
 // - A forward names a configured target by its id. The service never sees a number.
-// - The limits and the monitor are the engine's and run in both modes; nothing here pauses them.
+// - The limits and the monitor are the engine's. While an operator holds a call the engine is told
+//   (`hold`), and the limits meant for the model (silence, turns) do not end it; the call length does.
+//   An operator who leaves a caller waiting is the idle release below, not the silence limit (PANT-3303).
 // - The actions of one call run one at a time, so a line, a take and a release land in the order they
 //   were asked for. `end` is the exception: it waits for nothing.
 // - A takeover with no operator line for `TAKEOVER_IDLE_MS` goes back to the model by itself.
@@ -118,6 +120,8 @@ export interface HeldConversation {
   endAs(how: { by: typeof OPERATOR_ENDED } | { by: 'forward_result'; result: ForwardResult }): void;
   /** Ends the conversation for a channel that follows its signal. */
   stop(): void;
+  /** Tells the engine whether a person answers in place of the model, for its limits. */
+  hold(held: boolean): void;
 }
 
 export interface TakeoverAudit {
@@ -262,6 +266,11 @@ export function createTakeoverService(deps: TakeoverServiceDeps): TakeoverServic
     }
   };
 
+  const setMode = (state: SessionState, mode: TakeoverMode): void => {
+    state.mode = mode;
+    state.conversation.hold(mode === 'operator');
+  };
+
   // --- going back to the model by itself -------------------------------------------
 
   const disarm = (state: SessionState): void => {
@@ -282,7 +291,7 @@ export function createTakeoverService(deps: TakeoverServiceDeps): TakeoverServic
         // A line went out while this waited its turn.
         if (clock.now() - state.activeAt < TAKEOVER_IDLE_MS) return arm(state);
         await tell(state, output.meeting?.released);
-        state.mode = 'model';
+        setMode(state, 'model');
         await output.release?.(sessionId);
         publish(state, 'release', undefined);
         await audited(sessionId, 'release', undefined);
@@ -385,7 +394,7 @@ export function createTakeoverService(deps: TakeoverServiceDeps): TakeoverServic
         needsSpeech();
         if (state.mode === 'operator') throw new TakeoverError('already_taken');
         // From here on a new turn is held; then the one being answered, if any, is cut off.
-        state.mode = 'operator';
+        setMode(state, 'operator');
         state.activeAt = clock.now();
         await state.conversation.abortReply();
         if (!steerable(state)) throw new TakeoverError('not_live');
@@ -401,7 +410,7 @@ export function createTakeoverService(deps: TakeoverServiceDeps): TakeoverServic
       inOrder(sessionId, async (state) => {
         if (state.mode !== 'operator') throw new TakeoverError('not_taken');
         await tell(state, output.meeting?.released);
-        state.mode = 'model';
+        setMode(state, 'model');
         await output.release?.(sessionId);
         disarm(state);
         publish(state, 'release', by);
