@@ -30,6 +30,7 @@ import { judgeQuiet, meetingFacts, type Quiet, type QuietFacts } from './quiet.j
 import { DEFAULT_UPDATE_SOURCE, folderSource, githubSource, parseSource, type ReleaseSource } from './source.js';
 import { shellTarget, type UpdateTarget } from './target.js';
 import { trustedReleaseKeys } from './verify.js';
+import { compareVersions } from './version.js';
 
 export const UPDATE_MODES = ['off', 'notify', 'auto'] as const;
 export type UpdateMode = (typeof UPDATE_MODES)[number];
@@ -480,7 +481,7 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
       const current = input.host === undefined ? deps.version : await remoteVersion(ssh(input.host));
       const releases = await source(home);
       const latest = await releases.latest();
-      const newer = (await newerRelease(releases, current)) !== undefined;
+      const newer = latest !== undefined && compareVersions(latest.version, current) > 0;
       return {
         where: input.host ?? 'this machine',
         running: current,
