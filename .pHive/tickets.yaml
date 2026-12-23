@@ -332,3 +332,6 @@ tickets:
   PANT-3335:
     kind: test
     why: "The phone browser test runs with the headless shell, which always reports notifications as denied."
+  PANT-3345:
+    kind: plan
+    why: "Planned the internal assistant on the operator's calls in cardea-s18-inside-assistant-on-calls and proposed D109."

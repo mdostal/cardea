@@ -1,0 +1,98 @@
+name: cardea-s18-inside-assistant-on-calls
+title: 'The internal assistant sits in on the operator''s calls: private notes to them, and speaking up when allowed'
+status: backlog   # planned 2026-12-23 by one author, grilled once by the same author; the operator has not reviewed it; open decisions in docs/plan.md section 7
+ticket: PANT-3345
+target_codebase: .
+methodology: bdd
+depends_on_epic:
+- cardea-s13-meetings-you-attend
+- cardea-s14-proven-live
+- cardea-s17-assistants-and-roles
+starts_when:
+- 's17-assistants-and-roles: PANT-3333 (assistants and roles, D108) and PANT-3339 (an inside role''s audience) are merged'
+- 's14: the Meet seat has heard and spoken in a real meeting'
+- 'the operator takes the epic off the backlog, agrees proposed D109, and answers decisions 1, 2 and 4 of docs/plan.md section 7'
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions: [D10, D22, D27, D38, D41, D42, D46, D47, D49, D51, D52, D58, D73, D97, D100, D104, D106, D108, D109-proposed]
+done_when: >-
+  A scripted call with a planted omission sends one private note to the operator within 30 seconds of the pause in
+  which the omission shows, raises it aloud only with the room voice on (and, in ask mode, after the operator's yes),
+  and an internal fact planted in the inside level and in caller memory never reaches a room line, a chat post, an
+  outside-step prompt or an outside event. One real Google Meet rehearsal has passed and is recorded in
+  docs/live-checks.yaml.
+tracks:
+  P:
+    name: Private notes
+    stories: [s18-sit-in, s18-notice, s18-private-notes, s18-operator-replies]
+  W:
+    name: The wall and the room voice
+    stories: [s18-room-writer, s18-wall-attacks, s18-speak-up]
+  R:
+    name: Record and proof
+    stories: [s18-call-record, s18-rehearsal]
+  L:
+    name: Later
+    stories: [s18-phone-sit-in]
+critical_path: [s18-sit-in, s18-notice, s18-private-notes, s18-operator-replies, s18-speak-up, s18-call-record, s18-rehearsal]
+stories:
+- id: s18-sit-in
+  title: 'It stays in a meeting with the operator as the internal assistant, announced, listening, saying nothing'
+  complexity: high
+  depends_on: [s17-assistants-and-roles]
+- id: s18-notice
+  title: 'The inside step finds what was missed, within limits and without repeats'
+  complexity: high
+  depends_on: [s18-sit-in]
+- id: s18-private-notes
+  title: 'Notes reach the live view and a verified Slack direct message, and nowhere else'
+  complexity: medium
+  depends_on: [s18-notice]
+- id: s18-operator-replies
+  title: 'The operator answers privately: stay quiet, more, less, ask about, useful'
+  complexity: medium
+  depends_on: [s18-private-notes]
+- id: s18-room-writer
+  title: 'The outside step and the wall, enforced in code'
+  complexity: high
+  depends_on: [s18-sit-in]
+- id: s18-speak-up
+  title: 'Aloud or in the chat, in a pause, within limits, behind a protected setting'
+  complexity: high
+  depends_on: [s18-room-writer, s18-operator-replies]
+- id: s18-wall-attacks
+  title: 'Guests who ask what else it knows get nothing internal'
+  complexity: medium
+  depends_on: [s18-room-writer]
+- id: s18-call-record
+  title: 'Notes and what became of them are on the call record'
+  complexity: medium
+  depends_on: [s18-private-notes, s18-speak-up]
+- id: s18-rehearsal
+  title: 'The scripted call of the ticket, then one real Meet check'
+  complexity: medium
+  depends_on: [s18-speak-up, s18-wall-attacks, s18-call-record]
+- id: s18-phone-sit-in
+  title: 'Later: it sits in on a phone call Cardea put through to the operator'
+  complexity: high
+  depends_on: [s18-rehearsal]
+grill:
+- challenge: 'Letting the inside step hand the outside step a topic, an id or a "speak now" trigger leaks inside knowledge through the choice.'
+  answer: 'Nothing crosses from inside to outside; the outside step has its own noticer and budget; the operator is the only bridge (G1, G2).'
+- challenge: 'D108 fixes one assistant and role pair per call.'
+  answer: 'Proposed D109 lets the internal assistant sit in as a listening second role whose words go only to the operator. Open until the operator agrees (G3).'
+- challenge: 'docs/takeover.md says nobody can whisper to the model.'
+  answer: '"ask about" comes only from a verified operator destination, reaches only the outside step, changes no rules or limits, and is not an MCP tool; decision 2 offers word for word instead (G4).'
+- challenge: 'The Slack notice destination may be a shared channel and nothing proves it is the operator''s.'
+  answer: 'Notes go only to a direct message with one Slack user verified at the terminal; operator replies there are read before the Slack conversation path (G5, G6).'
+- challenge: 'After the whisper Cardea leaves the media of a phone call.'
+  answer: 'Phone is the last story and begins with a proof per carrier (G9).'
+deferred:
+- 'Zoom and Teams'
+- 'The live call screen itself (PANT-3341); it later shows the same events'
+- 'Lookups on the web during the call (PANT-3341, research)'
+- 'Acting for the operator in the call: the internal assistant has no call tools (D104)'
+- 'Speaking to the room on a phone call'
