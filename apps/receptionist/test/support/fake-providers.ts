@@ -201,6 +201,8 @@ export interface FakeInstallOptions {
   channelsPollMs?: number;
   /** How the calendar adapters reach their fake servers. */
   calendarFetch?: FetchLike;
+  /** How the running service's web pushes reach a fake push service. */
+  pushFetch?: typeof fetch;
 }
 
 export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
@@ -254,6 +256,7 @@ export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
     ...(opts.meetingsClock === undefined ? {} : { meetingsClock: opts.meetingsClock }),
     ...(opts.memory === undefined ? {} : { memory: opts.memory }),
     ...(opts.channelsPollMs === undefined ? {} : { channelsPollMs: opts.channelsPollMs }),
+    ...(opts.pushFetch === undefined ? {} : { pushFetch: opts.pushFetch }),
     hooks: [phoneStartHook({ cloudflared: async () => tunnel.provider })],
     listen: {
       operator: { host: '127.0.0.1', port: 0 },
