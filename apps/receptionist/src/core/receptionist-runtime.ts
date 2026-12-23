@@ -361,11 +361,13 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         const configured = deps.trial === undefined ? { ...ordered, desk } : trialSetup(ordered, desk);
         if (meeting === undefined) return configured;
         // A meeting hears the character's name, as the opening line and the shown name say (PANT-2801).
+        // In a meeting whom it answers for is said apart, so the assistant's name is the one it goes by.
+        const { assistantName: _apart, ...inMeeting } = configured;
         const named = {
-          ...configured,
+          ...inMeeting,
           receptionistName:
             paired !== undefined
-              ? configured.receptionistName
+              ? paired.assistant.name
               : (meeting.speakingName ?? meetingSpeakingName(configured.receptionistName, character)),
         };
         const forward = meeting.mayForward && meeting.allowed?.('forward') !== false;

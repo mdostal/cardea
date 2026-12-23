@@ -2,7 +2,7 @@
 
 An **assistant** is who answers: the name callers hear, a manner (tone and a short bio) and, optionally, the installed character of one of your receptionists (look, voice, manner). An install has one list of assistants.
 
-A **role** is what is answered: a receptionist, with its audience (people outside, or the team only), its job, knowledge levels, permissions, rules and memory. The walls between receptionists (D10, D58, D103) stay where they are. The assistant never changes what a role may know, say or do (D108).
+A **role** is what is answered: a receptionist, with its audience (people outside, or the team only), its job, knowledge levels, permissions, rules and memory. The walls between receptionists (D10, D58, D103) stay where they are. The assistant never changes what a role may know, say or do (D108). Callers still hear whom the role answers for: "Hello, this is Ada, the automated assistant for Example Studio." A greeting you wrote yourself stays as written.
 
 ## Setup order
 
@@ -70,6 +70,8 @@ An inside role is never given a public line (PANT-3339):
 - at start, a number stored for an inside role is not pointed at the public address.
 
 A conversation with an inside role counts as verified inside only on a path that only the operator talks to (the operator's own console). On any other path, such as a number bound before, a guest channel or a try-it page, the role reads only what a guest may hear: no private, judgement or per-contact knowledge level and no account values, as for an outside persona. An unknown caller who reaches an inside role gets nothing internal.
+
+Storing an assistant is confirmed by a person in the same way, because callers hear its name and manner.
 
 ## Existing receptionists
 
