@@ -1,7 +1,15 @@
 id: d4-booking-contract
 epic: cardea-s4-daily-use
 title: 'Offer times and book on a call: contract, behaviour and Cal.com'
-status: pending
+status: done
+ticket: PANT-2588
+proof:
+- apps/receptionist/test/conformance/booking.test.ts
+- apps/receptionist/test/booking/on-a-call.test.ts
+- apps/receptionist/test/booking/only-offered.test.ts
+- apps/receptionist/test/booking/hold.test.ts
+- apps/receptionist/test/booking/no-leak.test.ts
+- apps/receptionist/test/booking/surfaces.test.ts
 complexity: large
 methodology: bdd
 depends_on: ['d4-calendar-calcom']

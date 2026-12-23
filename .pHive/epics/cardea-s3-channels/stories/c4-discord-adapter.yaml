@@ -1,7 +1,19 @@
 id: c4-discord-adapter
 epic: cardea-s3-channels
 title: Discord text channel behind the same contract
-status: pending
+status: done
+ticket: PANT-2418
+proof:
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/adapters/channel/discord/package.test.ts
+- apps/receptionist/test/conformance/message-channel.test.ts
+- apps/receptionist/test/adapters/channel/discord/connection.test.ts
+- apps/receptionist/test/adapters/channel/discord/identity.test.ts
+- apps/receptionist/test/adapters/channel/discord/conversation.test.ts
+- apps/receptionist/test/adapters/channel/discord/wizard.test.ts
+- apps/receptionist/test/adapters/channel/discord/secrets.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

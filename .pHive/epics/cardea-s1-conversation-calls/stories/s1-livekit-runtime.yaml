@@ -1,7 +1,17 @@
 id: s1-livekit-runtime
 epic: cardea-s1-conversation-calls
 title: 'voice_runtime.livekit: talk to the receptionist by voice in a browser on this machine'
-status: pending
+status: done
+ticket: PANT-2292
+proof:
+- apps/receptionist/test/adapters/livekit/bridge.test.ts
+- apps/receptionist/test/adapters/livekit/talk-server.test.ts
+- apps/receptionist/test/adapters/livekit/supervisor.test.ts
+- apps/receptionist/test/adapters/livekit/terminate.test.ts
+- apps/receptionist/test/adapters/livekit/conformance.test.ts
+- apps/receptionist/test/adapters/livekit/forward-simulated.test.ts
+- apps/receptionist/test/adapters/livekit/descriptor.test.ts
+- apps/receptionist/test/boundary/livekit-single-import.test.ts
 complexity: large
 methodology: bdd
 depends_on:

@@ -1,7 +1,19 @@
 id: c4-telegram-adapter
 epic: cardea-s3-channels
 title: Telegram text channel behind the same contract
-status: pending
+status: done
+ticket: PANT-2417
+proof:
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/adapters/channel/telegram/package.test.ts
+- apps/receptionist/test/conformance/message-channel.test.ts
+- apps/receptionist/test/adapters/channel/telegram/connection.test.ts
+- apps/receptionist/test/adapters/channel/telegram/identity.test.ts
+- apps/receptionist/test/adapters/channel/telegram/conversation.test.ts
+- apps/receptionist/test/adapters/channel/telegram/wizard.test.ts
+- apps/receptionist/test/adapters/channel/telegram/secrets.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

@@ -1,7 +1,22 @@
 id: j3-hosted-bot-join
 epic: cardea-s2-meetings
 title: Joining by link with a hosted meeting-bot service
-status: pending
+status: done
+ticket: PANT-2499
+proof:
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/conformance/meeting-join.test.ts
+- apps/receptionist/test/public/joiner-routes.test.ts
+- apps/receptionist/test/adapters/meet-hosted/signature.test.ts
+- apps/receptionist/test/adapters/meet-hosted/create.test.ts
+- apps/receptionist/test/adapters/meet-hosted/events.test.ts
+- apps/receptionist/test/adapters/meet-hosted/speech.test.ts
+- apps/receptionist/test/adapters/meet-hosted/leave.test.ts
+- apps/receptionist/test/adapters/meet-hosted/retries.test.ts
+- apps/receptionist/test/wizard/meet-hosted.test.ts
+- apps/receptionist/test/adapters/meet-hosted/secret.test.ts
 complexity: large
 methodology: bdd
 depends_on:

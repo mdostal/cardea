@@ -8,7 +8,6 @@ depends_on:
 - s14-sync-engine
 wave: S14-W5
 action_id: S14-10
-ticket: TBD
 description: |
   WHAT. Operations `blocks.sync --dry-run [--rule] [--initial-fill N]`, `blocks.list <connection>`, `blocks.remove-all <connection> [--rule]`, `blocks.undo <run>`, `blocks.runs` and `blocks.run <id>`.
   WHY. PANT-2553 ask 6. Grill G6, G8.

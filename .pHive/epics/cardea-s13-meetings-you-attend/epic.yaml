@@ -1,6 +1,6 @@
 name: cardea-s13-meetings-you-attend
 title: Meetings you attend
-status: planned
+status: in_progress   # fourteen stories shipped (five under S2 and S10, s13-contacts-sink as PANT-2760, and the eight recorded by PANT-3257); the rest are pending (reconciled 2026-12-22, PANT-3257)
 target_codebase: .
 methodology: bdd
 depends_on_epic: cardea-s10-live-meetings

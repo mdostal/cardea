@@ -1,7 +1,14 @@
 id: s8-install-contact-identity
 epic: cardea-s8-install-knowledge
 title: One contact identity per install
-status: pending
+status: done
+ticket: PANT-2623
+proof:
+- apps/receptionist/test/store/install-contact-id.test.ts
+- apps/receptionist/test/store/migrate-contact-ids.test.ts
+- apps/receptionist/test/data-handling/forget-install.test.ts
+- apps/receptionist/test/channels/shared-memory/two-receptionists.test.ts
+- apps/receptionist/test/acceptance/channels-isolation.test.ts
 complexity: high
 methodology: bdd
 depends_on: []

@@ -2,7 +2,12 @@ id: ui-approvals-queue
 epic: cardea-s1-conversation-calls
 title: 'Approvals queue screen: what waits for approval, when it expires and the exact terminal command, with no way
   to approve in the browser'
-status: pending
+status: done
+ticket: PANT-2304
+proof:
+- apps/operator-ui/test/screens/approvals.test.tsx
+- apps/operator-ui/test/build/no-approve-call.test.ts
+- apps/operator-ui/test/api/pending-notice.test.tsx
 complexity: small
 methodology: bdd
 depends_on:

@@ -1,7 +1,22 @@
 id: c4-channels-acceptance
 epic: cardea-s3-channels
 title: Acceptance run for text channels and agent-to-agent, contract freeze and handoff
-status: pending
+status: done
+ticket: PANT-2419
+proof:
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/acceptance/channels.test.ts
+- apps/receptionist/test/conformance/message-channel.test.ts
+- apps/receptionist/test/contracts/message-channel-frozen.test.ts
+- apps/receptionist/test/acceptance/channels-approvals.test.ts
+- apps/receptionist/test/acceptance/channels-safety.test.ts
+- apps/receptionist/test/acceptance/channels-isolation.test.ts
+- apps/receptionist/test/acceptance/channels-erase.test.ts
+- apps/operator-ui/test/live/text-session.test.tsx
+- apps/receptionist/test/acceptance/channels-secrets.test.ts
+- apps/receptionist/test/acceptance/channels-docs.test.ts
 complexity: medium
 methodology: bdd
 depends_on:
@@ -69,7 +84,7 @@ acceptance_criteria:
   > "erasing a person removes links"'
 - 'C4.100 — Given a live text session fixture, When the operator UI''s live panel and call list render and a takeover is
   started, Then the session shows kind `message` and its channel id, caller text is rendered as text, and the operator''s
-  line is sent through the takeover operation. Test: `apps/operator-ui/src/live/text-session.test.tsx` > "text sessions
+  line is sent through the takeover operation. Test: `apps/operator-ui/test/live/text-session.test.tsx` > "text sessions
   in the live view"'
 - 'C4.101 — Given the whole acceptance run, When logs, events, records, API responses and database files are scanned, Then
   no platform token, signing secret, peer token or pairing code appears outside the secret store, and tokens and codes at

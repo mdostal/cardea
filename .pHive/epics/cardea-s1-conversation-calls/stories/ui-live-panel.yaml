@@ -2,7 +2,17 @@ id: ui-live-panel
 epic: cardea-s1-conversation-calls
 title: 'Live call side panel: the transcript as it happens with caller text marked as untrusted data, decisions, monitor
   verdicts, forwarding progress and the outcome'
-status: pending
+status: done
+ticket: PANT-2309
+proof:
+- apps/operator-ui/test/live/panel-replay.test.tsx
+- apps/operator-ui/test/live/panel-untrusted.test.tsx
+- apps/operator-ui/test/live/panel-forward.test.tsx
+- apps/operator-ui/test/live/header.test.tsx
+- apps/operator-ui/test/live/panel-resume.test.tsx
+- apps/operator-ui/test/live/panel-sessions.test.tsx
+- apps/operator-ui/test/live/a11y.test.tsx
+- apps/operator-ui/test/build/no-server-import.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

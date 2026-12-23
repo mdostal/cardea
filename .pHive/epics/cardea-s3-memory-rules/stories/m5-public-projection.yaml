@@ -1,7 +1,17 @@
 id: m5-public-projection
 epic: cardea-s3-memory-rules
 title: 'Public projection: the only knowledge a caller can hear, on its own code path, with leak tests'
-status: pending
+status: done
+ticket: PANT-2372
+proof:
+- apps/receptionist/test/knowledge/projection.test.ts
+- apps/receptionist/test/knowledge/guarded.test.ts
+- apps/receptionist/test/knowledge/leak/twin.test.ts
+- apps/receptionist/test/knowledge/leak/provenance.test.ts
+- apps/receptionist/test/boundary/knowledge-imports.test.ts
+- apps/receptionist/test/knowledge/rebuild.test.ts
+- apps/receptionist/test/knowledge/leak/external.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

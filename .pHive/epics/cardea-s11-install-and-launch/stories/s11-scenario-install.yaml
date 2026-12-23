@@ -1,0 +1,18 @@
+id: s11-scenario-install
+epic: cardea-s11-install-and-launch
+title: "Build a real install from a scenario file, with approvals waiting at the terminal"
+status: done
+ticket: PANT-2797
+proof:
+- apps/receptionist/test/control/approval-surfaces.test.ts
+- apps/receptionist/test/control/approvals.test.ts
+- apps/receptionist/test/control/audit-via.test.ts
+- apps/receptionist/test/live/browser-session.test.ts
+- apps/receptionist/test/research/levels-suite.test.ts
+- apps/receptionist/test/settings/recording.test.ts
+- test/scripts/docs-check.test.ts
+description: |
+  Shipped as PANT-2797 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2797, pass in scripts/verify."

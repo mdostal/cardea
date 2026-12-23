@@ -1,0 +1,13 @@
+id: s13-inbound-acceptance
+epic: cardea-s13-inbound-desk
+title: "S13.13 Scripted acceptance of the five inbound fixtures, also with no pipeline product and no Rolodex"
+status: done
+ticket: PANT-2948
+proof:
+- apps/receptionist/test/e2e/inbound-desk.test.ts
+description: |
+  Shipped as PANT-2948 (pull request #355) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and the test that proves it. The acceptance runs as
+  the acceptance:inbound step of scripts/verify; docs/plan.md, S13.13.
+acceptance_criteria:
+- "The tests under proof, added or changed by PANT-2948, pass in scripts/verify."
