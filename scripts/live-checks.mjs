@@ -210,7 +210,8 @@ export function meetingEvidence(root, ledger, { date = new Date().toISOString().
   if (!isDate(check.date) || problems.length > 0)
     return { proven: false, reason: `the recorded L1 pass is incomplete (${problems[0] ?? 'no date'})` };
   const age = (Date.parse(date) - Date.parse(check.date)) / 86_400_000;
-  if (!Number.isFinite(age) || age < 0) return { proven: false, reason: `the L1 pass of ${check.date} is after ${date}` };
+  if (!Number.isFinite(age) || age < 0)
+    return { proven: false, reason: `the L1 pass of ${check.date} is after ${date}` };
   if (age > MEETING_FRESH_DAYS)
     return { proven: false, reason: `the L1 pass of ${check.date} is older than ${MEETING_FRESH_DAYS} days` };
   if (!isAncestor(root, check.commit, head))
