@@ -1,10 +1,10 @@
 // @vitest-environment node
 // S12.01: the real build, served by the real operator listener, is an installable app: the page
 // links the manifest, the manifest names the app with the brand's colours from the design tokens and
-// the Doorway Voice icons, and the page registers the service worker from the app's own directory.
+// the Doorway Voice icons, and the page registers the service worker from the app's base.
 // The public listener serves none of it. (`apps/receptionist/test/http/pwa-listener.test.ts` runs the
 // same checks against the running service with both listeners up.)
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
@@ -54,7 +54,9 @@ describe('S12.01 installable from the operator listener', () => {
     const html = page.body;
     expect(html).toContain('<link rel="manifest" href="./manifest.webmanifest" />');
     expect(html).toContain(`<meta name="theme-color" content="${tokenColour('primary')}" />`);
-    expect(html).toMatch(/<script id="vite-plugin-pwa:register-sw" src="\.\/registerSW\.js"><\/script>/);
+    // No generated `registerSW.js`: the bundle registers the worker from the app's base (PANT-3321).
+    expect(html).not.toContain('registerSW');
+    expect(existsSync(join(dist, 'registerSW.js'))).toBe(false);
 
     // The manifest: the app's name, its scope and start inside /ui/, its own window, the brand colours.
     const response = await get(operator, '/ui/manifest.webmanifest');
@@ -89,11 +91,8 @@ describe('S12.01 installable from the operator listener', () => {
       expect(pngSize(file.rawPayload), icon.src).toBe(icon.sizes);
     }
 
-    // The worker: registered from ./sw.js with scope ./ (that is /ui/, which holds the start address
-    // and nothing of /api/), served fresh, and with a fetch handler as installing expects.
-    const register = await get(operator, '/ui/registerSW.js');
-    expect(register.statusCode).toBe(200);
-    expect(register.body).toContain("navigator.serviceWorker.register('./sw.js', { scope: './' })");
+    // The worker: registered from /ui/sw.js with scope /ui/ (which holds the start address and nothing
+    // of /api/, `test/app/register-sw.test.ts`), served fresh, and with a fetch handler as installing expects.
     const worker = await get(operator, '/ui/sw.js');
     expect(worker.statusCode).toBe(200);
     expect(worker.headers['content-type']).toMatch(/javascript/);
@@ -105,17 +104,31 @@ describe('S12.01 installable from the operator listener', () => {
     expect((await get(operator, `/ui/${runtime}.js`)).statusCode).toBe(200);
   });
 
+  it('a deep link finds the manifest and icons it names relatively (PANT-3321)', async () => {
+    const operator = uiServer(await initialised(), { dist });
+    const page = await get(operator, '/ui/settings/setup');
+    expect(page.statusCode).toBe(200);
+    const href = page.body.match(/<link rel="manifest" href="([^"]+)"/)?.[1] as string;
+    const manifestPath = new URL(href, 'https://cardea.example.test/ui/settings/setup').pathname;
+    expect(manifestPath).toBe('/ui/settings/manifest.webmanifest');
+    const manifest = await get(operator, manifestPath);
+    expect(manifest.headers['content-type']).toMatch(/^application\/manifest\+json/);
+    expect(manifest.headers['cache-control']).toBe('no-cache');
+    expect(manifest.body).toBe(readFileSync(join(dist, 'manifest.webmanifest'), 'utf8'));
+    expect((await get(operator, '/ui/settings/icon-192.png')).headers['content-type']).toBe('image/png');
+    // The page and the worker are never stood in for one level down: a worker there would have a narrower scope.
+    expect((await get(operator, '/ui/settings/sw.js')).headers['content-type']).toMatch(/^text\/html/);
+  });
+
   it('public listener serves neither manifest nor worker', async () => {
     const open = track(createPublicServer());
     for (const url of [
       '/ui/',
       '/ui/manifest.webmanifest',
       '/ui/sw.js',
-      '/ui/registerSW.js',
       '/ui/icon-192.png',
       '/manifest.webmanifest',
       '/sw.js',
-      '/registerSW.js',
     ]) {
       const response = await get(open, url);
       expect(response.statusCode, url).toBe(404);

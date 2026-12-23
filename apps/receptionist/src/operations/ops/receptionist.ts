@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';
 import { extendUiSession } from '../../home/token.js';
+import { SETUP_STOPPED } from '../../wizard/runner.js';
 import { contextAsksAreEmpty } from '../../wizard/steps/context-asks.js';
 import { soundIsDefault } from '../../wizard/steps/sound.js';
-import { ForbiddenOperationError, OperationError } from '../registry.js';
+import { ForbiddenOperationError, OperationError, RefusedOperationError } from '../registry.js';
 import { mayReach, type Operation } from '../types.js';
 import { blurbField, brandField, receptionistStateField, slugField } from './fields.js';
 import { answerValue, notesOf, plainSetup, setupNotes, setupRequest } from './setup.js';
@@ -41,7 +42,11 @@ export const receptionistAddOperation: Operation<typeof addInput, typeof addOutp
       if (rows.some((row) => !mayReach(ctx, row.slug))) throw new ForbiddenOperationError('receptionist.add');
     }
     const result = await ctx.services.createReceptionist(ctx.home, setupRequest(ctx, plainSetup.answers(answers)));
-    if (!result.ok) throw new OperationError(result.reason);
+    if (!result.ok) {
+      // Which question stopped the setup is said on every surface; what a failed apply says is not.
+      if (result.reason.startsWith(SETUP_STOPPED)) throw new RefusedOperationError(result.reason);
+      throw new OperationError(result.reason);
+    }
     if (ctx.receptionists !== undefined && ctx.tokenId !== undefined) {
       extendUiSession(ctx.home, ctx.tokenId, result.slug);
     }
