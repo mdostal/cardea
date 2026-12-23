@@ -1,7 +1,7 @@
 id: s13-desk-mail-calls
 epic: cardea-s13-inbound-desk
 title: "Route shared mail and incoming calls through the desk (S13.20)"
-status: in_review
+status: done
 ticket: PANT-3243
 proof:
 - apps/receptionist/test/desk/mail-calls.test.ts
