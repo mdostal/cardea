@@ -152,6 +152,18 @@ export function meetingGoodbyeLine(name?: string): string {
 /** Said once when what was heard twice in a row could not have been words (PANT-3314). */
 export const MEETING_UNCLEAR_LINE = 'Sorry, I could not make that out.';
 
+/**
+ * Said once to somebody who speaks a language it does not (PANT-3314): which languages it speaks, and the offer
+ * of a message it makes to everyone. `languages` are names as people say them ("English").
+ */
+export function meetingLanguagesLine(languages: readonly string[], answersFor: string): string {
+  const spoken =
+    languages.length <= 1
+      ? (languages[0] ?? 'English')
+      : `${languages.slice(0, -1).join(', ')} and ${languages.at(-1) as string}`;
+  return `Sorry, I only speak ${spoken}. I can take a message for ${answersFor}.`;
+}
+
 /** The one read-back of a name the captions may have misheard (PANT-2716). */
 export function meetingNameReadBack(name: string): string {
   return `Did I get that right: ${name}?`;

@@ -5,7 +5,7 @@
 // asked in its last two turns, a request for a name it already has, a goodbye when it is not leaving).
 // English, like the other fixed phrases. What is said is outside text: it is only ever compared here.
 import { isDirectQuestion, namesReceptionist } from './addressed.js';
-import { clauses, plain, READ_MAX_CHARS } from './text.js';
+import { clauses, plain } from './text.js';
 
 /** Sounds that carry no words. */
 const FILLERS = new Set(['um', 'umm', 'uh', 'uhh', 'uhm', 'er', 'erm', 'hmm', 'hm', 'mm', 'mhm', 'ah', 'eh', 'oh']);
@@ -284,41 +284,3 @@ export function saysGoodbye(text: string): boolean {
   return parts.every((part) => GOODBYE_PART.test(part));
 }
 
-/** The scripts whose letters are told apart; a letter in none of them counts as its own. */
-const SCRIPTS = [
-  /\p{Script=Latin}/u,
-  /\p{Script=Cyrillic}/u,
-  /\p{Script=Greek}/u,
-  // Japanese writes in Han and kana together; they count as one.
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
-  /\p{Script=Hangul}/u,
-  /\p{Script=Arabic}/u,
-  /\p{Script=Hebrew}/u,
-  /\p{Script=Devanagari}/u,
-  /\p{Script=Thai}/u,
-];
-
-function scriptsOf(text: string): number[] {
-  const counts = new Array<number>(SCRIPTS.length + 1).fill(0);
-  for (const char of text.slice(0, READ_MAX_CHARS)) {
-    if (!/\p{L}/u.test(char)) continue;
-    const index = SCRIPTS.findIndex((script) => script.test(char));
-    counts[index < 0 ? SCRIPTS.length : index] = (counts[index < 0 ? SCRIPTS.length : index] ?? 0) + 1;
-  }
-  return counts;
-}
-
-/**
- * True when what was heard cannot be what somebody said to it (PANT-3314): most of its letters are in another
- * script than the receptionist's own lines, as when the captions write a burst of noise as a few characters of
- * another language. It is not answered as if it were words.
- */
-export function unintelligible(text: string, ownLine: string): boolean {
-  const own = scriptsOf(ownLine);
-  const ownScript = own.indexOf(Math.max(...own));
-  if ((own[ownScript] ?? 0) === 0) return false;
-  const heard = scriptsOf(text);
-  const letters = heard.reduce((sum, count) => sum + count, 0);
-  if (letters === 0) return false;
-  return (heard[ownScript] ?? 0) / letters < 0.5;
-}
