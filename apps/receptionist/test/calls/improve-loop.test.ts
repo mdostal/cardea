@@ -345,6 +345,9 @@ describe('the improvement loop (PANT-3287)', () => {
     expect(kindOfKey('response_rules.may_respond')).toBe('protected');
     expect(r.approvals).toHaveLength(1);
     expect(r.approvals[0]).toMatchObject({ operation: 'calls.improve.apply', receptionistSlug: 'front-desk' });
+    // PR #460 review finding 2: only the loop's own request says tested; its summary names keys, never drafted text.
+    expect(r.approvals[0]?.summary).toMatch(/^Tested by this install's improvement loop\./);
+    expect(r.approvals[0]?.summary).not.toContain('short');
     // The slug goes with it, so the terminal runs calls.improve.apply on the same receptionist.
     expect(r.approvals[0]?.input).toEqual({
       slug: 'front-desk',
