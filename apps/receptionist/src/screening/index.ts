@@ -63,6 +63,7 @@ export {
 export {
   ANSWERING_RULES_VERSION,
   type AnsweringRules,
+  audienceText,
   CHATTINESS_RULES_SUFFIX,
   deskSectionOf,
   FILLERS_RULES_SUFFIX,

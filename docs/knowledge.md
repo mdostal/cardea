@@ -23,6 +23,21 @@ cardea knowledge import studio notes.yaml --level role
 
 For a per-contact entry supply `--contact-id` on add or `contact_id` on each YAML row. A row's `level` overrides the import default. The CLI, API and MCP share `settings.set`, `settings.install.set`, `knowledge.add` and `knowledge.import`. Grant and catalogue changes and explicit level assignments need terminal approval. Remote requests create pending approvals. The operator UI lists entry ids and levels without sending the bodies.
 
+## Outside and inside personas
+
+A receptionist can say who it speaks for with `persona.audience` (PANT-3315). An **outside** persona speaks for the company to people outside it: it may go into depth on what the company does, but only from sayable levels that are not per contact, which is `public` and any sayable level you add. An **inside** persona is for the team and reads the levels it is granted by the rules above, so meeting figures, finances or team notes belong at `receptionist`, `role` or `private` and only an inside persona is given them. Without the setting nothing changes.
+
+The wall is the knowledge level, checked in code. For an outside persona the level reader drops every internal level whatever the grant list says, so a grant written straight into the settings document never opens it, and account lookups stay off. `settings.set` also refuses to make a receptionist outside while it holds an internal grant, and refuses an internal grant while it is outside, naming the levels to withdraw. The model reads one sentence for the persona in the operator block, below the fixed rules; for an outside persona it says to decline internal questions and offer to pass them on.
+
+```sh
+cardea settings set studio knowledge.levels public
+cardea settings set studio persona.audience outside
+cardea settings set team-desk persona.audience inside
+cardea settings set studio persona.audience none
+```
+
+`persona.audience` is protected like the rest of the persona: it needs a person at the terminal, and API and MCP calls only create a pending approval. `test/knowledge/persona-wall.test.ts` shows that an outside persona reaches no internal entry on any path, even with every level granted.
+
 ## Entries
 
 An entry has:

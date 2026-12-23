@@ -311,6 +311,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           ? {}
           : { knowledgeDrafts: improve.knowledge_drafts }),
         ...referralOf(persona),
+        ...(persona.audience === undefined ? {} : { audience: persona.audience }),
         ...(persona.playbook === undefined ? {} : { playbook: persona.playbook }),
       };
     };

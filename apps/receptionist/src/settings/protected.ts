@@ -101,6 +101,8 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'persona.referral.we_pay': 'persona',
   'persona.referral.they_pay': 'persona',
   'persona.playbook': 'persona',
+  // Outside or inside: which knowledge levels the persona can read at all (PANT-3315, D58).
+  'persona.audience': 'persona',
   // The operator's words a context-first ask is drafted from, the same as the standing offer (PANT-2946, G29).
   'context_asks.opening': 'context_asks',
   'context_asks.compensation': 'context_asks',
