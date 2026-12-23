@@ -110,12 +110,19 @@ export interface MeetingBehaviourDeps {
   operatorAttends?: boolean;
   /** What is being kept of the meeting now. */
   kept?(): Kept | undefined;
+  /**
+   * A setup interview (S16-09): it speaks with everybody there, what it says is said whole, and a short
+   * answer counts however long it took. Leaving when asked and the recording answers stay as they are.
+   */
+  interview?: boolean;
   /** The languages it speaks, as codes (`meetingLanguages`); `any` takes the caller's. English by default. */
   languages?: readonly string[] | 'any';
 }
 
 export interface MeetingBehaviour {
   readonly names: MeetingNames;
+  /** A setup interview is held here. */
+  readonly interview?: boolean;
   /** How it is in the meeting now; with `auto` it changes as people come and go (PANT-3281). */
   stance(): Stance;
   welcomeLines(): { notice: string; purpose: string };
@@ -182,13 +189,16 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   const deafNoticeMs = deps.deafNoticeMs ?? DEAF_NOTICE_MS;
   const keptNow = (): Kept => deps.kept?.() ?? { notes: true, audio: false };
   const voices = new Set<string>();
+  const interview = deps.interview === true;
   /** How many others are there now, where the way in counts them. */
   let present: number | undefined;
-  /** It answers only what is said to it: always, or since a second person spoke. */
+  /** It answers only what is said to it: always, or since a second person spoke. A setup interview speaks with everybody there. */
   const alwaysAddressed =
-    deps.listen === 'addressed' || deps.operatorAttends === true || (deps.otherAttendees ?? 0) > CONVERSATION_PEOPLE;
+    !interview &&
+    (deps.listen === 'addressed' || deps.operatorAttends === true || (deps.otherAttendees ?? 0) > CONVERSATION_PEOPLE);
   // One person left of several, or one who came back under another name, is not a group.
-  const onlyAddressed = (): boolean => alwaysAddressed || (voices.size > 1 && !(present !== undefined && present <= 1));
+  const onlyAddressed = (): boolean =>
+    alwaysAddressed || (!interview && voices.size > 1 && !(present !== undefined && present <= 1));
   let reportsParticipants = true;
   /** Whether it hosts this meeting, asked when somebody wants it ended. */
   let realtimeAllowed = (name: string): boolean => name === 'end' || name === 'look_up';
@@ -252,7 +262,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   const again = (): string => {
     announcedAt = clock.now();
     somebodyCame = false;
-    const whole = openedToNobody && !heard;
+    const whole = openedToNobody && !heard && !interview;
     openedToNobody = false;
     // Whoever comes later hears what it is and that it takes notes, not the whole opening again (PANT-3285).
     return whole ? meetingOpening(names, keptNow(), !onlyAddressed(), stance()) : meetingAnnouncement(names, keptNow());
@@ -282,6 +292,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
    * per new fact.
    */
   const shape = (text: string, ending: boolean, party: string, facts = '', greetedBy = false): string => {
+    if (interview) return text;
     const kept: string[] = [];
     const hosting = stance() === 'host';
     const recall = asksForRecall(party);
@@ -326,7 +337,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
    */
   let movedOn = 0;
   const moveOn = (reply: string, out: string): string => {
-    if (stance() !== 'host') return out;
+    if (interview || stance() !== 'host') return out;
     const left = sentencesOf(out);
     const echoed = sentencesOf(reply).some((sentence) => withoutEcho(sentence) !== sentence);
     if (left.length === 0 ? !echoed : !left.every(isDeadEnd)) return out;
@@ -341,7 +352,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     const asked =
       last === undefined
         ? (opening ?? '')
-        : clock.now() <= last.until && isDirectQuestion(last.said)
+        : (interview || clock.now() <= last.until) && isDirectQuestion(last.said)
           ? last.said
           : undefined;
     return isFragment(text, { receptionistName: names.receptionistName, asked });
@@ -583,7 +594,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
               if (closing !== '') yield* answer(closing);
               reply = undefined;
             }
-            if (inner.outcome()?.action.type !== 'forward') {
+            // An interview says its own goodbye.
+            if (!interview && inner.outcome()?.action.type !== 'forward') {
               yield line(meetingLeavingLine(names.receptionistName, names.openingLine !== undefined));
             }
           }
@@ -671,6 +683,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
 
   return {
     names,
+    interview,
     stance,
     welcomeLines: () => ({
       notice: meetingAnnouncement(names, keptNow()),

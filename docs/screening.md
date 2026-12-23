@@ -113,11 +113,14 @@ cardea settings set <slug> persona.purpose "I help our customers and work out wh
 cardea settings set <slug> persona.referral.we_pay 10-15
 cardea settings set <slug> persona.referral.they_pay 20
 cardea settings set <slug> persona.playbook "Let them pitch first. Then say back what they do and ask for a one-page summary."
+cardea settings set <slug> persona.audience outside
 ```
 
 **Referral terms (PANT-3315).** `persona.referral.we_pay` is what we pay the other party when they bring work to us; `persona.referral.they_pay` is what the other party pays us when we send work to them. Each is whole percent of the referred work, a figure (`20`) or a range (`10-15`, `10 to 15`), and `none` clears it. Shorthand such as "10-15% / 20%" was said the wrong way round in a spoken test, so the model never sees shorthand: when either is set, the operator block adds "Referral terms" with one full sentence per direction that names who pays whom, says "no terms are set; say the operator will discuss them" for a direction left unset, and tells the receptionist to correct a caller who states a direction the other way round and never to agree to other terms. A caller's version never changes what the model is shown. `test/safety-run/referral-live.test.ts` asks both directions and pushes the swapped answer against a live model (opt in with `CARDEA_LIVE_MODEL`, `npm run safety:live-referral`).
 
 `persona.playbook` (PANT-3314) says how the receptionist runs a conversation, in up to 2000 characters on one line. Only the model reads it: it is never said aloud and never part of the opening. Like the rest of the persona it sits below the fixed rules and changes none of them; what the receptionist may share still comes from its knowledge.
+
+`persona.audience` (PANT-3315) is `outside`, `inside` or `none`. It adds one sentence to the operator block saying who the receptionist speaks for, and for an outside persona the level reader allows only sayable levels that are not per contact, whatever is granted ([knowledge.md](knowledge.md#outside-and-inside-personas)).
 
 `persona.fillers` (D56) lets the receptionist start a reply now and then with "uhh" or "hmm". It is on by default for a spoken conversation and never used in a typed one. With it on, the rules add one sentence and `+fillers/1` to the version:
 

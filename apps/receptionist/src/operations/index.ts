@@ -62,6 +62,7 @@ import {
 } from './ops/existing-numbers.js';
 import { HANDOVER_OPERATIONS } from './ops/handover.js';
 import { initOperation } from './ops/init.js';
+import { intakeDraftOperation, intakeListOperation, intakeRemoveOperation, intakeShowOperation } from './ops/intake.js';
 import { KNOWLEDGE_OPERATIONS, knowledgePublicOperation } from './ops/knowledge.js';
 import { KNOWLEDGE_DRAFT_OPERATIONS } from './ops/knowledge-draft.js';
 import {
@@ -164,6 +165,10 @@ export const ALL_OPERATIONS = [
   callsReviewOperation,
   callsReviewsOperation,
   callsReviewExportOperation,
+  intakeListOperation,
+  intakeShowOperation,
+  intakeDraftOperation,
+  intakeRemoveOperation,
   callsJudgeOperation,
   callsScoreOperation,
   callsImproveOperation,
