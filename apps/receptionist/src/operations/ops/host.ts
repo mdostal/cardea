@@ -1,13 +1,15 @@
 import { randomBytes } from 'node:crypto';
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import { DIGITALOCEAN, doRegion, doSize, dropletId } from '../../adapters/host/digitalocean.js';
 import { code, HETZNER, resourceId } from '../../adapters/host/hetzner.js';
 import { cubePlan, datacenterId, IONOS, location as ionosLocation } from '../../adapters/host/ionos.js';
 import { OVH, regions, serviceName } from '../../adapters/host/ovh-us.js';
 import { instanceId, VULTR, vultrPlan, vultrRegion } from '../../adapters/host/vultr.js';
-import { OrderNotPlaced } from '../../contracts/host.js';
+import { ovhWalkthrough } from '../../adapters/host/ovh-keys.js';
+import { type HostCredential, KeyProblem, OrderNotPlaced } from '../../contracts/host.js';
 import { rentSummary } from '../../where/rental.js';
 import { OperationError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
@@ -64,11 +66,19 @@ const target = z
   );
 const inspection = z.strictObject({ service: serviceId, state: z.string() });
 const releaseOutput = z.strictObject({ termination: z.enum(['requested', 'confirmed']), next: z.string() });
-const tokenField = { name: 'ovhAccessToken', label: 'OVH US OAuth access token', required: true };
+// The three values OVH's key page shows (PANT-3358); an OAuth access token still goes in the first.
+const ovhKeys = [
+  { name: 'ovhApplicationKey', label: 'OVH application key (or an OAuth access token)', required: true },
+  { name: 'ovhApplicationSecret', label: 'OVH application secret (blank with an OAuth token)', required: false },
+  { name: 'ovhConsumerKey', label: 'OVH consumer key (blank with an OAuth token)', required: false },
+];
 const projectToken = { name: 'hetznerToken', label: 'Hetzner Cloud project token', required: true };
 const ionosToken = { name: 'ionosToken', label: 'IONOS Cloud API token', required: true };
 const vultrKey = { name: 'vultrApiKey', label: 'Vultr API key', required: true };
 const doToken = { name: 'digitaloceanToken', label: 'DigitalOcean API token', required: true };
+function fields(provider: string) {
+  return provider === OVH ? ovhKeys : [field(provider)];
+}
 function field(provider: string) {
   return provider === HETZNER
     ? projectToken
@@ -78,14 +88,14 @@ function field(provider: string) {
         ? vultrKey
         : provider === DIGITALOCEAN
           ? doToken
-          : tokenField;
+          : ovhKeys[0];
 }
 const protectedCall = {
   surfaces,
   scopes: ['admin'],
   class: 'approval_required',
   mutates: true,
-  terminalSecrets: ({ provider }: { provider: string }) => [field(provider)],
+  terminalSecrets: ({ provider }: { provider: string }) => fields(provider),
   terminalHelp: ({ provider }: { provider: string }) =>
     provider === HETZNER
       ? 'Use a Hetzner project token. Cardea does not save it.'
@@ -95,7 +105,7 @@ const protectedCall = {
           ? 'Use a Vultr API key from Account, API. Cardea does not save it.'
           : provider === DIGITALOCEAN
             ? 'Use a DigitalOcean personal access token with read and write scope (API, Tokens). Cardea does not save it.'
-            : 'Use a short-lived OVH US OAuth access token with permission for this operation. Cardea does not save it.',
+            : ovhWalkthrough(),
 } as const;
 
 function adapterFor(ctx: OperationContext, provider: string) {
@@ -113,10 +123,31 @@ function adapterFor(ctx: OperationContext, provider: string) {
   if (!adapter) throw new OperationError('No host provider available.');
   return adapter;
 }
-function credential(ctx: OperationContext, provider: string, approve = true) {
+function credential(ctx: OperationContext, provider: string, approve = true): Secret {
   const token = ctx.secrets?.get(field(provider).name);
   if (ctx.via !== 'cli' || (approve && ctx.confirmedVia !== 'prompt') || !token?.reveal().trim())
     throw new OperationError('Approve and enter the provider token at the terminal.');
+  return token;
+}
+/** The provider token, or for OVH US the three keys from its key page, as typed at the terminal. */
+function credentials(ctx: OperationContext, provider: string): HostCredential {
+  const first = credential(ctx, provider);
+  if (provider !== OVH) return first;
+  const typed = (name: string) => ctx.secrets?.get(name);
+  return {
+    applicationKey: first,
+    ...(typed('ovhApplicationSecret') ? { applicationSecret: typed('ovhApplicationSecret') as Secret } : {}),
+    ...(typed('ovhConsumerKey') ? { consumerKey: typed('ovhConsumerKey') as Secret } : {}),
+  };
+}
+/** Wrong keys, missing rights or no way to pay, found before anything is ordered or changed (PANT-3358). */
+async function checked(
+  ctx: OperationContext,
+  provider: string,
+  need: 'rent' | 'inspect' | 'release',
+): Promise<HostCredential> {
+  const token = credentials(ctx, provider);
+  await call(async () => adapterFor(ctx, provider).check?.(need, token));
   return token;
 }
 // Never return a provider response body or transport exception to a caller.
@@ -125,6 +156,8 @@ async function call<T>(run: () => Promise<T>): Promise<T> {
     return await run();
   } catch (error) {
     if (error instanceof OperationError) throw error;
+    // Cardea's own words naming the step to redo, never a provider body.
+    if (error instanceof KeyProblem) throw new OperationError(error.message);
     throw new OperationError(
       'The provider could not complete the request. Check the offer, permissions and order status before retrying.',
     );
@@ -187,13 +220,15 @@ export const hostRent: Operation<typeof rentInput, typeof rentOutput> = {
   output: rentOutput,
   confirm: { required: () => true, scriptable: false, describe: rentSummary, preview: rentWarning },
   async handler(ctx, input) {
-    const token = credential(ctx, input.provider);
+    credentials(ctx, input.provider);
     const adapter = adapterFor(ctx, input.provider);
     const where = ctx.services.where;
     if (!where) throw new OperationError('The SSH installer is unavailable.');
     const rows = await ctx.services.listReceptionists(ctx.home);
     if (!rows.some((row) => row.slug === input.slug && row.state !== 'removing'))
       throw new OperationError('Choose an existing receptionist before renting.');
+    // Before the claim, so a key or payment problem leaves the approval to retry once it is fixed.
+    const token = await checked(ctx, input.provider, 'rent');
     // Claim before spending. A concurrent approval or lost checkout response must never buy twice.
     if (ctx.approvalId) {
       const marker = join(ctx.home, `host-order-${encodeURIComponent(ctx.approvalId)}`);
@@ -282,8 +317,10 @@ export const hostInspect: Operation<typeof target, typeof inspection> = {
     scriptable: false,
     describe: ({ service, provider }) => `Inspect ${provider} server ${service}.`,
   },
-  handler: (ctx, { service, provider }) =>
-    call(() => adapterFor(ctx, provider).inspect(service, credential(ctx, provider))),
+  handler: async (ctx, { service, provider }) => {
+    const token = await checked(ctx, provider, 'inspect');
+    return call(() => adapterFor(ctx, provider).inspect(service, token));
+  },
 };
 export const hostRelease: Operation<typeof target, typeof releaseOutput> = {
   ...protectedCall,
@@ -295,7 +332,7 @@ export const hostRelease: Operation<typeof target, typeof releaseOutput> = {
     provider !== OVH
       ? [field(provider)]
       : [
-          tokenField,
+          ...ovhKeys,
           {
             name: 'terminationToken',
             label: 'Email confirmation token (leave blank to request termination)',
@@ -308,8 +345,9 @@ export const hostRelease: Operation<typeof target, typeof releaseOutput> = {
     describe: ({ service, provider }) => `Terminate ${provider} server ${service}. Data on this server will be lost.`,
   },
   async handler(ctx, { service, provider }) {
+    const token = await checked(ctx, provider, 'release');
     const termination = await call(() =>
-      adapterFor(ctx, provider).release(service, credential(ctx, provider), ctx.secrets?.get('terminationToken')),
+      adapterFor(ctx, provider).release(service, token, ctx.secrets?.get('terminationToken')),
     );
     return {
       termination,

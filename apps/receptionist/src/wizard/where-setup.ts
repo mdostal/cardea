@@ -11,6 +11,7 @@ import type { Answers } from '@cardea/conversation';
 import { DIGITALOCEAN } from '../adapters/host/digitalocean.js';
 import { HETZNER } from '../adapters/host/hetzner.js';
 import { IONOS } from '../adapters/host/ionos.js';
+import { ovhWalkthrough } from '../adapters/host/ovh-keys.js';
 import { OVH, regions } from '../adapters/host/ovh-us.js';
 import { VULTR } from '../adapters/host/vultr.js';
 import { slowModelWarning } from '../adapters/llm/latency.js';
@@ -62,7 +63,11 @@ export async function settleWhere(
       const pending = await withApprovalsStore(home, (store) =>
         store.request({ operation: 'host.rent', receptionistSlug: slug, input, summary, surface: by.via }),
       );
-      return [summary, `Nothing rented yet. To approve at the terminal run cardea approve ${pending.id}`];
+      return [
+        summary,
+        `Nothing rented yet. To approve at the terminal run cardea approve ${pending.id}`,
+        ...ovhWalkthrough().replaceAll('<id>', pending.id).split('\n'),
+      ];
     } catch {
       return ['Could not prepare the rental. Nothing rented. Run cardea host quote to try again.'];
     }

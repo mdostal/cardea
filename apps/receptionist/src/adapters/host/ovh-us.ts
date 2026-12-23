@@ -1,6 +1,7 @@
-import type { AdapterDescriptor, Secret } from '@cardea/conversation';
+import { type AdapterDescriptor, Secret } from '@cardea/conversation';
 import { z } from 'zod';
-import { type HostAdapter, OrderNotPlaced } from '../../contracts/host.js';
+import { type HostAdapter, type HostCredential, KeyProblem, OrderNotPlaced } from '../../contracts/host.js';
+import { missingRights, type OvhKeys, type OvhNeed, ovhSignature, ovhWalkthrough, redo } from './ovh-keys.js';
 
 export const OVH = 'host.ovh-us';
 export const regions = ['US-EAST-VA', 'US-WEST-OR'] as const;
@@ -12,6 +13,36 @@ const catalog = z.object({
   locale: z.object({ currencyCode: z.literal('USD'), subsidiary: z.literal('US') }),
   plans: z.array(z.object({ planCode: z.string() }).passthrough()),
 });
+const credentialInfo = z.object({
+  status: z.string(),
+  rules: z.array(z.object({ method: z.string(), path: z.string() })).max(500),
+});
+
+/** An OVH answer that was not a success; only its status is kept, never its body. */
+class Refused extends Error {
+  constructor(readonly status: number) {
+    super(`OVH US request failed (HTTP ${status}).`);
+  }
+}
+
+/** One OAuth token, or the three keys from OVH's key page; an application key alone is taken as an OAuth token. */
+export function ovhCredential(credential: HostCredential): Secret | OvhKeys {
+  if (credential instanceof Secret) return credential;
+  const value = (name: string) => {
+    const secret = credential[name];
+    return secret?.reveal().trim() ? secret : undefined;
+  };
+  const [applicationKey, applicationSecret, consumerKey] = [
+    value('applicationKey'),
+    value('applicationSecret'),
+    value('consumerKey'),
+  ];
+  if (applicationKey && applicationSecret && consumerKey) return { applicationKey, applicationSecret, consumerKey };
+  const token = value('token') ?? (applicationSecret || consumerKey ? undefined : applicationKey);
+  if (token) return token;
+  throw new KeyProblem(redo.partial);
+}
+
 const plan = z.object({
   configurations: z.array(z.object({ name: z.string(), values: z.array(z.string()) })),
   pricings: z.array(
@@ -26,17 +57,75 @@ const plan = z.object({
   ),
 });
 
-export function ovhUs(send: typeof fetch = fetch): HostAdapter {
-  async function request(path: string, token?: Secret, body?: object): Promise<unknown> {
-    const response = await send(api + path, {
-      method: body ? 'POST' : 'GET',
+export function ovhUs(send: typeof fetch = fetch, now: () => number = Date.now): HostAdapter {
+  // OVH's clock minus this machine's, in seconds: signed requests carry OVH's server time (GET /auth/time).
+  let skew: number | undefined;
+  async function serverTime(): Promise<number> {
+    if (skew === undefined) {
+      const time = z.number().int().positive().parse(await request('/auth/time'));
+      skew = time - Math.floor(now() / 1000);
+    }
+    return Math.floor(now() / 1000) + skew;
+  }
+  async function headers(
+    method: string,
+    url: string,
+    body: string,
+    credential?: HostCredential,
+  ): Promise<Record<string, string>> {
+    if (!credential) return {};
+    const keys = ovhCredential(credential);
+    if (keys instanceof Secret) return { Authorization: `Bearer ${keys.reveal()}` };
+    const timestamp = await serverTime();
+    const consumer = keys.consumerKey.reveal();
+    return {
+      'X-Ovh-Application': keys.applicationKey.reveal(),
+      'X-Ovh-Consumer': consumer,
+      'X-Ovh-Timestamp': String(timestamp),
+      'X-Ovh-Signature': ovhSignature(keys.applicationSecret.reveal(), consumer, method, url, body, timestamp),
+    };
+  }
+  async function request(path: string, token?: HostCredential, body?: object): Promise<unknown> {
+    const method = body ? 'POST' : 'GET';
+    const url = api + path;
+    const text = body ? JSON.stringify(body) : '';
+    const response = await send(url, {
+      method,
       redirect: 'error',
       signal: AbortSignal.timeout(20000),
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token.reveal()}` } : {}) },
-      ...(body ? { body: JSON.stringify(body) } : {}),
+      headers: { 'Content-Type': 'application/json', ...(await headers(method, url, text, token)) },
+      ...(body ? { body: text } : {}),
     });
-    if (!response.ok) throw new Error(`OVH US request failed (HTTP ${response.status}).`);
+    if (!response.ok) throw new Refused(response.status);
     return response.status === 204 ? null : response.json();
+  }
+  // Wrong, expired or under-permitted keys and an account that cannot pay are found before anything is ordered.
+  async function check(need: OvhNeed, credential: HostCredential): Promise<void> {
+    const keys = ovhCredential(credential);
+    const refused = (error: unknown, problem: string) => {
+      if (error instanceof Refused && [400, 401, 403].includes(error.status)) throw new KeyProblem(problem);
+      throw error;
+    };
+    if (keys instanceof Secret) {
+      // An OAuth token's rights cannot be read; one call shows whether OVH takes it at all.
+      await request('/me', keys).catch((error) => refused(error, redo.keys));
+    } else {
+      const info = credentialInfo.parse(
+        await request('/auth/currentCredential', keys).catch((error) => refused(error, redo.keys)),
+      );
+      if (info.status !== 'validated') throw new KeyProblem(redo.expired);
+      const missing = missingRights(info.rules, need);
+      if (missing.length > 0) throw new KeyProblem(redo.rights(missing));
+    }
+    if (need !== 'rent') return;
+    const methods = z
+      .array(z.number())
+      .parse(
+        await request('/me/payment/method?status=VALID', keys).catch((error) =>
+          refused(error, redo.rights(['GET /me/payment/method'])),
+        ),
+      );
+    if (methods.length === 0) throw new KeyProblem(redo.payment);
   }
   async function quote(region: string) {
     z.enum(regions).parse(region);
@@ -60,7 +149,7 @@ export function ovhUs(send: typeof fetch = fetch): HostAdapter {
     // Catalog amounts are hundred-millionths of a currency unit.
     return { provider: OVH, plan: 'VPS-2', region, monthlyUsd: (rate.price / 100000000).toFixed(2) };
   }
-  async function delivered(order: number, token: Secret) {
+  async function delivered(order: number, token: HostCredential) {
     const deadline = Date.now() + 150000;
     const path = `/me/order/${order}/details`;
     for (let attempt = 0; attempt < 30 && Date.now() < deadline; attempt++) {
@@ -78,6 +167,7 @@ export function ovhUs(send: typeof fetch = fetch): HostAdapter {
     return undefined;
   }
   return {
+    check,
     quote,
     async rent(offer, token) {
       const current = await quote(offer.region);
@@ -142,12 +232,12 @@ export const ovhDescriptor: AdapterDescriptor<'host'> = {
     {
       id: 'ovh-us',
       title: 'OVH US',
-      help: 'Enter the OVH US access token at the terminal when approving the order.',
+      help: ovhWalkthrough(),
       fields: [],
     },
   ],
   async doctor() {
-    return [{ level: 'ok', message: 'OVH US uses a terminal token per operation. No saved credentials.' }];
+    return [{ level: 'ok', message: 'OVH US uses keys from OVH’s key page per operation. No saved credentials.' }];
   },
   async create() {
     return ovhUs();

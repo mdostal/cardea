@@ -9,6 +9,7 @@ import type { Answers } from '@cardea/conversation';
 import { DIGITALOCEAN } from '../../adapters/host/digitalocean.js';
 import { HETZNER } from '../../adapters/host/hetzner.js';
 import { IONOS } from '../../adapters/host/ionos.js';
+import { ovhWalkthrough } from '../../adapters/host/ovh-keys.js';
 import { OVH, regions } from '../../adapters/host/ovh-us.js';
 import { VULTR } from '../../adapters/host/vultr.js';
 import { HOST_CAPABILITY } from '../../adapters/planned.js';
@@ -60,7 +61,12 @@ export const PLACE_STEP: CoreWizardStep = {
 const RENT_STEP: CoreWizardStep = {
   id: 'where.provider',
   title: 'Rent a server for me',
-  help: 'Setup shows a monthly quote. No server is ordered until you approve it and enter your provider token at the terminal.',
+  // OVH, the default, gets its walkthrough with links here, word for word what the terminal shows (PANT-3358).
+  help: [
+    'Setup shows a monthly quote. No server is ordered until you approve it at the terminal.',
+    '',
+    ovhWalkthrough(),
+  ].join('\n'),
   fields: [
     {
       name: 'where.provider',
