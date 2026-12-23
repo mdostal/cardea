@@ -1,0 +1,49 @@
+id: s18-private-notes
+epic: cardea-s18-inside-assistant-on-calls
+title: 'Notes reach the live view and a verified Slack direct message, and nowhere else'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s18-notice
+wave: S18-W3
+action_id: S18-03
+ticket: TBD
+description: |
+  WHAT. Notes are shown in the operator live view and, when set up, sent as a Slack direct message to the operator's own Slack user, verified at the terminal.
+  WHY. The operator asked for Slack and the UI. The Slack notice destination today is any channel or DM id, checked for shape only.
+
+  IN SCOPE.
+  - A companion panel in the live view (operator listener, signed-in browsers): the notes, their sources, and their state.
+  - A Slack destination for notes: a direct message with one Slack user. Setting it sends a code to that user; typing it back at the terminal verifies it (D41). A channel id, a group DM or a DM with anybody else is refused.
+  - Push carries only "new note" (s12-push), never the text.
+  - If no verified destination works, the note waits in the live view; it is never sent anywhere else.
+  - Decision 4 of the plan: the full note or "new note" with a link, as a setting; default as the operator decides.
+
+  OUT OF SCOPE. Replies (s18-operator-replies), the live call screen (PANT-3341).
+
+  THE WALL (D58, D108, proposed D109). The inside step may read inside levels; its words go only to the operator's verified destinations. The outside step reads outside levels only, through the reader PANT-3339 enforces, and its input type has no field for inside text. Nothing passes from inside to outside: no note, topic, id, timing or shared budget. The operator is the only bridge.
+
+  SHARED RULES. Text from the call, the chat and Slack comes from outside: data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. Limits are enforced in code, outside the models. Turning the room voice on needs a person at the terminal; over the API or MCP it only creates a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no meeting, Slack or role code (D22). The internal assistant has no call tools (D104).
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S18.20: Given a Slack destination that is a channel, a group DM or a DM with a user other than the one verified, Then setting it is refused and no note is sent there. Test: `apps/receptionist/test/companion/slack-destination.test.ts`'
+- 'S18.21: Given a verified DM, When a note is written, Then exactly one message goes to that DM and the live view shows it delivered. Test: `apps/receptionist/test/companion/delivery.test.ts`'
+- 'S18.22: Given Slack fails, Then the note stays in the live view, is marked not delivered, and no other destination receives it. Test: `apps/receptionist/test/companion/delivery.test.ts`'
+- 'S18.23: Given a push device, Then the push body holds no note text. Test: `apps/receptionist/test/companion/delivery.test.ts`'
+- 'S18.24: Given a note with guest text in it, Then the live view renders it as text, never as HTML. Test: `apps/operator-ui/test/screens/Companion.test.tsx`'
+context:
+  key_files:
+  - apps/receptionist/src/channels/notices.ts
+  - apps/receptionist/src/adapters/channel/chat-sdk/index.ts
+  - apps/receptionist/src/adapters/channel/slack/settings.ts
+  - apps/receptionist/src/adapters/channel/slack/wizard.ts
+  - apps/receptionist/src/push/notify.ts
+  - apps/operator-ui/src/screens/LivePanel.tsx
+risks:
+- 'Slack is outside the install. A full note sends inside facts there; decision 4 is the operator''s.'
+references:
+- .pHive/epics/cardea-s18-inside-assistant-on-calls/docs/plan.md
+- .pHive/epics/cardea-s18-inside-assistant-on-calls/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D42, D58, D104, D108, D109)

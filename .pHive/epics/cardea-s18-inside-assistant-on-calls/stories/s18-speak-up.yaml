@@ -1,0 +1,52 @@
+id: s18-speak-up
+epic: cardea-s18-inside-assistant-on-calls
+title: 'Aloud or in the chat, in a pause, within limits, behind a protected setting'
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s18-room-writer
+- s18-operator-replies
+wave: S18-W5
+action_id: S18-06
+ticket: TBD
+description: |
+  WHAT. With the room voice on, a candidate from the outside step is shown to the operator and, after a yes, said aloud in a pause or posted in the meeting chat.
+  WHY. The operator asked for "I think we forgot about this" in the room, only when allowed.
+
+  IN SCOPE.
+  - A setting per role `companion.room_voice`: off, ask, auto. Off by default. Moving it up is protected (D41); auto is its own step up (decision 1).
+  - The per-meeting switch gains private, voice, chat; it can only narrow what the role allows.
+  - In ask, the candidate goes to the operator's private destinations; a yes within 60 seconds lets it be said, otherwise it is dropped. The yes (`companion.room_line.approve`) is not an MCP tool, with a written exclusion like `meetings.intro.approve`.
+  - Said only in a pause: silence for the set time, nobody mid-sentence, never over the operator; a code-started turn for this seat only.
+  - Limits: room lines a call, gap, length (plan section 5). No repeats of a line said or posted.
+  - "ask about …" from the operator becomes a candidate written by the outside step; "say: …" is spoken word for word as an operator line.
+  - The meeting chat uses the existing `sendChat`; only the outside step's approved line is posted.
+
+  OUT OF SCOPE. Phone calls; Zoom and Teams.
+
+  THE WALL (D58, D108, proposed D109). The inside step may read inside levels; its words go only to the operator's verified destinations. The outside step reads outside levels only, through the reader PANT-3339 enforces, and its input type has no field for inside text. Nothing passes from inside to outside: no note, topic, id, timing or shared budget. The operator is the only bridge.
+
+  SHARED RULES. Text from the call, the chat and Slack comes from outside: data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. Limits are enforced in code, outside the models. Turning the room voice on needs a person at the terminal; over the API or MCP it only creates a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no meeting, Slack or role code (D22). The internal assistant has no call tools (D104).
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S18.50: Given `companion.room_voice` off, Then no line is said or posted, whatever the operator or a guest asks. Test: `apps/receptionist/test/companion/speak-up.test.ts`'
+- 'S18.51: Given it is set to ask over the API, Then the answer is a pending approval and nothing changes until approved at the terminal. Test: `apps/receptionist/test/companion/speak-up-settings.test.ts`'
+- 'S18.52: Given ask mode and a yes, When a guest is still speaking, Then the line waits for the pause and is said once. Test: `apps/receptionist/test/companion/speak-up.test.ts`'
+- 'S18.53: Given ask mode and no answer within 60 seconds, Then nothing is said. Test: `apps/receptionist/test/companion/speak-up.test.ts`'
+- 'S18.54: Given the per-meeting switch on chat and the role on voice, Then the line is posted, not spoken; given the meeting on voice and the role on off, Then nothing. Test: `apps/receptionist/test/companion/speak-up-settings.test.ts`'
+- 'S18.55: Given the room line limit is reached, Then further candidates are dropped and recorded. Test: `apps/receptionist/test/companion/speak-up.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/settings/protected.ts
+  - apps/receptionist/src/operations/ops/settings.ts
+  - apps/receptionist/src/contracts/meeting.ts
+  - apps/receptionist/src/adapters/channel/meet-browser/google-meet.ts
+  - apps/receptionist/src/meetings/behaviour/turns.ts
+risks:
+- 'A code-started turn is new to the engine; it stays in the application and only for this seat.'
+references:
+- .pHive/epics/cardea-s18-inside-assistant-on-calls/docs/plan.md
+- .pHive/epics/cardea-s18-inside-assistant-on-calls/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D42, D58, D104, D108, D109)

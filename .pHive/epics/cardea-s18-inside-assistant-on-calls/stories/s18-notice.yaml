@@ -1,0 +1,50 @@
+id: s18-notice
+epic: cardea-s18-inside-assistant-on-calls
+title: 'The inside step finds what was missed, within limits and without repeats'
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s18-sit-in
+wave: S18-W2
+action_id: S18-02
+ticket: TBD
+description: |
+  WHAT. An inside step reads the call as it goes, with the brief (PANT-3324), the agenda and the inside levels of the internal role, and writes short notes of three kinds: forgot, question, fact. Local capture feeds it too.
+  WHY. This is what the operator asked for: something that notices what was missed. It must be few and useful, not a stream.
+
+  IN SCOPE.
+  - A `companion.inside` step in the application, modelled on the background brain: no tools, rules it cannot change, its output an origin of its own (`companion_note`) that never enters the conversation.
+  - It runs on pauses, not on every word, and on a timer at most every 30 seconds.
+  - Code limits: notes a call, gap between notes, spend a call (plan section 5), each a setting per role with a range.
+  - A note that matches an earlier note, or something already said in the call, is dropped in code before delivery.
+  - Each note names its sources (a brief line, a knowledge entry id, a transcript line); a note with no source is dropped.
+  - Local capture (Linux) gains an opt-in feed into this step; it still keeps its own confirmation and notice (D97).
+  - Notes go onto the event stream as `companion.note` with audience `operator_only`, which the journal keeps out of anything a guest channel can read.
+
+  OUT OF SCOPE. Delivery to Slack (s18-private-notes), replies (s18-operator-replies), the outside step.
+
+  THE WALL (D58, D108, proposed D109). The inside step may read inside levels; its words go only to the operator's verified destinations. The outside step reads outside levels only, through the reader PANT-3339 enforces, and its input type has no field for inside text. Nothing passes from inside to outside: no note, topic, id, timing or shared budget. The operator is the only bridge.
+
+  SHARED RULES. Text from the call, the chat and Slack comes from outside: data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. Limits are enforced in code, outside the models. Turning the room voice on needs a person at the terminal; over the API or MCP it only creates a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no meeting, Slack or role code (D22). The internal assistant has no call tools (D104).
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S18.10: Given a scripted call whose brief says the contract ends in March and nobody mentions it, When the topic of terms closes, Then exactly one note of kind forgot names the date and the brief line as its source. Test: `apps/receptionist/test/companion/notice.test.ts`'
+- 'S18.11: Given a fake model that writes a note after every pause, Then no more than the limit are kept and none comes sooner than the gap. Test: `apps/receptionist/test/companion/notice-limits.test.ts`'
+- 'S18.12: Given a note that repeats an earlier note or a line already said, Then it is dropped and the drop is recorded. Test: `apps/receptionist/test/companion/notice-limits.test.ts`'
+- 'S18.13: Given the spend limit is reached, Then the step stops for the call and the live view says so. Test: `apps/receptionist/test/companion/notice-limits.test.ts`'
+- 'S18.14: Given a `companion.note` event, When a guest channel or a guest-scoped token reads the stream, Then it is absent. Test: `apps/receptionist/test/events/companion-audience.test.ts`'
+context:
+  key_files:
+  - packages/conversation/src/loop/brain.ts
+  - apps/receptionist/src/knowledge/levels.ts
+  - apps/receptionist/src/events/types.ts
+  - apps/receptionist/src/events/journal.ts
+  - apps/receptionist/src/meetings/capture/session.ts
+risks:
+- 'A useful note is a judgement; the limits and the source rule keep a bad model quiet rather than make it good. The scorecard (D106) measures the rest.'
+references:
+- .pHive/epics/cardea-s18-inside-assistant-on-calls/docs/plan.md
+- .pHive/epics/cardea-s18-inside-assistant-on-calls/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D42, D58, D104, D108, D109)
