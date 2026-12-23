@@ -232,6 +232,7 @@ describe('a browser signed in with a pairing code', () => {
       'desk.rules.show',
       'dispatch.cancel',
       'dispatch.list',
+      'dispatch.one_pager',
       'dispatch.show',
       'dispatch.submit',
       'dispatch.webhook.clear',

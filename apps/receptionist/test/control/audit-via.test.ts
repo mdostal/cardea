@@ -453,6 +453,19 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', id: 'dsp_0123456789abcdef' },
     output: { id: 'dsp_0123456789abcdef', cancelled: 1, dropped_drafts: 0 },
   },
+  'dispatch.one_pager': {
+    input: { slug: 'studio', to: 'quinn@northbridge-partners.example' },
+    output: {
+      receptionist: 'studio',
+      dispatch: 'dsp_0123456789abcdef',
+      person: 'dit_0123456789abcdef',
+      state: 'drafted',
+      skip_reason: null,
+      reply: 'rpl_0123456789abcdef',
+      send: 'on_approval',
+      next: 'cardea replies show studio rpl_0123456789abcdef',
+    },
+  },
   'dispatch.work': {
     input: { slug: 'studio' },
     output: { drafted: 0, follow_ups: 0, skipped: 0, waiting: 0, sent: 0, webhook_delivered: 0, webhook_failed: 0 },

@@ -524,9 +524,10 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       started.delete(sessionId);
       const kept = sessions.facts(sessionId);
       sessions.forget(sessionId);
+      const startedAt = begun?.startedAt ?? new Date(clock.now()).toISOString();
       return {
         ...UNKNOWN_CALL_FACTS,
-        startedAt: begun?.startedAt ?? new Date(clock.now()).toISOString(),
+        startedAt,
         channelId: deps.path.channelId,
         runtimeId: deps.path.runtimeId,
         modelId: begun?.modelId ?? modelId,
@@ -542,6 +543,8 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
                 ? {}
                 : { transcriptStoppedAtTurn: kept.transcriptStoppedAtTurn }),
               ...(kept.audioRecordingId === undefined ? {} : { audioRecordingId: kept.audioRecordingId }),
+              // How far into the call the audio begins, so a transcript line can be played (s7-recording-playback).
+              ...(kept.audioLeadMs === undefined ? {} : { audioLeadMs: kept.audioLeadMs }),
               ...(kept.moreAudioRecordingIds === undefined
                 ? {}
                 : { moreAudioRecordingIds: kept.moreAudioRecordingIds }),

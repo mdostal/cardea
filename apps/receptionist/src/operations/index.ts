@@ -31,7 +31,11 @@ import {
   callsLiveSayOperation,
   callsLiveTakeOperation,
 } from './ops/calls-live.js';
-import { callsRecordingStartOperation, callsRecordingStopOperation } from './ops/calls-recording.js';
+import {
+  callsRecordingFetchOperation,
+  callsRecordingStartOperation,
+  callsRecordingStopOperation,
+} from './ops/calls-recording.js';
 import { callsReviewExportOperation, callsReviewOperation, callsReviewsOperation } from './ops/calls-review.js';
 import {
   channelsAudienceOperation,
@@ -155,6 +159,7 @@ export const ALL_OPERATIONS = [
   usageListOperation,
   callsShowOperation,
   callsCompareOperation,
+  callsRecordingFetchOperation,
   callsNotesOperation,
   callsReviewOperation,
   callsReviewsOperation,

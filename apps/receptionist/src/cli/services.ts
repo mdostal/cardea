@@ -73,6 +73,8 @@ export interface CliSeams {
   memory?: MemoryProbe;
   /** How often the running service looks for a change of its text channels. */
   channelsPollMs?: number;
+  /** How web pushes reach the push service, in place of the global fetch. */
+  pushFetch?: typeof fetch;
 }
 
 const mechanismFor = (env: NodeJS.ProcessEnv, seams: CliSeams, logger?: Logger) =>
@@ -136,6 +138,7 @@ export function cliStartService(
       ...(seams.meetingsClock ? { meetingsClock: seams.meetingsClock } : {}),
       ...(seams.memory ? { memory: seams.memory } : {}),
       ...(seams.channelsPollMs === undefined ? {} : { channelsPollMs: seams.channelsPollMs }),
+      ...(seams.pushFetch ? { pushFetch: seams.pushFetch } : {}),
     });
   };
 }

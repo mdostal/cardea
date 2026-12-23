@@ -77,6 +77,7 @@ import { removeRunFile, writeRunFile } from '../home/run-file.js';
 import { createTokenReader, createTokenResolver, secretsPath } from '../home/token.js';
 import { type Listeners, startListeners } from '../http/listeners.js';
 import { createPublicServer } from '../http/public.js';
+import { recordingPlaybackMount } from '../http/recording-playback.js';
 import { startNightlyStorageCopy } from '../lifecycle/storage-copy.js';
 import type { InstallAuditKind } from '../log/audit.js';
 import { createLogger, type Logger } from '../log/logger.js';
@@ -100,12 +101,13 @@ import { createOperatorAddressService } from '../operator-address/service.js';
 import { meetingDialDoctorFindings } from '../phone/meeting-dial.js';
 import { createPhoneSetup } from '../phone/setup.js';
 import { phoneDoctorFindings } from '../phone/setup-state.js';
-import { PUBLIC_BASE_URL_KEY, readInstallSetting, storedPhoneWiring } from '../phone/stored.js';
+import { PUBLIC_BASE_URL_KEY, readInstallSetting, storedPhoneWiring, storedRecorder } from '../phone/stored.js';
 import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
 import { publicRoutePath } from '../public/route-grammar.js';
 import { type PushService, startPushService } from '../push/service.js';
 import { readVapidKeys } from '../push/vapid.js';
+import { playRecording } from '../recording/playback.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
 import { createRepliesService } from '../replies/service.js';
 import { writeWav } from '../room-sound/pcm.js';
@@ -219,6 +221,8 @@ export interface StartServiceOptions {
   memory?: MemoryProbe;
   /** Test seam: how often the connected channels read the settings again; 0 turns the poll off. */
   channelsPollMs?: number;
+  /** Test seam: how web pushes reach the push service (the fake push service of the phone path e2e). */
+  pushFetch?: typeof fetch;
 }
 
 /** The running service: where it listens, what it loaded, and how to stop it. */
@@ -383,6 +387,29 @@ export function instanceServices(
     tunnelStatus: readTunnelStatus,
     knowledge: (home, slug) => openKnowledge(mechanism, home, slug),
     dataHandling: (home, slug) => openDataHandling(mechanism, home, slug),
+    // Streams a call's audio from the carrier with the stored key (s7-recording-playback).
+    recordingPlayback: (home, slug, callId, playOpts) =>
+      playRecording(
+        {
+          callRecords: coreServices.callRecords,
+          async recorder(h, s) {
+            const runtime = mechanism.open(h);
+            try {
+              return {
+                recorder: await storedRecorder({ slug: s, runtime, registry: mechanism.registry }),
+                close: () => runtime.close(),
+              };
+            } catch (error) {
+              await runtime.close();
+              throw error;
+            }
+          },
+        },
+        home,
+        slug,
+        callId,
+        playOpts,
+      ),
     contactsSink: (home, slug) => openContactsSink(mechanism, home, slug),
     accountMemory: (home, slug) => openAccountMemory(mechanism, home, slug),
     callerCards: (home, slug) => openCallerCards(mechanism, home, slug),
@@ -847,6 +874,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     bus,
     vapid: () => readVapidKeys(secretsBackend),
     publicBaseUrl: () => readInstallSetting(home, PUBLIC_BASE_URL_KEY),
+    ...(opts.pushFetch === undefined ? {} : { fetch: opts.pushFetch }),
     warn: (fields, message) => logger.warn(fields, message),
   });
   pushing = push;
@@ -938,6 +966,9 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         }),
         events: streams,
         addressCheck: addressCheckMount(home),
+        ...(services.recordingPlayback === undefined
+          ? {}
+          : { recordings: recordingPlaybackMount({ home, play: services.recordingPlayback }) }),
         ...(mount === undefined ? {} : { mount }),
       });
     } catch (error) {

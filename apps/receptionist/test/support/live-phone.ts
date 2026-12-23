@@ -53,9 +53,13 @@ export interface LivePhone {
   close(): Promise<void>;
 }
 
-export async function livePhone(
-  opts: FakeInstallOptions & { answers?: Record<string, string | boolean | undefined> } = {},
-): Promise<LivePhone> {
+export interface LivePhoneOptions extends FakeInstallOptions {
+  answers?: Record<string, string | boolean | undefined>;
+  /** Runs after `cardea init`, before the service starts, with what init printed (an approval to give at the terminal). */
+  afterInit?(h: FakeInstall, printed: string): Promise<void>;
+}
+
+export async function livePhone(opts: LivePhoneOptions = {}): Promise<LivePhone> {
   const h = fakeInstall(opts);
   const transports: { close(): void }[] = [];
   const close = async () => {
@@ -66,8 +70,10 @@ export async function livePhone(
     const must = async (argv: string[]) => {
       const run = await h.run(argv);
       if (run.err !== '') throw new Error(run.err);
+      return run.out;
     };
-    await must(['init', '--answers', h.answersFile(opts.answers)]);
+    const initialised = await must(['init', '--answers', h.answersFile(opts.answers)]);
+    await opts.afterInit?.(h, initialised);
     const second = ['--yes', '--brand', 'Second Desk', '--blurb', 'Second.', '--no-record-audio'];
     await must(['receptionist', 'add', OTHER_SLUG, ...second]);
     await must(['start']);

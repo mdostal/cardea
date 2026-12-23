@@ -56,8 +56,9 @@ describe('S1.118 calls.recording.stop', () => {
         .listTools()
         .map((tool) => tool.name),
     ).toContain('calls.recording.stop');
-    // The one other recording operation is the operator's start (operator-start.test.ts).
+    // The others are the operator's start (operator-start.test.ts) and the terminal's fetch (playback-route.test.ts).
     expect(operations.operations.map((o) => o.name).filter((name) => /record/.test(name))).toEqual([
+      'calls.recording.fetch',
       'calls.recording.start',
       'calls.recording.stop',
     ]);

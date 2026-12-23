@@ -20,9 +20,21 @@ function isResult(value: unknown): value is CallResult<unknown> {
   return typeof value === 'object' && value !== null && 'kind' in value && 'untrusted' in value;
 }
 
-export function createFakeClient(handlers: Handlers = {}): { client: OperationsClient; calls: RecordedCall[] } {
+export interface FakeOptions {
+  /** Answers `client.recording`; without it every call has no recording. */
+  recording?: (slug: string, id: string) => Blob | Promise<Blob>;
+}
+
+export function createFakeClient(
+  handlers: Handlers = {},
+  fake: FakeOptions = {},
+): { client: OperationsClient; calls: RecordedCall[] } {
   const calls: RecordedCall[] = [];
   const client: OperationsClient = {
+    async recording(slug, id) {
+      if (!fake.recording) throw new OperationError('no_audio', 'no recording in the fake', 404);
+      return fake.recording(slug, id);
+    },
     async characterImage(slug, image, signal) {
       const result = await client.call('character.gallery', { slug, image }, { signal });
       if (result.kind !== 'done' || !result.data.preview) throw new Error('missing preview');

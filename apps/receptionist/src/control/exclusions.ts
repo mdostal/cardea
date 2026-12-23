@@ -121,6 +121,16 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_mcp: 'a recording is started by a person; an AI client can be misled by caller text',
   },
   {
+    // s7-recording-playback: the operator UI plays it through GET /api/v1/calls/:slug/:id/recording instead.
+    name: 'calls.recording.fetch',
+    cli: true,
+    api: false,
+    mcp: false,
+    why_not_cli_or_api:
+      "binary audio does not fit the operator API's JSON envelope; the operator listener's playback route streams it to the UI behind the token and read_sensitive",
+    why_not_mcp: "a caller's recorded voice must not pass into a model or an MCP client's context",
+  },
+  {
     name: 'receptionist.release',
     cli: false,
     api: true,

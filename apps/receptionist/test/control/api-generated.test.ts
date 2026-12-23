@@ -11,8 +11,9 @@ import { bearer, captureLogger, RECEPTIONISTS, TOKEN, track } from '../http/supp
 
 const headers = bearer(TOKEN);
 const home = 'fixture' as HomePath;
+// `init` and `calls.recording.fetch` are terminal-only (`surfaces.api: false`) and have no route.
 const paths = operations.operations
-  .filter((op) => op.name !== 'init')
+  .filter((op) => op.surfaces.api)
   .map((op) => `/api/v1/operations/${op.name}`)
   .sort();
 
@@ -124,6 +125,7 @@ it('uses the authenticated API context, rejects invalid output and hides exclude
     'calls.live.take',
     'calls.live.forward',
     'calls.recording.start',
+    'calls.recording.fetch',
     'receptionist.release',
     'meetings.admit',
     'meetings.decline',

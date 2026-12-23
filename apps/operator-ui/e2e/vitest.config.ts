@@ -1,4 +1,5 @@
-// Runs the one browser run against the real service (`npm run ui:e2e:service -w @cardea/operator-ui`).
+// Runs the browser runs against the real service (`npm run ui:e2e:service -w @cardea/operator-ui`, and the phone
+// path of `npm run ui:e2e:phone`, each naming its files).
 // Verify runs this separately from the unit tests. The service and its
 // fake carrier come from the receptionist's test support, which needs Vitest.
 import { fileURLToPath } from 'node:url';
@@ -18,7 +19,7 @@ export default defineConfig({
   test: {
     maxWorkers: 1,
     root: here('..'),
-    include: ['e2e/real-service.e2e.ts', 'e2e/pwa-install.e2e.ts'],
+    include: ['e2e/real-service.e2e.ts', 'e2e/pwa-install.e2e.ts', 'e2e/phone-path.e2e.ts'],
     environment: 'node',
     setupFiles: [here('../../../test/setup.ts')],
     testTimeout: 180_000,
