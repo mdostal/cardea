@@ -478,6 +478,16 @@ export interface FallbackStatus {
   offered: boolean;
 }
 
+/** Cover for me (s19): what a meeting does when the operator is late, and where each value comes from. */
+export type CoverMode = 'notes' | 'cover';
+export interface CoverView {
+  id?: string;
+  mode: CoverMode;
+  mode_from: 'role' | 'meeting';
+  after_minutes: number;
+  after_minutes_from: 'role' | 'meeting';
+}
+
 /** One captured segment; `name` and `text` arrive in `untrusted` (`recent[<i>].name`, `.text`). */
 export interface CaptureSegmentRow {
   seq: number;
@@ -1005,6 +1015,11 @@ export interface Operations {
   'meetings.fallback.report': { input: MeetingRef & { what?: 'removed' | 'not_invited' }; output: FallbackStatus };
   'meetings.fallback.dismiss': { input: MeetingRef; output: FallbackStatus };
   'meetings.fallback.status': { input: MeetingRef; output: FallbackStatus };
+  'meetings.cover': {
+    input: MeetingRef & { mode?: CoverMode | 'unset'; after_minutes?: number | 'unset' };
+    output: { cover: CoverView; changed: boolean };
+  };
+  'meetings.cover.status': { input: { slug: string; id?: string }; output: { cover: CoverView } };
   'meetings.sync': {
     input: { slug: string };
     output: { read_at: string; complete: boolean; changed: number; meetings: Partial<Record<MeetingState, number>> };
