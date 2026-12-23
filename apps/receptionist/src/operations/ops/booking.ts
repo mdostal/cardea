@@ -74,7 +74,7 @@ const toRow = (b: StoredBooking) => ({
   meeting_url: b.meetingUrl,
   origin: b.origin,
   invites_go_out: b.attendeeEmail !== null || b.guests.length > 0,
-  intake_call: b.intakeCall,
+  intake_call: b.intakeCall === true,
 });
 
 const listInput = z.strictObject({ slug: slugField, limit: limitField });
