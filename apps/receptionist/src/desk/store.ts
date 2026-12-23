@@ -8,6 +8,7 @@ import type { HomePath } from '../home/resolve.js';
 import { migrate } from '../store/migrate.js';
 import { openStore, type Store } from '../store/sqlite.js';
 import { INSTANCE_DB, REGISTRY_APPLICATION_ID, REGISTRY_MIGRATIONS } from '../store/system-store.js';
+import { AssistantsError, checkAllowedIn } from '../assistants/store.js';
 import { checkDeskTargets, type DeskRule, type DeskRules, deskRulesSchema } from './rules.js';
 
 export interface ActiveDeskRules {
@@ -22,7 +23,7 @@ export interface ActiveDeskRules {
 /** Why a proposal did not apply. `stale` and `invalid` are the `approval_rejected` reasons. */
 export class DeskRulesError extends Error {
   constructor(
-    readonly code: 'stale' | 'missing_default' | 'foreign_destination',
+    readonly code: 'stale' | 'missing_default' | 'foreign_destination' | 'assistant_not_allowed',
     message: string,
   ) {
     super(message);
@@ -54,6 +55,23 @@ async function active(store: Store): Promise<ActiveDeskRules> {
   };
 }
 
+/** Every assistant a rule names must be one its destination's role allows (PANT-3337, D108). */
+async function checkRuleAssistants(store: Store, rules: DeskRules): Promise<void> {
+  try {
+    await checkAllowedIn(
+      store,
+      rules.rules.flatMap((rule) =>
+        rule.assistant === undefined
+          ? []
+          : [{ role: rule.to, assistant: rule.assistant, what: `desk rule "${rule.id}"` }],
+      ),
+    );
+  } catch (error) {
+    if (error instanceof AssistantsError) throw new DeskRulesError('assistant_not_allowed', error.message);
+    throw error;
+  }
+}
+
 async function receptionistStates(store: Store): Promise<Map<string, string>> {
   const rows = await store.all<{ slug: string; state: string }>('select slug, state from receptionists');
   return new Map(rows.map((row) => [row.slug, row.state]));
@@ -65,8 +83,9 @@ export function readDeskRules(home: HomePath): Promise<ActiveDeskRules> {
 }
 
 /**
- * Checks a proposal against what is stored now: its base must be the active revision and every
- * destination and the default a receptionist of this install. Throws DeskRulesError; writes nothing.
+ * Checks a proposal against what is stored now: its base must be the active revision, every
+ * destination and the default a receptionist of this install, and every assistant a rule names one its
+ * destination allows. Throws DeskRulesError; writes nothing.
  */
 export function checkDeskProposal(home: HomePath, baseRevision: number, rules: DeskRules): Promise<void> {
   return withRegistry(home, async (store) => {
@@ -74,6 +93,7 @@ export function checkDeskProposal(home: HomePath, baseRevision: number, rules: D
     if (current.revision !== baseRevision) throw staleError(baseRevision, current.revision);
     const problem = checkDeskTargets(rules, await receptionistStates(store));
     if (problem !== undefined) throw new DeskRulesError(problem.code, problem.message);
+    await checkRuleAssistants(store, rules);
   });
 }
 
@@ -94,6 +114,7 @@ export function applyDeskRules(
         if (current.revision !== input.baseRevision) throw staleError(input.baseRevision, current.revision);
         const problem = checkDeskTargets(parsed, await receptionistStates(tx));
         if (problem !== undefined) throw new DeskRulesError(problem.code, problem.message);
+        await checkRuleAssistants(tx, parsed);
         const revision = current.revision + 1;
         const at = now();
         await tx.run(

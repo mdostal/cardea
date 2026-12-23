@@ -10,6 +10,7 @@ import { type ConversationLimits, firstNumberLimits, type Registry } from '@card
 import { type TranslationSettings, TranslationSettingsSchema } from '../adapters/translation/llm/descriptor.js';
 import { meetingDuplex } from '../adapters/voice-runtime/gemini-live/meeting.js';
 import { GEMINI_LIVE_RUNTIME_ID, type GeminiLiveRuntime } from '../adapters/voice-runtime/gemini-live/runtime.js';
+import { readMeetingAssistant } from '../assistants/meeting.js';
 import { meetingSpeakingName } from '../character/meeting-name.js';
 import { readInstalledCharacter } from '../character/store.js';
 import type { ConversationHost } from '../contracts/channel.js';
@@ -524,6 +525,8 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
                 return voice.ok ? voice.adapterId : undefined;
               }),
             runtimeAudioRecording: recorder !== undefined,
+            // The assistant the operator named for this meeting (PANT-3337, D108); never the invitation's text.
+            assistant: () => readMeetingAssistant(store, id),
             meeting: {
               offers: (tool, on) => {
                 if (on) offers.add(tool);

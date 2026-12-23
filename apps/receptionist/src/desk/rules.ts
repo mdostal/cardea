@@ -6,6 +6,8 @@
 // gives must match; the first rule that matches wins; otherwise the arrival goes to the required
 // default with the category `other`. An `unknown` fact matches no specific value. There are no
 // expressions, actions or addresses: nothing here is taken from a model or from outside text (D38).
+// A rule may also name the assistant that answers for its destination (PANT-3337, D108): one the
+// destination's role allows, checked when the rules are proposed and applied, and again on the call.
 import { z } from 'zod';
 import { parseSlug } from '../store/slug.js';
 
@@ -44,6 +46,11 @@ export const deskRuleSchema = z.strictObject({
     .default({}),
   to: deskSlug,
   category: z.enum(DESK_CATEGORIES),
+  /** The assistant that answers for `to`; absent, the role's default. Must be one `to` allows. */
+  assistant: z
+    .string()
+    .refine((value) => parseSlug(value).ok, 'not an assistant name')
+    .optional(),
 });
 export type DeskRule = z.infer<typeof deskRuleSchema>;
 
@@ -81,6 +88,8 @@ export interface DeskMatch {
   rule: string;
   to: string;
   category: (typeof DESK_CATEGORIES)[number];
+  /** The assistant the matched rule names for `to`; the call takes it as `path.assistant`. */
+  assistant?: string;
 }
 
 /** First match wins; otherwise the default with the category `other`. */
@@ -92,7 +101,12 @@ export function matchDeskRule(rules: Pick<DeskRules, 'rules' | 'default'>, facts
     if (when.verdict !== undefined && (facts.verdict === 'unknown' || facts.verdict !== when.verdict)) continue;
     if (when.level_id !== undefined && (facts.levelId === 'unknown' || facts.levelId !== when.level_id)) continue;
     if (when.class !== undefined && (facts.class === 'unknown' || facts.class !== when.class)) continue;
-    return { rule: rule.id, to: rule.to, category: rule.category };
+    return {
+      rule: rule.id,
+      to: rule.to,
+      category: rule.category,
+      ...(rule.assistant === undefined ? {} : { assistant: rule.assistant }),
+    };
   }
   return { rule: 'default', to: rules.default, category: 'other' };
 }
