@@ -47,8 +47,8 @@ export function SignIn({ onSignedIn, fetch: doFetch }: SignInProps) {
         <h1 id="screen-title">Sign in</h1>
         <p className="muted">
           At the terminal of this Cardea, run <code>cardea ui pair</code> and type the code it prints. A code works
-          once, for five minutes. On a new install, <code>cardea setup browser</code> starts Cardea and prints the
-          first code.
+          once, for five minutes. On a new install, <code>cardea setup browser</code> starts Cardea and prints the first
+          code.
         </p>
         <form onSubmit={submit} noValidate>
           <label className="lbl" htmlFor="pairing-code">
