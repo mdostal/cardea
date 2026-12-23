@@ -7,6 +7,7 @@ import type {
   JoinResult,
   LeaveReason,
   MeetingAudioMetric,
+  MeetingEnd,
   MeetingHearingSample,
   MeetingMedia,
   MeetingRoomSignal,
@@ -97,6 +98,8 @@ export function mediaFor(
   let read = captionReader();
   const echo = createEchoGuard(clock.now);
   const rooms = roomTracker();
+  let missing: MeetingEnd | undefined;
+  let misses = 0;
   let reads = 0;
   let roster: Set<string> | undefined;
   let captioning = false;
@@ -163,14 +166,21 @@ export function mediaFor(
       reads += 1;
       if (movers.size > 0 && (rooms.moving() || reads % ROOMS_EVERY === 0)) await lookForRooms();
       if (left.aborted) return;
-      const sample = await page.read();
+      const sample = await page.read().catch(() => 'lost' as const);
       if (left.aborted) return;
-      if (!sample) {
-        // Between rooms the call controls can be gone for a moment; a move that never arrives fails.
-        if (!rooms.moving()) return emit('ended');
+      if (typeof sample === 'string') {
+        // Require a stable exit heading. Give unrecognised overlays longer to clear.
+        if (rooms.moving() || sample === 'overlay') {
+          misses = 0;
+        } else {
+          misses = sample === missing ? misses + 1 : 1;
+          missing = sample;
+          if (misses >= (sample === 'lost' ? 15 : 3)) return emit(sample);
+        }
         timer = clock.setTimeout(poll, 200);
         return;
       }
+      misses = 0;
       // Recorders are no people: with only those left the receptionist is alone (D104).
       const count = await humanCount(page, sample.count);
       if (left.aborted) return;
@@ -435,7 +445,6 @@ export function googleMeet(
       );
       if (left.signal.aborted) return stopped;
       if (refusal) return { state: 'refused', reason: refusal };
-      joined = true;
       if (onKnocks && !left.signal.aborted) {
         const path = url.pathname;
         const poll = async () => {
@@ -509,6 +518,7 @@ export function googleMeet(
         play(true);
         media.pauseRoomSound = (paused) => play(!paused);
       }
+      joined = true;
       return { state: 'joined', media };
     } catch (error) {
       if (left.signal.aborted) return stopped;
@@ -518,6 +528,23 @@ export function googleMeet(
         try {
           onJoinError?.(describeJoinError(error));
         } catch {}
+      }
+      // Admission is irreversible. Report the broken session to the runner as lost
+      // so it never sends a second joiner. The finally block closes this tab.
+      if (page?.admitted()) {
+        return {
+          state: 'joined',
+          media: {
+            kind: 'text',
+            close,
+            onState: (notify) => notify('lost'),
+            onUtterance() {},
+            interrupt() {},
+            async speak() {
+              throw new Error('Meet session lost');
+            },
+          },
+        };
       }
       return { state: 'failed', reason };
     } finally {

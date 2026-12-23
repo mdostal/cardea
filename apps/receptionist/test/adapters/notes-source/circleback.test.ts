@@ -212,7 +212,8 @@ it('S7.01 resumes a queued call with the configured source and model at service 
   const worker = startComparisons(t.h.mechanism, t.h.home, [slug]);
   try {
     await vi.waitFor(async () => expect(await t.read()).toMatchObject({ state: 'compared' }), { timeout: 5000 });
-    expect(t.model.requests).toHaveLength(1);
+    // The same round also asks the model for the call's notes (PANT-3308); one judge request.
+    expect(t.model.requests.filter((r) => r.input.rules.text === JUDGE_RULES)).toHaveLength(1);
     expect(t.http).toHaveBeenCalledTimes(2);
   } finally {
     await worker.stop();

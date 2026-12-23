@@ -30,6 +30,7 @@
     "acceptance:inbound": "vitest run --maxWorkers=1 --disableConsoleIntercept apps/receptionist/test/e2e/inbound-desk.test.ts -t acceptance:inbound",
     "scan": "node scripts/scan.mjs",
     "safety:live": "vitest run --project application test/safety-run/live.test.ts",
+    "safety:live-referral": "vitest run --project application test/safety-run/referral-live.test.ts",
     "safety:live-gemini": "vitest run --maxWorkers=2 --project application test/safety/live-cases.test.ts && vitest run --maxWorkers=2 --project application test/safety-run/live-gemini.test.ts",
     "docs-check": "node scripts/docs-check.mjs",
     "smoke": "scripts/smoke",

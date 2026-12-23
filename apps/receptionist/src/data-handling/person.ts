@@ -353,6 +353,7 @@ export async function deletePerson(
   await tx.run(`delete from call_events where call_id in ${IN()}`, [callIds]);
   await tx.run(`delete from call_turns where call_id in ${IN()}`, [callIds]);
   await tx.run(`delete from card_updates where call_id in ${IN()}`, [callIds]);
+  await tx.run(`delete from call_notes where call_id in ${IN()}`, [callIds]);
   await tx.run(`delete from conversation_index where call_id in ${IN()}`, [callIds]);
   await tx.run(`delete from conversation_vectors where contact_id in ${IN()} or call_id in ${IN()}`, [
     contacts,
