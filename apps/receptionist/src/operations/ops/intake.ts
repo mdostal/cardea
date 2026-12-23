@@ -1,15 +1,33 @@
 // The setup interviews of a receptionist (S16-09, D105): what somebody said they want, as a draft. Everything in it came out
-// of a conversation, so it needs `read_sensitive` and is returned as marked untrusted data. Nothing here
-// applies a draft; starting an interview is `cardea talk --intake` or `meetings.join` with `intake`.
+// of a conversation, so it needs `read_sensitive` and is returned as marked untrusted data. Only `intake.apply`
+// (S16-10) turns drafts into receptionists, after a person confirms the whole batch at the terminal (D41);
+// starting an interview is `cardea talk --intake` or `meetings.join` with `intake`.
 import { writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';
-import { draftFile, draftsOf, openQuestionsOf } from '../../intake/draft.js';
+import {
+  AUDIENCES,
+  BOOKING_MODES,
+  CONNECTIONS,
+  type Connection,
+  connectionTitle,
+  creationAnswersOf,
+  IntakeEditError,
+  type IntakePlan,
+  nextOf,
+  planIntake,
+  planText,
+  settingsOf,
+} from '../../intake/apply.js';
+import { draftFile, draftsOf, NEEDS_A_PERSON, openQuestionsOf } from '../../intake/draft.js';
 import { INTAKE_NAME, INTAKE_NAME_RULE, type Interview } from '../../intake/store.js';
+import type { Slug } from '../../store/slug.js';
+import { SOUNDS } from '../../wizard/steps/sound.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
 import { maySeeSensitive, type Operation, type OperationContext } from '../types.js';
-import { slugField } from './fields.js';
+import { blurbField, brandField, slugField } from './fields.js';
+import { setupRequest } from './setup.js';
 
 export const intakeNameField = z.string().regex(INTAKE_NAME, INTAKE_NAME_RULE);
 /** The person's own words, or a value written from them. */
@@ -193,5 +211,210 @@ export const intakeRemoveOperation: Operation<typeof oneInput, typeof removeOutp
   },
   async handler(ctx, { slug, name }) {
     return { name, removed: await (await interviews(ctx, slug)).remove(name) };
+  },
+};
+
+// The review and the apply (S16-10, D105): one card per receptionist, assumed answers marked, a person's edits
+// laid over it, then one confirmation at the terminal for the whole batch (D41). An API or MCP call only
+// creates a pending approval; the cards are shown again when the person approves it.
+
+const editField = z.strictObject({
+  id: z.string().regex(/^r[0-9]{1,2}$/, 'id is a receptionist id from intake.review, such as r1'),
+  skip: z.boolean().optional(),
+  slug: slugField.optional(),
+  brand: brandField.optional(),
+  blurb: blurbField.optional(),
+  sound: z.enum(SOUNDS).optional(),
+  booking: z.enum(BOOKING_MODES).optional(),
+  levels: z
+    .array(z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/))
+    .min(1)
+    .max(16)
+    .optional(),
+  audience: z.enum(AUDIENCES).optional(),
+  answering: z.boolean().optional(),
+  recording: z.boolean().optional(),
+});
+const planInput = z.strictObject({
+  slug: slugField,
+  name: intakeNameField,
+  /** What a person changed on the cards; read from a JSON file on the command line. */
+  edits: z.array(editField).max(16).optional(),
+});
+type PlanInput = z.infer<typeof planInput>;
+
+const connectionOutput = {
+  connection: z.enum(CONNECTIONS),
+  title: z.string(),
+  why: z.string(),
+  connected: z.boolean(),
+};
+
+/** What every receptionist of the install has connected: a capability one of them already uses is kept (D105). */
+async function connectedOf(ctx: OperationContext, slugs: readonly string[]): Promise<Set<Connection>> {
+  const connected = new Set<Connection>();
+  for (const slug of slugs) {
+    const shown = await ctx.services.showSettings(ctx.home, slug as Slug);
+    if (!shown.ok) continue;
+    const has = (capability: string) =>
+      shown.adapters.some((row) => row.capability === capability && row.adapter !== null);
+    const joiners = shown.settings.find(({ setting }) => setting === 'meetings.joiners')?.value;
+    if (has('calendar')) connected.add('calendar');
+    if (has('numbers') || (joiners !== undefined && joiners !== 'none')) connected.add('reach');
+    if (has('email')) connected.add('mail');
+  }
+  return connected;
+}
+
+async function planOf(ctx: OperationContext, { slug, name, edits }: PlanInput) {
+  const interview = await interviewOf(ctx, slug, name);
+  const taken = (await ctx.services.listReceptionists(ctx.home)).map((row) => row.slug);
+  try {
+    return { interview, plan: planIntake(interview.checklist, taken, edits, await connectedOf(ctx, taken)) };
+  } catch (error) {
+    if (error instanceof IntakeEditError) throw new OperationError(error.message);
+    throw error;
+  }
+}
+
+const connectionsOf = (plan: IntakePlan) =>
+  plan.connections.map(({ connection, why, connected }) => ({
+    connection,
+    title: connectionTitle(connection),
+    why,
+    connected,
+  }));
+
+const reviewOutput = z.strictObject({
+  interview: z.strictObject(head),
+  receptionists: z.array(
+    z.strictObject({
+      id: z.string(),
+      label: theirs(),
+      slug: z.string(),
+      brand: theirs(),
+      blurb: theirs(),
+      type: z.string(),
+      sound: z.string().nullable(),
+      booking: z.enum(BOOKING_MODES),
+      levels: z.array(z.string()),
+      audience: z.enum(AUDIENCES).nullable(),
+      answering: z.boolean(),
+      recording: z.boolean(),
+      memory: z.string(),
+      confirmed: z.boolean(),
+      answers: z.array(answer),
+      edited: z.array(z.string()),
+      open_questions: z.array(z.string()),
+    }),
+  ),
+  skipped: z.array(z.string()),
+  /** What the wizard asks next, in order; only what the drafts need. */
+  connections: z.array(z.strictObject(connectionOutput)),
+  open_questions: z.array(z.string()),
+  needs_a_person: z.array(z.string()),
+});
+
+export const intakeReviewOperation: Operation<typeof planInput, typeof reviewOutput> = {
+  name: 'intake.review',
+  description:
+    'Review the receptionists a setup interview drafts, one card each with assumed answers marked and your edits applied, and the connections they need. Nothing is created.',
+  input: planInput,
+  output: reviewOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['read_sensitive'],
+  mutates: false,
+  async handler(ctx, input) {
+    const { interview, plan } = await planOf(ctx, input);
+    return {
+      interview: headOf(interview),
+      receptionists: plan.receptionists.map((one) => ({
+        id: one.id,
+        label: one.label,
+        slug: one.slug,
+        brand: one.brand,
+        blurb: one.blurb,
+        type: one.type,
+        sound: one.sound ?? null,
+        booking: one.booking,
+        levels: one.levels,
+        audience: one.audience ?? null,
+        answering: one.answering,
+        recording: one.recording,
+        memory: one.memory,
+        confirmed: one.confirmed,
+        answers: one.items.map(({ item, state, value, quote }) => ({ item, state, value, quote: quote ?? null })),
+        edited: one.edited,
+        open_questions: one.open,
+      })),
+      skipped: plan.skipped,
+      connections: connectionsOf(plan),
+      open_questions: plan.open,
+      needs_a_person: [...NEEDS_A_PERSON],
+    };
+  },
+};
+
+const applyOutput = z.strictObject({
+  created: z.array(z.strictObject({ id: z.string(), slug: z.string() })),
+  skipped: z.array(z.string()),
+  /** The connections to make now, in order; `next` is null for one the install already has. */
+  connections: z.array(z.strictObject({ ...connectionOutput, next: z.string().nullable() })),
+  next: z.string(),
+});
+
+export const intakeApplyOperation: Operation<typeof planInput, typeof applyOutput> = {
+  name: 'intake.apply',
+  description:
+    'Create every receptionist a setup interview drafts, with your edits, after one confirmation at the terminal. Over the API or MCP it waits for that approval.',
+  input: planInput,
+  output: applyOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  installWide: true,
+  scopes: ['admin'],
+  mutates: true,
+  class: 'approval_required',
+  confirm: {
+    required: () => true,
+    describe: ({ slug, name }) => `Create the receptionists of the setup interview ${name} of ${slug}`,
+    preview: async (ctx, input) => planText((await planOf(ctx, input)).plan),
+    scriptable: false,
+  },
+  async handler(ctx, input) {
+    if (ctx.via !== 'cli' || ctx.confirmedVia !== 'prompt') {
+      throw new RefusedOperationError('Creating receptionists from an interview needs a person at the terminal.');
+    }
+    const { plan } = await planOf(ctx, input);
+    const created: { id: string; slug: string }[] = [];
+    const stop = (one: { slug: string }, reason: string): never => {
+      const made = created.map(({ slug }) => slug).join(', ') || 'none';
+      throw new OperationError(`${one.slug} stopped: ${reason} Created so far: ${made}.`);
+    };
+    for (const one of plan.receptionists) {
+      const made = await ctx.services.createReceptionist(ctx.home, setupRequest(ctx, creationAnswersOf(one)));
+      if (!made.ok) stop(one, made.reason);
+      created.push({ id: one.id, slug: one.slug });
+      for (const { key, value } of settingsOf(one)) {
+        const set = await ctx.services.setSetting(
+          ctx.home,
+          { slug: one.slug as Slug, key, value },
+          { actor: ctx.actor, via: ctx.via, confirmedVia: ctx.confirmedVia },
+        );
+        if (!set.ok) stop(one, `${key}: ${set.reason}`);
+      }
+    }
+    const first = created[0]?.slug ?? input.slug;
+    const connections = connectionsOf(plan).map((one) => ({
+      ...one,
+      next: one.connected ? null : nextOf(one.connection, first),
+    }));
+    return {
+      created,
+      skipped: plan.skipped,
+      connections,
+      next: connections.find(({ next }) => next !== null)?.next ?? 'cardea receptionist list',
+    };
   },
 };

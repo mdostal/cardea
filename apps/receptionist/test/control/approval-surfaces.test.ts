@@ -130,6 +130,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "intake.apply",
+          "when": "always",
+        },
+        {
           "operation": "knowledge.add",
           "when": "public=true or level assigned",
         },
