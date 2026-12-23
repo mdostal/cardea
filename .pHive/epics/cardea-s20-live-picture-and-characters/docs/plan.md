@@ -80,7 +80,7 @@ This is Cardea's own output; no one else's consent is involved.
 
 "With its voice" is read as: the operator can hear what the character says, as it says it.
 
-- The speech Cardea makes for a turn already exists as audio before the page plays it. The receptionist tees it to a per-session audio route on the operator listener (`/api/live/<session>/voice`, Opus in WebM chunks, or PCM if simpler), live only, not stored (a call recording, where on, is its own setting and is unchanged).
+- In the Meet seat the page already holds the outgoing voice as a WebAudio track. A `MediaRecorder` on that track (Opus, 500 ms chunks) sends it over the page bridge, and the receptionist relays it on a per-session audio route on the operator listener (`/api/live/<session>/voice`), live only, not stored (a call recording, where on, is its own setting and is unchanged). For phone calls and the other seats, the same route is fed from the runtime's outgoing audio where the runtime hands it to Cardea; a speech-to-speech runtime that keeps its audio to itself shows "Not available for this call".
 - The UI plays it only after the operator presses "Listen" (browsers block sound that starts by itself, and an open phone in a pocket should not start talking).
 - Hearing **the room** (the other people) is a different thing: it is other people's voices sent to another device. It is not part of this story; decision 3 in section 9.
 
@@ -93,13 +93,15 @@ The Meet page takes a picture of the meeting it is in and sends it like the came
 1. The page composes the picture itself from Meet's participant tiles (`video` elements and their name labels), never from a screenshot of the window. A tile is drawn only when its participant is on the allowed list for this meeting; every other tile is drawn as a grey card with the name Meet shows. Cardea's own tile (the character) is always drawn.
 2. A screen share is drawn only when the person sharing it is allowed (decision 2).
 3. If the page cannot tell whose tile it is (layout changed, label missing, two people with one name), that tile is not drawn. Unknown means not allowed.
-4. The allowed list lives in memory for the meeting and dies with it. It is not stored with the call, apart from an event saying who allowed and when.
+4. An allow is kept against Meet's participant id for the tile, not the display name, so renaming yourself to someone else's name allows nothing. A rename of an allowed participant keeps the allow; a second participant with the same name makes both unknown until one leaves.
+5. The allowed list lives in memory for the meeting and dies with it. It is not stored with the call, apart from an event saying who allowed and when.
 
 **How people allow it** (`s20-guest-allow`):
 
 - Off by default, per role, as a setting: `meetings.room_picture` = `off` (default) | `ask`. Turning it to `ask` is approval-required (D41): it changes what leaves the meeting.
 - With `ask`, after its opening line the seat says one sentence and posts the same in the chat: "*Robin Desk* can show the operator who is on camera here. Say or type 'show my video' to allow it, and 'stop showing me' at any time." The wording is fixed text, reviewed like the other meeting lines; it is not written by the model.
 - A person allows only for themselves. "Show my video" counts for the participant whose caption or chat line it is; nobody can allow for someone else ("show everyone"). Saying "stop" removes them at once, mid-frame.
+- The phrases are matched by fixed code on the chat line or the caption, never by the model. Captions mishear, so a spoken allow is confirmed aloud and in the chat ("Showing *Ana*'s video to the operator; say 'stop showing me' to end it"), and a spoken "stop" is acted on even when the match is loose. Allowing is strict, stopping is easy.
 - The operator cannot allow on someone's behalf. The operator's own tile counts as allowed only when the operator's own Meet name is set in settings (the s19 operator names, PANT-3364), since the operator is the one asking.
 - A guest who joins later is not allowed until they say so.
 - Someone who allowed and then leaves and rejoins must allow again.
@@ -191,7 +193,7 @@ The state names are mapped in the adapter: Flayr `talking` → Cardea `speaking`
 
 1. Cardea creates a pending "new character" request with a random id and opens Flayr's new-character page in a new tab: `https://flayr.social/character/new/base?client=cardea&link=<request id>`. No `return_to`.
 2. Whatever happens on Flayr (sign-up, checkout for the one-time pack, the studio) is Flayr's. Cardea shows no price and takes no payment; the screen says "Flayr may charge for this; Cardea does not" (D8, D66).
-3. When the character is approved on Flayr, Flayr records it against the link id. Cardea's Characters screen, while the request is open, polls the linked account (`GET /api/v2/link/requests/<id>`) every 10 seconds for at most 2 hours; the operator can also press "I'm done" to check at once.
+3. When the character is approved on Flayr, Flayr records it against the link id. Cardea's Characters screen, while the request is open, polls the linked account (`GET /api/v2/link/requests/<id>`) every 30 seconds for at most 2 hours, only while the screen is open; the operator can also press "I'm done" to check at once. The Flayr plan gives free accounts no API quota (every call 429); the link endpoints and the export of a character made through a link must work for such an account, which is part of the Flayr ticket.
 4. When a character id comes back, Cardea imports it into the library exactly as in 6.3 and opens it. The operator then gives it to an assistant (5.3).
 
 If the account is not linked yet, step 1 runs the link of 6.2 first. If Flayr only supports the `return_to` redirect of the PANT-3362 plan, the loopback form (`http://127.0.0.1:<port>/ui/characters/flayr-done`, allowed by Flayr for client `cardea` on loopback only, RFC 8252) is the fallback, and it only tells the UI to check; the character id is still taken from the API with the key, never trusted from the URL.
