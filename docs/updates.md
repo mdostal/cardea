@@ -17,17 +17,20 @@ Add `--host <ssh host>` to `check` and `apply` to update a server set up by `car
 
 1. Fetches the newest release from the update source and refuses it unless it is signed by a trusted key (below).
 2. Unpacks and builds it beside the running version (`app.new` next to `app`): `npm ci` and the whole build, operator UI included, as `scripts/install` does, for the systemd service, plus `podman build` for the Podman service. Nothing stops while it builds; a failed build changes nothing.
-3. Checks again that no call is live and no meeting is held (on the server, with `--host`); if one is, it stops there and says so. Then it stops the service and copies every database of the home aside (`update-backup/` in the install folder).
+3. Checks again that no call is live and no meeting is held (on the server, with `--host`); if one is, it stops there and says so. A receptionist whose database cannot be opened might hold a meeting: the timer waits, while a person running `cardea update apply` goes on after a warning, so the release that fixes that database can still be installed. Then it stops the service and copies every database of the home aside (`update-backup/` in the install folder).
 4. Puts the new version in place, keeping the old one as `app.old`, and runs its migrations on every database.
 5. Starts the service and waits for its health check.
 
-If any step from the swap on fails, Cardea puts back the old code **and the old databases**, starts the old version and checks it answers. A newer build may upgrade a home so far that the older one can no longer open it, so code alone is never rolled back.
+If any step from the swap on fails, Cardea puts back the old code **and the old databases**, starts the old version and checks it answers. A newer build may upgrade a home so far that the older one can no longer open it, so code alone is never rolled back. The databases a rollback replaces are set aside in `update-aside/` in the install folder, never deleted: the new version may have taken calls before it failed.
 
 What an update needs to finish or undo is kept in the install folder, not in the process:
 
-- `update.lock`: one update at a time. A manual `apply` while the timer updates (or the other way round) says another update is running and changes nothing. A lock left by a process that no longer runs is taken over, and any lock older than three hours is stale.
-- `update-journal`: written before the stop. If the update is killed part way (the machine restarts, the SSH connection drops), the next `cardea update apply` finds it and puts the old version back before anything else, so the service never stays down behind a "newest release" answer.
+- `update.lock`: one update at a time. A manual `apply` while the timer updates (or the other way round) says another update is running and changes nothing. The lock records the machine, the process and the boot. A lock left by a process that no longer runs, or by one from before the machine restarted, is taken over, and any lock older than three hours is stale; of two processes taking over the same lock, one wins.
+- `update-journal`: written before the stop. If the update is killed part way (the machine restarts, the SSH connection drops), the next run (`cardea update apply` or the timer) finds it and ends the update before anything else, so the service never stays down behind a "newest release" answer. The journal records when the new version was started: from then on it may have taken calls, so when it answers its health check the update is finished forward and kept. Otherwise the old version is put back. The journal also records when the old databases were put back, and they are never put back twice: a rerun after a slow health check starts or keeps the old version on the databases it has. Ending an interrupted update stops the service, so it waits for a live call or meeting like an update does.
 - The database copy is extracted beside the home and checked before any live database is replaced, and it is never deleted or overwritten while it has not been put back. If putting the old version back fails too, the copy stays and `cardea update apply` tries again.
+- A kill between the two folder moves of the swap leaves `app.old` and no `app`. The `cardea` launcher and the update timer move `app.old` back first, so the next run can end the update.
+
+The database copy and the databases set aside hold callers' data. They are deleted 7 days after the update ended (at the next update or hourly timer run), and at once when a caller is erased with `cardea contacts forget`, except a copy an update that did not end still needs; `forget` says so.
 
 ## Automatic updates
 
