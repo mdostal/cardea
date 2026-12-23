@@ -1320,10 +1320,12 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
 };
 
 describe('control/audit-via (B6b.10)', () => {
-  it('each mutating operation audits its surface', async () => {
+  it('finds mutating operations in the registry', () => {
     expect(MUTATING_OPS.length).toBeGreaterThan(0);
+  });
 
-    for (const op of MUTATING_OPS) {
+  for (const op of MUTATING_OPS) {
+    it(`audits each enabled surface for ${op.name}`, async () => {
       const fixture = FIXTURES[op.name];
       expect(fixture, `missing fixture for mutating op ${op.name}`).toBeDefined();
 
@@ -1400,9 +1402,10 @@ describe('control/audit-via (B6b.10)', () => {
         rows.map((r) => r.via),
         `${op.name} audited vias`,
       ).toEqual(expectedVias);
-    }
+    });
+  }
 
-    // Also verify approval audit kinds copy `requesting_surface` into `via`.
+  it('copies requesting_surface into via for approval requests', async () => {
     const home = makeHome();
     const sys = await openSystemStore(home);
     await sys.close();

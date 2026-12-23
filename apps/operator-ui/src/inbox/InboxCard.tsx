@@ -136,9 +136,11 @@ export function InboxCard({ row, index, untrusted, busy, pending, outcome, act }
           {reply.state === 'dropped' ? <p className="small muted">This draft was dropped.</p> : null}
           {waiting && !fromCardea ? (
             <p className="small" id={sendNote}>
-              {reply.sent_from === 'manual'
-                ? 'Copy the draft in Waiting replies, send it in the original app and mark it sent.'
-                : GMAIL_SEND_LATER}
+              {reply.sent_from === 'in_imap'
+                ? 'Review and send this draft in your IMAP mail client.'
+                : reply.sent_from === 'manual'
+                  ? 'Copy the draft in Waiting replies, send it in the original app and mark it sent.'
+                  : GMAIL_SEND_LATER}
             </p>
           ) : null}
         </div>

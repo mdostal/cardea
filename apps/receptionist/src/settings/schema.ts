@@ -205,7 +205,7 @@ const channelEntry = z.strictObject({
 });
 
 /** Mail and LinkedIn channels start with `replies.hold` on; existing chat channels keep it off (D61). */
-const HOLD_BY_DEFAULT = /^channel\.(gmail|mail|email|linkedin)([._-]|$)/;
+const HOLD_BY_DEFAULT = /^channel\.(gmail|imap|mail|email|linkedin)([._-]|$)/;
 export const defaultRepliesHold = (adapterIdValue: string): boolean => HOLD_BY_DEFAULT.test(adapterIdValue);
 
 export const REPLIES_EXPIRE_DAYS = { default: 7, min: 1, max: 365 } as const;
