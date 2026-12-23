@@ -244,7 +244,7 @@ export async function storedMailConnections(store: Store) {
 }
 
 /** Validates and stores `document` and bumps the revision. Call it inside a transaction. */
-async function writeSettings(tx: Store, document: SettingsDocument): Promise<number> {
+export async function writeSettings(tx: Store, document: SettingsDocument): Promise<number> {
   const valid = parseSettingsDocument(document);
   await tx.run(
     `insert into settings (singleton, document, updated_at) values (1, ?, ?)

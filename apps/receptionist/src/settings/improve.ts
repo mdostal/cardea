@@ -133,3 +133,53 @@ export function inQuestionOrder<Q extends { id: string }>(questions: readonly Q[
     .sort((a, b) => rank(a.q) - rank(b.q) || a.i - b.i)
     .map(({ q }) => q);
 }
+
+/**
+ * The settings the loop reads and may change, by key: the five kinds that may apply by themselves, and the persona
+ * text a meeting screener names, which is protected and only ever waits in a pending approval.
+ */
+export const IMPROVE_SETTING_KEYS = [
+  ...Object.values(AUTO_KIND_KEYS),
+  'persona.department',
+  'persona.purpose',
+] as const;
+export type ImproveSettingKey = (typeof IMPROVE_SETTING_KEYS)[number];
+
+export const isImproveSettingKey = (key: string): key is ImproveSettingKey =>
+  (IMPROVE_SETTING_KEYS as readonly string[]).includes(key);
+
+/**
+ * True when agreeing to a change of `key` needs a person at the terminal (D41): the `persona.*` text callers hear
+ * (PANT-3003). The loop's own text (question order, knowledge drafts, style notes) applies when anyone agrees.
+ */
+export const acceptNeedsAPerson = (key: string): boolean => key.startsWith('persona.') || !isImproveSettingKey(key);
+
+const blockAndField = (key: ImproveSettingKey): [string, string] => {
+  const at = key.indexOf('.');
+  return [key.slice(0, at), key.slice(at + 1)];
+};
+
+/** The values of the loop's settings in `document`, by key; a key that is not set is missing. */
+export function improveSettingsIn(document: object): Record<string, unknown> {
+  const values: Record<string, unknown> = {};
+  for (const key of IMPROVE_SETTING_KEYS) {
+    const [block, field] = blockAndField(key);
+    const value = (document as Record<string, Record<string, unknown> | undefined>)[block]?.[field];
+    if (value !== undefined) values[key] = structuredClone(value);
+  }
+  return values;
+}
+
+/** `document` with `changes` written; an undefined value takes the key out. Throws on a key the loop may not change. */
+export function withImproveSettings<D extends object>(document: D, changes: Readonly<Record<string, unknown>>): D {
+  const next = structuredClone(document) as Record<string, Record<string, unknown> | undefined>;
+  for (const [key, value] of Object.entries(changes)) {
+    if (!isImproveSettingKey(key)) throw new Error(`${key} is not a setting the improvement loop changes`);
+    const [block, field] = blockAndField(key);
+    const inner = { ...(next[block] ?? {}) };
+    if (value === undefined) delete inner[field];
+    else inner[field] = structuredClone(value);
+    next[block] = inner;
+  }
+  return next as D;
+}
