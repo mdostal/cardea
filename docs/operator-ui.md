@@ -296,6 +296,10 @@ call fills the window: the transcript scrolls and the controls stay under it.
   `reply.spoken` says the caller heard it. Two devices therefore always show the same. The
   `operatorSessionId` in the event tells the panel whether you hold the conversation or "another
   device" does; the other session is not named.
+- **Call-length warning.** While somebody holds the call, `takeover.time_left` puts a warning on the bar
+  a minute before the call-length limit ends the call, with the time left counted down from when the
+  server sent it. The sentence is announced once; the ticking time is a `timer`, not a live region. A
+  release takes it away.
 - **Confirmations** show a short question, what will happen, and the operation's own text, which is sent
   back word for word. Cancelling sends nothing.
 - **The line** has at most 500 characters. After a send the box is empty and off for two seconds, the

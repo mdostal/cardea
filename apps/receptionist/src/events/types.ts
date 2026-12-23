@@ -283,6 +283,12 @@ export const EVENT_SCHEMAS = {
     }),
     untrusted: untrusted({}),
   },
+  'takeover.time_left': {
+    // An operator holds the call and the call-length limit is close (PANT-3304): how long is left, once
+    // per take. The limit ends the call whoever answers it.
+    data: z.strictObject({ msLeft: count() }),
+    untrusted: untrusted({}),
+  },
   'translation.ready': {
     data: z.strictObject({ ofSeq: z.number().int().positive(), language: eventId() }),
     untrusted: untrusted({ text: untrustedSchema('translation') }),
