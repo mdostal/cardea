@@ -1,7 +1,11 @@
 id: f6-answers-file
 epic: cardea-s0-foundation
 title: 'Answers file: safe YAML load, *_FILE secret rules, token check, no may_respond from scripts'
-status: pending
+status: done
+ticket: PANT-2234
+proof:
+- apps/receptionist/test/wizard/answers.test.ts
+- apps/receptionist/test/wizard/runner.test.ts
 complexity: small
 methodology: bdd
 depends_on:

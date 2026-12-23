@@ -1,7 +1,12 @@
 id: m6-card-operator
 epic: cardea-s5-caller-memory
 title: See and correct what is remembered about a caller
-status: pending
+status: done
+ticket: PANT-2583
+proof:
+- apps/receptionist/test/calls/card-operator.test.ts
+- apps/operator-ui/test/contact-card.test.ts
+- apps/receptionist/test/control/parity.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

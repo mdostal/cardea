@@ -1,7 +1,10 @@
 id: s8-knowledge-levels
 epic: cardea-s8-install-knowledge
 title: Knowledge in levels, read only where given
-status: pending
+status: done
+ticket: PANT-2627
+proof:
+- apps/receptionist/test/knowledge/levels.test.ts
 complexity: high
 methodology: bdd
 depends_on:

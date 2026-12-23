@@ -1,0 +1,13 @@
+id: s1-fetch-voice-server
+epic: cardea-s1-conversation-calls
+title: "Fetch the pinned local voice server that the wizard offers to download"
+status: done
+ticket: PANT-2534
+proof:
+- apps/receptionist/test/adapters/livekit/descriptor.test.ts
+- apps/receptionist/test/operations/talk-voice.test.ts
+description: |
+  Shipped as PANT-2534 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2534, pass in scripts/verify."

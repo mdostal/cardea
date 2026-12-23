@@ -1,7 +1,11 @@
 id: s6-booking-notice
 epic: cardea-s6-mail-and-sellers
 title: A held booking sends the operator a notice
-status: pending
+status: done
+ticket: PANT-2618
+proof:
+- apps/receptionist/test/booking/notice.test.ts
+- apps/receptionist/test/booking/mode-approval.test.ts
 complexity: low
 methodology: bdd
 depends_on: []

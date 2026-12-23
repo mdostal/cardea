@@ -1,7 +1,10 @@
 id: s7-circleback-compare
 epic: cardea-s7-call-quality
 title: Compare Cardea's notes with Circleback's
-status: pending
+status: done
+ticket: PANT-2622
+proof:
+- apps/receptionist/test/adapters/notes-source/circleback.test.ts
 complexity: medium
 methodology: bdd
 depends_on: []

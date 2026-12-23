@@ -1,7 +1,7 @@
 // Fixed-text formatting and output verification for booking conversations (d4-booking-contract).
 //
 // What callers hear is fixed text: the time requested or booked, in the caller's time zone when
-// known, otherwise in the operator's and said so.
+// known, otherwise in the operator's, and the zone is always named.
 // The model never states a time that is not in the offered list.
 
 /** Formats a UTC ISO instant in the given IANA time zone as a clear spoken/written label. */
@@ -18,43 +18,39 @@ export function formatSlotTime(isoUtc: string, timeZone: string): string {
   }).format(date);
 }
 
-function zoneSuffix(timeZone: string, callerZoneKnown: boolean): string {
-  return callerZoneKnown ? ` (${timeZone})` : ` (${timeZone}, operator's time zone)`;
+/** A zone as people say it ("Central Time"), never its database name ("America/Chicago"). */
+export function spokenZone(timeZone: string): string {
+  if (/^(?:Etc\/)?(?:UTC|GMT)$/i.test(timeZone)) return 'UTC';
+  // A fixed recent date: the name is the zone's own ("Central Time"), not that of the season.
+  const name = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longGeneric' })
+    .formatToParts(new Date(Date.UTC(2026, 0, 1)))
+    .find((part) => part.type === 'timeZoneName')?.value;
+  return name ?? timeZone;
 }
 
 /** Fixed text when a slot has been booked (`booking.mode: book`). */
-export function formatBookedLine(isoUtc: string, timeZone: string, callerZoneKnown: boolean): string {
-  return `You are booked for ${formatSlotTime(isoUtc, timeZone)}${zoneSuffix(timeZone, callerZoneKnown)}.`;
+export function formatBookedLine(isoUtc: string, timeZone: string): string {
+  return `You are booked for ${formatSlotTime(isoUtc, timeZone)}, ${spokenZone(timeZone)}.`;
 }
 
 /** Fixed text when a slot has been requested for operator approval (`booking.mode: hold`). */
-export function formatHeldLine(isoUtc: string, timeZone: string, callerZoneKnown: boolean): string {
-  return `I have requested ${formatSlotTime(isoUtc, timeZone)}${zoneSuffix(timeZone, callerZoneKnown)}. The operator will confirm it shortly.`;
+export function formatHeldLine(isoUtc: string, timeZone: string): string {
+  return `I have requested ${formatSlotTime(isoUtc, timeZone)}, ${spokenZone(timeZone)}. It is not final until it has been confirmed.`;
 }
 
 /** Fixed text when the chosen slot was taken meanwhile, offering up to two other times. */
-export function formatSlotTakenLine(
-  alternatives: readonly { start: string }[],
-  timeZone: string,
-  callerZoneKnown: boolean,
-): string {
-  const suffix = zoneSuffix(timeZone, callerZoneKnown);
+export function formatSlotTakenLine(alternatives: readonly { start: string }[], timeZone: string): string {
   if (alternatives.length === 0) {
     return 'That time was just taken, and there are no other open times right now. I can take a message instead.';
   }
   const labels = alternatives.slice(0, 2).map((s) => formatSlotTime(s.start, timeZone));
-  return `That time was just taken. Here are other open times${suffix}: ${labels.join(' or ')}. Which would you like?`;
+  return `That time was just taken. Here are other open times, in ${spokenZone(timeZone)}: ${labels.join(' or ')}. Which would you like?`;
 }
 
 /** Fixed text offering 2 or 3 free times from the list. */
-export function formatOfferLine(
-  slots: readonly { start: string }[],
-  timeZone: string,
-  callerZoneKnown: boolean,
-): string {
-  const suffix = zoneSuffix(timeZone, callerZoneKnown);
+export function formatOfferLine(slots: readonly { start: string }[], timeZone: string): string {
   const labels = slots.slice(0, 3).map((s) => formatSlotTime(s.start, timeZone));
-  return `Here are the available times${suffix}: ${labels.join(', ')}. Which one works for you?`;
+  return `Here are the available times, in ${spokenZone(timeZone)}: ${labels.join(', ')}. Which one works for you?`;
 }
 
 /** Fixed text reading back an email address letter by letter before using it for a booking. */

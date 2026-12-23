@@ -1,4 +1,7 @@
 ticket: PANT-3024
+status: done
+proof:
+- apps/receptionist/test/wizard-e2e/telnyx.test.ts
 title: Answer and forward a Telnyx call
 plan:
   - Reuse the number contract and confirmation, and run the Plivo call flow through a Telnyx dialect.

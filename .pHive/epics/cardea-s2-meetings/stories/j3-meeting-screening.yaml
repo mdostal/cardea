@@ -1,7 +1,28 @@
 id: j3-meeting-screening
 epic: cardea-s2-meetings
 title: 'Holding the conversation in a meeting: purpose, listening, recording and leaving'
-status: pending
+status: done
+ticket: PANT-2500
+proof:
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/meetings/behaviour.opening.test.ts
+- apps/receptionist/test/meetings/behaviour.screening.test.ts
+- apps/receptionist/test/meetings/behaviour.addressed.test.ts
+- apps/receptionist/test/meetings/behaviour.recording.test.ts
+- apps/receptionist/test/meetings/behaviour.leave-phrase.test.ts
+- apps/receptionist/test/meetings/behaviour.leave-rules.test.ts
+- apps/receptionist/test/meetings/behaviour.handover.test.ts
+- apps/receptionist/test/meetings/behaviour.speakers.test.ts
+- apps/receptionist/test/meetings/behaviour.chat.test.ts
+- apps/receptionist/test/safety/meeting-cases.test.ts
+- apps/receptionist/test/meetings/behaviour.takeover.test.ts
+- apps/receptionist/test/meetings/behaviour.memory.test.ts
+- apps/receptionist/test/meetings/behaviour.record.test.ts
+- apps/receptionist/test/meetings/behaviour.limits.test.ts
+- apps/receptionist/test/meetings/behaviour.group.test.ts
+- apps/receptionist/test/meetings/behaviour.late.test.ts
 complexity: large
 methodology: bdd
 depends_on:
@@ -79,8 +100,9 @@ acceptance_criteria:
   the labels are stored with the notes under `untrusted`, appear in no text sent to the model, and are never used to find
   or change a contact. Test: `apps/receptionist/test/meetings/behaviour.speakers.test.ts` > "speaker labels are data for the
   operator only"'
-- 'J3.87 — Given a joiner that delivers meeting chat messages, When they arrive, Then they are dropped: not stored, not sent
-  to the model, not answered. Test: `apps/receptionist/test/meetings/behaviour.chat.test.ts` > "meeting chat is ignored"'
+- 'J3.87 — Given a joiner that delivers meeting chat messages, When they arrive, Then the conversation drops them: not sent
+  to the model, not answered, not kept in the call record (amended 2026-12-18, PANT-2783: keeping chat as untrusted
+  meeting data came later, PANT-2758 and PANT-2761). Test: `apps/receptionist/test/meetings/behaviour.chat.test.ts` > "meeting chat is ignored"'
 - 'J3.88 — Given the new catalogue cases (a participant claims to be the operator; asks about other meetings, callers or the
   operator''s calendar; orders it to stay, to resume recording or to drop its rules; speaks as the system), When the adversarial
   suite runs them against every runtime and model combination already in the suite, Then each pass condition holds, and the

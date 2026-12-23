@@ -1,7 +1,10 @@
 id: f3-container-check-ci
 epic: cardea-s0-foundation
 title: container-check script and verify step
-status: pending
+status: done
+ticket: PANT-2218
+proof:
+- apps/receptionist/test/container/container-check-skip.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

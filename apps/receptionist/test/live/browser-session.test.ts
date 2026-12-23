@@ -251,6 +251,7 @@ describe('a browser signed in with a pairing code', () => {
       'meetings.contacts.extract',
       'meetings.contacts.list',
       'meetings.contacts.reject',
+      'meetings.followup.build',
       'meetings.intro.approve',
       'meetings.intro.decline',
       'meetings.joiners.remove',

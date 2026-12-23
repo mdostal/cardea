@@ -1,7 +1,14 @@
 id: f4-safety-types
 epic: cardea-s0-foundation
 title: 'Conversation-safety contract: trusted rules, limits, output guard, kill path, contact assurance'
-status: pending
+status: done
+ticket: PANT-2220
+proof:
+- packages/conversation/test/trusted-rules.test.ts
+- packages/conversation/test/limits.test.ts
+- packages/conversation/test/output-guard.test.ts
+- packages/conversation/test/terminate-types.test.ts
+- packages/conversation/test/contact-assurance.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

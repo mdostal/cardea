@@ -7,7 +7,6 @@ methodology: bdd
 depends_on: []
 wave: S15-W1
 action_id: S15-02
-ticket: TBD
 description: |
   WHAT. Four templates as code data in `src/settings/templates.ts` next to `presets.ts`: `screens-strangers`, `internal`, `personal`, `books-for-me`. A template names a type (so a capability level and memory), the defaults of the settings it touches, and the questions it must ask. `cardea receptionist add --template <id>` asks only those questions, or reads them from an answers file. Operations `templates.list` and `templates.show` (read, all surfaces).
   WHY. PANT-2554 ask 3.

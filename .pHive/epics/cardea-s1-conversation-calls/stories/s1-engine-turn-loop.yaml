@@ -1,7 +1,18 @@
 id: s1-engine-turn-loop
 epic: cardea-s1-conversation-calls
 title: 'Engine turn loop: ModelInput from rules and context, limits counter, OutputGuard and action validation'
-status: pending
+status: done
+ticket: PANT-2284
+proof:
+- packages/conversation/test/loop/turn-basic.test.ts
+- packages/conversation/test/loop/rules-immutable.test.ts
+- packages/conversation/test/loop/memory-context.test.ts
+- packages/conversation/test/loop/limits.test.ts
+- packages/conversation/test/loop/guard-order.test.ts
+- packages/conversation/test/loop/actions.test.ts
+- packages/conversation/test/loop/model-failure.test.ts
+- packages/conversation/test/loop/abort-interrupt.test.ts
+- packages/conversation/test/loop/no-tools.test.ts
 complexity: large
 methodology: bdd
 depends_on:

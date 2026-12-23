@@ -8,7 +8,6 @@ depends_on:
 - PANT-2553 calendar connections
 wave: S15-W3
 action_id: S15-05
-ticket: TBD
 description: |
   WHAT. Every calendar consumer of a receptionist reads through one scoped reader built from its grants (grants stored here; their operations are s15-calendar-grants). A `free_busy` grant exposes only `busy()` (bare intervals; no `list()`, so no uid or sequence; G4). A grant on a shared connection (the concierge account) carries a required filter, the plus tag, applied inside the reader (G3).
   WHY. PANT-2554 ask 1; the trust boundary between receptionists of one install (D58).

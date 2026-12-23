@@ -2,7 +2,20 @@ id: s1-public-endpoint-binding
 epic: cardea-s1-conversation-calls
 title: 'Public endpoint: route mounting from adapter templates, binding by opaque route id, raw body and WebSocket
   upgrade'
-status: pending
+status: done
+ticket: PANT-2294
+proof:
+- apps/receptionist/test/public/route-id.test.ts
+- apps/receptionist/test/public/route-grammar.test.ts
+- packages/conversation/test/registry.test.ts
+- apps/receptionist/test/public/binding.test.ts
+- apps/receptionist/test/public/raw-body.test.ts
+- apps/receptionist/test/public/websocket.test.ts
+- apps/receptionist/test/public/per-request-resolve.test.ts
+- apps/receptionist/test/boundary/public-imports.test.ts
+- apps/receptionist/test/public/listener-state.test.ts
+- apps/receptionist/test/core/doctor-public.test.ts
+- apps/receptionist/test/core/start-hooks.test.ts
 complexity: large
 methodology: bdd
 depends_on: []

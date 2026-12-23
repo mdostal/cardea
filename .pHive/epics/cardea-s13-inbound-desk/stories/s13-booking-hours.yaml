@@ -1,0 +1,14 @@
+id: s13-booking-hours
+epic: cardea-s13-inbound-desk
+title: "Book in working hours, say the zone, and take a second booking"
+status: done
+ticket: PANT-3305
+proof:
+- apps/receptionist/test/booking/hours-and-after.test.ts
+- apps/receptionist/test/booking/on-a-call.test.ts
+description: |
+  Shipped as PANT-3305 (#441) without a story file; written after the fact by PANT-3257 (retry
+  of PANT-2783) so the record names the ticket and the tests that prove it. The ticket holds the
+  full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-3305, pass in scripts/verify."

@@ -1,12 +1,14 @@
 id: s13-contacts-sink
 epic: cardea-s13-meetings-you-attend
 title: Hand reviewed proposals to the contacts sink
-status: pending
+status: done   # PANT-2760 merged as pull request #374 (reconciled 2026-12-21, PANT-2783)
 methodology: bdd
 depends_on:
 - s13-review-contacts
 action_id: S13-M04
 ticket: PANT-2760
+proof:
+- apps/receptionist/test/adapters/contacts-sink/gigradar.test.ts
 description: Use the contacts outbox and Rolodex adapter from PANT-2882 and PANT-2884. D81 supersedes the original
   direct GigRadar request. Keep standalone review available.
 acceptance_criteria:

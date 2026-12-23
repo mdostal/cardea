@@ -1,13 +1,17 @@
 id: s10-calendar-plus-tags
 epic: cardea-s10-live-meetings
 title: Shared concierge calendar with plus tags per receptionist
-status: pending
+status: done
 complexity: high
 methodology: bdd
 depends_on: []
 wave: S10-W1
 action_id: S10-04
 ticket: PANT-2686
+proof:
+- apps/receptionist/test/adapters/calendar/google-plus-tags.test.ts
+- apps/receptionist/test/adapters/calendar/google-secondary-booking.test.ts
+- apps/receptionist/test/adapters/calendar/google-sync-token.test.ts
 description: |
   WHAT. One Google Calendar OAuth grant on the install's shared concierge account; invitations sent to `<account>+<receptionist>@<domain>` are routed to that receptionist; each receptionist books on its own secondary calendar in that account. Polling uses incremental sync (`syncToken`) every 30 to 60 seconds and joins about a minute before start.
   WHY. Receptionists must join invitations by themselves and book their own meetings, with two or more receptionists sharing one concierge Google account via plus tags.
