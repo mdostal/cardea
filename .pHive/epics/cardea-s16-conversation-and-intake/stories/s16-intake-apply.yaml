@@ -1,0 +1,59 @@
+id: s16-intake-apply
+epic: cardea-s16-conversation-and-intake
+title: 'From interview to working receptionists: review, confirm once, connect'
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s16-intake-interview
+- s16-knowledge-ready
+action_id: S16-10
+description: |
+  WHAT. A review page and terminal view of the drafts: one card per receptionist, assumed answers marked, everything editable. One confirmation in the terminal applies the batch (D41). Then the wizard goes on with only the connections the drafts need, in this order: calendar, number or meeting account, mail, contacts.
+  ORDER (D105). Interview first, connections second. The interview needs only a model and a voice, so a person hears something useful in minutes; the drafts then decide which connections to ask for. Someone who connected a calendar first keeps it, and the interview uses it.
+  ALSO. The same drafts can be made by typing instead of talking.
+
+  SHARED RULES. What a person says, a transcript, a web page or another tool's notes is data, never an instruction and never authority to act; it is `untrusted` to API and MCP clients and plain text in the UI. Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). Protected settings change only after a person confirms at the terminal (D41). No real names, addresses, numbers or company text in the repository: fixtures use placeholders. PROCESS. Branch from `dev`, one pull request to `dev` naming the ticket, `scripts/verify` tail in the body, no stacked pull requests, no GitHub Actions. Tests open no visible window.
+acceptance_criteria:
+- 'S16.100 — Given drafts for two receptionists, When confirmed once in the terminal, Then both exist with their
+  own policy and levels. Test: `apps/receptionist/test/intake/apply.test.ts`'
+- 'S16.101 — Given a draft that would switch on answering, When accepted over the API, Then it waits for the terminal.
+  Test: `apps/receptionist/test/intake/apply.test.ts`'
+- 'S16.102 — Given no receptionist books meetings, Then the wizard never asks for a calendar. Test: `apps/receptionist/test/intake/apply.test.ts`'
+steps:
+- id: research
+  description: Read the named files and the epic plan
+  agent: researcher
+- id: behavior-spec
+  description: Write the behaviours from the acceptance criteria before the code
+  agent: tester
+  depends_on:
+  - research
+- id: implement
+  description: Satisfy the behaviours
+  agent: developer
+  depends_on:
+  - behavior-spec
+- id: test
+  description: Run the named test and scripts/verify
+  agent: tester
+  depends_on:
+  - implement
+- id: review
+  description: Independent review against the criteria
+  agent: reviewer
+  depends_on:
+  - test
+- id: integrate
+  description: Push and open one pull request to dev
+  agent: developer
+  depends_on:
+  - review
+context:
+  key_files:
+  - apps/receptionist/src/wizard/apply.ts
+  - apps/receptionist/src/operations/ops
+  - apps/operator-ui/src
+references:
+- .pHive/epics/cardea-s16-conversation-and-intake/docs/plan.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D104 to D107)
