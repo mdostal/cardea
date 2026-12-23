@@ -5,6 +5,7 @@
 import type { Registry } from '@cardea/conversation';
 import { z } from 'zod';
 import { ADAPTER_NOTES, STACK_GROUPS, STORAGE_PIECE, stackPiece } from '../../adapters/stack.js';
+import { readAssistantsIfAny } from '../../assistants/store.js';
 import { parseSlug } from '../../store/slug.js';
 import { openSystemStore } from '../../store/system-store.js';
 import {
@@ -31,6 +32,7 @@ import {
   TYPE_PRESETS,
   VERIFY_STEP_ID,
 } from '../../wizard/steps/core.js';
+import type { RolesOnFile } from '../../wizard/steps/roles.js';
 import { normalizeStackAnswers } from '../../wizard/steps/stack.js';
 import { ForbiddenOperationError, OperationError } from '../registry.js';
 import { mayReach, type Operation, type OperationContext, type WizardServices } from '../types.js';
@@ -233,6 +235,14 @@ async function reachableSlugs(
   }
 }
 
+async function storedRoles(ctx: OperationContext): Promise<{ roles?: RolesOnFile }> {
+  try {
+    return { roles: await readAssistantsIfAny(ctx.home) };
+  } catch {
+    return {};
+  }
+}
+
 /** The protected values still to be typed once the receptionist exists, as empty answers. */
 function pendingAfterApply(held: ReadonlyMap<string, { after_apply: boolean }>): Record<string, string> {
   return Object.fromEntries([...held].filter(([, secret]) => secret.after_apply).map(([key]) => [key, '']));
@@ -297,6 +307,9 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
       settings: input.capability !== undefined,
       takenSlugs: await reachableSlugs(ctx, answers),
       mnemosyneSpaces: (await wizard.mnemosyneSpaces?.()) === true,
+      // The assistants and pairings already stored (PANT-3336). A limited caller is offered none: they name
+      // other receptionists. Apply reads them itself, so its pairing choices only grow.
+      ...(ctx.receptionists === undefined ? await storedRoles(ctx) : {}),
     };
 
     // Which protected values the plan asks for and whether each is held. The plan only grows as

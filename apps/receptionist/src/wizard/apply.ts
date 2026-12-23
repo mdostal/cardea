@@ -43,6 +43,14 @@ import { createFlayrAdapter, FLAYR, FLAYR_KEY, FLAYR_PICK } from '../adapters/ch
 import { CHARACTER_LOCAL_ID } from '../adapters/character/local.js';
 import { createLocalSecretBackend } from '../adapters/secrets-local.js';
 import { ANSWERS_BLOCK, answerRulesOf, changedAnswerRules } from '../answers/rules.js';
+import { type Assistant, wallCrossings, wallWarning } from '../assistants/model.js';
+import {
+  readAssistantsIfAny,
+  removeAssistant,
+  removePairing,
+  writeAssistant,
+  writePairing,
+} from '../assistants/store.js';
 import { BOOKING_CAPABILITY } from '../capabilities.js';
 import { defaultCharacterDir } from '../character/default.js';
 import { importCharacterFromFolder } from '../character/store.js';
@@ -127,16 +135,15 @@ import {
 } from './steps/phone.js';
 import { LOCAL_VOICE_RULE, LOCAL_VOICE_RULE_VERSION } from './steps/reach.js';
 import { type RecordingChoice, recordingFromAnswers } from './steps/recording.js';
-import { roomSoundFromAnswers } from './steps/room-sound.js';
-import { type Assistant, wallCrossings, wallWarning } from '../assistants/model.js';
 import {
-  readAssistantsIfAny,
-  removeAssistant,
-  removePairing,
-  writeAssistant,
-  writePairing,
-} from '../assistants/store.js';
-import { knowledgeOf, ROLE_KNOWLEDGE_KEY, type RoleChoice, readsInside, roleChoiceOf } from './steps/roles.js';
+  knowledgeOf,
+  ROLE_KNOWLEDGE_KEY,
+  type RoleChoice,
+  type RolesOnFile,
+  readsInside,
+  roleChoiceOf,
+} from './steps/roles.js';
+import { roomSoundFromAnswers } from './steps/room-sound.js';
 import { BRAIN_MODEL_KEY, screeningBlock } from './steps/screening.js';
 import { ALWAYS_OFFER_KEY, SOUND_KEY, soundIsDefault, soundOf } from './steps/sound.js';
 import { type StorageWizardChoice, storageFromAnswers } from './steps/storage.js';
@@ -353,8 +360,12 @@ function adapterSetup(
 }
 
 /** Plans with the choices the run offered: `memory.mnemosyne` only where its probe found spaces (PANT-2794). */
-function spacesOption(input: WizardApplyInput): { mnemosyneSpaces?: boolean; scripted?: boolean } {
+function spacesOption(
+  input: WizardApplyInput,
+  roles?: RolesOnFile,
+): { mnemosyneSpaces?: boolean; scripted?: boolean; roles?: RolesOnFile } {
   return {
+    ...(roles === undefined ? {} : { roles }),
     ...(input.mnemosyneSpaces === undefined ? {} : { mnemosyneSpaces: input.mnemosyneSpaces }),
     ...(input.scripted === true ? { scripted: true } : {}),
   };
@@ -368,10 +379,11 @@ export function planSetup(
   registry: Registry,
   input: WizardApplyInput,
   by?: SetupBy,
+  roles?: RolesOnFile,
 ): ({ ok: true } & PlannedSetup) | { ok: false; reason: string } {
   const { answers } = input;
   const preset = presetOf(answers);
-  const plan = buildWizardPlan(registry, preset, answers, undefined, spacesOption(input));
+  const plan = buildWizardPlan(registry, preset, answers, undefined, spacesOption(input, roles));
   if (plan.next !== null) return refused(`the step ${plan.next.id} is not answered.`);
   const fields = plan.steps.flatMap((step) => step.fields);
   const asked = new Set(fields.map((field) => field.name));
@@ -662,9 +674,16 @@ export function planSetup(
  * failure nothing of this run remains and the reason names the step that failed. See the file comment.
  */
 export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): Promise<ApplyResult> {
-  const planned = planSetup(ctx.registry, input, ctx.by);
-  if (!planned.ok) return refused(`${planned.reason} Nothing was created.`);
   const { home, faults } = ctx;
+  // The assistants and pairings stored now: the pairing step offers them and the wall is checked against them.
+  let onFile: RolesOnFile;
+  try {
+    onFile = await readAssistantsIfAny(home);
+  } catch (error) {
+    return refused(`reading the assistants and roles failed: ${text(error)} Nothing was created.`);
+  }
+  const planned = planSetup(ctx.registry, input, ctx.by, onFile);
+  if (!planned.ok) return refused(`${planned.reason} Nothing was created.`);
   const { slug } = planned.receptionist;
   // Only `secrets.env` is read and written here: a value in the environment is not this run's to keep or undo.
   const backend = createLocalSecretBackend({ home, env: {} });
@@ -706,8 +725,7 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
   const role = planned.role;
   const pairing = { role: slug, audience: role.audience, defaultAssistant: role.assistant, allowed: [] };
   const writesRole = role.audience !== 'outside' || role.assistant !== slug;
-  const onFile = writesRole ? await readAssistantsIfAny(home) : undefined;
-  if (onFile !== undefined) {
+  if (writesRole) {
     const crossings = wallCrossings({ ...pairing, derived: false }, onFile.pairings);
     if (crossings.length > 0 && !(ctx.by.via === 'cli' && ctx.by.confirmedVia === 'prompt')) {
       return refused(
@@ -803,7 +821,7 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
       }
     }
 
-    if (writesRole && onFile !== undefined) {
+    if (writesRole) {
       const shared = role.shared;
       const existing = shared === undefined ? undefined : onFile.assistants.find((a) => a.slug === shared.slug);
       if (shared !== undefined && (existing === undefined || existing.derived || existing.name !== shared.name)) {

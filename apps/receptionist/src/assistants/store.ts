@@ -123,9 +123,10 @@ export function readAssistantsIfAny(home: HomePath): Promise<AssistantsState> {
 /** Forgets one role's stored pairing: it keeps its own assistant again. Used by setup's rollback (PANT-3336). */
 export function removePairing(home: HomePath, role: string): Promise<void> {
   return withRegistry(home, async (store) => {
-    await store.run('delete from role_assistants where receptionist_id in (select id from receptionists where slug = ?)', [
-      role,
-    ]);
+    await store.run(
+      'delete from role_assistants where receptionist_id in (select id from receptionists where slug = ?)',
+      [role],
+    );
   });
 }
 

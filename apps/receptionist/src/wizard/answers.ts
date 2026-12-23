@@ -45,8 +45,8 @@ import { ADDRESS_STEP, ADDRESS_URL_STEP } from './steps/operator-address.js';
 import { EXISTING_NUMBERS_STEP, PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
 import { REACH_STEP } from './steps/reach.js';
 import { RECORDING_STEP } from './steps/recording.js';
-import { ROOM_SOUND_STEP } from './steps/room-sound.js';
 import { ASSISTANT_MODE_KEY, roleSteps } from './steps/roles.js';
+import { ROOM_SOUND_STEP } from './steps/room-sound.js';
 import { FORWARD_TARGET_STEP, SCREENING_STEP } from './steps/screening.js';
 import { soundStep } from './steps/sound.js';
 import {

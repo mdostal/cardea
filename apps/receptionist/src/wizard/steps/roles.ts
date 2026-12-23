@@ -8,6 +8,7 @@
 // and is taken only from a person confirming at the terminal; from a browser it waits as a pending approval (D41).
 import type { Answers } from '@cardea/conversation';
 import {
+  type Assistant,
   assistantNameField,
   ROLE_TEMPLATES,
   type RoleAudience,
@@ -36,7 +37,7 @@ export const BASE_KNOWLEDGE = 'base';
 
 /** The assistants and pairings stored in this install, as the plan reads them; empty on a first setup. */
 export interface RolesOnFile {
-  assistants: readonly { slug: string; name: string; characterOf: string | null; derived: boolean }[];
+  assistants: readonly Assistant[];
   pairings: readonly RolePairing[];
 }
 
@@ -63,7 +64,8 @@ const ownSlug = (answers: Answers): string => (typeof answers.slug === 'string' 
 
 /** The assistant "one for all roles" suggests: one already stored, else a receptionist's own. */
 function suggestedShared(answers: Answers, onFile?: RolesOnFile): { slug?: string; name?: string } {
-  const known = onFile?.assistants.find((a) => !a.derived) ?? onFile?.assistants.find((a) => a.slug !== ownSlug(answers));
+  const known =
+    onFile?.assistants.find((a) => !a.derived) ?? onFile?.assistants.find((a) => a.slug !== ownSlug(answers));
   const chosen = onFile?.assistants.find((a) => a.slug === answers[ASSISTANT_SLUG_KEY]);
   const brand = typeof answers.brand === 'string' && answers.brand !== '' ? answers.brand : undefined;
   return {
@@ -192,7 +194,9 @@ export function pairingStep(answers: Answers, onFile?: RolesOnFile): CoreWizardS
 }
 
 /** The knowledge levels an answer grants: `base` keeps the owner default (undefined), `none` grants none. */
-export function knowledgeOf(value: unknown): { ok: true; levels: string[] | undefined } | { ok: false; reason: string } {
+export function knowledgeOf(
+  value: unknown,
+): { ok: true; levels: string[] | undefined } | { ok: false; reason: string } {
   const text = typeof value === 'string' ? value.trim().toLowerCase() : '';
   if (text === BASE_KNOWLEDGE) return { ok: true, levels: undefined };
   if (text === 'none') return { ok: true, levels: [] };
@@ -269,7 +273,8 @@ export function roleChoiceOf(answers: Answers): RoleChoice {
   const template = templateOf(answers);
   const knowledge = knowledgeOf(answers[ROLE_KNOWLEDGE_KEY] ?? templateKnowledge(template));
   const shared = sharesAssistant(answers);
-  const assistant = shared && typeof answers[ROLE_ASSISTANT_KEY] === 'string' ? answers[ROLE_ASSISTANT_KEY] : ownSlug(answers);
+  const assistant =
+    shared && typeof answers[ROLE_ASSISTANT_KEY] === 'string' ? answers[ROLE_ASSISTANT_KEY] : ownSlug(answers);
   return {
     template: template.id,
     audience: template.audience,
