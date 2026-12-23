@@ -684,8 +684,7 @@ async function openPrepared(home: HomePath, note: (item: InitItem, wasThere: boo
 }
 
 export type PrepareResult =
-  | { ok: true; created: readonly InitItem[]; existed: readonly InitItem[] }
-  | { ok: false; reason: string };
+  { ok: true; created: readonly InitItem[]; existed: readonly InitItem[] } | { ok: false; reason: string };
 
 /**
  * Creates the home directory, the registry and the operator token where missing, and no receptionist:

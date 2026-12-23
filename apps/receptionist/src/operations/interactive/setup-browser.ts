@@ -10,9 +10,9 @@
 // anything otherwise; the code is printed once and only its digest is stored; the session it grants
 // reaches the install's receptionists, none on a new install, and the ones the wizard creates.
 
+import { formatStarted } from '../../cli/output.js';
 import { createPairing, formatCode, PAIRING_TTL_MS } from '../../control/ui/pairing.js';
 import { type PrepareResult, prepareInstance } from '../../core/init.js';
-import { formatStarted } from '../../cli/output.js';
 import { type HomePath, resolveHome } from '../../home/resolve.js';
 import type { RunningService } from '../commander.js';
 import type { OperationServices } from '../types.js';
