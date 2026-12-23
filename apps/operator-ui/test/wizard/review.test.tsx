@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { settingsWizardOperation } from '../../../receptionist/src/operations/ops/settings.ts';
 import type { Confirm } from '../../src/api/client';
+import { FINISHED_TITLE, finishedCommands, TALK_LABEL } from '../../src/wizard/Finished';
 import { APPROVALS_PATH, Review, WAITING } from '../../src/wizard/Review';
 import { Wizard } from '../../src/wizard/Wizard';
 import { fakeServices } from '../support/render';
@@ -89,13 +90,39 @@ describe('a new receptionist', () => {
     await screen.findByRole('textbox', { name: /Account name/ });
     await user.click(screen.getByRole('button', { name: 'Next' }));
     await user.click(await screen.findByRole('button', { name: 'Create the receptionist' }));
-    expect(await screen.findByText(/Applied\./)).toBeTruthy();
+
+    // PANT-3321: the review gives way to a finished page with the key commands and a button to talk.
+    expect(await screen.findByRole('heading', { name: FINISHED_TITLE })).toBeTruthy();
+    expect(screen.queryByText(/Applied\./)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Create the receptionist' })).toBeNull();
+    const commands = within(screen.getByRole('list', { name: 'Commands' }));
+    expect(commands.getAllByRole('listitem').map((item) => item.querySelector('code')?.textContent)).toEqual([
+      'cardea start',
+      'cardea talk front-desk',
+      'cardea doctor',
+      'cardea settings wizard front-desk',
+      'cardea receptionist list',
+    ]);
+    expect(screen.getByRole('button', { name: TALK_LABEL })).toBeTruthy();
 
     // One transactional apply: no second write a retry could repeat, and no protected value in it.
     const writes = seen.filter((request) => ['receptionist.add', 'settings.wizard'].includes(request.name));
     expect(writes.map((request) => request.name)).toEqual(['receptionist.add']);
     expect(writes[0]?.body).toMatchObject({ slug: 'front-desk', tone: 'plain', account: 'acct-example' });
     expect(Object.keys(writes[0]?.body ?? {})).not.toContain('access');
+  });
+});
+
+describe('PANT-3321 finished commands', () => {
+  it('adds the voice command with browser voice and never repeats the suggested next command', () => {
+    expect(finishedCommands('front-desk', true, 'cardea doctor').map((entry) => entry.command)).toEqual([
+      'cardea start',
+      'cardea talk front-desk',
+      'cardea talk front-desk --voice',
+      'cardea doctor',
+      'cardea settings wizard front-desk',
+    ]);
+    expect(finishedCommands('front-desk', false, null)).toHaveLength(4);
   });
 });
 

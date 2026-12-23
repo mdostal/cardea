@@ -1,0 +1,9 @@
+ticket: PANT-3032
+title: Rent a server from Vultr during setup
+status: done
+proof:
+- apps/receptionist/test/conformance/host.test.ts
+- apps/receptionist/test/adapters/host-vultr.test.ts
+- apps/receptionist/test/settings/where-vultr.test.ts
+acceptance:
+- Offer Vultr in setup and exercise the host lifecycle against a fake Vultr API.

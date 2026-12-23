@@ -46,6 +46,7 @@ export function callRecord(row: CallSummary, turns: number): CallRecord {
     transcript: Array.from({ length: turns }, (_, idx) => ({
       idx,
       role: idx % 2 === 0 ? ('assistant' as const) : ('party' as const),
+      at_ms: null,
     })),
   };
 }

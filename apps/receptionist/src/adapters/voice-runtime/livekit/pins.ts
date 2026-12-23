@@ -31,3 +31,8 @@ export const LIVEKIT_SERVER_PINS: CloudflaredPins = {
     },
   },
 };
+
+/** True when this machine has a pinned release to download (Linux x64 and arm64; never macOS). */
+export function hasPinnedServer(platform: string = process.platform, arch: string = process.arch): boolean {
+  return Object.hasOwn(LIVEKIT_SERVER_PINS.assets, `${platform}-${arch}`);
+}

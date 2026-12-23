@@ -32,6 +32,7 @@ tracks:
     - s10-meet-chat-live
     - s10-networking-mode
     - s10-meeting-stance
+    - s10-meeting-goodbye
   S:
     name: Speech and calendar routing
     stories:

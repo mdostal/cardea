@@ -46,6 +46,14 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "calls.improve.accept",
+          "when": "a proposal for persona.*, improve.style_notes or improve.knowledge_drafts",
+        },
+        {
+          "operation": "calls.improve.apply",
+          "when": "always",
+        },
+        {
           "operation": "channels.audience",
           "when": "audience=guests",
         },
@@ -211,7 +219,7 @@ describe('R0.18 approval-required surfaces', () => {
         },
         {
           "operation": "settings.set",
-          "when": "response_rules.may_respond=true | level=responding | contacts_sink.auto_send=true | recording.* | safety.* | notices.* | replies.hold=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day,stance,say_title,when_not_ready,few_entries_ok} | sellers.* | speech.* | chattiness | persona.* | autonomy.<connection>=<a more autonomous mode>",
+          "when": "response_rules.may_respond=true | level=responding | contacts_sink.auto_send=true | recording.* | safety.* | notices.* | replies.hold=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day,stance,say_title,when_not_ready,few_entries_ok} | sellers.* | speech.* | chattiness | persona.* | improve.{auto.*,bar,budget_cents} | autonomy.<connection>=<a more autonomous mode>",
         },
         {
           "operation": "settings.wizard",
@@ -244,6 +252,26 @@ describe('R0.18 approval-required surfaces', () => {
         {
           "operation": "trust.promote",
           "when": "always",
+        },
+        {
+          "operation": "update.apply",
+          "when": "always",
+        },
+        {
+          "operation": "update.auto",
+          "when": "always",
+        },
+        {
+          "operation": "update.mode",
+          "when": "mode=auto",
+        },
+        {
+          "operation": "update.source",
+          "when": "always",
+        },
+        {
+          "operation": "update.window",
+          "when": "minutes=<fewer than now>",
         },
         {
           "operation": "where.move",
