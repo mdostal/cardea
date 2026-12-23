@@ -140,17 +140,20 @@ const changedOutput = z.strictObject({ slug: z.string(), status: z.enum(['stored
 export const assistantsSetOperation: Operation<typeof setInput, typeof changedOutput> = {
   name: 'assistants.set',
   description:
-    "Store or replace one assistant: its slug, the name callers hear (at most 60 characters), an optional tone and bio, optionally the receptionist whose installed character it wears (its look on a meeting camera), optionally its own voice (speech provider, model, voice and speaking style) and the name a meeting shows. Voice, meeting name and look are the same on every role it holds. An assistant changes only who answers; what a role may know, say and do stays the role's. A receptionist's own assistant has its slug; storing that slug replaces its derived name.",
+    "Store or replace one assistant: its slug, the name callers hear (at most 60 characters), an optional tone and bio, optionally the receptionist whose installed character it wears (its look on a meeting camera), optionally its own voice (speech provider, model, voice and speaking style) and the name a meeting shows. Voice, meeting name and look are the same on every role it holds. An assistant changes only who answers; what a role may know, say and do stays the role's. A receptionist's own assistant has its slug; storing that slug replaces its derived name. Requires terminal confirmation or approval.",
   input: setInput,
   output: changedOutput,
   surfaces: { cli: true, api: true, mcp: true },
   installWide: true,
+  // A name, a manner and a voice are heard by callers, like a receptionist's own persona (D41): a person confirms them
+  // at the terminal, and over the API and MCP they wait as an approval.
+  class: 'approval_required',
   scopes: ['admin'],
   mutates: true,
   confirm: {
     required: () => true,
     describe: ({ assistant, name }) => `Store assistant ${assistant}, heard as "${name}".`,
-    scriptable: true,
+    scriptable: false,
   },
   async handler(ctx, input) {
     requireInstallAuthority(ctx, 'assistants.set');
