@@ -9,11 +9,13 @@
 //   roles.assign         sets one role's audience, default assistant and allowed list. A change that puts one
 //                      assistant on both sides of the wall (an outside role and an inside role) shows a warning
 //                      and needs a person: at the terminal it is confirmed by typing yes (--yes does not apply);
-//                      over the API and MCP it only creates a pending approval (D41).
+//                      over the API and MCP it only creates a pending approval (D41). A role is not made
+//                      inside while it has a phone number or serves guests on a text channel (PANT-3339).
 //
 // All need install authority: a token limited to some receptionists is refused (D10, D58). The role's walls do
 // not move with any of this: knowledge, audience of each channel, permissions and memory stay the role's.
 import { z } from 'zod';
+import { publicReachRefusal } from '../../assistants/audience.js';
 import {
   ASSISTANT_CAPS,
   assistantNameField,
@@ -295,6 +297,19 @@ async function crossingsOf(home: HomePath, input: PairInput): Promise<string[]> 
   return wallCrossings({ ...next, derived: false }, all);
 }
 
+/** Why the role cannot be made inside now: it can still be reached from outside (PANT-3339). Null otherwise. */
+async function insideRefusal(ctx: OperationContext, input: PairInput): Promise<string | null> {
+  if (input.audience !== 'inside') return null;
+  const line = await ctx.services.existingNumbers?.line(ctx.home, input.role);
+  const channels = await ctx.services.channels?.list(ctx.home, input.role);
+  const guestChannels =
+    channels?.ok === true ? channels.channels.filter((c) => c.audience === 'guests').map((c) => c.adapter) : [];
+  return publicReachRefusal(input.role, {
+    ...(line?.e164 === undefined ? {} : { number: line.e164 }),
+    guestChannels,
+  });
+}
+
 function assignSummary(input: PairInput): string {
   const others = (input.allowed ?? []).filter((a) => a !== input.default_assistant);
   return `Pair role ${input.role} (${input.audience}) with assistant ${input.default_assistant}${others.length === 0 ? '' : `, also allowing ${others.join(', ')}`}.`;
@@ -337,6 +352,11 @@ export const rolesAssignOperation: Operation<typeof pairInput, typeof pairOutput
       }
       // Reached only if the approval gate was passed by: never store it from here.
       throw new ForbiddenOperationError(ROLES_ASSIGN);
+    }
+    const reach = await insideRefusal(ctx, input);
+    if (reach !== null) {
+      if (ctx.approvalId !== undefined) throw new RejectedApprovalError('invalid', reach);
+      throw new OperationError(reach);
     }
     try {
       await writePairing(ctx.home, nextPairing(input));

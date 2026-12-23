@@ -11,6 +11,7 @@
 // - `channels.disconnect` is confirmed: the channel's open sessions finish first, then the entry,
 //   its secrets and its route binding are removed.
 import { z } from 'zod';
+import { insideRoleRefusal, roleAudienceOf } from '../../assistants/audience.js';
 import { accountLabel, connectionKey } from '../../channels/connection.js';
 import { untrusted } from '../../control/untrusted.js';
 import { OperationError } from '../registry.js';
@@ -203,6 +204,10 @@ export const channelsAudienceOperation: Operation<typeof audienceInput, typeof c
     scriptable: ({ audience }) => audience !== 'guests',
   },
   async handler(ctx, { slug, adapter, audience, account }) {
+    // An inside role answers the team only (PANT-3339): none of its channels is opened to guests.
+    if (audience === 'guests' && (await roleAudienceOf(ctx.home, slug)) === 'inside') {
+      throw new OperationError(insideRoleRefusal(slug, `opening ${named(adapter, account)} to guests`));
+    }
     // The registry ran this only after the confirmation (or, to widen, the approval) was given.
     return changed(
       await channelsOf(ctx.services).audience(

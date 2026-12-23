@@ -18,6 +18,7 @@ import { A2A_CHANNEL_ID } from '../adapters/channel/a2a/settings.js';
 import { MEET_HOSTED_ID } from '../adapters/channel/meet-hosted/settings.js';
 import { PHONE_TWILIO_ID } from '../adapters/channel/phone-twilio/adapter.js';
 import { warmForCalls } from '../adapters/llm/latency.js';
+import { roleAudienceOf } from '../assistants/audience.js';
 import type { NumbersAdapter } from '../contracts/numbers.js';
 import type { StartHook, StartHookContext } from '../core/start-hooks.js';
 import type { HomePath } from '../home/resolve.js';
@@ -125,6 +126,15 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
       const bindAll = async (publicBaseUrl: string): Promise<void> => {
         for (const row of phones) {
           try {
+            // A phone number is a public line, never pointed at an inside role (PANT-3339). A role whose audience
+            // cannot be read is bound as before: its conversations are walled in the runtime all the same.
+            if ((await roleAudienceOf(ctx.home, row.slug).catch(() => 'outside' as const)) === 'inside') {
+              log.warn(
+                { receptionist: row.slug },
+                'an inside role answers the team only, so its phone number is not bound to the public address',
+              );
+              continue;
+            }
             const settings = ((await runtime.choose(row.slug, 'numbers'))?.settings ?? {}) as { numberId?: unknown };
             const numbers = await runtime.resolver.get(row.slug, 'numbers');
             if (typeof settings.numberId !== 'string' || !numbers.ok) {

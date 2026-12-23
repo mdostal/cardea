@@ -60,6 +60,17 @@ An assistant that holds an outside role and an inside role reads nothing interna
 - at the terminal, the person confirms at the prompt; `--yes` does not apply;
 - over the API and MCP, the change is only stored as a pending approval, and a person approves it with `cardea approve` (D41).
 
+## An inside role answers the team only
+
+An inside role is never given a public line (PANT-3339):
+
+- buying, binding or adding a phone number for it is refused (`cardea numbers buy`, `numbers bind`, `numbers existing add`);
+- opening one of its text channels to guests is refused (`cardea channels audience <role> <adapter> guests`); narrowing one to `operator_only` still works;
+- a role is not made inside while it has a phone number or serves guests on a text channel: `cardea roles assign <role> --audience inside` names what is in the way;
+- at start, a number stored for an inside role is not pointed at the public address.
+
+A conversation with an inside role counts as verified inside only on a path that only the operator talks to (the operator's own console). On any other path, such as a number bound before, a guest channel or a try-it page, the role reads only what a guest may hear: no private, judgement or per-contact knowledge level and no account values, as for an outside persona. An unknown caller who reaches an inside role gets nothing internal.
+
 ## Existing receptionists
 
 A receptionist set up before assistants existed keeps working unchanged. Its own name and character are an assistant with its slug, locked to it, serving people outside. Nothing is stored for that assistant until you change it: `cardea assistants set <slug>` replaces the name, and `cardea roles assign` pairs the role.
