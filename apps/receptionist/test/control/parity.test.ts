@@ -54,11 +54,11 @@ const EXPECTED_EXCLUSIONS = [
 
 const BUILTIN_CLI_COMMANDS = new Set(['version']);
 
-function collectCliLeaves(command: Command, path: string[] = []): Array<{ path: string; command: Command }> {
+function collectCliCommands(command: Command, path: string[] = []): Array<{ path: string; command: Command }> {
   if (command.commands.length === 0) {
     return path.length === 0 ? [] : [{ path: path.join(' '), command }];
   }
-  const children = command.commands.flatMap((sub) => collectCliLeaves(sub, [...path, sub.name()]));
+  const children = command.commands.flatMap((sub) => collectCliCommands(sub, [...path, sub.name()]));
   return operationOf(command) ? [{ path: path.join(' '), command }, ...children] : children;
 }
 
@@ -76,7 +76,7 @@ function buildStubProgram(): Command {
 function findUnmappedCliCommands(program: Command): string[] {
   const excludedCli = new Set(COMMAND_EXCLUSIONS.map((e) => e.command));
   const problems: string[] = [];
-  for (const { path, command } of collectCliLeaves(program)) {
+  for (const { path, command } of collectCliCommands(program)) {
     if (BUILTIN_CLI_COMMANDS.has(path) || excludedCli.has(path)) continue;
     const opName = operationOf(command);
     if (opName === undefined) {
@@ -99,7 +99,7 @@ function isExcludedFrom(
 describe('R0.18 control surface parity (B6b.15, B6b.29)', () => {
   it('every operation is on cli, api and mcp or excluded', async () => {
     const program = buildStubProgram();
-    const cliOpNames = new Set(collectCliLeaves(program).flatMap(({ command }) => operationsOf(command)));
+    const cliOpNames = new Set(collectCliCommands(program).flatMap(({ command }) => operationsOf(command)));
 
     const stubHome = join(tmpdir(), 'cardea-parity-stub') as HomePath;
     const apiOpNames = new Set<string>();

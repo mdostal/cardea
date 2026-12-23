@@ -2,7 +2,17 @@ id: s1-carrier-speech-runtime
 epic: cardea-s1-conversation-calls
 title: 'voice_runtime.carrier_speech: the ConversationRelay text protocol against the engine, with a fake carrier
   client'
-status: pending
+status: done
+ticket: PANT-2288
+proof:
+- apps/receptionist/test/adapters/carrier-speech/codec.test.ts
+- apps/receptionist/test/adapters/carrier-speech/session.test.ts
+- apps/receptionist/test/adapters/carrier-speech/interrupt.test.ts
+- apps/receptionist/test/adapters/carrier-speech/dtmf-flood.test.ts
+- apps/receptionist/test/adapters/carrier-speech/handoff.test.ts
+- apps/receptionist/test/adapters/carrier-speech/terminate.test.ts
+- apps/receptionist/test/adapters/carrier-speech/conformance.test.ts
+- apps/receptionist/test/adapters/carrier-speech/drain.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

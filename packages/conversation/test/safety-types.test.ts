@@ -7,6 +7,7 @@ describe('conversation safety types', () => {
     const verdicts: Record<MonitorEvent['type'], GuardVerdict | undefined> = {
       turn: { verdict: 'refuse', reason: 'override_attempt' },
       reply: { verdict: 'end', reason: 'limit_output' },
+      reply_replaced: undefined,
       silence: { verdict: 'handoff', reason: 'limit_silence' },
       dtmf: { verdict: 'restart', reason: 'loop_detected' },
       tool_call: undefined,

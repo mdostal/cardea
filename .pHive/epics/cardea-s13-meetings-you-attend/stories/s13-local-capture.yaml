@@ -1,7 +1,10 @@
 id: s13-local-capture
 epic: cardea-s13-meetings-you-attend
 title: Take local notes without joining
-status: pending
+status: done
+proof:
+- apps/receptionist/test/meetings/capture/capture.test.ts
+- apps/operator-ui/test/screens/Meetings.capture.test.tsx
 methodology: bdd
 depends_on: []
 action_id: S13-M05

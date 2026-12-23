@@ -1,7 +1,17 @@
 id: s1-safety-minimum
 epic: cardea-s1-conversation-calls
 title: 'Safety minimum: deterministic monitor, output guard and the code-enforced subset of the catalogue'
-status: pending
+status: done
+ticket: PANT-2297
+proof:
+- apps/receptionist/test/safety/extraction.test.ts
+- apps/receptionist/test/safety/override.test.ts
+- apps/receptionist/test/safety/loop.test.ts
+- apps/receptionist/test/safety/actions.test.ts
+- apps/receptionist/test/safety/memory-poisoning.test.ts
+- apps/receptionist/test/safety/resources.test.ts
+- packages/conversation/test/safety/monitor.test.ts
+- packages/conversation/test/safety/guard.test.ts
 complexity: large
 methodology: bdd
 depends_on:

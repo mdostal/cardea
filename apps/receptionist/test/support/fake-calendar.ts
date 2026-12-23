@@ -73,6 +73,8 @@ export async function startFakeCalendarServer(initial: FakeCalendarBehavior = {}
   let requests: FakeCalendarRequest[] = [];
 
   const server: Server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
+    // A slow fixture setup between polls can race the idle timeout on a reused socket.
+    res.setHeader('Connection', 'close');
     const body: Buffer[] = [];
     for await (const chunk of req) body.push(chunk as Buffer);
     const asked: FakeCalendarRequest = {

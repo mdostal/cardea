@@ -36,6 +36,8 @@ export interface ScriptedTextMedia extends TextMeetingMedia {
   chat(text: string, speaker?: string): void;
   /** The meeting reports a state. */
   signal(state: MeetingStateSignal): void;
+  /** The way in counts this many people besides the receptionist. */
+  people(others: number): void;
   /** When set, `speak` stays open until `interrupt` or `release`. */
   holdSpeech: boolean;
   /** Finishes a held speech. */
@@ -69,6 +71,8 @@ export interface ScriptedJoiner extends MeetingJoiner {
   readonly recordings: { started: string[]; stopped: string[] };
   /** Sets what the next joins do, in order; the last step repeats. */
   script(...steps: ScriptedJoinStep[]): void;
+  /** The receptionist hosts the meetings it joins, and may end them. */
+  hosts: boolean;
   /** Lets a held join in. */
   admit(): void;
   /** Makes `canJoin` answer this. */
@@ -81,6 +85,7 @@ const ticks = () => new Promise<void>((resolve) => setImmediate(resolve));
 export function scriptedTextMedia(): ScriptedTextMedia {
   const utter: ((u: MeetingUtterance) => void)[] = [];
   const states: ((s: MeetingStateSignal) => void)[] = [];
+  const counts: ((others: number) => void)[] = [];
   let held: (() => void) | undefined;
   let closed = false;
   const media: ScriptedTextMedia = {
@@ -91,6 +96,7 @@ export function scriptedTextMedia(): ScriptedTextMedia {
     holdSpeech: false,
     onUtterance: (cb) => void utter.push(cb),
     onState: (cb) => void states.push(cb),
+    onPeople: (cb) => void counts.push(cb),
     async speak(text) {
       if (closed) return;
       media.spoken.push(text);
@@ -124,6 +130,9 @@ export function scriptedTextMedia(): ScriptedTextMedia {
     },
     signal(state) {
       for (const cb of [...states]) cb(state);
+    },
+    people(others) {
+      for (const cb of [...counts]) cb(others);
     },
   };
   return media;
@@ -189,6 +198,7 @@ export function scriptedJoiner(opts: ScriptedJoinerOptions = {}): ScriptedJoiner
 
   const open = (kind: 'text' | 'runtime'): JoinResult => {
     const media = kind === 'text' ? scriptedTextMedia() : scriptedRuntimeMedia();
+    if (media.kind === 'text' && joiner.hosts) media.canEndForAll = async () => true;
     joiner.media.push(media);
     return { state: 'joined', media };
   };
@@ -197,6 +207,7 @@ export function scriptedJoiner(opts: ScriptedJoinerOptions = {}): ScriptedJoiner
     id: opts.id ?? 'channel.meeting-scripted',
     abilities: { can_wait: true, labels_speakers: true, reports_participants: true, ...opts.abilities },
     accepts: true,
+    hosts: false,
     leaveCalls: [],
     media: [],
     recordings: { started: [], stopped: [] },

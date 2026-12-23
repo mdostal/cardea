@@ -1,0 +1,9 @@
+id: s10-meet-layout
+epic: cardea-s10-live-meetings
+title: Handle the updated Google Meet controls
+status: done
+ticket: PANT-3263
+proof:
+- apps/receptionist/test/adapters/meet-browser/new-layout.test.ts
+acceptance_criteria:
+- Use Switch here to join, handle unavailable captions and admit only the named guest.

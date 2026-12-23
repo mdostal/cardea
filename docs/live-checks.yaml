@@ -83,12 +83,15 @@ checks:
       The meet adapter in this repository joins a real meeting with a second participant, speaks and
       hears, announces itself before answering, ignores dial-in prompts and leaves on request. Record
       announcement timing and verify refusal or timeout when a host declines a bot. Use no scratch
-      bridge or approval bypass. Follow docs/meetings.md for ten turns with three remote speakers,
+      bridge or approval bypass. Have a second account enter without knocking after the opening.
+      Check for one welcome with the recording notice within 12 seconds, then repeat with
+      meetings.greet_arrivals off and check for the notice alone.
+      Follow docs/meetings.md for ten turns with three remote speakers,
       including overlap and a rapid handoff. Record all ten correct speaker labels, median reply
       latency under 1200 ms and maximum interruption delay at most 300 ms in PR #229. Check that
       side speech leaves addressed-only replies playing.
     where: docs/first-meeting.md (The live check)
-    tickets: [PANT-2803, PANT-2684]
+    tickets: [PANT-2803, PANT-2684, PANT-2806]
     status: not_run
     date: null
     evidence: null
@@ -139,6 +142,20 @@ checks:
     evidence: null
     claims: [bandwidth]
 
+  - id: sinch-calls
+    title: Sinch rent, stream and forwarding
+    criterion: >-
+      Verify a confirmed number rent, that attaching it to the Voice service sends its calls to the
+      service webhook, signed webhooks (including the webhook commands' own reports), 8 kHz PCM both
+      ways on the v2 stream (public preview), a dropped stream ending the call, the operator leg
+      placed from the line's number with whisper, press 1 and no answer, and the SAY voice.
+    where: Sinch project with a Voice v2 service, a rented US number and an operator phone
+    tickets: [PANT-3027]
+    status: not_run
+    date: null
+    evidence: null
+    claims: [sinch]
+
   - id: plivo-callbacks
     title: Plivo callbacks on a live call
     criterion: >-
@@ -186,3 +203,57 @@ checks:
     claims:
       - rent a server
       - OVH US
+  - id: host-hetzner
+    title: Rent a Hetzner Cloud server
+    criterion: >-
+      List project prices, approve a rental with an SSH key, inspect the server and verify deletion.
+    where: docs/where-it-runs.md (Hetzner Cloud)
+    tickets: [PANT-3031]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - Hetzner
+
+  - id: livekit-meetings
+    title: Google Meet heard and spoken through LiveKit, with room sound
+    criterion: >-
+      With speech voice_runtime and LiveKit running, the bot joins a Google Meet, the other participant hears
+      the agent with the home loop under it at -30 dBFS, the agent never answers its own voice, and taking over
+      one of two meetings quiets only that one until release.
+    where: A Google Meet with a second participant and the receptionist's local LiveKit pair
+    tickets: [PANT-3074, PANT-3075]
+    status: not_run
+    date: null
+    evidence: null
+    claims: [voice runtime in Google Meet]
+
+  - id: host-rent-ionos
+    title: Rent an IONOS Cloud Cube
+    criterion: >-
+      With a real IONOS Cloud token, list Cube prices and confirm the Billing API meter matches the
+      Cube template by name at an hourly rate, approve one rental, log in as root with the installed
+      key, inspect the server and delete its data center.
+    where: docs/where-it-runs.md (IONOS)
+    tickets: [PANT-3029]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - IONOS
+
+  - id: sip-trunk-calls
+    title: A call over a real SIP trunk
+    criterion: >-
+      With livekit-server and livekit-sip on a reachable host and a trunk at a real SIP company (Commio
+      first), a call to the trunk's number is answered, screened and forwarded both by bridging the
+      target in and by REFER, the trunk credentials and the forward caller ID are accepted by the
+      company, and the audio is clear both ways.
+    where: docs/adapters.md (SIP trunk); test/adapters/channel/phone-sip/calls.test.ts covers the fake path
+    tickets: [PANT-3025]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - sip trunk
+      - livekit sip

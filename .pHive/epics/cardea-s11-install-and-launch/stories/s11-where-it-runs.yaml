@@ -1,7 +1,7 @@
 id: s11-where-it-runs
 epic: cardea-s11-install-and-launch
 title: "Choose where Cardea and its AI run: this machine or your own server; hosted or local models"
-status: pending
+status: done
 complexity: large
 methodology: bdd
 depends_on:
@@ -9,6 +9,11 @@ depends_on:
 wave: S11-W2
 action_id: S11-03
 ticket: PANT-2699
+proof:
+- apps/receptionist/test/settings/where-this-machine.test.ts
+- apps/receptionist/test/settings/where-own-server.test.ts
+- apps/receptionist/test/adapters/llm-local.test.ts
+- apps/receptionist/test/operations/where-approval.test.ts
 description: |
   WHAT. Fill the wizard's "where it runs" choice: (1) this machine, or the operator's own server reached over SSH, where the wizard installs Cardea as a service (systemd user unit or a Podman container) and moves the receptionist there; (2) hosted models (the existing model adapters, Gemini first) or local models through an OpenAI-compatible local server such as Ollama, for the conversation model, speech-to-text and text-to-speech where an adapter exists.
   WHY. D75: the operator asked for a choice of where to run the servers and the AI. Some operators want everything on their own hardware; most want hosted models on this machine.

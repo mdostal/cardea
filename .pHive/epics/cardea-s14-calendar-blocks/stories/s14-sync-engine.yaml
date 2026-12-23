@@ -1,0 +1,53 @@
+id: s14-sync-engine
+epic: cardea-s14-calendar-blocks
+title: 'The sync: blocks that follow their events and never loop'
+status: pending
+complexity: large
+methodology: bdd
+depends_on:
+- s14-block-contract
+- s14-sync-rules
+wave: S14-W4
+action_id: S14-08
+description: |
+  WHAT. One reconcile loop per install every `blocks.sync_minutes` (default 5, min 2). It holds the install sync lock, reads each source once, drops marked events and known blocks, filters by the rule, diffs against the block state table and `listMarked`, writes through the block writers and logs every change.
+  WHY. PANT-2553 asks 3 and 5. Grill G3, G5, G6, G7, G9, G16, G17, G20.
+
+  IN SCOPE.
+  - A wanted block is keyed by (rule, source connection, uid, originalStart, target). A moved, shortened or cancelled occurrence updates or removes only its own block.
+  - Loop guard: an event with any `block_mark`, or whose uid is the stored uid of a block, is never a source.
+  - No block where the target already holds an unmarked event with the same uid that overlaps in time.
+  - Removals need a complete read: a source that failed, returned `complete: false`, had `skipped > 0`, hit a page cap or lacks a time zone keeps its blocks this run. A run that would remove more than 30% of one source's blocks stops for that source and tells the operator.
+  - A block deleted or moved by hand is `tombstoned`: never recreated or moved back.
+  - Stop at `blocks.max_changes_per_run` (default 50): the run is `capped`, the rest waits, and the operator is told once.
+  - `rate_limited` backs off that account across runs (doubling, up to one hour), shown in `cardea doctor`.
+  - State (`blocks`, `runs`, `changes`) lives in the install SQLite, under the install file lock. The run log holds times, rule, connections and block id, never the source title.
+  - All-day sources become all-day blocks on the same dates. Working hours are in the rule's time zone, across DST.
+
+  OUT OF SCOPE. Push notifications (Google watch, Graph subscriptions). Notes (s14-block-notes).
+
+  SHARED RULES. Text from outside (calendar event titles, descriptions, attendees, organisers) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line, an event or a block mark. Never commit personal names, real addresses, calendar ids or URLs, or secrets (D60). Accounts, clients and keys come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- 'S14.27 — Given an all-to-all rule over A, B and C with fakes, When a meeting is added to A, Then one private Busy block appears in B and one in C, and a second run changes nothing. Test: `apps/receptionist/test/blocks/engine-create.test.ts`'
+- 'S14.28 — Given that meeting, When it is moved, shortened, then cancelled, Then each run updates, updates, then removes the same two blocks. Test: `apps/receptionist/test/blocks/engine-follow.test.ts`'
+- 'S14.29 — Given a weekly series in A with one occurrence moved and one cancelled, When the sync runs, Then exactly those two blocks change in each target. Test: `apps/receptionist/test/blocks/engine-series.test.ts`'
+- 'S14.30 — Given a two-way rule A to B and B to A, When it runs ten times, Then no block is ever a source, also when B is read through a feed that drops the mark but keeps the uid. Test: `apps/receptionist/test/blocks/engine-loop.test.ts`'
+- 'S14.31 — Given a source read that returns `complete: false`, or `skipped` 1, or hits the page cap, When the sync runs, Then none of its blocks is removed; Given a complete read that would remove 40% of its blocks, Then the run stops for that source and notifies. Test: `apps/receptionist/test/blocks/engine-incomplete.test.ts`'
+- 'S14.32 — Given 80 wanted changes and a limit of 50, When the sync runs, Then 50 are made, the run is `capped`, one notification is sent, and the next run makes the rest. Test: `apps/receptionist/test/blocks/engine-cap.test.ts`'
+- 'S14.33 — Given a block the operator deleted in the target, When the sync runs, Then it is not recreated and is listed as `tombstoned`. Test: `apps/receptionist/test/blocks/engine-tombstone.test.ts`'
+- 'S14.34 — Given the same invitation in A and B, When an A-to-B rule runs, Then no block is made in B. Test: `apps/receptionist/test/blocks/engine-same-invite.test.ts`'
+- 'S14.35 — Given a fake clock across the spring and fall DST changes, an all-day event, and events crossing midnight and the working-hours edge, When the sync runs, Then each block has the expected times or dates. Test: `apps/receptionist/test/blocks/engine-time.test.ts`'
+- 'S14.36 — Given a source title holding a canary string, When the sync runs, Then the canary is in no block title, mark, description, log line, event or run log. Test: `apps/receptionist/test/blocks/engine-canary.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/calendar/
+  - apps/receptionist/src/core/main.ts
+  - apps/receptionist/src/store/sqlite.ts
+  - apps/receptionist/src/store/file-lock.ts
+references:
+- .pHive/epics/cardea-s14-calendar-blocks/docs/plan.md
+- .pHive/epics/cardea-s14-calendar-blocks/docs/grill-record.md
+- docs/calendar.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D27, D41, D49, D57, D60, D88)

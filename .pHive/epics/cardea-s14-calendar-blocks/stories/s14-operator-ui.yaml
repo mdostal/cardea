@@ -1,0 +1,42 @@
+id: s14-operator-ui
+epic: cardea-s14-calendar-blocks
+title: The Calendars screen
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s14-sync-safety
+- s14-block-notes
+wave: S14-W6
+action_id: S14-12
+description: |
+  WHAT. An operator UI screen showing:
+  - accounts and connections (colour, adapter, read or write, last read, errors, back-off);
+  - rules (sources and targets as colour chips, enabled or pending approval);
+  - block counts per target, with tombstoned and orphaned blocks;
+  - the dry-run plan and time to converge before enabling;
+  - the run log;
+  - remove all, with a confirmation.
+  WHY. PANT-2553 ask 8.
+
+  IN SCOPE.
+  - Every button calls an operation (D27); enabling shows the pending approval.
+  - Source text is rendered as text, never HTML.
+
+  OUT OF SCOPE. Grants to receptionists (PANT-2554 s15-roster-calendars).
+
+  SHARED RULES. Text from outside (calendar event titles, descriptions, attendees, organisers) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line, an event or a block mark. Never commit personal names, real addresses, calendar ids or URLs, or secrets (D60). Accounts, clients and keys come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- 'S14.46 — Given the fake operator listener, When the operator runs a dry run and enables a rule, Then the plan is shown and the rule shows pending approval. Test: `apps/operator-ui/e2e/calendars.spec.ts`'
+- 'S14.47 — Given a source title with markup, When it is shown in a block detail, Then it is rendered as text. Test: `apps/operator-ui/src/screens/calendars/Calendars.test.tsx`'
+context:
+  key_files:
+  - apps/operator-ui/src/screens/
+  - apps/operator-ui/src/app/routes.tsx
+references:
+- .pHive/epics/cardea-s14-calendar-blocks/docs/plan.md
+- .pHive/epics/cardea-s14-calendar-blocks/docs/grill-record.md
+- docs/calendar.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D27, D41, D49, D57, D60, D88)

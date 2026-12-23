@@ -1,0 +1,35 @@
+id: s14-02-joiner-sign-in
+epic: cardea-s14-proven-live
+title: Joiner sign-in with a bound secret and a status check before every join
+status: dropped
+reason: "Built before this plan merged; PANT-3219 is recorded in story s13-joiner-sign-in."
+methodology: bdd
+complexity: high
+depends_on:
+- s14-01-hidden-seat
+description: |
+  PANT-3219 revision 2 records the operator decision of 20 Dec. In the implementation PR,
+  record the next free decision after checking reservations in docs/deep-dive/02-decisions-and-open-questions.md.
+  Update the old human-only rule in attach.ts and docs/meetings.md together.
+
+  Bind joiner.google_password by reference through the terminal wizard or Portunus.
+  Resolve it only at runtime for the approved receptionist and account. Keep each session
+  with its original Chrome profile. Never copy a session into the tester or another profile.
+
+  Expose meetings.joiners.sign_in as approval_required. Use the hidden display and the
+  trusted browser driver only. Keep secret values out of models, API responses, logs,
+  events, screenshots and snapshots. Stop at any second step with challenge:<kind>.
+  Never retry or persist account-page images. S14-02b covers operator intervention.
+
+  Expose meetings.joiners.status on all surfaces and in doctor. Return signed_in,
+  signed_out, challenge or unknown with a check time. Cache for at most six hours
+  per profile and account. Invalidate after a binding change or sign-in attempt.
+  Before each join check the expected account. Only signed_out with an approved binding
+  permits one sign-in attempt. Confirm the expected account before opening Meet.
+  Otherwise report the challenge or sign_in_required. Never fall back to a guest join.
+
+  Test reduced chooser, identifier, password, challenge, wrong-account and success fixtures.
+  Assert operation parity, approval refusal, cache expiry and isolation, one attempt on join,
+  challenge termination, same-profile restoration and canary absence from every output.
+process: 'Branch pant-<n>-<slug> from dev; one PR to dev naming the ticket with the scripts/verify tail (D43, D44).
+  No visible windows: tests use the hidden seat. No real addresses, names or secrets in the repo.'

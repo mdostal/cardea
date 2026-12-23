@@ -1,0 +1,19 @@
+id: s7-room-sound
+epic: cardea-s7-call-quality
+title: "Quiet room sound under the voice on calls and meetings (D79)"
+status: done
+ticket: PANT-2719
+proof:
+- apps/receptionist/test/room-sound/clips.test.ts
+- apps/receptionist/test/room-sound/mixer.test.ts
+- apps/receptionist/test/room-sound/pcm.test.ts
+- apps/receptionist/test/adapters/room-sound/plivo-bed.test.ts
+- apps/receptionist/test/adapters/meet-browser-chrome-join.test.ts
+- apps/receptionist/test/operations/room-sound-surfaces.test.ts
+- apps/receptionist/test/wizard/room-sound.test.ts
+description: |
+  Shipped as PANT-2719 (PR #247) without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief; the
+  operator guide is docs/room-sound.md.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2719, pass in scripts/verify."

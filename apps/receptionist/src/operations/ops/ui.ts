@@ -17,6 +17,10 @@ const listOutput = z.strictObject({
       device: z.string(),
       receptionists: z.array(z.string()),
       scopes: z.array(z.enum(UI_SCOPES)),
+      /** The browser said at sign-in that it runs as the installed app; display only, never a permission. */
+      installed: z.boolean(),
+      /** Whether the session holds a push subscription (s12-push); revoking the session deletes it. */
+      push: z.boolean(),
       created_at: z.string(),
       expires_at: z.string(),
     }),
@@ -25,7 +29,8 @@ const listOutput = z.strictObject({
 
 export const uiSessionsListOperation: Operation<typeof listInput, typeof listOutput> = {
   name: 'ui.sessions.list',
-  description: 'List the browsers signed in to the operator UI, with their device label and expiry.',
+  description:
+    'List the browsers signed in to the operator UI, with their device label, whether each runs as the installed app and holds a push subscription, and expiry.',
   input: listInput,
   output: listOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -38,6 +43,8 @@ export const uiSessionsListOperation: Operation<typeof listInput, typeof listOut
         device: s.device,
         receptionists: [...s.receptionists],
         scopes: [...s.scopes],
+        installed: s.installed,
+        push: s.push,
         created_at: s.createdAt,
         expires_at: s.expiresAt,
       })),
@@ -47,7 +54,7 @@ export const uiSessionsListOperation: Operation<typeof listInput, typeof listOut
 
 /** What `ui.sessions.revoke` asks the caller to confirm, word for word. */
 export function revokeSentence(id: string): string {
-  return `Sign out the browser session ${id}; it stops working on its next request.`;
+  return `Sign out the browser session ${id}; it stops working on its next request and its push subscription is deleted.`;
 }
 
 const revokeInput = z.strictObject({
@@ -59,7 +66,8 @@ const revokeOutput = z.strictObject({ revoked: z.literal(true), id: z.string() }
 
 export const uiSessionsRevokeOperation: Operation<typeof revokeInput, typeof revokeOutput> = {
   name: 'ui.sessions.revoke',
-  description: 'Sign a browser out of the operator UI; its token stops working on the next request, without a restart.',
+  description:
+    'Sign a browser out of the operator UI; its token stops working on the next request, without a restart, and its push subscription is deleted with it.',
   input: revokeInput,
   output: revokeOutput,
   surfaces: { cli: true, api: true, mcp: true },

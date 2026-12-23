@@ -2,8 +2,8 @@
 // voice runtime calls `handler` once per turn. The rules in this file hold in
 // code, outside the model (D38, D42):
 // - tool-free: every model call carries the no-tools marker and no tool field;
-// - rules immutable: `ModelInput.rules` is the configured `TrustedRules`
-//   object on every call; party, memory and engine text reach the model only
+// - rules immutable: `ModelInput.rules` is a configured `TrustedRules`
+//   object on every call (`rules`, or one of the fixed `rulesChoice.texts`); party, memory and engine text reach the model only
 //   as origin-tagged context parts or as history;
 // - guard before output: a model reply passes the `OutputGuard`, then the
 //   limit counter, before the one `reply` event leaves; there are no partials;
@@ -102,6 +102,13 @@ export interface ConversationMemory {
 /** Everything one conversation needs; all time comes from `clock`. */
 export interface ConversationConfig {
   rules: TrustedRules;
+  /**
+   * For an application whose situation changes during a conversation: the finished rules it may switch
+   * between, and which of them holds now, read at each model call. A pick that is not one of `texts`
+   * counts as `rules`, so no rules can be made up while the conversation runs. The application decides
+   * from facts of its own, never from what anybody says.
+   */
+  rulesChoice?: { texts: readonly TrustedRules[]; pick(): TrustedRules };
   limits: ConversationLimits;
   llm: LlmAdapter;
   guard: OutputGuard;
@@ -225,10 +232,17 @@ export interface Conversation {
    * Adds a line exchanged outside a model turn to the history, as it happens: the other party's as
    * `party`, whatever was said to them as `assistant`. The model is not called, and the line is
    * history only: never a rule, a notice or a context part. The limits and the monitor see a party
-   * line as they see any turn; a verdict that ends the conversation ends it here too and is
+   * line as they see any turn, except what `hold` sets aside; a verdict that ends the conversation ends it here too and is
    * returned, with the line to close with in `outcome().finalLine`. Ignored once the conversation ended.
    */
   noteExchange(line: ExchangedLine): GuardVerdict | undefined;
+  /**
+   * A person answers in place of the model (`true`), or the model again (`false`). The silence and
+   * turn limits are the model's: while a person holds the conversation, silence is not counted and a
+   * party line counts toward neither the turn limit nor the monitor's turn checks. The duration and
+   * DTMF limits still apply. Back with the model, silence counts from then.
+   */
+  hold(held: boolean): void;
   outcome(): ConversationOutcome | undefined;
   state(): Readonly<ConversationState>;
   /** Ends the conversation from outside; returns the outcome, or the existing one when it had already ended. */
@@ -339,6 +353,12 @@ export async function createConversation(
   const schema = modelDecisionSchema(cfg.factKeys, { thought: cfg.brain !== undefined });
   const decisionSchema = cfg.brain === undefined ? TurnDecisionSchema : ThoughtfulDecisionSchema;
 
+  const choices: ReadonlySet<TrustedRules> = new Set(cfg.rulesChoice?.texts);
+  const rulesNow = (): TrustedRules => {
+    const picked = cfg.rulesChoice?.pick();
+    return picked !== undefined && choices.has(picked) ? picked : cfg.rules;
+  };
+
   const memoryParts: ContentPart[] = [];
   if (cfg.memory) {
     for (const key of cfg.memoryKeys ?? []) {
@@ -362,6 +382,8 @@ export async function createConversation(
   const startedAt = cfg.clock.now();
   let lastActivity = startedAt;
   let activeTurns = 0;
+  /** A person answers in place of the model (`hold`). */
+  let held = false;
   let turns = 0;
   let consecutiveFailures = 0;
   let heldMessage = false;
@@ -394,7 +416,7 @@ export async function createConversation(
     cfg.brain === undefined
       ? undefined
       : createThoughtDesk(cfg.brain, {
-          rules: cfg.rules,
+          rules: rulesNow,
           clock: cfg.clock,
           charge: (usage) => {
             const units = costUnits(usage);
@@ -485,11 +507,12 @@ export async function createConversation(
     const now = cfg.clock.now();
     lastActivity = now;
     turns += 1;
+    // A line a person answers is not the model's turn: only the duration and the DTMF digits count.
     const limitVerdicts: (GuardVerdict | undefined)[] = [
-      counter.note({ type: 'turn' }),
+      held ? undefined : counter.note({ type: 'turn' }),
       counter.note({ type: 'elapsed', ms: now - startedAt }),
     ];
-    const monitorVerdicts: (GuardVerdict | undefined)[] = [observe({ type: 'turn', sessionId, turn })];
+    const monitorVerdicts: (GuardVerdict | undefined)[] = held ? [] : [observe({ type: 'turn', sessionId, turn })];
     for (const part of turn.parts) {
       if (part.type !== 'dtmf') continue;
       monitorVerdicts.push(observe({ type: 'dtmf', sessionId, digits: part.digits }));
@@ -573,7 +596,7 @@ export async function createConversation(
     const ask = (parts: ContentPart[], maxOutputTokens: number) =>
       abortable(
         cfg.llm.generate({
-          input: buildModelInput(cfg.rules, parts),
+          input: buildModelInput(rulesNow(), parts),
           history: Object.freeze(history.map((line) => Object.freeze({ ...line }))),
           schema,
           maxOutputTokens,
@@ -819,6 +842,7 @@ export async function createConversation(
       ) {
         return yield* say(redirect);
       }
+      const unsaid = { text, event };
       text = rewrite.say;
       spoken = rewrite;
       event = replyEvent(text);
@@ -840,6 +864,13 @@ export async function createConversation(
         if (stop) return yield* close(stop.line, stop.action, 'guard', checked);
         return yield* say(redirect);
       }
+      // The other party hears the new words, never the repeat, so the repeat is not counted against the
+      // conversation: the same honest answer to several questions is no loop (PANT-3273).
+      counter.note({ type: 'reply_replaced', text: unsaid.text });
+      counters.repeatedReplies = counter.totals().repeats;
+      const failed = observe({ type: 'reply_replaced', sessionId, event: unsaid.event });
+      const stop = failed && closing(failed);
+      if (stop) return yield* close(stop.line, stop.action, 'guard', failed);
     }
 
     // 6. One reply; when an action ends the session, the end event names it.
@@ -887,7 +918,8 @@ export async function createConversation(
   const tick = (): GuardVerdict | undefined => {
     if (current) return undefined;
     const now = cfg.clock.now();
-    const idle = activeTurns === 0; // Silence is not counted while a turn is being answered.
+    // Silence is not counted while a turn is being answered, nor while a person holds the conversation.
+    const idle = activeTurns === 0 && !held;
     const silentMs = now - lastActivity;
     const breach =
       counter.note({ type: 'elapsed', ms: now - startedAt }) ??
@@ -918,6 +950,11 @@ export async function createConversation(
   };
 
   const noteActivity = (): void => {
+    lastActivity = cfg.clock.now();
+  };
+
+  const hold = (next: boolean): void => {
+    held = next;
     lastActivity = cfg.clock.now();
   };
 
@@ -958,6 +995,7 @@ export async function createConversation(
     noteInterrupted,
     noteActivity,
     noteExchange,
+    hold,
     outcome: () => current,
     state,
     end,

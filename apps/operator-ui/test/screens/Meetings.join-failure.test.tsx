@@ -45,6 +45,23 @@ describe('PANT-3268 a join that failed for a known cause', () => {
     expect(card('m-other').querySelector('[data-fix]')).toBeNull();
   });
 
+  it('says what the receptionist still lacks before a meeting starts, with the command that adds it (S16.40)', async () => {
+    const fix = 'Run cardea knowledge draft front-desk --from <url or file>.';
+    const missing = [{ piece: 'public_entries', says: 'It knows 0 of at least 5 public entries.', fix }];
+    await renderMeetings(
+      meetingsServer([
+        meeting('m-soon', 20, { state: 'held', reason: 'not_ready', missing }),
+        meeting('m-ready', 40, { state: 'scheduled', missing: [] }),
+      ]),
+    );
+    const soon = card('m-soon');
+    expect(soon.textContent).toContain('the receptionist is not ready for it');
+    expect(soon.querySelector('[data-missing] li')?.textContent).toBe(
+      `It knows 0 of at least 5 public entries. ${fix}`,
+    );
+    expect(card('m-ready').querySelector('[data-missing]')).toBeNull();
+  });
+
   it('says why on the live panel, each with its fix', async () => {
     for (const [reason, [why, fix]] of Object.entries(KNOWN)) {
       const server = meetingsServer([meeting('m-1', -1, { state: 'joining', platform: 'google_meet' })]);

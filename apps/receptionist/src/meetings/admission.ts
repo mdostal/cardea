@@ -25,6 +25,15 @@ export async function bookedGuest(store: Store, link: string, start: string) {
   return matches.length === 1 ? matches[0]?.attendee_name : undefined;
 }
 
+/** Whether this receptionist booked a meeting in this room: a booked request of its own holds the exact link. */
+export async function bookedRoom(store: Store, link: string): Promise<boolean> {
+  const row = await store.get<{ found: number }>(
+    "select 1 as found from booking_requests where state = 'booked' and meeting_url = ? limit 1",
+    [link],
+  );
+  return row !== undefined;
+}
+
 export interface Door {
   read(): Promise<string[] | null>;
   act(name: string, deny: boolean): Promise<boolean>;

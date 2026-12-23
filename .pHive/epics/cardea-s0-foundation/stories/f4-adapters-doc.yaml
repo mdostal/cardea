@@ -1,7 +1,10 @@
 id: f4-adapters-doc
 epic: cardea-s0-foundation
 title: docs/adapters.md first part and the docs-check statements; plan-audit gate
-status: pending
+status: done
+ticket: PANT-2226
+proof:
+- test/scripts/docs-check-adapters.test.ts
 complexity: small
 methodology: bdd
 depends_on:

@@ -1,0 +1,18 @@
+id: s11-usage-facts
+epic: cardea-s11-install-and-launch
+title: "Usage facts per conversation: usage.recorded, call_usage and usage.list"
+status: done
+ticket: PANT-2889
+proof:
+- apps/receptionist/test/events/usage.test.ts
+- apps/receptionist/test/events-store/usage.test.ts
+- apps/receptionist/test/meetings/usage.test.ts
+description: |
+  Shipped as PANT-2889 (pull request #335) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and the tests that prove it. Each finished call and
+  meeting records, per adapter, what it used (carrier connected ms, STT listened ms, TTS
+  characters, model input and output tokens) as a `usage.recorded` event and in the `call_usage`
+  table, readable through the `usage.list` operation on the CLI, API and MCP. Facts only: no
+  prices, rates or plans (D8). Docs: docs/usage.md, docs/events.md.
+acceptance_criteria:
+- "The tests under proof, added or changed by PANT-2889, pass in scripts/verify."

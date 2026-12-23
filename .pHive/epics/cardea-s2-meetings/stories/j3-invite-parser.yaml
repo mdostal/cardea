@@ -1,7 +1,18 @@
 id: j3-invite-parser
 epic: cardea-s2-meetings
 title: 'Invitation parser: meeting links, dial-in details and the number policy'
-status: pending
+status: done
+ticket: PANT-2490
+proof:
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/meetings/invite/links.test.ts
+- apps/receptionist/test/meetings/invite/dial-in.test.ts
+- apps/receptionist/test/meetings/invite/parse.test.ts
+- apps/receptionist/test/meetings/invite/number-policy.test.ts
+- apps/receptionist/test/meetings/invite/bounds.test.ts
+- apps/receptionist/test/meetings/invite/injection.test.ts
 complexity: medium
 methodology: bdd
 depends_on: []

@@ -1,0 +1,9 @@
+ticket: PANT-3029
+title: Rent a server from IONOS during setup
+status: done
+proof:
+- apps/receptionist/test/conformance/host.test.ts
+- apps/receptionist/test/adapters/host-ionos.test.ts
+- apps/receptionist/test/settings/where-ionos.test.ts
+acceptance:
+- Offer IONOS in setup and exercise the host lifecycle against a fake IONOS API.

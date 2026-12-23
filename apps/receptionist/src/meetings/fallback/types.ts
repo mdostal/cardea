@@ -2,7 +2,8 @@
 // local capture of it, once. Three kinds of signal say so:
 //
 // - Cardea's own joiner: kept at the door (`not_admitted`), removed (`removed`, `asked_to_leave`), or
-//   the meeting `ended` while it is still on the calendar (`ended_early`).
+//   the meeting `ended` while it is still on the calendar (`ended_early`), or its connection dropped and
+//   the one rejoin did not get back in (`dropped`, PANT-2764).
 // - The notetaker adapter, where its provider says whether its bot is in the meeting (`notetaker_*`).
 // - The operator, with one tap from the operator UI or a command from the phone (`reported_*`).
 //
@@ -18,6 +19,7 @@ export const FALLBACK_SIGNALS = [
   'not_admitted',
   'removed',
   'ended_early',
+  'dropped',
   'notetaker_removed',
   'notetaker_not_admitted',
   'notetaker_not_invited',
@@ -54,8 +56,9 @@ export function presenceSignal(presence: NotetakerPresence): FallbackSignal | un
 }
 
 /**
- * The signal a run of Cardea's own joiner leaves, from how it left: kept out, removed, or the meeting
- * ended before its calendar end. Any other way out (its outcome, the scheduled end, the operator) is none.
+ * The signal a run of Cardea's own joiner leaves, from how it left: kept out, removed, dropped without
+ * getting back in, or the meeting ended before its calendar end. Any other way out (its outcome, the
+ * scheduled end, the operator) is none. A removal is never rejoined: it is the host's decision.
  */
 export function joinerSignal(
   meeting: { state: string; reason: string | null; endsAt: string },
@@ -66,6 +69,8 @@ export function joinerSignal(
   if (meeting.state === 'ended' && meeting.reason === 'ended' && nowMs < Date.parse(meeting.endsAt)) {
     return 'ended_early';
   }
+  // The runner already rejoined once after a drop; a run that still ended `lost` did not get back in.
+  if (meeting.state === 'ended' && meeting.reason === 'lost') return 'dropped';
   return undefined;
 }
 
@@ -73,6 +78,7 @@ const SIGNAL_TEXT: Readonly<Record<FallbackSignal, (slug: string, id: string) =>
   not_admitted: (slug, id) => `${slug} was not let into meeting ${id}.`,
   removed: (slug, id) => `${slug} was removed from meeting ${id}.`,
   ended_early: (slug, id) => `Meeting ${id} ended for ${slug} before its calendar end.`,
+  dropped: (slug, id) => `${slug} lost its connection to meeting ${id} and could not get back in.`,
   notetaker_removed: (_, id) => `The notetaker was removed from meeting ${id}.`,
   notetaker_not_admitted: (_, id) => `The notetaker was not let into meeting ${id}.`,
   notetaker_not_invited: (_, id) => `The notetaker was not invited to meeting ${id}.`,

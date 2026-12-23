@@ -1,0 +1,20 @@
+id: s1-model-study-wizard
+epic: cardea-s1-conversation-calls
+title: "The model study ranks the LLM, realtime and speech models, and the wizard's model step shows its score, cost and pick"
+status: done
+ticket: PANT-2911
+proof:
+- apps/receptionist/test/adapters/llm/model-study.test.ts
+- apps/receptionist/test/research/model-study/aggregate.test.ts
+- apps/receptionist/test/research/model-study/discovery.test.ts
+- apps/receptionist/test/research/model-study/plan-and-cli.test.ts
+- apps/receptionist/test/research/model-study/report-and-publish.test.ts
+- apps/receptionist/test/research/model-study/scoring.test.ts
+- apps/receptionist/test/research/model-study/study-flow.test.ts
+description: |
+  Shipped as PANT-2911 (pull request #316) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and the tests that prove it. The study and its
+  snapshot live in docs/research/model-study/; the wizard's llm.<provider>.model choice notes
+  each ranked model and marks the study's pick as recommended (wizard/options.ts).
+acceptance_criteria:
+- "The tests under proof, added or changed by PANT-2911, pass in scripts/verify."

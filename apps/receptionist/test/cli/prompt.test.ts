@@ -278,3 +278,16 @@ describe('R0.16 wizard prompt wrapper: input that is not a terminal', () => {
     expect(screen.text).toContain('identity: slug: not usable');
   });
 });
+
+it('typing a calendar ID replaces primary, while Enter accepts it', async () => {
+  for (const replacement of ['team', '']) {
+    const { prompter, type } = terminal();
+    const answer = prompter.ask(
+      { name: 'calendar', label: 'Calendar', kind: 'text', required: true, default: 'primary' },
+      // As the wizard checks a required field: an empty value is refused.
+      (value) => (value === '' ? 'needs a value' : undefined),
+    );
+    await type([...replacement, '\r']);
+    expect(await answer).toBe(replacement || 'primary');
+  }
+});

@@ -1,0 +1,15 @@
+id: s10-greet-arrivals
+epic: cardea-s10-live-meetings
+title: "Greet every person who joins a Meet, also when somebody leaves at the same moment"
+status: done
+ticket: PANT-2806
+proof:
+- apps/receptionist/test/adapters/meet-browser/breakout-rooms.test.ts
+- apps/receptionist/test/meetings/behaviour.late.test.ts
+- apps/receptionist/test/settings/meetings-schema.test.ts
+description: |
+  Shipped as PANT-2806 (#431) without a story file; written after the fact by PANT-3257 (retry
+  of PANT-2783) so the record names the ticket and the tests that prove it. The ticket holds the
+  full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2806, pass in scripts/verify."

@@ -2,7 +2,19 @@ id: ui-takeover-ops
 epic: cardea-s1-conversation-calls
 title: 'Takeover on the application side: say a line, take and release the conversation, put the call through now
   and end it, as operations with the adapter capability they need'
-status: pending
+status: done
+ticket: PANT-2311
+proof:
+- apps/receptionist/test/takeover/say.test.ts
+- apps/receptionist/test/takeover/take-release.test.ts
+- apps/receptionist/test/takeover/rules-intact.test.ts
+- apps/receptionist/test/takeover/forward.test.ts
+- apps/receptionist/test/takeover/end.test.ts
+- apps/receptionist/test/takeover/edges.test.ts
+- apps/receptionist/test/takeover/operator-line.test.ts
+- apps/receptionist/test/takeover/auto-release.test.ts
+- apps/receptionist/test/operations/calls-live.test.ts
+- apps/receptionist/test/control/parity.test.ts
 complexity: large
 methodology: bdd
 depends_on:

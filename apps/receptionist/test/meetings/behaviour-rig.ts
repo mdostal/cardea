@@ -76,6 +76,10 @@ export async function behaviourHome(opts: MeetingOptions = {}) {
     async meetingId(): Promise<string> {
       return h.withStore(async (meetings) => (await meetings.list(1))[0]?.id ?? '');
     },
+    /** The receptionist hosts the meetings it joins from now on. */
+    hosting() {
+      h.link.hosts = true;
+    },
     /** Time goes by until the receptionist is in the meeting and has said its opening line. */
     async arrive() {
       const before = h.link.media.length;

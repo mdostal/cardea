@@ -49,6 +49,7 @@ describe('the frozen message contract (C4.95)', () => {
       'channel.a2a',
       'channel.discord',
       'channel.gmail',
+      'channel.imap',
       'channel.slack',
       'channel.telegram',
     ]);

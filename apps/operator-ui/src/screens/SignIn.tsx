@@ -7,6 +7,7 @@ import { exchangePairingCode } from '../api/session';
 import { Button } from '../components/Button';
 import { Mark } from '../components/Mark';
 import { StatusLine } from '../components/StatusLine';
+import { installed } from './InstallHint';
 
 export interface SignInProps {
   /** Called with the new session; the caller keeps it (`BrowserSession.signedIn`). */
@@ -26,7 +27,7 @@ export function SignIn({ onSignedIn, fetch: doFetch }: SignInProps) {
     if (busy || code.trim() === '') return;
     setBusy(true);
     setFailure(null);
-    const result = await exchangePairingCode({ code, device, remember }, doFetch);
+    const result = await exchangePairingCode({ code, device, remember, installed: installed() }, doFetch);
     setBusy(false);
     if (!result.ok) {
       setFailure(result.message);

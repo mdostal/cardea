@@ -23,13 +23,13 @@ The quickest choice is `calendar.ics-feed`, the private feed address that most c
 
 Cardea only reads the calendar. It never accepts or declines anything, and it drops every event that does not invite that address.
 
-In a meeting the receptionist takes part by default: it answers what it is asked and keeps notes for you, and takes no message. For this walk, have it screen the meeting as it screens a call:
+By default the receptionist hosts a meeting with one other person and takes part in a bigger one (`meetings.stance` `auto`): it answers what it is asked and keeps notes for you. For this walk, have it screen the meeting as it screens a call:
 
 ```sh
 cardea settings set studio meetings.stance screen
 ```
 
-It changes the fixed rules the receptionist follows in a meeting, so you confirm it at the prompt. Set it back with `meetings.stance meeting` ([what each does](meetings.md#in-the-meeting)).
+It changes the fixed rules the receptionist follows in a meeting, so you confirm it at the prompt. Set it back with `meetings.stance auto` ([what each does](meetings.md#in-the-meeting)).
 
 ## 3. Start it
 
@@ -101,5 +101,6 @@ The steps above are run by the automated tests against fakes of the carrier, the
 3. Note anything the dial-in service said that the receptionist answered as if a person had said it: that phrase is missing from the list in `apps/receptionist/src/adapters/channel/phone-twilio/meeting-phrases.ts`.
 4. Say "please leave the meeting", and check that it goes.
 5. Repeat with the browser bot or the hosted bot if you use one. A host who declines it must end in `refused`, or in a wait that runs out.
+6. In Google Meet, have a second account join without knocking after the opening. Time the welcome from entry and check that it starts within 12 seconds and includes the correct recording notice once. Repeat with one person leaving as another joins, then with `meetings.greet_arrivals` off. Check that the notice still plays.
 
 Write the result, with the date and the meeting service, into [handoff-epic-3.md](handoff-epic-3.md#not-verified-against-a-live-platform).

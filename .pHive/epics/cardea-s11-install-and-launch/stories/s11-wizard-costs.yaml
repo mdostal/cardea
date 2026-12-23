@@ -1,0 +1,10 @@
+id: s11-wizard-costs
+epic: cardea-s11-install-and-launch
+title: Show dated prices and estimated monthly costs during setup
+status: done
+ticket: PANT-3164
+proof:
+- apps/receptionist/test/wizard/costs.test.ts
+acceptance_criteria:
+- Show carrier and speech prices before the operator commits.
+- Sum known monthly costs on review and name any unpriced model separately.

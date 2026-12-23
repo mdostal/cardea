@@ -86,6 +86,7 @@ export interface RealtimeGovernor {
   observe(input: RealtimeInput): RealtimeVerdict;
   call(call: RealtimeFunctionCall): Promise<RealtimeFunctionResult>;
   tick(): RealtimeVerdict | undefined;
+  hold(held: boolean): void;
   outcome(): ConversationOutcome | undefined;
   state(): Readonly<ConversationState>;
   end(cause: ConversationOutcome['cause']): ConversationOutcome;

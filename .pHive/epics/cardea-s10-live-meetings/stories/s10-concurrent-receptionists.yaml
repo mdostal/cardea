@@ -1,0 +1,18 @@
+id: s10-concurrent-receptionists
+epic: cardea-s10-live-meetings
+title: "Concurrent multi-receptionist meetings and a multi-persona voice roster"
+status: done
+ticket: PANT-2613
+proof:
+- apps/receptionist/test/adapters/tts-google-and-persona.test.ts
+- apps/receptionist/test/meetings/concurrent-multi-receptionist.test.ts
+- apps/receptionist/test/settings/install.test.ts
+- apps/receptionist/test/settings/meetings-protected.test.ts
+- apps/receptionist/test/settings/meetings-schema.test.ts
+- apps/receptionist/test/settings/show.test.ts
+- apps/receptionist/test/settings/validation.test.ts
+description: |
+  Shipped as PANT-2613 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2613, pass in scripts/verify."

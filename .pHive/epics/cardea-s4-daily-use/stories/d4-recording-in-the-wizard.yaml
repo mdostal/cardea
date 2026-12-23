@@ -1,7 +1,10 @@
 id: d4-recording-in-the-wizard
 epic: cardea-s4-daily-use
 title: 'Recording: asked in the wizard, yes suggested'
-status: pending
+status: done
+ticket: PANT-2573
+proof:
+- apps/receptionist/test/wizard/recording-question.test.ts
 complexity: small
 methodology: bdd
 depends_on: ['d4-meeting-defaults']

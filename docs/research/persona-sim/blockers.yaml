@@ -35,19 +35,28 @@ findings:
     personas: 4
     blocked: 3
     summary: The Google Calendar step needs a Google Cloud client instead of a sign-in.
-    status: open
+    status: fixed
+    fixed_by:
+      ticket: PANT-2744
+      test: apps/receptionist/test/research/persona-sim.test.ts
     accepted: null
   - id: f48
     personas: 4
     blocked: 1
     summary: Developer terms on the Google Calendar client screen.
-    status: open
+    status: fixed
+    fixed_by:
+      ticket: PANT-2744
+      test: apps/receptionist/test/research/persona-sim.test.ts
     accepted: null
   - id: f57
     personas: 3
     blocked: 2
     summary: The Google Calendar client id is refused with an unclear message.
-    status: open
+    status: fixed
+    fixed_by:
+      ticket: PANT-2744
+      test: apps/receptionist/test/research/persona-sim.test.ts
     accepted: null
   - id: f58
     personas: 3
@@ -65,7 +74,10 @@ findings:
     personas: 2
     blocked: 1
     summary: The Google Calendar client secret needs a terminal command.
-    status: open
+    status: fixed
+    fixed_by:
+      ticket: PANT-2744
+      test: apps/receptionist/test/research/persona-sim.test.ts
     accepted: null
   - id: f114
     personas: 1
@@ -107,5 +119,8 @@ findings:
     personas: 1
     blocked: 1
     summary: The Google Cloud console setup keeps refusing the client id format.
-    status: open
+    status: fixed
+    fixed_by:
+      ticket: PANT-2744
+      test: apps/receptionist/test/research/persona-sim.test.ts
     accepted: null

@@ -187,7 +187,8 @@ export function createLinePrompter(streams: { input: Readable; output: Writable 
       write(`${plain(lines)}\n`);
     },
     async ask(field, validate) {
-      const initial = field.default ?? field.suggested;
+      // A suggestion is what a person is offered; the default is what a script takes (PANT-3162).
+      const initial = field.suggested ?? field.default;
       if (field.kind === 'boolean') {
         return yesNo(label(field), typeof initial === 'boolean' ? initial : true, field.labels?.yes, field.labels?.no);
       }
@@ -225,7 +226,7 @@ export function createPrompter(streams: PromptStreams = {}): WizardPrompter {
     return createLinePrompter({ input: process.stdin, output: streams.output ?? process.stdout });
   }
   const io = { input: streams.input, output: streams.output };
-  const preselected = (field: PlanField) => field.default ?? field.suggested;
+  const preselected = (field: PlanField) => field.suggested ?? field.default;
 
   return {
     step(title, help) {
@@ -283,12 +284,15 @@ export function createPrompter(streams: PromptStreams = {}): WizardPrompter {
           }),
         );
       }
+      const offered = typeof initial === 'string' ? initial : undefined;
       return answered(
         await text({
           ...io,
           message: label(field),
-          initialValue: typeof initial === 'string' ? initial : undefined,
-          validate: (value) => validate(value ?? ''),
+          placeholder: offered,
+          defaultValue: offered,
+          // Enter on an empty line takes what is offered, so that is what gets checked (PANT-3222).
+          validate: (value) => validate(value || (offered ?? '')),
         }),
       );
     },
