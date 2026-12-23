@@ -7,7 +7,7 @@ methodology: bdd
 depends_on: []
 wave: S19-W1
 action_id: S19-01
-ticket: TBD
+ticket: PANT-3364
 description: |
   WHAT. A role can be set to notes only (default) or cover for me, with N minutes, the names the operator joins under and the name it says. A single meeting can override the mode and N.
   WHY. Every later story reads these settings, and the operator asked that every setting be an operation on the CLI, API, MCP and UI.

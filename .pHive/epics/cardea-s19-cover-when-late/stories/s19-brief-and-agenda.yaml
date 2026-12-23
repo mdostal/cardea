@@ -8,7 +8,7 @@ depends_on:
 - s19-step-in
 wave: S19-W4
 action_id: S19-50
-ticket: TBD
+ticket: PANT-3369
 description: |
   WHAT. When it covers, the assistant uses the research brief and agenda of that meeting as PANT-3342 allows for the role (off, when hosting, always).
   WHY. The ticket asks it to move through the agenda with the meeting's brief (PANT-3324, PANT-3342).

@@ -38,34 +38,42 @@ tracks:
 critical_path: [s19-cover-setting, s19-operator-presence, s19-step-in, s19-hand-back, s19-summary, s19-rehearsal]
 stories:
 - id: s19-cover-setting
+  ticket: PANT-3364
   title: 'Notes only or cover for me: the mode, N and the operator names, per role and per meeting'
   complexity: medium
   depends_on: []
 - id: s19-operator-presence
+  ticket: PANT-3365
   title: 'Present, missing or unclear: it sees the operator arrive from who is in the meeting'
   complexity: high
   depends_on: [s19-cover-setting]
 - id: s19-ask-first
+  ticket: PANT-3366
   title: 'It asks the operator before it starts: start now, wait 5 more, notes only or cancel'
   complexity: high
   depends_on: [s19-cover-setting]
 - id: s19-step-in
+  ticket: PANT-3367
   title: 'It steps in and hosts as the role: never alone, one opening line, agrees to nothing beyond the role'
   complexity: high
   depends_on: [s19-operator-presence, s19-ask-first]
 - id: s19-hand-back
+  ticket: PANT-3368
   title: 'When the operator arrives it finishes its sentence, says where things stand and goes back to notes'
   complexity: medium
   depends_on: [s19-step-in]
 - id: s19-brief-and-agenda
+  ticket: PANT-3369
   title: 'Covering, it hosts with that meeting''s research brief and agenda, within the role''s brief setting'
   complexity: medium
   depends_on: [s19-step-in]
 - id: s19-summary
+  ticket: PANT-3370
   title: 'After the meeting: who hosted which part, what was agreed, what waits for the operator'
   complexity: medium
   depends_on: [s19-hand-back]
 - id: s19-rehearsal
+  ticket: PANT-3371
   title: 'The scripted cover test on the fake Meet room, then one live meeting'
   complexity: medium
   depends_on: [s19-hand-back, s19-summary]

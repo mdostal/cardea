@@ -8,7 +8,7 @@ depends_on:
 - s19-hand-back
 wave: S19-W5
 action_id: S19-60
-ticket: TBD
+ticket: PANT-3370
 description: |
   WHAT. A covered meeting's record carries a summary in parts.
   WHY. The operator asked for it, and meetings have no summary today.

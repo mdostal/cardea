@@ -8,7 +8,7 @@ depends_on:
 - s19-cover-setting
 wave: S19-W2
 action_id: S19-20
-ticket: TBD
+ticket: PANT-3366
 description: |
   WHAT. Before it steps in, the assistant tells the operator how many people are waiting and when it starts, and acts on the answer. The operator can also say "start without me" or "wait for me" ahead of time.
   WHY. The operator asked to be asked first, and to be able to say so in advance.

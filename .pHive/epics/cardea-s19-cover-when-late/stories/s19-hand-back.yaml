@@ -8,7 +8,7 @@ depends_on:
 - s19-step-in
 wave: S19-W4
 action_id: S19-40
-ticket: TBD
+ticket: PANT-3368
 description: |
   WHAT. When the operator is seen or presses "I am here" or "hand back", the assistant finishes the reply it is saying, says one line of where the call stands, and returns to notes. The operator gets the fuller catch-up privately and can tell it to carry on.
   WHY. The operator takes over without the room being cut off or repeating itself.

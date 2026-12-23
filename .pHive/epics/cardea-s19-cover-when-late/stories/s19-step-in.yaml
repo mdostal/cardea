@@ -9,7 +9,7 @@ depends_on:
 - s19-ask-first
 wave: S19-W3
 action_id: S19-30
-ticket: TBD
+ticket: PANT-3367
 description: |
   WHAT. When the operator is missing at the start time, the assistant opens with one line and hosts the meeting in full, by voice, with the role's own knowledge, rules and host permissions.
   WHY. The core of the ticket: "we can go ahead and get started".
