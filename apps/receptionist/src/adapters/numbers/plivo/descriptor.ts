@@ -1,5 +1,6 @@
 import type { AdapterDescriptor, AdapterGuide } from '@cardea/conversation';
 import { basic, probeKey } from '../../guide-probe.js';
+import { carrierPriceLine } from '../../prices.js';
 import { numberStep, TwilioNumbersSettingsSchema } from '../twilio/descriptor.js';
 import { plivoNumbers } from './adapter.js';
 
@@ -10,7 +11,7 @@ const fields = [
 /** What to do at Plivo, in order, and the live check of the two values (PANT-3360). */
 export const plivoGuide: AdapterGuide = {
   provider: 'Plivo',
-  cost: 'Signing up is free and comes with trial credit. A number and its calls are paid from credit; Cardea shows the monthly price of each number before it buys one.',
+  cost: `${carrierPriceLine('plivo')} Signing up is free and comes with trial credit. A number and its calls are paid from credit; Cardea shows the monthly price of each number before it buys one.`,
   steps: [
     {
       text: 'Make a Plivo account, or sign in (Plivo refuses to sign up through a VPN or proxy; turn it off for this step)',

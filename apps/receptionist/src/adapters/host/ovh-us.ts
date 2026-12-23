@@ -42,9 +42,9 @@ export const ovhGuide: AdapterGuide = {
     },
   ],
   values: [
-    { field: 'Application key', where: 'first line of the key page.', looksLike: '16 letters and digits.' },
-    { field: 'Application secret', where: 'second line.', looksLike: '32 letters and digits.' },
-    { field: 'Consumer key', where: 'third line.', looksLike: '32 letters and digits.' },
+    { field: 'Application key', where: 'first line of the key page.', looksLike: 'A run of letters and digits.' },
+    { field: 'Application secret', where: 'second line.', looksLike: 'A run of letters and digits.' },
+    { field: 'Consumer key', where: 'third line.', looksLike: 'A run of letters and digits.' },
   ],
 };
 
