@@ -115,6 +115,7 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
     return () => clearInterval(timer);
   }, [now, running]);
 
+  const [person, setPerson] = useState('');
   const [pressed, setPressed] = useState<string | null>(null);
   // The same at once: two presses can come before the page is drawn again.
   const sent = useRef<string | null>(null);
@@ -123,6 +124,7 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: it is the change that clears it
   useEffect(() => {
     sent.current = null;
+    setPerson('');
     setPressed(null);
     setSaid(null);
   }, [id]);
@@ -160,6 +162,28 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
     }
   };
 
+  const control = async (action: 'end_for_all' | 'remove_person' | 'remove_recorders') => {
+    const label = action.replaceAll('_', ' ');
+    try {
+      const answer = await client.call(
+        'meetings.tool',
+        { ...ref, action, ...(action === 'remove_person' ? { person } : {}) },
+        {
+          confirm: ask({
+            title: 'Confirm host action',
+            detail:
+              action === 'remove_person'
+                ? `Remove ${person}? Display names do not prove identity.`
+                : `Do you want to ${label}?`,
+            action: label,
+          }),
+        },
+      );
+      if (answer.kind === 'done') setSaid(answer.data.result);
+    } catch (error) {
+      setSaid(refusal(error));
+    }
+  };
   const leave = async (handedOver: boolean) => {
     if (sent.current === meeting.id) return;
     sent.current = meeting.id;
@@ -222,6 +246,20 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
           <Button variant={meeting.state === 'operator_asked' ? 'primary' : 'secondary'} onClick={open}>
             Open the meeting
           </Button>
+          {inside && (
+            <details>
+              <summary>Host controls</summary>
+              <Button onClick={() => control('end_for_all')}>End for everyone</Button>
+              <Button onClick={() => control('remove_recorders')}>Remove recorders</Button>
+              <label>
+                Participant display name
+                <input value={person} onChange={(event) => setPerson(event.target.value)} />
+              </label>
+              <Button disabled={!person.trim()} onClick={() => control('remove_person')}>
+                Remove participant
+              </Button>
+            </details>
+          )}
           <Button variant="secondary" aria-disabled={leaving} onClick={() => leave(true)}>
             I am in it, leave
           </Button>

@@ -64,6 +64,7 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'meetings.approve': 'run',
   'meetings.decline': 'run',
   'meetings.join': 'run',
+  'meetings.tool': 'run',
   'meetings.admit': 'run',
   'meetings.leave': 'run',
   'meetings.open': 'run',
