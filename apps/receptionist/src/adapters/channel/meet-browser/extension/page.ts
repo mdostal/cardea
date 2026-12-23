@@ -82,7 +82,7 @@ export function extensionMeetPage(link: ExtensionLink, capture = false, pause = 
       if (capture) inject.push({ fn: frameShim }, { fn: installReceivers });
       tab = await link.open(url, inject, capture);
       installed = capture;
-      const first = await until(30_000, (v) => !v.meet || !!v.door || v.guest || v.denied || v.signIn || v.inside);
+      const first = await until(30_000, (v) => !v.meet || !!v.door || v.guest || v.denied || v.signIn || v.inside || !!v.lobby);
       if (!first) throw new Error('Meet did not load');
       if (!first.meet) return 'sign_in_required';
       if (first.denied) return 'not_admitted';
@@ -90,11 +90,20 @@ export function extensionMeetPage(link: ExtensionLink, capture = false, pause = 
       if (first.signIn || first.guest || !first.voice) return 'sign_in_required';
       if (first.muted) await door('unmute');
       const pressed = await door('join');
-      if (pressed.door === 'ask') waiting();
-      const after = await until(300_000, (v) => !v.meet || v.inside || v.denied || v.signIn);
+      const asked = pressed.door === 'ask';
+      if (asked) waiting();
+      let inLobby = false;
+      const after = await until(300_000, (v) => {
+        if (v.lobby && !inLobby) {
+          inLobby = true;
+          if (!asked) waiting();
+        }
+        return !v.meet || v.inside || v.denied || v.signIn || (inLobby && !v.lobby);
+      });
       if (!after) throw new Error('Meet did not let the receptionist in');
       if (after.denied) return 'not_admitted';
       if (!after.meet || after.signIn) return 'sign_in_required';
+      if (!after.inside) return 'not_admitted';
       admitted = true;
       if (after.muted) await door('unmute');
       await ensureCaptions();

@@ -10,6 +10,7 @@ interface DoorElement {
   click(): void;
 }
 declare const document: {
+  body?: { innerText: string };
   querySelector(selector: string): DoorElement | null;
   querySelectorAll(selector: string): ArrayLike<DoorElement>;
 };
@@ -38,6 +39,7 @@ export interface DoorView {
   meet: boolean;
   /** The call controls: inside the meeting. */
   inside: boolean;
+  lobby?: boolean;
   /** The join button and what it says: `join` (signed in, allowed in) or `ask` (knocks). */
   door?: 'join' | 'ask';
   /** The guest name field: this profile is not signed in to Google. */
@@ -80,7 +82,9 @@ export function meetDoor(act: DoorAction): DoorView {
       (el) => shown(el) && re.test((el.textContent ?? '').trim()),
     );
   const hangup = button(/^leave call/i);
-  const join = button(/^(join now|ask to join)$/i);
+  // Invited accounts see Leave call even while the host has yet to admit them.
+  const lobby = !!hangup && /please wait until a meeting host brings you into the call/i.test(document.body?.innerText ?? '');
+  const join = button(/^(join now|ask to join|switch here)$/i);
   const guest = Array.from(document.querySelectorAll('input[type="text"], input:not([type])')).some(
     (el) => shown(el) && /your name/i.test(el.getAttribute('aria-label') ?? el.getAttribute('placeholder') ?? ''),
   );
@@ -89,7 +93,8 @@ export function meetDoor(act: DoorAction): DoorView {
   const captionsOff = button(/^turn off captions/i);
   const view: DoorView = {
     meet: true,
-    inside: hangup !== undefined,
+    inside: hangup !== undefined && !lobby,
+    lobby,
     guest,
     denied: said(/^(?:you can.t join this (?:video )?call|your request to join was denied|you weren.t let in)/i),
     signIn: said(/^sign in to join/i) || button(/^sign in$/i) !== undefined,

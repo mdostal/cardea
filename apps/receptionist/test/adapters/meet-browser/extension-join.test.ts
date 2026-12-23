@@ -290,3 +290,22 @@ it('tells why it is out of the call, as meetPage does, and never acts as host or
     await x.win.happyDOM.close();
   }
 });
+
+it('waits through Leave call in the host lobby and only admits with call controls after it clears', async () => {
+  for (const next of [MAIN, DENIED, '<p>Gone</p>']) {
+    const x = extension('<button>Switch here</button>');
+    try {
+      x.win.document.querySelector('button')?.addEventListener('click', () =>
+        x.show('<button>Leave call</button><div>Please wait until a meeting host brings you into the call</div>'),
+      );
+      const waiting = vi.fn(() => x.show(next));
+      const result = await x.page.enter(link, 'Example Desk', waiting);
+      expect(waiting).toHaveBeenCalledTimes(1);
+      expect(result).toBe(next === MAIN ? undefined : 'not_admitted');
+      expect(x.page.admitted()).toBe(next === MAIN);
+    } finally {
+      await x.page.leave();
+      await x.win.happyDOM.close();
+    }
+  }
+});
