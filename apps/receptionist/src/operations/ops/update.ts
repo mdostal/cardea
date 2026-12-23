@@ -93,7 +93,7 @@ const applyOutput = z.strictObject({
 export const updateApplyOperation: Operation<typeof applyInput, typeof applyOutput> = {
   name: 'update.apply',
   description:
-    'Install the newest verified release: back up the databases, build the new version beside the old one, stop the service, run the migrations, start it and wait for its health check. If any step fails the old code and the old databases are put back. A release not signed by a trusted key is refused. Restarts the service; over the API and MCP it creates a pending approval.',
+    'Install the newest verified release: back up the databases, build the new version beside the old one, stop the service, run the migrations, start it and wait for its health check. If any step fails the old code and the old databases are put back. A release not signed by a trusted key is refused. Restarts the service, never while a call is live or a meeting is held (checked again right before the stop); over the API and MCP it creates a pending approval.',
   input: applyInput,
   output: applyOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -104,7 +104,7 @@ export const updateApplyOperation: Operation<typeof applyInput, typeof applyOutp
   confirm: {
     required: () => true,
     describe: ({ host: on }) =>
-      `Install the newest Cardea release ${on ? `on ${on}` : 'on this machine'}: the service restarts, which ends any call in progress.`,
+      `Install the newest Cardea release ${on ? `on ${on}` : 'on this machine'}: the service restarts, once no call is live and no meeting is held.`,
     scriptable: true,
   },
   async handler(ctx, input) {

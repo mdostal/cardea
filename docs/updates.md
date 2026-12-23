@@ -16,12 +16,18 @@ Add `--host <ssh host>` to `check` and `apply` to update a server set up by `car
 ## What `cardea update apply` does
 
 1. Fetches the newest release from the update source and refuses it unless it is signed by a trusted key (below).
-2. Unpacks and builds it beside the running version (`app.new` next to `app`): `npm ci` and the build for the systemd service, plus `podman build` for the Podman service. Nothing stops while it builds; a failed build changes nothing.
-3. Stops the service and copies every database of the home aside (`update-backup/` in the install folder).
+2. Unpacks and builds it beside the running version (`app.new` next to `app`): `npm ci` and the whole build, operator UI included, as `scripts/install` does, for the systemd service, plus `podman build` for the Podman service. Nothing stops while it builds; a failed build changes nothing.
+3. Checks again that no call is live and no meeting is held (on the server, with `--host`); if one is, it stops there and says so. Then it stops the service and copies every database of the home aside (`update-backup/` in the install folder).
 4. Puts the new version in place, keeping the old one as `app.old`, and runs its migrations on every database.
 5. Starts the service and waits for its health check.
 
-If a migration, the start or the health check fails, Cardea puts back the old code **and the old databases**, starts the old version and checks it answers. A newer build may upgrade a home so far that the older one can no longer open it, so code alone is never rolled back.
+If any step from the swap on fails, Cardea puts back the old code **and the old databases**, starts the old version and checks it answers. A newer build may upgrade a home so far that the older one can no longer open it, so code alone is never rolled back.
+
+What an update needs to finish or undo is kept in the install folder, not in the process:
+
+- `update.lock`: one update at a time. A manual `apply` while the timer updates (or the other way round) says another update is running and changes nothing. A lock left by a process that no longer runs is taken over, and any lock older than three hours is stale.
+- `update-journal`: written before the stop. If the update is killed part way (the machine restarts, the SSH connection drops), the next `cardea update apply` finds it and puts the old version back before anything else, so the service never stays down behind a "newest release" answer.
+- The database copy is extracted beside the home and checked before any live database is replaced, and it is never deleted or overwritten while it has not been put back. If putting the old version back fails too, the copy stays and `cardea update apply` tries again.
 
 ## Automatic updates
 
@@ -30,7 +36,7 @@ If a migration, the start or the health check fails, Cardea puts back the old co
 - while a call is live, or a meeting is being joined or held;
 - within the meeting window (`update.meeting_window_minutes`, default 60) before a scheduled meeting.
 
-It tries again at the next hourly run. Turning on `auto` takes effect only when a person approves it at the terminal: over the API or MCP it creates a pending approval (`cardea approve <id>`), and `--yes` does not stand in for the person. Shortening the meeting window needs the same.
+When it is not quiet, it tries again at the next hourly run. A release it fails to install (refused, did not build, rolled back) is recorded as `update.failed` and not tried again by the timer, so a broken release never restarts Cardea every hour; `cardea update apply` tries it, and a successful install clears the mark. If an update's rollback failed, the timer leaves the install alone until a person runs `cardea update apply`. `update.auto`, what the timer runs, is approval-required over the API and MCP: the service serving them is the one an update stops. Turning on `auto` takes effect only when a person approves it at the terminal: over the API or MCP it creates a pending approval (`cardea approve <id>`), and `--yes` does not stand in for the person. Shortening the meeting window needs the same.
 
 Updates run from an install laid out by `scripts/install` or `cardea where move` (`<install folder>/app`). They are refused from a git checkout you develop in, and from inside the Cardea container: the code cannot replace itself there. For a Podman service on a server, run `cardea update apply --host <host>` from your own machine.
 
