@@ -163,6 +163,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
     // whether a receptionist needs the public address for that bot or for other agents. Booking reads the
     // `booking` block, and so does a meeting chat import (its time zone) beside `meetings.keep_days`. The check of the agent
     // channel reads the `channels` block. The start warning about a missing Chrome reads the `meetings` block.
+    // The improvement loop (PANT-3316) reads and writes the `improve` and `persona` keys through its service in
+    // core/call-improve.ts and its operations; operations/types.ts imports only the type of its history store.
     const importers = outside
       .filter((file) =>
         collectModuleReferences(parseFile(file)).some(
@@ -180,6 +182,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'booking.ts'),
       // Reads `adapters.contacts_sink` and `contacts_sink.auto_send`, to offer a finished call's person (PANT-2881).
       join('core', 'call-contacts.ts'),
+      join('core', 'call-improve.ts'),
       join('core', 'call-judge.ts'),
       join('core', 'caller-cards.ts'),
       join('core', 'channels-services.ts'),
@@ -229,6 +232,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('meetings', 'rules.ts'),
       // A dispatch reads the stored connections and how long a held reply waits (PANT-2939), handed to the engine.
       join('operations', 'dispatch-settings.ts'),
+      join('operations', 'ops', 'calls-improve.ts'),
       // The Inbox list reads the `channels` block and the response switches: where approving a draft sends it (PANT-2940).
       join('operations', 'ops', 'inbound.ts'),
       // Scenario validation uses the meeting fields only, before queuing the batch.
@@ -236,6 +240,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('operations', 'ops', 'settings.ts'),
       // Previews the proposed seed before creation. No stored recording policy is read.
       join('operations', 'ops', 'setup-apply.ts'),
+      join('operations', 'types.ts'),
       join('phone', 'meeting-dial.ts'),
       join('phone', 'start-hook.ts'),
       join('phone', 'stored.ts'),
