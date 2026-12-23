@@ -54,7 +54,14 @@ export const DESK_INDEPENDENT_CHECKS = ['published_directory', 'contact_on_file'
 export type DeskIndependentCheck = (typeof DESK_INDEPENDENT_CHECKS)[number];
 
 /** Why a screening stays unsure. */
-export const DESK_UNSURE_REASONS = ['proof_missing', 'proof_conflicting', 'refused', 'ambiguous', 'timeout'] as const;
+export const DESK_UNSURE_REASONS = [
+  'proof_missing',
+  'proof_conflicting',
+  'refused',
+  'ambiguous',
+  'timeout',
+  'observe_only',
+] as const;
 export type DeskUnsureReason = (typeof DESK_UNSURE_REASONS)[number];
 
 /** What the operator found. */
@@ -73,6 +80,7 @@ const UNSURE_BECAUSE: Record<DeskUnsureReason, string> = {
   refused: 'The sender would not say who they write for.',
   ambiguous: 'The sender wrote again without settling the claim.',
   timeout: 'The sender did not answer the question in time.',
+  observe_only: 'The screener only observes, so it asked nothing.',
 };
 
 /** The private note for a vetted hand-off: fixed text from the check code, never from the item. */

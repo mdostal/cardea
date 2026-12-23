@@ -184,6 +184,8 @@ export interface DeskRouterDeps {
    * Returns the reply id. This is the only way the screener writes anything.
    */
   draftFixed(slug: string, arrival: StagedArrival, ref: string, text: string): Promise<string>;
+  /** Whether a receptionist drafts replies at all; false while it only observes (D88). */
+  drafts(slug: string): Promise<boolean>;
   /** Drops a held draft of the screener so it can no longer be sent. Nothing when it is gone already. */
   revoke(slug: string, replyId: string): Promise<void>;
   /** Quarantines the sender's thread in the screener's store and drops its drafts. Idempotent. */
@@ -416,7 +418,7 @@ async function rulesAt(store: Store, revision: number): Promise<DeskRules | unde
 /** Work left on an item: routing, delivery, the screener's question, the sender's notice after a hand-off. */
 const UNFINISHED = `(state in ('received', 'assigned')
   or (state = 'screening' and question_id is null)
-  or (state = 'delivered' and handoffs = 1 and notice_id is null and screener is not null))`;
+  or (state = 'delivered' and handoffs = 1 and notice_id is null and staged_json is not null))`;
 
 /** Claims an unfinished item for this worker; false when it is finished or another worker holds it. */
 async function claim(store: Store, id: string, at: number): Promise<boolean> {
@@ -629,6 +631,11 @@ export function createDeskRouter(home: HomePath, deps: DeskRouterDeps) {
     screenerMay('ask_question');
     const staged = JSON.parse(row.staged_json) as StagedArrival;
     const screener = row.screener;
+    // A screener that only observes drafts nothing (D88): the operator decides with no question asked.
+    if (!(await deps.drafts(screener))) {
+      await withDeskRegistry(home, (store) => store.transaction((tx) => escalate(tx, id, 'observe_only', now())));
+      return;
+    }
     let questionId: string;
     try {
       questionId = await deps.draftFixed(screener, staged, `${deskReplyRef(id)}:question`, SCREENER_QUESTION);
@@ -673,16 +680,28 @@ export function createDeskRouter(home: HomePath, deps: DeskRouterDeps) {
     )
       return;
     const staged = JSON.parse(row.staged_json) as StagedArrival;
-    const noticeId = await deps.draftFixed(row.screener, staged, `${deskReplyRef(id)}:notice`, SCREENER_SENDER_NOTICE);
+    // A screener that only observes now drafts no thank-you either; the hand-off itself stands.
+    const noticeId = (await deps.drafts(row.screener))
+      ? await deps.draftFixed(row.screener, staged, `${deskReplyRef(id)}:notice`, SCREENER_SENDER_NOTICE)
+      : null;
     await withDeskRegistry(home, (store) =>
       store.transaction(async (tx) => {
         const at = now();
         // Both receptionists have what they need: the staged copy is dropped.
         const changed = await tx.run(
-          'update desk_items set notice_id = ?, staged_json = null, updated_at = ? where id = ? and notice_id is null',
+          'update desk_items set notice_id = ?, staged_json = null, updated_at = ? where id = ? and staged_json is not null',
           [noticeId, at, id],
         );
-        if (changed.changes === 1) await addEvent(tx, id, 'notice', at, { reply: noticeId }, null, 'screener');
+        if (changed.changes === 1)
+          await addEvent(
+            tx,
+            id,
+            'notice',
+            at,
+            noticeId === null ? {} : { reply: noticeId },
+            noticeId === null ? 'observe_only' : null,
+            'screener',
+          );
       }),
     );
   }
@@ -699,7 +718,10 @@ export function createDeskRouter(home: HomePath, deps: DeskRouterDeps) {
       throw new DeskRefusal('This item was handed off once already; anything further is yours to do by hand.');
     const waiting =
       (row.state === 'screening' && row.question_id !== null) ||
-      (row.state === 'held' && (row.hold_reason === 'unsure' || row.hold_reason === 'suspect'));
+      (row.state === 'held' &&
+        (row.hold_reason === 'unsure' ||
+          row.hold_reason === 'suspect' ||
+          (row.outcome === 'vetted_real' && row.hold_reason === 'target_unavailable')));
     if (!waiting || row.staged_json === null) throw new DeskRefusal('This item is not waiting for a screening decision.');
     const staged = JSON.parse(row.staged_json) as StagedArrival;
     const guard = [id, row.state] as const;

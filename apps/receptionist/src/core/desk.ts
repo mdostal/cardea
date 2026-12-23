@@ -135,6 +135,14 @@ export function deskService(mechanism: AdapterMechanism, linkedin: LinkedinServi
         const reply = await linkedin.deliver(home, slugOf(slug), arrival, ref);
         return reply.id;
       },
+      async drafts(slug) {
+        // The desk's LinkedIn replies are drafts the operator sends by hand; one that only observes drafts none.
+        const settings = mechanism.stored;
+        if (!settings) return false;
+        const doc = await readReceptionistFile(home, slugOf(slug), (store) => settings.document(store));
+        const rules = doc.response_rules as { may_respond?: unknown } | undefined;
+        return doc.level === 'responding' && rules?.may_respond === true;
+      },
       draftFixed(slug, arrival, ref, text) {
         return linkedin.fixed(home, slugOf(slug), arrival, ref, text);
       },
