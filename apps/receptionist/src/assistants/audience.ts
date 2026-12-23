@@ -43,5 +43,5 @@ export function publicReachRefusal(role: string, reach: PublicReach): string | n
     ...(reach.guestChannels.length === 0 ? [] : [`it serves guests on ${reach.guestChannels.join(', ')}`]),
   ];
   if (reasons.length === 0) return null;
-  return `${role} cannot be made an inside role while ${reasons.join(' and ')}: an inside role answers the team only. Narrow those channels with cardea channels audience ${role} <adapter> operator_only and release the number first.`;
+  return `${role} cannot be made an inside role while ${reasons.join(' and ')}: an inside role answers the team only. Narrow those channels to operator_only with cardea channels audience and move the number to an outside role first.`;
 }
