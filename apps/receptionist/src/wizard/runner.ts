@@ -37,6 +37,7 @@ import {
   reviewLines,
   SLUG_KEY,
 } from './steps/core.js';
+import type { RolesOnFile } from './steps/roles.js';
 import { normalizeStackAnswers } from './steps/stack.js';
 
 /** What `apply` receives: the complete answers and the protected values, keyed like their fields. */
@@ -106,6 +107,8 @@ export interface WizardRunOptions {
   takenSlugs?: readonly string[];
   /** True when a Mnemosyne server with install spaces answers here, so `memory.mnemosyne` is offered (PANT-2794). */
   mnemosyneSpaces?: boolean;
+  /** The assistants and pairings already stored, so the role steps offer them (PANT-3336). */
+  roles?: RolesOnFile;
   /** Protected values of a scripted run, read from files by the answers loader, keyed like their fields. */
   secrets?: ReadonlyMap<string, Secret>;
   /** Required unless `scripted`. */
@@ -148,6 +151,7 @@ function planOptions(opts: WizardRunOptions): WizardPlanOptions {
     scripted: opts.scripted,
     ...(opts.takenSlugs === undefined ? {} : { takenSlugs: opts.takenSlugs }),
     ...(opts.mnemosyneSpaces === undefined ? {} : { mnemosyneSpaces: opts.mnemosyneSpaces }),
+    ...(opts.roles === undefined ? {} : { roles: opts.roles }),
     ...(opts.scripted === true ? { scripted: true } : {}),
   };
 }

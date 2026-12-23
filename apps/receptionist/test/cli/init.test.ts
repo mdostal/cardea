@@ -344,12 +344,13 @@ describe('cardea receptionist add and list', () => {
     for (const row of rows) {
       const store = await stores.get(row.slug);
       // The values seeded from the type preset (B5.16) come first, written by the system; then the
-      // answers setup gave that differ from the preset, by the operator: the recording choice and
-      // the screening rules.
+      // answers setup gave that differ from the preset, by the operator: the recording choice, the
+      // role's knowledge levels and the screening rules.
       const seeded = (kind: string) => ({ kind, actor: 'system', receptionist_id: row.id });
       expect(await store.all('select kind, actor, receptionist_id from audit_log order by rowid')).toEqual([
         ...Array.from({ length: 5 }, () => seeded('settings_changed')),
         seeded('adapter_changed'),
+        { kind: 'settings_changed', actor: 'operator', receptionist_id: row.id },
         { kind: 'settings_changed', actor: 'operator', receptionist_id: row.id },
         { kind: 'settings_changed', actor: 'operator', receptionist_id: row.id },
         { kind: 'receptionist_created', actor: 'operator', receptionist_id: row.id },
@@ -360,6 +361,8 @@ describe('cardea receptionist add and list', () => {
         ),
       ).toEqual([
         { setting_key: 'recording.audio_default', from_value: 'not_chosen', to_value: 'true', surface: 'cli' },
+        // The role's knowledge levels (PANT-3336), by their key alone like a rule block.
+        { setting_key: 'knowledge.levels', from_value: null, to_value: null, surface: 'cli' },
         // A rule block is audited by its key alone; none of it is in the row.
         { setting_key: 'response_rules.screening', from_value: null, to_value: null, surface: 'cli' },
       ]);

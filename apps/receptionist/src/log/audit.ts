@@ -352,6 +352,8 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^chattiness$/, z.enum(['brief', 'normal', 'chatty', 'not_chosen'])],
   // Persona text (offers, examples, department, purpose) is operator wording and never recorded; fillers is a flag.
   [/^persona\.fillers$/, z.enum(BOOLEAN_VALUES)],
+  // Who a role serves (PANT-3336): one of the two audiences.
+  [/^persona\.audience$/, z.enum(['outside', 'inside'])],
   [/^memory\.[a-z_]+$/, z.string().regex(/^(0|[1-9][0-9]{0,3})$/)],
   [/^text\.[a-z_]+$/, z.string().regex(/^[1-9][0-9]{0,2}$/)],
   // Meetings (meetings plan 4.6). An address (invite_address, operator_address, trusted_organisers) is never recorded.

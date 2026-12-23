@@ -1,6 +1,7 @@
 import { Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import { MEET_BROWSER_ID, MeetBrowserSettingsSchema } from '../../adapters/index.js';
+import { readAssistantsIfAny } from '../../assistants/store.js';
 import { isInitialised, listReceptionists } from '../../core/init.js';
 import { DEFAULT_STORAGE_ADAPTER } from '../../settings/install.js';
 import { defaultSettings } from '../../settings/presets.js';
@@ -92,6 +93,7 @@ async function prepare({ home, services }: ApprovalCheck, data: Input, typed?: R
     registry,
     scripted: true,
     answers,
+    roles: await readAssistantsIfAny(home),
     secrets: typed ?? new Map(names.map((name) => [name, Secret.of('pending-terminal-entry')])),
     apply: async (candidate) => {
       run = candidate;
@@ -142,6 +144,8 @@ async function prepare({ home, services }: ApprovalCheck, data: Input, typed?: R
     }
   }
   add('chattiness', document.chattiness, true);
+  add('knowledge.levels', document.knowledge?.levels, true);
+  if (plan.role.assistant !== data.slug) add('role.assistant', plan.role.assistant, true);
   add('character', plan.characterImport, true);
   for (const secret of plan.secrets) if (!names.includes(secret.field)) add(secret.field, 'copy from wizard key', true);
   for (const name of names) add(name, 'enter at terminal', true);

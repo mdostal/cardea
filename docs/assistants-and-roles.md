@@ -43,6 +43,19 @@ cardea assistants set ada --name "Ada" --character-of front \
 
 So one assistant on two roles sounds the same and shows the same name on both. The role still decides knowledge, permissions and rules. A role with no stored pairing keeps its own name, character and voice.
 
+## In the setup wizard
+
+`cardea init`, `cardea receptionist add` and the browser wizard ask in the same order, after the receptionist type:
+
+1. **Assistants**: one each (the default) or one assistant for all roles.
+2. **The assistant for all roles** (shared only): its short name and the name callers hear. A second receptionist is offered the assistant already stored; a new short name adds one.
+3. **Role**: one of the three templates.
+4. **Which assistant holds it**: with one each, the receptionist's own assistant is the only choice and is taken without asking. With one for all roles, the shared assistant is chosen.
+5. **Knowledge levels it reads**: the template's level is filled in; change it here.
+6. Then phone, calendar and where it runs.
+
+The review shows these answers on one card, **Assistants and roles**. If the pairing would put one assistant on both sides of the wall, the review shows the warning below. At the terminal the person confirms it at the prompt; a script with `--yes` is refused and nothing is created. The browser wizard sends the setup as a pending approval, and a person approves it with `cardea approve`. A role for the team only, or one that reads internal knowledge levels, needs the same approval.
+
 ## One assistant or one each
 
 By default each role is locked to its own assistant. An assistant may also hold several roles:
