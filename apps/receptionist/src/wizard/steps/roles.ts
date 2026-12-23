@@ -58,6 +58,14 @@ export function templateKnowledge(template: RoleTemplate): string {
     .join(',');
 }
 
+/**
+ * The knowledge the wizard fills in: the template's level, except for an internal call centre. That type answers a
+ * caller from the caller's own account records, which a grant of `public` alone would turn off, so it keeps the base.
+ */
+export function startingKnowledge(answers: Answers): string {
+  return answers.type === 'internal-call-centre' ? BASE_KNOWLEDGE : templateKnowledge(templateOf(answers));
+}
+
 export const sharesAssistant = (answers: Answers): boolean => answers[ASSISTANT_MODE_KEY] === 'shared';
 
 const ownSlug = (answers: Answers): string => (typeof answers.slug === 'string' ? answers.slug : '');
@@ -240,7 +248,7 @@ export function knowledgeStep(answers: Answers): CoreWizardStep {
         label: 'Knowledge levels it reads',
         kind: 'text',
         required: true,
-        default: templateKnowledge(template),
+        default: startingKnowledge(answers),
       },
     ],
     check(given) {
@@ -273,7 +281,7 @@ export function readsInside(choice: Pick<RoleChoice, 'audience' | 'knowledge'>):
 
 export function roleChoiceOf(answers: Answers): RoleChoice {
   const template = templateOf(answers);
-  const knowledge = knowledgeOf(answers[ROLE_KNOWLEDGE_KEY] ?? templateKnowledge(template));
+  const knowledge = knowledgeOf(answers[ROLE_KNOWLEDGE_KEY] ?? startingKnowledge(answers));
   const shared = sharesAssistant(answers);
   const assistant =
     shared && typeof answers[ROLE_ASSISTANT_KEY] === 'string' ? answers[ROLE_ASSISTANT_KEY] : ownSlug(answers);
