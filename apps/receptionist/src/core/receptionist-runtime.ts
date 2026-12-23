@@ -84,6 +84,7 @@ import {
   brainOf,
   chattinessSettingOf,
   elevationOf,
+  handoverWaitSecondsOf,
   mentionFirstOf,
   recallOf,
   sellersOf,
@@ -95,6 +96,7 @@ import { openReceptionistFile, type ReceptionistStore } from '../store/reception
 import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import { withTakeover } from '../takeover/host-wrapper.js';
+import { createLiveHandover, type LiveHandover } from '../takeover/live-handover.js';
 import { createTakeoverService, type OperatorOutput, type TakeoverService } from '../takeover/service.js';
 import { CALENDAR_CAPABILITY } from '../wizard/steps/core.js';
 import type { ChooseAdapter, HomeRuntime } from './adapters.js';
@@ -655,10 +657,24 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       });
 
     const takeover = deps.live && deps.operator ? takeoverOf(deps.live, deps.operator) : undefined;
+    /** A decided forward is handed over live to a paired device first, when there is one (s12-push). */
+    const handoverOf = (live: LiveSide): LiveHandover | undefined => {
+      const push = live.handover?.(slug);
+      if (push === undefined) return undefined;
+      return createLiveHandover({
+        bus: live.bus,
+        timers: realTimers,
+        applies: push.applies,
+        notify: push.notify,
+        waitSeconds: async () => handoverWaitSecondsOf(await deps.settings.document(store)),
+        screening,
+      });
+    };
+    const handover = takeover === undefined || deps.live === undefined ? undefined : handoverOf(deps.live);
 
     /** What steers a conversation from outside the model: the operator, and in a meeting its own rules. */
     const steered = (inner: ConversationHost): ConversationHost => {
-      const held = takeover === undefined ? inner : withTakeover(inner, takeover);
+      const held = takeover === undefined ? inner : withTakeover(inner, takeover, handover);
       return meeting?.wrap(held) ?? held;
     };
 

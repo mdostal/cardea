@@ -30,6 +30,10 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'approvals.list': 'run',
   'ui.sessions.list': 'run',
   'ui.sessions.revoke': 'run',
+  // Web push on the devices page (s12-push): the browser's own session only.
+  'ui.push.key': 'run',
+  'ui.push.subscribe': 'run',
+  'ui.push.unsubscribe': 'run',
   // The live panel and its controls.
   'calls.live.list': 'run',
   'calls.live.say': 'run',

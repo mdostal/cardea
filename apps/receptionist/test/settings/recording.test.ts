@@ -244,6 +244,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('phone', 'meeting-dial.ts'),
       join('phone', 'start-hook.ts'),
       join('phone', 'stored.ts'),
+      // The push service reads the `push` switches only, to skip a kind that is off (s12-push).
+      join('push', 'service.ts'),
       READER,
       // Stores the `update.*` install settings: mode, window, source, failed (PANT-3318).
       join('update', 'services.ts'),

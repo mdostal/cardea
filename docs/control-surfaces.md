@@ -103,6 +103,8 @@ What a browser session can never do:
 
 A phone is a browser session too: there is no `devices.*` operation and no pairing over the API or MCP (`ui pair` stays terminal only, by its exclusion in `apps/receptionist/src/operations/exclusions.ts`). `ui.sessions.list` shows for each session `installed` (reported by the app when it signed in, display only) and `push` (whether a push subscription exists; the subscription itself is never returned). `ui.sessions.revoke`, and a session's expiry, delete its push subscription in the same write.
 
+Web push (s12-push): `ui.push.key` returns the install's public VAPID key (the first call makes the pair and stores it in the secrets backend; the wizard never writes it), `ui.push.subscribe` stores a session's subscription and `ui.push.unsubscribe` deletes it. A browser reaches only its own session; the CLI and MCP name one. A push carries `{kind, id}` and nothing else. Trust boundary: the three are `POST /api/v1/operations/ui.push.{key,subscribe,unsubscribe}` on the operator listener only, behind the guards above and the `write` scope; the public listener has none of them, and the private key never leaves the secrets backend.
+
 The guards above apply to each of these calls and to the stream: Host, `Origin` and `Sec-Fetch-Site`, JSON only, the rate limit, and a fresh look at the session record on every request. A session that reaches every receptionist of the install may add one with the wizard and then reaches it too; a session limited to some may not add any.
 
 ## Messages and calls

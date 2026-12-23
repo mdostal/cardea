@@ -994,6 +994,12 @@ export interface Operations {
   'replies.drop': { input: { slug: string; id: string }; output: { reply: HeldReplyRow } };
   'ui.sessions.list': { input: Record<string, never>; output: { sessions: UiSessionSummary[] } };
   'ui.sessions.revoke': { input: { id: string; confirm?: string }; output: { revoked: true; id: string } };
+  'ui.push.key': { input: Record<string, never>; output: { public_key: string } };
+  'ui.push.subscribe': {
+    input: { endpoint: string; keys: { p256dh: string; auth: string } };
+    output: { subscribed: true; session: string };
+  };
+  'ui.push.unsubscribe': { input: Record<string, never>; output: { unsubscribed: true; session: string } };
 
   'wizard.next': {
     input: { slug?: string; capability?: string; preset?: string; answers: WizardAnswers };
