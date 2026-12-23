@@ -65,6 +65,7 @@ import {
   hangup,
   proceed,
   type RelayMode,
+  redirectTo,
   sayAndHangup,
   whisperPrompt,
 } from './twiml.js';
@@ -193,6 +194,15 @@ export interface PhoneCallDeps {
    * carrier says. Records it and resolves true only then; any other call is screened as usual.
    */
   forwardTestArrived?(call: { from: string | undefined; forwardedFrom?: string | undefined }): Promise<boolean>;
+  /**
+   * The install desk's answer for a new call on the install line (S13.20, D103): the route id of the
+   * receptionist that answers it, or `undefined` when this receptionist answers it itself. It sees ids
+   * and the carrier's assurance only, never the number, and must resolve within its own budget.
+   * Absent, every call is this receptionist's (single-owner mode).
+   */
+  deskAnswer?(call: { callSid: string; contactId: string; assurance: ContactRef['assurance'] }): Promise<
+    string | undefined
+  >;
   runtime: CarrierSpeechRuntime;
   /** The conversation host, once the channel runs. */
   host(): ConversationHost | undefined;
@@ -501,6 +511,18 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     // The id may be another contact's; the assurance stays what this call's own carrier says.
     const contactId = (await deps.resolveContact?.(caller.contactId)) ?? caller.contactId;
     const contact: ContactRef = Object.freeze({ contactId, assurance: caller.assurance });
+    // The install desk may give this call to another receptionist: the carrier is redirected to that
+    // receptionist's own voice route, which checks the signature again and applies its own recording
+    // notice, consent and cap. A repeated webhook gets the same answer from the desk's stored decision.
+    if (deps.deskAnswer !== undefined) {
+      const routeId = await deps.deskAnswer({ callSid, contactId, assurance: caller.assurance }).catch((error) => {
+        warn(error, 'the desk could not answer for a call; this receptionist answers it');
+        return undefined;
+      });
+      if (routeId !== undefined && routeId !== req.routeId) {
+        return xml(redirectTo(hookUrl(auth.base, routeId, PHONE_ROUTES.voice)));
+      }
+    }
     // The announcement is said once, as the call is answered; the reopened relay after a failed
     // forward does not repeat it.
     let announcement: string | undefined;

@@ -41,6 +41,7 @@ import { openReceptionistFile } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import { openSystemStore } from '../store/system-store.js';
 import { callOutput } from '../takeover/service.js';
+import { deskCallAnswer } from './desk-calls.js';
 import { recordForwardArrival } from './existing-numbers.js';
 import { storedMeetingDial, storedTwilioAccount } from './meeting-dial.js';
 import { forwardFailedLine, phoneWiring } from './wiring.js';
@@ -258,6 +259,8 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
     ...(meetings === undefined ? {} : { meetings }),
     ...(deps.owners === undefined ? {} : { owners: deps.owners }),
     host: receptionist.host,
+    // The install desk may give a call on the install line to another receptionist (S13.20).
+    deskAnswer: deskCallAnswer(home, slug),
     // The operator's forwarding test of an old line came back to this number (s11-one-phone).
     forwardTestArrived: async (call) => {
       const file = await openReceptionistFile(home, slug);

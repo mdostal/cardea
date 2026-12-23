@@ -116,7 +116,9 @@ export function deskService(mechanism: AdapterMechanism, linkedin: LinkedinServi
       async targetState(slug) {
         return (await runtime.access.receptionist(slug))?.state;
       },
-      async deliver(slug, arrival: StagedArrival, ref) {
+      async deliver(slug, arrival: StagedArrival, ref, source) {
+        // Only LinkedIn has a held-reply channel here; a mail item waits until mail delivery is wired.
+        if (source !== 'linkedin') throw new Error(`desk delivery for ${source} is not wired`);
         const parsed = parseSlug(slug);
         if (!parsed.ok) throw new Error(parsed.reason);
         const reply = await linkedin.deliver(home, parsed.slug, arrival, ref);
@@ -153,8 +155,33 @@ export function deskService(mechanism: AdapterMechanism, linkedin: LinkedinServi
   }
 
   return {
-    connection(home: HomePath): Promise<DeskConnection | undefined> {
-      return activeDeskConnection(home);
+    connection(home: HomePath, provider: 'linkedin' | 'call' = 'linkedin'): Promise<DeskConnection | undefined> {
+      return activeDeskConnection(home, provider);
+    },
+
+    /**
+     * Enrolls or drains the install's one call connection (S13.20). Its account is the receptionist on
+     * the install line; it must be a ready receptionist here, and the approved rules need a default.
+     */
+    async configureCalls(home: HomePath, mode: 'connect' | 'disconnect', account: string | undefined) {
+      if (mode === 'disconnect') return drainDeskConnection(home, undefined, 'call');
+      const parsed = parseSlug(account ?? '');
+      if (!parsed.ok) throw new RefusedOperationError('Name the receptionist on the install line as the account.');
+      if ((await readDeskRules(home)).default === null)
+        throw new RefusedOperationError('Approve desk rules with a default first: cardea desk rules set.');
+      const runtime = mechanism.open(home);
+      try {
+        if ((await runtime.access.receptionist(parsed.slug))?.state !== 'ready')
+          throw new RefusedOperationError('The line receptionist must be a ready receptionist of this install.');
+      } finally {
+        await runtime.close();
+      }
+      try {
+        return await enrollDeskConnection(home, parsed.slug, undefined, 'call');
+      } catch (error) {
+        if (error instanceof DeskRefusal) throw new RefusedOperationError(error.message);
+        throw error;
+      }
     },
 
     /** Enrolls (with its new key) or drains the install's one LinkedIn connection. */
