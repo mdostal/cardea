@@ -102,6 +102,9 @@ it('S12.13: the operator address from the wizard is a secure, installable app fo
   const subscription = pushService.subscribe();
   await context.grantPermissions(['notifications'], { origin: origin.origin });
   await context.addInitScript((made) => {
+    // chromium-headless-shell always answers "denied" here, even with the permission granted above; full Chrome
+    // answers "granted".
+    Object.defineProperty(Notification, 'permission', { get: () => 'granted' });
     // The fake push service's subscription in place of the browser's own push service; the key it was asked
     // to subscribe with is kept for the test.
     let current: PushSubscription | null = null;
