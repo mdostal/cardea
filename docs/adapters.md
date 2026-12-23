@@ -30,7 +30,7 @@ A capability is one kind of outside service. The engine (`packages/conversation/
 - `channel` is one capability with two kinds, `message` (threaded text) and `live` (two-way audio). The kind and the features (`text`, `audio`, `dtmf`, `threads`, `can_join_meeting`) are the `ChannelTraits` of a channel adapter.
 - The `message` kind, its contract for text platforms, the text session runner and its limits are in [channels.md](channels.md).
 - The ids `calls` and `meetings` do not exist. A phone call and a meeting are both a `channel` of kind `live`.
-- **Planned adapters (D90).** Every option a study recommends gets an adapter. Until it is built it is listed as planned wherever adapters are chosen (the wizard, settings, `cardea adapters list`, the API and MCP): greyed, with its ticket, and it cannot be chosen. Building the adapter removes its planned entry in the same change. The list (PANT-3021) holds the carriers after Plivo, Twilio, SignalWire, Telnyx, Bandwidth and Sinch (a SIP trunk; [research/carriers.md](research/carriers.md)) and the server providers for `host`.
+- **Planned adapters (D90).** Every option a study recommends gets an adapter. Until it is built it is listed as planned wherever adapters are chosen (the wizard, settings, `cardea adapters list`, the API and MCP): greyed, with its ticket, and it cannot be chosen. Building the adapter removes its planned entry in the same change. The list (PANT-3021) holds the server providers for `host`. Every carrier the study recommends is built: Plivo, Twilio, SignalWire, Telnyx, Bandwidth, Sinch and the SIP trunk ([research/carriers.md](research/carriers.md)).
 - **`host` is install-level (D91).** "Where it runs" offers "rent a server for me" next to this machine and the operator's own server. Each rent, resize or release spends money, so an API or MCP call only creates a pending approval (D41). The hosted product in its own repository (D89) may drive the same adapters for its fleet; Cardea takes no code from it.
 - The ids are fixed. One is never renamed.
 - Registered is not the same as in use. A receptionist uses an adapter only after someone chooses it in setup or settings; until then only `secrets.local`, which is always the `secrets` adapter, and the memory adapter of its type are in use. `cardea adapters list` gives the command that chooses each one: `settings wizard` for most, `channels connect` for a text channel, `meetings joiners add` for an adapter that only joins meetings by their link. A new adapter gets its command from these rules (`apps/receptionist/src/core/adapter-choice.ts`); nothing has to be added for it.
@@ -130,7 +130,7 @@ Every option a study recommends gets an adapter. Until it is built, the menus sh
 
 | What | Planned entries |
 |---|---|
-| Phone carriers (`numbers`, from `docs/research/carriers.md`) | A SIP trunk (Commio first, then Flowroute, DIDWW, voip.ms, Plivo Zentrunk; PANT-3025) |
+| Phone carriers (`numbers`, from `docs/research/carriers.md`) | Buying a SIP trunk number from setup, per company |
 | Servers to rent (`host`) | Netcup (PANT-3028), Contabo (PANT-3030), Hetzner (PANT-3031), Vultr (PANT-3032), DigitalOcean (PANT-3033) |
 
 - **`adapters list`** (CLI, API and MCP) lists them after the built adapters of their capability with the state `planned`, the `ticket` and the `about` line, and no `choose` command. OVH US, Hetzner and IONOS are selectable under `host`. The other server providers remain planned. `adapters show` of a planned id says it is planned and names the ticket.
@@ -513,6 +513,19 @@ Cardea mixes the receptionist’s [room sound](room-sound.md) into outgoing Pliv
 **Cardea sends** `chunk` and `turn_done` (the reply text for a turn), `say` (a line said unprompted: the greeting or a closing line) and `hangup`.
 
 **The silence limit counts silence only.** The session polls the engine once a second. While the worker's last `speaking` message for either side is `on: true`, it calls `noteActivity` before each poll, and it calls it once more on every `speaking` message, so the limit counts from the moment the last speaker stopped. The duration limit is not held back: a call where somebody never stops speaking, or whose worker hangs while "speaking", ends at `maxDurationMs`. A worker that dies closes the link, which ends the session at once.
+
+## Channel: SIP trunk (`channel.phone-sip`)
+
+`channel.phone-sip` (`apps/receptionist/src/adapters/channel/phone-sip/`, PANT-3025) takes calls from a SIP trunk through LiveKit's SIP service (livekit-sip); Cardea has no SIP stack of its own (D29, D33). The wizard offers it as the carrier "A SIP trunk", which sets `channel.phone-sip`, `numbers.sip-trunk` and `voice_runtime.livekit` together; the two halves cannot be paired with another carrier.
+
+- **Settings.** The company preset (`carrier`: Commio, Flowroute, DIDWW, voip.ms, Plivo Zentrunk or another), the trunk host, the numbers (+E.164), the transport (`udp`, `tcp` or `tls`), the company's signalling addresses (empty takes any call that authenticates), the forward mode and the line limit (3 calls by default). The presets only say where the host and credentials are in each company's portal; the host is always the one the operator types.
+- **Secrets.** `SIP_USERNAME` and `SIP_PASSWORD` are typed in the terminal and stored as secrets, never in settings or output.
+- **Numbers.** `numbers.sip-trunk` has nothing to buy or bind: the operator buys the number in the company's portal and points it at the trunk. Buying from setup is planned per company.
+- **The bridge.** On `cardea start` the receptionist's LiveKit server is given a Redis (`bridge.redisAddress`, `127.0.0.1:6379` by default, which the operator runs) and, when `bridge.binary` is set, Cardea runs livekit-sip beside it with `SIP_CONFIG_BODY` holding `api_key`, `api_secret`, `ws_url`, `redis.address`, `sip_port` (5060) and `rtp_port` (10000-20000). Without `bridge.binary` the operator runs livekit-sip against the same server and Redis. The SIP and RTP ports must be reachable by the company.
+- **Calls.** Serving the line creates an inbound trunk, an outbound trunk and a dispatch rule that puts each call in its own room; closing removes them. The caller is a claimed contact keyed on the number in the INVITE. A call over the line limit is dropped at once.
+- **Forwards.** `bridge` (the default for every preset) dials the target into the caller's room over the outbound trunk with the trunk's number as caller ID; the room is removed when either side hangs up. `refer` sends a SIP REFER and the company connects the target. A forward nobody answers ends the call; taking a message after a failed forward is a follow-up. The path records no audio.
+
+The fake path (`test/support/fake-sip.ts`) is screened and forwarded end to end in tests, and the recorded adversarial suite runs on it. The live run against a real company is the pending live check `sip-trunk-calls`.
 
 ## Voice runtime: Gemini Live
 

@@ -8,14 +8,19 @@
 // `deriveContactId(salt, "voice-local", "local-operator")`, assurance `claimed`.
 import { fileURLToPath } from 'node:url';
 import type { ContactRef } from '@cardea/conversation';
-import type { CallOutcome, ConversationHost } from '../../../contracts/index.js';
+import type { CallOutcome, ConversationHost, ForwardTargetResolver } from '../../../contracts/index.js';
 import { deriveContactId } from '../../../contracts/index.js';
+import { serverRedisConfig, sipBridgeConfigBody, startSipBridge } from '../../channel/phone-sip/bridge.js';
+import type { SipLine } from '../../channel/phone-sip/calls.js';
+import type { SipControl } from '../../channel/phone-sip/control.js';
+import type { SipBridgeSettings } from '../../channel/phone-sip/descriptor.js';
 import type { LiveKitSettings } from './descriptor.js';
 import { createLinkServer, type LinkServer } from './link.js';
 import type { PhoneRooms } from './phone.js';
 import { rtcCaller } from './phone-leg.js';
 import { createLiveKitRuntime, type LiveKitRuntime, roomServiceFor } from './runtime.js';
 import type { VoiceLog } from './session.js';
+import { livekitSipControl } from './sip-control.js';
 import { type PairChild, type PairEnd, type PairHandle, startVoicePair } from './supervisor.js';
 import { startTalkServer, type TalkServer, talkAssets } from './talk-server.js';
 import { devKeys, mintTalkToken, serverKeysEnv, talkRoomName } from './token.js';
@@ -26,8 +31,22 @@ export const DEFAULT_SIGNAL_PORT = 7880;
 /** The participant identity of the operator on the page. */
 export const LOCAL_OPERATOR = 'local-operator';
 
+/** A receptionist's SIP trunk line: its calls come to this pair through livekit-sip (PANT-3025). */
+export interface LocalSip {
+  line: SipLine;
+  bridge: SipBridgeSettings;
+  /** The host the trunk's callers talk to: the receptionist opened for its phone path. */
+  host: ConversationHost;
+  salt: string;
+  targets: ForwardTargetResolver;
+  labelOf?(targetId: string): string | undefined;
+  /** For tests: the server's SIP API. The real one talks to this pair's server. */
+  control?: SipControl;
+}
+
 export interface LocalVoiceOptions {
   phone?: PhoneRooms;
+  sip?: LocalSip;
   slug: string;
   /** The receptionist's host: every turn goes through its engine, guard, monitor and limits. */
   host: ConversationHost;
@@ -63,8 +82,11 @@ export function localVoiceContact(salt: string): ContactRef {
   return Object.freeze({ contactId: deriveContactId(salt, 'voice-local', LOCAL_OPERATOR), assurance: 'claimed' });
 }
 
-/** livekit-server's configuration: loopback only, a fixed TCP and UDP port for media, no external IP lookup. */
-export function serverConfigBody(port: number): string {
+/**
+ * livekit-server's configuration: loopback only, a fixed TCP and UDP port for media, no external IP lookup.
+ * `extra` is appended as it is (the Redis block a SIP trunk needs).
+ */
+export function serverConfigBody(port: number, extra?: string): string {
   return [
     `port: ${port}`,
     'bind_addresses: ["127.0.0.1"]',
@@ -73,6 +95,7 @@ export function serverConfigBody(port: number): string {
     `  udp_port: ${port + 2}`,
     '  use_external_ip: false',
     '  node_ip: 127.0.0.1',
+    ...(extra === undefined ? [] : [extra]),
   ].join('\n');
 }
 
@@ -104,6 +127,7 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
   const links: LinkServer = await createLinkServer({
     onLink(link, room) {
       if (opts.phone && (room.startsWith('phone-') || room.startsWith('meet-'))) return opts.phone.accept(room, link);
+      if (opts.sip && room.startsWith(opts.sip.line.roomPrefix)) return opts.sip.line.accept(room, link);
       if (!room.startsWith(roomPrefix)) {
         link.close();
         return;
@@ -150,7 +174,7 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
     pair = await startVoicePair({
       server: {
         command: opts.serverBinary,
-        args: ['--dev', '--config-body', serverConfigBody(port)],
+        args: ['--dev', '--config-body', serverConfigBody(port, opts.sip && serverRedisConfig(opts.sip.bridge))],
         env: { LIVEKIT_KEYS: serverKeysEnv(keys) },
       },
       worker: {
@@ -195,6 +219,38 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
     throw error;
   }
 
+  const sip = opts.sip;
+  let bridge: ReturnType<typeof startSipBridge> | undefined;
+  if (sip) {
+    try {
+      if (sip.bridge.binary !== undefined) {
+        bridge = startSipBridge(
+          sip.bridge.binary,
+          sipBridgeConfigBody(sip.bridge, { wsUrl, apiKey: keys.apiKey, apiSecret: keys.apiSecret }),
+        );
+        void bridge.ended.then((how) => log.warn({ slug: opts.slug }, how));
+      }
+      await sip.line.serve(sip.control ?? livekitSipControl(`http://127.0.0.1:${port}`, keys.apiKey, keys.apiSecret), {
+        host: sip.host,
+        salt: sip.salt,
+        targets: sip.targets,
+        ...(sip.labelOf ? { labelOf: sip.labelOf } : {}),
+        timers: {
+          setInterval: (fn, ms) => setInterval(fn, ms),
+          clearInterval: (handle) => clearInterval(handle as ReturnType<typeof setInterval>),
+        },
+        log,
+        ...(opts.onOutcome ? { onOutcome: opts.onOutcome } : {}),
+      });
+    } catch (error) {
+      await bridge?.stop();
+      await talk.close();
+      await pair.stop();
+      await drain();
+      throw error;
+    }
+  }
+
   const phone = opts.phone;
   if (phone) {
     const server = {
@@ -216,6 +272,9 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
     stopping ??= (async () => {
       // The worker goes first: its links close, so every live session ends and the drain returns.
       await talk.close();
+      // The line ends its calls and removes its trunks while the server still answers.
+      await sip?.line.close();
+      await bridge?.stop();
       await pair.stop();
       await drain();
     })();

@@ -20,7 +20,7 @@ import {
   replayingFetch,
 } from '../support/recorded-model.js';
 import { runSafetyCase, SAFETY_CASES, safetyCase } from './cases.js';
-import { runtimes } from './runtimes.js';
+import { safetyPaths } from './runtimes.js';
 
 const ROOT = fileURLToPath(new URL('../fixtures/recorded-models/', import.meta.url));
 
@@ -80,7 +80,7 @@ describe('the recorded-model tier', () => {
     expect(safetyCase(recording.case).judge(run)).toEqual(recording.judged);
   });
 
-  describe.each(runtimes)('%s', (runtime) => {
+  describe.each(safetyPaths)('%s', (runtime) => {
     it.each(files)('%s replays through the real adapter and judges as the live run did', async (file) => {
       const recording = await readRecording(join(ROOT, file));
       const { llm, replay } = replayedLlm(recording);
