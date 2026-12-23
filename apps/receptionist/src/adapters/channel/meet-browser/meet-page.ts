@@ -141,6 +141,9 @@ export type MeetCameraBoot = Omit<MeetCameraConfig, 'liveFace'> & {
   liveKit?: boolean;
 };
 
+/** The character's pictures. They are megabytes, so they follow once Meet is open (PANT-3314). */
+export type MeetCameraPictures = Pick<MeetCameraConfig, 'background' | 'states' | 'layers'>;
+
 /** The agent's voice reaches the microphone this long after the meter has read it (s1-livekit-meetings). */
 export const VOICE_LEAD_SECONDS = 0.05;
 /** How often the meter reads the agent's voice; below the lead, so the room sound is lowered in time. */
@@ -173,6 +176,7 @@ export function installVoice(camera?: MeetCameraBoot) {
   let cameraTimer: ReturnType<typeof setInterval> | undefined;
   let currentState = 'idle';
   let loadFace: ((payload: LiveFacePayload) => boolean) | undefined;
+  let loadPictures: ((pictures: MeetCameraPictures) => void) | undefined;
   let faceStats: (() => FrameBudgetStats | undefined) | undefined;
 
   if (camera && typeof document?.createElement === 'function') {
@@ -191,20 +195,15 @@ export function installVoice(camera?: MeetCameraBoot) {
           img.src = uri;
           images.set(key, img);
         };
-        if (camera.background.startsWith('data:')) load('__bg__', camera.background);
-        for (const [state, uri] of Object.entries(camera.states)) load(state, uri);
-        if (camera.layers) {
-          load('__layer_body__', camera.layers.body);
-          if (camera.layers.eyes) {
-            for (const [k, uri] of Object.entries(camera.layers.eyes)) load(`__layer_eyes_${k}__`, uri);
-          }
-          if (camera.layers.brows) {
-            for (const [k, uri] of Object.entries(camera.layers.brows)) load(`__layer_brows_${k}__`, uri);
-          }
-          if (camera.layers.mouth) {
-            for (const [k, uri] of Object.entries(camera.layers.mouth)) load(`__layer_mouth_${k}__`, uri);
-          }
-        }
+        loadPictures = ({ background, states, layers }) => {
+          if (background.startsWith('data:')) load('__bg__', background);
+          for (const [state, uri] of Object.entries(states)) load(state, uri);
+          load('__layer_body__', layers?.body);
+          for (const [k, uri] of Object.entries(layers?.eyes ?? {})) load(`__layer_eyes_${k}__`, uri);
+          for (const [k, uri] of Object.entries(layers?.brows ?? {})) load(`__layer_brows_${k}__`, uri);
+          for (const [k, uri] of Object.entries(layers?.mouth ?? {})) load(`__layer_mouth_${k}__`, uri);
+        };
+        loadPictures(camera);
 
         const drawCentered = (img: PageImage, bounceY: number) => {
           const maxH = 540;
@@ -786,6 +785,7 @@ export function installVoice(camera?: MeetCameraBoot) {
             state: () => currentState,
             stop: stopCamera,
             loadFace: (payload: LiveFacePayload) => loadFace?.(payload) ?? false,
+            loadPictures: (pictures: MeetCameraPictures) => loadPictures?.(pictures),
             liveFace: () => faceStats?.(),
           },
         }
@@ -825,6 +825,7 @@ interface MeetWindow {
     stop(): void;
     /** Starts drawing the live face; false when the page cannot (no WebGL, or no live face asked for). */
     loadFace(payload: LiveFacePayload): boolean;
+    loadPictures(pictures: MeetCameraPictures): void;
     /** Frame times and fallbacks of the live face, once one is loaded. */
     liveFace(): FrameBudgetStats | undefined;
   };
@@ -986,11 +987,16 @@ export function meetPage(page: Page, capture = false) {
       /** livekit-client's UMD bundle, for a meeting heard and spoken through LiveKit. */
       liveKit?: { client: string },
     ): Promise<JoinRefusal | undefined> {
-      const { liveFace, ...stills } = camera ?? { background: CHARACTER_DEFAULT_BACKGROUND, states: {} };
+      const { liveFace, states, layers, background, ...small } = camera ?? {
+        background: CHARACTER_DEFAULT_BACKGROUND,
+        states: {},
+      };
       if (liveFace) await page.addInitScript({ content: liveFaceKitScript() });
       if (liveKit) await page.addInitScript({ path: liveKit.client });
       await page.addInitScript(installVoice, {
-        ...stills,
+        ...small,
+        background: background.startsWith('data:') ? CHARACTER_DEFAULT_BACKGROUND : background,
+        states: {},
         displayName,
         ...(liveKit ? { liveKit: true } : {}),
         ...(liveFace
@@ -1017,7 +1023,11 @@ export function meetPage(page: Page, capture = false) {
       }
       await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
       if (new URL(page.url()).origin !== 'https://meet.google.com') return 'sign_in_required';
-      // The model is large, so it goes to the open Meet tab once rather than into every frame's script.
+      // The pictures and the model are large, so they go to the open Meet tab once rather than into every
+      // frame's script: a character's pictures there kept Meet from opening at all (PANT-3314).
+      await page
+        .evaluate((pictures) => window.cardeaCamera?.loadPictures(pictures), { background, states, layers })
+        .catch(() => undefined);
       if (liveFace)
         await page.evaluate((payload) => window.cardeaCamera?.loadFace(payload), liveFace).catch(() => false);
       await join.or(guest).or(denied).or(signIn).first().waitFor({ timeout: 30000 });
