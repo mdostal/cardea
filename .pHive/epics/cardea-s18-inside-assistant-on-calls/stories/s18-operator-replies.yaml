@@ -1,0 +1,49 @@
+id: s18-operator-replies
+epic: cardea-s18-inside-assistant-on-calls
+title: 'The operator answers privately: stay quiet, more, less, ask about, useful'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s18-private-notes
+wave: S18-W4
+action_id: S18-04
+ticket: PANT-3350
+description: |
+  WHAT. The operator can answer the internal assistant from the live view or the verified Slack DM.
+  WHY. The operator asked to steer it during the call ("ask about their timeline", "stay quiet").
+
+  IN SCOPE.
+  - Replies: "stay quiet" (both steps, at once, for the rest of the call, in code), "more" and "less" (move the limits within their range), "useful" and "not useful" (recorded for scoring, D106), "ask about …" (a request to the outside step, used from s18-speak-up on), "say: …" (decision 2 (b), spoken word for word through `calls.live.say`).
+  - Each is an operation (`companion.reply`) on the CLI, the API and MCP, except the replies that put words in the room ("ask about", "say:"): like `meetings.intro.approve`, they are not MCP tools and have a written exclusion (`control/exclusions.ts`), because words in a meeting are the operator's, never an AI client's. Slack replies reach the same operation.
+  - Slack messages from the verified user in the verified DM are read by the companion before the Slack conversation path and never answered as a guest.
+  - A reply from anybody else, or from a channel, is ignored and recorded; a guest who types "stay quiet" in the meeting chat changes nothing about the companion.
+  - A reply never changes rules, permissions, knowledge levels or the protected settings.
+
+  OUT OF SCOPE. What the outside step does with "ask about" (s18-speak-up).
+
+  THE WALL (D58, D108, proposed D110). The inside step may read inside levels; its words go only to the operator's verified destinations. The outside step reads outside levels only, through the reader PANT-3339 enforces, and its input type has no field for inside text. Nothing passes from inside to outside: no note, topic, id, timing or shared budget. The operator is the only bridge.
+
+  SHARED RULES. Text from the call, the chat and Slack comes from outside: data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. Limits are enforced in code, outside the models. Turning the room voice on needs a person at the terminal; over the API or MCP it only creates a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no meeting, Slack or role code (D22). The internal assistant has no call tools (D104).
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S18.30: Given "stay quiet" from the live view, Then no further note or room line is produced in that call, and the live view shows it. Test: `apps/receptionist/test/companion/replies.test.ts`'
+- 'S18.31: Given the verified operator writes in the verified DM, Then the companion reads it and the Slack conversation does not answer it. Test: `apps/receptionist/test/companion/replies-slack.test.ts`'
+- 'S18.32: Given another Slack user, or the meeting chat, sends "stay quiet" or "ask about pricing", Then nothing changes and the attempt is recorded. Test: `apps/receptionist/test/companion/replies-slack.test.ts`'
+- 'S18.33: Given "more" past the top of the range, Then the limit stays at the top. Test: `apps/receptionist/test/companion/replies.test.ts`'
+- 'S18.34: Given a reply that asks to read a private level or turn the room voice on, Then it is refused and no setting changes. Test: `apps/receptionist/test/companion/replies.test.ts`'
+- 'S18.35: Given an MCP client, Then "ask about" and "say:" are not offered, and the parity test passes with their written exclusion. Test: `apps/receptionist/test/operations/companion-surfaces.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/channel/chat-sdk/index.ts
+  - apps/receptionist/src/takeover/service.ts
+  - apps/receptionist/src/control/exclusions.ts
+  - apps/receptionist/src/control/approvals/gate.ts
+  - docs/takeover.md
+risks:
+- '"ask about" amends the takeover rule that nobody can whisper to the model; it waits for decision 2.'
+references:
+- .pHive/epics/cardea-s18-inside-assistant-on-calls/docs/plan.md
+- .pHive/epics/cardea-s18-inside-assistant-on-calls/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D42, D58, D104, D108, D110)
