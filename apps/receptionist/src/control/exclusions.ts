@@ -150,6 +150,15 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_mcp: 'a picture of a live conversation must not pass into a model or an MCP client\'s context',
   },
   {
+    name: 'calls.live.voice',
+    cli: false,
+    api: false,
+    mcp: false,
+    why_not_cli_or_api:
+      "the character's live voice is relayed in memory to the operator's live view only, while the operator listens; a sound stream has no place in the operator API's JSON envelope or a terminal, and the operator listener's voice route streams it behind the token and read_sensitive without storing it",
+    why_not_mcp: 'the sound of a live conversation must not pass into a model or an MCP client\'s context',
+  },
+  {
     name: 'receptionist.release',
     cli: false,
     api: true,
