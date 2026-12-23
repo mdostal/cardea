@@ -1,0 +1,14 @@
+id: s16-partner-one-pager
+epic: cardea-s16-conversation-and-intake
+ticket: PANT-3325
+title: Propose a contact from a partner's one-pager
+status: done
+description: |
+  Record the partner intake behaviour merged in PR 471. The operator supplies a one-pager
+  to contacts.sink.propose. Fixed rules extract networking details for review.
+acceptance_criteria:
+- Keep quoted networking fields and omit lines that try to instruct the assistant.
+- Include the networking details in the proposed contact.
+proof:
+- apps/receptionist/test/contacts-outbox/one-pager.test.ts
+- apps/receptionist/test/operations/contacts-sink.test.ts

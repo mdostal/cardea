@@ -332,3 +332,6 @@ tickets:
   PANT-3335:
     kind: test
     why: "The phone browser test runs with the headless shell, which always reports notifications as denied."
+  PANT-3331:
+    kind: chore
+    why: "PR 477 adds the public release signing key in release-keys/cardea-1.pem. It changes no executable code."
