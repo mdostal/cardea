@@ -60,6 +60,7 @@ import {
 } from './ops/lifecycle.js';
 import { MEETING_CONTACT_OPERATIONS } from './ops/meeting-contacts.js';
 import { MEETINGS_OPERATIONS } from './ops/meetings.js';
+import { MEETINGS_TEST_CALL_OPERATIONS } from './ops/meetings-test-call.js';
 import { MEETINGS_CAPTURE_OPERATIONS } from './ops/meetings-capture.js';
 import { MEETINGS_CHAT_OPERATIONS } from './ops/meetings-chat.js';
 import { MEETINGS_FALLBACK_OPERATIONS } from './ops/meetings-fallback.js';
@@ -191,6 +192,7 @@ export const ALL_OPERATIONS = [
   ...MEMORY_CARDS_OPERATIONS,
   ...MEMORY_MOVE_OPERATIONS,
   ...MEETINGS_OPERATIONS,
+  ...MEETINGS_TEST_CALL_OPERATIONS,
   ...MEETINGS_CHAT_OPERATIONS,
   ...MEETINGS_NETWORKING_OPERATIONS,
   ...MEETINGS_CAPTURE_OPERATIONS,
