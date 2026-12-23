@@ -26,11 +26,9 @@ import type {
   TextMeetingMedia,
 } from '../contracts/meeting.js';
 import { MeetingEndSchema } from '../contracts/meeting.js';
-import { detectStopRequest } from '../recording/stop-detector.js';
 import { applyPronunciations, type PronunciationMap } from '../speech/pronunciation.js';
 import type { OperatorOutput } from '../takeover/service.js';
-import { asksToLeave } from './behaviour/leave-phrase.js';
-import { asksToStart, type Welcome, welcomeRoom } from './welcome.js';
+import { type Welcome, welcomeRoom } from './welcome.js';
 
 /** The runtime id a call record of a text-joined meeting carries. */
 export const MEETING_TEXT_RUNTIME_ID = 'meeting.text';
@@ -169,33 +167,8 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
     return true;
   }
 
-  const welcome = deps.welcome;
-  const room =
-    welcome &&
-    welcomeRoom(welcome, timers, AbortSignal.any([conversation.signal, stopper.signal]), (line) =>
-      say(line, { whole: true }),
-    );
-  let controls = Promise.resolve();
   media.onUtterance((utterance) => {
-    if (stopper.signal.aborted || utterance.kind === 'chat') return;
-    if (deaf) {
-      if (welcome && room?.waiting()) {
-        if (asksToStart(utterance.text, welcome.name)) room.request();
-        else if (
-          detectStopRequest(utterance.text) ||
-          asksToLeave(utterance.text, { receptionistName: welcome.name, group: true })
-        ) {
-          controls = controls
-            .then(async () => {
-              if (stopper.signal.aborted) return;
-              await answer(utterance, stopper.signal);
-              if (endEvent) stopper.abort();
-            })
-            .catch(() => stopper.abort());
-        }
-      }
-      return;
-    }
+    if (deaf || stopper.signal.aborted || utterance.kind === 'chat') return;
     const text = utterance.text.trim();
     if (text.length === 0) return;
     deps.onSpeech?.(current.sessionId, 'caller');
@@ -225,10 +198,14 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
   async function converse(): Promise<void> {
     const held = current;
     try {
-      if (room && held === conversation) {
-        await room.open();
-        await controls;
-        if (stopper.signal.aborted || held.signal.aborted) return;
+      if (deps.welcome && held === conversation) {
+        const ready = await welcomeRoom(deps.welcome, timers, stopper.signal, media, held, contact, (line) =>
+          say(line, { whole: true }),
+        );
+        if (!ready) {
+          stopper.abort();
+          return;
+        }
       } else if (held.openingLine !== undefined) await say(held.openingLine);
     } finally {
       deaf = false;
@@ -275,32 +252,28 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
         });
         continue;
       }
-      await answer(heard, stop);
-    }
-  }
 
-  async function answer(heard: MeetingUtterance, stop: AbortSignal) {
-    const turn: Turn = {
-      sessionId: current.sessionId,
-      contact,
-      modality: 'text',
-      parts: [{ type: 'text', text: heard.text, origin: 'party' }],
-    };
-    if (heard.speaker !== undefined) current.noteSpeaker?.(heard.speaker);
-    let speechEnd = heard.speechEnd;
-    for await (const event of current.handler(turn, stop)) {
-      if (event.type === 'reply') {
-        await say(event.reply.parts.map((part) => (part.type === 'text' ? part.text : '')).join(''), {
-          reply: true,
-          speechEnd,
-        });
-        speechEnd = undefined;
-      } else if (event.type === 'end') {
-        endEvent = true;
+      const turn: Turn = {
+        sessionId: current.sessionId,
+        contact,
+        modality: 'text',
+        parts: [{ type: 'text', text: heard.text, origin: 'party' }],
+      };
+      if (heard.speaker !== undefined) current.noteSpeaker?.(heard.speaker);
+      let speechEnd = heard.speechEnd;
+      for await (const event of current.handler(turn, stop)) {
+        if (event.type === 'reply') {
+          await say(event.reply.parts.map((part) => (part.type === 'text' ? part.text : '')).join(''), {
+            reply: true,
+            speechEnd,
+          });
+          speechEnd = undefined;
+        } else if (event.type === 'end') {
+          endEvent = true;
+        }
       }
     }
   }
-
   async function loop(): Promise<void> {
     await converse();
     if (conversation.realtime) stopper.abort();

@@ -54,7 +54,7 @@ import { type MeetingSource, meetingContact } from './contact.js';
 import { createHearingMonitor, type HearingChange } from './hearing.js';
 import type { MeetingStorePort, StoredMeetingRunState } from './store-port.js';
 import { startTextSession, type TextSession, type TextSessionDeps, type TextSessionTimers } from './text-session.js';
-import { asksToStart, type Welcome, welcomeRoom } from './welcome.js';
+import { type Welcome, welcomeRoom } from './welcome.js';
 
 /** The default bound on the wait to be let in (`meetings.admit_wait_seconds`). */
 export const DEFAULT_ADMIT_WAIT_SECONDS = 300;
@@ -921,12 +921,10 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             const welcome = page && welcomeFor(page, first);
             if (page && welcome) {
               const signal = AbortSignal.any([first.signal, endWelcome.signal, stopper.signal]);
-              const room = welcomeRoom(welcome, deps.clock, signal, (line) => page.speak(line));
-              page.onUtterance(({ kind, text }) => {
-                if (kind !== 'chat' && room.waiting() && asksToStart(text, welcome.name)) room.request();
-              });
-              await room.open();
-              if (signal.aborted) return left;
+              const ready = await welcomeRoom(welcome, deps.clock, signal, page, first, contact, (line) =>
+                page.speak(line),
+              );
+              if (!ready) return leave(endedWith);
               await media.attach({ ...first, openingLine: '' }, contact);
             } else await media.attach(first, contact);
           } catch {

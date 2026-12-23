@@ -1,3 +1,8 @@
+import type { ContactRef } from '@cardea/conversation';
+import type { LiveConversation } from '../contracts/channel.js';
+import type { TextMeetingMedia } from '../contracts/meeting.js';
+import { detectStopRequest } from '../recording/stop-detector.js';
+import { asksToLeave } from './behaviour/leave-phrase.js';
 import type { TextSessionTimers } from './text-session.js';
 
 export interface Welcome {
@@ -25,12 +30,17 @@ export function asksToStart(text: string, name: string): boolean {
 }
 
 /** Poll the current count, including people already present at admission. Never infer a count from joins. */
-export function welcomeRoom(
+export async function welcomeRoom(
   welcome: Welcome,
   timers: TextSessionTimers,
-  signal: AbortSignal,
+  stop: AbortSignal,
+  media: TextMeetingMedia,
+  conversation: LiveConversation,
+  contact: ContactRef,
   say: (line: string) => Promise<void>,
 ) {
+  const ended = new AbortController();
+  const signal = AbortSignal.any([stop, conversation.signal, ended.signal]);
   let start = false;
   let check = () => {};
   let waiting = false;
@@ -54,49 +64,71 @@ export function welcomeRoom(
     });
   }
   const count = () => welcome.guests() ?? 0;
-  return {
-    waiting: () => waiting,
-    request() {
-      if (waiting && count() > 0) {
-        start = true;
-        check();
-      }
-    },
-    async open() {
-      while (!signal.aborted) {
-        await until(() => count() > 0);
+  // During the wait only a start request or a safety control has an effect.
+  // Run stop and leave through the same recording and leave policies as a turn.
+  let controls = Promise.resolve();
+  media.onUtterance(({ kind, text, speaker }) => {
+    if (!waiting || signal.aborted || kind === 'chat' || !count()) return;
+    if (asksToStart(text, welcome.name)) {
+      start = true;
+      check();
+      return;
+    }
+    if (!detectStopRequest(text) && !asksToLeave(text, { receptionistName: welcome.name, group: true })) return;
+    controls = controls
+      .then(async () => {
         if (signal.aborted) return;
-        if (!count()) continue;
-        const present = count();
-        const more = welcome.expected - present;
-        const hello = welcome.lines();
-        if (more <= 0) {
-          await say(`${hello.notice} Are we expecting anyone else? ${hello.purpose}`);
-          if (!signal.aborted) welcome.started();
-          return;
+        if (speaker !== undefined) conversation.noteSpeaker?.(speaker);
+        for await (const event of conversation.handler(
+          {
+            sessionId: conversation.sessionId,
+            contact,
+            modality: 'text',
+            parts: [{ type: 'text', text, origin: 'party' }],
+          },
+          signal,
+        )) {
+          if (event.type === 'reply')
+            await say(event.reply.parts.map((part) => (part.type === 'text' ? part.text : '')).join(''));
+          if (event.type === 'end') ended.abort();
         }
-        const missing = more === 1 ? 'one more person' : `${more} more people`;
-        await say(
-          `${hello.notice} The invitation lists ${missing}. Are we waiting for anyone? I can wait two minutes, or say "start now".`,
-        );
-        if (signal.aborted) return;
-        welcome.greeted();
-        waiting = true;
-        await until(() => start || !count() || count() >= welcome.expected, 120_000);
-        waiting = false;
-        if (signal.aborted) return;
-        if (!count()) {
-          start = false;
-          continue;
-        }
-        // Guests arriving during the wait missed the disclosure. Use the current
-        // recording state in case someone has asked to stop in the meantime.
-        const { notice, purpose } = welcome.lines();
-        const line = count() > present ? `${notice} ${purpose}`.trim() : purpose;
-        if (line) await say(line);
-        if (!signal.aborted) welcome.started();
-        return;
-      }
-    },
-  };
+      })
+      .catch(() => ended.abort());
+  });
+  while (!signal.aborted) {
+    await until(() => count() > 0);
+    if (signal.aborted) return false;
+    if (!count()) continue;
+    const present = count();
+    const more = welcome.expected - present;
+    const hello = welcome.lines();
+    if (more <= 0) {
+      await say(`${hello.notice} Are we expecting anyone else? ${hello.purpose}`);
+      if (!signal.aborted) welcome.started();
+      return !signal.aborted;
+    }
+    const missing = more === 1 ? 'one more person' : `${more} more people`;
+    await say(
+      `${hello.notice} The invitation lists ${missing}. Are we waiting for anyone? I can wait two minutes, or say "start now".`,
+    );
+    if (signal.aborted) return false;
+    welcome.greeted();
+    waiting = true;
+    await until(() => start || !count() || count() >= welcome.expected, 120_000);
+    waiting = false;
+    await controls;
+    if (signal.aborted) return false;
+    if (!count()) {
+      start = false;
+      continue;
+    }
+    // Guests arriving during the wait missed the disclosure. Use the current
+    // recording state in case someone has asked to stop in the meantime.
+    const { notice, purpose } = welcome.lines();
+    const line = count() > present ? `${notice} ${purpose}`.trim() : purpose;
+    if (line) await say(line);
+    if (!signal.aborted) welcome.started();
+    return !signal.aborted;
+  }
+  return false;
 }
