@@ -35,6 +35,7 @@ import {
   asksForName,
   asksToHalt,
   deniesName,
+  greets,
   greetsOnly,
   isFarewell,
   isFragment,
@@ -173,18 +174,19 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   /**
    * What of a reply is said (PANT-2716, PANT-3314): not a question it asked in its last two turns, not a request
    * for a name it may no longer ask for, and no goodbye or "I am leaving" unless the conversation ends with it.
-   * Its opening line introduced it, so no greeting, introduction or "How can I help you today?" again; no
+   * Its opening line introduced it, so no greeting (except back to one), introduction or "How can I help you today?" again; no
    * question that offers a reason once somebody said theirs; and "I have noted ..." once per new fact.
    */
-  const shape = (text: string, ending: boolean, facts = ''): string => {
+  const shape = (text: string, ending: boolean, facts = '', greetedBy = false): string => {
     const kept: string[] = [];
     let askedName = false;
-    let greeting: string | undefined;
+    let greeted = false;
     for (const sentence of sentencesOf(text)) {
       if (!ending && (isFarewell(sentence) || saysLeaving(sentence))) continue;
       if (reintroduces(sentence, names.receptionistName)) {
-        if (greetsOnly(sentence)) greeting ??= sentence;
-        continue;
+        // A greeting answers a greeting, once; otherwise it is a restart.
+        if (!(greetedBy && !greeted && greetsOnly(sentence))) continue;
+        greeted = true;
       }
       if (saysNoted(sentence)) {
         if (facts === notedFacts) continue;
@@ -199,8 +201,6 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       }
       kept.push(sentence);
     }
-    // A greeting answered with nothing but a greeting keeps it; beside anything else it is a restart and goes.
-    if (kept.length === 0 && greeting !== undefined) return greeting;
     return kept.join(' ');
   };
 
@@ -295,6 +295,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       const whole: Turn =
         held === '' ? turn : { ...turn, parts: [{ type: 'text', text: held, origin: 'party' }, ...turn.parts] };
       wantStated ||= statesWant(`${held} ${text}`);
+      const greetedBy = greets(`${held} ${text}`.trim());
       // Only a goodbye (PANT-3314): a short thanks and goodbye, not the model and not a cold "I am leaving".
       if (held === '' && saysGoodbye(text)) {
         const reply = meetingGoodbyeLine(nameNow());
@@ -312,7 +313,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       let ended = false;
       for await (const event of inner.handler(whole, signal)) {
         if (event.type === 'reply') {
-          const earlier = reply === undefined ? '' : shape(reply, false, factsNow());
+          const earlier = reply === undefined ? '' : shape(reply, false, factsNow(), greetedBy);
           if (earlier !== '') yield* answer(earlier);
           reply = textOf(event.reply.parts);
           continue;
@@ -321,7 +322,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
           ended = true;
           // The last words of a conversation that ends here are said as they are.
           if (reply !== undefined) {
-            const closing = shape(reply, true, factsNow());
+            const closing = shape(reply, true, factsNow(), greetedBy);
             if (closing !== '') yield* answer(closing);
             reply = undefined;
           }
@@ -336,7 +337,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       // A name given now is read back once: the captions mishear names. A correction is taken as it is.
       const given = nameNow();
       if (name === 'correcting' && given !== undefined && given !== nameBefore) name = 'confirmed';
-      let out = reply === undefined ? '' : shape(reply, false, factsNow());
+      let out = reply === undefined ? '' : shape(reply, false, factsNow(), greetedBy);
       if (name === 'none' && given !== undefined) {
         name = 'asked';
         // One question at a time: the read-back is it.

@@ -28,7 +28,7 @@ describe('manners in a hosted meeting (PANT-3314)', () => {
     expect(JSON.stringify(h.modelRequests()[0]?.input.context)).toContain('Cool, I');
   });
 
-  it('1. a greeting answered only with a greeting keeps it', async () => {
+  it('1. a greeting is still answered with one', async () => {
     h = await behaviourHome({ decisions: [talk('Good morning.')] });
     await h.arrive();
     expect(await h.say('Good morning, everyone.')).toEqual(['Good morning.']);
