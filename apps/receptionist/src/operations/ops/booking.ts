@@ -241,27 +241,39 @@ export const bookingRescheduleOperation: Operation<typeof rescheduleInput, typeo
 };
 
 const briefOutput = z.strictObject({ brief: outside() });
-function briefOperation(refresh: boolean): Operation<typeof oneInput, typeof briefOutput> {
-  return {
-    name: refresh ? 'brief.refresh' : 'brief.show',
-    description: refresh
-      ? 'Refresh operator research for a future booking. A changed brief queues an operator notice.'
-      : 'Read the stored operator brief for a booking. Outside text is under untrusted.',
-    input: oneInput,
-    output: briefOutput,
-    surfaces: { cli: true, api: true, mcp: true },
-    slugArg: 'slug',
-    scopes: [refresh ? 'write' : 'read'],
-    mutates: refresh,
-    async handler(ctx, { slug, id }) {
-      const service = bookingServicesOf(ctx);
-      if (!service.brief) throw new RefusedOperationError('Booking research is unavailable.');
-      return { brief: await service.brief(ctx.home, slug, id, refresh) };
-    },
+type BriefOperation = Operation<typeof oneInput, typeof briefOutput>;
+
+function briefHandler(refresh: boolean): BriefOperation['handler'] {
+  return async (ctx, { slug, id }) => {
+    const service = bookingServicesOf(ctx);
+    if (!service.brief) throw new RefusedOperationError('Booking research is unavailable.');
+    return { brief: await service.brief(ctx.home, slug, id, refresh) };
   };
 }
-export const briefShowOperation = briefOperation(false);
-export const briefRefreshOperation = briefOperation(true);
+
+export const briefShowOperation: BriefOperation = {
+  name: 'brief.show',
+  description: 'Read the stored operator brief for a booking. Outside text is under untrusted.',
+  input: oneInput,
+  output: briefOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['read'],
+  mutates: false,
+  handler: briefHandler(false),
+};
+
+export const briefRefreshOperation: BriefOperation = {
+  name: 'brief.refresh',
+  description: 'Refresh operator research for a future booking. A changed brief queues an operator notice.',
+  input: oneInput,
+  output: briefOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  handler: briefHandler(true),
+};
 
 export const BOOKING_OPERATIONS = [
   briefShowOperation,
