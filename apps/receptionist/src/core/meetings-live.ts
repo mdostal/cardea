@@ -8,6 +8,7 @@
 // One receptionist's meetings only (D10): a meeting is left by the slug it was joined under.
 import { type ConversationLimits, firstNumberLimits, type Registry } from '@cardea/conversation';
 import { type TranslationSettings, TranslationSettingsSchema } from '../adapters/translation/llm/descriptor.js';
+import { pairedPresence } from '../assistants/presence.js';
 import { meetingDuplex } from '../adapters/voice-runtime/gemini-live/meeting.js';
 import { GEMINI_LIVE_RUNTIME_ID, type GeminiLiveRuntime } from '../adapters/voice-runtime/gemini-live/runtime.js';
 import { meetingSpeakingName } from '../character/meeting-name.js';
@@ -163,6 +164,8 @@ interface Opened {
   document: SettingsDocument;
   settings: MeetingSettings;
   receptionistName: string;
+  /** The name the meeting shows, as written: the assistant's, or `meetings.display_name` (PANT-3338). */
+  displayName?: string;
   answersFor: string;
   salt: string;
   joiners: readonly OrderedJoiner[];
@@ -353,11 +356,16 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         .catch(() => {
           throw new MeetingRefusal(`${slug} has no usable screening rules; run the setup wizard for it.`);
         });
-      // In a meeting the receptionist goes by its character's name when it has one (PANT-2801).
-      const receptionistName = meetingSpeakingName(ownName, readInstalledCharacter(home, slug), {
-        answersFor: row.brand,
-        displayName: settings.display_name,
-      });
+      // In a meeting the receptionist goes by its character's name when it has one (PANT-2801). A role paired
+      // with an assistant goes by the assistant's name and shows the assistant's meeting name (PANT-3338).
+      const paired = await pairedPresence(home, slug);
+      const receptionistName =
+        paired?.name ??
+        meetingSpeakingName(ownName, readInstalledCharacter(home, slug), {
+          answersFor: row.brand,
+          displayName: settings.display_name,
+        });
+      const displayName = paired === undefined ? settings.display_name : paired.meetingName;
       const salt = await ensureContactSalt(store);
       const joiners = await openedJoiners(slug, runtime, document, warn);
       opened.push(joiners.close);
@@ -367,6 +375,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         document,
         settings,
         receptionistName,
+        ...(displayName === undefined ? {} : { displayName }),
         answersFor: row.brand,
         salt,
         joiners: joiners.joiners,
@@ -443,7 +452,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
   /** Walks into a stored meeting; resolves with its first state, and the run goes on. */
   const enter = async (
     slug: Slug,
-    { store, meetings, document, settings, receptionistName, answersFor, salt, joiners, opened }: Opened,
+    { store, meetings, document, settings, receptionistName, displayName, answersFor, salt, joiners, opened }: Opened,
     { id, source, target, expected, invitation, intake }: Entering,
   ): Promise<StoredMeetingRunState> => {
     const runtime = deps.runtime();
@@ -601,7 +610,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       scopeId: slug,
       receptionistName,
       answersFor,
-      ...(settings.display_name === undefined ? {} : { displayName: settings.display_name }),
+      ...(displayName === undefined ? {} : { displayName }),
       ...(settings.opening_line === undefined ? {} : { openingLine: settings.opening_line }),
       salt,
       joiners,
@@ -624,7 +633,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         const held = runs.get(id);
         if (held === undefined || held.intro !== undefined) return;
         const networking = createMeetingNetworkingStore(store, clock.now);
-        const names = [meetingDisplayName(receptionistName, settings.display_name), receptionistName];
+        const names = [meetingDisplayName(receptionistName, displayName), receptionistName];
         held.intro = attachIntroDrop({
           meetingId: id,
           slug,

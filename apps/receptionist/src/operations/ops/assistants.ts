@@ -1,7 +1,8 @@
 // Assistants (who) and roles (what) (PANT-3333, D108), on the CLI, the operator API and MCP alike (D27):
 //
 //   assistants.list    every assistant (stored, and each receptionist's own derived one) and the roles it holds
-//   assistants.set     stores an assistant: the name callers hear, its manner, the character it wears
+//   assistants.set     stores an assistant: the name callers hear, its manner, the character it wears (its look),
+//                      its own voice and the name a meeting shows (PANT-3338), the same on every role it holds
 //   assistants.remove  removes a stored assistant no role uses
 //   roles.templates    the three ready-made roles
 //   roles.show         each role's audience, default assistant and the others it allows
@@ -17,6 +18,7 @@ import {
   ASSISTANT_CAPS,
   assistantNameField,
   assistantSlugField,
+  meetingNameField,
   personalitySchema,
   ROLE_AUDIENCES,
   ROLE_TEMPLATES,
@@ -32,6 +34,7 @@ import {
   writeAssistant,
   writePairing,
 } from '../../assistants/store.js';
+import { CharacterVoiceSchema } from '../../character/format.js';
 import { untrusted } from '../../control/untrusted.js';
 import type { HomePath } from '../../home/resolve.js';
 import { ForbiddenOperationError, OperationError, RejectedApprovalError } from '../registry.js';
@@ -56,6 +59,17 @@ const assistantOut = z.strictObject({
   tone: operatorText.nullable(),
   bio: operatorText.nullable(),
   character_of: z.string().nullable(),
+  /** Its own voice (PANT-3338); null speaks with the worn character's voice, or the role's speech settings. */
+  voice: z
+    .strictObject({
+      provider: operatorText.nullable(),
+      model: operatorText.nullable(),
+      voice: operatorText.nullable(),
+      instructions: operatorText.nullable(),
+    })
+    .nullable(),
+  /** The name a meeting shows, as written; null shows its name followed by "(AI assistant)". */
+  meeting_name: operatorText.nullable(),
   /** True for a receptionist's own name and character, before anything is stored for it. */
   derived: z.boolean(),
   /** The roles that use it by default or allow it. */
@@ -68,7 +82,7 @@ const listOutput = z.strictObject({ assistants: z.array(assistantOut) });
 export const assistantsListOperation: Operation<typeof listInput, typeof listOutput> = {
   name: 'assistants.list',
   description:
-    "List this install's assistants: the name callers hear, the manner (tone and bio), the receptionist whose character it wears, whether it is a receptionist's own derived one, and which roles use it by default or allow it. Names and manner come back under untrusted.",
+    "List this install's assistants: the name callers hear, the manner (tone and bio), the receptionist whose character it wears (its look), its own voice, the name a meeting shows, whether it is a receptionist's own derived one, and which roles use it by default or allow it. Names and manner come back under untrusted.",
   input: listInput,
   output: listOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -85,6 +99,16 @@ export const assistantsListOperation: Operation<typeof listInput, typeof listOut
         tone: a.personality.tone ?? null,
         bio: a.personality.bio ?? null,
         character_of: a.characterOf,
+        voice:
+          a.voice === undefined
+            ? null
+            : {
+                provider: a.voice.provider ?? null,
+                model: a.voice.model ?? null,
+                voice: a.voice.voice ?? null,
+                instructions: a.voice.instructions ?? null,
+              },
+        meeting_name: a.meetingName ?? null,
         derived: a.derived,
         roles: pairings
           .filter((p) => p.defaultAssistant === a.slug || p.allowed.includes(a.slug))
@@ -101,13 +125,20 @@ const setInput = z.strictObject({
   bio: personalitySchema.shape.bio,
   /** A receptionist of this install whose installed character it wears; absent wears none. */
   character_of: assistantSlugField.optional(),
+  /** Its own voice, used on every role it holds (PANT-3338); absent fields keep the worn character's. */
+  voice_provider: CharacterVoiceSchema.shape.provider,
+  voice_model: CharacterVoiceSchema.shape.model,
+  voice: CharacterVoiceSchema.shape.voice,
+  voice_instructions: CharacterVoiceSchema.shape.instructions,
+  /** The name a meeting shows, as written; absent shows its name followed by "(AI assistant)". */
+  meeting_name: meetingNameField.optional(),
 });
 const changedOutput = z.strictObject({ slug: z.string(), status: z.enum(['stored', 'removed']) });
 
 export const assistantsSetOperation: Operation<typeof setInput, typeof changedOutput> = {
   name: 'assistants.set',
   description:
-    "Store or replace one assistant: its slug, the name callers hear (at most 60 characters), an optional tone and bio, and optionally the receptionist whose installed character it wears. An assistant changes only who answers; what a role may know, say and do stays the role's. A receptionist's own assistant has its slug; storing that slug replaces its derived name.",
+    "Store or replace one assistant: its slug, the name callers hear (at most 60 characters), an optional tone and bio, optionally the receptionist whose installed character it wears (its look on a meeting camera), optionally its own voice (speech provider, model, voice and speaking style) and the name a meeting shows. Voice, meeting name and look are the same on every role it holds. An assistant changes only who answers; what a role may know, say and do stays the role's. A receptionist's own assistant has its slug; storing that slug replaces its derived name.",
   input: setInput,
   output: changedOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -121,6 +152,13 @@ export const assistantsSetOperation: Operation<typeof setInput, typeof changedOu
   },
   async handler(ctx, input) {
     requireInstallAuthority(ctx, 'assistants.set');
+    const voiceFields = {
+      ...(input.voice_provider === undefined ? {} : { provider: input.voice_provider }),
+      ...(input.voice_model === undefined ? {} : { model: input.voice_model }),
+      ...(input.voice === undefined ? {} : { voice: input.voice }),
+      ...(input.voice_instructions === undefined ? {} : { instructions: input.voice_instructions }),
+    };
+    const voice = Object.keys(voiceFields).length === 0 ? undefined : voiceFields;
     await writeAssistant(ctx.home, {
       slug: input.assistant,
       name: input.name,
@@ -129,6 +167,8 @@ export const assistantsSetOperation: Operation<typeof setInput, typeof changedOu
         ...(input.bio === undefined ? {} : { bio: input.bio }),
       },
       characterOf: input.character_of ?? null,
+      ...(voice === undefined ? {} : { voice }),
+      ...(input.meeting_name === undefined ? {} : { meetingName: input.meeting_name }),
     }).catch(refused);
     return { slug: input.assistant, status: 'stored' };
   },
