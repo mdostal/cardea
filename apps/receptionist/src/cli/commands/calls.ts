@@ -23,7 +23,11 @@ import {
   callsLiveSayOperation,
   callsLiveTakeOperation,
 } from '../../operations/ops/calls-live.js';
-import { callsRecordingStartOperation, callsRecordingStopOperation } from '../../operations/ops/calls-recording.js';
+import {
+  callsRecordingFetchOperation,
+  callsRecordingStartOperation,
+  callsRecordingStopOperation,
+} from '../../operations/ops/calls-recording.js';
 import {
   callsReviewExportOperation,
   callsReviewOperation,
@@ -52,6 +56,14 @@ export function registerCommands(program: Command): void {
     arguments: [{ name: 'id', field: 'id', description: 'recorded call id' }],
     options: [
       { flags: '--slug <slug>', field: 'slug', description: 'receptionist (required for multiple receptionists)' },
+    ],
+  });
+  registerOperationCommand(calls, callsRecordingFetchOperation, {
+    name: 'recording',
+    arguments: [{ name: 'id', field: 'id', description: 'recorded call id' }],
+    options: [
+      { flags: '--slug <slug>', field: 'slug', description: 'receptionist (required for multiple receptionists)' },
+      { flags: '--out <file>', field: 'out', description: 'the file to write the audio to (created private)' },
     ],
   });
   for (const [name, operation] of [

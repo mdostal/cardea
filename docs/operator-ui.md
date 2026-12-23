@@ -210,7 +210,7 @@ operation list or the built bundle). Run them with `npm test -w @cardea/operator
   `innerHTML`, `eval` and the other HTML sinks in `src`.
 - The bundle is self-contained: no inline script or style, no source maps, nothing loaded from another
   address. `test/build/dist-scan.test.ts` builds the app and checks this. The listener serves it with
-  `default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; media-src 'self' data:;
+  `default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; media-src 'self' data: blob:;
   frame-ancestors 'none'; base-uri 'none'; form-action 'none'`.
 - The bearer travels in the `Authorization` header only, never in an address or a cookie (see
   "Signing in" for where the browser keeps it). A 401 signs out; a `confirm_required` answer shows the exact text and
@@ -395,6 +395,13 @@ They show only what the operations return.
   come from the linked message (`messages.show`), marked. Event lines (forward attempted and its
   result, takeover, recording) come from `calls.events` when the server has it; until then, or on any
   error, the list is hidden. A forward names its target by id, never by number.
+- **Recording on the call page** (`src/records/Playback.tsx`): a call recorded with audio has a
+  "Play recording" button and a play button beside each line's time. The first play fetches the audio
+  from the operator listener's playback route with the token in the header, keeps it in a `blob:` URL
+  (which the CSP's `media-src` allows) and shows the `<audio>` player. A line plays from its `at_ms` less
+  the call's `audio_lead_ms`, and the line playing is marked (`aria-current`). A line with no time has no
+  button. A call kept as text only says "Transcript only" and has no player
+  ([recording.md](recording.md#play-a-recording)).
 - **Messages** (`messages.list`, up to 500): unread first, newest first within each group. Name,
   callback number, reason and note each sit in their own caller block, and the summary in its own
   "Summary written by Cardea" block. "Mark read" calls `messages.mark_read` and moves the message below

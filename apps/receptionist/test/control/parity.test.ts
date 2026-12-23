@@ -42,6 +42,7 @@ const EXPECTED_EXCLUSIONS = [
   'calls.live.take',
   'calls.live.forward',
   'calls.recording.start',
+  'calls.recording.fetch',
   'receptionist.release',
   'meetings.admit',
   'meetings.decline',
@@ -186,6 +187,20 @@ describe('R0.18 control surface parity (B6b.15, B6b.29)', () => {
         expect(cliApiReason, `${entry.name}: separate reasons per surface`).not.toBe(mcpReason);
       }
     }
+  });
+
+  // S7.43 (s7-recording-playback): saving a recording is a terminal command; the API and MCP have the exclusion.
+  it('calls.recording.fetch is on the CLI, with the API and MCP exclusion', () => {
+    const op = operations.get('calls.recording.fetch');
+    expect(op?.surfaces).toEqual({ cli: true, api: false, mcp: false });
+    expect(op?.scopes).toEqual(['read_sensitive']);
+    const leaf = collectCliCommands(buildStubProgram()).find((l) => l.path === 'calls recording');
+    expect(leaf && operationOf(leaf.command)).toBe('calls.recording.fetch');
+    expect(EXCLUSIONS.find((e) => e.name === 'calls.recording.fetch')).toMatchObject({
+      cli: true,
+      api: false,
+      mcp: false,
+    });
   });
 
   // PANT-2787: registered is not enough. Each operation is invoked with the services of the process that

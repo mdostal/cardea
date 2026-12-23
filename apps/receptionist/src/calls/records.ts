@@ -44,6 +44,8 @@ export interface StoredCall {
   audioRecordingId: string | null;
   /** The ids of further recordings of the call, when the operator stopped and started it again. */
   moreAudioRecordingIds: readonly string[];
+  /** How long after the call started the first audio recording began, in ms; null without audio or for an older call. */
+  audioLeadMs: number | null;
   summary: string | null;
   memory: string | null;
   messageId: string | null;

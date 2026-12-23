@@ -2,6 +2,8 @@
 // the receptionist or the operator said (`reply.spoken`). Every line is outside text, so every line
 // goes through `UntrustedText`. A stored line carries `data.atMs`, its offset from the start of the
 // call, and shows it as `mm:ss`; a live line and a line of a call stored before times were kept show none.
+// With `playback` (a call page with a recording), each timed line has a play button and the line
+// playing is marked.
 import type { StreamEvent } from '../api/events';
 import { firstUntrusted, UntrustedText } from './UntrustedText';
 
@@ -13,7 +15,13 @@ export function clockTime(ms: number): string {
   return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-export function Transcript({ events }: { events: readonly StreamEvent[] }) {
+export interface TranscriptPlayback {
+  onPlay(atMs: number): void;
+  /** The `seq` of the line playing, or null. */
+  playingSeq: number | null;
+}
+
+export function Transcript({ events, playback }: { events: readonly StreamEvent[]; playback?: TranscriptPlayback }) {
   const lines = events.filter((event) => SPOKEN.has(event.type));
   if (lines.length === 0) return null;
   return (
@@ -22,10 +30,31 @@ export function Transcript({ events }: { events: readonly StreamEvent[] }) {
         const text = firstUntrusted(event.untrusted);
         if (!text) return null;
         const ours = event.type === 'reply.spoken';
-        const atMs = event.data.atMs;
+        const atMs = typeof event.data.atMs === 'number' && event.data.atMs >= 0 ? event.data.atMs : null;
+        const playing = playback !== undefined && playback.playingSeq === event.seq;
+        const classes = [ours ? 'cardea' : '', playing ? 'playing' : ''].filter(Boolean).join(' ');
         return (
-          <li key={event.seq} className={ours ? 'cardea' : undefined} data-seq={event.seq}>
-            {typeof atMs === 'number' && atMs >= 0 ? <time className="at">{clockTime(atMs)}</time> : null}
+          <li
+            key={event.seq}
+            className={classes || undefined}
+            data-seq={event.seq}
+            aria-current={playing ? 'true' : undefined}
+          >
+            {atMs !== null && playback ? (
+              <span className="when">
+                <button
+                  type="button"
+                  className="play"
+                  aria-label={`Play from ${clockTime(atMs)}`}
+                  onClick={() => playback.onPlay(atMs)}
+                >
+                  ▶
+                </button>
+                <time className="at">{clockTime(atMs)}</time>
+              </span>
+            ) : atMs !== null ? (
+              <time className="at">{clockTime(atMs)}</time>
+            ) : null}
             <UntrustedText
               text={text.text}
               source={text.source}
