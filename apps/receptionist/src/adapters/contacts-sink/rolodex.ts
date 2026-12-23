@@ -9,7 +9,7 @@
 //
 // Cardea is always a caller, never the host: every write lands in Rolodex's review queue until the
 // operator accepts it there. What the other party said goes in Rolodex's labelled `untrusted` block
-// (name, org, title, summary, where they were met). Addresses, phones and handles go as plain
+// (name, org, title, summary, where they were met; their networking account joins the summary). Addresses, phones and handles go as plain
 // identifiers, which is how Rolodex matches a person, so only values shaped like one are sent; anything
 // else is dropped. Rolodex keeps a conversation's summary unlabelled, so a logged conversation carries
 // Cardea's own words only. An intro is not sent (Rolodex intros join contact ids, and Cardea has only
@@ -220,14 +220,31 @@ function handle({ kind, value }: UntrustedContact['handles'][number]) {
   return webAddress(value) ? { kind, value } : undefined;
 }
 
+/**
+ * The labelled summary: the person's own, then their networking account (PANT-2996, PANT-3325) under
+ * Cardea's fixed labels. Rolodex's guest block has no networking fields, and every word here stays in
+ * it, labelled untrusted.
+ */
+function guestSummary(u: UntrustedContact): string | undefined {
+  const n = u.networking;
+  const lines = [
+    u.summary,
+    n?.whatTheyDo && `What they do: ${n.whatTheyDo}`,
+    n?.whoTheyServe && `Who they serve: ${n.whoTheyServe}`,
+    n?.referralFit && `Referrals: ${n.referralFit}`,
+  ].filter((line): line is string => typeof line === 'string' && line !== '');
+  return lines.length > 0 ? lines.join('\n') : undefined;
+}
+
 /** What the other party gave, in Rolodex's labelled block; identifiers beside it. */
 function contactOf(proposal: ContactProposal) {
   const { untrusted: u, trusted: t, cardeaContactId } = proposal;
+  const summary = guestSummary(u);
   const guest = {
     ...(u.name ? { name: u.name } : {}),
     ...(u.org ? { org: u.org } : {}),
     ...(u.title ? { title: u.title } : {}),
-    ...(u.summary ? { summary: u.summary } : {}),
+    ...(summary ? { summary } : {}),
     ...(u.met?.where ? { met: { where: u.met.where } } : {}),
   };
   // Tags are Cardea's own words only: its id for the person, the level and the outcome it chose.
