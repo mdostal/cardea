@@ -119,6 +119,10 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'improve.auto.question_order': 'improve',
   'improve.auto.knowledge_drafts': 'improve',
   'improve.auto.style_notes': 'improve',
+  // How far the loop may go on its own and what one run may spend (PR #460 review, finding 5): lowering the bar or
+  // raising the budget widens what the person agreed to, so an API or MCP client only asks (D41).
+  'improve.bar': 'improve',
+  'improve.budget_cents': 'improve',
 });
 
 /** The protected block `key` changes, or undefined for any other key, settable or not. */

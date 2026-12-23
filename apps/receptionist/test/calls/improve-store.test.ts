@@ -74,6 +74,19 @@ describe('PANT-3316 improve store', () => {
     await expect(history.apply({ 'response_rules.may_respond': true })).rejects.toThrow(/not a setting/);
   });
 
+  // PR #460 review finding 4: saving the settings writes an example's keys in the schema's order, so a version whose
+  // value had them in another order must still undo.
+  it('undoes a version whose value was saved with its keys in another order', async () => {
+    const { h, store } = await opened();
+    const history = improveStore(store, { actor: 'system', via: 'cli' }, 'call-1');
+    const example = { text: 'Book a short call about a quote.', level: 'public' };
+    await history.apply({ 'persona.examples': [example] });
+    const saved = ((await h.stored('studio')).document as { persona: { examples: object[] } }).persona.examples;
+    expect(Object.keys(saved[0] ?? {})).toEqual(['level', 'text']);
+    expect(await history.undo('v1')).toEqual({});
+    expect(await history.read()).toEqual({});
+  });
+
   it('accepts a pending proposal as a version, and marks one stale when its setting changed since', async () => {
     const { store } = await opened();
     const history = improveStore(store, { actor: 'operator', via: 'api' }, 'call-2');

@@ -44,6 +44,25 @@ const versionField = z
 /** A value as JSON text; null when the setting was not set. */
 const valueText = (value: unknown): string | null => (value === undefined ? null : JSON.stringify(value));
 
+/**
+ * The text a person approves, for the terminal only (PR #460 review, finding 2): each setting with what is stored now
+ * and what it would become, word for word. JSON keeps a drafted line break or control character visible as an escape.
+ */
+async function changeText(
+  ctx: OperationContext,
+  slug: Slug,
+  changes: readonly { key: string; after: unknown }[],
+): Promise<string> {
+  const live = await (await historyOf(ctx, slug)).read();
+  return [
+    'What callers would hear, word for word:',
+    ...changes.map(
+      ({ key, after }) =>
+        `--- ${key}\n  now:     ${valueText(live[key]) ?? '(not set)'}\n  becomes: ${valueText(after) ?? '(not set)'}`,
+    ),
+  ].join('\n');
+}
+
 const changeShape = {
   setting: keyField,
   kind: kindField,
@@ -304,25 +323,31 @@ const acceptOutput = z.strictObject({
 export const callsImproveAcceptOperation: Operation<typeof acceptInput, typeof acceptOutput> = {
   name: 'calls.improve.accept',
   description:
-    'Agree to a proposal of the improvement loop: it applies as one change, which calls.improve.undo can put back. A proposal whose setting changed since it was drafted goes stale. A proposal for persona text needs a person at the terminal.',
+    'Agree to a proposal of the improvement loop: it applies as one change, which calls.improve.undo can put back. A proposal whose setting changed since it was drafted goes stale. A proposal for text callers hear (persona text, style notes, knowledge drafts) needs a person at the terminal; over the API and MCP it only creates a pending approval.',
   input: acceptInput,
   output: acceptOutput,
   slugArg: 'slug',
   scopes: ['write'],
   surfaces: { cli: true, api: true, mcp: true },
   mutates: true,
-  // Persona text is what callers hear (D41): reading the proposal decides; a proposal that cannot be read asks.
+  // Text callers hear needs a person (D41): reading the proposal decides; a proposal that cannot be read asks.
   approvalRequiredWhen: async ({ slug, proposal }, check) => {
     if (slug === undefined || check?.services.improveHistory === undefined) return true;
     const history = await check.services.improveHistory(check.home, slug, { actor: 'system', via: 'cli' });
     const found = await history.proposals.get(proposal);
     return found === undefined || acceptNeedsAPerson(found.change.key);
   },
-  approvalRequiredWhenLabel: 'a proposal for persona.*',
+  approvalRequiredWhenLabel: 'a proposal for persona.*, improve.style_notes or improve.knowledge_drafts',
   confirm: {
     required: () => true,
     describe: ({ proposal, slug }) =>
       `Apply proposal ${proposal} of the improvement loop to ${slug ?? 'the receptionist'}; calls.improve.undo puts it back.`,
+    preview: async (ctx, { slug: named, proposal }) => {
+      const slug = await receptionistOf(ctx, named);
+      const found = await (await historyOf(ctx, slug)).proposals.get(proposal);
+      if (found === undefined) return '';
+      return `Tested by this install's improvement loop (${found.change.area} ${Math.round(found.change.from)} to ${Math.round(found.change.to)}).\n${await changeText(ctx, slug, [found.change])}`;
+    },
     scriptable: true,
   },
   async handler(ctx, { slug: named, proposal }) {
@@ -331,7 +356,7 @@ export const callsImproveAcceptOperation: Operation<typeof acceptInput, typeof a
     const found = await history.proposals.get(proposal);
     if (found === undefined)
       throw new OperationError(`There is no proposal ${proposal}; run cardea calls improve-list.`);
-    // A hard limit, whatever the gate decided before: persona text applies only from a person at the terminal.
+    // A hard limit, whatever the gate decided before: text callers hear applies only from a person at the terminal.
     if (acceptNeedsAPerson(found.change.key) && (ctx.via !== 'cli' || ctx.confirmedVia !== 'prompt')) {
       throw new OperationError(
         `${proposal} changes what callers hear, so a person agrees to it at the terminal: run cardea calls improve-accept ${proposal}. Nothing was changed.`,
@@ -404,8 +429,11 @@ export const callsImproveApplyOperation: Operation<typeof applyInput, typeof app
   mutates: true,
   confirm: {
     required: () => true,
+    // Only the loop's own request (core/improve.ts) says the changes were tested here. This text is the summary of
+    // any other request, an API or MCP client's included, and names only keys, so a client cannot write "tested".
     describe: ({ slug, changes }) =>
-      `Change what ${slug} says to callers: apply ${changes.length} tested ${changes.length === 1 ? 'change' : 'changes'} of the improvement loop (${changes.map((c) => c.key).join(', ')}); calls.improve.undo puts them back.`,
+      `NOT TESTED by this install: the values came with the request, not from its improvement loop. Change what ${slug} says to callers: apply ${changes.length} ${changes.length === 1 ? 'change' : 'changes'} (${changes.map((c) => c.key).join(', ')}); calls.improve.undo puts them back.`,
+    preview: (ctx, { slug, changes }) => changeText(ctx, slug, changes),
     scriptable: false,
   },
   async handler(ctx, { slug, changes }) {

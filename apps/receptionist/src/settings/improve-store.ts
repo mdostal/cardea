@@ -14,6 +14,7 @@ import {
   type ImproveSettings,
   ImproveUndoError,
   type ImproveVersion,
+  sameSetting,
 } from '../core/improve.js';
 import { type AuditActor, type AuditSurface, type ConfirmedVia, SETTINGS_CHANGED, writeAudit } from '../log/audit.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
@@ -72,7 +73,7 @@ export interface ImproveStore extends ImproveHistory {
   options(): Promise<ImproveSettingsOf>;
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const same = sameSetting;
 const json = (value: unknown) => (value === undefined ? null : JSON.stringify(value));
 const parsed = (text: string | null): unknown => (text === null ? undefined : JSON.parse(text));
 

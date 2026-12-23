@@ -188,7 +188,21 @@ export function holdsCallerWords(value: unknown, call: readonly JudgeLine[]): bo
   return false;
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** `value` as JSON with every object's keys sorted, so two equal values read the same whatever order they were saved in. */
+function canonicalJson(value: unknown): string | undefined {
+  return JSON.stringify(value, (_key, v: unknown) =>
+    v !== null && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : v,
+  );
+}
+
+/**
+ * True when two setting values are the same, whatever order their keys were saved in (PR #460 review, finding 4):
+ * saving a settings document can reorder an object's keys, and comparing raw JSON then refused undo for good.
+ */
+export const sameSetting = (a: unknown, b: unknown): boolean => canonicalJson(a) === canonicalJson(b);
+const same = sameSetting;
 const copyOf = (settings: ImproveSettings): ImproveSettings => structuredClone(settings);
 
 function areaScores(score: CallScore): Partial<Record<JudgeArea, number>> {
@@ -333,7 +347,9 @@ export async function improveCall(
       operation: 'calls.improve.apply',
       receptionistSlug: options.receptionistSlug,
       input: { slug: options.receptionistSlug, changes: held.map(({ key, after }) => ({ key, after })) },
-      summary: `Apply ${held.length} protected ${held.length === 1 ? 'change' : 'changes'} the improvement loop tested: ${held
+      // Keys and scores only: the summary reaches API and MCP clients, and the drafted text is model text. The person
+      // at the terminal sees the text itself, now and after, in calls.improve.apply's preview (PR #460 review).
+      summary: `Tested by this install's improvement loop. Apply ${held.length} protected ${held.length === 1 ? 'change' : 'changes'}: ${held
         .map((change) => `${change.key} (${change.area} ${change.from} to ${change.to})`)
         .join(', ')}`,
       surface: options.surface,
