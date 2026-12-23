@@ -147,6 +147,7 @@ export function calibrationCall(edit: (text: string, n: number) => string = (tex
       recordingMode: 'transcript_only',
       audioRecordingId: null,
       moreAudioRecordingIds: [],
+      audioLeadMs: null,
       summary: NOTES,
       memory: null,
       messageId: null,

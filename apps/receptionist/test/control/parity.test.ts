@@ -194,7 +194,7 @@ describe('R0.18 control surface parity (B6b.15, B6b.29)', () => {
     const op = operations.get('calls.recording.fetch');
     expect(op?.surfaces).toEqual({ cli: true, api: false, mcp: false });
     expect(op?.scopes).toEqual(['read_sensitive']);
-    const leaf = collectCliLeaves(buildStubProgram()).find((l) => l.path === 'calls recording');
+    const leaf = collectCliCommands(buildStubProgram()).find((l) => l.path === 'calls recording');
     expect(leaf && operationOf(leaf.command)).toBe('calls.recording.fetch');
     expect(EXCLUSIONS.find((e) => e.name === 'calls.recording.fetch')).toMatchObject({
       cli: true,
