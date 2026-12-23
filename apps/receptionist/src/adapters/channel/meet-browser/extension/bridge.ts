@@ -70,7 +70,7 @@ export async function openBridge(identity: ExtensionIdentity, host = '127.0.0.1'
       const address = server.address();
       if (!address || typeof address === 'string') throw new Error('Missing Meet bridge port');
       // The OS may reuse this port later. A stale worker must never present a future launch's token.
-      identity = configureWorker({...identity, token: randomBytes(32).toString('base64url')}, address.port);
+      identity = configureWorker({ ...identity, token: randomBytes(32).toString('base64url') }, address.port);
     } catch (error) {
       server.close();
       throw error;

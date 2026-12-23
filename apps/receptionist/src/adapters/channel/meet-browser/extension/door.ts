@@ -58,7 +58,7 @@ export interface DoorView {
   exit?: 'removed' | 'ended' | 'overlay';
 }
 
-export type DoorAction = '' | 'join' | 'unmute' | 'captions' | 'leave';
+export type DoorAction = 'read' | '' | 'join' | 'unmute' | 'captions' | 'leave';
 
 /** Reads the way in and, with `act`, presses that one button. Returns what showed before the press. */
 export function meetDoor(act: DoorAction): DoorView {
@@ -83,7 +83,11 @@ export function meetDoor(act: DoorAction): DoorView {
     );
   const hangup = button(/^leave call/i);
   // Invited accounts see Leave call even while the host has yet to admit them.
-  const lobby = !!hangup && /please wait until a meeting host brings you into the call/i.test(document.body?.innerText ?? '');
+  const lobby =
+    act !== 'read' &&
+    !!hangup &&
+    // biome-ignore lint/performance/useDomNodeTextContent: hidden lobby text must not hold admission.
+    /please wait until a meeting host brings you into the call/i.test(document.body?.innerText ?? '');
   const join = button(/^(join now|ask to join|switch here)$/i);
   const guest = Array.from(document.querySelectorAll('input[type="text"], input:not([type])')).some(
     (el) => shown(el) && /your name/i.test(el.getAttribute('aria-label') ?? el.getAttribute('placeholder') ?? ''),

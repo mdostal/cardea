@@ -106,11 +106,14 @@ export function writeExtension(dir: string, port: number): ExtensionIdentity {
 }
 
 /** Publish the actual listening port before launching the profile. */
-export function configureWorker({folder,id,token}: Pick<ExtensionIdentity,'folder'|'id'|'token'>, port:number): ExtensionIdentity {
+export function configureWorker(
+  { folder, id, token }: Pick<ExtensionIdentity, 'folder' | 'id' | 'token'>,
+  port: number,
+): ExtensionIdentity {
   const version = createHash('sha256')
     .update(workerSource({ port, token: '', version: '' }))
     .digest('hex')
     .slice(0, 16);
   writeIfChanged(join(folder, 'background.js'), workerSource({ port, token, version }));
-  return {folder,id,token,version,port};
+  return { folder, id, token, version, port };
 }

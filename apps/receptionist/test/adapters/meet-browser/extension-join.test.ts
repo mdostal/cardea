@@ -295,9 +295,11 @@ it('waits through Leave call in the host lobby and only admits with call control
   for (const next of [MAIN, DENIED, '<p>Gone</p>']) {
     const x = extension('<button>Switch here</button>');
     try {
-      x.win.document.querySelector('button')?.addEventListener('click', () =>
-        x.show('<button>Leave call</button><div>Please wait until a meeting host brings you into the call</div>'),
-      );
+      x.win.document
+        .querySelector('button')
+        ?.addEventListener('click', () =>
+          x.show('<button>Leave call</button><div>Please wait until a meeting host brings you into the call</div>'),
+        );
       const waiting = vi.fn(() => x.show(next));
       const result = await x.page.enter(link, 'Example Desk', waiting);
       expect(waiting).toHaveBeenCalledTimes(1);

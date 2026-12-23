@@ -121,13 +121,15 @@ it('refuses the operator’s connected Chrome without opening a meeting or probe
   const link = bridge('connected', true);
   const browser = chrome();
   const hold = display();
-  await expect(openExtensionChrome(desk(), {
-    port: 47_831,
-    display: hold,
-    binary: '/usr/bin/google-chrome-stable',
-    spawn: browser.spawn,
-    bridge: link.open,
-  })).rejects.toThrow(ProfileInUseError);
+  await expect(
+    openExtensionChrome(desk(), {
+      port: 47_831,
+      display: hold,
+      binary: '/usr/bin/google-chrome-stable',
+      spawn: browser.spawn,
+      bridge: link.open,
+    }),
+  ).rejects.toThrow(ProfileInUseError);
   expect([browser.started.length, hold.acquired, browser.kills.length, link.released()]).toEqual([0, 0, 0, 1]);
 });
 
@@ -180,7 +182,9 @@ async function doctor(open: () => Promise<ExtensionChrome>) {
     openExtensionChrome: open,
     proveDisplay: async () => true,
   });
-  const channel = (await descriptor.create({ id: 'studio', dir } as Parameters<typeof descriptor.create>[0], { google_meet_chrome: 'extension' })) as {
+  const channel = (await descriptor.create({ id: 'studio', dir } as Parameters<typeof descriptor.create>[0], {
+    google_meet_chrome: 'extension',
+  })) as {
     check(depth: 'usable'): Promise<JoinerCheck>;
     setup(): string;
     dispose(): Promise<void>;
@@ -238,7 +242,7 @@ it('doctor says how to load the extension when it is missing', async () => {
 
 it('doctor reports an unknown account without claiming a signed-in profile', async () => {
   const unknown = opened('unknown');
-  expect((await doctor(unknown.open)).result).toMatchObject({ok:false, reason:expect.stringMatching(/unknown/)});
+  expect((await doctor(unknown.open)).result).toMatchObject({ ok: false, reason: expect.stringMatching(/unknown/) });
   expect(unknown.closed.count).toBe(1);
 });
 
@@ -246,8 +250,14 @@ it('refuses a locked sign-in profile before starting Chrome even if the extensio
   const dir = desk();
   symlinkSync('localhost-1234', join(profileOf(dir), 'SingletonLock'));
   const browser = chrome();
-  await expect(openExtensionChrome(dir, {
-    port:0, display:display(), binary:'/usr/bin/google-chrome-stable', spawn:browser.spawn, bridge:bridge('missing').open,
-  })).rejects.toThrow(ProfileInUseError);
+  await expect(
+    openExtensionChrome(dir, {
+      port: 0,
+      display: display(),
+      binary: '/usr/bin/google-chrome-stable',
+      spawn: browser.spawn,
+      bridge: bridge('missing').open,
+    }),
+  ).rejects.toThrow(ProfileInUseError);
   expect(browser.started).toHaveLength(0);
 });

@@ -93,7 +93,9 @@ export interface ExtensionChromeOptions {
   binary?: string;
   spawn?: typeof spawn;
   connectMs?: number;
-  bridge?: (identity: ExtensionIdentity) => Promise<Pick<Awaited<ReturnType<typeof acquireBridge>>, 'link' | 'release'>>;
+  bridge?: (
+    identity: ExtensionIdentity,
+  ) => Promise<Pick<Awaited<ReturnType<typeof acquireBridge>>, 'link' | 'release'>>;
 }
 
 const gone = (child: ChildProcess) => child.exitCode !== null || child.signalCode !== null;
@@ -120,20 +122,20 @@ export async function openExtensionChrome(dir: string, opts: ExtensionChromeOpti
   let child: ChildProcess | undefined;
   try {
     if (link.state() === 'connected') throw new ProfileInUseError();
-      const { env } = await opts.display.acquire();
-      const { args } = extensionCommand(dir, binary);
-      if (link.state() === 'connected') throw new ProfileInUseError();
-      child = (opts.spawn ?? spawn)(binary, args, { env, stdio: 'ignore' });
-      child.on('error', () => {});
-      const state = await link.waitFor(opts.connectMs ?? CONNECT_MS);
-      if (gone(child)) throw child.exitCode === 0 ? new ProfileInUseError() : new Error('Chrome did not start');
-      if (state !== 'connected')
-        throw new ExtensionMissingError(
-          state,
-          state === 'outdated'
-            ? `Open the receptionist's Chrome with: ${signInCommand(dir)} Go to chrome://extensions and reload Cardea Meet, close the window, then run cardea doctor again.`
-            : extensionSteps(dir, identity.folder),
-        );
+    const { env } = await opts.display.acquire();
+    const { args } = extensionCommand(dir, binary);
+    if (link.state() === 'connected') throw new ProfileInUseError();
+    child = (opts.spawn ?? spawn)(binary, args, { env, stdio: 'ignore' });
+    child.on('error', () => {});
+    const state = await link.waitFor(opts.connectMs ?? CONNECT_MS);
+    if (gone(child)) throw child.exitCode === 0 ? new ProfileInUseError() : new Error('Chrome did not start');
+    if (state !== 'connected')
+      throw new ExtensionMissingError(
+        state,
+        state === 'outdated'
+          ? `Open the receptionist's Chrome with: ${signInCommand(dir)} Go to chrome://extensions and reload Cardea Meet, close the window, then run cardea doctor again.`
+          : extensionSteps(dir, identity.folder),
+      );
   } catch (error) {
     await stop(child);
     await release();

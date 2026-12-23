@@ -38,7 +38,7 @@ export function extensionMeetPage(link: ExtensionLink, capture = false, pause = 
     if (!tab || tab.gone.aborted) throw new Error('Meet window closed');
     return tab;
   };
-  const door = (act: DoorAction = '') => current().evaluate(meetDoor, act);
+  const door = (act: DoorAction = admitted ? 'read' : '') => current().evaluate(meetDoor, act);
   /** Reads the door every 250 ms until `done` says so, for up to `ms`; undefined when it never did. */
   async function until(ms: number, done: (view: DoorView) => boolean) {
     let last: unknown;
@@ -82,7 +82,10 @@ export function extensionMeetPage(link: ExtensionLink, capture = false, pause = 
       if (capture) inject.push({ fn: frameShim }, { fn: installReceivers });
       tab = await link.open(url, inject, capture);
       installed = capture;
-      const first = await until(30_000, (v) => !v.meet || !!v.door || v.guest || v.denied || v.signIn || v.inside || !!v.lobby);
+      const first = await until(
+        30_000,
+        (v) => !v.meet || !!v.door || v.guest || v.denied || v.signIn || v.inside || !!v.lobby,
+      );
       if (!first) throw new Error('Meet did not load');
       if (!first.meet) return 'sign_in_required';
       if (first.denied) return 'not_admitted';

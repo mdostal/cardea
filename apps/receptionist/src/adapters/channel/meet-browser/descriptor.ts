@@ -428,20 +428,24 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
               },
               (error: unknown) =>
                 error instanceof ProfileInUseError
-                  ? { ok: false as const, reason: error.message, fix: 'Close the sign-in window and run cardea doctor again.' }
+                  ? {
+                      ok: false as const,
+                      reason: error.message,
+                      fix: 'Close the sign-in window and run cardea doctor again.',
+                    }
                   : error instanceof ExtensionMissingError
-                  ? { ok: false as const, reason: `${error.message}.`, fix: error.fix }
-                  : error instanceof NoDisplayError
-                    ? {
-                        ok: false as const,
-                        reason: `Google Meet has no display for Chrome: ${error.reason}`,
-                        fix: error.fix,
-                      }
-                    : {
-                        ok: false as const,
-                        reason: "the receptionist's Chrome did not start.",
-                        fix: 'Run google-chrome-stable --version to check Chrome runs on this machine, then run cardea doctor again.',
-                      },
+                    ? { ok: false as const, reason: `${error.message}.`, fix: error.fix }
+                    : error instanceof NoDisplayError
+                      ? {
+                          ok: false as const,
+                          reason: `Google Meet has no display for Chrome: ${error.reason}`,
+                          fix: error.fix,
+                        }
+                      : {
+                          ok: false as const,
+                          reason: "the receptionist's Chrome did not start.",
+                          fix: 'Run google-chrome-stable --version to check Chrome runs on this machine, then run cardea doctor again.',
+                        },
             );
             if (!meet.ok) return meet;
             if ((await tts())?.formats.length)
