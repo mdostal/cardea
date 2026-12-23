@@ -25,7 +25,7 @@ describe('UI.30 route inventory', () => {
     expect(routes).toEqual([
       { method: 'GET', url: '/api/v1/openapi.json' },
       ...operations.operations
-        .filter((op) => op.name !== 'init')
+        .filter((op) => op.surfaces.api)
         .map((op) => ({ method: 'POST', url: `/api/v1/operations/${op.name}` }))
         .sort((a, b) => a.url.localeCompare(b.url)),
       { method: 'GET', url: '/api/v1/status' },
