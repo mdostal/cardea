@@ -7,6 +7,7 @@ import { runWebhookSecret } from '../../operations/interactive/webhook-secret.js
 import {
   dispatchCancelOperation,
   dispatchListOperation,
+  dispatchOnePagerOperation,
   dispatchShowOperation,
   dispatchSubmitOperation,
   dispatchWebhookClearOperation,
@@ -35,6 +36,16 @@ export function registerCommands(program: Command): void {
         description: 'the list (JSON): source, channel, reason, subject, wording, context and people',
         read: 'json-file',
       },
+    ],
+  });
+  registerOperationCommand(dispatch, dispatchOnePagerOperation, {
+    name: 'one-pager',
+    arguments: [slug, { name: 'to', field: 'to', description: 'the email address of the person who wants to partner' }],
+    options: [
+      { flags: '--name <name>', field: 'name', description: 'their name, for the greeting' },
+      { flags: '--connection <connection>', field: 'connection', description: 'the mail connection to draft on' },
+      { flags: '--subject <subject>', field: 'subject', description: 'your own subject line' },
+      { flags: '--wording-file <file>', field: 'wording', description: 'your own wording; {name} becomes their name', read: 'text' },
     ],
   });
   registerOperationCommand(dispatch, dispatchListOperation, {
