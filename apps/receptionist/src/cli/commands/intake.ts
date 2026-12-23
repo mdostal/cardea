@@ -1,9 +1,8 @@
 // `cardea intake …`: thin wrappers over the setup-interview operations (S16-09, S16-10). An interview is started
 // with `cardea talk <slug> --intake <name>` or `cardea meetings join <slug> --intake <name>`; `review` shows its
 // cards and `apply` creates them after one confirmation.
-import { readFileSync } from 'node:fs';
 import type { Command } from 'commander';
-import { registerOperationCommand } from '../../operations/commander.js';
+import { registerOperationCommand, textFile } from '../../operations/commander.js';
 import {
   intakeApplyOperation,
   intakeDraftOperation,
@@ -19,11 +18,12 @@ const name = { name: 'name', field: 'name', description: 'the interview name, fr
 
 /** `--edits <file>`: a JSON list of card edits, or an object holding one under `edits`. */
 function editsFile(path: string): unknown {
+  const { text } = textFile('--edits', path);
   let parsed: unknown;
   try {
-    parsed = JSON.parse(readFileSync(path, 'utf8'));
+    parsed = JSON.parse(text);
   } catch {
-    throw new OperationError(`--edits: cannot read ${path} as JSON`);
+    throw new OperationError(`--edits: ${path} is not JSON`);
   }
   return Array.isArray(parsed) ? parsed : (parsed as { edits?: unknown } | null)?.edits;
 }

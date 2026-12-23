@@ -55,7 +55,7 @@ function twoReceptionists(booking?: 'off' | 'hold' | 'book'): Checklist {
 async function ready(list: Checklist): Promise<FakeInstall> {
   install = fakeInstall();
   expect((await install.run(['init', '--answers', install.answersFile(NO_PHONE)])).err).toBe('');
-  const intakes = await install.services.intakes?.(install.home, SLUG);
+  const intakes = await install.services.intakes?.(install.home, SLUG as Slug);
   if (intakes === undefined) throw new Error('setup interviews are not available');
   await intakes.begin(NAME, 'ct-example');
   await intakes.save(NAME, list, true);
