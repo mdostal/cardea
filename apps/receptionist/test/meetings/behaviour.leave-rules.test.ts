@@ -11,9 +11,20 @@ import { MINUTE } from './store-rig.js';
 const LEAVING = meetingLeavingLine(NAME);
 
 /** A meeting that began now: half an hour by its invitation, and at most an hour of the receptionist's time. */
-async function meeting({ scheduledMinutes, maxMinutes = 60 }: { scheduledMinutes?: number; maxMinutes?: number }) {
+async function meeting({
+  scheduledMinutes,
+  maxMinutes = 60,
+  rejoinSeconds,
+}: {
+  scheduledMinutes?: number;
+  maxMinutes?: number;
+  rejoinSeconds?: number;
+}) {
   const joiner: ScriptedJoiner = scriptedJoiner();
-  const rig = meetingRig([{ id: joiner.id, joiner }], { maxMinutes });
+  const rig = meetingRig(
+    [{ id: joiner.id, joiner }],
+    rejoinSeconds === undefined ? { maxMinutes } : { maxMinutes, rejoinSeconds },
+  );
   const run = rig.runner.start({
     meetingId: MEETING_ID,
     source: { eventUid: 'event-0001' },
@@ -86,9 +97,10 @@ describe('the leave rules (J3.84)', () => {
     await alone.pass(2000);
     expect(alone.left()).toBe('silent');
 
-    // Put out, or the line went: nothing more can be said, and nothing is.
+    // Put out, or the line went: nothing more can be said, and nothing is. A dropped line is rejoined
+    // once by default (PANT-2764, runner.rejoin.test.ts); with the rejoin off it leaves like the others.
     for (const signal of ['removed', 'ended', 'lost'] as const) {
-      const gone = await meeting({});
+      const gone = await meeting({ rejoinSeconds: 0 });
       await gone.talk(1);
       const said = gone.media.spoken.length;
       gone.media.signal(signal);

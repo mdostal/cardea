@@ -21,6 +21,7 @@ export const STATES: Record<string, string> = {
   operator_asked: 'Asking you to come',
   changing_room: 'Moving to another room',
   in_room: 'In a room of the meeting',
+  rejoining: 'Connection dropped: joining again',
   left: 'Left the meeting',
   // Told by events only, and shown as a banner over the state, never in its place (PANT-2804).
   hearing_lost: 'Cannot hear the meeting',

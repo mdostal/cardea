@@ -57,6 +57,8 @@ import { startTextSession, type TextSession, type TextSessionDeps, type TextSess
 
 /** The default bound on the wait to be let in (`meetings.admit_wait_seconds`). */
 export const DEFAULT_ADMIT_WAIT_SECONDS = 300;
+/** How long the one rejoin after a dropped connection may take (`meetings.rejoin_seconds`, PANT-2764). */
+export const DEFAULT_REJOIN_SECONDS = 30;
 /** How long the meeting waits for an operator who was asked to join (`meetings.operator_wait_seconds`). */
 export const DEFAULT_OPERATOR_WAIT_SECONDS = 120;
 /** How often the leave rules and the announcement are looked at. */
@@ -108,6 +110,12 @@ export interface MeetingRunnerDeps {
   events: Pick<ConversationEventBus, 'publishMeeting' | 'subscribe'>;
   admitWaitSeconds?: number;
   operatorWaitSeconds?: number;
+  /**
+   * `meetings.rejoin_seconds` (PANT-2764): after the joiner reports a dropped connection (`lost`), the run
+   * joins once more with the same joiner within this many seconds. 0 never rejoins. A removal never rejoins:
+   * that is the host's decision.
+   */
+  rejoinSeconds?: number;
   /** `meetings.max_minutes`. */
   maxMinutes?: number;
   onKnocks?: import('../contracts/meeting.js').JoinRequest['onKnocks'];
@@ -159,6 +167,9 @@ export type MeetingRunResult =
   | { state: 'ended'; reason: LeaveReason; joinerId: string }
   | { state: 'failed'; reason: JoinRefusal | JoinFailure | 'cancelled'; joinerId?: string };
 
+/** How one stay in the meeting ends: as the run does, or dropped, to be joined once more (PANT-2764). */
+type StayResult = MeetingRunResult | { state: 'dropped'; joinerId: string };
+
 export interface MeetingRun {
   readonly meetingId: string;
   /**
@@ -201,6 +212,7 @@ const STOPPED = Symbol('stopped');
 export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
   const admitWaitMs = (deps.admitWaitSeconds ?? DEFAULT_ADMIT_WAIT_SECONDS) * 1000;
   const operatorWaitMs = (deps.operatorWaitSeconds ?? DEFAULT_OPERATOR_WAIT_SECONDS) * 1000;
+  const rejoinMs = Math.max(0, deps.rejoinSeconds ?? DEFAULT_REJOIN_SECONDS) * 1000;
 
   return {
     start(request) {
@@ -224,8 +236,10 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
       let unsubscribeRoom: (() => void) | undefined;
       let session: TextSession | undefined;
       let leaving: Promise<MeetingRunResult> | undefined;
-      let leaveNow: ((reason: LeaveReason) => Promise<MeetingRunResult>) | undefined;
+      let leaveNow: ((reason: LeaveReason) => Promise<StayResult>) | undefined;
       let inside: MeetingMedia | undefined;
+      /** The one rejoin after a dropped connection was used (PANT-2764). */
+      let rejoined = false;
 
       let currentState: MeetingState = 'joining';
       const publish = (
@@ -261,10 +275,14 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           .catch(() => {});
       };
 
-      /** Joins with one joiner, bounded by the admit wait and by a leave asked for meanwhile. */
+      /**
+       * Joins with one joiner, bounded by the admit wait (or `waitMs`, for a rejoin) and by a leave asked for
+       * meanwhile. A wait that runs out stops with `not_admitted`.
+       */
       async function joinOnce(
         entry: OrderedJoiner,
         target: MeetingJoinTarget,
+        waitMs = admitWaitMs,
       ): Promise<JoinResult | { state: 'stopped'; reason: LeaveReason }> {
         const abort = new AbortController();
         let timedOut = false;
@@ -272,7 +290,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         const timer = deps.clock.setTimeout(() => {
           timedOut = true;
           abort.abort();
-        }, admitWaitMs);
+        }, waitMs);
         const onStop = () => abort.abort();
         stopper.signal.addEventListener('abort', onStop, { once: true });
         const stopped = new Promise<typeof STOPPED>((resolve) => {
@@ -372,10 +390,46 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           await store('failed', { reason: 'bad_target' });
           return { state: 'failed', reason: 'bad_target' };
         }
-        return inMeeting(chosen, joined);
+        const stay = await inMeeting(chosen, joined);
+        return stay.state === 'dropped' ? rejoin(chosen, target) : stay;
       }
 
-      async function inMeeting(entry: OrderedJoiner, media: MeetingMedia): Promise<MeetingRunResult> {
+      /**
+       * The one rejoin after the joiner reported a dropped connection (PANT-2764): the same joiner, bounded by
+       * `rejoinMs`. A rejoin that does not get in ends the meeting `lost` (or `not_admitted`, when the meeting
+       * refused it), and the notetaker fallback is offered from there; a second drop is not rejoined.
+       */
+      async function rejoin(entry: OrderedJoiner, target: MeetingJoinTarget): Promise<MeetingRunResult> {
+        rejoined = true;
+        const end = async (reason: LeaveReason): Promise<MeetingRunResult> => {
+          publish('left', { joinerId: entry.id, reason });
+          await store('ended', { joinerId: entry.id, reason });
+          return { state: 'ended', reason, joinerId: entry.id };
+        };
+        // A stop asked for while it was leaving: nothing is joined again.
+        if (stopReason !== undefined) return end(stopReason);
+        publish('rejoining', { joinerId: entry.id, reason: 'lost' });
+        await store('joining', { joinerId: entry.id, reason: 'lost' });
+        const result = await joinOnce(entry, target, rejoinMs);
+        if (result.state === 'joined') {
+          const stay = await inMeeting(entry, result.media);
+          // `rejoined` is set, so a stay never ends dropped again.
+          return stay.state === 'dropped' ? end('lost') : stay;
+        }
+        const reason: LeaveReason =
+          result.state === 'stopped'
+            ? stopReason !== undefined
+              ? result.reason
+              : 'lost'
+            : result.state === 'refused' && result.reason === 'not_admitted'
+              ? 'not_admitted'
+              : 'lost';
+        // As on the first way in: only a join that was stopped part way has anything to leave.
+        if (result.state === 'stopped') await entry.joiner.leave(meetingId, reason).catch(() => {});
+        return end(reason);
+      }
+
+      async function inMeeting(entry: OrderedJoiner, media: MeetingMedia): Promise<StayResult> {
         inside = media;
         const { answersFor, receptionistName } = behaviour.names;
         const contact = meetingContact(deps.salt, request.source);
@@ -611,16 +665,19 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         await store('in_meeting', { joinerId: entry.id });
 
         let rules: unknown;
-        let result: Promise<MeetingRunResult> | undefined;
-        let settle: (p: Promise<MeetingRunResult>) => void = () => {};
-        const left = new Promise<MeetingRunResult>((resolve) => {
+        let result: Promise<StayResult> | undefined;
+        let settle: (p: Promise<StayResult>) => void = () => {};
+        const left = new Promise<StayResult>((resolve) => {
           settle = resolve;
         });
-        const leave = (wanted: LeaveReason): Promise<MeetingRunResult> => {
+        const leave = (wanted: LeaveReason): Promise<StayResult> => {
           if (result !== undefined) return result;
           noteLeaving(wanted);
           const reason = leavingFor ?? wanted;
-          result = (async () => {
+          // The joiner reported the connection dropped, nothing else was ending it, and the one rejoin is
+          // still unused: it is joined once more (PANT-2764). A removal is the host's decision and never is.
+          const drop = reason === 'lost' && over === 'lost' && rejoinMs > 0 && !rejoined && stopReason === undefined;
+          result = (async (): Promise<StayResult> => {
             deps.clock.clearInterval(rules);
             stopWaiting();
             if (fetching !== undefined && asked?.reached === 'no') {
@@ -645,9 +702,15 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             }
             await entry.joiner.leave(meetingId, reason).catch(() => {});
             await media.close().catch(() => {});
+            if (drop) {
+              leaveNow = undefined;
+              session = undefined;
+              inside = undefined;
+              return { state: 'dropped', joinerId: entry.id };
+            }
             publish('left', { joinerId: entry.id, reason });
             await store('ended', { joinerId: entry.id, reason });
-            return { state: 'ended', reason, joinerId: entry.id } as MeetingRunResult;
+            return { state: 'ended', reason, joinerId: entry.id };
           })();
           settle(result);
           return result;
@@ -833,7 +896,11 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         leaving ??= (async () => {
           stopReason ??= reason;
           stopper.abort();
-          if (leaveNow !== undefined) return leaveNow(reason);
+          if (leaveNow !== undefined) {
+            const stay = await leaveNow(reason);
+            // Caught while it was leaving a dropped connection: the run sees the stop and joins nothing.
+            if (stay.state !== 'dropped') return stay;
+          }
           return done;
         })();
         return leaving;

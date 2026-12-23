@@ -423,6 +423,8 @@ export const MEETING_NUMBERS = {
   keep_days: { default: 30, min: 1, max: RETENTION_DAYS_MAX },
   /** How long nothing may be heard while people are there before it says it cannot hear anyone; 0 never. */
   deaf_notice_seconds: { default: 90, min: 0, max: 600 },
+  /** How long the one rejoin after a dropped connection may take before it gives up (PANT-2764); 0 never rejoins. */
+  rejoin_seconds: { default: 30, min: 0, max: 300 },
 } as const;
 export type MeetingNumberKey = keyof typeof MEETING_NUMBERS;
 
@@ -504,6 +506,7 @@ const meetings = z.strictObject({
   max_concurrent_meetings: meetingNumber('max_concurrent_meetings'),
   keep_days: meetingNumber('keep_days'),
   deaf_notice_seconds: meetingNumber('deaf_notice_seconds'),
+  rejoin_seconds: meetingNumber('rejoin_seconds'),
   opening_line: z
     .string()
     .min(1, `meetings.opening_line must be 1 to ${MEETING_OPENING_LINE_MAX} characters on one line`)
@@ -846,6 +849,8 @@ export interface MeetingSettings {
   keep_days: number;
   /** Seconds of hearing nothing while people are there before it says so; 0 never says it. */
   deaf_notice_seconds: number;
+  /** Seconds the one rejoin after a dropped connection may take; 0 never rejoins (PANT-2764). */
+  rejoin_seconds: number;
   /** Operator's own first words in a meeting, up to 300 characters; undefined uses the default fixed line. */
   opening_line?: string;
   /** Name the receptionist joins meetings under; undefined uses `<receptionist name> (AI assistant)`. */
@@ -911,6 +916,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     max_concurrent_meetings: number('max_concurrent_meetings'),
     keep_days: number('keep_days'),
     deaf_notice_seconds: number('deaf_notice_seconds'),
+    rejoin_seconds: number('rejoin_seconds'),
     ...(stored.opening_line === undefined ? {} : { opening_line: stored.opening_line }),
     ...(stored.display_name === undefined ? {} : { display_name: stored.display_name }),
     ai_clients_may_join: stored.ai_clients_may_join ?? true,
