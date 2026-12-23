@@ -11,6 +11,7 @@ import { createOperatorToken, OPERATOR_TOKEN_KEY, secretsPath } from '../../src/
 import { startListeners } from '../../src/http/listeners.js';
 import { createOperatorServer, operatorRoutes } from '../../src/http/operator.js';
 import { createPublicServer, PUBLIC_NOT_FOUND_BODY } from '../../src/http/public.js';
+import { liveMediaMount } from '../../src/http/live-media.js';
 import { recordingPlaybackMount } from '../../src/http/recording-playback.js';
 import type { StatusEntry } from '../../src/http/routes/status.js';
 import { operations } from '../../src/operations/index.js';
@@ -55,6 +56,7 @@ describe('R0.7 listeners and trust boundary', () => {
         control,
         events: { streams },
         recordings: recordingPlaybackMount({ home, play: async () => ({ kind: 'no_call' }) }),
+        liveMedia: liveMediaMount({ media: { camera: () => undefined } }),
       });
       server.addHook('onClose', async () => streams.close());
       return track(server);
