@@ -1,0 +1,130 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import type { IntakeCard, IntakeEdit, OperationOutput, Untrusted } from '../../src/api/operations';
+import { Interviews } from '../../src/screens/Interviews';
+import { createFakeClient } from '../support/fake-client';
+import { fakeServices } from '../support/render';
+import { renderScreen } from '../support/screens';
+
+const HEAD = {
+  name: 'first-interview',
+  state: 'finished' as const,
+  started_at: '2026-12-20T09:00:00Z',
+  updated_at: '2026-12-20T09:20:00Z',
+  sessions: 1,
+  receptionists: 2,
+};
+
+const card = (id: string, slug: string, more: Partial<IntakeCard> = {}): IntakeCard => ({
+  id,
+  slug,
+  type: 'full',
+  sound: null,
+  booking: 'hold',
+  levels: ['public'],
+  audience: 'outside',
+  answering: false,
+  recording: false,
+  memory: 'memory.builtin',
+  confirmed: true,
+  answers: [
+    { item: 'purpose', state: 'known' },
+    { item: 'tone', state: 'assumed' },
+  ],
+  edited: [],
+  open_questions: [],
+  ...more,
+});
+
+function reviewOf(edits: IntakeEdit[] = []): { data: OperationOutput<'intake.review'>; untrusted: Untrusted } {
+  const skip = new Set(edits.filter((edit) => edit.skip).map((edit) => edit.id));
+  const all = [card('r1', 'example-shop'), card('r2', 'example-shop-2', { audience: 'inside' })];
+  const receptionists = all
+    .filter(({ id }) => !skip.has(id))
+    .map((one) => {
+      const edit = edits.find(({ id }) => id === one.id);
+      return edit?.recording === undefined ? one : { ...one, recording: edit.recording, edited: ['recording'] };
+    });
+  const untrusted: Untrusted = {};
+  receptionists.forEach((one, i) => {
+    untrusted[`receptionists[${i}].label`] = { text: `Label ${one.id}`, source: 'party', truncated: false };
+    untrusted[`receptionists[${i}].brand`] = { text: '<b>Example Shop</b>', source: 'party', truncated: false };
+    untrusted[`receptionists[${i}].answers[1].value`] = { text: 'polished', source: 'party', truncated: false };
+  });
+  return {
+    data: {
+      interview: HEAD,
+      receptionists,
+      skipped: [...skip],
+      connections: [
+        { connection: 'calendar', title: 'calendar', why: 'A receptionist holds or books meetings.', connected: true },
+        { connection: 'reach', title: 'number or meeting account', why: 'Callers reach it.', connected: false },
+        { connection: 'contacts', title: 'contacts', why: 'It answers the team.', connected: false },
+      ],
+      open_questions: [],
+      needs_a_person: [],
+    },
+    untrusted,
+  };
+}
+
+function setup() {
+  const { client, calls } = createFakeClient({
+    'intake.list': () => ({ interviews: [HEAD] }),
+    'intake.review': (input) => ({ kind: 'done', ...reviewOf(input.edits) }),
+    'intake.apply': () => ({
+      kind: 'pending_approval',
+      approval: { id: 'ap_example', summary: 'intake.apply', expires_at: '2026-12-20T10:00:00Z' },
+      untrusted: {},
+    }),
+  });
+  renderScreen(<Interviews />, { services: fakeServices({ client }) });
+  return calls;
+}
+
+describe('Interviews screen (S16-10)', () => {
+  it('shows one card per drafted receptionist, marks assumed answers, and shows drafted words as text', async () => {
+    setup();
+    await userEvent.click(await screen.findByRole('button', { name: /first-interview/ }));
+    const cards = await waitFor(() => {
+      const found = document.querySelectorAll('[data-card]');
+      expect(found).toHaveLength(2);
+      return found;
+    });
+    const first = within(cards[0] as HTMLElement);
+    expect(first.getAllByTestId('assumed')).toHaveLength(1);
+    expect(first.getByText('<b>Example Shop</b>')).toBeTruthy();
+    expect(document.querySelector('b')).toBeNull();
+    // The connections in order, with a calendar connected before the interview kept.
+    const connections = [...document.querySelectorAll('[data-connection]')].map((li) => li.textContent);
+    expect(connections[0]).toMatch(/calendar.*already connected, kept/);
+    expect(connections.map((text) => text?.split(':')[0])).toEqual([
+      'calendar',
+      'number or meeting account',
+      'contacts',
+    ]);
+  });
+
+  it('sends the edits, and creating only makes a pending approval to confirm at a terminal', async () => {
+    const calls = setup();
+    await userEvent.click(await screen.findByRole('button', { name: /first-interview/ }));
+    await waitFor(() => expect(document.querySelectorAll('[data-card]')).toHaveLength(2));
+    const second = within(document.querySelector('[data-card="r2"]') as HTMLElement);
+    await userEvent.click(second.getByLabelText('Leave this one out'));
+    await waitFor(() => expect(document.querySelectorAll('[data-card]')).toHaveLength(1));
+    const first = within(document.querySelector('[data-card="r1"]') as HTMLElement);
+    await userEvent.click(first.getByLabelText(/Record call audio/));
+    await userEvent.click(await screen.findByRole('button', { name: 'Create 1 receptionist' }));
+    expect((await screen.findByTestId('approve-command')).textContent).toBe('cardea approve ap_example');
+    const applied = calls.find(({ name }) => name === 'intake.apply');
+    expect(applied?.input).toEqual({
+      slug: 'front-desk',
+      name: 'first-interview',
+      edits: [
+        { id: 'r2', skip: true },
+        { id: 'r1', recording: true },
+      ],
+    });
+  });
+});

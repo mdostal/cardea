@@ -9,6 +9,7 @@ import {
   applySpy,
   forbiddenPrompter,
   IDENTITY,
+  ROLE_DEFAULTS,
   scriptedPrompter,
   testAdapter,
   testRegistry,
@@ -42,6 +43,8 @@ describe('R0.16 wizard runner (B6.2)', () => {
     expect(spy.calls[0]?.answers).toEqual({
       ...IDENTITY,
       type: 'incoming-calls',
+      // One each, an external receptionist reading public information (PANT-3336).
+      ...ROLE_DEFAULTS,
       'phone.skip': false,
       'where.skip': false,
       ...WHERE_DEFAULTS,
@@ -292,6 +295,10 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'slug',
       'blurb',
       'type',
+      // One each by Enter, so the pairing is the role's own and is not asked (PANT-3336).
+      'assistant.mode',
+      'role.template',
+      'role.knowledge',
       'phone.skip',
       'reach.phone',
       'reach.browser_voice',

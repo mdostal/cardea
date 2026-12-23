@@ -11,6 +11,7 @@ import { CALENDAR_CALCOM_ID } from '../adapters/calendar/calcom/index.js';
 import { CALENDAR_CALDAV_ID } from '../adapters/calendar/caldav/index.js';
 import { CALENDAR_CALENDLY_ID } from '../adapters/calendar/calendly/settings.js';
 import { CALENDAR_ICS_FEED_ID } from '../adapters/calendar/ics-feed/index.js';
+import { readAssistantsIfAny } from '../assistants/store.js';
 import { type NumbersAdapter, NumbersError } from '../contracts/numbers.js';
 import { withApprovalsStore } from '../control/approvals/store.js';
 import type { HomeRuntime } from '../core/adapters.js';
@@ -69,6 +70,7 @@ import {
 } from './steps/core.js';
 import { settleAddress } from './steps/operator-address.js';
 import { PHONE_BUY_KEY, PHONE_NUMBER_KEY, phoneIntentFrom } from './steps/phone.js';
+import type { RolesOnFile } from './steps/roles.js';
 import { settleWhere } from './where-setup.js';
 
 export interface SetupCore {
@@ -250,6 +252,7 @@ async function runSetup(
     keysLater: request.by.via === 'api',
     answers: leftEmpty?.answers ?? request.answers,
     mnemosyneSpaces,
+    ...(await rolesOption(home)),
     ...(request.secrets ? { secrets: request.secrets } : {}),
     apply: async (input) => {
       applied = await applyWizard(
@@ -412,7 +415,9 @@ export async function collectAnswers(opts: {
     registry: opts.registry,
     scripted: false,
     answers: opts.answers,
-    ...(opts.scope === undefined ? {} : { takenSlugs: await takenSlugs(opts.scope.home) }),
+    ...(opts.scope === undefined
+      ? {}
+      : { takenSlugs: await takenSlugs(opts.scope.home), ...(await rolesOption(opts.scope.home)) }),
     mnemosyneSpaces: (await opts.mnemosyneSpaces?.()) === true,
     prompter: opts.prompter,
     apply: async (input) => {
@@ -520,6 +525,20 @@ async function takenSlugs(home: HomePath): Promise<string[]> {
   } catch {
     return [];
   }
+}
+
+/** The assistants and pairings stored in `home`, so the role steps offer them; none when it cannot be read. */
+async function rolesOnFile(home: HomePath): Promise<RolesOnFile | undefined> {
+  try {
+    return await readAssistantsIfAny(home);
+  } catch {
+    return undefined;
+  }
+}
+
+async function rolesOption(home: HomePath): Promise<{ roles?: RolesOnFile }> {
+  const roles = await rolesOnFile(home);
+  return roles === undefined ? {} : { roles };
 }
 
 /** The answers keys `settings wizard` carries besides the capability's own questions. */

@@ -37,6 +37,10 @@ describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
       'slug',
       'blurb',
       'type',
+      // Enter keeps one each, an external receptionist and its public information (PANT-3336).
+      'assistant.mode',
+      'role.template',
+      'role.knowledge',
       // Enter skips the phone and "Where it runs" (PANT-3162, walkthrough #3): no number, no model, no key.
       'phone.skip',
       'where.skip',

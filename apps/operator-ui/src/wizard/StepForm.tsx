@@ -13,6 +13,7 @@ import { HeldSecret } from './HeldSecret';
 import { waitsForProtectedValue } from './protected-values';
 import { SecretHandOff } from './SecretHandOff';
 import { StackList } from './StackList';
+import { WithLinks } from './WithLinks';
 
 export interface StepFormProps {
   step: WizardStepView;
@@ -85,7 +86,11 @@ export function StepForm({
   return (
     <form className="step-form" onSubmit={submit} aria-labelledby="step-title" noValidate>
       <h2 id="step-title">{step.title}</h2>
-      {help ? <p className="step-help">{browserHelp(help, answers.slug)}</p> : null}
+      {help ? (
+        <p className="step-help">
+          <WithLinks text={browserHelp(help, answers.slug)} />
+        </p>
+      ) : null}
       {step.stack ? <StackList rows={step.stack} /> : null}
       {step.fields.map((field) => {
         if (field.silent || field.name === step.skipField) return null;

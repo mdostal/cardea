@@ -332,3 +332,24 @@ tickets:
   PANT-3335:
     kind: test
     why: "The phone browser test runs with the headless shell, which always reports notifications as denied."
+  PANT-3345:
+    kind: plan
+    why: "Planned the internal assistant on the operator's calls in cardea-s18-inside-assistant-on-calls and proposed D110."
+  PANT-3325:
+    kind: fix
+    why: "A partner one-pager from a call becomes a contact entry held for the operator; proved by apps/receptionist/test/contacts-outbox/one-pager.test.ts."
+  PANT-3331:
+    kind: fix
+    why: "The public half of the first release signing key is in the repository, so an install can check a signed release."
+  PANT-3338:
+    kind: fix
+    why: "The assistant that answers brings its voice and its meeting name and look; proved by apps/receptionist/test/assistants/assistants.test.ts."
+  PANT-3339:
+    kind: fix
+    why: "An inside role is refused a public phone line and guest channels, and reads outside-only knowledge unless the path is operator-only; proved by apps/receptionist/test/assistants/wall.test.ts."
+  PANT-3343:
+    kind: fix
+    why: "A sales role next to the receptionist, screener and internal ones, and a test of two assistants holding three roles; proved by apps/receptionist/test/wizard/assistants-roles.test.ts."
+  PANT-3358:
+    kind: fix
+    why: "Renting at OVH in setup is a walkthrough with links, takes the three keys of OVH's own key page, and checks them and the payment method before ordering; proved by apps/receptionist/test/adapters/host-ovh-keys.test.ts."

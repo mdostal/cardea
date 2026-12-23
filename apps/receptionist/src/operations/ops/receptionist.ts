@@ -1,8 +1,10 @@
 import { z } from 'zod';
+import { readAssistantsIfAny } from '../../assistants/store.js';
 import { untrusted } from '../../control/untrusted.js';
 import { extendUiSession } from '../../home/token.js';
 import { SETUP_STOPPED } from '../../wizard/runner.js';
 import { contextAsksAreEmpty } from '../../wizard/steps/context-asks.js';
+import { readsInside, roleChoiceOf, roleWallCrossings } from '../../wizard/steps/roles.js';
 import { soundIsDefault } from '../../wizard/steps/sound.js';
 import { ForbiddenOperationError, OperationError, RefusedOperationError } from '../registry.js';
 import { mayReach, type Operation } from '../types.js';
@@ -30,11 +32,18 @@ export const receptionistAddOperation: Operation<typeof addInput, typeof addOutp
   // How it sounds is a persona change (PANT-3007, D41): over the API and MCP, an answer other than the default
   // waits for a person's approval at the terminal; the defaults store nothing and go straight through.
   // So are the context-first ask lines (PANT-2946): any context_asks line given waits for that approval too.
-  approvalRequiredWhen: (answers) => {
+  // A role for the team only, or one that reads internal levels, waits too (PANT-3336, D41), as does a pairing that
+  // puts an assistant on both sides of the wall; that one reads the stored pairings, and a failed read counts.
+  approvalRequiredWhen: async (answers, check) => {
     const given = plainSetup.answers(answers);
-    return !soundIsDefault(given) || !contextAsksAreEmpty(given);
+    if (!soundIsDefault(given) || !contextAsksAreEmpty(given)) return true;
+    const role = roleChoiceOf(given);
+    if (readsInside(role)) return true;
+    if (role.assistant === given.slug || check === undefined) return false;
+    return roleWallCrossings(given, (await readAssistantsIfAny(check.home)).pairings).length > 0;
   },
-  approvalRequiredWhenLabel: 'persona.sound other than casual, persona.offers given, or any context_asks line given',
+  approvalRequiredWhenLabel:
+    'persona.sound other than casual, persona.offers given, any context_asks line given, a role for the team only or reading internal levels, or a pairing across the wall',
   setup: { ...plainSetup, wizard: 'add' },
   async handler(ctx, answers) {
     if (ctx.receptionists !== undefined) {
