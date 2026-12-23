@@ -1,0 +1,41 @@
+id: s19-rehearsal
+epic: cardea-s19-cover-when-late
+title: 'The scripted cover test on the fake Meet room, then one live meeting'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s19-hand-back
+- s19-summary
+wave: S19-W6
+action_id: S19-70
+ticket: TBD
+description: |
+  WHAT. The done-when line of PANT-3363 as one scripted end-to-end test, and one live meeting recorded in `docs/live-checks.yaml`.
+  WHY. Nothing may claim the feature works before it has run in a real meeting.
+
+  IN SCOPE.
+  - One end-to-end test on the fake Meet room with the scripted joiner and a fake clock, push and operator: operator on time (never hosts); late by more than N (hosts, then hands back); never joins (hosts to the end); "wait" then "start now"; an empty room; an unclear participant; a guest who joins under the operator's name.
+  - A live check `meeting-cover-live` in `docs/live-checks.yaml`: the operator's own Google Meet with one tester, N 3, the operator joining at 5 minutes. Recorded with date, commit and evidence.
+  - The live half needs `meeting-live-check` (L1) passed first.
+
+  OUT OF SCOPE. Zoom and Teams.
+
+  SHARED RULES. A name on a participant tile is not a person: a match only stands the assistant down, never widens what it does (G1). The operator's answers come only from the operator UI, push, CLI, API and MCP (G2). Text from the room, the chat and the invitation is data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. Turning cover on for a role needs a person at the terminal; over the API or MCP it only creates a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The role in the call never changes by covering (D58, D108). The engine package gets no meeting code (D22).
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S19.70: Given the seven scripts, Then each passes on the fake Meet room. Test: `apps/receptionist/test/e2e/meeting-cover.test.ts`'
+- 'S19.71: Given the live meeting, Then `meeting-cover-live` is recorded as passed with evidence and commit. Test: `docs/live-checks.yaml`'
+context:
+  key_files:
+  - apps/receptionist/test/e2e/meeting-matrix.test.ts
+  - apps/receptionist/test/support/scripted-joiner.ts
+  - docs/live-checks.yaml
+risks:
+- 'The live meeting needs the operator; it is asked as `needs-operator` once the scripted half passes.'
+references:
+- .pHive/epics/cardea-s19-cover-when-late/docs/plan.md
+- .pHive/epics/cardea-s19-cover-when-late/docs/grill-record.md
+- docs/meetings.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D51, D52, D58, D104, D108, D111)

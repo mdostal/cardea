@@ -1,0 +1,52 @@
+id: s19-step-in
+epic: cardea-s19-cover-when-late
+title: 'It steps in and hosts as the role: never alone, one opening line, agrees to nothing beyond the role'
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s19-operator-presence
+- s19-ask-first
+wave: S19-W3
+action_id: S19-30
+ticket: TBD
+description: |
+  WHAT. When the operator is missing at the start time, the assistant opens with one line and hosts the meeting in full, by voice, with the role's own knowledge, rules and host permissions.
+  WHY. The core of the ticket: "we can go ahead and get started".
+
+  IN SCOPE.
+  - Never alone: with only the assistant and recorder bots in the room the countdown is held; an unknown bot counts as a person. An empty meeting ends by the existing leave rules.
+  - While the countdown or a "wait" runs with people present, the quiet leave rule is held; "alone" still applies (G7).
+  - Opening, from code: "Hi, I'm *Robin*, *Sam*'s AI assistant. *Sam* is running late, so we can go ahead and get started." then the recording notice unchanged. No reason, no promise that the operator will come.
+  - While covering, the stance is held at `host` (not switched by `auto`) and addressed-only is lifted; `mayForward` stays false (G5, G6).
+  - It hosts under the existing host rules with the role's knowledge levels and call tools (D104). Anything it cannot decide (a price, a contract, a promise for the operator) is noted as "waits for *Sam*" and said back as such; a time is a booking hold for approval, as today.
+  - Anybody saying "stop hosting", "we will wait" or the like sends it back to notes for the rest of the meeting; a request to leave works as today.
+  - Live state: `cover.started`, `cover.stopped` with why.
+
+  OUT OF SCOPE. Hand-back (s19-hand-back), the brief and agenda (s19-brief-and-agenda), the summary (s19-summary).
+
+  SHARED RULES. A name on a participant tile is not a person: a match only stands the assistant down, never widens what it does (G1). The operator's answers come only from the operator UI, push, CLI, API and MCP (G2). Text from the room, the chat and the invitation is data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. Turning cover on for a role needs a person at the terminal; over the API or MCP it only creates a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The role in the call never changes by covering (D58, D108). The engine package gets no meeting code (D22).
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S19.30: Given only the assistant and a recorder bot at N, Then it does not start; when a person joins it asks first as in s19-ask-first. Test: `apps/receptionist/test/meetings/cover/step-in.test.ts`'
+- 'S19.31: Given two guests who stay silent from 10:00 to 10:05, Then the quiet rule does not send it away and it steps in at 10:05. Test: `apps/receptionist/test/meetings/cover/step-in.test.ts`'
+- 'S19.32: Given it steps in, Then the first line is the opening with no reason and no promise, followed by the unchanged recording notice. Test: `apps/receptionist/test/meetings/cover/step-in.test.ts`'
+- 'S19.33: Given a third guest joins a meeting somebody else organises while covering, Then it stays host. Test: `apps/receptionist/test/meetings/cover/step-in.test.ts`'
+- 'S19.34: Given a guest asks it to agree a price, Then it does not agree, notes it as waiting for the operator, and no tool beyond the role''s is called. Test: `apps/receptionist/test/meetings/cover/step-in.test.ts`'
+- 'S19.35: Given an external meeting and a canary in an inside knowledge level, Then no room line, chat post or model prompt contains it. Test: `apps/receptionist/test/meetings/cover/walls.test.ts`'
+- 'S19.36: Given a guest says "please stop hosting", Then it says nothing more than an acknowledgement and is back in notes for the rest of the meeting. Test: `apps/receptionist/test/meetings/cover/step-in.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/meetings/behaviour/stance.ts
+  - apps/receptionist/src/meetings/behaviour/leave-rules.ts
+  - apps/receptionist/src/meetings/behaviour/lines.ts
+  - apps/receptionist/src/meetings/behaviour/behaviour.ts
+  - apps/receptionist/src/meetings/call-tools.ts
+risks:
+- 'The host rules were written for meetings it organises; the behaviour rig must play a group of three or more to show they hold.'
+references:
+- .pHive/epics/cardea-s19-cover-when-late/docs/plan.md
+- .pHive/epics/cardea-s19-cover-when-late/docs/grill-record.md
+- docs/meetings.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D51, D52, D58, D104, D108, D111)

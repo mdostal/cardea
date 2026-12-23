@@ -1,0 +1,45 @@
+id: s19-hand-back
+epic: cardea-s19-cover-when-late
+title: 'When the operator arrives it finishes its sentence, says where things stand and goes back to notes'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s19-step-in
+wave: S19-W4
+action_id: S19-40
+ticket: TBD
+description: |
+  WHAT. When the operator is seen or presses "I am here" or "hand back", the assistant finishes the reply it is saying, says one line of where the call stands, and returns to notes. The operator gets the fuller catch-up privately and can tell it to carry on.
+  WHY. The operator takes over without the room being cut off or repeating itself.
+
+  IN SCOPE.
+  - Hand-back marks the current turn as the last: its reply plays out, no new turn starts, then one status line: "*Sam* is here. We have talked about *topics*; next on the agenda is *item*." built from what was said in the room and the agenda only, through the output guard (G10, G11).
+  - Then notes only, with the stance and listening the meeting had before covering.
+  - The catch-up (what was discussed, open questions, what waits for the operator) goes to the live view in full; a notice channel gets "catch-up ready" and a link (decision 6 (a)).
+  - `meetings.cover.reply carry_on` from the operator's surfaces puts it back to hosting without a new opening line; said in the room it does nothing (decision 4 (a)).
+  - A guest who renamed themselves to the operator's name makes it hand back: the safe direction; the real operator can `carry_on`.
+  - Live state: `cover.handed_back` with by (seen, button) and the time.
+
+  OUT OF SCOPE. The summary in parts (s19-summary).
+
+  SHARED RULES. A name on a participant tile is not a person: a match only stands the assistant down, never widens what it does (G1). The operator's answers come only from the operator UI, push, CLI, API and MCP (G2). Text from the room, the chat and the invitation is data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. Turning cover on for a role needs a person at the terminal; over the API or MCP it only creates a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The role in the call never changes by covering (D58, D108). The engine package gets no meeting code (D22).
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S19.40: Given it is mid-reply when the operator tile appears, Then the reply finishes, exactly one status line follows, and it answers nothing more unless addressed. Test: `apps/receptionist/test/meetings/cover/hand-back.test.ts`'
+- 'S19.41: Given a planted brief fact and a private note, Then neither appears in the status line. Test: `apps/receptionist/test/meetings/cover/hand-back.test.ts`'
+- 'S19.42: Given `carry_on` from the API after hand-back, Then it hosts again with no new opening; given "carry on" spoken by the operator tile, Then nothing changes. Test: `apps/receptionist/test/meetings/cover/hand-back.test.ts`'
+- 'S19.43: Given hand-back, Then the live view has the catch-up and the Slack notice has only "catch-up ready" and a link. Test: `apps/receptionist/test/meetings/cover/hand-back.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/meetings/behaviour/turns.ts
+  - apps/receptionist/src/meetings/behaviour/behaviour.ts
+  - apps/receptionist/src/channels/notices.ts
+risks:
+- 'On Meet''s own captions words come 4 to 5 seconds late; the status line must not talk over the operator''s first words: it waits for a pause of 1.5 seconds, at most 5 seconds, then drops the line.'
+references:
+- .pHive/epics/cardea-s19-cover-when-late/docs/plan.md
+- .pHive/epics/cardea-s19-cover-when-late/docs/grill-record.md
+- docs/meetings.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D51, D52, D58, D104, D108, D111)
