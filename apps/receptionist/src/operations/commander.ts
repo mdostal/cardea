@@ -9,7 +9,7 @@ import { type Command, Option } from 'commander';
 import { ZodError } from 'zod';
 import { formatError, formatOutput } from '../cli/output.js';
 import type { ConversationHost } from '../contracts/index.js';
-import { untrustedPaths } from '../control/untrusted.js';
+import { buildUntrustedEnvelope, untrustedPaths } from '../control/untrusted.js';
 import { type HomePath, resolveHome } from '../home/resolve.js';
 import type { ConfirmedVia } from '../log/audit.js';
 import type { Slug } from '../store/slug.js';
@@ -142,6 +142,8 @@ export interface CommandOptionSpec {
 }
 
 export interface CommandSpec {
+  /** Return the same marked data as API and MCP for commands that quote web pages. */
+  envelopeJson?: boolean;
   /** The command name under its parent, e.g. `add` under `receptionist`. */
   name: string;
   arguments?: readonly CommandArgumentSpec[];
@@ -350,7 +352,9 @@ export function registerOperationCommand(parent: Command, wrapped: AnyOperation,
           confirmed: confirmedVia !== undefined,
         });
         last = output;
-        runtime.stdout(formatOutput(output, { json: opts.json === true, untrusted }));
+        const printable =
+          opts.json === true && spec.envelopeJson ? buildUntrustedEnvelope(operation.output, output) : output;
+        runtime.stdout(formatOutput(printable, { json: opts.json === true, untrusted }));
         const code = spec.exitCode?.(output) ?? 0;
         if (code !== 0) runtime.setExitCode(code);
         next = following ? spec.follow?.next(next, output) : undefined;

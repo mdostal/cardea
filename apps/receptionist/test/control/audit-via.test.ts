@@ -975,6 +975,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', brief: 'tc_000000000001', item: 'human', mark: 'passed' },
     output: { brief: TEST_CALL_BRIEF, for_tester: 'Test call with studio: not scored yet.' },
   },
+  'brief.refresh': { input: { slug: 'studio', id: 'bk_000000000001' }, output: { brief: 'Example' } },
   'booking.approve': {
     input: { slug: 'studio', id: 'bk_000000000001' },
     output: {

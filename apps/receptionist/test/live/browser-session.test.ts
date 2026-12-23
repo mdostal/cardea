@@ -205,6 +205,8 @@ describe('a browser signed in with a pairing code', () => {
       'assistants.remove',
       'assistants.set',
       'booking.reschedule',
+      'brief.refresh',
+      'brief.show',
       'calls.improve',
       'calls.improve.accept',
       'calls.improve.apply',
