@@ -6,16 +6,7 @@ import { READ_MAX_CHARS } from './text.js';
 
 /** The writing systems told apart; a letter in none of them is `other`. Japanese and Chinese count as one. */
 export type Script =
-  | 'latin'
-  | 'cyrillic'
-  | 'greek'
-  | 'cjk'
-  | 'hangul'
-  | 'arabic'
-  | 'hebrew'
-  | 'devanagari'
-  | 'thai'
-  | 'other';
+  'latin' | 'cyrillic' | 'greek' | 'cjk' | 'hangul' | 'arabic' | 'hebrew' | 'devanagari' | 'thai' | 'other';
 
 const SCRIPTS: readonly (readonly [Script, RegExp])[] = [
   ['latin', /\p{Script=Latin}/u],

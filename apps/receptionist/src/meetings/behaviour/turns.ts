@@ -283,4 +283,3 @@ export function saysGoodbye(text: string): boolean {
   if (parts.length === 0 || !parts.some((part) => FAREWELL_WORD.test(part))) return false;
   return parts.every((part) => GOODBYE_PART.test(part));
 }
-

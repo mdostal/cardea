@@ -419,7 +419,7 @@ describe('R0.8 memory conformance', () => {
     // The turn loop's view of memory is read-only, and a turn carries no memory handle at all.
     expectTypeOf<keyof ConversationMemory>().toEqualTypeOf<'get'>();
     expectTypeOf<NonNullable<ConversationConfig['memory']>>().toEqualTypeOf<ConversationMemory>();
-    expectTypeOf<keyof Turn>().toEqualTypeOf<'sessionId' | 'contact' | 'modality' | 'parts'>();
+    expectTypeOf<keyof Turn>().toEqualTypeOf<'sessionId' | 'contact' | 'modality' | 'parts' | 'confidence'>();
     expectTypeOf<keyof ModelInput>().toEqualTypeOf<'rules' | 'context'>();
 
     // Import test: the turn, model and loop modules import nothing from the memory contract and name no `put`.

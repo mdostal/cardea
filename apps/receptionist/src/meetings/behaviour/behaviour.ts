@@ -14,6 +14,7 @@ import type { ConversationHost, LiveConversation } from '../../contracts/channel
 import { UNNAMED_SPEAKER } from '../../contracts/meeting.js';
 import { NAME_FACT } from '../../screening/policy.js';
 import { FOLLOW_UP_MS, isAddressed, isDirectQuestion, type OwnTurn } from './addressed.js';
+import { type Hearing, hearingOf, languageName, type Script } from './languages.js';
 import { agreesToEnd, asksToEnd, asksToLeave } from './leave-phrase.js';
 import {
   type Kept,
@@ -26,6 +27,7 @@ import {
   meetingAnnouncement,
   meetingForwardFailedLine,
   meetingGoodbyeLine,
+  meetingLanguagesLine,
   meetingLeavingLine,
   meetingMoveOnLines,
   meetingNameReadBack,
@@ -55,7 +57,6 @@ import {
   saysNoted,
   sentencesOf,
   statesWant,
-  unintelligible,
   withoutEcho,
 } from './turns.js';
 
@@ -105,6 +106,8 @@ export interface MeetingBehaviourDeps {
   operatorAttends?: boolean;
   /** What is being kept of the meeting now. */
   kept?(): Kept | undefined;
+  /** The languages it speaks, as codes (`meetingLanguages`); `any` takes the caller's. English by default. */
+  languages?: readonly string[] | 'any';
 }
 
 export interface MeetingBehaviour {
@@ -193,6 +196,11 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   let notedFacts: string | undefined;
   /** How many turns in a row could not have been words; the second gets one question, then nothing. */
   let unclear = 0;
+  /** The script of the last turn in a script none of its languages is written in, while the next could match. */
+  let otherScript: Script | undefined;
+  /** The scripts somebody spoke in twice: a person, told once which languages it speaks, then answered as words. */
+  const people = new Set<Script>();
+  const languages = deps.languages ?? ['en'];
 
   const again = (): string => {
     announcedAt = clock.now();
@@ -256,8 +264,11 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     return kept.join(' ');
   };
 
-  /** True when what was heard could not have been words said to it: another script than its own lines. */
-  const noise = (text: string): boolean => unintelligible(text, opening ?? meetingAnnouncement(names, keptNow()));
+  /** What a turn could be, by its languages and the transcriber's confidence (PANT-3314). */
+  const hearing = (text: string, confidence?: number): Hearing => {
+    const heard = hearingOf(text, languages, confidence);
+    return heard.kind === 'other' && people.has(heard.script) ? { kind: 'words' } : heard;
+  };
 
   /**
    * Hosting, a reply that leads nowhere gets one question that moves the call on (PANT-3281): nothing was left
@@ -381,15 +392,30 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       }
       // Decided already (the operator was asked to come): nothing is answered, and nothing is counted.
       if (inner.outcome() !== undefined) return;
-      // Noise the captions wrote as another script (PANT-3314): never answered as words. The second in a row
-      // gets one question, and nothing after that until somebody is heard clearly.
-      if (noise(text)) {
+      // Not words in a language it speaks (PANT-3314). A turn in another script is noise the captions wrote as
+      // letters, or a person who speaks another language: the transcriber being sure of it, or a second turn in
+      // the same script, says it is a person, who is told once which languages it speaks and offered a message.
+      // Noise is never answered as words: the second unclear turn in a row gets one question, then nothing.
+      const sound = hearing(text, turn.confidence);
+      if (sound.kind === 'other' && (sound.sure || sound.script === otherScript) && !onlyAddressed()) {
+        people.add(sound.script);
+        otherScript = undefined;
+        unclear = 0;
+        const reply = meetingLanguagesLine(languages === 'any' ? [] : languages.map(languageName), names.answersFor);
+        inner.noteExchange?.({ party: turn });
+        inner.noteExchange?.({ said: reply });
+        yield* answer(reply);
+        return;
+      }
+      if (sound.kind !== 'words') {
         inner.noteActivity?.();
+        otherScript = sound.kind === 'other' ? sound.script : undefined;
         unclear += 1;
         if (unclear === 2 && !onlyAddressed()) yield* answer(MEETING_UNCLEAR_LINE);
         return;
       }
       unclear = 0;
+      otherScript = undefined;
       if (onlyAddressed() && !isAddressed(text, names.receptionistName, last, clock.now())) {
         inner.noteActivity?.();
         return;
@@ -502,7 +528,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       const another = label && label !== UNNAMED_SPEAKER && voices.size > 0 && !voices.has(label);
       const group = onlyAddressed() || (another && !(present !== undefined && present <= 1));
       // Noise is never answered, so it does not cut its words off either.
-      if (text !== undefined && noise(text)) return false;
+      if (text !== undefined && hearing(text).kind !== 'words') return false;
       // Words that are not answered would leave silence where the reply was: "..., to be honest."
       if (!group) return text === undefined || !fragment(text) || asksToHalt(text);
       return (
