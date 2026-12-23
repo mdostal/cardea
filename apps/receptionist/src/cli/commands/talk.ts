@@ -27,6 +27,7 @@ interface TalkFlags {
   config?: string;
   voice?: boolean;
   vouched?: boolean;
+  intake?: string;
   home?: string;
 }
 
@@ -46,6 +47,10 @@ export function registerCommands(program: Command): void {
       '--vouched',
       "vouch for --caller yourself, at this terminal: the session reads and writes that caller's memory card (default: a claim, no memory)",
     )
+    .option(
+      '--intake <name>',
+      'hold a setup interview in place of a call: you say what receptionists you want, and it drafts them; the same name goes on where it stopped',
+    )
     .option('--home <path>', 'the instance home (default: CARDEA_HOME, then cardea under the XDG data directory)')
     .action(async (slug: string | undefined, flags: TalkFlags, self: Command) => {
       const runtime = cliRuntimeOf(self);
@@ -62,7 +67,12 @@ export function registerCommands(program: Command): void {
           process.once('SIGTERM', abort);
           try {
             await runTalkVoice(
-              { slug, config: flags.config, home: flags.home },
+              {
+                slug,
+                config: flags.config,
+                home: flags.home,
+                ...(flags.intake === undefined ? {} : { intake: flags.intake }),
+              },
               {
                 env: runtime.env,
                 write: (line) => runtime.stdout(`${line}\n`),
@@ -85,6 +95,7 @@ export function registerCommands(program: Command): void {
             config: flags.config,
             home: flags.home,
             ...(flags.vouched === true ? { vouched: true } : {}),
+            ...(flags.intake === undefined ? {} : { intake: flags.intake }),
           },
           {
             env: runtime.env,

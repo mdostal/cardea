@@ -29,6 +29,7 @@ import { callRecordsFromStores } from '../calls/sqlite-store.js';
 import { mkdirPrivate, openPrivate } from '../home/guards.js';
 import type { HomePath } from '../home/resolve.js';
 import { createOperatorToken, readOperatorToken } from '../home/token.js';
+import { createIntakeStore, type IntakeStore } from '../intake/store.js';
 import { projectionIsCurrent, rebuildProjection } from '../knowledge/projection.js';
 import { publicKnowledgeFor } from '../knowledge/public-knowledge.js';
 import { newOpaqueId } from '../log/audit.js';
@@ -798,6 +799,7 @@ export async function listReceptionists(home: HomePath): Promise<ReceptionistSum
  * the named receptionist's own file is opened (D10).
  */
 export function createCallRecordsService(): Pick<OperationServices, 'callRecords' | 'improveHistory'> & {
+  intakes(home: HomePath, slug: Slug): Promise<IntakeStore>;
   publicKnowledge(home: HomePath, slug: Slug): Promise<PublicKnowledgeReader>;
   /** Says which receptionist's public knowledge is not what its entries give; with `fix`, rebuilds each. */
   publicKnowledgeFindings(home: HomePath, opts?: { fix?: boolean }): Promise<DoctorFinding[]>;
@@ -818,6 +820,7 @@ export function createCallRecordsService(): Pick<OperationServices, 'callRecords
   };
   return {
     callRecords: async (home, slug) => callRecordsFromStores(await storesOf(home))(slug),
+    intakes: async (home, slug) => createIntakeStore(await (await storesOf(home)).get(slug)),
     publicKnowledge: async (home, slug) => publicKnowledgeFor(await (await storesOf(home)).get(slug)),
     improveHistory: async (home, slug, by, callId) => improveStore(await (await storesOf(home)).get(slug), by, callId),
     async publicKnowledgeFindings(home, { fix = false } = {}) {
@@ -882,10 +885,11 @@ export const { publicKnowledgeFindings, publicKnowledge } = records;
  */
 export const coreServices: Pick<
   OperationServices,
-  'listReceptionists' | 'callRecords' | 'publicKnowledge' | 'doctorFix' | 'improveHistory'
+  'listReceptionists' | 'callRecords' | 'intakes' | 'publicKnowledge' | 'doctorFix' | 'improveHistory'
 > = {
   listReceptionists,
   callRecords: records.callRecords,
+  intakes: records.intakes,
   improveHistory: records.improveHistory,
   publicKnowledge: records.publicKnowledge,
   doctorFix: (home) => records.publicKnowledgeFindings(home, { fix: true }),

@@ -23,6 +23,7 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'update.mode': { mode: 'notify' },
   'update.window': { minutes: 90 },
   'settings.rules.set': { slug: 'studio', block: 'answers', never_say_add: 'home address' },
+  'intake.remove': { slug: 'studio', name: 'first-interview' },
   'calls.recording.stop': { slug: 'studio', session_id: 'call-1' },
   'calls.improve.accept': { slug: 'studio', proposal: 'p1' },
   'calls.improve.undo': { slug: 'studio', version: 'v1' },
@@ -232,6 +233,7 @@ function makeRecordingRegistry(op: AnyOperation) {
       if (op.name === 'meetings.mode') return { id: 'meeting-1', mode: 'networking', changed: true };
       if (op.name.startsWith('meetings.')) return { id: 'meeting-1', state: 'scheduled', changed: true };
       if (op.name === 'knowledge.add' || op.name === 'knowledge.update') return { entry: KNOWLEDGE_ENTRY };
+      if (op.name === 'intake.remove') return { name: 'first-interview', removed: true };
       if (op.name === 'calls.improve.accept') {
         return { receptionist: 'studio', proposal: 'p1', version: 'v1', next: 'cardea calls improve-undo v1' };
       }

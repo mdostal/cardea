@@ -179,6 +179,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       },
     },
   },
+  'intake.remove': {
+    input: { slug: 'studio', name: 'first-interview' },
+    output: { name: 'first-interview', removed: true },
+  },
   'calls.review.export': {
     input: { slug: 'studio', id: 'call-1' },
     output: {

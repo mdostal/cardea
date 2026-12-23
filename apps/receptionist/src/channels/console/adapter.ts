@@ -36,6 +36,8 @@ export interface ConsoleChannelOptions extends Omit<ConsoleSessionIo, 'signal'> 
    * never from what is typed, an API or MCP call.
    */
   vouched?: boolean;
+  /** Holds the setup interview of this name in place of a call (S16-09). */
+  intake?: string;
 }
 
 /** The one thread of the console. */
@@ -110,6 +112,7 @@ export function createConsoleChannel(opts: ConsoleChannelOptions): ConsoleChanne
         contact,
         mode: opts.mode ?? 'screen',
         ...(opts.vouched === true ? { vouchedBy: 'terminal' as const } : {}),
+        ...(opts.intake === undefined ? {} : { intake: opts.intake }),
       });
       liveSession = live.sessionId;
       try {

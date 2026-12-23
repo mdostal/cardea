@@ -19,6 +19,7 @@ import { registerCommands as registerDispatch } from './commands/dispatch.js';
 import { registerCommands as registerDoctor } from './commands/doctor.js';
 import { registerCommands as registerHandover } from './commands/handover.js';
 import { registerCommands as registerInit } from './commands/init.js';
+import { registerCommands as registerIntake } from './commands/intake.js';
 import { registerCommands as registerKnowledge } from './commands/knowledge.js';
 import { registerCommands as registerMcp } from './commands/mcp.js';
 import { registerCommands as registerMeetings } from './commands/meetings.js';
@@ -81,6 +82,7 @@ export function createProgram(runtime: CliRuntime): Command {
   registerKnowledge(program);
   registerContacts(program);
   registerCalls(program);
+  registerIntake(program);
   registerMeetings(program);
   registerUsage(program);
   registerDataHandling(program);
