@@ -32,10 +32,13 @@ export const DEFAULT_UI_DIST = fileURLToPath(new URL('../../../../operator-ui/di
 /**
  * The installed app (S12.01): the files a browser must check with the install on every open, so a new
  * version of the install reaches an installed app. The page itself, the service worker (served from
- * `/ui/`, so its scope is the app and nothing else on this listener), the script that registers it
- * and the web manifest. Hashed assets keep the default.
+ * `/ui/`, so its scope is the app and nothing else on this listener) and the web manifest. Hashed
+ * assets keep the default.
  */
-export const UI_REVALIDATE = ['index.html', 'sw.js', 'registerSW.js', 'manifest.webmanifest'] as const;
+export const UI_REVALIDATE = ['index.html', 'sw.js', 'manifest.webmanifest'] as const;
+
+/** Top-level files a screen path must not stand in for: the page itself, and the worker, whose scope is its directory. */
+const TOP_LEVEL_ONLY = ['index.html', 'sw.js'];
 
 export const BUILD_COMMAND = 'npm run build --workspace @cardea/operator-ui';
 
@@ -57,7 +60,9 @@ function fileIn(root: string, rel: string): string | undefined {
 
 /**
  * The file to send for `rel`: the file itself; for a screen path one level down or more, a built
- * asset it names relatively (the bundle is built with base `./`); otherwise `index.html`.
+ * asset or top-level file (manifest, icons) it names relatively (the bundle is built with base `./`,
+ * so a page opened at `/ui/settings/setup` asks for `/ui/settings/manifest.webmanifest`); otherwise
+ * `index.html`.
  */
 function pick(root: string, rel: string): string {
   const direct = fileIn(root, rel);
@@ -66,6 +71,11 @@ function pick(root: string, rel: string): string {
   if (asset > 0) {
     const nested = fileIn(root, rel.slice(asset));
     if (nested !== undefined) return nested;
+  }
+  const name = rel.slice(rel.lastIndexOf('/') + 1);
+  if (name !== rel && !TOP_LEVEL_ONLY.includes(name)) {
+    const top = fileIn(root, name);
+    if (top !== undefined) return top;
   }
   return 'index.html';
 }
