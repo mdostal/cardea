@@ -316,6 +316,8 @@ function adapterStep(
 ): ResolvedStep {
   // During setup every required key may wait (PANT-3163); a settings run on one piece is where it is given.
   const mayWait = setup || keyMayWait(adapter);
+  // An optional key its step insists on (a key, or a yes to copy one) may wait during setup too.
+  const insisted = setup && step.check !== undefined;
   const view: PlanStep = {
     id: adapterFieldKey(adapter.id, step.id),
     title: step.title,
@@ -330,7 +332,7 @@ function adapterStep(
       const preset = ADAPTER_FIELD_DEFAULTS[adapter.id]?.[field.name];
       if (preset !== undefined && field.kind !== 'secret') copy.default = preset;
       if (ADAPTER_SILENT_FIELDS[adapter.id]?.includes(field.name)) copy.silent = true;
-      if (field.kind === 'secret' && field.required && mayWait) copy.later = adapter.capability;
+      if (field.kind === 'secret' && (field.required || insisted) && mayWait) copy.later = adapter.capability;
       return copy;
     }),
   };
@@ -686,7 +688,11 @@ function resolve(
       ask,
       adapters,
       phoneAdapter === undefined ? undefined : { adapter: phoneAdapter, chosen: byPhone },
-      only === undefined && !inStack && ASKED_LATER.includes(ask.capability),
+      only === undefined &&
+        !inStack &&
+        (ASKED_LATER.includes(ask.capability) ||
+          // Browser voice without a phone number is already chosen: asking again offers None by default.
+          (ask.capability === VOICE_RUNTIME_CAPABILITY && !byPhone && reachesByBrowserVoice(answers))),
       [
         ...(isInternalMemory ? ['Account records for an internal call centre live in the chosen memory adapter.'] : []),
         ...(bookingNote === undefined ? [] : [bookingNote]),

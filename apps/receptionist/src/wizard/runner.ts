@@ -95,6 +95,11 @@ export interface WizardRunOptions {
   scope?: WizardScope;
   /** True behind `--yes` and `--answers`: nothing is asked. */
   scripted: boolean;
+  /**
+   * True for a setup sent from the browser, which can never carry a key (D41). A key such a run
+   * needs is then left for later, as at the prompt, and given at the terminal.
+   */
+  keysLater?: boolean;
   /** Answers already given: flags, or an answers document. */
   answers?: Answers;
   /** The short names of the receptionists that exist, so the suggested short name avoids them. */
@@ -175,8 +180,11 @@ function unavailableLines(capabilities: readonly string[]): string[] {
   return capabilities.map((capability) => `${capability}: ${NOT_AVAILABLE}`);
 }
 
+/** How the reason of a setup stopped at a question starts: it names the question, never a value. */
+export const SETUP_STOPPED = 'Setup stopped at ';
+
 function failure(step: string, problems: readonly string[]): WizardRunResult {
-  return { ok: false, reason: `Setup stopped at ${step}: ${problems.join(' ')} Nothing was created.` };
+  return { ok: false, reason: `${SETUP_STOPPED}${step}: ${problems.join(' ')} Nothing was created.` };
 }
 
 async function finish(
@@ -208,6 +216,11 @@ async function finish(
   return { ok: true, answers, verified, lines };
 }
 
+/** True when the step is complete without this key: an optional one another answer of the step replaces. */
+function keyMayBeEmpty(opts: WizardRunOptions, step: PlanStep, field: PlanField, answers: Answers): boolean {
+  return !field.required && problemsFor(opts, step.id, { ...answers, [field.name]: '' }).length === 0;
+}
+
 async function runScripted(opts: WizardRunOptions): Promise<WizardRunResult> {
   const given = opts.answers ?? {};
   const secrets = opts.secrets ?? new Map<string, Secret>();
@@ -228,6 +241,8 @@ async function runScripted(opts: WizardRunOptions): Promise<WizardRunResult> {
         if (inline !== undefined && inline !== '' && !later)
           return failure(step.id, [fieldProblem(field, 'inline') ?? '']);
         if (secrets.has(field.name)) answers[field.name] = SECRET_PROVIDED;
+        else if (opts.keysLater === true && field.later !== undefined && (inline === undefined || inline === ''))
+          answers[field.name] = keyMayBeEmpty(opts, step, field, answers) ? '' : SECRET_LATER;
       }
     }
     const step = planFor(opts, answers).next;
@@ -312,7 +327,7 @@ async function askStep(
         const secret = await prompter.askSecret(field);
         if (secret === undefined) {
           secrets.delete(field.name);
-          later = await givenLater(opts, prompter, field, answers);
+          later = !keyMayBeEmpty(opts, step, field, answers) && (await givenLater(opts, prompter, field, answers));
           answers[field.name] = later ? SECRET_LATER : '';
         } else {
           secrets.set(field.name, secret);
