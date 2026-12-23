@@ -140,6 +140,14 @@ export interface MeetingHearingSample {
 }
 
 const mediaBase = {
+  removePerson: fn<(name: string) => Promise<void>>().optional(),
+  removeRecorders: fn<(onlyIfAlone?: boolean) => Promise<void>>().optional(),
+  endRoom: fn<(clear: boolean) => Promise<'empty' | 'not_confirmed'>>().optional(),
+  /**
+   * Whether it hosts this meeting and so may end it for everybody (D104). Asked when somebody wants the call
+   * ended. Absent where the way in cannot end a meeting.
+   */
+  canEndForAll: fn<() => Promise<boolean>>().optional(),
   onState: fn<(cb: (signal: MeetingStateSignal) => void) => void>(),
   /**
    * How many people are in the meeting besides the receptionist, told on listening when it is known and at every
@@ -154,6 +162,8 @@ const mediaBase = {
 
 /** The service transcribes and speaks (browser join, hosted bot). */
 export const TextMeetingMediaSchema = z.object({
+  /** Current headcount excluding the receptionist, unknown until the first reading. */
+  guests: fn<() => number | undefined>().optional(),
   ...mediaBase,
   kind: z.literal('text'),
   onUtterance: fn<(cb: (utterance: MeetingUtterance) => void) => void>(),
@@ -169,11 +179,6 @@ export const TextMeetingMediaSchema = z.object({
    * intro, PANT-2766). Never anything a guest wrote. Absent where the way in cannot post to chat.
    */
   sendChat: fn<(text: string) => Promise<void>>().optional(),
-  /**
-   * Whether it hosts this meeting and so may end it for everybody (D104). Asked when somebody wants the call
-   * ended. Absent where the way in cannot end a meeting.
-   */
-  canEndForAll: fn<() => Promise<boolean>>().optional(),
   /**
    * Each look at what it can hear (PANT-2804). Absent where the way in cannot tell; the runner then
    * cannot notice that it is deaf.
@@ -194,6 +199,8 @@ export type MeetingForward = { reached: 'yes'; over: Promise<void> } | { reached
 export const RuntimeMeetingMediaSchema = z.object({
   ...mediaBase,
   kind: z.literal('runtime'),
+  /** A browser that can announce notes before attaching a voice worker. Absent for dial-in. */
+  welcomeMedia: fn<() => TextMeetingMedia>().optional(),
   attach: fn<(conversation: LiveConversation, contact: ContactRef) => Promise<void>>(),
   /**
    * Says a line outside a turn: one of the receptionist's fixed lines, or the operator's. With `last`

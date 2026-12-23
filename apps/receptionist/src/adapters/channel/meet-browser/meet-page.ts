@@ -11,6 +11,7 @@ import {
 } from '../../../character/live-face/index.js';
 import type { FaceDocument, FaceRenderer } from '../../../character/live-face/renderer.js';
 import type { JoinRefusal, MeetingUtterance } from '../../../contracts/meeting.js';
+import { closeRoom } from '../../../meetings/call-tools.js';
 import type { MeetCameraConfig } from './camera.js';
 import { words } from './ears.js';
 import { installReceivers, toggleCapture } from './remote-audio.js';
@@ -1133,48 +1134,74 @@ export function meetPage(page: Page, capture = false) {
     others: () => page.evaluate(others),
     /** Host controls are on the bar only for the host of the meeting. */
     hosts: () => button(/^host controls$/i).isVisible(),
-    /**
-     * Leaves. As the host it first removes the recorders when nobody else is left, and with `everyone` whoever
-     * is still there: leaving alone keeps the meeting open for them. Meet offers its own "end the call for
-     * everyone" only sometimes, so that is taken when shown and never waited for long.
-     */
-    async leave(everyone = false) {
-      if (admitted && new URL(page.url()).origin === 'https://meet.google.com')
-        await this.clearRoom(everyone).catch(() => {});
-      if (admitted && new URL(page.url()).origin === 'https://meet.google.com') {
-        await page.evaluate(() => window.cardeaVoice?.stopRoomSound()).catch(() => {});
-        await page.evaluate(() => window.cardeaVoice?.leaveLiveKit()).catch(() => {});
-        await page.evaluate(() => window.cardeaCamera?.stop()).catch(() => {});
-        if (await hangup.isVisible()) await hangup.click({ timeout: 2000 });
-        if (everyone) {
-          const endAll = button(/^end (?:the )?call(?: for everyone)?$/i);
-          await endAll.click({ timeout: 1500 }).catch(() => {});
-        }
+    async removePerson(name: string) {
+      if (
+        !admitted ||
+        new URL(page.url()).origin !== 'https://meet.google.com' ||
+        !(await this.hosts()) ||
+        !(await page.evaluate(others)).some((other) => other.name === name)
+      )
+        throw new Error('Participant unavailable');
+      // Strict locators refuse ambiguous display names.
+      const tile = page.getByRole('button', { name: `More options for ${name}`, exact: true });
+      await tile.click({ timeout: 2000 });
+      await page.getByRole('menuitem', { name: /^remove from the call$/i }).click({ timeout: 2000 });
+      await page.getByRole('button', { name: 'Remove', exact: true }).click({ timeout: 2000 });
+      await tile.waitFor({ state: 'hidden', timeout: 3000 });
+    },
+    async clearRoom(onlyIfAlone = false) {
+      if (!(await this.hosts())) throw new Error('Host controls unavailable');
+      const roster = await page.evaluate(others);
+      if (onlyIfAlone && roster.some((other) => !other.recorder)) return;
+      const until = Date.now() + CLEAR_ROOM_MS;
+      for (const other of roster) {
+        if (!other.recorder) continue;
+        if (Date.now() >= until) throw new Error('Recorder cleanup timed out');
+        await this.removePerson(other.name);
       }
     },
-    async clearRoom(everyone: boolean) {
-      if (!(await this.hosts())) return;
-      const until = Date.now() + CLEAR_ROOM_MS;
-      const tried = new Set<string>();
-      while (Date.now() < until) {
-        const there = await page.evaluate(others);
-        if (!everyone && there.some(({ recorder }) => !recorder)) return;
-        const next = there.find(({ name }) => !tried.has(name));
-        if (next === undefined) return;
-        tried.add(next.name);
-        const pressed = async () => {
+    async endRoom(clear: boolean) {
+      const url = new URL(page.url());
+      if (!admitted || url.origin !== 'https://meet.google.com' || !(await this.hosts()))
+        return 'not_confirmed' as const;
+      const endAll = button(/^end (?:the )?call(?: for everyone)?$/i);
+      return closeRoom({
+        async end() {
+          if (!(await endAll.isVisible())) return false;
+          await endAll.click({ timeout: 2000 });
+          return true;
+        },
+        recorders: async () => {
+          if (clear) await this.clearRoom();
+        },
+        leave: () => this.leave(true),
+        empty: async () => {
+          await hangup.waitFor({ state: 'hidden', timeout: 4000 });
+          admitted = false;
+          // A missing tile or a disconnected page is never evidence of an empty room.
+          await page.goto(url.origin + url.pathname, { waitUntil: 'domcontentloaded', timeout: 8000 });
+          await join.waitFor({ timeout: 5000 });
+          if (new URL(page.url()).origin !== url.origin || new URL(page.url()).pathname !== url.pathname) return false;
           await page
-            .getByRole('button', { name: `More options for ${next.name}`, exact: true })
+            .getByText(
+              /^(?:no one else is here|no one else is in (?:this|the) (?:call|meeting)|you.re the first one here)[.!]?$/i,
+            )
             .first()
-            .click({ timeout: 2000 });
-          await page
-            .getByRole('menuitem', { name: /remove from the call/i })
-            .first()
-            .click({ timeout: 2000 });
-          await page.getByRole('button', { name: 'Remove', exact: true }).first().click({ timeout: 2000 });
-        };
-        await pressed().catch(() => page.keyboard.press('Escape').catch(() => {}));
-      }
+            .waitFor({ timeout: 4000 });
+          return true;
+        },
+      });
+    },
+    async leave(everyone = false) {
+      if (!admitted || new URL(page.url()).origin !== 'https://meet.google.com') return;
+      await page.evaluate(() => window.cardeaVoice?.stopRoomSound()).catch(() => {});
+      await page.evaluate(() => window.cardeaVoice?.leaveLiveKit()).catch(() => {});
+      await page.evaluate(() => window.cardeaCamera?.stop()).catch(() => {});
+      if (await hangup.isVisible()) await hangup.click({ timeout: 2000 });
+      if (everyone)
+        await button(/^end (?:the )?call(?: for everyone)?$/i)
+          .click({ timeout: 1500 })
+          .catch(() => {});
     },
   };
 }

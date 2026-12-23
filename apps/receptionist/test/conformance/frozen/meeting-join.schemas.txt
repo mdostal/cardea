@@ -47,6 +47,11 @@
               {
                 "type": "object",
                 "properties": {
+                  "guests": {},
+                  "removePerson": {},
+                  "removeRecorders": {},
+                  "endRoom": {},
+                  "canEndForAll": {},
                   "onState": {},
                   "onPeople": {},
                   "close": {},
@@ -62,7 +67,6 @@
                   "interrupt": {},
                   "onRoom": {},
                   "sendChat": {},
-                  "canEndForAll": {},
                   "onHearing": {}
                 },
                 "required": [
@@ -77,6 +81,10 @@
               {
                 "type": "object",
                 "properties": {
+                  "removePerson": {},
+                  "removeRecorders": {},
+                  "endRoom": {},
+                  "canEndForAll": {},
                   "onState": {},
                   "onPeople": {},
                   "close": {},
@@ -85,6 +93,7 @@
                     "type": "string",
                     "const": "runtime"
                   },
+                  "welcomeMedia": {},
                   "attach": {},
                   "speak": {},
                   "forward": {}
@@ -323,6 +332,11 @@
       {
         "type": "object",
         "properties": {
+          "guests": {},
+          "removePerson": {},
+          "removeRecorders": {},
+          "endRoom": {},
+          "canEndForAll": {},
           "onState": {},
           "onPeople": {},
           "close": {},
@@ -338,7 +352,6 @@
           "interrupt": {},
           "onRoom": {},
           "sendChat": {},
-          "canEndForAll": {},
           "onHearing": {}
         },
         "required": [
@@ -353,6 +366,10 @@
       {
         "type": "object",
         "properties": {
+          "removePerson": {},
+          "removeRecorders": {},
+          "endRoom": {},
+          "canEndForAll": {},
           "onState": {},
           "onPeople": {},
           "close": {},
@@ -361,6 +378,7 @@
             "type": "string",
             "const": "runtime"
           },
+          "welcomeMedia": {},
           "attach": {},
           "speak": {},
           "forward": {}
@@ -411,6 +429,10 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
+      "removePerson": {},
+      "removeRecorders": {},
+      "endRoom": {},
+      "canEndForAll": {},
       "onState": {},
       "onPeople": {},
       "close": {},
@@ -419,6 +441,7 @@
         "type": "string",
         "const": "runtime"
       },
+      "welcomeMedia": {},
       "attach": {},
       "speak": {},
       "forward": {}
@@ -434,6 +457,11 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
+      "guests": {},
+      "removePerson": {},
+      "removeRecorders": {},
+      "endRoom": {},
+      "canEndForAll": {},
       "onState": {},
       "onPeople": {},
       "close": {},
@@ -449,7 +477,6 @@
       "interrupt": {},
       "onRoom": {},
       "sendChat": {},
-      "canEndForAll": {},
       "onHearing": {}
     },
     "required": [

@@ -4,12 +4,14 @@
 // `recording` and `safety` are reserved blocks: they are stored, validated and shown, and nothing
 // outside src/settings reads them yet (D26, B5.22). Only a person confirming at the CLI prompt
 // changes either of them (B5.24, B5.27); see the settings service and src/settings/safety.ts.
+
 import { isSupportedCountry } from 'libphonenumber-js';
 import { z } from 'zod';
 import { VOICE_RUNTIME_CAPABILITY } from '../capabilities.js';
 import { AUTONOMY_MODES } from '../channels/autonomy.js';
 import { accountLabel, connectionKey } from '../channels/connection.js';
 import type { PushKind } from '../contracts/push.js';
+import { validRules } from '../meetings/call-tools.js';
 
 export {
   ACCOUNT_LABEL,
@@ -507,6 +509,7 @@ const meetings = z.strictObject({
   record_audio: flag('meetings.record_audio').optional(),
   hearing: meetingChoice('hearing', MEETING_STT),
   listen: meetingChoice('listen', MEETING_LISTEN),
+  tools: z.string().refine(validRules).optional(),
   stance: meetingChoice('stance', MEETING_STANCE),
   dial_in: z
     .strictObject({
@@ -552,6 +555,7 @@ const meetings = z.strictObject({
   when_not_ready: meetingChoice('when_not_ready', WHEN_NOT_READY),
   few_entries_ok: flag('meetings.few_entries_ok').optional(),
   greet_arrivals: flag('meetings.greet_arrivals').optional(),
+  wait_for_people: flag('meetings.wait_for_people').optional(),
   networking: z
     .strictObject({
       intro_text: z
@@ -867,6 +871,7 @@ export interface MeetingSettings {
   hearing: (typeof MEETING_STT)[number];
   listen: (typeof MEETING_LISTEN)[number];
   /** `auto` (the default) decides between `host` and `meeting` for each meeting; `screen` screens it as a call. */
+  tools?: string;
   stance: (typeof MEETING_STANCE)[number];
   dial_in: {
     /** Empty means the country of the receptionist's own number and no other, never any country. */
@@ -899,6 +904,7 @@ export interface MeetingSettings {
   /** The operator's waiver: fewer public entries than the readiness check asks for are enough. */
   few_entries_ok: boolean;
   greet_arrivals: boolean;
+  wait_for_people: boolean;
   /** Networking mode's intro (PANT-2766): the operator's own text, never anything from a meeting. */
   networking: {
     intro_text?: string;
@@ -936,6 +942,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     record_audio: stored.record_audio ?? false,
     hearing: stored.hearing ?? 'captions',
     listen: stored.listen ?? 'conversation',
+    ...(stored.tools ? { tools: stored.tools } : {}),
     stance: stored.stance ?? 'auto',
     dial_in: {
       allowed_countries: stored.dial_in?.allowed_countries ?? [],
@@ -959,6 +966,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     when_not_ready: stored.when_not_ready ?? 'join',
     few_entries_ok: stored.few_entries_ok ?? false,
     greet_arrivals: stored.greet_arrivals ?? true,
+    wait_for_people: stored.wait_for_people ?? true,
     networking: {
       ...(stored.networking?.intro_text === undefined ? {} : { intro_text: stored.networking.intro_text }),
       intro_links: stored.networking?.intro_links ?? [],
