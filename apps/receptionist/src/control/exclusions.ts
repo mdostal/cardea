@@ -34,6 +34,7 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     cli: true,
     api: true,
     mcp: false,
+    why_not_cli_or_api: 'Not excluded: the operator records the check from the terminal or the operator API.',
     why_not_mcp:
       "Only the operator's own independent check clears a suspected sender; an AI client can be misled by the sender's text.",
   },
