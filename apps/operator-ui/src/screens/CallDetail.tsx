@@ -54,7 +54,10 @@ function turnEvents(call: CallRecord, untrusted: Untrusted): StreamEvent[] {
         type: turn.role === 'party' ? 'turn.heard' : 'reply.spoken',
         sessionId: call.id,
         at: '',
-        data: turn.role === 'party' ? {} : { by: turn.role === 'operator' ? 'operator' : 'receptionist' },
+        data: {
+          ...(turn.role === 'party' ? {} : { by: turn.role === 'operator' ? 'operator' : 'receptionist' }),
+          ...(typeof turn.at_ms === 'number' ? { atMs: turn.at_ms } : {}),
+        },
         untrusted: { text: { ...text, source: turn.role } },
       },
     ];

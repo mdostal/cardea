@@ -371,6 +371,17 @@ textarea.field {
   white-space: pre-wrap;
 }
 
+.transcript .at {
+  display: block;
+  font: var(--weight-regular) var(--scale-xs) / var(--lh-snug) var(--font-mono);
+  color: var(--color-muted);
+  margin-bottom: var(--space-1);
+}
+
+.transcript .cardea .at {
+  color: inherit;
+}
+
 .transcript .cardea .who {
   display: block;
   font: var(--weight-medium) var(--scale-xs) / var(--lh-snug) var(--font-mono);

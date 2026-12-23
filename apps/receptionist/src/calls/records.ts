@@ -89,6 +89,8 @@ export interface StoredTurn {
   text: string;
   /** Who a meeting service said was speaking: its own text, untrusted, for the operator only. */
   speaker?: string;
+  /** Milliseconds from the start of the call to when the line was said; absent for a call stored before this was kept. */
+  atMs?: number;
 }
 
 /** Operator rating of a finished call or meeting (s7-call-review, D63). */

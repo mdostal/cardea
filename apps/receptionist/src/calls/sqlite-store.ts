@@ -54,6 +54,11 @@ export interface CallFacts {
   turns: readonly StoredTurn[];
 }
 
+/** A turn's offset as it is stored: a whole, non-negative number of milliseconds, or null. */
+function turnTime(atMs: number | undefined): number | null {
+  return atMs !== undefined && Number.isFinite(atMs) && atMs >= 0 ? Math.round(atMs) : null;
+}
+
 /** A carrier recording id as it is stored: an id, never free text. */
 const RECORDING_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
@@ -188,11 +193,13 @@ export async function recordCall(
       ]);
     }
     for (const turn of turns) {
-      await tx.run('insert into call_turns (call_id, idx, role, text) values (?, ?, ?, ?)', [
+      // `at_ms` is a column of migration 0049; null for a turn that carries no time.
+      await tx.run('insert into call_turns (call_id, idx, role, text, at_ms) values (?, ?, ?, ?, ?)', [
         call.callId,
         turn.idx,
         turn.role,
         turn.text,
+        turnTime(turn.atMs),
       ]);
       // A column of migration 0012; only a meeting service names who speaks.
       if (turn.speaker !== undefined) {
@@ -430,13 +437,16 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
     async getCall(id) {
       const row = await store.get<CallRow>(`${CALL_SELECT} where c.id = ?`, [id]);
       if (row === undefined) return undefined;
-      const turns = await store.all<Omit<StoredTurn, 'speaker'> & { speaker: string | null }>(
-        'select idx, role, text, speaker from call_turns where call_id = ? order by idx',
-        [id],
-      );
+      const turns = await store.all<
+        Omit<StoredTurn, 'speaker' | 'atMs'> & { speaker: string | null; at_ms: number | null }
+      >('select idx, role, text, speaker, at_ms from call_turns where call_id = ? order by idx', [id]);
       return {
         call: toStoredCall(row),
-        turns: turns.map(({ speaker, ...turn }) => (speaker === null ? turn : { ...turn, speaker })),
+        turns: turns.map(({ speaker, at_ms, ...turn }) => ({
+          ...turn,
+          ...(speaker === null ? {} : { speaker }),
+          ...(at_ms === null ? {} : { atMs: at_ms }),
+        })),
       };
     },
     listUsage: ({ limit }) => listUsage(store, limit),

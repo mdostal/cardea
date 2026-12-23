@@ -156,3 +156,35 @@ it('S7.03 shows omissions first and treats Circleback notes as text', async () =
   expect(panel.textContent?.indexOf('Missing deadline')).toBeLessThan(panel.textContent?.indexOf(HOSTILE) ?? 0);
   expect(panel.querySelector('img,script')).toBeNull();
 });
+
+describe('S7 turn times on the call detail (s7-turn-times)', () => {
+  const show = (record: typeof RECORD) => {
+    const { client } = createFakeClient({
+      ...defaultHandlers(),
+      'calls.show': () => done({ call: record }, UNTRUSTED),
+    });
+    renderScreen(
+      <Route path="/calls/:id?">
+        <CallsScreen />
+      </Route>,
+      { services: fakeServices({ client }), path: '/calls/c-0007' },
+    );
+  };
+  const times = async () => {
+    const transcript = await screen.findByRole('list', { name: 'Transcript' });
+    return within(transcript)
+      .getAllByRole('listitem')
+      .map((li) => li.querySelector('time.at')?.textContent ?? null);
+  };
+
+  it('S7.30 shows each stored line at its mm:ss from the start of the call', async () => {
+    const at = [0, 4_200, 65_999];
+    show({ ...RECORD, transcript: (RECORD.transcript ?? []).map((t, i) => ({ ...t, at_ms: at[i] ?? null })) });
+    expect(await times()).toEqual(['00:00', '00:04', '01:05']);
+  });
+
+  it('S7.31 a call stored before times were kept shows its lines with no time', async () => {
+    show({ ...RECORD, transcript: (RECORD.transcript ?? []).map((t) => ({ ...t, at_ms: null })) });
+    expect(await times()).toEqual([null, null, null]);
+  });
+});
