@@ -3,6 +3,13 @@ import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import { callsEventsFollow, callsEventsOperation, callsLiveListOperation } from '../../operations/ops/call-events.js';
 import { callsCompareOperation, callsListOperation, callsShowOperation } from '../../operations/ops/calls.js';
+import {
+  callsImproveAcceptOperation,
+  callsImproveApplyOperation,
+  callsImproveListOperation,
+  callsImproveOperation,
+  callsImproveUndoOperation,
+} from '../../operations/ops/calls-improve.js';
 import { callsJudgeOperation, callsScoreOperation } from '../../operations/ops/calls-judge.js';
 import {
   callsLiveEndOperation,
@@ -54,6 +61,35 @@ export function registerCommands(program: Command): void {
       ],
     });
   }
+  const slugOption = {
+    flags: '--slug <slug>',
+    field: 'slug',
+    description: 'receptionist (required for multiple receptionists)',
+  };
+  registerOperationCommand(calls, callsImproveOperation, {
+    name: 'improve',
+    arguments: [{ name: 'id', field: 'id', description: 'the scored call id, from cardea calls list' }],
+    options: [slugOption],
+  });
+  registerOperationCommand(calls, callsImproveListOperation, { name: 'improve-list', options: [slugOption] });
+  registerOperationCommand(calls, callsImproveAcceptOperation, {
+    name: 'improve-accept',
+    arguments: [
+      { name: 'proposal', field: 'proposal', description: 'the proposal id, from cardea calls improve-list' },
+    ],
+    options: [slugOption],
+  });
+  registerOperationCommand(calls, callsImproveUndoOperation, {
+    name: 'improve-undo',
+    arguments: [{ name: 'version', field: 'version', description: 'the change id, from cardea calls improve-list' }],
+    options: [slugOption],
+  });
+  registerOperationCommand(calls, callsImproveApplyOperation, {
+    name: 'improve-apply',
+    arguments: [
+      { name: 'file', field: 'changes', description: 'a YAML file with slug and changes', read: 'yaml-input' },
+    ],
+  });
   registerOperationCommand(calls, callsListOperation, { name: 'list', arguments: [slugArg] });
   registerOperationCommand(calls, callsShowOperation, {
     name: 'show',

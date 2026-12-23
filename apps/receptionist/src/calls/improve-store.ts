@@ -5,7 +5,13 @@
 //
 // Audit rows name the key only: the values are text the loop drafted, and stay out of the log.
 import { type AuditActor, type AuditSurface, type ConfirmedVia, SETTINGS_CHANGED, writeAudit } from '../log/audit.js';
-import { improveSettingsIn, isImproveSettingKey, withImproveSettings } from '../settings/improve.js';
+import {
+  type ImproveSettingsOf,
+  improveOf,
+  improveSettingsIn,
+  isImproveSettingKey,
+  withImproveSettings,
+} from '../settings/improve.js';
 import { SettingsError } from '../settings/schema.js';
 import { readSettings, writeSettings } from '../settings/service.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
@@ -53,13 +59,16 @@ export interface StoredVersion extends ImproveVersion {
 
 export interface ImproveStore extends ImproveHistory {
   proposals: {
-    add(proposal: ImproveProposal): Promise<void>;
+    /** Keeps a proposal and returns its id. */
+    add(proposal: ImproveProposal): Promise<string>;
     list(status?: ProposalStatus): Promise<StoredProposal[]>;
     get(id: string): Promise<StoredProposal | undefined>;
     /** Applies a pending proposal as one version; stale (and refused) when its setting changed since. */
     accept(id: string): Promise<{ ok: true; version: ImproveVersion } | { ok: false; reason: string }>;
   };
   versions(): Promise<StoredVersion[]>;
+  /** The loop's own settings: modes per kind, the bar and the budget. */
+  options(): Promise<ImproveSettingsOf>;
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -234,6 +243,7 @@ export function improveStore(store: ReceptionistStore, by: ImproveBy, callId?: s
               change.to,
             ],
           );
+          return id;
         }),
 
       async list(status) {
@@ -273,6 +283,10 @@ export function improveStore(store: ReceptionistStore, by: ImproveBy, callId?: s
           );
           return { ok: true as const, version };
         }),
+    },
+
+    async options() {
+      return improveOf((await readSettings(store)).document);
     },
 
     async versions() {
