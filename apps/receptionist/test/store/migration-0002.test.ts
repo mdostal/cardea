@@ -290,6 +290,8 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0007_install_knowledge.sql',
       '0008_approval_secrets.sql',
       '0009_desk_rules.sql',
+      '0010_assistants.sql',
+      '0011_assistant_presence.sql',
     ]);
     expect(registry.instanceId).toBe(instanceId);
     expect(await registry.listReceptionists()).toEqual(receptionists);
@@ -312,11 +314,13 @@ describe('R0.4 forward migrations on an existing home', () => {
     expect(Object.keys(upgraded).sort()).toEqual([
       'approval_secrets',
       'approvals',
+      'assistants',
       'desk_rule_revisions',
       'install_knowledge',
       'install_settings',
       'meta',
       'receptionists',
+      'role_assistants',
       'route_bindings',
       'schema_migrations',
       'system_audit',
