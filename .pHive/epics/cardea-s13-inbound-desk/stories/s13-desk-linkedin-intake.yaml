@@ -1,0 +1,21 @@
+id: s13-desk-linkedin-intake
+epic: cardea-s13-inbound-desk
+title: "Route shared LinkedIn intake exactly once (S13.17)"
+status: done
+ticket: PANT-3240
+proof:
+- apps/receptionist/test/desk/intake.test.ts
+- apps/receptionist/test/control/audit-via.test.ts
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/live/browser-session.test.ts
+description: |
+  One shared LinkedIn connection per install, bound from the terminal after approval. Signed and
+  pasted arrivals are deduped, classified by a bounded call whose answer is data, routed by the
+  approved ordered desk rules, recorded with their history, and delivered once as a held draft
+  for manual sending. The ticket and orchestration.md (PANT-3215) hold the full brief; publishing
+  items to the operator stream and Inbox is S13.19.
+acceptance_criteria:
+- "One shared LinkedIn connection delivers a direct lead once, and a replay of the signed or pasted arrival adds nothing."
+- "A crash after the destination committed but before the desk recorded it, an enrollment race and an old-signature replay give exactly one accepted delivery (G2)."
+- "A bogus classification, a spoofed level, an injected destination and swapped rule order give no protected access and no send (G1)."
+- "A thread owned by another destination is held, and a second install sees nothing of the first."

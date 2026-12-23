@@ -16,7 +16,7 @@ cardea() { npm run -s cardea -- "$@"; }
 cardea version
 ```
 
-The instance home is `cardea` under your XDG data directory, or wherever `CARDEA_HOME` or `--home` points. It must be outside any git checkout.
+The instance home is `cardea` under your XDG data directory, or wherever `CARDEA_HOME` or `--home` points. Once Cardea runs as a user service, commands use the home of that service. It must be outside any git checkout.
 
 ## 2. Run the wizard
 
