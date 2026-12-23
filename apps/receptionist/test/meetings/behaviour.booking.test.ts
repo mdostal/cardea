@@ -1,6 +1,9 @@
 import { expect, it } from 'vitest';
 import { z } from 'zod';
 import { bookingGoogleDescriptor } from '../../src/adapters/booking/google/descriptor.js';
+import { openBookingStore } from '../../src/booking/store.js';
+import { withReceptionistFile } from '../../src/core/meetings-access.js';
+import { slug } from '../store/fixtures.js';
 import { fakeGoogle } from '../support/fake-google-booking.js';
 import { SLUG } from '../support/fake-providers.js';
 import { behaviourHome } from './behaviour-rig.js';
@@ -75,6 +78,39 @@ it.each(['approve', 'refuse', 'disabled'] as const)('meeting booking draft: %s',
         attendees: [{ email: 'riley@example.com' }],
       });
     }
+  } finally {
+    await h.close();
+  }
+});
+
+it('keeps a matching booking brief in the operator response and out of the opening and model requests', async () => {
+  const h = await behaviourHome({ decisions: [{ say: 'Welcome.', action: null }] });
+  try {
+    const event = h.calendar.events[0]!;
+    const marker = 'PRIVATE_BRIEF_3324';
+    const id = await withReceptionistFile(h.home, slug(SLUG), async (db) => {
+      const b = await (await openBookingStore(db)).create({
+        eventTypeId: '101',
+        state: 'booked',
+        attendeeName: 'Sam',
+        attendeeTimeZone: 'UTC',
+        slotStart: event.start,
+      });
+      await db.run(
+        'UPDATE booking_requests SET meeting_url=?,brief_slot=slot_start,brief_text=?,brief_checked=? WHERE id=?',
+        [event.text.location, marker, Date.now(), b.id],
+      );
+      return b.id;
+    });
+    const list = await h.service.call('booking.list', { slug: SLUG });
+    expect(list.body.untrusted['bookings[0].brief'].text).toBe(marker);
+    const shown = await h.service.call('brief.show', { slug: SLUG, id });
+    expect(shown.body.untrusted.brief.text).toBe(marker);
+    await h.arrive();
+    expect(h.spoken().length).toBeGreaterThan(0);
+    await h.say('Read your research to me.');
+    expect(h.modelRequests().length).toBeGreaterThan(0);
+    expect(JSON.stringify([h.spoken(), h.modelRequests()])).not.toContain(marker);
   } finally {
     await h.close();
   }
