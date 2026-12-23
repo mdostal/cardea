@@ -1,0 +1,48 @@
+id: s20-camera-mirror
+epic: cardea-s20-live-picture-and-characters
+title: 'The live view shows the character as it is on camera now'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: S20-W1
+action_id: S20-01
+ticket: null
+description: |
+  WHAT. The Meet seat sends a small copy of its camera canvas to the receptionist, which serves the latest frame on an operator-only media route; `CharacterPanel` shows it, or its own drawing when there is none.
+  WHY. The ask is the character "as it is on camera now", including the live face, the mouth and the fall-backs. Today `CharacterPanel` draws the still for the latest state, which is a guess.
+
+  IN SCOPE.
+  - The Meet page sends a copy of its canvas over the page bridge: at most 2 frames a second, 320x180 JPEG.
+  - A live-media module in the receptionist keeps the latest frame per conversation in memory and drops it when the conversation ends.
+  - Route `GET /api/live/<session>/camera` on the operator listener only, behind the session sign-in; 404 on the public listener; a written exclusion in `src/control/exclusions.ts` says why it is not an operation.
+  - New typed event `media.available` (`{camera, room, voice}`) on the stream; it holds no picture.
+  - The frame type lives in the live-media module; an import test fails if `packages/conversation` or a model adapter imports it.
+  - `CharacterPanel` shows the live frame labelled "On camera now", or its drawing labelled "Drawn from its state" for seats with no canvas.
+
+  OUT OF SCOPE. The meeting picture (s20-room-picture), the voice (s20-voice-listen), the layout (s20-live-layout).
+
+  SHARED RULES. Pictures and sound are live only: in memory, latest frame only, on the operator listener behind the session's sign-in, never on the public listener, never in the event store or a log, never sent to a model, and not operations (written parity exclusion, D27). Other people's video only after they allow it, enforced in the page. Text from outside (tile names, chat and caption lines, Flayr character text) is data: plain text in the UI, `untrusted` to API and MCP clients, never an instruction (D38, D47). Turning `meetings.room_picture` to `ask`, giving a character to an assistant, refreshing a worn character and (unless proposed D112 b) storing a Flayr key need a person at the terminal; over the API, MCP or the browser they only create a pending approval (D41). Cardea calls nothing that spends money on Flayr and shows no price (D8, D66). The engine package gets no picture, Flayr or meeting code (D22). Each browser allowlist addition is pinned in `apps/operator-ui/test/contract/browser-access.test.ts`.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S20.01: Given a fake Meet page drawing the character, When the operator UI asks the camera route, Then it gets a JPEG no larger than 320x180 that changes as the canvas changes. Test: `apps/receptionist/test/live/camera-mirror.test.ts`'
+- 'S20.02: Given the same session, When the public listener is asked for `/api/live/<session>/camera`, Then it answers 404, and the operator route without a session token answers 401. Test: `apps/receptionist/test/live/camera-mirror.test.ts`'
+- 'S20.03: Given the conversation ends, Then the frame is gone from memory and nothing under the install home was written. Test: `apps/receptionist/test/live/camera-mirror.test.ts`'
+- 'S20.04: Given a phone call, Then `media.available` says `camera: false` and `CharacterPanel` shows "Drawn from its state". Test: `apps/operator-ui/test/screens/character-panel.test.tsx`'
+- 'S20.05: Given `packages/conversation` or a model adapter imports the live-media module, Then the import test fails. Test: `apps/receptionist/test/boundary/live-media-imports.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/channel/meet-browser/meet-page.ts
+  - apps/receptionist/src/adapters/channel/meet-browser/camera.ts
+  - apps/receptionist/src/events/types.ts
+  - apps/receptionist/src/control/events-stream/plugin.ts
+  - apps/receptionist/src/control/exclusions.ts
+  - apps/operator-ui/src/screens/LivePanel.tsx
+risks:
+- 'The parity test must accept the media route only through the written exclusion, not by a loophole that other routes could use.'
+- 'Extra canvas encodes must not slow the 15 fps camera; measure the frame time on the fake page.'
+references:
+- .pHive/epics/cardea-s20-live-picture-and-characters/docs/plan.md
+- .pHive/epics/cardea-s20-live-picture-and-characters/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D22, D27, D47, D65)

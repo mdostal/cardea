@@ -1,0 +1,43 @@
+id: s20-flayr-new-character
+epic: cardea-s20-live-picture-and-characters
+title: '"Make a new one" opens Flayr and brings the new character back'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s20-flayr-pick-import
+wave: S20-W4
+action_id: S20-11
+ticket: null
+description: |
+  WHAT. "Make a new one on Flayr" opens Flayr's new-character page with a link-request id, polls for the result while the screen is open, and imports the new character.
+  WHY. The ask: "make a new one" opens Flayr's new-character page and brings the result back. The purchase is Flayr's (PANT-3362); Cardea never charges.
+
+  IN SCOPE.
+  - A pending request with a random id; open `https://flayr.social/character/new/base?client=cardea&link=<id>` in a new tab. No `return_to`.
+  - The screen says "Flayr may charge for this; Cardea does not" and shows no price (D8, D66).
+  - Poll `GET /api/v2/link/requests/<id>` every 30 seconds for at most 2 hours, only while the screen is open; "I'm done" checks at once.
+  - When a character id comes back, import it as in s20-flayr-pick-import and open it.
+  - Not linked yet: the link of s20-flayr-link runs first.
+  - Fallback if Flayr only has the `return_to` redirect: the loopback address (RFC 8252) only tells the UI to check; the character id is taken from the API, never from the URL.
+
+  OUT OF SCOPE. Anything on Flayr's side (the studio, checkout, the pack).
+
+  SHARED RULES. Pictures and sound are live only: in memory, latest frame only, on the operator listener behind the session's sign-in, never on the public listener, never in the event store or a log, never sent to a model, and not operations (written parity exclusion, D27). Other people's video only after they allow it, enforced in the page. Text from outside (tile names, chat and caption lines, Flayr character text) is data: plain text in the UI, `untrusted` to API and MCP clients, never an instruction (D38, D47). Turning `meetings.room_picture` to `ask`, giving a character to an assistant, refreshing a worn character and (unless proposed D112 b) storing a Flayr key need a person at the terminal; over the API, MCP or the browser they only create a pending approval (D41). Cardea calls nothing that spends money on Flayr and shows no price (D8, D66). The engine package gets no picture, Flayr or meeting code (D22). Each browser allowlist addition is pinned in `apps/operator-ui/test/contract/browser-access.test.ts`.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S20.100: Given a fake Flayr that completes the request on the third poll, Then the new character is in the library and opened. Test: `apps/receptionist/test/character/flayr-new.test.ts`'
+- 'S20.101: Given the screen is closed, Then polling stops. Test: `apps/operator-ui/test/screens/flayr-new.test.tsx`'
+- 'S20.102: Given a loopback callback with a `character_id` in the URL, Then Cardea ignores it and reads the id from the API. Test: `apps/receptionist/test/character/flayr-new.test.ts`'
+- 'S20.103: Given the screen, Then it shows no price and the "Cardea does not" line. Test: `apps/operator-ui/test/screens/flayr-new.test.tsx`'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/character/flayr-http.ts
+  - apps/operator-ui/src/screens/Character.tsx
+risks:
+- 'Free accounts have no Flayr API quota; the link endpoints must work for them (Flayr ticket, G12).'
+references:
+- .pHive/epics/cardea-s20-live-picture-and-characters/docs/plan.md
+- .pHive/epics/cardea-s20-live-picture-and-characters/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D8, D66)

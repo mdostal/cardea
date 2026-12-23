@@ -1,0 +1,43 @@
+id: s20-voice-listen
+epic: cardea-s20-live-picture-and-characters
+title: 'The operator presses Listen and hears the character''s voice live'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: S20-W1
+action_id: S20-02
+ticket: null
+description: |
+  WHAT. The character's outgoing voice is relayed live on an operator-only audio route and played in the UI after the operator presses Listen.
+  WHY. The ask is the character "with its voice". The operator should hear what it says as it says it.
+
+  IN SCOPE.
+  - Meet seat: a `MediaRecorder` on the page's outgoing WebAudio track (Opus, 500 ms chunks) sends chunks over the page bridge.
+  - Phone and other seats: the same route is fed from the runtime's outgoing audio where the runtime hands it to Cardea; otherwise `media.available` says `voice: false` and the UI says "Not available for this call".
+  - Route `GET /api/live/<session>/voice` on the operator listener only, streamed, not stored; covered by the same written exclusion as the camera route.
+  - The UI plays nothing until "Listen" is pressed; "Stop" ends it; leaving the screen ends it.
+  - A call recording, where it is on, is its own setting and is unchanged.
+
+  OUT OF SCOPE. Hearing the room (other people's voices): decision 3, not this epic.
+
+  SHARED RULES. Pictures and sound are live only: in memory, latest frame only, on the operator listener behind the session's sign-in, never on the public listener, never in the event store or a log, never sent to a model, and not operations (written parity exclusion, D27). Other people's video only after they allow it, enforced in the page. Text from outside (tile names, chat and caption lines, Flayr character text) is data: plain text in the UI, `untrusted` to API and MCP clients, never an instruction (D38, D47). Turning `meetings.room_picture` to `ask`, giving a character to an assistant, refreshing a worn character and (unless proposed D112 b) storing a Flayr key need a person at the terminal; over the API, MCP or the browser they only create a pending approval (D41). Cardea calls nothing that spends money on Flayr and shows no price (D8, D66). The engine package gets no picture, Flayr or meeting code (D22). Each browser allowlist addition is pinned in `apps/operator-ui/test/contract/browser-access.test.ts`.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S20.10: Given a fake Meet page speaking a line, When the operator route is read, Then Opus chunks arrive within 1 second of the line starting. Test: `apps/receptionist/test/live/voice-relay.test.ts`'
+- 'S20.11: Given the conversation ends, Then the route closes and no audio file was written. Test: `apps/receptionist/test/live/voice-relay.test.ts`'
+- 'S20.12: Given a runtime that keeps its audio to itself, Then `media.available` says `voice: false` and the UI says "Not available for this call". Test: `apps/operator-ui/test/screens/voice-listen.test.tsx`'
+- 'S20.13: Given the live view opens, Then no audio element plays until "Listen" is pressed. Test: `apps/operator-ui/test/screens/voice-listen.test.tsx`'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/channel/meet-browser/meet-page.ts
+  - apps/receptionist/src/adapters/channel/meet-browser/speech.ts
+  - apps/receptionist/src/control/exclusions.ts
+  - apps/operator-ui/src/screens/LivePanel.tsx
+risks:
+- 'Which runtimes hand their audio to Cardea is not verified for every adapter; the story lists them in the pull request.'
+references:
+- .pHive/epics/cardea-s20-live-picture-and-characters/docs/plan.md
+- .pHive/epics/cardea-s20-live-picture-and-characters/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D27, D47, D53)

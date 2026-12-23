@@ -1,0 +1,41 @@
+id: s20-rehearsal
+epic: cardea-s20-live-picture-and-characters
+title: 'The scripted room and Flayr walk of the ticket, then one real Meet check'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s20-live-layout
+- s20-give-to-assistant
+- s20-flayr-new-character
+wave: S20-W5
+action_id: S20-12
+ticket: null
+description: |
+  WHAT. The epic's done-when as one scripted acceptance test, plus one real Google Meet check recorded in `docs/live-checks.yaml`.
+  WHY. The epic is done when the whole walk works end to end, and the Meet selectors hold on the real page.
+
+  IN SCOPE.
+  - Scripted room: three participants; A says "show my video", B types it then "stop showing me", C says nothing. The operator UI gets the camera frame, the voice after Listen, A's tile, B's tile until stop, a grey card for C; nothing on disk afterwards.
+  - Scripted Flayr: link with the fake device-code Flayr, import, give to an assistant with an approval, next call shows it; "make a new one" brings a new character in.
+  - One real Meet check with two consenting people, recorded in `docs/live-checks.yaml` (date, Chrome version, what was seen, no pictures kept).
+
+  OUT OF SCOPE. Zoom, Teams and the hosted bot.
+
+  SHARED RULES. Pictures and sound are live only: in memory, latest frame only, on the operator listener behind the session's sign-in, never on the public listener, never in the event store or a log, never sent to a model, and not operations (written parity exclusion, D27). Other people's video only after they allow it, enforced in the page. Text from outside (tile names, chat and caption lines, Flayr character text) is data: plain text in the UI, `untrusted` to API and MCP clients, never an instruction (D38, D47). Turning `meetings.room_picture` to `ask`, giving a character to an assistant, refreshing a worn character and (unless proposed D112 b) storing a Flayr key need a person at the terminal; over the API, MCP or the browser they only create a pending approval (D41). Cardea calls nothing that spends money on Flayr and shows no price (D8, D66). The engine package gets no picture, Flayr or meeting code (D22). Each browser allowlist addition is pinned in `apps/operator-ui/test/contract/browser-access.test.ts`.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S20.110: Given the scripted room, Then the operator UI shows what plan section 10 lists and the install home has no new image or audio file. Test: `apps/receptionist/test/acceptance/s20-room.test.ts`'
+- 'S20.111: Given the scripted Flayr walk, Then a call after approval shows the imported character on camera. Test: `apps/receptionist/test/acceptance/s20-flayr.test.ts`'
+- 'S20.112: Given the real Meet check, Then `docs/live-checks.yaml` has an entry for s20 with the result. Test: manual, recorded in `docs/live-checks.yaml`'
+context:
+  key_files:
+  - apps/receptionist/test/acceptance
+  - docs/live-checks.yaml
+risks:
+- 'The real check needs a person and a Meet account; it is not run on hive.'
+references:
+- .pHive/epics/cardea-s20-live-picture-and-characters/docs/plan.md
+- .pHive/epics/cardea-s20-live-picture-and-characters/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D47, D53, D65, proposed D112)

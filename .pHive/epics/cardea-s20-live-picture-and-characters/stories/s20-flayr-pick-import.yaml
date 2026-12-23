@@ -1,0 +1,47 @@
+id: s20-flayr-pick-import
+epic: cardea-s20-live-picture-and-characters
+title: 'Pick a Flayr character from a list, import it into the library, refresh it from the UI'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s20-flayr-link
+- s20-characters-screen
+wave: S20-W3
+action_id: S20-10
+ticket: null
+description: |
+  WHAT. "Add from Flayr" lists the linked account's characters with stills; picking one imports it into the library; "Refresh" shows what changed and follows the approval rules.
+  WHY. The operator asked to pick a character, import it and refresh it in the UI.
+
+  IN SCOPE.
+  - List from `GET /api/v2/characters`; thumbnails fetched by the receptionist and served on the operator listener with the existing byte checks.
+  - `character.import` gains a Flayr source; importing into the library is a confirmed operation (decision 6), stated in the pull request with the change to the pinned approval list.
+  - Refresh shows the existing change preview in the UI; it gains the pending-approval path for the API, MCP and browser; refreshing a worn character needs the terminal.
+  - The adapter maps Flayr `talking` to `speaking`; unknown state tags are imported unassigned.
+  - 402 and 429 from Flayr give "Flayr says this account cannot export characters yet" and no retry loop.
+  - Browser allowlist: `character.import` (Flayr source) and `character.refresh` (request), pinned.
+
+  OUT OF SCOPE. Making a new character (s20-flayr-new-character).
+
+  SHARED RULES. Pictures and sound are live only: in memory, latest frame only, on the operator listener behind the session's sign-in, never on the public listener, never in the event store or a log, never sent to a model, and not operations (written parity exclusion, D27). Other people's video only after they allow it, enforced in the page. Text from outside (tile names, chat and caption lines, Flayr character text) is data: plain text in the UI, `untrusted` to API and MCP clients, never an instruction (D38, D47). Turning `meetings.room_picture` to `ask`, giving a character to an assistant, refreshing a worn character and (unless proposed D112 b) storing a Flayr key need a person at the terminal; over the API, MCP or the browser they only create a pending approval (D41). Cardea calls nothing that spends money on Flayr and shows no price (D8, D66). The engine package gets no picture, Flayr or meeting code (D22). Each browser allowlist addition is pinned in `apps/operator-ui/test/contract/browser-access.test.ts`.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S20.90: Given a fake Flayr with two characters, When one is picked, Then it is in the library with source Flayr and its `talking` images on `speaking`. Test: `apps/receptionist/test/character/flayr-import.test.ts`'
+- 'S20.91: Given a thumbnail that is not a PNG, JPEG or WebP, Then it is refused and not served. Test: `apps/receptionist/test/character/flayr-import.test.ts`'
+- 'S20.92: Given a refresh of a character an assistant wears, requested from the browser, Then it waits for `cardea approve`. Test: `apps/receptionist/test/control/approval-surfaces.test.ts`'
+- 'S20.93: Given the fake Flayr answers 429, Then the UI shows the plain message and the receptionist made one request. Test: `apps/receptionist/test/character/flayr-import.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/character/flayr-http.ts
+  - apps/receptionist/src/operations/ops/character.ts
+  - apps/receptionist/src/operations/ops/character-refresh.ts
+  - apps/receptionist/src/operations/ops/character-images.ts
+  - apps/receptionist/test/control/approval-surfaces.test.ts
+risks:
+- 'Flayr character text is outside text: capped, below the fixed rules, `untrusted` to API and MCP (D67).'
+references:
+- .pHive/epics/cardea-s20-live-picture-and-characters/docs/plan.md
+- .pHive/epics/cardea-s20-live-picture-and-characters/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D27, D41, D65, D66, D67)

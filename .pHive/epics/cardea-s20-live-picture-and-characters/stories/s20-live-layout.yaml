@@ -1,0 +1,47 @@
+id: s20-live-layout
+epic: cardea-s20-live-picture-and-characters
+title: 'The live view puts the picture, the character and the voice beside the transcript'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s20-camera-mirror
+- s20-voice-listen
+- s20-guest-allow
+wave: S20-W4
+action_id: S20-05
+ticket: null
+description: |
+  WHAT. `LivePanel` gets a media column: the meeting picture, the character, Listen with a level meter, and a line saying what is not shown and why.
+  WHY. The ask is the meeting picture and the character beside the running text, reusing the event stream and `CharacterPanel`.
+
+  IN SCOPE.
+  - Media column beside the transcript on wide screens; stacked above it and collapsed by default on narrow screens.
+  - Pictures are `img` elements fed from fetched blobs (the bearer header cannot go on an `img` URL); old blob URLs are revoked.
+  - A line such as "2 people have not allowed their video", from the `room.*` events; names are text, never HTML.
+  - "Not available for this kind of call" per seat (plan 4.5) instead of empty boxes.
+  - Reduced motion: the latest frame every 5 seconds.
+  - Browser allowlist: reading the live media routes, pinned in the contract test.
+
+  OUT OF SCOPE. A separate live call screen (PANT-3341).
+
+  SHARED RULES. Pictures and sound are live only: in memory, latest frame only, on the operator listener behind the session's sign-in, never on the public listener, never in the event store or a log, never sent to a model, and not operations (written parity exclusion, D27). Other people's video only after they allow it, enforced in the page. Text from outside (tile names, chat and caption lines, Flayr character text) is data: plain text in the UI, `untrusted` to API and MCP clients, never an instruction (D38, D47). Turning `meetings.room_picture` to `ask`, giving a character to an assistant, refreshing a worn character and (unless proposed D112 b) storing a Flayr key need a person at the terminal; over the API, MCP or the browser they only create a pending approval (D41). Cardea calls nothing that spends money on Flayr and shows no price (D8, D66). The engine package gets no picture, Flayr or meeting code (D22). Each browser allowlist addition is pinned in `apps/operator-ui/test/contract/browser-access.test.ts`.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S20.40: Given a session with camera, room and voice available, Then the live view shows all three beside the transcript. Test: `apps/operator-ui/test/screens/live-layout.test.tsx`'
+- 'S20.41: Given a phone call, Then the room box says "Not available for this kind of call". Test: `apps/operator-ui/test/screens/live-layout.test.tsx`'
+- 'S20.42: Given a tile name `<img src=x onerror=alert(1)>`, Then it is rendered as text. Test: `apps/operator-ui/test/screens/live-layout.test.tsx`'
+- 'S20.43: Given 20 frames, Then at most 2 blob URLs are alive at once. Test: `apps/operator-ui/test/screens/live-layout.test.tsx`'
+context:
+  key_files:
+  - apps/operator-ui/src/screens/LivePanel.tsx
+  - apps/operator-ui/src/api/events.ts
+  - apps/receptionist/src/control/ui/browser-operations.ts
+  - apps/operator-ui/test/contract/browser-access.test.ts
+risks:
+- 'A paired phone on a slow tunnel: 1 frame a second at 640x360 must not starve the event stream; the room picture pauses when the column is collapsed.'
+references:
+- .pHive/epics/cardea-s20-live-picture-and-characters/docs/plan.md
+- .pHive/epics/cardea-s20-live-picture-and-characters/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D46, D47, D48)
