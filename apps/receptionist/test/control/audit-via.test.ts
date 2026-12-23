@@ -1350,15 +1350,15 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   'update.apply': { input: {}, output: { outcome: 'current', from: '1.0.0', lines: [] } },
   'update.mode': {
     input: { mode: 'notify' },
-    output: { mode: 'off', source: 'github:mdostal/cardea', meetingWindowMinutes: 60, token: false },
+    output: { mode: 'off', source: 'github:mdostal/cardea', meetingWindowMinutes: 60, tokenStored: false },
   },
   'update.window': {
     input: { minutes: 90 },
-    output: { mode: 'off', source: 'github:mdostal/cardea', meetingWindowMinutes: 60, token: false },
+    output: { mode: 'off', source: 'github:mdostal/cardea', meetingWindowMinutes: 60, tokenStored: false },
   },
   'update.source': {
     input: { source: 'folder:/var/lib/cardea-releases' },
-    output: { mode: 'off', source: 'github:mdostal/cardea', meetingWindowMinutes: 60, token: false },
+    output: { mode: 'off', source: 'github:mdostal/cardea', meetingWindowMinutes: 60, tokenStored: false },
   },
   'update.migrate': { input: {}, output: { migrated: [], failed: [] } },
   'update.auto': { input: {}, output: { mode: 'off', lines: [] } },
