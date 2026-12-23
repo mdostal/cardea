@@ -326,3 +326,9 @@ tickets:
   PANT-3270:
     kind: fix
     why: "Gemini Live safety rerun for gemini-3.8-live and gemini-4-live (docs/research/live-gemini/2026-12-23.md); both models answer in audio only, so text_out is refused for them. Proved by test/adapters/gemini-live/pieces.test.ts."
+  PANT-3332:
+    kind: fix
+    why: "Commands in a new terminal use the home of the installed service, and a backup records the running version; proved by apps/receptionist/test/home/resolve.test.ts."
+  PANT-3335:
+    kind: test
+    why: "The phone browser test runs with the headless shell, which always reports notifications as denied."

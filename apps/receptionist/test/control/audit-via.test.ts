@@ -396,7 +396,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       slug: 'studio',
       backupDir: '/tmp/backups/studio-2026-01-01',
       manifest: {
-        cardeaVersion: '0.1.0-dev.0',
+        cardeaVersion: '0.1.0',
         slug: 'studio',
         createdAt: '2026-01-01T00:00:00.000Z',
         schemaVersion: '0007',
