@@ -202,6 +202,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "roles.assign",
+          "when": "an assistant would hold both an outside and an inside role",
+        },
+        {
           "operation": "room_sound.add",
           "when": "always",
         },

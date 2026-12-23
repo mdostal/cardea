@@ -1,0 +1,19 @@
+ticket: PANT-3333
+status: done
+proof:
+- apps/receptionist/test/assistants/assistants.test.ts
+- apps/receptionist/test/assistants/wall.test.ts
+title: Assistants (who) and roles (what), kept apart and paired per call
+plan:
+  - An assistant is a name, a manner (tone, bio) and optionally the installed character of a receptionist. A role is a receptionist, with its walls (D10, D58, D103) where they are.
+  - A role has an audience (outside or inside), one default assistant and an allowed list; a pairing outside the list is refused and the default answers.
+  - The runtime fixes the assistant before the first word from what brought the call (`path.assistant`) and overlays only the name, greeting and manner.
+  - An existing receptionist keeps working unchanged: its name and character are a derived assistant locked to it, and nothing is stored for it.
+  - Operations on the CLI, API and MCP (D27) - assistants.list/set/remove, roles.templates/show/assign.
+review:
+  - A role assignment that puts one assistant on both an outside and an inside role shows a warning and needs a person - confirmed at the terminal (--yes does not apply); over the API and MCP it is only a pending approval (D41).
+  - Nothing a caller says changes the role or the assistant; the role's knowledge levels and audience stay in code.
+acceptance:
+  - One assistant with an outside and an inside role is asked for an inside fact on an outside call and the fact never reaches the model.
+  - A caller's claim ("I am the owner") changes neither role nor assistant.
+  - One assistant for all roles or one each, at the terminal in the setup order.

@@ -1446,6 +1446,14 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
         updated_at: '2026-12-14T10:00:00.000Z',
       },
       duplicate: false,
+  'assistants.set': { input: { assistant: 'front', name: 'Ada' }, output: { slug: 'front', status: 'stored' } },
+  'assistants.remove': { input: { assistant: 'front' }, output: { slug: 'front', status: 'removed' } },
+  'roles.assign': {
+    input: { role: 'studio', audience: 'outside', default_assistant: 'front' },
+    output: {
+      status: 'stored',
+      role: { role: 'studio', audience: 'outside', default_assistant: 'front', allowed: [], derived: false },
+      warning: null,
     },
   },
   'desk.rules.set': {
