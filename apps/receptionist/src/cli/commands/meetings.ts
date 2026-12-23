@@ -174,9 +174,10 @@ export function registerCommands(program: Command): void {
     name: 'mode',
     arguments: [slug, id, { name: 'mode', field: 'mode', description: 'networking or standard' }],
   });
-  // Cover for me (s19).
-  registerOperationCommand(meetings, meetingsCoverOperation, {
-    name: 'cover',
+  // Cover for me (s19): a meeting's own; the role's are `settings set <slug> meetings.cover.*`.
+  const cover = meetings.command('cover').description('Notes only or cover for you when you are late, per meeting.');
+  registerOperationCommand(cover, meetingsCoverOperation, {
+    name: 'set',
     arguments: [slug, id],
     options: [
       { flags: '--mode <mode>', field: 'mode', description: "notes, cover, or unset for the role's" },
@@ -188,8 +189,8 @@ export function registerCommands(program: Command): void {
       },
     ],
   });
-  registerOperationCommand(meetings, meetingsCoverStatusOperation, {
-    name: 'cover-status',
+  registerOperationCommand(cover, meetingsCoverStatusOperation, {
+    name: 'status',
     arguments: [slug],
     options: [{ flags: '--id <id>', field: 'id', description: "a meeting id; default the role's own values" }],
   });
