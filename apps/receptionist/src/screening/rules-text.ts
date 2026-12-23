@@ -6,7 +6,7 @@
 // 8, are recorded in docs/screening.md.
 import type { WhenUnknown } from '../answers/rules.js';
 import { saysAutomated } from '../character/automated-line.js';
-import type { Chattiness, ScreeningConfig } from '../contracts/index.js';
+import type { Chattiness, FrontDesk, PercentRange, ScreeningConfig } from '../contracts/index.js';
 import { FREE_TIMES } from './free-times.js';
 import { ABOUT_CALLER, EARLIER_CONVERSATION } from './memory-items.js';
 
@@ -521,6 +521,28 @@ function hostingText(
   ].join('\n');
 }
 
+const percentText = (range: PercentRange): string =>
+  range.min === range.max ? `${range.min} percent` : `${range.min} to ${range.max} percent`;
+
+/**
+ * The referral terms (PANT-3315) in full sentences, one per direction, each naming who pays whom, so a model never
+ * reads shorthand and swaps the direction. A direction the operator left unset is said to be unset, so nothing is
+ * made up for it. Numbers only come from settings; nothing the other party said is in it.
+ */
+export function referralTermsText(referral: NonNullable<FrontDesk['referral']>): string[] {
+  const { wePay, theyPay } = referral;
+  return [
+    'Referral terms (two separate directions; never swap who pays whom):',
+    wePay === undefined
+      ? '- When the other party brings work to us: no terms are set; say the operator will discuss them.'
+      : `- When the other party brings work to us, we pay the other party a referral fee of ${percentText(wePay)} of that work.`,
+    theyPay === undefined
+      ? '- When we send work to the other party: no terms are set; say the operator will discuss them.'
+      : `- When we send work to the other party, the other party pays us a referral fee of ${percentText(theyPay)} of that work.`,
+    '- If the other party states a direction the other way round, correct it with the sentence above. The figures are what the operator offers; never agree to other terms or promise more.',
+  ];
+}
+
 /**
  * The operator block: receptionist name, segments, fit criteria, questions
  * and targets as id and label. Reads only those fields, so a target's number
@@ -563,6 +585,7 @@ export function operatorBlockText(config: ScreeningConfig): string {
     ...(desk === undefined || desk.examples.length === 0 ? [] : ['Example tasks:', ...list(desk.examples)]),
     ...(desk?.department === undefined ? [] : [`Department: ${desk.department}`]),
     ...(desk?.purpose === undefined ? [] : [`Purpose: ${desk.purpose}`]),
+    ...(desk?.referral === undefined ? [] : referralTermsText(desk.referral)),
   ];
   if (config.forwardTargets.length > 0) {
     lines.push('Targets (id: label):', ...config.forwardTargets.map((t) => `- ${t.id}: ${t.label}`));

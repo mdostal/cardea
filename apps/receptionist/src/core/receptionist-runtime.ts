@@ -77,7 +77,7 @@ import {
 } from '../recording/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
 import { type MeetingStance, meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.js';
-import { personaOf } from '../settings/persona.js';
+import { personaOf, referralOf } from '../settings/persona.js';
 import {
   bookingOf,
   brainOf,
@@ -290,6 +290,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         fillers: persona.fillers && (deps.trial !== undefined || deps.path.channelKind !== 'message'),
         ...(persona.department === undefined ? {} : { department: persona.department }),
         ...(persona.purpose === undefined ? {} : { purpose: persona.purpose }),
+        ...referralOf(persona),
       };
     };
     const screening = async (): Promise<ScreeningSetup> => {
