@@ -1,11 +1,12 @@
 import { randomBytes } from 'node:crypto';
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import { DIGITALOCEAN, doRegion, doSize, dropletId } from '../../adapters/host/digitalocean.js';
 import { code, HETZNER, resourceId } from '../../adapters/host/hetzner.js';
 import { cubePlan, datacenterId, IONOS, location as ionosLocation } from '../../adapters/host/ionos.js';
-import { OVH, regions, serviceName } from '../../adapters/host/ovh-us.js';
+import { OVH, OVH_WALKTHROUGH, ovhKeys, regions, serviceName } from '../../adapters/host/ovh-us.js';
 import { instanceId, VULTR, vultrPlan, vultrRegion } from '../../adapters/host/vultr.js';
 import { OrderNotPlaced } from '../../contracts/host.js';
 import { rentSummary } from '../../where/rental.js';
@@ -64,11 +65,17 @@ const target = z
   );
 const inspection = z.strictObject({ service: serviceId, state: z.string() });
 const releaseOutput = z.strictObject({ termination: z.enum(['requested', 'confirmed']), next: z.string() });
-const tokenField = { name: 'ovhAccessToken', label: 'OVH US OAuth access token', required: true };
+// The three values OVH's key page shows (PANT-3358).
+const ovhFields = [
+  { name: 'ovhApplicationKey', label: 'OVH application key', required: true },
+  { name: 'ovhApplicationSecret', label: 'OVH application secret', required: true },
+  { name: 'ovhConsumerKey', label: 'OVH consumer key', required: true },
+];
 const projectToken = { name: 'hetznerToken', label: 'Hetzner Cloud project token', required: true };
 const ionosToken = { name: 'ionosToken', label: 'IONOS Cloud API token', required: true };
 const vultrKey = { name: 'vultrApiKey', label: 'Vultr API key', required: true };
 const doToken = { name: 'digitaloceanToken', label: 'DigitalOcean API token', required: true };
+const fields = (provider: string) => (provider === OVH ? ovhFields : [field(provider)]);
 function field(provider: string) {
   return provider === HETZNER
     ? projectToken
@@ -76,16 +83,14 @@ function field(provider: string) {
       ? ionosToken
       : provider === VULTR
         ? vultrKey
-        : provider === DIGITALOCEAN
-          ? doToken
-          : tokenField;
+        : doToken;
 }
 const protectedCall = {
   surfaces,
   scopes: ['admin'],
   class: 'approval_required',
   mutates: true,
-  terminalSecrets: ({ provider }: { provider: string }) => [field(provider)],
+  terminalSecrets: ({ provider }: { provider: string }) => fields(provider),
   terminalHelp: ({ provider }: { provider: string }) =>
     provider === HETZNER
       ? 'Use a Hetzner project token. Cardea does not save it.'
@@ -95,7 +100,7 @@ const protectedCall = {
           ? 'Use a Vultr API key from Account, API. Cardea does not save it.'
           : provider === DIGITALOCEAN
             ? 'Use a DigitalOcean personal access token with read and write scope (API, Tokens). Cardea does not save it.'
-            : 'Use a short-lived OVH US OAuth access token with permission for this operation. Cardea does not save it.',
+            : OVH_WALKTHROUGH,
 } as const;
 
 function adapterFor(ctx: OperationContext, provider: string) {
@@ -113,10 +118,14 @@ function adapterFor(ctx: OperationContext, provider: string) {
   if (!adapter) throw new OperationError('No host provider available.');
   return adapter;
 }
+const TYPE_THE_KEYS = 'Approve and enter the provider token at the terminal.';
 function credential(ctx: OperationContext, provider: string, approve = true) {
-  const token = ctx.secrets?.get(field(provider).name);
+  const typed = fields(provider).map(({ name }) => ctx.secrets?.get(name)?.reveal() ?? '');
+  if (typed.some((value) => value.trim() === '')) throw new OperationError(TYPE_THE_KEYS);
+  const [first = '', second = '', third = ''] = typed;
+  const token = provider === OVH ? Secret.of(ovhKeys(first, second, third)) : ctx.secrets?.get(field(provider).name);
   if (ctx.via !== 'cli' || (approve && ctx.confirmedVia !== 'prompt') || !token?.reveal().trim())
-    throw new OperationError('Approve and enter the provider token at the terminal.');
+    throw new OperationError(TYPE_THE_KEYS);
   return token;
 }
 // Never return a provider response body or transport exception to a caller.
@@ -167,7 +176,7 @@ export const hostQuote: Operation<typeof quoteInput, typeof quoteOutput> = {
   surfaces,
   scopes: ['read'],
   mutates: false,
-  terminalSecrets: ({ provider }) => (provider === OVH || provider === VULTR ? [] : [field(provider)]),
+  terminalSecrets: ({ provider }) => (provider === OVH || provider === VULTR ? [] : fields(provider)),
   handler: (ctx, { provider, region }) =>
     call(async () => {
       const adapter = adapterFor(ctx, provider);
@@ -216,7 +225,9 @@ export const hostRent: Operation<typeof rentInput, typeof rentOutput> = {
       if (!(error instanceof OrderNotPlaced)) throw new OperationError(unknownOutcome(input.provider, label));
       await rm(pending, { force: true });
       throw new OperationError(
-        'The provider did not take the order; nothing was bought. Check the offer and permissions before retrying.',
+        error.tell !== undefined
+          ? `Nothing was bought. ${error.tell}`
+          : 'The provider did not take the order; nothing was bought. Check the offer and permissions before retrying.',
       );
     }
     await rm(pending, { force: true });
@@ -295,7 +306,7 @@ export const hostRelease: Operation<typeof target, typeof releaseOutput> = {
     provider !== OVH
       ? [field(provider)]
       : [
-          tokenField,
+          ...ovhFields,
           {
             name: 'terminationToken',
             label: 'Email confirmation token (leave blank to request termination)',

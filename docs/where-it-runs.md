@@ -61,7 +61,14 @@ A live call needs the model's first words quickly. When the timed call takes lon
 
 ## Rent a server for me (PANT-3022)
 
-Choose **Rent a server for me**, then OVH US and a US region. Setup shows the VPS-2 monthly catalog quote and leaves a pending request. Run `cardea approve <id>` at the terminal. Check the amount, region and destination receptionist before approving. Enter the OVH US OAuth access token at the hidden prompt only. Use an account allowed to order and manage VPS services. The token is used for that operation only.
+Choose **Rent a server for me**, then OVH US and a US region. Setup shows the VPS-2 monthly catalog quote and leaves a pending request. Run `cardea approve <id>` at the terminal. Check the amount, region and destination receptionist before approving. Setup shows these steps with links, and the terminal shows them again when it asks for the keys:
+
+1. Make an OVHcloud US account, or sign in: <https://us.ovhcloud.com/auth/>.
+2. Add a payment method under Billing in the [control panel](https://us.ovhcloud.com/manager/).
+3. Open OVH's key page from the link in setup. The rights are filled in; leave the validity at one day.
+4. Type the application key, application secret and consumer key at the hidden prompts. They are used for that step only and are not saved.
+
+Cardea first checks that the keys work and that the account has a payment method. If either is missing it says which step to redo, and nothing is ordered.
 
 The order uses the preferred payment method. A changed monthly rate or mismatched checkout total stops the purchase. If checkout is interrupted, check orders at OVH before trying again. Keep the order number. A delayed deployment or failed SSH connection does not cancel a paid server. Inspect it with `cardea host inspect <service>`. Once SSH works, retry just `cardea where move <slug> --host debian@<service>`.
 
