@@ -223,6 +223,7 @@ function makeRecordingRegistry(op: AnyOperation) {
           audio_kept: false,
         };
       }
+      if (op.name === 'meetings.tool') return { result: 'ended' };
       if (op.name === 'meetings.mode') return { id: 'meeting-1', mode: 'networking', changed: true };
       if (op.name.startsWith('meetings.')) return { id: 'meeting-1', state: 'scheduled', changed: true };
       if (op.name === 'knowledge.add' || op.name === 'knowledge.update') return { entry: KNOWLEDGE_ENTRY };
