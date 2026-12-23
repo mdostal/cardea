@@ -8,10 +8,14 @@
 //
 // Both need install authority: a token limited to some receptionists is refused (D10, D58).
 import { z } from 'zod';
+import { normaliseProfile } from '../../adapters/channel/linkedin-paste.js';
+import { INBOUND_TEXT_CAP } from '../../channels/text/limits.js';
 import { withApprovalsStore } from '../../control/approvals/store.js';
-import { deskRuleSchema, deskRulesSchema } from '../../desk/rules.js';
+import { DESK_SIGNING_KEY, deskBridgeHelp } from '../../core/desk.js';
+import { DESK_EVENT_TYPES, DESK_HOLD_REASONS, DESK_ITEM_STATES, type DeskItem } from '../../desk/intake.js';
+import { DESK_CATEGORIES, DESK_CLASSES, deskRuleSchema, deskRulesSchema } from '../../desk/rules.js';
 import { applyDeskRules, checkDeskProposal, DeskRulesError, readDeskRules } from '../../desk/store.js';
-import { ForbiddenOperationError, OperationError, RejectedApprovalError } from '../registry.js';
+import { ForbiddenOperationError, OperationError, RefusedOperationError, RejectedApprovalError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
 
 export const DESK_RULES_SET = 'desk.rules.set';
@@ -131,4 +135,251 @@ export const deskRulesSetOperation: Operation<typeof setInput, typeof setOutput>
   },
 };
 
-export const DESK_OPERATIONS = [deskRulesShowOperation, deskRulesSetOperation] as const;
+// ---------------------------------------------------------------------------------------------------------
+// The shared LinkedIn intake (S13.17, PANT-3240): one install-wide connection, routed by the rules above.
+//
+//   desk.connection.show       the enrolled connection, or none
+//   desk.connection.configure  enrolls or drains it; the signing key is typed at the terminal only (D41)
+//   desk.intake                a signed arrival from the local reader (API only, loopback only)
+//   desk.paste                 an arrival the operator pasted by hand
+//   desk.item.show             one item's routing decision and its history
+//
+// Nothing here sends: every delivery is a held reply the operator copies and sends by hand. No input
+// names a destination; only the approved rules do.
+
+function deskService(ctx: OperationContext) {
+  if (!ctx.services.desk) throw new RefusedOperationError('The desk is unavailable.');
+  return ctx.services.desk;
+}
+
+const connectionField = z.strictObject({
+  connection_id: z.string(),
+  provider: z.literal('linkedin'),
+  account: z.string(),
+  generation: z.number().int().min(1),
+  state: z.enum(['active', 'drained']),
+  updated_at: z.string(),
+});
+type ConnectionField = z.infer<typeof connectionField>;
+function connectionRow(c: {
+  connectionId: string;
+  account: string;
+  generation: number;
+  state: 'active' | 'drained';
+  updatedAt: string;
+}): ConnectionField {
+  return {
+    connection_id: c.connectionId,
+    provider: 'linkedin',
+    account: c.account,
+    generation: c.generation,
+    state: c.state,
+    updated_at: c.updatedAt,
+  };
+}
+
+const connectionShowInput = z.strictObject({});
+const connectionShowOutput = z.strictObject({ connection: connectionField.nullable() });
+export const deskConnectionShowOperation: Operation<typeof connectionShowInput, typeof connectionShowOutput> = {
+  name: 'desk.connection.show',
+  description:
+    "Show this install's shared LinkedIn desk connection: its id, account label, generation and state, or none when nothing is enrolled.",
+  input: connectionShowInput,
+  output: connectionShowOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  installWide: true,
+  scopes: ['read'],
+  mutates: false,
+  async handler(ctx) {
+    requireInstallAuthority(ctx, 'desk.connection.show');
+    const active = await deskService(ctx).connection(ctx.home);
+    return { connection: active ? connectionRow(active) : null };
+  },
+};
+
+/** An operator's own label for the account, not an address: letters, digits and a few separators. */
+const accountField = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}$/);
+const configureInput = z.strictObject({ mode: z.enum(['connect', 'disconnect']), account: accountField.optional() });
+const configureOutput = z.strictObject({ connection: connectionField.nullable() });
+export const deskConnectionConfigureOperation: Operation<typeof configureInput, typeof configureOutput> = {
+  name: 'desk.connection.configure',
+  description:
+    "Enroll or drain this install's one shared LinkedIn desk connection at the terminal. Connecting needs approved desk rules and a new signing key typed at the terminal; a new enrollment gets a new connection id, so messages signed for the old one are refused.",
+  input: configureInput,
+  output: configureOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  installWide: true,
+  scopes: ['admin'],
+  mutates: true,
+  class: 'approval_required',
+  confirm: {
+    required: () => true,
+    scriptable: false,
+    describe: ({ mode }) => `${mode} the shared LinkedIn desk connection of this install`,
+  },
+  terminalHelp: ({ mode }) => (mode === 'connect' ? deskBridgeHelp : undefined),
+  terminalSecrets: ({ mode }) =>
+    mode === 'connect' ? [{ name: DESK_SIGNING_KEY, label: 'Desk signing key', required: true }] : [],
+  async handler(ctx, { mode, account }) {
+    requireInstallAuthority(ctx, 'desk.connection.configure');
+    if (ctx.via !== 'cli' || ctx.confirmedVia !== 'prompt')
+      throw new RefusedOperationError('Confirm the desk connection at the terminal.');
+    const result = await deskService(ctx).configure(
+      ctx.home,
+      mode,
+      account ?? 'linkedin',
+      ctx.secrets?.get(DESK_SIGNING_KEY),
+    );
+    return { connection: result ? connectionRow(result) : null };
+  },
+};
+
+const itemField = z.strictObject({
+  id: z.string(),
+  connection_id: z.string(),
+  generation: z.number().int(),
+  source: z.literal('linkedin'),
+  revision: z.number().int(),
+  state: z.enum(DESK_ITEM_STATES),
+  rule: z.string().nullable(),
+  destination: z.string().nullable(),
+  category: z.enum(DESK_CATEGORIES).nullable(),
+  class: z.enum([...DESK_CLASSES, 'unknown']).nullable(),
+  verdict: z.enum(['clear', 'suspect']).nullable(),
+  sender_flags: z.array(z.string()),
+  hold_reason: z.enum(DESK_HOLD_REASONS).nullable(),
+  reply_id: z.string().nullable(),
+  received_at: z.string(),
+  updated_at: z.string(),
+});
+function itemRow(item: DeskItem): z.infer<typeof itemField> {
+  return {
+    id: item.id,
+    connection_id: item.connectionId,
+    generation: item.generation,
+    source: item.source,
+    revision: item.revision,
+    state: item.state,
+    rule: item.rule,
+    destination: item.destination,
+    category: item.category,
+    class: item.class,
+    verdict: item.verdict,
+    sender_flags: item.senderFlags,
+    hold_reason: item.holdReason,
+    reply_id: item.replyId,
+    received_at: item.receivedAt,
+    updated_at: item.updatedAt,
+  };
+}
+const arrivalOutput = z.strictObject({ item: itemField, duplicate: z.boolean() });
+
+const deskMessage = z.strictObject({
+  connection_id: z.string().regex(/^dc_[a-f0-9]{32}$/),
+  source: z.literal('linkedin'),
+  sender: z.string().min(1).max(2048).regex(/^\S+$/),
+  name: z
+    .string()
+    .min(1)
+    .max(128)
+    .refine((s) => !!s.trim()),
+  text: z
+    .string()
+    .min(1)
+    .max(INBOUND_TEXT_CAP)
+    .refine((s) => !!s.trim()),
+  id: z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/),
+  timestamp: z.number().int().positive(),
+  signature: z.string().regex(/^[a-f0-9]{64}$/),
+});
+export const deskIntakeOperation: Operation<typeof deskMessage, typeof arrivalOutput> = {
+  name: 'desk.intake',
+  description:
+    "Accept one signed LinkedIn message from this install's local desk reader. The desk routes it once by the approved rules and the destination holds a reply for manual sending; a repeat of the same message id is the same item.",
+  input: deskMessage,
+  output: arrivalOutput,
+  surfaces: { cli: false, api: true, mcp: false },
+  installWide: true,
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, message) {
+    requireInstallAuthority(ctx, 'desk.intake');
+    const result = await deskService(ctx).intake(ctx.home, message);
+    return { item: itemRow(result.item), duplicate: result.duplicate };
+  },
+};
+
+const pasteInput = z.strictObject({
+  profile: z
+    .string()
+    .trim()
+    .max(2048)
+    .refine((value) => !!normaliseProfile(value), 'Use a linkedin.com/in/ profile address.'),
+  name: z.string().trim().min(1).max(128),
+  text: z.string().trim().min(1).max(INBOUND_TEXT_CAP),
+  /** The same submission id is the same item: a retried paste is never routed twice. */
+  submission: z
+    .string()
+    .regex(/^[a-zA-Z0-9_-]{1,64}$/)
+    .optional(),
+});
+export const deskPasteOperation: Operation<typeof pasteInput, typeof arrivalOutput> = {
+  name: 'desk.paste',
+  description:
+    "Route one LinkedIn message the operator pasted through this install's desk. The approved rules pick the receptionist, which holds a reply for manual sending; the same paste, or the same submission id, is the same item.",
+  input: pasteInput,
+  output: arrivalOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  installWide: true,
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, input) {
+    requireInstallAuthority(ctx, 'desk.paste');
+    const result = await deskService(ctx).paste(ctx.home, input);
+    return { item: itemRow(result.item), duplicate: result.duplicate };
+  },
+};
+
+const itemShowInput = z.strictObject({ id: z.string().regex(/^di_[a-f0-9]{32}$/) });
+const itemShowOutput = z.strictObject({
+  item: itemField,
+  events: z.array(
+    z.strictObject({
+      seq: z.number().int(),
+      type: z.enum(DESK_EVENT_TYPES),
+      actor: z.enum(['router', 'operator']),
+      reason: z.string().nullable(),
+      at: z.string(),
+    }),
+  ),
+});
+export const deskItemShowOperation: Operation<typeof itemShowInput, typeof itemShowOutput> = {
+  name: 'desk.item.show',
+  description:
+    'Show one desk item: its connection, rules revision, matched rule, destination, category, class, verdict, sender flags, state, hold reason, reply id and its history of routing events. The message text itself is not kept here once delivered.',
+  input: itemShowInput,
+  output: itemShowOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  installWide: true,
+  scopes: ['read'],
+  mutates: false,
+  async handler(ctx, { id }) {
+    requireInstallAuthority(ctx, 'desk.item.show');
+    const found = await deskService(ctx).item(ctx.home, id);
+    if (!found) throw new RefusedOperationError('No such desk item.');
+    return {
+      item: itemRow(found.item),
+      events: found.events.map((e) => ({ seq: e.seq, type: e.type, actor: e.actor, reason: e.reason, at: e.at })),
+    };
+  },
+};
+
+export const DESK_OPERATIONS = [
+  deskRulesShowOperation,
+  deskRulesSetOperation,
+  deskConnectionShowOperation,
+  deskConnectionConfigureOperation,
+  deskIntakeOperation,
+  deskPasteOperation,
+  deskItemShowOperation,
+] as const;

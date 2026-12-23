@@ -16,6 +16,7 @@ import {
 import { join, resolve } from 'node:path';
 import type { Registry } from '@cardea/conversation';
 import { z } from 'zod';
+import { version } from '../core/version.js';
 import type { HomePath } from '../home/resolve.js';
 import type { AuditActor } from '../log/audit.js';
 import { newOpaqueId } from '../log/audit.js';
@@ -44,7 +45,6 @@ import { MEMORY_SNAPSHOT, originalDeskId, publishMemory, snapshotMemory, stageMe
 import { assertUnderHomeBackups, copyTreeNoSymlinks, isInsideGitWorkTree } from './paths.js';
 import { buildErasureStatement, type ErasureStatement } from './statement.js';
 
-export const CARDEA_VERSION = '0.1.0-dev.0';
 export const MANIFEST_FILE = 'manifest.json';
 export const RESTORED_PENDING_DOCTOR = 'restored_pending_doctor';
 
@@ -237,7 +237,7 @@ export async function backupReceptionist(
 
       const { adapterIds, requiredSecrets } = await collectAdapterMetadata(store, input.adapterRegistry);
       const manifest: BackupManifest = {
-        cardeaVersion: CARDEA_VERSION,
+        cardeaVersion: version,
         ...(!input.receptionistOnly ? { installMemory: true as const } : {}),
         slug,
         createdAt: (input.now ?? new Date()).toISOString(),

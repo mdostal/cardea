@@ -22,6 +22,14 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_mcp: 'Only local readers post signed messages. No model may impersonate a reader.',
   },
   {
+    name: 'desk.intake',
+    cli: false,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api: 'Only a signed local HTTP post has a loopback peer. Use desk paste for manual entry.',
+    why_not_mcp: 'Only the local desk reader posts signed messages. No model may impersonate it.',
+  },
+  {
     name: 'init',
     cli: true,
     api: false,

@@ -114,6 +114,7 @@ it('uses the authenticated API context, rejects invalid output and hides exclude
   expect(invalid.body).not.toContain('outside text');
   expect(EXCLUSIONS.map((e) => e.name)).toEqual([
     'dm.intake',
+    'desk.intake',
     'init',
     'start',
     'mcp',
