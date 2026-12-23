@@ -46,6 +46,7 @@ import { EXISTING_NUMBERS_STEP, PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from '.
 import { REACH_STEP } from './steps/reach.js';
 import { RECORDING_STEP } from './steps/recording.js';
 import { ROOM_SOUND_STEP } from './steps/room-sound.js';
+import { ASSISTANT_MODE_KEY, roleSteps } from './steps/roles.js';
 import { FORWARD_TARGET_STEP, SCREENING_STEP } from './steps/screening.js';
 import { soundStep } from './steps/sound.js';
 import {
@@ -112,6 +113,7 @@ function knownFields(registry: Registry): Map<string, PlanField> {
     joinMeetingsStep(false),
     IDENTITY_STEP,
     TYPE_STEP,
+    ...roleSteps({ [ASSISTANT_MODE_KEY]: 'shared' }),
     ...SETUP_CHOICES.map((choice) => choiceHeader(choice)),
     stackHeader([]),
     STORAGE_STEP,

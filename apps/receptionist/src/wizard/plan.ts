@@ -81,6 +81,7 @@ import {
 } from './steps/reach.js';
 import { MEETING_RECORDING_STEP, MEETING_RECORDING_UNSUPPORTED_NOTE, RECORDING_STEP } from './steps/recording.js';
 import { ROOM_SOUND_STEP } from './steps/room-sound.js';
+import { type RolesOnFile, roleSteps, roleWallNote } from './steps/roles.js';
 import { BRAIN_MODEL_KEY, forwardTargetStep, SCREENING_STEP, screeningWithBrain } from './steps/screening.js';
 import { soundStep } from './steps/sound.js';
 import {
@@ -584,6 +585,11 @@ export interface WizardPlanOptions {
    * the run is never stopped for an answer it could not use.
    */
   readonly scripted?: boolean;
+  /**
+   * The assistants and pairings stored in this install (PANT-3336): what "one for all roles" suggests and what
+   * a wall-crossing pairing is found against. Left out, nothing is stored yet.
+   */
+  readonly roles?: RolesOnFile;
 }
 
 function resolve(
@@ -928,10 +934,16 @@ function resolve(
   ];
   for (const step of stackSection) step.view.choiceIndex = SETUP_CHOICES.length;
   numberSection(stackSection, stackHead.view.title);
+  // Assistants, the role, which assistant holds it, and its knowledge, before phone, calendar and where (PANT-3336).
+  const roles = roleSteps(answers, opts?.roles).map(coreStep);
+  numberSection(roles, 'Assistants and roles');
+  const wallNote = roleWallNote(answers, opts?.roles);
+  if (wallNote !== undefined) notes.push(wallNote);
   return {
     steps: [
       coreStep(identityStep(answers, opts?.takenSlugs)),
       coreStep(TYPE_STEP),
+      ...roles,
       ...choices,
       coreStep(ROOM_SOUND_STEP),
       ...stackSection,
