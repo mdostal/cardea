@@ -1,7 +1,11 @@
 id: s6-who-else-is-talking
 epic: cardea-s6-mail-and-sellers
 title: Stay out of conversations another tool is running
-status: pending
+status: done
+ticket: PANT-2629
+proof:
+- apps/receptionist/test/adapters/outreach-check.test.ts
+- apps/receptionist/test/adapters/adapters-cli.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

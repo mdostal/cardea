@@ -1,7 +1,19 @@
 id: j3-calendar-caldav
 epic: cardea-s2-meetings
 title: 'Calendar adapter: CalDAV'
-status: pending
+status: done
+ticket: PANT-2495
+proof:
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/conformance/calendar.test.ts
+- apps/receptionist/test/wizard/calendar-caldav.test.ts
+- apps/receptionist/test/adapters/calendar/caldav.auth.test.ts
+- apps/receptionist/test/adapters/calendar/caldav.secret.test.ts
+- apps/receptionist/test/adapters/calendar/caldav.bounds.test.ts
+- apps/receptionist/test/adapters/calendar/swap.test.ts
+- apps/receptionist/test/boundary/calendar-parser-import.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

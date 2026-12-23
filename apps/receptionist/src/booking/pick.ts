@@ -36,6 +36,21 @@ function nextCalendarDay(dayKey: string): string {
   return next.toISOString().slice(0, 10);
 }
 
+const WORK_DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
+
+/**
+ * Keeps the slots inside ordinary working hours, Monday to Friday 09:00-17:00 in `timeZone`: what the calendar
+ * policy defaults to, for an operator who has imported none and a calendar that knows no hours of its own.
+ */
+export function withinWorkingHours(slots: readonly BookingSlot[], timeZone: string): BookingSlot[] {
+  return slots.filter((slot) => {
+    const start = localParts(slot.start, timeZone);
+    if (!WORK_DAYS.includes(start.weekday) || start.hour < 9) return false;
+    const minutes = slot.end === undefined ? 0 : (Date.parse(slot.end) - Date.parse(slot.start)) / 60_000;
+    return start.hour * 60 + start.minute + minutes <= 17 * 60 && start.hour < 17;
+  });
+}
+
 /** Keeps only slots at or after `nowMs + noticeHours * 3_600_000`, ordered earliest first. */
 export function filterByNotice(slots: readonly BookingSlot[], nowMs: number, noticeHours: number): BookingSlot[] {
   const cutoff = nowMs + noticeHours * 3_600_000;

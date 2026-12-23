@@ -354,6 +354,23 @@ export interface ChatMessageRow {
   at: string;
 }
 
+/**
+ * One person of a meeting's follow-up packet (PANT-2767), ids, ranks and codes only: their name, quotes,
+ * segment texts and draft line are under `untrusted` at `people[i].name`, `people[i].offer.text`,
+ * `people[i].need.text`, `people[i].segments[j].text` and `people[i].draft`.
+ */
+export interface FollowUpPerson {
+  rank: number;
+  contact: string;
+  state: 'draft' | 'approved' | 'rejected';
+  fit: number;
+  segments: { number: number }[];
+  offer: { source: 'chat' | 'transcript'; message: string } | null;
+  need: { source: 'chat' | 'transcript'; message: string } | null;
+  /** `null` when there is no suggested line; a line itself is under `untrusted`. */
+  draft?: null;
+}
+
 /** Local capture (PANT-2762): what `meetings.capture.start` opens and how the meeting was told. */
 export type CaptureTracks = 'room_and_mic' | 'mic';
 export type CaptureNotice = 'chat' | 'aloud';
@@ -822,6 +839,7 @@ export interface Operations {
     input: MeetingRef & { limit?: number; after?: number };
     output: { meeting: string; total: number; messages: ChatMessageRow[]; next: number | null };
   };
+  'meetings.followup.show': { input: MeetingRef; output: { built_at: string | null; people: FollowUpPerson[] } };
   'meetings.capture.start': {
     input: MeetingRef & { tracks?: CaptureTracks; notice?: CaptureNotice; source?: 'auto' | 'pipewire' | 'pulse' };
     output: CaptureStarted;

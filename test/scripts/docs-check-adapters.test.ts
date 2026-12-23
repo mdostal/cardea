@@ -120,6 +120,14 @@ describe('docs-check: docs/adapters.md and the README Adapters section', () => {
     }
   });
 
+  it('fails when the paper phone-channel adapter loses its heading or a gap (f4-paper-calls-adapter)', () => {
+    for (const phrase of ['Paper adapter: phone channel (Twilio-shaped)', 'websocket upgrade', 'raw-body access']) {
+      const run = docsCheck(copyWith({ adapters: without(phrase) }));
+      expect(run.status, phrase).toBe(1);
+      expect(run.stderr).toContain('adapters.md has the paper phone-channel adapter and its gap list');
+    }
+  });
+
   it('adapters.md is complete', () => {
     for (const heading of F5_SECTIONS) {
       const run = docsCheck(copyWith({ adapters: without(`## ${heading}`) }));

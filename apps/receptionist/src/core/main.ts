@@ -660,7 +660,12 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         actor: 'system',
         via: 'cli',
       });
-      await notices?.tell(slug, harvestLine(slug, id, added, incomplete));
+      // The follow-up packet (PANT-2767) rides on the same push; a packet that fails leaves the harvest line.
+      const by = { actor: 'system', via: 'cli' } as const;
+      const packet = await meetingContacts(mechanism)
+        .followUp(home, slug, id, by)
+        .catch((error: unknown) => warnFor(slug, error, 'the follow-up packet could not be built'));
+      await notices?.tell(slug, harvestLine(slug, id, added, incomplete, packet ?? undefined));
     },
     fallback: async (slug, id) => {
       await fallback.observe(home, slug, id);

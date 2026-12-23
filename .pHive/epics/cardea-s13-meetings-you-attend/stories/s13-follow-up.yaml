@@ -1,7 +1,11 @@
 id: s13-follow-up
 epic: cardea-s13-meetings-you-attend
 title: Prepare a ranked follow-up packet
-status: pending
+status: done
+proof:
+- apps/receptionist/test/meetings/follow-up.test.ts
+- apps/receptionist/test/operations/meeting-followup.test.ts
+- apps/operator-ui/test/screens/Meetings.followup.test.tsx
 methodology: bdd
 depends_on:
 - s13-contacts-sink

@@ -1,7 +1,11 @@
 id: f0-sqlite-redact
 epic: cardea-s0-foundation
 title: Add the node:sqlite adapter proof and secret and body redaction for logs
-status: pending
+status: done
+ticket: PANT-2199
+proof:
+- apps/receptionist/test/store/sqlite.test.ts
+- apps/receptionist/test/log/redact.test.ts
 complexity: small
 methodology: bdd
 depends_on:

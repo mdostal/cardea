@@ -1,0 +1,18 @@
+id: s9-live-face
+epic: cardea-s9-character
+title: "Live face prototype: a rigged 3D head drives the Google Meet camera"
+status: done
+ticket: PANT-3170
+proof:
+- apps/receptionist/test/character/live-face.test.ts
+- apps/receptionist/test/adapters/meet-browser/live-face-camera.test.ts
+- apps/receptionist/test/adapters/meet-browser-camera.test.ts
+depends_on:
+- s9-meeting-camera
+description: |
+  Shipped as PANT-3170 (pull request #361) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and the tests that prove it. The Meet camera can
+  render a rigged glTF/GLB/VRM head live (WebGL, frame budget) instead of the still images,
+  falling back to the stills. Implementation notes: docs/research/live-face.md, docs/meetings.md.
+acceptance_criteria:
+- "The tests under proof, added or changed by PANT-3170, pass in scripts/verify."

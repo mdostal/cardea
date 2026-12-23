@@ -1,7 +1,11 @@
 id: f2-operations-layer
 epic: cardea-s0-foundation
 title: Add the one operations registry that every CLI command wraps
-status: pending
+status: done
+ticket: PANT-2209
+proof:
+- apps/receptionist/test/operations/registry.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

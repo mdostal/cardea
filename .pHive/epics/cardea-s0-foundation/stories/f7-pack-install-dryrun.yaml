@@ -1,7 +1,13 @@
 id: f7-pack-install-dryrun
 epic: cardea-s0-foundation
 title: Add the local release dry-run script, tarball contents check, install test and audit exceptions
-status: pending
+status: done
+ticket: PANT-2249
+proof:
+- test/scripts/pack.test.ts
+- test/scripts/audit-check.test.ts
+- apps/receptionist/test/http/health.test.ts
+- test/repo/no-workflows.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

@@ -1,7 +1,11 @@
 id: s6-pitch-or-chance
 epic: cardea-s6-mail-and-sellers
 title: Pitch or chance, and the operator's standing offer to sellers
-status: pending
+status: done
+ticket: PANT-2621
+proof:
+- apps/receptionist/test/screening/pitch.test.ts
+- apps/receptionist/test/safety/sellers.test.ts
 complexity: high
 methodology: bdd
 depends_on:

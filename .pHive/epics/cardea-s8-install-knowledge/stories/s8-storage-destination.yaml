@@ -1,7 +1,12 @@
 id: s8-storage-destination
 epic: cardea-s8-install-knowledge
 title: Choose where the install keeps its data
-status: pending
+status: done
+ticket: PANT-2628
+proof:
+- apps/receptionist/test/wizard/storage-step.test.ts
+- apps/receptionist/test/conformance/storage.test.ts
+- apps/receptionist/test/lifecycle/storage-copy.test.ts
 complexity: medium
 methodology: bdd
 depends_on: []

@@ -1,7 +1,17 @@
 id: m5-knowledge-ops
 epic: cardea-s3-memory-rules
 title: 'Operator knowledge: offers, FAQs, experience and network statements, contacts, as operations'
-status: pending
+status: done
+ticket: PANT-2373
+proof:
+- apps/receptionist/test/knowledge/ops-add.test.ts
+- apps/receptionist/test/knowledge/ops-confirm.test.ts
+- apps/receptionist/test/knowledge/import-file.test.ts
+- apps/receptionist/test/knowledge/import-validate.test.ts
+- apps/receptionist/test/knowledge/contacts.test.ts
+- apps/receptionist/test/knowledge/unsupported.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/knowledge/untrusted-fields.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

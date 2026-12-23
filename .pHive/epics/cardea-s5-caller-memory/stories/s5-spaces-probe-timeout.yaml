@@ -1,0 +1,9 @@
+id: s5-spaces-probe-timeout
+epic: cardea-s5-caller-memory
+title: Configure the Mnemosyne spaces probe deadline
+status: done
+ticket: PANT-3260
+proof:
+- apps/receptionist/test/wizard-e2e/mnemosyne-spaces.test.ts
+acceptance_criteria:
+- Honor CARDEA_MNEMOSYNE_PROBE_TIMEOUT_MS when checking spaces during setup.

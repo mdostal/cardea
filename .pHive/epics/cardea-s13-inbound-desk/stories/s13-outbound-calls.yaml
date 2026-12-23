@@ -1,0 +1,14 @@
+id: s13-outbound-calls
+epic: cardea-s13-inbound-desk
+title: "S13.15 Outbound calls for the outbound role (Plivo) with outcomes"
+status: done
+ticket: PANT-2950
+proof:
+- apps/receptionist/test/dispatch/calls.test.ts
+- apps/receptionist/test/dispatch/engine.test.ts
+description: |
+  Shipped as PANT-2950 (pull request #366) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and the tests that prove it. Implementation
+  checks: docs/plan.md, S13.15.
+acceptance_criteria:
+- "The tests under proof, added or changed by PANT-2950, pass in scripts/verify."

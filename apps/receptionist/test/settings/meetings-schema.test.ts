@@ -209,6 +209,7 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.max_concurrent_meetings': 1,
       'meetings.keep_days': 30,
       'meetings.deaf_notice_seconds': 90,
+      'meetings.rejoin_seconds': 30,
       'meetings.opening_line': 'default',
       'meetings.display_name': 'default',
       'meetings.ai_clients_may_join': true,

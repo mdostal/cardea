@@ -1,0 +1,15 @@
+id: s1-plivo-forward-failed
+epic: cardea-s1-conversation-calls
+title: "Plivo takes a message after a forward nobody takes"
+status: done
+ticket: PANT-3090
+proof:
+- apps/receptionist/test/wizard-e2e/plivo-forward-failed.test.ts
+description: |
+  Shipped as PANT-3090 (pull request #358) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and the test that proves it. On Plivo, a fit caller
+  whose forward nobody takes is told so on a new stream that can only take a message; the call's
+  one outcome is message_taken with why forward_failed, and `cardea messages list` shows it. A
+  caller who has hung up by then is not streamed back.
+acceptance_criteria:
+- "The test under proof, added by PANT-3090, passes in scripts/verify."

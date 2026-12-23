@@ -8,7 +8,6 @@ depends_on:
 - s14-read-contract-v2
 wave: S14-W3
 action_id: S14-04
-ticket: TBD
 description: |
   WHAT. A capability `calendar_blocks` separate from the read contract: `create`, `update`, `remove` and `listMarked` over Cardea's own blocks only, a fixed error enum, a fake writer, and a conformance suite every writer passes.
   WHY. PANT-2553 ask 2. The read contract promises it never writes, and its suite proves it; that stays.

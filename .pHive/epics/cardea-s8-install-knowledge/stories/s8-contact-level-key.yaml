@@ -1,0 +1,20 @@
+id: s8-contact-level-key
+epic: cardea-s8-install-knowledge
+title: "One key for contact levels: the install contact id"
+status: done
+ticket: PANT-2883
+proof:
+- apps/operator-ui/test/screens/levels.test.tsx
+- apps/receptionist/test/adapters/channel/gmail/autonomy.test.ts
+- apps/receptionist/test/adapters/channel/gmail/triage.test.ts
+- apps/receptionist/test/control/audit-via.test.ts
+- apps/receptionist/test/handover/install-levels.test.ts
+- apps/receptionist/test/operations/registry.test.ts
+- apps/receptionist/test/store/migrate-contact-levels.test.ts
+- apps/receptionist/test/store/migrate.test.ts
+- apps/receptionist/test/store/migration-0002.test.ts
+description: |
+  Shipped as PANT-2883 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2883, pass in scripts/verify."

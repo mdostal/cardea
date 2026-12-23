@@ -8,7 +8,6 @@ depends_on:
 - s14-connections
 wave: S14-W2
 action_id: S14-07
-ticket: TBD
 description: |
   WHAT. Install-level rules `{ id, name, from, to, title, working_hours, count, days_ahead, note_mode, enabled }`, settings `blocks.max_changes_per_run` and `blocks.sync_minutes`, and operations `blocks.rules.list/show/set/enable/disable/remove`.
   WHY. PANT-2553 asks 3 and 8. Grill G8, G11.

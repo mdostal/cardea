@@ -1,0 +1,15 @@
+id: s7-review-regression-fixtures
+epic: cardea-s7-call-quality
+title: "Reviewed calls export as regression fixtures and replay in the test suite"
+status: done
+ticket: PANT-2790
+proof:
+- apps/receptionist/test/calls/review-regression.test.ts
+- apps/receptionist/test/calls/reviewed-fixtures.test.ts
+- apps/receptionist/test/wizard-e2e/review-regression.test.ts
+- apps/operator-ui/test/screens/call-review-export.test.tsx
+description: |
+  Shipped as PANT-2790 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2790, pass in scripts/verify."

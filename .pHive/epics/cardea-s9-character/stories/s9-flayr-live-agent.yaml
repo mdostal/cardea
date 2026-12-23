@@ -1,0 +1,15 @@
+id: s9-flayr-live-agent
+epic: cardea-s9-character
+title: "A Flayr character's live-agent pack maps to the character persona, and its are-you-a-person line must say it is automated"
+status: done
+ticket: PANT-2871
+proof:
+- apps/receptionist/test/adapters/character-flayr-live-agent.test.ts
+description: |
+  Shipped as PANT-2871 (pull request #331) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and the tests that prove it. character.flayr maps the
+  optional bible.liveAgent pack (greeting style, how it says no, how it hands over or takes a
+  message, chattiness, the are-you-a-person line) to the persona; a line that does not say it is
+  automated is refused. Design notes in docs/character-format.md.
+acceptance_criteria:
+- "The tests under proof, added by PANT-2871, pass in scripts/verify."

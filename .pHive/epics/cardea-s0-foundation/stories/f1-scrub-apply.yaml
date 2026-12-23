@@ -1,7 +1,11 @@
 id: f1-scrub-apply
 epic: cardea-s0-foundation
 title: Add the host-path scrub, the pre-commit hook and apply the scrub across the repository
-status: pending
+status: done
+ticket: PANT-2203
+proof:
+- test/scripts/scrub.test.ts
+- test/scripts/scan.test.ts
 complexity: medium
 methodology: bdd
 depends_on:
