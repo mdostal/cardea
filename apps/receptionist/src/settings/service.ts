@@ -39,7 +39,14 @@ import { type InstalledCharacter, readInstalledCharacter } from '../character/st
 import { OFFER_KINDS, type OfferKind } from '../contracts/screening.js';
 import { SECRETS_CAPABILITY } from '../core/adapters.js';
 import type { HomePath } from '../home/resolve.js';
-import { catalogue, grants, isOutsideLevel, type KnowledgeLevel, levelId, preservesLevels } from '../knowledge/catalogue.js';
+import {
+  catalogue,
+  grants,
+  isOutsideLevel,
+  type KnowledgeLevel,
+  levelId,
+  preservesLevels,
+} from '../knowledge/catalogue.js';
 import {
   ADAPTER_CHANGED,
   type AuditActor,
@@ -92,11 +99,11 @@ import {
 } from './context-asks.js';
 import { openInstalledRegistry, parseInstallSetting, readInstallDocument } from './install.js';
 import {
+  PERSONA_AUDIENCES,
   PERSONA_CAPS,
+  type PersonaAudience,
   type PersonaBlock,
   type PersonaSettings,
-  PERSONA_AUDIENCES,
-  type PersonaAudience,
   parseReferralRange,
   personaOf,
   REFERRAL_DIRECTIONS,
