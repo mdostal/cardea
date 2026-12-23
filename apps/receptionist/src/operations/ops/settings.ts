@@ -8,7 +8,13 @@ import { z } from 'zod';
 import { plannedRefusal } from '../../adapters/planned.js';
 import { type Autonomy, autonomyConnectionOf, autonomyRank, parseAutonomy } from '../../channels/autonomy.js';
 import { catalogue, grants, levelSchema } from '../../knowledge/catalogue.js';
-import { isCoverOn, isKeepPeriod, isRepliesHoldOff, type ProtectedBlock, protectedBlockOf } from '../../settings/protected.js';
+import {
+  isCoverOn,
+  isKeepPeriod,
+  isRepliesHoldOff,
+  type ProtectedBlock,
+  protectedBlockOf,
+} from '../../settings/protected.js';
 import type { Slug } from '../../store/slug.js';
 import { allowsPrivateCalendar } from '../../wizard/calendar-read.js';
 import {

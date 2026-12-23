@@ -10,8 +10,8 @@ import { createTerminalApprovals } from '../../../src/control/approvals/terminal
 import { createMcpServer } from '../../../src/control/mcp/server.js';
 import { MCP_UNTRUSTED_PREFACE } from '../../../src/control/untrusted.js';
 import { createMeetingsServices } from '../../../src/core/meetings.js';
-import { buildJoinerKinds } from '../../../src/meetings/joiners.js';
 import { effectiveCover } from '../../../src/meetings/cover/settings.js';
+import { buildJoinerKinds } from '../../../src/meetings/joiners.js';
 import { createMeetingStore } from '../../../src/meetings/store.js';
 import { operations } from '../../../src/operations/index.js';
 import type { OperationServices } from '../../../src/operations/types.js';
@@ -58,7 +58,7 @@ async function rig() {
   /** Turns cover on for the role the only way it can be: requested, then approved by a person. */
   const approveCover = async () => {
     const asked = await call('settings.set', { slug: 'studio', key: 'meetings.cover.mode', value: 'cover' });
-    const pending = (asked.data?.pending_approval as { id: string }).id;
+    const pending = (asked.data?.pending_approval as { id: string } | undefined)?.id;
     const done = await approvals.approve(pending, 'operator-example');
     expect(done.ok).toBe(true);
   };
@@ -70,18 +70,29 @@ describe('cover for me: the setting (s19)', () => {
     const { call, meeting } = await rig();
     const role = await call('meetings.cover.status', { slug: 'studio' });
     expect(role.isError).toBe(false);
-    expect(role.data?.cover).toEqual({ mode: 'notes', mode_from: 'role', after_minutes: 5, after_minutes_from: 'role' });
+    expect(role.data?.cover).toEqual({
+      mode: 'notes',
+      mode_from: 'role',
+      after_minutes: 5,
+      after_minutes_from: 'role',
+    });
 
     const id = await meeting();
     const one = await call('meetings.cover.status', { slug: 'studio', id });
-    expect(one.data?.cover).toEqual({ id, mode: 'notes', mode_from: 'role', after_minutes: 5, after_minutes_from: 'role' });
+    expect(one.data?.cover).toEqual({
+      id,
+      mode: 'notes',
+      mode_from: 'role',
+      after_minutes: 5,
+      after_minutes_from: 'role',
+    });
   });
 
   it('S19.02: cover over MCP is only a pending approval; the role stays notes until approved', async () => {
     const { call, roleCover, approveCover, h } = await rig();
     const asked = await call('settings.set', { slug: 'studio', key: 'meetings.cover.mode', value: 'cover' });
     expect(asked.isError).toBe(false);
-    expect((asked.data?.pending_approval as { id: string }).id).toBeTruthy();
+    expect((asked.data?.pending_approval as { id: string } | undefined)?.id).toBeTruthy();
     expect((await roleCover()).mode).toBe('notes');
     expect((await call('meetings.cover.status', { slug: 'studio' })).data?.cover).toMatchObject({ mode: 'notes' });
 
@@ -130,7 +141,9 @@ describe('cover for me: the setting (s19)', () => {
     const { call, meeting, h } = await rig();
     const id = await meeting();
     for (const value of [0, 31, 2.5]) {
-      expect((await call('meetings.cover', { slug: 'studio', id, after_minutes: value })).isError, `${value}`).toBe(true);
+      expect((await call('meetings.cover', { slug: 'studio', id, after_minutes: value })).isError, `${value}`).toBe(
+        true,
+      );
       const set = await h.service.setSetting(
         h.home,
         { slug: STUDIO, key: 'meetings.cover.after_minutes', value: String(value) },
@@ -138,13 +151,21 @@ describe('cover for me: the setting (s19)', () => {
       );
       expect(set.ok, `${value}`).toBe(false);
     }
-    expect((await call('meetings.cover.status', { slug: 'studio', id })).data?.cover).toMatchObject({ after_minutes: 5 });
+    expect((await call('meetings.cover.status', { slug: 'studio', id })).data?.cover).toMatchObject({
+      after_minutes: 5,
+    });
     for (const value of [1, 3, 30]) {
       const one = await call('meetings.cover', { slug: 'studio', id, after_minutes: value });
       expect(one.data?.cover, `${value}`).toMatchObject({ after_minutes: value, after_minutes_from: 'meeting' });
-      const set = await call('settings.set', { slug: 'studio', key: 'meetings.cover.after_minutes', value: String(value) });
+      const set = await call('settings.set', {
+        slug: 'studio',
+        key: 'meetings.cover.after_minutes',
+        value: String(value),
+      });
       expect(set.isError, `${value}`).toBe(false);
-      expect((await call('meetings.cover.status', { slug: 'studio' })).data?.cover).toMatchObject({ after_minutes: value });
+      expect((await call('meetings.cover.status', { slug: 'studio' })).data?.cover).toMatchObject({
+        after_minutes: value,
+      });
     }
   });
 });

@@ -38,12 +38,12 @@ import {
   meetingsChatListOperation,
   meetingsChatLiveOperation,
 } from '../../operations/ops/meetings-chat.js';
+import { meetingsCoverOperation, meetingsCoverStatusOperation } from '../../operations/ops/meetings-cover.js';
 import {
   meetingsFallbackDismissOperation,
   meetingsFallbackReportOperation,
   meetingsFallbackStatusOperation,
 } from '../../operations/ops/meetings-fallback.js';
-import { meetingsCoverOperation, meetingsCoverStatusOperation } from '../../operations/ops/meetings-cover.js';
 import {
   meetingsIntroApproveOperation,
   meetingsIntroDeclineOperation,

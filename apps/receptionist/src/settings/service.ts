@@ -155,8 +155,14 @@ import {
   CHATTINESS,
   type ChannelEntry,
   type Chattiness,
+  COVER_AFTER_MINUTES,
+  COVER_MODES,
+  COVER_OPERATOR_NAME_MAX,
+  COVER_OPERATOR_NAMES_MAX,
+  COVER_SPOKEN_NAME_MAX,
   chattinessSettingOf,
   connectionKey,
+  coverSpokenName,
   DIAL_IN_COUNTRIES_MAX,
   defaultRepliesHold,
   describeIssues,
@@ -167,12 +173,6 @@ import {
   INTRO_LINKS_MAX,
   INTRO_POST,
   INTRO_TEXT_MAX,
-  COVER_AFTER_MINUTES,
-  COVER_MODES,
-  COVER_OPERATOR_NAME_MAX,
-  COVER_OPERATOR_NAMES_MAX,
-  COVER_SPOKEN_NAME_MAX,
-  coverSpokenName,
   type InvitationsChoice,
   isIntroLink,
   JOIN_KINDS,
@@ -1269,8 +1269,12 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     parse: (value) => {
       if (value.trim() === 'none') return [];
       const names = listed(value);
-      const valid = names.every((name) => name.length >= 1 && name.length <= COVER_OPERATOR_NAME_MAX && SEGMENT.test(name));
-      return valid && names.length <= COVER_OPERATOR_NAMES_MAX && new Set(names).size === names.length ? names : INVALID;
+      const valid = names.every(
+        (name) => name.length >= 1 && name.length <= COVER_OPERATOR_NAME_MAX && SEGMENT.test(name),
+      );
+      return valid && names.length <= COVER_OPERATOR_NAMES_MAX && new Set(names).size === names.length
+        ? names
+        : INVALID;
     },
     read: (document) => meetingsOf(document).cover.operator_names,
     write: (document, value) => withCover(document, { operator_names: [...value] }),
@@ -1280,7 +1284,9 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     parse: (value) => {
       const trimmed = value.trim();
       if (trimmed === 'default' || trimmed === 'none') return null;
-      return trimmed.length >= 1 && trimmed.length <= COVER_SPOKEN_NAME_MAX && SEGMENT.test(trimmed) ? trimmed : INVALID;
+      return trimmed.length >= 1 && trimmed.length <= COVER_SPOKEN_NAME_MAX && SEGMENT.test(trimmed)
+        ? trimmed
+        : INVALID;
     },
     read: (document) => meetingsOf(document).cover.operator_spoken_name ?? null,
     write: (document, value) => withCover(document, { operator_spoken_name: value ?? undefined }),

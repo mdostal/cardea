@@ -16,8 +16,14 @@ import { changedBy } from './meetings-chat.js';
 import { recordIdField } from './records.js';
 
 const minutes = z
-  .number({ error: () => `after_minutes must be a whole number from ${COVER_AFTER_MINUTES.min} to ${COVER_AFTER_MINUTES.max}, or unset` })
-  .int({ error: () => `after_minutes must be a whole number from ${COVER_AFTER_MINUTES.min} to ${COVER_AFTER_MINUTES.max}, or unset` })
+  .number({
+    error: () =>
+      `after_minutes must be a whole number from ${COVER_AFTER_MINUTES.min} to ${COVER_AFTER_MINUTES.max}, or unset`,
+  })
+  .int({
+    error: () =>
+      `after_minutes must be a whole number from ${COVER_AFTER_MINUTES.min} to ${COVER_AFTER_MINUTES.max}, or unset`,
+  })
   .min(COVER_AFTER_MINUTES.min)
   .max(COVER_AFTER_MINUTES.max);
 
@@ -63,7 +69,11 @@ export const meetingsCoverOperation: Operation<typeof coverInput, typeof coverOu
   scopes: ['write'],
   mutates: true,
   async handler(ctx, { slug, id, mode, after_minutes }) {
-    const change = { id, ...(mode === undefined ? {} : { mode }), ...(after_minutes === undefined ? {} : { after_minutes }) };
+    const change = {
+      id,
+      ...(mode === undefined ? {} : { mode }),
+      ...(after_minutes === undefined ? {} : { after_minutes }),
+    };
     const result = await meetingsOf(ctx).cover(ctx.home, slug, change, changedBy(ctx));
     if (!result.ok) throw new RefusedOperationError(result.reason);
     return { cover: view(result.cover), changed: result.changed };
