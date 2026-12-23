@@ -1,6 +1,6 @@
 // Push notifications in the running service (s12-push): the webpush adapter with the install's VAPID
 // keys, the notifier following the bus, and the approvals hook. The composition root starts it. The keys
-// are read for each push, so a pair the wizard or `ui.push.key` makes later counts without a restart;
+// are read for each push, so a pair `ui.push.key` makes later counts without a restart;
 // without one there is nothing to sign with, so no push goes and nothing else changes.
 import { createWebPushAdapter, type VapidKeys } from '../adapters/push/webpush.js';
 import type { PushKind, PushPort } from '../contracts/push.js';

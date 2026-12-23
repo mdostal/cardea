@@ -60,7 +60,6 @@ import type { HomePath } from '../home/resolve.js';
 import { buildJoinerKinds, joinerChoices } from '../meetings/joiners.js';
 import { blurbField, brandField } from '../operations/ops/fields.js';
 import type { InitItem, SetupBy } from '../operations/types.js';
-import { ensureVapidKeys } from '../push/vapid.js';
 import { AUDIO_CAPABLE_CHANNELS } from '../recording/paths.js';
 import { saveInstallStorage } from '../settings/install.js';
 import {
@@ -783,13 +782,6 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
     if (committed) {
       stage = 'marking the receptionist ready';
       await finishSetup(home, slug);
-    }
-    // The install's push keys (s12-push): made once, kept on every later run. A failure here does not
-    // undo the receptionist; the service makes them when it starts.
-    try {
-      await ensureVapidKeys(backend);
-    } catch {
-      // Left to the service.
     }
     return {
       ok: true,

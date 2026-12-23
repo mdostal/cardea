@@ -144,7 +144,7 @@ const keyOutput = z.strictObject({ public_key: z.string() });
 export const uiPushKeyOperation: Operation<typeof keyInput, typeof keyOutput> = {
   name: 'ui.push.key',
   description:
-    "The install's public VAPID key, which a browser subscribes to web push with; an install set up before push gets its key pair made and stored in the secrets backend first.",
+    "The install's public VAPID key, which a browser subscribes to web push with; the first call makes the key pair and stores it in the secrets backend.",
   input: keyInput,
   output: keyOutput,
   surfaces: { cli: true, api: true, mcp: true },

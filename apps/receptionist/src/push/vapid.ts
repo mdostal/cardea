@@ -1,5 +1,6 @@
-// The install's VAPID key pair (s12-push). The wizard makes it once and keeps it in the secrets backend
-// under the install scope; the running service and `ui.push.key` read it from there. Only the public
+// The install's VAPID key pair (s12-push). `ui.push.key` makes it the first time a browser asks for it (a
+// browser cannot subscribe without it) and keeps it in the secrets backend under the install scope; the
+// running service reads it from there. The wizard does not make it: it writes only the operator's secrets. Only the public
 // key ever leaves the backend.
 import { INSTALL_SCOPE, type SecretBackend, secretKey } from '@cardea/conversation';
 import { generateVapidKeys, type VapidKeys, validVapidKeys, WEBPUSH_ADAPTER_ID } from '../adapters/push/webpush.js';
@@ -17,8 +18,8 @@ export async function readVapidKeys(backend: SecretBackend): Promise<VapidKeys |
 }
 
 /**
- * The stored pair, made and kept first when there is none (or a broken one). Re-running the wizard
- * keeps the pair it has: a new one would orphan every browser's subscription.
+ * The stored pair, made and kept first when there is none (or a broken one). A later call keeps the
+ * pair it has: a new one would orphan every browser's subscription.
  */
 export async function ensureVapidKeys(backend: SecretBackend): Promise<{ keys: VapidKeys; created: boolean }> {
   const stored = await readVapidKeys(backend);
