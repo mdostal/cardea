@@ -293,6 +293,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         ...(persona.department === undefined ? {} : { department: persona.department }),
         ...(persona.purpose === undefined ? {} : { purpose: persona.purpose }),
         ...referralOf(persona),
+        ...(persona.audience === undefined ? {} : { audience: persona.audience }),
         ...(persona.playbook === undefined ? {} : { playbook: persona.playbook }),
       };
     };

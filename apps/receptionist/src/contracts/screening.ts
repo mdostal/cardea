@@ -61,6 +61,11 @@ export interface FrontDesk {
    * direction. `wePay`: we pay them when they bring work to us; `theyPay`: they pay us when we send work to them.
    */
   referral?: Readonly<{ wePay?: PercentRange; theyPay?: PercentRange }>;
+  /**
+   * `persona.audience` (PANT-3315): `outside` speaks for the company to people outside it, `inside` is for the team.
+   * Only the sentence the model reads; the wall itself is the knowledge level, checked in code (D58).
+   */
+  audience?: 'outside' | 'inside';
   /** `persona.playbook`: how it runs a conversation, step by step. For the model only, never said aloud (PANT-3314). */
   playbook?: string;
 }
