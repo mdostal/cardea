@@ -8,6 +8,7 @@ import { setApprovalPendingHook } from '../control/approvals/store.js';
 import { listReceptionists } from '../core/init.js';
 import type { ConversationEventBus } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
+import { uiPushSubscriptions } from '../home/token.js';
 import { pushKindOn } from '../settings/schema.js';
 import { readSettings } from '../settings/service.js';
 import { readReceptionistFile } from '../store/receptionist-store.js';
@@ -27,8 +28,17 @@ export interface PushServiceOptions {
   fetch?: typeof fetch;
 }
 
+/** The handover push of one receptionist, as a live handover asks for it (live-handover.ts). */
+export interface HandoverPush {
+  /** `push.handover` on, VAPID keys stored and a subscribed session that reaches the receptionist, as now. */
+  applies(): Promise<boolean>;
+  /** Sends the urgent `{kind: 'handover', id: <session>}` push; the session's `message` push is left out. */
+  notify(sessionId: string): void;
+}
+
 export interface PushService {
   readonly notifier: PushNotifier;
+  handover(slug: string): HandoverPush;
   close(): void;
 }
 
@@ -76,6 +86,17 @@ export function startPushService(opts: PushServiceOptions): PushService {
   });
   return {
     notifier,
+    handover: (slug) => ({
+      async applies() {
+        if (!uiPushSubscriptions(opts.home).some((s) => s.receptionists.includes(slug))) return false;
+        if ((await opts.vapid().catch(() => undefined)) === undefined) return false;
+        return storedKindOn(opts.home, slug, 'handover');
+      },
+      notify(sessionId) {
+        notifier.handedOver(sessionId);
+        void notifier.notify('handover', sessionId, slug, { urgent: true });
+      },
+    }),
     close() {
       setApprovalPendingHook(undefined);
       unfollow();

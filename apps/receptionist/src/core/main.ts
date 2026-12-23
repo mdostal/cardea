@@ -103,7 +103,7 @@ import { PUBLIC_BASE_URL_KEY, readInstallSetting, storedPhoneWiring } from '../p
 import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
 import { publicRoutePath } from '../public/route-grammar.js';
-import { startPushService } from '../push/service.js';
+import { type PushService, startPushService } from '../push/service.js';
 import { readVapidKeys } from '../push/vapid.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
 import { createRepliesService } from '../replies/service.js';
@@ -586,11 +586,14 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     notify: async (slug, text) => notices?.tell(slug, text),
     warn: (slug, error, message) => logger.warn({ err: error, receptionist: slug }, message),
   });
+  // The push service starts further down; a call only asks for a handover once it is running.
+  let pushing: PushService | undefined;
   const live = createLiveSide({
     bus,
     journal,
     pairing,
     bookingRequested: (slug, request) => notices?.bookingRequested(slug, request),
+    handover: (slug) => pushing?.handover(slug),
   });
   // One adapter mechanism for the process: the public mount and the operations the UI calls share it.
   let runtime: HomeRuntime | undefined;
@@ -839,6 +842,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     publicBaseUrl: () => readInstallSetting(home, PUBLIC_BASE_URL_KEY),
     warn: (fields, message) => logger.warn(fields, message),
   });
+  pushing = push;
   const streams = createEventStream({
     bus,
     journal,

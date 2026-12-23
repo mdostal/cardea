@@ -798,8 +798,9 @@ export function pushKindOn(document: Pick<SettingsDocument, 'push'>, kind: PushK
   return document.push?.[kind] ?? true;
 }
 /** How long a handover waits for a paired device before a message is taken, in seconds. */
-export function handoverWaitSecondsOf(document: Pick<SettingsDocument, 'handover'>): number {
-  return document.handover?.wait_seconds ?? HANDOVER_WAIT_SECONDS.default;
+export function handoverWaitSecondsOf(document: object): number {
+  const { handover } = document as Partial<Pick<SettingsDocument, 'handover'>>;
+  return handover?.wait_seconds ?? HANDOVER_WAIT_SECONDS.default;
 }
 /** Whether the receptionist may speak of an earlier conversation before the caller does. Off until it is set. */
 /** The receptionist's own `chattiness`, or undefined when it sets none (the character's or `normal` applies). */
