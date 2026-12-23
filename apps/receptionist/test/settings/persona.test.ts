@@ -33,6 +33,7 @@ const KEYS = [
   'persona.examples.remove',
   'persona.department',
   'persona.purpose',
+  'persona.playbook',
 ];
 
 const persona = async (h: Awaited<ReturnType<typeof settingsHome>>) =>
@@ -156,6 +157,7 @@ describe('PANT-3003 settings: persona', () => {
       ['persona.examples.add', 'Not A Level: a task'],
       ['persona.fillers', 'sometimes'],
       ['persona.purpose', 'x'.repeat(301)],
+      ['persona.playbook', 'x'.repeat(2001)],
     ]) {
       const refused = await h.run(['settings', 'set', 'studio', key as string, value as string], person);
       expect(refused.code, `${key}=${value}`).toBe(1);

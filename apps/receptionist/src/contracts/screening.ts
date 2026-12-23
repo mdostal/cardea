@@ -56,6 +56,8 @@ export interface FrontDesk {
   department?: string;
   /** `persona.purpose`: what it is there for, in the operator's words. */
   purpose?: string;
+  /** `persona.playbook`: how it runs a conversation, step by step. For the model only, never said aloud (PANT-3314). */
+  playbook?: string;
 }
 
 /** Optional character persona imported from a character folder (operator settings only, D65). */

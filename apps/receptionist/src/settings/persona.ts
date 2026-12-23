@@ -2,7 +2,7 @@
 // Operator text only, below the fixed rules: what it offers (each tied to what it needs, so an offer that is
 // not on is never shown), example tasks for an internal receptionist (each tied to a knowledge level, so a
 // level it does not read is never shown, D58), whether it says "uhh" now and then (D56), and the department
-// and purpose a meeting screener names. The operator's own words live in their install, never in the repo.
+// and purpose a meeting screener names. The playbook (PANT-3314) says how it runs a conversation; it is never said aloud. The operator's own words live in their install, never in the repo.
 import { z } from 'zod';
 import { OFFER_KINDS, type OfferKind } from '../contracts/screening.js';
 import { levelId } from '../knowledge/catalogue.js';
@@ -14,6 +14,7 @@ export const PERSONA_CAPS = Object.freeze({
   example: 160,
   department: 60,
   purpose: 300,
+  playbook: 2000,
 });
 
 /** `persona.fillers` when the receptionist sets none: on, for a spoken conversation (operator, 17 Dec). */
@@ -45,6 +46,7 @@ export const personaBlock = z.strictObject({
     .optional(),
   department: text('persona.department', PERSONA_CAPS.department).optional(),
   purpose: text('persona.purpose', PERSONA_CAPS.purpose).optional(),
+  playbook: text('persona.playbook', PERSONA_CAPS.playbook).optional(),
 });
 
 export type PersonaBlock = z.infer<typeof personaBlock>;
@@ -56,6 +58,7 @@ export interface PersonaSettings {
   examples: readonly { level: string; text: string }[];
   department?: string;
   purpose?: string;
+  playbook?: string;
 }
 
 /** The persona settings of a document; a block that does not parse reads as the defaults. */
@@ -68,6 +71,7 @@ export function personaOf(document: object): PersonaSettings {
     examples: stored.examples ?? [],
     ...(stored.department === undefined ? {} : { department: stored.department }),
     ...(stored.purpose === undefined ? {} : { purpose: stored.purpose }),
+    ...(stored.playbook === undefined ? {} : { playbook: stored.playbook }),
   };
 }
 

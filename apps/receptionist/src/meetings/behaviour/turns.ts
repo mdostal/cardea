@@ -9,8 +9,26 @@ import { clauses, plain } from './text.js';
 
 /** Sounds that carry no words. */
 const FILLERS = new Set(['um', 'umm', 'uh', 'uhh', 'uhm', 'er', 'erm', 'hmm', 'hm', 'mm', 'mhm', 'ah', 'eh', 'oh']);
-/** Words an unfinished utterance trails off on. */
-const TRAILING = new Set(['but', 'and', 'so', 'or', 'because', 'cause', 'if', 'then', 'the', 'a', 'an', 'to', 'of']);
+/** Words an unfinished utterance trails off on ("Cool, I"). */
+const TRAILING = new Set([
+  'but',
+  'and',
+  'so',
+  'or',
+  'because',
+  'cause',
+  'if',
+  'then',
+  'the',
+  'a',
+  'an',
+  'to',
+  'of',
+  'i',
+  'im',
+  'my',
+  'our',
+]);
 /** Words a piece of a sentence starts with, cut from the rest of it ("About your name."). */
 const PIECE_START = new Set([
   'about',

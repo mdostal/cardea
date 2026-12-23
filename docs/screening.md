@@ -110,7 +110,10 @@ cardea settings set <slug> persona.fillers false
 cardea settings set <slug> persona.examples.add "role: check where an order stands"
 cardea settings set <slug> persona.department "the concierge department"
 cardea settings set <slug> persona.purpose "I help our customers and work out who is the best fit to help you."
+cardea settings set <slug> persona.playbook "Let them pitch first. Then say back what they do and ask for a one-page summary."
 ```
+
+`persona.playbook` (PANT-3314) says how the receptionist runs a conversation, in up to 2000 characters on one line. Only the model reads it: it is never said aloud and never part of the opening. Like the rest of the persona it sits below the fixed rules and changes none of them; what the receptionist may share still comes from its knowledge.
 
 `persona.fillers` (D56) lets the receptionist start a reply now and then with "uhh" or "hmm". It is on by default for a spoken conversation and never used in a typed one. With it on, the rules add one sentence and `+fillers/1` to the version:
 

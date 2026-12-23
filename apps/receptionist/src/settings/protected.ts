@@ -94,6 +94,7 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'persona.examples.remove': 'persona',
   'persona.department': 'persona',
   'persona.purpose': 'persona',
+  'persona.playbook': 'persona',
   // The operator's words a context-first ask is drafted from, the same as the standing offer (PANT-2946, G29).
   'context_asks.opening': 'context_asks',
   'context_asks.compensation': 'context_asks',
