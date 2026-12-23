@@ -62,7 +62,7 @@ export function registerCommands(program: Command): void {
         description: "the push service address from the browser's subscription",
       },
       {
-        flags: '--keys <file>',
+        flags: '--keys-file <path>',
         field: 'keys',
         read: 'json-file',
         description: 'a JSON file holding the subscription keys {"p256dh": ..., "auth": ...}',
