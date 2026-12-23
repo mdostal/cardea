@@ -189,6 +189,51 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       replay: { met: true, failures: [] },
     },
   },
+  'calls.improve': {
+    input: { slug: 'studio', id: 'call-1' },
+    output: {
+      call_id: 'call-1',
+      receptionist: 'studio',
+      applied: [],
+      proposed: [
+        {
+          proposal: 'p1',
+          setting: 'improve.style_notes',
+          kind: 'style_notes',
+          area: 'moving_on',
+          from: 52,
+          to: 66,
+          before: null,
+          after: '["Keep each reply short."]',
+          why: 'Shorter replies kept the caller on track.',
+        },
+      ],
+      held: null,
+      dropped: [{ setting: 'persona.examples', why: 'not_better' }],
+      rounds: 1,
+      spent_cents: 2,
+      stopped: 'no_change',
+      model: 'llm.example/strong-1',
+      next: 'cardea calls improve-list --slug studio',
+    },
+  },
+  'calls.improve.accept': {
+    input: { slug: 'studio', proposal: 'p1' },
+    output: { receptionist: 'studio', proposal: 'p1', version: 'v1', next: 'cardea calls improve-undo v1' },
+  },
+  'calls.improve.undo': {
+    input: { slug: 'studio', version: 'v1' },
+    output: { receptionist: 'studio', version: 'v1', next: 'cardea calls improve-list' },
+  },
+  'calls.improve.apply': {
+    input: { slug: 'studio', changes: [{ key: 'persona.purpose', after: 'Book a first call.' }] },
+    output: {
+      receptionist: 'studio',
+      version: 'v1',
+      settings: ['persona.purpose'],
+      next: 'cardea calls improve-undo v1',
+    },
+  },
   'calls.judge': {
     input: { slug: 'studio', id: 'call-1' },
     output: {

@@ -148,6 +148,7 @@ describe('migrations (B2.1, B2.4)', () => {
       '0047',
       '0048',
       '0049',
+      '0050',
     ]);
     writeFileSync(join(migrations, '0099_notes.sql'), 'create table notes (id text primary key) strict;\n');
     const planted = await openStore(receptionistDbPath(home, 'bravo'));
@@ -215,5 +216,25 @@ describe('migrations (B2.1, B2.4)', () => {
     await migrate(db, RECEPTIONIST_MIGRATIONS);
     await db.run("insert into schema_migrations values ('0099', '0099_future.sql', '2026-01-01T00:00:00.000Z')");
     await expect(migrate(db, RECEPTIONIST_MIGRATIONS)).rejects.toMatchObject({ code: 'unknown_version', file: '0099' });
+  });
+  // PR #460 review finding 1: the improve loop's migration must not share a version with a migration
+  // another open PR ships (0049_turn_times.sql, PR #449). A repeated version makes the migrator refuse
+  // every receptionist database, so the shipped set must be unique and leave 0049 free.
+  it('ships every receptionist migration under its own version, leaving 0049 for turn times', async () => {
+    const names = readdirSync(RECEPTIONIST_MIGRATIONS).filter((name) => name.endsWith('.sql'));
+    const versions = names.map((name) => name.slice(0, 4));
+    expect(new Set(versions).size).toBe(versions.length);
+    expect(names).toContain('0050_improve.sql');
+    expect(names).toContain('0049_turn_times.sql');
+    expect(names.filter((name) => name.startsWith('0049_') && name !== '0049_turn_times.sql')).toEqual([]);
+
+    // A database migrated before 0049 lands still opens, and takes 0049 later.
+    const dir = scratchDir();
+    cpSync(RECEPTIONIST_MIGRATIONS, dir, { recursive: true });
+    rmSync(join(dir, '0049_turn_times.sql'), { force: true });
+    const db = await open(':memory:');
+    await migrate(db, dir);
+    writeFileSync(join(dir, '0049_turn_times.sql'), 'create table turn_times_probe (x integer) strict;\n');
+    expect(await migrate(db, dir)).toEqual({ applied: ['0049_turn_times.sql'] });
   });
 });
