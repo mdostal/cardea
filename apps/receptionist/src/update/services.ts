@@ -30,7 +30,7 @@ import { type ApplyResult, applyUpdate, newerRelease } from './engine.js';
 import { type MigrateReport, migrateHome } from './migrate.js';
 import { judgeQuiet, meetingFacts, type Quiet, type QuietFacts } from './quiet.js';
 import { DEFAULT_UPDATE_SOURCE, folderSource, githubSource, parseSource, type ReleaseSource } from './source.js';
-import { shellTarget, type UpdateTarget } from './target.js';
+import { BACKUP_KEEP_DAYS, HEAL_APP, shellTarget, type UpdateTarget } from './target.js';
 import { trustedReleaseKeys } from './verify.js';
 import { compareVersions } from './version.js';
 
@@ -114,6 +114,11 @@ export interface UpdateServices {
   quiet(home: HomePath): Promise<QuietReport>;
   /** What the timer runs: nothing when off, a check when notify, an update when auto and quiet. */
   auto(home: HomePath): Promise<{ mode: UpdateMode; lines: string[]; result?: ApplyResult }>;
+  /**
+   * Deletes this machine's database copies kept from earlier updates, for when a caller's data is
+   * erased. A copy an unfinished update still needs is kept; `pendingKept` says so.
+   */
+  discardBackups(home: HomePath): Promise<{ pendingKept: boolean }>;
 }
 
 export interface UpdateDeps {
@@ -176,7 +181,16 @@ const FAILED_OUTCOMES: ReadonlySet<ApplyResult['outcome']> = new Set([
   'rollback_failed',
 ]);
 
-function timerUnits(home: string, node: string, cli: string): { service: string; timer: string } {
+/** A path systemd and sh both take as it is, with no quoting. */
+const PLAIN_PATH = /^\/[A-Za-z0-9._/-]+$/;
+
+function timerUnits(home: string, node: string, cli: string, base?: string): { service: string; timer: string } {
+  // A kill between the two folder moves of an update leaves app.old and no app; the CLI is in app,
+  // so the timer puts app.old back first and the next run recovers from the journal.
+  const exec =
+    base !== undefined && PLAIN_PATH.test(base) && PLAIN_PATH.test(node) && PLAIN_PATH.test(cli)
+      ? `/bin/sh -c 'cd ${base} && { ${HEAL_APP}; }; exec ${node} ${cli} update auto'`
+      : `${node} ${cli} update auto`;
   return {
     service: [
       '# Written by Cardea (cardea update mode). Holds no secret.',
@@ -186,7 +200,7 @@ function timerUnits(home: string, node: string, cli: string): { service: string;
       '[Service]',
       'Type=oneshot',
       `Environment=CARDEA_HOME=${home}`,
-      `ExecStart=${node} ${cli} update auto`,
+      `ExecStart=${exec}`,
       'UMask=0077',
       '',
     ].join('\n'),
@@ -320,6 +334,10 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
     return result.code === 0;
   };
 
+  /** One shell health check, asked once. */
+  const shellOnce = (shell: HostShell, once: string, args: string[]) => async () =>
+    (await shell.run(['sh', '-c', once, 'sh', ...args])).code === 0;
+
   async function realTarget(home: HomePath, host: string | undefined): Promise<UpdateTarget> {
     if (host !== undefined) {
       const shell = ssh(host);
@@ -341,6 +359,10 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
           kind === 'systemd'
             ? shellHealth(shell, '"$1" -e "$3" "$2" >/dev/null 2>&1', [nodePath, String(REMOTE_PORT), HEALTH_JS])
             : shellHealth(shell, `podman healthcheck run ${CONTAINER_NAME} >/dev/null 2>&1`, []),
+        answers:
+          kind === 'systemd'
+            ? shellOnce(shell, '"$1" -e "$3" "$2" >/dev/null 2>&1', [nodePath, String(REMOTE_PORT), HEALTH_JS])
+            : shellOnce(shell, `podman healthcheck run ${CONTAINER_NAME} >/dev/null 2>&1`, []),
       });
     }
     const base = localBase();
@@ -369,6 +391,48 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
         kind === 'systemd'
           ? () => localHealth(home, before)
           : shellHealth(local, `podman healthcheck run ${CONTAINER_NAME} >/dev/null 2>&1`, []),
+      answers:
+        kind === 'systemd'
+          ? () => localAnswers(home)
+          : shellOnce(local, `podman healthcheck run ${CONTAINER_NAME} >/dev/null 2>&1`, []),
+    });
+  }
+
+  /** Whether the service of `home` that runs now answers /health, asked once. */
+  async function localAnswers(home: HomePath): Promise<boolean> {
+    const service = runningService(home);
+    if (service === undefined) return false;
+    try {
+      return (await (deps.fetchImpl ?? fetch)(`${service.operatorUrl}/health`, { signal: AbortSignal.timeout(5000) }))
+        .ok;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Deletes old update copies when no update runs: auto does it as part of each update. */
+  async function pruneCopies(home: HomePath): Promise<string[]> {
+    try {
+      const removed = await copiesTarget(home).prune(BACKUP_KEEP_DAYS);
+      return removed.length === 0
+        ? []
+        : [`Deleted database copies older than ${BACKUP_KEEP_DAYS} days: ${removed.join(', ')}.`];
+    } catch {
+      return [];
+    }
+  }
+
+  /** This machine's install as a target only for its database copies: no service is needed. */
+  function copiesTarget(home: HomePath): UpdateTarget {
+    return shellTarget({
+      shell: local,
+      base: localBase(),
+      home,
+      build: 'false',
+      migrate: 'false',
+      stop: 'false',
+      start: 'false',
+      healthy: async () => false,
     });
   }
 
@@ -397,12 +461,12 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
   }
 
   /** The calls and meetings of this machine's service, or why they could not be read. */
-  async function liveFacts(home: HomePath, at: number): Promise<QuietFacts | { unreadable: string }> {
+  async function liveFacts(home: HomePath, at: number): Promise<QuietFacts | { failed: string }> {
     try {
       const liveCalls = await (deps.liveCalls ?? askLiveCalls)(home);
       return { liveCalls, ...(await meetingFacts(home, at)) };
     } catch (error) {
-      return { unreadable: `what is live could not be read (${(error as Error).message})` };
+      return { failed: `what is live could not be read (${(error as Error).message})` };
     }
   }
 
@@ -410,22 +474,31 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
     const windowMinutes = (await settings(home)).meetingWindowMinutes;
     const at = now();
     const facts = await liveFacts(home, at);
-    if ('unreadable' in facts) {
-      return { quiet: false, reason: facts.unreadable, facts: { liveCalls: 0, meetingsInProgress: 0 }, windowMinutes };
+    if ('failed' in facts) {
+      return { quiet: false, reason: facts.failed, facts: { liveCalls: 0, meetingsInProgress: 0 }, windowMinutes };
     }
     return { ...judgeQuiet(facts, { now: at, windowMinutes }), facts, windowMinutes };
   }
 
   /** What is live on a server of `cardea where move`, asked of its own service there. */
-  async function remoteQuiet(host: string): Promise<Quiet> {
+  async function remoteQuiet(host: string, person: boolean): Promise<Quiet> {
     const shell = ssh(host);
     const result = await shell.run(['sh', '-c', `"$HOME/${REMOTE_BASE}/bin/cardea" update quiet --json`]);
     try {
-      const report = JSON.parse(result.stdout) as { liveCalls?: unknown; meetingsInProgress?: unknown };
+      const report = JSON.parse(result.stdout) as {
+        liveCalls?: unknown;
+        meetingsInProgress?: unknown;
+        unreadable?: unknown;
+      };
       if (result.code === 0 && typeof report.liveCalls === 'number' && typeof report.meetingsInProgress === 'number') {
+        const unreadable = Array.isArray(report.unreadable) ? report.unreadable.map(String) : [];
         return judgeQuiet(
-          { liveCalls: report.liveCalls, meetingsInProgress: report.meetingsInProgress },
-          { now: now(), windowMinutes: 0 },
+          {
+            liveCalls: report.liveCalls,
+            meetingsInProgress: report.meetingsInProgress,
+            ...(unreadable.length === 0 ? {} : { unreadable }),
+          },
+          { now: now(), windowMinutes: 0, acceptUnreadable: person },
         );
       }
     } catch {
@@ -434,16 +507,24 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
     return { quiet: false, reason: `what is live on ${host} could not be read (cardea update quiet failed there)` };
   }
 
-  /** No call live and no meeting held: what a person's apply needs right before the stop. */
-  async function nothingLive(home: HomePath, host: string | undefined): Promise<Quiet> {
-    if (host !== undefined) return remoteQuiet(host);
+  /**
+   * No call live and no meeting held: what a person's apply needs right before the stop, and what
+   * ending an interrupted update needs. A person (`person`) goes on past a database that cannot be
+   * opened, after a warning; the timer does not.
+   */
+  async function nothingLive(home: HomePath, host: string | undefined, person: boolean): Promise<Quiet> {
+    if (host !== undefined) return remoteQuiet(host, person);
     const at = now();
     const facts = await liveFacts(home, at);
-    if ('unreadable' in facts) return { quiet: false, reason: facts.unreadable };
+    if ('failed' in facts) return { quiet: false, reason: facts.failed };
     // The window before a meeting is auto's: a person may update just before one.
     return judgeQuiet(
-      { liveCalls: facts.liveCalls, meetingsInProgress: facts.meetingsInProgress },
-      { now: at, windowMinutes: 0 },
+      {
+        liveCalls: facts.liveCalls,
+        meetingsInProgress: facts.meetingsInProgress,
+        ...(facts.unreadable === undefined ? {} : { unreadable: facts.unreadable }),
+      },
+      { now: at, windowMinutes: 0, acceptUnreadable: person },
     );
   }
 
@@ -459,7 +540,8 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
       source: await source(home),
       keys: trustedReleaseKeys(root),
       target,
-      quiet: input.whenQuiet ? () => quiet(home) : () => nothingLive(home, input.host),
+      quiet: input.whenQuiet ? () => quiet(home) : () => nothingLive(home, input.host, true),
+      live: () => nothingLive(home, input.host, !input.whenQuiet),
       ...(opts.skip === undefined ? {} : { skip: opts.skip }),
       // Only a person tries again to put back a version whose rollback failed.
       retryFailedRollback: !input.whenQuiet,
@@ -470,7 +552,8 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
 
   async function installTimer(home: HomePath): Promise<string[]> {
     if (inContainer || isInsideGitWorkTree(root)) localBase();
-    const units = timerUnits(home, node, cli);
+    const installed = basename(root.replace(/\/+$/, '')) === 'app';
+    const units = timerUnits(home, node, cli, installed ? dirname(root.replace(/\/+$/, '')) : undefined);
     for (const [file, text] of [
       [TIMER_FILES.service, units.service],
       [TIMER_FILES.timer, units.timer],
@@ -557,12 +640,14 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
       const { mode } = await settings(home);
       if (mode === 'off') return { mode, lines: ['update.mode is off: nothing to do.'] };
       if (mode === 'notify') {
+        const pruned = await pruneCopies(home);
         const releases = await source(home);
         const newer = await newerRelease(releases, deps.version);
         await store(home, UPDATE_KEYS.available, newer?.version ?? '', undefined);
         return {
           mode,
           lines: [
+            ...pruned,
             newer === undefined
               ? `Cardea ${deps.version} is the newest release.`
               : `Cardea ${newer.version} is available (running ${deps.version}); run cardea update apply.`,
@@ -577,6 +662,16 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
         result.lines.push(`Automatic updates skip ${result.to} from now on; cardea update apply tries it again.`);
       }
       return { mode, lines: result.lines, result };
+    },
+    async discardBackups(home) {
+      let target: UpdateTarget;
+      try {
+        target = copiesTarget(home);
+      } catch {
+        // A container or a developer checkout keeps no update copies on this machine.
+        return { pendingKept: false };
+      }
+      return target.discardBackups();
     },
   };
 }

@@ -200,7 +200,12 @@ async function recover(deps: ApplyDeps, journal: Journal): Promise<ApplyResult> 
   }
   const { target } = deps;
   // The new version started and may have taken calls: when it answers, the update is finished forward.
-  if (journal.state === 'running' && journal.started === true && journal.restored !== true && (await target.answers())) {
+  if (
+    journal.state === 'running' &&
+    journal.started === true &&
+    journal.restored !== true &&
+    (await target.answers())
+  ) {
     await target.finish();
     return {
       outcome: 'updated',
@@ -341,7 +346,9 @@ async function rollBack(target: UpdateTarget, journal: Journal, lines: string[])
       restored = true;
       state.restored = true;
       if (setAside !== undefined) {
-        lines.push(`The databases ${to} left are set aside in ${setAside}, not deleted: they may hold calls taken since.`);
+        lines.push(
+          `The databases ${to} left are set aside in ${setAside}, not deleted: they may hold calls taken since.`,
+        );
       }
       await target.writeJournal(JSON.stringify(state)).catch(() => undefined);
     }

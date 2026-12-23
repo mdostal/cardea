@@ -177,7 +177,14 @@ export function shellTarget(plan: TargetPlan): UpdateTarget {
     async takeOver(owner, expected) {
       const result = await run(
         'taking over the update lock',
-        ['o=$3', 'e=$(cat)', LOCK_FUNCTIONS, 'if takeover "$e"; then exit 0; fi', 'echo held', 'cat update.lock/owner 2>/dev/null || true'].join('\n'),
+        [
+          'o=$3',
+          'e=$(cat)',
+          LOCK_FUNCTIONS,
+          'if takeover "$e"; then exit 0; fi',
+          'echo held',
+          'cat update.lock/owner 2>/dev/null || true',
+        ].join('\n'),
         owner,
         new TextEncoder().encode(expected),
       );
