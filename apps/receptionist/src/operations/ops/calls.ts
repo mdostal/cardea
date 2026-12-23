@@ -147,7 +147,10 @@ export const callsShowOperation: Operation<typeof showInput, typeof showOutput> 
         memory: call.memory,
         sensitive_withheld: !sensitive,
         summary: sensitive ? call.summary : null,
-        transcript: sensitive && call.recordingState !== 'off' ? turns.map(({ atMs, ...t }) => ({ ...t, at_ms: atMs ?? null })) : null,
+        transcript:
+          sensitive && call.recordingState !== 'off'
+            ? turns.map(({ atMs, ...t }) => ({ ...t, at_ms: atMs ?? null }))
+            : null,
       },
     };
   },
