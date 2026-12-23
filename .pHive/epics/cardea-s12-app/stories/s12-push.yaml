@@ -1,7 +1,7 @@
 id: s12-push
 epic: cardea-s12-app
 title: "Push for approvals, handovers, bookings and messages, with a handover that never depends on it"
-status: pending
+status: done   # PANT-2706
 complexity: medium
 methodology: bdd
 depends_on:
