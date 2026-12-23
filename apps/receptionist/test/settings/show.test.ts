@@ -114,6 +114,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'persona.purpose                     none',
         'persona.referral.we_pay             none',
         'persona.referral.they_pay           none',
+        'persona.playbook                    none',
         'context_asks.opening                none',
         'context_asks.compensation           none',
         'context_asks.scope                  none',

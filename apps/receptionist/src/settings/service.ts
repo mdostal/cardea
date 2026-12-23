@@ -737,7 +737,7 @@ function withPersona(document: SettingsDocument, patch: Partial<PersonaBlock>): 
 }
 
 /** A one-line persona text: empty or `none` clears it. */
-const personaText = (field: 'department' | 'purpose', max: number): Settable<string> => ({
+const personaText = (field: 'department' | 'purpose' | 'playbook', max: number): Settable<string> => ({
   allowed: `1 to ${max} characters on one line, or none to clear`,
   parse: (value) => {
     const trimmed = value.trim();
@@ -808,6 +808,7 @@ function personaRows(document: SettingsDocument): SettingsView['settings'] {
         value: range === undefined ? 'none' : referralRangeText(range),
       };
     }),
+    { setting: 'persona.playbook', value: p.playbook ?? 'none' },
   ];
 }
 
@@ -1400,6 +1401,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   ...Object.fromEntries(
     REFERRAL_DIRECTIONS.map((direction) => [`persona.referral.${direction}`, referralTerm(direction)]),
   ),
+  'persona.playbook': personaText('playbook', PERSONA_CAPS.playbook),
   // The context-first ask lines (PANT-2946, S13.8, G29). Protected like the standing offer (D41).
   ...Object.fromEntries(CONTEXT_ASK_KEYS.map((key) => [`context_asks.${key}`, contextAskLine(key)])),
 });

@@ -61,6 +61,8 @@ export interface FrontDesk {
    * direction. `wePay`: we pay them when they bring work to us; `theyPay`: they pay us when we send work to them.
    */
   referral?: Readonly<{ wePay?: PercentRange; theyPay?: PercentRange }>;
+  /** `persona.playbook`: how it runs a conversation, step by step. For the model only, never said aloud (PANT-3314). */
+  playbook?: string;
 }
 
 /** A range in whole percent; `min` equals `max` for a single figure. */

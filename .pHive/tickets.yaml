@@ -308,6 +308,12 @@ tickets:
   PANT-3313:
     kind: chore
     why: "Lands finished pull requests together so the story records and the code arrive in one merge."
+  PANT-3317:
+    kind: chore
+    why: "Lands the second batch of finished pull requests in one merge."
   PANT-2729:
     kind: plan
     why: "Planned LiveKit carrying calls and meetings with room sound; built as PANT-3073 and PANT-3074, live check in PANT-3075."
+  PANT-3314:
+    kind: fix
+    why: "Host manners, a playbook setting and a Meet join that opens with a character; proved by test/meetings/behaviour.turns.test.ts, test/core/hedged-model.test.ts and test/adapters/meet-browser-camera.test.ts."

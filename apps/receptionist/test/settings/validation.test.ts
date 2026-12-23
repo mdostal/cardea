@@ -35,7 +35,7 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'sellers.signs.add, sellers.signs.remove, sellers.standing_offer, sellers.keep_limit, ' +
         'speech.pronunciations.set, speech.pronunciations.remove, room_sound.choice, room_sound.kinds, room_sound.level_dbfs, chattiness, ' +
         'persona.offers.add, persona.offers.remove, persona.fillers, persona.examples.add, persona.examples.remove, ' +
-        'persona.department, persona.purpose, persona.referral.we_pay, persona.referral.they_pay, ' +
+        'persona.department, persona.purpose, persona.referral.we_pay, persona.referral.they_pay, persona.playbook, ' +
         'context_asks.opening, context_asks.compensation, context_asks.scope, context_asks.role, context_asks.general, ' +
         'context_asks.async_video, context_asks.screener_call, context_asks.closing\n',
     );

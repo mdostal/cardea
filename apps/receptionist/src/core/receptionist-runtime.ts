@@ -99,7 +99,7 @@ import { CALENDAR_CAPABILITY } from '../wizard/steps/core.js';
 import type { ChooseAdapter, HomeRuntime } from './adapters.js';
 import { offerCallContact } from './call-contacts.js';
 import type { LiveSide } from './live-side.js';
-import { reportingModel } from './model-failures.js';
+import { hedgedModel, reportingModel } from './model-failures.js';
 
 /**
  * How the composition root reads stored settings. `cli/services.ts` supplies it over the settings
@@ -291,6 +291,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         ...(persona.department === undefined ? {} : { department: persona.department }),
         ...(persona.purpose === undefined ? {} : { purpose: persona.purpose }),
         ...referralOf(persona),
+        ...(persona.playbook === undefined ? {} : { playbook: persona.playbook }),
       };
     };
     const screening = async (): Promise<ScreeningSetup> => {
@@ -700,7 +701,11 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             return { ...config, sellers };
           },
           async llm() {
-            const model = await storedModel();
+            const stored = await storedModel();
+            // Somebody is waiting on the line: a hosted model that stalls is asked a second time (PANT-3314). A model
+            // on this machine (it has `warm`) would only get slower, and a typed channel can wait.
+            const hosted = deps.llm === undefined && stored.warm === undefined;
+            const model = hosted && deps.path.channelKind !== 'message' ? hedgedModel(stored) : stored;
             modelId = modelIdOf(model);
             warmUp(model);
             return deps.turnModel?.(model) ?? model;
