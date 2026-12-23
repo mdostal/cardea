@@ -287,3 +287,39 @@ tickets:
   PANT-3280:
     kind: test
     why: "The Meet chat test ignores stream keep-alives when counting chat frames."
+  PANT-2695:
+    kind: chore
+    why: "Launch record and licence holder; proved by test/scripts/licence.test.ts."
+  PANT-2865:
+    kind: fix
+    why: "Imported character expressions map to conversation states; proved by test/adapters/character-flayr.test.ts."
+  PANT-3217:
+    kind: epic
+    why: "Epic ticket for proven live; its work is in the stories of cardea-s14-proven-live."
+  PANT-3262:
+    kind: test
+    why: "Call latency budgets run in their own serial verify step."
+  PANT-3282:
+    kind: fix
+    why: "Meetings can be ended for everybody; the rest of the ticket stays in story s16-call-tools, still pending."
+  PANT-3303:
+    kind: fix
+    why: "A held call hears no silence or turn limit line; proved by test/takeover/held-limits.test.ts."
+  PANT-3313:
+    kind: chore
+    why: "Lands finished pull requests together so the story records and the code arrive in one merge."
+  PANT-3317:
+    kind: chore
+    why: "Lands the second batch of finished pull requests in one merge."
+  PANT-2729:
+    kind: plan
+    why: "Planned LiveKit carrying calls and meetings with room sound; built as PANT-3073 and PANT-3074, live check in PANT-3075."
+  PANT-3314:
+    kind: fix
+    why: "Host manners, a playbook setting and a Meet join that opens with a character; proved by test/meetings/behaviour.turns.test.ts, test/core/hedged-model.test.ts and test/adapters/meet-browser-camera.test.ts."
+  PANT-2805:
+    kind: fix
+    why: "The Meet joiner recovers its microphone and captions and tells removed, ended and lost apart; proved by test/adapters/meet-browser/recovery.test.ts."
+  PANT-3287:
+    kind: fix
+    why: "The improvement loop tests changes on a copy; the rest of the ticket stays in story s16-improve-loop, still pending. Proved by test/calls/improve-loop.test.ts."

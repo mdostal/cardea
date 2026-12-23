@@ -1,0 +1,26 @@
+slug: example-studio
+answers:
+  brand: "Example Studio"
+  blurb: "Design consulting for example.com clients."
+  type: incoming-calls
+  adapters.llm: llm.openai-compatible
+  llm.openai-compatible.baseUrl: "http://127.0.0.1:11434/v1"
+  llm.openai-compatible.model: llama3.2
+  stack: recommended
+  screening.fit_criteria: "A client with an active project; someone asking for a quote"
+  screening.greeting: ""
+  forward.number: "+12025550123"
+  forward.label: "the owner"
+  persona.sound: casual
+  recording.audio_default: true
+  reach.browser_voice: false
+  reach.phone: false
+meetings:
+  auto_join: trusted_organisers
+  trusted_organisers: [host@example.org]
+  select: attendee
+  invite_address: desk@example.org
+joiner:
+  adapter: channel.meet-browser
+booking:
+  create_mode: book

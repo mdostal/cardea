@@ -94,7 +94,7 @@ export function percentile(xs: readonly number[], p: number): number {
   return sorted[Math.max(0, Math.ceil(sorted.length * p) - 1)] as number;
 }
 
-/** A reply the model swallowed into Cardea's apology counts as a failed one; the old words and the new (PANT-3314). */
+/** A reply the model swallowed into Cardea's "sorry, I did not catch that" counts as a failed one. */
 const SWALLOWED = /did not catch that|took me too long/;
 
 interface SetNumbers {

@@ -48,12 +48,13 @@
                 "type": "object",
                 "properties": {
                   "onState": {},
+                  "onPeople": {},
                   "close": {},
+                  "pauseRoomSound": {},
                   "kind": {
                     "type": "string",
                     "const": "text"
                   },
-                  "pauseRoomSound": {},
                   "onUtterance": {},
                   "pcm": {},
                   "listen": {},
@@ -61,6 +62,7 @@
                   "interrupt": {},
                   "onRoom": {},
                   "sendChat": {},
+                  "canEndForAll": {},
                   "onHearing": {}
                 },
                 "required": [
@@ -76,7 +78,9 @@
                 "type": "object",
                 "properties": {
                   "onState": {},
+                  "onPeople": {},
                   "close": {},
+                  "pauseRoomSound": {},
                   "kind": {
                     "type": "string",
                     "const": "runtime"
@@ -182,6 +186,7 @@
       "max_minutes",
       "silent",
       "asked_to_leave",
+      "asked_to_end",
       "operator",
       "handed_over",
       "not_admitted",
@@ -319,12 +324,13 @@
         "type": "object",
         "properties": {
           "onState": {},
+          "onPeople": {},
           "close": {},
+          "pauseRoomSound": {},
           "kind": {
             "type": "string",
             "const": "text"
           },
-          "pauseRoomSound": {},
           "onUtterance": {},
           "pcm": {},
           "listen": {},
@@ -332,6 +338,7 @@
           "interrupt": {},
           "onRoom": {},
           "sendChat": {},
+          "canEndForAll": {},
           "onHearing": {}
         },
         "required": [
@@ -347,7 +354,9 @@
         "type": "object",
         "properties": {
           "onState": {},
+          "onPeople": {},
           "close": {},
+          "pauseRoomSound": {},
           "kind": {
             "type": "string",
             "const": "runtime"
@@ -403,7 +412,9 @@
     "type": "object",
     "properties": {
       "onState": {},
+      "onPeople": {},
       "close": {},
+      "pauseRoomSound": {},
       "kind": {
         "type": "string",
         "const": "runtime"
@@ -424,12 +435,13 @@
     "type": "object",
     "properties": {
       "onState": {},
+      "onPeople": {},
       "close": {},
+      "pauseRoomSound": {},
       "kind": {
         "type": "string",
         "const": "text"
       },
-      "pauseRoomSound": {},
       "onUtterance": {},
       "pcm": {},
       "listen": {},
@@ -437,6 +449,7 @@
       "interrupt": {},
       "onRoom": {},
       "sendChat": {},
+      "canEndForAll": {},
       "onHearing": {}
     },
     "required": [

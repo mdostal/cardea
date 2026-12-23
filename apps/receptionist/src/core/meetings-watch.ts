@@ -21,6 +21,7 @@ import { readSettings } from '../settings/service.js';
 import { openReceptionistFile } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import type { HomeRuntime } from './adapters.js';
+import type { ReadyGate } from './meeting-readiness.js';
 
 /** How often the loop looks at its meetings. Reading the calendar has its own interval. */
 export const WATCH_EVERY_MS = 5_000;
@@ -33,6 +34,8 @@ export interface MeetingWatchDeps {
   bus: Pick<ConversationEventBus, 'publishMeeting'>;
   clock: MeetingRunnerClock;
   warn(error: unknown, message: string): void;
+  /** Looks at whether the receptionist is ready before it is sent in (PANT-3284). */
+  ready?: ReadyGate['before'];
   /** Walks into a meeting the loop moved to `joining`. */
   join(meeting: StoredMeeting, target: MeetingTarget): void;
 }
@@ -98,6 +101,7 @@ export async function openMeetingWatch(deps: MeetingWatchDeps): Promise<MeetingW
     store: meetings,
     rules,
     publish,
+    ...(deps.ready === undefined ? {} : { ready: deps.ready }),
     join(meeting, target) {
       deps.join(meeting, target);
     },

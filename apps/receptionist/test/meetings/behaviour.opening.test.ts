@@ -27,11 +27,11 @@ describe('the first words in a meeting (J3.79)', () => {
     expect(h.spoken()).toHaveLength(1);
     expect(h.modelRequests()).toHaveLength(0);
     for (const line of [meetingAnnouncement(INVITED, NOTES_ONLY), meetingOpening(INVITED, NOTES_ONLY, false)]) {
-      expect(line).toContain('an AI assistant answering for Example Studio');
+      expect(line).toContain('the AI assistant for Example Studio');
     }
-    expect(opening.indexOf('AI assistant')).toBeLessThan(opening.indexOf('I am here for Example planning'));
-    expect(opening.indexOf('AI assistant')).toBeLessThan(opening.indexOf('take notes for'));
-    // Taking part in the meeting (the default stance), it asks nobody who they are.
+    expect(opening.indexOf('AI assistant')).toBeLessThan(opening.indexOf('How can I help with Example planning?'));
+    expect(opening.indexOf('AI assistant')).toBeLessThan(opening.indexOf('I take notes'));
+    // Hosting or taking part, it asks nobody who they are.
     expect(opening).not.toContain('Who is here');
     // Neither the operator's words nor the lines of a call are in it.
     expect(opening).not.toContain('Robin');

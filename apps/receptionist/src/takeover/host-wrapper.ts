@@ -75,6 +75,7 @@ function steered(inner: LiveConversation, mode: 'screen' | 'message_only', servi
     },
     stop: () => stopped.abort(),
     hold: (held) => inner.hold?.(held),
+    endsAt: () => inner.endsAt?.(),
   });
   // A conversation the engine ended takes no further action, whenever the channel gets to finish it.
   signal.addEventListener('abort', unregister, { once: true });

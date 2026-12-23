@@ -67,7 +67,7 @@ const listInput = z.strictObject({
 const listOutput = z.strictObject({
   skipped: z.array(
     z.strictObject({
-      channel: z.enum(['channel.gmail', 'channel.linkedin-paste']),
+      channel: z.enum(['channel.gmail', 'channel.imap', 'channel.linkedin-paste']),
       thread: untrusted(z.string(), { source: 'party' }),
       reason: z.enum(['marked', 'campaign', 'unknown']),
       checked_at: z.string(),

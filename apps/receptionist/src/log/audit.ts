@@ -352,10 +352,12 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^meetings\.select$/, z.enum(['attendee', 'every_event'])],
   [/^meetings\.hearing$/, z.enum(['captions', 'stt.google', 'voice_runtime'])],
   [/^meetings\.listen$/, z.enum(['conversation', 'addressed'])],
-  [/^meetings\.stance$/, z.enum(['meeting', 'screen'])],
+  [/^meetings\.stance$/, z.enum(['auto', 'host', 'meeting', 'screen'])],
   [/^meetings\.record_audio$/, z.enum(BOOLEAN_VALUES)],
   [/^meetings\.ai_clients_may_join$/, z.enum(BOOLEAN_VALUES)],
   [/^meetings\.say_title$/, z.enum(BOOLEAN_VALUES)],
+  [/^meetings\.when_not_ready$/, z.enum(['join', 'hold'])],
+  [/^meetings\.few_entries_ok$/, z.enum(BOOLEAN_VALUES)],
   // Networking mode (PANT-2766): how the intro is posted; its text and links are operator wording, never recorded.
   [/^meetings\.networking\.intro_post$/, z.enum(['ask', 'auto'])],
   [/^meetings\.networking\.chat_invites$/, z.enum(BOOLEAN_VALUES)],

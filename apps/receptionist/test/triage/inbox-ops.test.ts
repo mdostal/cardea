@@ -166,6 +166,7 @@ describe('the inbound record', () => {
     expect(heldReplySentFrom('channel.slack')).toBe('cardea');
     // With the connection's mode read (PANT-2940): only approve_before_send or auto_screen, not held, is `cardea`.
     const gmail = await hold('thread-gmail');
+    const imap = await hold('thread-imap', 'channel.imap:work');
     const slack = await hold('thread-slack', 'channel.slack');
     const connections =
       (autonomy: 'draft_only' | 'approve_before_send', responding = true) =>
@@ -174,6 +175,7 @@ describe('the inbound record', () => {
         responding,
       });
     await withStore(async (store) => {
+      expect(await replySentFrom(store, studio, imap, connections('approve_before_send'))).toBe('in_imap');
       expect(await replySentFrom(store, studio, slack, undefined)).toBe('cardea');
       expect(await replySentFrom(store, studio, gmail, undefined)).toBe('in_gmail');
       expect(await replySentFrom(store, studio, gmail, connections('draft_only'))).toBe('in_gmail');

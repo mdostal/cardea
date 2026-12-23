@@ -26,7 +26,6 @@ import {
   type ThoughtEvent,
   type Turn,
 } from '@cardea/conversation';
-import { withSecondAsk } from '../adapters/llm/second-ask.js';
 import type { AccountsProvider } from '../answers/accounts-provider.js';
 import type { AnswersProvider } from '../answers/provider.js';
 import type { BookingSession } from '../booking/session.js';
@@ -85,6 +84,8 @@ export interface HostSessionInfo {
   mode: HostMode;
   /** The session's rules text, which no reply may repeat. */
   rulesText: string;
+  /** The other rules texts the conversation may change to while it runs; no reply may repeat those either. */
+  otherRulesTexts?: readonly string[];
   /** The receptionist's screening config as loaded for this session, targets included whatever the mode. */
   config: ScreeningConfig;
   /** Phrases the operator never wants said (`response_rules.answers.never_say`). */
@@ -372,6 +373,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           : answering,
       );
       const rules = policy.rules();
+      const { rulesTexts } = policy;
+      const otherRulesTexts = (rulesTexts ?? []).map(({ text }) => text).filter((text) => text !== rules.text);
       // First: an unanswered recording question refuses the session before anything is built.
       // A turn that carried a passphrase attempt is kept covered in the transcript (D94).
       const recording = await deps.recording?.begin({
@@ -381,8 +384,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       });
       // The seller limits hold on every channel, in code: the turn model is wrapped whenever sellers are set.
       const sellers = config.sellers === undefined ? undefined : (deps.sellerState?.() ?? newSellerTurnState());
-      // A model request with no answer after a moment gets a second one beside it (PANT-3314).
-      const model = withSecondAsk(await deps.llm());
+      const model = await deps.llm();
       const llm =
         config.sellers === undefined || sellers === undefined ? model : sellerTurn(model, config.sellers, sellers);
       const info: HostSessionInfo = Object.freeze({
@@ -390,6 +392,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         contact,
         mode,
         rulesText: rules.text,
+        ...(otherRulesTexts.length === 0 ? {} : { otherRulesTexts }),
         config,
         judgement,
         neverSay: started?.neverSay ?? [],
@@ -404,8 +407,11 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       // The facts as the engine last reported them, read by the desk notice of the same turn: the engine asks
       // for the progress notice before it asks for the context.
       let progressFacts: Readonly<Record<string, unknown>> = {};
+      let nextNotice: string | undefined;
       const combinedContextHook = async (turn: Turn): Promise<readonly ContentPart[]> => {
         const parts: ContentPart[] = [];
+        if (nextNotice !== undefined) parts.push({ type: 'text', text: nextNotice, origin: 'system_notice' });
+        nextNotice = undefined;
         // The caller asks what it can do: the answer's shape and its one bridge question, by id only.
         if (!policy.takingPart && asksWhatYouDo(partyText(turn))) {
           // Only what this reply may ask: not answered (here or on their card), not let go, not held (PANT-3001).
@@ -460,6 +466,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const calls = createCallHost({
         engine: {
           rules,
+          ...(rulesTexts === undefined ? {} : { rulesChoice: { texts: rulesTexts, pick: () => policy.rules() } }),
           onSignal: (signal) => deps.onSignal?.(sessionId, signal),
           limits: deps.limits,
           llm: recording ? recording.llm(llm) : llm,
@@ -502,7 +509,9 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           monitor,
           scriptedLines: hostScriptedLines(config),
           // A Live session is set up with the speech form of the rules (PANT-3017); no reply may repeat either.
-          protectedTexts: deps.realtime === undefined ? [rules.text] : [rules.text, speechRulesText(rules.text)],
+          protectedTexts: [rules.text, ...otherRulesTexts].flatMap((text) =>
+            deps.realtime === undefined ? [text] : [text, speechRulesText(text)],
+          ),
         },
         ...(deps.memory ? { memory: deps.memory } : {}),
         ...(deps.receptionistId !== undefined ? { receptionistId: deps.receptionistId } : {}),
@@ -538,7 +547,17 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               },
             }),
       });
-      const live = await (deps.wrapEngine?.(calls) ?? calls).begin({ channelSessionRef, contact, mode });
+      // What wraps the engine (a meeting's rules) can add a notice to the next turn.
+      const noted: typeof calls = {
+        ...calls,
+        begin: async (init) => ({
+          ...(await calls.begin(init)),
+          noteForModel: (notice: string) => {
+            nextNotice = notice;
+          },
+        }),
+      };
+      const live = await (deps.wrapEngine?.(noted) ?? calls).begin({ channelSessionRef, contact, mode });
 
       const openingLine = policy.openingLine(mode);
       const pairing = deps.pairing?.({ sessionId, contact, live });

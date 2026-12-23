@@ -127,7 +127,7 @@ export function LivePanel({ now, store: given }: LivePanelProps) {
           {view.outcome ? (
             <OutcomeCard outcome={view.outcome} />
           ) : slug ? (
-            <TakeoverBar key={`c-${view.session.id}`} slug={slug} view={view} />
+            <TakeoverBar key={`c-${view.session.id}`} slug={slug} view={view} now={now} />
           ) : null}
         </div>
       ) : (

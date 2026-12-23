@@ -159,6 +159,7 @@ describe('a carrier key given later at the terminal', () => {
       'numbers.plivo.AUTH_ID': '[later]',
       'numbers.plivo.AUTH_TOKEN': '[later]',
       'numbers.plivo.number_choice': 'search_and_buy',
+      // Named as an answers file written before PANT-2932 does: the key is now asked by `stt.deepgram`.
       'channel.phone-plivo.DEEPGRAM_API_KEY': '[later]',
       'phone.buy': 'first_match',
       'public_address.provider': 'cloudflared',
@@ -175,11 +176,14 @@ describe('a carrier key given later at the terminal', () => {
       'numbers.plivo: required secret missing: AUTH_ID',
       'numbers.plivo: required secret missing: AUTH_TOKEN',
       'channel.phone-plivo: required secret missing: AUTH_TOKEN',
-      'channel.phone-plivo: required secret missing: DEEPGRAM_API_KEY',
-      'Give DEEPGRAM_API_KEY at a terminal: cardea settings wizard studio channel',
+      'stt.deepgram: required secret missing: DEEPGRAM_API_KEY',
+      'Give DEEPGRAM_API_KEY at a terminal: cardea settings wizard studio stt',
+      'studio cannot hear callers on a phone line',
     ]) {
       expect(text).toContain(missing);
     }
+    // The line's own copy of the key is optional now: it is not reported as a second missing key.
+    expect(text).not.toContain('channel.phone-plivo: required secret missing: DEEPGRAM_API_KEY');
     expect((await h.run(['start'])).err).toBe('');
     expect(reached).toEqual([]);
   });

@@ -14,31 +14,38 @@ import type { ConversationHost, LiveConversation } from '../../contracts/channel
 import { UNNAMED_SPEAKER } from '../../contracts/meeting.js';
 import { NAME_FACT } from '../../screening/policy.js';
 import { FOLLOW_UP_MS, isAddressed, isDirectQuestion, type OwnTurn } from './addressed.js';
-import { asksToLeave } from './leave-phrase.js';
+import { agreesToEnd, asksToEnd, asksToLeave } from './leave-phrase.js';
 import {
   type Kept,
+  MEETING_CLOSING_LINE,
   MEETING_DEAF_LINE,
+  MEETING_ENDING_LINE,
+  MEETING_RECAP_LINE,
   MEETING_UNCLEAR_LINE,
   type MeetingNames,
   meetingAnnouncement,
   meetingForwardFailedLine,
   meetingGoodbyeLine,
   meetingLeavingLine,
+  meetingMoveOnLines,
   meetingNameReadBack,
   meetingOpening,
   meetingRecordingAnswer,
-  type Stance,
 } from './lines.js';
+import { createStanceKeeper, type Stance, type StanceSetting } from './stance.js';
 import {
   asks,
   asksAboutRecording,
   asksForName,
+  asksForRecall,
   asksToHalt,
   deniesName,
   greets,
   greetsOnly,
+  isDeadEnd,
   isFarewell,
   isFragment,
+  isQuestion,
   probesWant,
   readableName,
   reintroduces,
@@ -49,10 +56,12 @@ import {
   sentencesOf,
   statesWant,
   unintelligible,
+  withoutEcho,
 } from './turns.js';
 
 /** The reason of the `end` event a request to leave gives; the runner leaves with it. */
 export const ASKED_TO_LEAVE = 'asked_to_leave';
+export const ASKED_TO_END = 'asked_to_end';
 /** More people than this besides the receptionist, and it speaks only when it is spoken to. */
 export const CONVERSATION_PEOPLE = 2;
 /** Where nobody reports who joins: how often the announcement is repeated. */
@@ -65,6 +74,14 @@ export const DEAF_NOTICE_MS = 90_000;
 export const REPEAT_QUESTION_TURNS = 2;
 /** The most of the fragments heard before a turn that is carried into it, in characters. */
 const HELD_MAX_CHARS = 300;
+/** How long it waits for "something else" after it said that it ends the call now. */
+export const CLOSING_QUIET_MS = 5_000;
+/** Roughly how long the wrap-up takes to say, for a way in that does not report the end of speech. */
+const CLOSING_WORDS_MS = 20_000;
+/** The most sentences of the recap before that. */
+const RECAP_SENTENCES = 3;
+const WRAP_UP_NOTICE =
+  'The call ends after this reply. Give the wrap-up in at most three short sentences: what was talked about, and the next step with who does it. Only what was said in this call. No question, no offer, no goodbye and no action.';
 /** Where nobody reports who joins, the first words to the receptionist this soon are from who was there. */
 const FIRST_WORDS_MS = 60_000;
 /** Roughly how long one character takes to say, for a way in that does not report the end of speech. */
@@ -76,8 +93,10 @@ export interface MeetingBehaviourDeps {
   greetArrivals?: boolean;
   /** `meetings.listen`. */
   listen: 'conversation' | 'addressed';
-  /** `meetings.stance`: take part in the meeting (the default), or screen it as a call. */
-  stance?: Stance;
+  /** `meetings.stance`: host the meeting, take part in it (the default here), screen it as a call, or decide. */
+  stance?: StanceSetting;
+  /** The receptionist's own account organises the meeting; read only when the stance is `auto`. */
+  organises?: boolean;
   /** `meetings.deaf_notice_seconds`, in ms; 0 never says it. */
   deafNoticeMs?: number;
   /** How many people besides the receptionist the invitation names; undefined when nobody knows. */
@@ -90,7 +109,8 @@ export interface MeetingBehaviourDeps {
 
 export interface MeetingBehaviour {
   readonly names: MeetingNames;
-  readonly stance: Stance;
+  /** How it is in the meeting now; with `auto` it changes as people come and go (PANT-3281). */
+  stance(): Stance;
   /** Raw audio has no words yet. In a group, wait for the address matcher. */
   mayInterrupt(text?: string, speaker?: string): boolean;
   /** The rules around the engine of every conversation held in this meeting. */
@@ -98,9 +118,15 @@ export interface MeetingBehaviour {
   /** The first line of a conversation: the fixed opening, or the offer to take a message. */
   openingLine(mode: 'screen' | 'message_only', kept?: Kept): string;
   /** The receptionist was let in and is about to say its opening line. */
-  joined(way: { reportsParticipants: boolean }): void;
+  joined(way: { reportsParticipants: boolean; canEndForAll?: () => Promise<boolean> }): void;
   /** The joiner reports that somebody came in. */
   participantJoined(): void;
+  /** It said that it ends the call now, and nobody held it back: true once, when it is time to end it. */
+  dueToEnd(speaking: boolean | undefined): boolean;
+  /** The joiner reports that nobody else is there. */
+  alone(): void;
+  /** The joiner counts this many people besides the receptionist. */
+  people(others: number): void;
   /** The announcement that has to be said again now, if any. Saying it is up to the caller. */
   dueAnnouncement(): string | undefined;
   /**
@@ -122,18 +148,34 @@ type NameState = 'none' | 'asked' | 'correcting' | 'confirmed';
 
 export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehaviour {
   const { names, clock } = deps;
-  const stance = deps.stance ?? 'meeting';
+  const keeper = createStanceKeeper({
+    setting: deps.stance ?? 'meeting',
+    organises: deps.organises === true,
+    invited: deps.otherAttendees,
+  });
+  const stance = () => keeper.now();
   const deafNoticeMs = deps.deafNoticeMs ?? DEAF_NOTICE_MS;
   const keptNow = (): Kept => deps.kept?.() ?? { notes: true, audio: false };
   const voices = new Set<string>();
-  let onlyAddressed =
+  /** How many others are there now, where the way in counts them. */
+  let present: number | undefined;
+  /** It answers only what is said to it: always, or since a second person spoke. */
+  const alwaysAddressed =
     deps.listen === 'addressed' || deps.operatorAttends === true || (deps.otherAttendees ?? 0) > CONVERSATION_PEOPLE;
+  // One person left of several, or one who came back under another name, is not a group.
+  const onlyAddressed = (): boolean => alwaysAddressed || (voices.size > 1 && !(present !== undefined && present <= 1));
   let reportsParticipants = true;
+  /** Whether it hosts this meeting, asked when somebody wants it ended. */
+  let canEndForAll: () => Promise<boolean> = async () => false;
+  /** When it last said, or heard somebody begin to speak after saying, that it ends the call now. */
+  let closing: number | undefined;
   /** Somebody was heard: from then on a repeated announcement does not open the conversation again. */
   let heard = false;
   let spokenTo = false;
   let announcedAt = Number.NEGATIVE_INFINITY;
   let somebodyCame = false;
+  /** The opening was said to nobody: the first to come has not missed a word of it. */
+  let openedToNobody = false;
   let last: OwnTurn | undefined;
   /** When somebody was last heard, or it came in; and whether it already said it cannot hear anyone since. */
   let heardAt = clock.now();
@@ -155,7 +197,10 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   const again = (): string => {
     announcedAt = clock.now();
     somebodyCame = false;
-    return heard ? meetingAnnouncement(names, keptNow()) : meetingOpening(names, keptNow(), !onlyAddressed, stance);
+    const whole = openedToNobody && !heard;
+    openedToNobody = false;
+    // Whoever comes later hears what it is and that it takes notes, not the whole opening again (PANT-3285).
+    return whole ? meetingOpening(names, keptNow(), !onlyAddressed(), stance()) : meetingAnnouncement(names, keptNow());
   };
 
   /** Remembers what it said: for the follow-up window, the repeated questions and the name asks. */
@@ -169,19 +214,26 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
 
   /** Whether a request for a name may still be said. */
   const mayAskName = (): boolean =>
-    name === 'correcting' || (name === 'none' && (stance === 'screen' || nameAsks === 0));
+    name === 'correcting' || (name === 'none' && (stance() === 'screen' || nameAsks === 0));
 
   /**
    * What of a reply is said (PANT-2716, PANT-3314): not a question it asked in its last two turns, not a request
    * for a name it may no longer ask for, and no goodbye or "I am leaving" unless the conversation ends with it.
-   * Its opening line introduced it, so no greeting (except back to one), introduction or "How can I help you today?" again; no
-   * question that offers a reason once somebody said theirs; and "I have noted ..." once per new fact.
+   * Hosting, not a sentence that only gives back what was heard, and one question at most (PANT-3281). Its
+   * opening line introduced it, so no greeting (except back to one), introduction or "How can I help you
+   * today?" again; no question that offers a reason once somebody said theirs; and "I have noted ..." once
+   * per new fact.
    */
-  const shape = (text: string, ending: boolean, facts = '', greetedBy = false): string => {
+  const shape = (text: string, ending: boolean, party: string, facts = '', greetedBy = false): string => {
     const kept: string[] = [];
+    const hosting = stance() === 'host';
+    const recall = asksForRecall(party);
     let askedName = false;
     let greeted = false;
-    for (const sentence of sentencesOf(text)) {
+    for (const whole of sentencesOf(text)) {
+      const sentence = hosting && !recall ? withoutEcho(whole) : whole;
+      if (sentence === '') continue;
+      if (hosting && isQuestion(sentence) && kept.some(isQuestion)) continue;
       if (!ending && (isFarewell(sentence) || saysLeaving(sentence))) continue;
       if (reintroduces(sentence, names.receptionistName)) {
         // A greeting answers a greeting, once; otherwise it is a restart.
@@ -206,6 +258,23 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
 
   /** True when what was heard could not have been words said to it: another script than its own lines. */
   const noise = (text: string): boolean => unintelligible(text, opening ?? meetingAnnouncement(names, keptNow()));
+
+  /**
+   * Hosting, a reply that leads nowhere gets one question that moves the call on (PANT-3281): nothing was left
+   * of it but an echo, or it only says that it cannot or does not know. `reply` is what the model said, `out`
+   * what is left of it. A dropped goodbye or a repeated question is not a dead end: then it stays quiet.
+   */
+  let movedOn = 0;
+  const moveOn = (reply: string, out: string): string => {
+    if (stance() !== 'host') return out;
+    const left = sentencesOf(out);
+    const echoed = sentencesOf(reply).some((sentence) => withoutEcho(sentence) !== sentence);
+    if (left.length === 0 ? !echoed : !left.every(isDeadEnd)) return out;
+    const lines = meetingMoveOnLines(names.answersFor);
+    const next = lines[movedOn % lines.length] as string;
+    movedOn += 1;
+    return `${out} ${next}`.trim();
+  };
 
   /** True for words that get no reply of their own. Before its first answer it waits for one to its opening line. */
   const fragment = (text: string): boolean => {
@@ -246,21 +315,68 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     /** The facts recorded so far, as one string that changes when a fact is added or changed. */
     const factsNow = (): string => JSON.stringify(inner.facts?.() ?? {});
 
+    /** The wrap-up: the model's recap without questions, then the fixed words that the call ends now. */
+    async function* closeCall(turn: Turn, signal: AbortSignal): AsyncGenerator<ReplyEvent> {
+      let recap = '';
+      inner.noteForModel?.(WRAP_UP_NOTICE);
+      for await (const event of inner.handler(turn, signal)) {
+        if (event.type === 'reply') recap = `${recap} ${textOf(event.reply.parts)}`.trim();
+        // Its own end is not passed on: the closing words come first.
+        else if (event.type !== 'end') yield event;
+      }
+      // The model may decide the end itself, against the notice. That is over at once and stops the turn: the
+      // closing words are still said, and nobody is asked for something else.
+      const decided = inner.outcome() !== undefined;
+      if (signal.aborted && !decided) return;
+      const kept = sentencesOf(recap)
+        .filter((sentence) => !asks(sentence) && !isFarewell(sentence))
+        .slice(0, RECAP_SENTENCES);
+      const summary = kept.length === 0 ? MEETING_RECAP_LINE : kept.join(' ');
+      if (decided) {
+        leaving = true;
+        yield line(`${summary} ${MEETING_ENDING_LINE}`);
+        yield { type: 'end', sessionId, reason: ASKED_TO_END };
+        return;
+      }
+      const words = `${summary} ${MEETING_CLOSING_LINE}`;
+      if (recap === '') inner.noteExchange?.({ said: words });
+      else inner.noteInterrupted?.(words);
+      yield* answer(words);
+      closing = clock.now();
+    }
+
     async function* handler(turn: Turn, signal: AbortSignal): AsyncGenerator<ReplyEvent> {
       const text = textOf(turn.parts);
       if (leaving) return;
       if (speaker !== undefined && speaker !== UNNAMED_SPEAKER) voices.add(speaker);
       speaker = undefined;
-      // A second person speaks: from here on it is a group, and it does not talk over it.
-      if (voices.size > 1) onlyAddressed = true;
+      // While a second person who spoke is there it is a group, and it does not talk over it.
+      keeper.voices(voices.size);
       heard = true;
       heardAt = clock.now();
       deafSaid = false;
 
-      if (asksToLeave(text, { receptionistName: names.receptionistName, group: onlyAddressed })) {
+      if (asksToLeave(text, { receptionistName: names.receptionistName, group: onlyAddressed() })) {
         leaving = true;
         yield line(meetingLeavingLine(names.receptionistName, names.openingLine !== undefined));
         yield { type: 'end', sessionId, reason: ASKED_TO_LEAVE };
+        return;
+      }
+      // Ending it for everybody (D104): only as the host. It sums the call up, says that it ends it now unless there
+      // is something else, and then ends it: at once after "okay" or "bye", or after a short quiet. Anything else
+      // that is said goes on with the call.
+      const wasClosing = closing;
+      const wantsEnd = asksToEnd(text, { receptionistName: names.receptionistName, group: onlyAddressed() });
+      closing = undefined;
+      if (wasClosing !== undefined && (wantsEnd || agreesToEnd(text))) {
+        leaving = true;
+        inner.noteExchange?.({ party: turn });
+        yield line(MEETING_ENDING_LINE);
+        yield { type: 'end', sessionId, reason: ASKED_TO_END };
+        return;
+      }
+      if (wantsEnd && inner.outcome() === undefined && (await canEndForAll().catch(() => false))) {
+        yield* closeCall(turn, signal);
         return;
       }
       // Decided already (the operator was asked to come): nothing is answered, and nothing is counted.
@@ -270,11 +386,11 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       if (noise(text)) {
         inner.noteActivity?.();
         unclear += 1;
-        if (unclear === 2 && !onlyAddressed) yield* answer(MEETING_UNCLEAR_LINE);
+        if (unclear === 2 && !onlyAddressed()) yield* answer(MEETING_UNCLEAR_LINE);
         return;
       }
       unclear = 0;
-      if (onlyAddressed && !isAddressed(text, names.receptionistName, last, clock.now())) {
+      if (onlyAddressed() && !isAddressed(text, names.receptionistName, last, clock.now())) {
         inner.noteActivity?.();
         return;
       }
@@ -290,6 +406,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       if (fragment(text)) {
         held = `${held} ${text}`.trim().slice(-HELD_MAX_CHARS);
         inner.noteActivity?.();
+        // "Um" does not hold the end back for good: the short quiet starts again.
+        if (wasClosing !== undefined) closing = clock.now();
         return;
       }
       const whole: Turn =
@@ -313,7 +431,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       let ended = false;
       for await (const event of inner.handler(whole, signal)) {
         if (event.type === 'reply') {
-          const earlier = reply === undefined ? '' : shape(reply, false, factsNow(), greetedBy);
+          const earlier = reply === undefined ? '' : shape(reply, false, text, factsNow(), greetedBy);
           if (earlier !== '') yield* answer(earlier);
           reply = textOf(event.reply.parts);
           continue;
@@ -322,7 +440,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
           ended = true;
           // The last words of a conversation that ends here are said as they are.
           if (reply !== undefined) {
-            const closing = shape(reply, true, factsNow(), greetedBy);
+            const closing = shape(reply, true, text, factsNow(), greetedBy);
             if (closing !== '') yield* answer(closing);
             reply = undefined;
           }
@@ -337,7 +455,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       // A name given now is read back once: the captions mishear names. A correction is taken as it is.
       const given = nameNow();
       if (name === 'correcting' && given !== undefined && given !== nameBefore) name = 'confirmed';
-      let out = reply === undefined ? '' : shape(reply, false, factsNow(), greetedBy);
+      let out = reply === undefined ? '' : moveOn(reply, shape(reply, false, text, factsNow(), greetedBy));
       if (name === 'none' && given !== undefined) {
         name = 'asked';
         // One question at a time: the read-back is it.
@@ -378,8 +496,11 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     names,
     stance,
     mayInterrupt(text, speaker) {
+      // Somebody starts to speak while it closes: the quiet it waits for starts again.
+      if (closing !== undefined) closing = clock.now();
       const label = speaker?.trim();
-      const group = onlyAddressed || (label && label !== UNNAMED_SPEAKER && voices.size > 0 && !voices.has(label));
+      const another = label && label !== UNNAMED_SPEAKER && voices.size > 0 && !voices.has(label);
+      const group = onlyAddressed() || (another && !(present !== undefined && present <= 1));
       // Noise is never answered, so it does not cut its words off either.
       if (text !== undefined && noise(text)) return false;
       // Words that are not answered would leave silence where the reply was: "..., to be honest."
@@ -387,31 +508,59 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       return (
         text !== undefined &&
         (isAddressed(text, names.receptionistName, last, clock.now()) ||
-          asksToLeave(text, { receptionistName: names.receptionistName, group: true }))
+          asksToLeave(text, { receptionistName: names.receptionistName, group: true }) ||
+          asksToEnd(text, { receptionistName: names.receptionistName, group: true }))
       );
     },
     wrap: (host) => ({ begin: async (init) => wrapped(await host.begin(init)) }),
     openingLine: (mode, kept = keptNow()) => {
       opening =
         mode === 'screen'
-          ? meetingOpening(names, kept, !onlyAddressed, stance)
+          ? meetingOpening(names, kept, !onlyAddressed(), stance())
           : meetingForwardFailedLine(names.answersFor);
       return opening;
     },
     joined(way) {
       reportsParticipants = way.reportsParticipants;
+      if (way.canEndForAll !== undefined) canEndForAll = way.canEndForAll;
       announcedAt = clock.now();
       heardAt = clock.now();
     },
     participantJoined() {
+      // The time it was alone is not time in which it could not hear anybody.
+      if (keeper.empty()) heardAt = clock.now();
+      if (keeper.empty() && !heard) openedToNobody = true;
       somebodyCame = true;
+      keeper.joined(heard);
+    },
+    alone() {
+      keeper.alone();
+      // Whoever comes next is not in a group with the people who left.
+      voices.clear();
+    },
+    people(others) {
+      if (others > 0 && keeper.empty()) heardAt = clock.now();
+      present = others;
+      keeper.people(others);
+      if (others === 0) voices.clear();
+    },
+    dueToEnd(speaking) {
+      if (closing === undefined) return false;
+      // The quiet counts from the end of its own words; where nobody reports that, from about when they are over.
+      if (speaking === true) closing = clock.now();
+      const over = speaking === undefined ? CLOSING_WORDS_MS : 0;
+      if (clock.now() < closing + over + CLOSING_QUIET_MS) return false;
+      closing = undefined;
+      return true;
     },
     dueAnnouncement() {
       const since = clock.now() - announcedAt;
       const due = reportsParticipants ? somebodyCame && since >= REPEAT_GAP_MS : since >= REPEAT_EVERY_MS;
       if (!due) return undefined;
+      // The first to come hears the opening itself, not a welcome to a group before it.
+      const first = openedToNobody && !heard;
       const notice = again();
-      if (!reportsParticipants || deps.greetArrivals === false) return notice;
+      if (!reportsParticipants || deps.greetArrivals === false || first) return notice;
       return `Welcome to everyone who just joined. ${notice}`;
     },
     dueDeafNotice(alone) {

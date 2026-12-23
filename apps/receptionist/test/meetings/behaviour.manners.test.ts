@@ -91,15 +91,13 @@ describe('manners in a hosted meeting (PANT-3314)', () => {
   });
 
   it('6. noise written as another script is not answered; a second in a row is asked about once', async () => {
-    h = await behaviourHome({ decisions: [talk('I do not have information about that person.'), talk('Of course.')] });
+    h = await behaviourHome({ decisions: [talk('Of course, I will pass that on.')] });
     await h.arrive();
     expect(await h.say('Звук шум')).toEqual([]);
     expect(await h.say('噪音噪音')).toEqual([MEETING_UNCLEAR_LINE]);
     expect(await h.say('ノイズ')).toEqual([]);
     expect(h.modelRequests()).toHaveLength(0);
     // Somebody heard clearly is answered as before.
-    expect(await h.say('Could you pass a note on to the studio?')).toEqual([
-      'I do not have information about that person.',
-    ]);
+    expect(await h.say('Could you pass a note on to the studio?')).toEqual(['Of course, I will pass that on.']);
   });
 });

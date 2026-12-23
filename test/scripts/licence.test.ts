@@ -12,7 +12,7 @@ describe('licence', () => {
   it('licence file and manifests agree', () => {
     const licence = read('LICENSE');
     expect(licence.split('\n')[0]).toBe('MIT License');
-    expect(licence).toMatch(/^Copyright \(c\) \d{4} Cardea$/m);
+    expect(licence).toMatch(/^Copyright \(c\) \d{4} Mathew Dostal$/m);
     expect(licence).toContain('Permission is hereby granted, free of charge, to any person obtaining a copy');
     expect(licence).toContain('THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND');
     for (const manifest of manifests) {
