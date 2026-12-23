@@ -45,7 +45,7 @@ export interface TargetPlan {
   migrate: string;
   stop: string;
   start: string;
-  /** The Podman Quadlet file whose Image= line follows the code, when the service is a container. */
+  /** The Podman Quadlet file whose Image= line follows the code, when the service is a container: a path under the user's config folder. */
   quadlet?: string;
   /** The image of a version, for that Image= line. */
   image?: (version: string) => string;
@@ -54,7 +54,16 @@ export interface TargetPlan {
 
 const DATABASES = "-type f \\( -name '*.db' -o -name '*.db-wal' -o -name '*.db-shm' -o -name '*.db-journal' \\)";
 
-const PRELUDE = ['set -e', 'cd "$HOME"', 'cd -- "$1"', 'b=$(pwd)', 'h=$(cd -- "$2" && pwd)'].join('\n');
+const PRELUDE = [
+  'set -e',
+  'cd "$HOME"',
+  'cd -- "$1"',
+  'b=$(pwd)',
+  'h=$(cd -- "$2" && pwd)',
+  'q=',
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: a shell parameter expansion, not a template.
+  'if [ -n "$4" ]; then q="${XDG_CONFIG_HOME:-$HOME/.config}/$4"; fi',
+].join('\n');
 
 function detail(result: HostResult): string {
   const text = (result.stderr.trim() || result.stdout.trim()).split('\n').slice(-3).join(' ').slice(0, 400);
@@ -104,21 +113,16 @@ export function shellTarget(plan: TargetPlan): UpdateTarget {
           'mkdir -m 700 update-backup',
           `(cd "$h" && find . ${DATABASES} -print) > update-backup/files`,
           '(cd "$h" && tar -cf - -T -) < update-backup/files > update-backup/data.tar',
-          'if [ -n "$4" ] && [ -f "$4" ]; then grep "^Image=" "$4" > update-backup/image || true; fi',
+          'if [ -n "$q" ] && [ -f "$q" ]; then grep "^Image=" "$q" > update-backup/image || true; fi',
         ].join('\n'),
       );
     },
     async swap(version) {
-      const lines = [
-        '[ -d app.new ]',
-        'rm -rf app.old',
-        'if [ -d app ]; then mv app app.old; fi',
-        'mv app.new app',
-      ];
+      const lines = ['[ -d app.new ]', 'rm -rf app.old', 'if [ -d app ]; then mv app app.old; fi', 'mv app.new app'];
       if (plan.quadlet !== undefined) {
         lines.push(
-          `sed "s|^Image=.*|${imageLine(version)}|" "$4" > "$4.new"`,
-          'mv "$4.new" "$4"',
+          `sed "s|^Image=.*|${imageLine(version)}|" "$q" > "$q.new"`,
+          'mv "$q.new" "$q"',
           'systemctl --user daemon-reload',
         );
       }
@@ -144,8 +148,8 @@ export function shellTarget(plan: TargetPlan): UpdateTarget {
         lines.push(
           'if [ -s update-backup/image ]; then',
           '  old=$(cat update-backup/image)',
-          '  sed "s|^Image=.*|$old|" "$4" > "$4.new"',
-          '  mv "$4.new" "$4"',
+          '  sed "s|^Image=.*|$old|" "$q" > "$q.new"',
+          '  mv "$q.new" "$q"',
           '  systemctl --user daemon-reload',
           'fi',
         );

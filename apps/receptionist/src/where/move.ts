@@ -94,7 +94,7 @@ export interface HostFacts {
   systemd: boolean;
 }
 
-const PROBE = [
+export const PROBE = [
   'printf "node=%s\\n" "$(command -v node 2>/dev/null)"',
   'printf "node_version=%s\\n" "$(node --version 2>/dev/null)"',
   'printf "npm=%s\\n" "$(command -v npm 2>/dev/null)"',
@@ -230,7 +230,7 @@ export function onServer(host: string, args: string): string {
   return `ssh -t ${host} ${REMOTE_BASE}/bin/cardea ${args}`;
 }
 
-const HEALTH_JS =
+export const HEALTH_JS =
   'fetch("http://127.0.0.1:"+process.argv[1]+"/health").then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))';
 
 function healthScript(runtime: ServerRuntime): string {

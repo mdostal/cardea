@@ -78,7 +78,13 @@ export async function applyUpdate(deps: ApplyDeps): Promise<ApplyResult> {
     const quiet = await deps.quiet();
     if (!quiet.quiet) {
       await target.discardStaged().catch(() => undefined);
-      return { outcome: 'waiting', from, to, reason: quiet.reason, lines: [...lines, `Not restarting: ${quiet.reason}.`] };
+      return {
+        outcome: 'waiting',
+        from,
+        to,
+        reason: quiet.reason,
+        lines: [...lines, `Not restarting: ${quiet.reason}.`],
+      };
     }
   }
 
@@ -110,7 +116,9 @@ export async function applyUpdate(deps: ApplyDeps): Promise<ApplyResult> {
       lines.push(`${message(rollback)}.`);
       return { outcome: 'rollback_failed', from, to, reason: `${reason}; then ${message(rollback)}`, lines };
     }
-    lines.push(`Cardea ${from} runs again with its own databases${done.backedUp ? ', as they were before the update' : ''}.`);
+    lines.push(
+      `Cardea ${from} runs again with its own databases${done.backedUp ? ', as they were before the update' : ''}.`,
+    );
     return { outcome: 'rolled_back', from, to, reason, lines };
   }
 }

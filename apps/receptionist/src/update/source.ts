@@ -127,7 +127,9 @@ export function githubSource(
       );
     }
     if (response.status === 401 || response.status === 403) {
-      throw new UpdateSourceError(`github:${repo} refused the request (HTTP ${response.status}); check the read-only token`);
+      throw new UpdateSourceError(
+        `github:${repo} refused the request (HTTP ${response.status}); check the read-only token`,
+      );
     }
     if (!response.ok) throw new UpdateSourceError(`github:${repo} answered HTTP ${response.status}`);
     return response;
@@ -140,7 +142,9 @@ export function githubSource(
   return {
     label: `github:${repo}`,
     async latest() {
-      const release = (await (await get(`${api}/repos/${repo}/releases/latest`, 'application/vnd.github+json')).json()) as {
+      const release = (await (
+        await get(`${api}/repos/${repo}/releases/latest`, 'application/vnd.github+json')
+      ).json()) as {
         tag_name?: unknown;
         assets?: unknown;
       };
@@ -157,7 +161,10 @@ export function githubSource(
         version,
         async download() {
           if (archive === undefined) throw new UpdateSourceError(`release ${version} has no ${files.archive}`);
-          return { archive: await bytes(archive), signature: signature === undefined ? undefined : await bytes(signature) };
+          return {
+            archive: await bytes(archive),
+            signature: signature === undefined ? undefined : await bytes(signature),
+          };
         },
       };
     },

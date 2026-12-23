@@ -1,0 +1,529 @@
+// The `update` functions of `ctx.services` (PANT-3318). The composition root gives the real shells;
+// tests give fakes, so no test starts a service or reaches a host.
+//
+// Settings live with the other install settings in instance.db, under keys only these operations write
+// (`cardea settings install set` refuses them, so `update.mode auto` always passes the D41 approval):
+//   update.mode                     off (default) | notify | auto
+//   update.source                   github:<owner>/<repo> (default github:mdostal/cardea) | folder:<path>
+//   update.meeting_window_minutes   how long before a scheduled meeting auto never restarts (default 60)
+// The read-only token of a private repository is the install secret `update.github` TOKEN.
+//
+// notify and auto run from a systemd user timer, cardea-update.timer, beside cardea.service: stopping
+// the service for an update never stops the update itself.
+import { existsSync, readFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { INSTALL_SCOPE, Secret, type SecretBackend, secretKey } from '@cardea/conversation';
+import { createLocalSecretBackend } from '../adapters/secrets-local.js';
+import { askService } from '../home/ask-service.js';
+import type { HomePath } from '../home/resolve.js';
+import { runningService } from '../home/run-file.js';
+import { isInsideGitWorkTree } from '../lifecycle/paths.js';
+import type { ChangeBy } from '../operations/types.js';
+import { openSystemStore } from '../store/system-store.js';
+import { type HostShell, inertShell, localShell, shQuote, sshShell } from '../where/host.js';
+import { checkoutRoot, HEALTH_JS, PROBE, parseFacts, REMOTE_BASE, REMOTE_PORT } from '../where/move.js';
+import { CONTAINER_NAME, installedKind, SERVICE_UNIT, type ServiceKind, UNIT_FILES } from '../where/service.js';
+import { type ApplyResult, applyUpdate, newerRelease } from './engine.js';
+import { type MigrateReport, migrateHome } from './migrate.js';
+import { judgeQuiet, meetingFacts, type Quiet, type QuietFacts } from './quiet.js';
+import { DEFAULT_UPDATE_SOURCE, folderSource, githubSource, parseSource, type ReleaseSource } from './source.js';
+import { shellTarget, type UpdateTarget } from './target.js';
+import { trustedReleaseKeys } from './verify.js';
+
+export const UPDATE_MODES = ['off', 'notify', 'auto'] as const;
+export type UpdateMode = (typeof UPDATE_MODES)[number];
+export const UPDATE_KEYS = {
+  mode: 'update.mode',
+  source: 'update.source',
+  window: 'update.meeting_window_minutes',
+  available: 'update.available',
+} as const;
+export const MEETING_WINDOW_MINUTES = { default: 60, min: 0, max: 1440 } as const;
+export const UPDATE_TOKEN_ADAPTER = 'update.github';
+export const UPDATE_TOKEN_NAME = 'TOKEN';
+const TIMER = 'cardea-update.timer';
+const TIMER_FILES = { service: 'systemd/user/cardea-update.service', timer: 'systemd/user/cardea-update.timer' };
+
+export class UpdateError extends Error {
+  override name = 'UpdateError';
+}
+
+export interface UpdateSettings {
+  mode: UpdateMode;
+  source: string;
+  meetingWindowMinutes: number;
+  /** Whether a read-only token is stored; the token itself is never read back. */
+  token: boolean;
+  /** The newest version the last notify check found, if it was newer. */
+  available?: string;
+}
+
+/** The update settings as stored, with their defaults. */
+export function updateSettingsOf(stored: Readonly<Record<string, string>>): Omit<UpdateSettings, 'token'> {
+  const mode = UPDATE_MODES.find((m) => m === stored[UPDATE_KEYS.mode]) ?? 'off';
+  const window = Number(stored[UPDATE_KEYS.window]);
+  const { min, max } = MEETING_WINDOW_MINUTES;
+  const available = stored[UPDATE_KEYS.available];
+  return {
+    mode,
+    source: stored[UPDATE_KEYS.source] ?? DEFAULT_UPDATE_SOURCE,
+    meetingWindowMinutes:
+      Number.isInteger(window) && window >= min && window <= max ? window : MEETING_WINDOW_MINUTES.default,
+    ...(available === undefined || available === '' ? {} : { available }),
+  };
+}
+
+export interface CheckResult {
+  where: string;
+  running: string;
+  latest: string | null;
+  newer: boolean;
+  source: string;
+  mode: UpdateMode;
+}
+
+export type QuietReport = Quiet & { facts: QuietFacts; windowMinutes: number };
+
+type By = ChangeBy;
+
+/** True when a person confirmed at the terminal: the only way auto or a token takes effect (D41). */
+const byAPerson = (by: By) => by.via === 'cli' && by.confirmedVia === 'prompt';
+
+export interface UpdateServices {
+  settings(home: HomePath): Promise<UpdateSettings>;
+  /** Stores the mode, and installs or removes the timer that runs notify and auto. */
+  setMode(home: HomePath, mode: UpdateMode, by: By): Promise<{ lines: string[] }>;
+  setSource(home: HomePath, input: { source: string; token?: Secret }, by: By): Promise<UpdateSettings>;
+  setWindow(home: HomePath, minutes: number, by: By): Promise<UpdateSettings>;
+  check(home: HomePath, input: { host?: string }): Promise<CheckResult>;
+  apply(home: HomePath, input: { host?: string; whenQuiet?: boolean }): Promise<ApplyResult>;
+  migrate(home: HomePath): Promise<MigrateReport>;
+  quiet(home: HomePath): Promise<QuietReport>;
+  /** What the timer runs: nothing when off, a check when notify, an update when auto and quiet. */
+  auto(home: HomePath): Promise<{ mode: UpdateMode; lines: string[]; result?: ApplyResult }>;
+}
+
+export interface UpdateDeps {
+  version: string;
+  env?: Readonly<Record<string, string | undefined>>;
+  /** This machine; default `localShell()`. */
+  local?: HostShell;
+  ssh?(host: string): HostShell;
+  /** The checkout that runs (`<base>/app`); default this one. */
+  root?: string;
+  node?: string;
+  cli?: string;
+  fetchImpl?: typeof fetch;
+  secretBackend?: (home: HomePath) => SecretBackend;
+  /** Live calls across the receptionists of the running service; default asks it. */
+  liveCalls?(home: HomePath): Promise<number>;
+  /** Overrides the target: the tests' fake install. */
+  target?(home: HomePath, host: string | undefined): Promise<UpdateTarget>;
+  now?: () => number;
+  /** True inside the Cardea container, where the code cannot replace itself. */
+  inContainer?: boolean;
+}
+
+function defaultCli(): string {
+  return fileURLToPath(new URL('../cli/main.js', import.meta.url));
+}
+
+/** Live calls of every receptionist, asked of the running service; none when it does not run. */
+async function askLiveCalls(home: HomePath): Promise<number> {
+  const registry = await openSystemStore(home);
+  let slugs: string[];
+  try {
+    slugs = (await registry.listReceptionists()).map((row) => row.slug);
+  } finally {
+    await registry.close();
+  }
+  let live = 0;
+  for (const slug of slugs) {
+    const answer = await askService(home, 'calls.live.list', { slug }, 5000);
+    if (answer === undefined) return 0;
+    if (!answer.ok) throw new UpdateError(`the running service did not list the live calls of ${slug}`);
+    live += Array.isArray(answer.data.sessions) ? answer.data.sessions.length : 0;
+  }
+  return live;
+}
+
+function timerUnits(home: string, node: string, cli: string): { service: string; timer: string } {
+  return {
+    service: [
+      '# Written by Cardea (cardea update mode). Holds no secret.',
+      '[Unit]',
+      'Description=Cardea update check',
+      '',
+      '[Service]',
+      'Type=oneshot',
+      `Environment=CARDEA_HOME=${home}`,
+      `ExecStart=${node} ${cli} update auto`,
+      'UMask=0077',
+      '',
+    ].join('\n'),
+    timer: [
+      '# Written by Cardea (cardea update mode).',
+      '[Unit]',
+      'Description=Cardea update check, hourly',
+      '',
+      '[Timer]',
+      'OnCalendar=hourly',
+      'RandomizedDelaySec=15min',
+      'Persistent=true',
+      '',
+      '[Install]',
+      'WantedBy=timers.target',
+      '',
+    ].join('\n'),
+  };
+}
+
+// biome-ignore lint/suspicious/noTemplateCurlyInString: a shell parameter expansion, not a template.
+const CONFIG = 'f="${XDG_CONFIG_HOME:-$HOME/.config}/$1"';
+
+export function createUpdateServices(deps: UpdateDeps): UpdateServices {
+  const testing = process.env.CARDEA_TEST === '1';
+  const env = deps.env ?? {};
+  const local = deps.local ?? (testing ? inertShell() : localShell());
+  const ssh = deps.ssh ?? ((host: string) => (testing ? inertShell(host) : sshShell(host, local)));
+  const root = deps.root ?? checkoutRoot();
+  const node = deps.node ?? process.execPath;
+  const cli = deps.cli ?? defaultCli();
+  const now = deps.now ?? Date.now;
+  const inContainer = deps.inContainer ?? existsSync('/run/.containerenv');
+  const backend = (home: HomePath) => deps.secretBackend?.(home) ?? createLocalSecretBackend({ home, env });
+  const tokenKey = secretKey(INSTALL_SCOPE, UPDATE_TOKEN_ADAPTER, UPDATE_TOKEN_NAME);
+
+  async function stored(home: HomePath): Promise<Record<string, string>> {
+    const registry = await openSystemStore(home);
+    try {
+      return await registry.installSettings();
+    } finally {
+      await registry.close();
+    }
+  }
+
+  async function store(home: HomePath, key: string, value: string, by: By | undefined): Promise<void> {
+    const registry = await openSystemStore(home);
+    try {
+      await registry.setInstallSetting(key, value, by === undefined ? {} : { surface: by.via });
+    } finally {
+      await registry.close();
+    }
+  }
+
+  async function settings(home: HomePath): Promise<UpdateSettings> {
+    const token = await backend(home).read(tokenKey);
+    return { ...updateSettingsOf(await stored(home)), token: token !== undefined && token !== '' };
+  }
+
+  async function source(home: HomePath): Promise<ReleaseSource> {
+    const spec = parseSource((await settings(home)).source);
+    if (spec.kind === 'folder') return folderSource(spec.path);
+    const token = await backend(home).read(tokenKey);
+    return githubSource(spec.repo, {
+      ...(token === undefined || token === '' ? {} : { token: Secret.of(token) }),
+      ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}),
+    });
+  }
+
+  async function must(shell: HostShell, argv: string[], what: string, input?: string): Promise<string> {
+    const result = await shell.run(argv, input === undefined ? {} : { input });
+    if (result.code !== 0) {
+      const text = (result.stderr.trim() || result.stdout.trim()).split('\n').slice(-2).join(' ').slice(0, 300);
+      throw new UpdateError(`${what} failed on ${shell.where} (exit ${result.code})${text === '' ? '' : `: ${text}`}`);
+    }
+    return result.stdout;
+  }
+
+  /** The version installed on a server of `cardea where move`. */
+  async function remoteVersion(shell: HostShell): Promise<string> {
+    const text = await must(
+      shell,
+      ['sh', '-c', `cat "$HOME/${REMOTE_BASE}/app/apps/receptionist/package.json"`],
+      'reading the installed version',
+    );
+    try {
+      const version = (JSON.parse(text) as { version?: unknown }).version;
+      if (typeof version === 'string') return version;
+    } catch {
+      // Falls through.
+    }
+    throw new UpdateError(`${shell.where} has no Cardea installed by cardea where move`);
+  }
+
+  /** This machine's install, laid out as `<base>/app`; refused for a developer checkout. */
+  function localBase(): string {
+    if (inContainer) {
+      throw new UpdateError(
+        'Cardea runs in a container here and cannot replace its own image; run cardea update apply --host <this server> from your own machine',
+      );
+    }
+    if (isInsideGitWorkTree(root)) {
+      throw new UpdateError(`${root} is a git checkout: a developer updates it with git pull, not cardea update`);
+    }
+    if (basename(root.replace(/\/+$/, '')) !== 'app') {
+      throw new UpdateError(
+        `${root} was not installed by scripts/install or cardea where move, so it cannot be updated in place`,
+      );
+    }
+    return dirname(root.replace(/\/+$/, ''));
+  }
+
+  const nodeBuild = (nodeDir: string) =>
+    [
+      `export PATH=${shQuote(nodeDir)}:"$PATH"`,
+      '(cd app.new && npm ci --ignore-scripts --no-audit --no-fund --loglevel=error && npm run build --workspace @cardea/conversation --workspace @cardea/receptionist)',
+    ].join('\n');
+  const imageBuild = 'podman build -t "localhost/cardea:$3" -f app.new/Dockerfile app.new';
+  const podmanMigrate =
+    'podman run --rm --userns=keep-id:uid=10001,gid=10001 -v "$h:/data:Z" "localhost/cardea:$3" update migrate --json';
+  const serviceCmd = (verb: string) => `systemctl --user ${verb} ${SERVICE_UNIT}`;
+
+  /** Polls a shell health check for up to a minute. */
+  const shellHealth = (shell: HostShell, once: string, args: string[]) => async () => {
+    const result = await shell.run([
+      'sh',
+      '-c',
+      [
+        'i=0',
+        'while [ "$i" -lt 60 ]; do',
+        `  if ${once}; then exit 0; fi`,
+        '  i=$((i+1))',
+        '  sleep 1',
+        'done',
+        'exit 1',
+      ].join('\n'),
+      'sh',
+      ...args,
+    ]);
+    return result.code === 0;
+  };
+
+  async function realTarget(home: HomePath, host: string | undefined): Promise<UpdateTarget> {
+    if (host !== undefined) {
+      const shell = ssh(host);
+      const kind = await installedKind(shell);
+      if (kind === undefined) throw new UpdateError(`${host} runs no Cardea service set up by cardea where move`);
+      const facts = parseFacts(await must(shell, ['sh', '-c', PROBE], 'looking at the host'));
+      if (kind === 'systemd' && facts.node === undefined) throw new UpdateError(`${host} has no Node on its PATH`);
+      const nodePath = facts.node ?? 'node';
+      return shellTarget({
+        shell,
+        base: REMOTE_BASE,
+        home: 'home',
+        build: kind === 'systemd' ? nodeBuild(dirname(nodePath)) : imageBuild,
+        migrate: kind === 'systemd' ? '"$b/bin/cardea" update migrate --json' : podmanMigrate,
+        stop: serviceCmd('stop'),
+        start: serviceCmd('start'),
+        ...podmanParts(kind),
+        healthy:
+          kind === 'systemd'
+            ? shellHealth(shell, '"$1" -e "$3" "$2" >/dev/null 2>&1', [nodePath, String(REMOTE_PORT), HEALTH_JS])
+            : shellHealth(shell, `podman healthcheck run ${CONTAINER_NAME} >/dev/null 2>&1`, []),
+      });
+    }
+    const base = localBase();
+    const kind = await installedKind(local);
+    if (kind === undefined) {
+      throw new UpdateError(
+        'No Cardea user service runs on this machine, so nothing could restart it: run cardea where service install first',
+      );
+    }
+    const before = runningService(home)?.pid;
+    const cliInApp = join('app', cli.slice(root.replace(/\/+$/, '').length + 1));
+    return shellTarget({
+      shell: local,
+      base,
+      home,
+      // A local Podman service still runs this machine's CLI, so its code is built as well as its image.
+      build: kind === 'systemd' ? nodeBuild(dirname(node)) : `${nodeBuild(dirname(node))}\n${imageBuild}`,
+      migrate:
+        kind === 'systemd'
+          ? `CARDEA_HOME="$h" ${shQuote(node)} ${shQuote(cliInApp)} update migrate --json`
+          : podmanMigrate,
+      stop: serviceCmd('stop'),
+      start: serviceCmd('start'),
+      ...podmanParts(kind),
+      healthy:
+        kind === 'systemd'
+          ? () => localHealth(home, before)
+          : shellHealth(local, `podman healthcheck run ${CONTAINER_NAME} >/dev/null 2>&1`, []),
+    });
+  }
+
+  function podmanParts(kind: ServiceKind) {
+    return kind === 'podman'
+      ? { quadlet: UNIT_FILES.podman, image: (version: string) => `localhost/cardea:${version}` }
+      : {};
+  }
+
+  /** Waits up to a minute for a new service process of `home` to answer /health. */
+  async function localHealth(home: HomePath, before: number | undefined): Promise<boolean> {
+    const fetchImpl = deps.fetchImpl ?? fetch;
+    for (let i = 0; i < 60; i++) {
+      const service = runningService(home);
+      if (service !== undefined && service.pid !== before) {
+        try {
+          const response = await fetchImpl(`${service.operatorUrl}/health`, { signal: AbortSignal.timeout(2000) });
+          if (response.ok) return true;
+        } catch {
+          // Not yet.
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+    return false;
+  }
+
+  async function quiet(home: HomePath): Promise<QuietReport> {
+    const windowMinutes = (await settings(home)).meetingWindowMinutes;
+    const at = now();
+    let facts: QuietFacts;
+    try {
+      const liveCalls = await (deps.liveCalls ?? askLiveCalls)(home);
+      facts = { liveCalls, ...(await meetingFacts(home, at)) };
+    } catch (error) {
+      return {
+        quiet: false,
+        reason: `what is live could not be read (${(error as Error).message})`,
+        facts: { liveCalls: 0, meetingsInProgress: 0 },
+        windowMinutes,
+      };
+    }
+    return { ...judgeQuiet(facts, { now: at, windowMinutes }), facts, windowMinutes };
+  }
+
+  async function apply(home: HomePath, input: { host?: string; whenQuiet?: boolean }): Promise<ApplyResult> {
+    const target = await (deps.target ?? realTarget)(home, input.host);
+    const current = input.host === undefined ? deps.version : await remoteVersion(ssh(input.host));
+    return applyUpdate({
+      current,
+      source: await source(home),
+      keys: trustedReleaseKeys(root),
+      target,
+      // A server's live calls are its own service's: asked there only when it is this machine.
+      ...(input.whenQuiet ? { quiet: () => quiet(home) } : {}),
+    });
+  }
+
+  async function installTimer(home: HomePath): Promise<string[]> {
+    if (inContainer || isInsideGitWorkTree(root)) localBase();
+    const units = timerUnits(home, node, cli);
+    for (const [file, text] of [
+      [TIMER_FILES.service, units.service],
+      [TIMER_FILES.timer, units.timer],
+    ] as const) {
+      await must(
+        local,
+        ['sh', '-c', `${CONFIG}; umask 077; mkdir -p "$(dirname "$f")" && cat > "$f"`, 'sh', file],
+        `writing ${file}`,
+        text,
+      );
+    }
+    await must(local, ['systemctl', '--user', 'daemon-reload'], 'systemctl --user daemon-reload');
+    await must(local, ['systemctl', '--user', 'enable', '--now', TIMER], `systemctl --user enable --now ${TIMER}`);
+    return [`Installed ${TIMER} on ${local.where}: it checks for a new release every hour.`];
+  }
+
+  async function removeTimer(): Promise<string[]> {
+    const present = await local.run(['sh', '-c', `${CONFIG}; test -f "$f"`, 'sh', TIMER_FILES.timer]);
+    if (present.code !== 0) return [];
+    await local.run(['systemctl', '--user', 'disable', '--now', TIMER]);
+    await must(
+      local,
+      ['sh', '-c', `${CONFIG}; rm -f "$f" "\${f%.timer}.service"`, 'sh', TIMER_FILES.timer],
+      `removing ${TIMER}`,
+    );
+    await local.run(['systemctl', '--user', 'daemon-reload']);
+    return [`Removed ${TIMER} from ${local.where}.`];
+  }
+
+  return {
+    settings,
+    async setMode(home, mode, by) {
+      if (mode === 'auto' && !byAPerson(by)) {
+        throw new UpdateError(
+          'update.mode auto takes effect only when a person approves it at the terminal (cardea approve)',
+        );
+      }
+      const lines = mode === 'off' ? await removeTimer() : await installTimer(home);
+      await store(home, UPDATE_KEYS.mode, mode, by);
+      lines.push(
+        mode === 'off'
+          ? 'Cardea no longer checks for updates by itself; cardea update check and cardea update apply still work.'
+          : mode === 'notify'
+            ? 'Cardea checks for a new release every hour and says so in cardea update check; it installs nothing by itself.'
+            : 'Cardea installs each new verified release by itself, never during a call or near a scheduled meeting.',
+      );
+      return { lines };
+    },
+    async setSource(home, input, by) {
+      const spec = parseSource(input.source);
+      if (!byAPerson(by)) {
+        throw new UpdateError(
+          'the update source takes effect only when a person approves it at the terminal (cardea approve)',
+        );
+      }
+      const value = spec.kind === 'github' ? `github:${spec.repo}` : `folder:${spec.path}`;
+      if (input.token !== undefined) await backend(home).write(tokenKey, input.token.reveal());
+      else if (spec.kind === 'folder') await backend(home).remove(tokenKey);
+      await store(home, UPDATE_KEYS.source, value, by);
+      return settings(home);
+    },
+    async setWindow(home, minutes, by) {
+      await store(home, UPDATE_KEYS.window, String(minutes), by);
+      return settings(home);
+    },
+    async check(home, input) {
+      const current = input.host === undefined ? deps.version : await remoteVersion(ssh(input.host));
+      const releases = await source(home);
+      const latest = await releases.latest();
+      const newer = (await newerRelease(releases, current)) !== undefined;
+      return {
+        where: input.host ?? 'this machine',
+        running: current,
+        latest: latest?.version ?? null,
+        newer,
+        source: releases.label,
+        mode: (await settings(home)).mode,
+      };
+    },
+    apply,
+    migrate: (home) => migrateHome(home),
+    quiet,
+    async auto(home) {
+      const { mode } = await settings(home);
+      if (mode === 'off') return { mode, lines: ['update.mode is off: nothing to do.'] };
+      if (mode === 'notify') {
+        const releases = await source(home);
+        const newer = await newerRelease(releases, deps.version);
+        await store(home, UPDATE_KEYS.available, newer?.version ?? '', undefined);
+        return {
+          mode,
+          lines: [
+            newer === undefined
+              ? `Cardea ${deps.version} is the newest release.`
+              : `Cardea ${newer.version} is available (running ${deps.version}); run cardea update apply.`,
+          ],
+        };
+      }
+      const result = await apply(home, { whenQuiet: true });
+      if (result.outcome !== 'waiting') await store(home, UPDATE_KEYS.available, '', undefined);
+      return { mode, lines: result.lines, result };
+    },
+  };
+}
+
+/** The version in a checkout's package.json, for tests and messages. */
+export function checkoutVersion(root: string): string | undefined {
+  try {
+    const version = (
+      JSON.parse(readFileSync(join(root, 'apps/receptionist/package.json'), 'utf8')) as { version?: unknown }
+    ).version;
+    return typeof version === 'string' ? version : undefined;
+  } catch {
+    return undefined;
+  }
+}
