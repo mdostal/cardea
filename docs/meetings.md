@@ -865,6 +865,12 @@ To add a new joiner adapter:
 4. Add a subject file under `apps/receptionist/test/conformance/meeting-joiners/` exporting the subject (with its declared `abilities`: `can_wait`, `labels_speakers`, `reports_participants`). Do not edit the suite itself.
 
 
+### Meet recovery checks (PANT-2805)
+
+The scripted meeting uses synthetic English controls from PANT-2802. Check that **Join now without camera**, **Join now** and **Ask to join** reach the same meeting with a live audio track. Exercise permission prompts before entry and microphone problems after admission. Use the captions menu when the toolbar toggle is missing. If setup fails after admission, end that session without knocking again. Ignore brief gaps in the controls during overlays and room changes. Distinguish a removal or end heading from a lost connection, and never infer either from chat or caption text.
+
+For the live judging run, check that the other participant hears the opening line after recovery and that captions work on the current Meet layout. Compare the recorded pages when available.
+
 ### Guests waiting in Google Meet
 
 When the browser joiner sees host controls and individual admission buttons, it checks the booking for the same link and start time. Only one booked record can match. It compares the full attendee name after Unicode NFC normalization, folding case and collapsing spaces. A display name can be impersonated. It does not prove identity.
