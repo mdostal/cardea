@@ -68,3 +68,41 @@ cardea intake remove <slug> first-interview
 What an interviewee said is outside text. `show` and `draft` need the `read_sensitive` scope and return it as marked data ([control-surfaces.md](control-surfaces.md)). It fills in the draft and never changes how the interview runs.
 
 `remove` deletes the interview and its drafts; the call records stay, with their transcripts. Erasing a person deletes the interviews they typed or spoke under their own contact. A meeting is not tied to one person, so remove an interview held in a meeting by its name.
+
+## From the drafts to receptionists
+
+Interview first, connections second (D105). When the drafts look right, review them and make all the receptionists at once:
+
+```sh
+cardea intake review <slug> first-interview
+cardea intake apply <slug> first-interview --edits edits.json
+```
+
+`review` shows one card per receptionist: its short name, brand, blurb, type, sound, memory, recording, booking, knowledge levels, who it serves, and every answer, with `(assumed)` in front of the ones nobody said. Nothing is created. The interview never decides recording: a card has it off until you turn it on. A team receptionist starts on the built-in memory.
+
+Everything on a card can be changed. Put the changes in a JSON file, a list with one entry per card you change, and pass it to `review` to see the result and to `apply` to use it:
+
+```json
+[
+  { "id": "r1", "slug": "front-desk", "brand": "Example Shop", "booking": "hold", "recording": true },
+  { "id": "r2", "levels": ["public", "receptionist"], "audience": "inside" },
+  { "id": "r3", "skip": true }
+]
+```
+
+The fields are `slug`, `brand`, `blurb`, `sound`, `booking` (`off`, `hold`, `book`), `levels`, `audience` (`outside`, `inside`), `answering`, `recording` and `skip`. A draft never lets a receptionist answer callers; set `answering` to `true` on the card to do that.
+
+`apply` shows every card again, with the protected settings each one changes, and asks once for the whole batch. Only a person at the terminal can say yes: a script cannot, also not with `--yes`, and over the API and MCP `intake.apply` only creates a pending approval that `cardea approve` shows with the same cards (D41). If one receptionist cannot be made, it stops and says which ones were made so far.
+
+Then it lists the connections the receptionists need, in this order, and the command for the first one:
+
+1. a calendar, only when a receptionist holds or books meetings;
+2. a phone number or a meeting account, so callers reach them;
+3. mail, when the interview said which calls go to a person;
+4. contacts, when a receptionist answers your own people.
+
+A connection this install already has, such as a calendar connected before the interview, is kept and shown as already connected; it is not asked again.
+
+The operator app has the same review on its Interviews page: one card per receptionist, assumed answers marked, every field editable (an empty brand or blurb keeps the draft). Its Create button sends `intake.apply`, so it shows the `cardea approve` command to run at the terminal; nothing is created before that.
+
+Typing instead of talking is covered by `cardea talk <slug> --intake <name>`: the typed interview writes the same drafts.

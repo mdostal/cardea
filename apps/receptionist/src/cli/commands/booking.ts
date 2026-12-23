@@ -58,6 +58,11 @@ export function registerCommands(program: Command): void {
         description: 'add a video meeting link (default booking.meet_link)',
         parse: parseYesNo,
       },
+      {
+        flags: '--setup-link',
+        field: 'setup_link',
+        description: "booked on a setup link: the attendee's first one is the setup call",
+      },
     ],
   });
   registerOperationCommand(booking, bookingApproveOperation, {

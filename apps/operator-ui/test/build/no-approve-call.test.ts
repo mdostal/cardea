@@ -31,8 +31,11 @@ function files(dir: string): string[] {
   );
 }
 
-/** Operations with such a name that the Meetings and Waiting replies screens call (none is a D41 approval). */
-const ALLOWED_APPROVE_OPS = ['meetings.approve', 'booking.approve', 'replies.approve'] as const;
+/**
+ * Operations with such a name that the Meetings, Waiting replies and Interviews screens call (none is a D41
+ * approval: `intake.apply` asks for the batch, and from the browser it only creates a pending approval).
+ */
+const ALLOWED_APPROVE_OPS = ['intake.apply', 'meetings.approve', 'booking.approve', 'replies.approve'] as const;
 
 function scan(dir: string): string[] {
   const found: string[] = [];

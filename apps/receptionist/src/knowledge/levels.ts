@@ -13,6 +13,15 @@ export type AnswerEntry = PublicEntry & { confidential?: boolean };
 export type Audience = 'guests' | 'operator_only';
 export type LevelSearch = (words: string, contact: ContactRef) => Promise<readonly AnswerEntry[]>;
 
+/** How a path reads levels beyond its audience. */
+export interface LevelWall {
+  /**
+   * Only what a guest may hear, as for an outside persona: set for an inside role on a path that is not verified
+   * as inside (PANT-3339), such as a public number reaching it.
+   */
+  outsideOnly?: boolean;
+}
+
 async function owners<T>(scope: ReceptionistStore, read: (db: Store, id: string) => Promise<T[]>): Promise<T[]> {
   const install = scope.install;
   const out = await read(scope, scope.receptionistId);
@@ -113,11 +122,11 @@ export async function sharedPublic(
   });
 }
 
-export function levelSearchFor(scope: ReceptionistStore, audience: Audience): LevelSearch {
+export function levelSearchFor(scope: ReceptionistStore, audience: Audience, wall: LevelWall = {}): LevelSearch {
   return async (words, contact) => {
     const ids = await grantedLevels(scope);
     if (!ids?.length || !scope.install) return [];
-    const outside = await isOutsidePersona(scope);
+    const outside = wall.outsideOnly === true || (await isOutsidePersona(scope));
     const levels = catalogue((await scope.install.installSettings()).knowledge_levels).filter(
       (l) =>
         ids.includes(l.id) &&
@@ -133,12 +142,16 @@ export function levelSearchFor(scope: ReceptionistStore, audience: Audience): Le
  * The ids of the knowledge levels this receptionist reads on a path (D58), for what it may name of them, such as
  * its example tasks (PANT-3003): `public`, and each level it is granted that the audience may hear, by the same
  * rule as `levelSearchFor` (a private level only where only the operator talks to it, and no internal level for an
- * outside persona).
+ * outside persona, nor where the wall asks for outside levels only).
  */
-export async function readableLevelIds(scope: ReceptionistStore, audience: Audience): Promise<ReadonlySet<string>> {
+export async function readableLevelIds(
+  scope: ReceptionistStore,
+  audience: Audience,
+  wall: LevelWall = {},
+): Promise<ReadonlySet<string>> {
   const ids = (await grantedLevels(scope)) ?? [];
   const levels = scope.install ? catalogue((await scope.install.installSettings()).knowledge_levels) : [];
-  const outside = await isOutsidePersona(scope);
+  const outside = wall.outsideOnly === true || (await isOutsidePersona(scope));
   const readable = new Set<string>(['public']);
   for (const level of levels) {
     if (

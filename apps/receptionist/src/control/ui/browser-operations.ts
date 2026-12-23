@@ -43,6 +43,10 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'calls.live.end': 'run',
   'calls.recording.stop': 'run',
   'calls.recording.start': 'run',
+  // The Interviews screen (S16-10). Creating receptionists from the cards waits for the terminal.
+  'intake.list': 'run',
+  'intake.review': 'run',
+  'intake.apply': 'request',
   // Calls and messages. `calls.events` is also the event stream, which checks the same session.
   'calls.list': 'run',
   'calls.show': 'run',

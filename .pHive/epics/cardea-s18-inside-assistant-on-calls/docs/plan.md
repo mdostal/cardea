@@ -3,7 +3,7 @@ epic: cardea-s18-inside-assistant-on-calls
 ticket: PANT-3345
 status: backlog (one author; grilled once, see grill-record.md; the operator has not reviewed it)
 starts_after: cardea-s17-assistants-and-roles (PANT-3333, PANT-3339 merged)
-decisions: D10, D27, D38, D41, D42, D46, D47, D49, D51, D52, D58, D73, D97, D104, D106, D108, proposed D109
+decisions: D10, D27, D38, D41, D42, D46, D47, D49, D51, D52, D58, D73, D97, D104, D106, D108, proposed D110
 generated: 2026-12-23
 base: origin/dev 31781745
 ---
@@ -93,7 +93,7 @@ Replies count only from those same destinations: a signed-in operator browser, o
 
 ## 7. Open decisions
 
-All are proposed; D109 records the plan's answer to each once the operator agrees.
+All are proposed; D110 records the plan's answer to each once the operator agrees.
 
 1. **With the room voice on, does it ask first?** (a) It shows the operator each line and waits for yes; (b) it speaks within the limits. *Default: (a). (b) is its own protected setting.*
 2. **What does "ask about their timeline" do?** (a) The outside step writes its own line from it, with outside knowledge only; (b) the text is spoken word for word as an operator line (`calls.live.say`). *Default: (a), and "say: …" does (b).* This amends the takeover rule that there is no way to whisper to the model (docs/takeover.md): the request comes only from a verified operator destination and can never change rules, permissions or knowledge.

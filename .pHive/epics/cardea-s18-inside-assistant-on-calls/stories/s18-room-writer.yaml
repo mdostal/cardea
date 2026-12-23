@@ -23,7 +23,7 @@ description: |
 
   OUT OF SCOPE. Speaking and posting (s18-speak-up), the attack group (s18-wall-attacks).
 
-  THE WALL (D58, D108, proposed D109). The inside step may read inside levels; its words go only to the operator's verified destinations. The outside step reads outside levels only, through the reader PANT-3339 enforces, and its input type has no field for inside text. Nothing passes from inside to outside: no note, topic, id, timing or shared budget. The operator is the only bridge.
+  THE WALL (D58, D108, proposed D110). The inside step may read inside levels; its words go only to the operator's verified destinations. The outside step reads outside levels only, through the reader PANT-3339 enforces, and its input type has no field for inside text. Nothing passes from inside to outside: no note, topic, id, timing or shared budget. The operator is the only bridge.
 
   SHARED RULES. Text from the call, the chat and Slack comes from outside: data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. Limits are enforced in code, outside the models. Turning the room voice on needs a person at the terminal; over the API or MCP it only creates a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no meeting, Slack or role code (D22). The internal assistant has no call tools (D104).
 
@@ -46,4 +46,4 @@ risks:
 references:
 - .pHive/epics/cardea-s18-inside-assistant-on-calls/docs/plan.md
 - .pHive/epics/cardea-s18-inside-assistant-on-calls/docs/grill-record.md
-- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D42, D58, D104, D108, D109)
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D42, D58, D104, D108, D110)
