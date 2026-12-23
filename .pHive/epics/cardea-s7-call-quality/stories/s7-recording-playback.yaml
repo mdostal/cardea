@@ -22,7 +22,7 @@ description: |
 
   PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
 acceptance_criteria:
-- 'S7.40 — Given a call with a fake carrier recording, When the operator plays line 3, Then the audio starts at that line's offset less the lead. Test: `apps/operator-ui/test/call-playback.test.tsx`'
+- 'S7.40 — Given a call with a fake carrier recording, When the operator plays line 3, Then the audio starts at that line''s offset less the lead. Test: `apps/operator-ui/test/call-playback.test.tsx`'
 - 'S7.41 — Given a token without `read_sensitive` or a request on the public listener, When the recording is asked for, Then it is refused. Test: `apps/receptionist/test/recording/playback-route.test.ts`'
 - 'S7.42 — Given a range request, When the recording is streamed, Then the answer is 206 with that range. Test: `apps/receptionist/test/recording/playback-route.test.ts`'
 - 'S7.43 — Given the parity test, When it runs, Then the recording operation is on the CLI and has a written exclusion for the API and MCP. Test: `apps/receptionist/test/control/parity.test.ts`'

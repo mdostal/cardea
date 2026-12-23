@@ -61,8 +61,8 @@ describe('migration 0005 (UI.8)', () => {
     expect(await tables(raw)).not.toContain('call_events');
     const old = Object.assign(raw, { receptionistId: a.id, slug: a.slug });
     // Recording off: today's writer queues no notes job (0048), whose table this old file does not have yet.
-    const first = callWithMessage(1);
-    await recordCall(old, { ...first, facts: { ...first.facts, recordingState: 'off' } });
+    const call = callWithMessage(1);
+    await recordCall(old, { ...call, facts: { ...call.facts, recordingState: 'off' } });
     const callsBefore = await raw.all('select * from calls');
     await raw.close();
 
