@@ -171,5 +171,10 @@ describe('networking mode in a meeting (PANT-2766)', () => {
       `${SLUG} left a networking meeting: 1 new contact draft is held for you. To review them, run: cardea meetings contacts list ${SLUG} ${MEETING}`,
     );
     expect(harvestLine(SLUG, MEETING, 3, true)).toContain('3 new contact drafts are held for you. Some of the meeting');
+    // PANT-2767: the packet rides on the same push, as counts and a command only.
+    expect(harvestLine(SLUG, MEETING, 2, false, { people: 2, fits: 1 })).toBe(
+      `${SLUG} left a networking meeting: 2 new contact drafts are held for you. To review them, run: cardea meetings contacts list ${SLUG} ${MEETING}. The follow-up packet ranks 2 people, 1 fitting your segments. To read it, run: cardea meetings followup show ${SLUG} ${MEETING}`,
+    );
+    expect(harvestLine(SLUG, MEETING, 0, false, { people: 0, fits: 0 })).toBe(harvestLine(SLUG, MEETING, 0, false));
   });
 });

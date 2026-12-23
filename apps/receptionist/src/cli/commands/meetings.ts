@@ -3,7 +3,15 @@
 // which stays in the shell's history and shows in the list of processes.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
-import { approve, editContact, extract, list, reject } from '../../operations/ops/meeting-contacts.js';
+import {
+  approve,
+  editContact,
+  extract,
+  followUpBuild,
+  followUpShow,
+  list,
+  reject,
+} from '../../operations/ops/meeting-contacts.js';
 import {
   joinerSignIn,
   joinerStatus,
@@ -240,4 +248,9 @@ export function registerCommands(program: Command): void {
     arguments: [slug, id, contact, { name: 'field', field: 'field', description: 'field to correct' }],
     options: [{ flags: '--from <file>', field: 'value', description: 'file holding the corrected text', read: 'text' }],
   });
+  const followup = meetings
+    .command('followup')
+    .description('Build and read the ranked follow-up packet of a meeting. Cardea never sends the drafts.');
+  registerOperationCommand(followup, followUpBuild, { name: 'build', arguments: [slug, id] });
+  registerOperationCommand(followup, followUpShow, { name: 'show', arguments: [slug, id] });
 }

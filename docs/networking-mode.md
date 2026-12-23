@@ -56,13 +56,13 @@ The ask lapses after 10 minutes, when the receptionist changes room, and when it
 
 ## After the meeting
 
-When the receptionist leaves a networking meeting, it runs contact extraction ([meeting-contacts.md](meeting-contacts.md)) over that meeting's chat and transcript and tells you, in one fixed line, how many new contact drafts are held and the command to review them:
+When the receptionist leaves a networking meeting, it runs contact extraction ([meeting-contacts.md](meeting-contacts.md)) over that meeting's chat and transcript and tells you, in one fixed line, how many new contact drafts are held and the command to review them. It then builds the meeting's [follow-up packet](meeting-contacts.md#the-follow-up-packet-pant-2767), and the same line says how many people it ranks:
 
 ```text
-<slug> left a networking meeting: 3 new contact drafts are held for you. To review them, run: cardea meetings contacts list <slug> <id>
+<slug> left a networking meeting: 3 new contact drafts are held for you. To review them, run: cardea meetings contacts list <slug> <id>. The follow-up packet ranks 3 people, 1 fitting your segments. To read it, run: cardea meetings followup show <slug> <id>
 ```
 
-The drafts are held for review as with any extraction; nothing is sent or approved by itself.
+The line carries counts and commands only, never a name, a quote or a suggested line. The drafts are held for review as with any extraction; nothing is sent or approved by itself.
 
 ## Ways in
 
