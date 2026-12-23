@@ -89,6 +89,14 @@ A caller who asks after the operator stopped is a change too, from and to `stopp
 
 Every change is a `recording.state` event with `from`, `to` and the reason: `caller_request`, `operator`, or `carrier_failed` when the carrier did not start the recording a call began with, which then keeps a transcript only.
 
+## Play a recording
+
+Open the call in the operator UI: a call recorded with audio has a player, and each line of the transcript has a play button beside its time. A line plays from its place in the recording. That place is the line's time from the start of the call less `audio_lead_ms`, the time from the start of the call to the start of the audio, which `calls.show` returns and which is kept when the recording starts. A call kept as text only says "Transcript only".
+
+The audio stays with the carrier. The operator listener's route `GET /api/v1/calls/<slug>/<id>/recording` fetches it from the carrier with the key in the receptionist's secret store and streams it on; nothing is written to disk. The route is on the operator listener only, needs the token in the `Authorization` header and `read_sensitive` for that receptionist, and answers a `Range` request with 206. When the carrier sends the whole recording for a range, the range is cut in memory, up to 64 MB. A call with no audio answers 404 with `no_audio`.
+
+To keep a copy, run `cardea calls recording <id> --out <file>` (add `--slug <slug>` for several receptionists). It needs `read_sensitive` and writes the file readable by you only (mode 0600). It is on the CLI only: audio does not fit the operator API's JSON answers, and a caller's voice does not go to an MCP client ([control-surfaces.md](control-surfaces.md#exclusion-list)). Fetching a recording from Twilio with a `Range` header has been tested against a fake carrier only; the first real call with audio on must check it.
+
 ## Consent and retention are the operator's to decide
 
 - **Consent.** Many places require that everyone on a call is told it is recorded, and some require that they agree. Cardea announces every audio recording; it does not know the rules where you and your callers are. Check them before you turn audio on.

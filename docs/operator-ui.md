@@ -348,6 +348,13 @@ They show only what the operations return.
   come from the linked message (`messages.show`), marked. Event lines (forward attempted and its
   result, takeover, recording) come from `calls.events` when the server has it; until then, or on any
   error, the list is hidden. A forward names its target by id, never by number.
+- **Recording on the call page** (`src/records/Playback.tsx`): a call recorded with audio has a
+  "Play recording" button and a play button beside each line's time. The first play fetches the audio
+  from the operator listener's playback route with the token in the header, keeps it in a `blob:` URL
+  (which the CSP's `media-src` allows) and shows the `<audio>` player. A line plays from its `at_ms` less
+  the call's `audio_lead_ms`, and the line playing is marked (`aria-current`). A line with no time has no
+  button. A call kept as text only says "Transcript only" and has no player
+  ([recording.md](recording.md#play-a-recording)).
 - **Messages** (`messages.list`, up to 500): unread first, newest first within each group. Name,
   callback number, reason and note each sit in their own caller block, and the summary in its own
   "Summary written by Cardea" block. "Mark read" calls `messages.mark_read` and moves the message below
