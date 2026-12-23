@@ -461,12 +461,8 @@ export function withChoices(
     rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'persona.audience', to: choices.role.audience });
     if (choices.role.knowledge !== undefined) {
       document = { ...document, knowledge: { ...document.knowledge, levels: [...choices.role.knowledge] } };
-      rows.push({
-        kind: SETTINGS_CHANGED,
-        ...by,
-        key: 'knowledge.levels',
-        to: choices.role.knowledge.join(',') || 'none',
-      });
+      // Level ids may be the operator's own, so the key is recorded alone.
+      rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'knowledge.levels' });
     }
   }
   if (choices.chattiness !== undefined) {
