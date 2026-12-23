@@ -49,7 +49,7 @@ export const FILLERS_RULES_SUFFIX = '+fillers/1';
  * and the manner lines as they read in a meeting. Bump it on any change to those lines; a bump of `RULES_VERSION`
  * changes it too.
  */
-export const MEETING_STANCE_RULES_SUFFIX = '+meeting-stance/2';
+export const MEETING_STANCE_RULES_SUFFIX = '+meeting-stance/3';
 
 /**
  * Added to the version for a chattiness other than the default (`chattiness`, PANT-2720): only the one line of
