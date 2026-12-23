@@ -55,6 +55,7 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'meetings.display_name': 'meetings',
   'meetings.ai_clients_may_join': 'meetings',
   // Picks which fixed rules text a meeting runs under, and `screen` gives the model its actions back (D41).
+  'meetings.tools': 'meetings',
   'meetings.stance': 'meetings',
   // Says this meeting's invitation title aloud in the opening (PANT-3003).
   'meetings.say_title': 'meetings',

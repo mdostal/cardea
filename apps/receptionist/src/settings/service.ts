@@ -7,6 +7,7 @@
 // (for a slug, the adapters to resolve and the settings revision), the start check that blocks only
 // the receptionist whose stored settings name an adapter this build does not have, and the answer
 // rules inside `response_rules`, whose widening needs a person (D41).
+
 import { userInfo } from 'node:os';
 import type { Registry, ResolverChoice } from '@cardea/conversation';
 import { isSupportedCountry } from 'libphonenumber-js';
@@ -52,6 +53,7 @@ import {
   writeAudit,
 } from '../log/audit.js';
 import { redact } from '../log/redact.js';
+import { validRules } from '../meetings/call-tools.js';
 import { joinsByLinkOnly } from '../meetings/joiners.js';
 import type {
   AnswerRuleSettings,
@@ -1026,6 +1028,12 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'meetings.record_audio': meetingWord('record_audio', 'true or false', bool),
   'meetings.hearing': meetingWord('hearing', MEETING_STT.join(' or '), oneOf(MEETING_STT)),
   'meetings.listen': meetingWord('listen', MEETING_LISTEN.join(' or '), oneOf(MEETING_LISTEN)),
+  'meetings.tools': {
+    allowed: 'comma-separated [host/|meeting/|screen/|@id/]tool=on|off, or default',
+    parse: (value) => (validRules(value) ? value : INVALID),
+    read: (document) => document.meetings?.tools ?? 'default',
+    write: (document, value) => withMeetings(document, { tools: value }),
+  } satisfies Settable<string>,
   'meetings.stance': meetingWord('stance', MEETING_STANCE.join(', '), oneOf(MEETING_STANCE)),
   'meetings.opening_line': meetingText('opening_line', MEETING_OPENING_LINE_MAX),
   'meetings.display_name': meetingText('display_name', MEETING_DISPLAY_NAME_MAX),
@@ -1438,6 +1446,7 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.record_audio', value: meetings.record_audio },
     { setting: 'meetings.hearing', value: meetings.hearing },
     { setting: 'meetings.listen', value: meetings.listen },
+    { setting: 'meetings.tools', value: meetings.tools ?? 'default' },
     { setting: 'meetings.stance', value: meetings.stance },
     {
       setting: 'meetings.dial_in.allowed_countries',
