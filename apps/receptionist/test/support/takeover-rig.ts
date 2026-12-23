@@ -28,6 +28,7 @@ import { createSafetyFactories } from '../../src/safety/factories.js';
 import type { ScreeningSetup } from '../../src/screening/index.js';
 import type { Slug } from '../../src/store/slug.js';
 import { withTakeover } from '../../src/takeover/host-wrapper.js';
+import { createLiveHandover, type LiveHandoverDeps } from '../../src/takeover/live-handover.js';
 import {
   callOutput,
   createTakeoverService,
@@ -127,6 +128,8 @@ export interface TakeoverRigOptions {
   limits?: ConversationLimits;
   /** Replaces the fake voice runtime, e.g. with a text channel. */
   output?: OperatorOutput;
+  /** Hands a decided forward over live to a paired device (s12-push); the rig's bus, clock and config. */
+  handover?: Pick<LiveHandoverDeps, 'applies' | 'notify' | 'waitSeconds'>;
 }
 
 export function takeoverRig(opts: TakeoverRigOptions = {}) {
@@ -166,6 +169,10 @@ export function takeoverRig(opts: TakeoverRigOptions = {}) {
     audit: async (entry) => void audit.push(entry),
     onSpoken: (_sessionId, text, by) => void transcript.push(`${by}: ${text}`),
   });
+  const handover =
+    opts.handover === undefined
+      ? undefined
+      : createLiveHandover({ ...opts.handover, bus, timers: time.timers, screening: async () => config });
   const safety = createSafetyFactories({
     limits,
     clock: time.clock,
@@ -195,7 +202,7 @@ export function takeoverRig(opts: TakeoverRigOptions = {}) {
           return safety.monitorFactory(info);
         },
         limits,
-        wrapEngine: (inner) => withTakeover(inner, service),
+        wrapEngine: (inner) => withTakeover(inner, service, handover),
       }),
   });
   side.join(RIG_SLUG as Slug, {

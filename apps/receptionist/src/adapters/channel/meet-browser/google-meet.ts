@@ -296,6 +296,9 @@ export function mediaFor(
       await chat(text);
     },
     canEndForAll: () => page.hosts(),
+    removePerson: (name) => page.removePerson(name),
+    removeRecorders: (onlyIfAlone) => page.clearRoom(onlyIfAlone),
+    endRoom: (clear) => page.endRoom(clear),
     interrupt() {
       speaking?.abort();
       void page.stop().catch(() => {});
@@ -354,6 +357,10 @@ export function liveKitMedia(text: TextMeetingMedia, room: GoogleMeetLiveKitRoom
     attach: (conversation, contact) => room.attach(conversation, contact),
     speak: (line, opts) => room.speak(line, opts),
     close: text.close,
+    canEndForAll: text.canEndForAll,
+    removePerson: text.removePerson,
+    removeRecorders: text.removeRecorders,
+    endRoom: text.endRoom,
   };
 }
 

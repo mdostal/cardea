@@ -463,95 +463,119 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               onThought: (event) => deps.onThought?.(sessionId, event),
             };
 
-      const calls = createCallHost({
-        engine: {
-          rules,
-          ...(rulesTexts === undefined ? {} : { rulesChoice: { texts: rulesTexts, pick: () => policy.rules() } }),
-          onSignal: (signal) => deps.onSignal?.(sessionId, signal),
-          limits: deps.limits,
-          llm: recording ? recording.llm(llm) : llm,
-          guard,
-          clock: deps.clock,
-          allowedTargets: effective.forwardTargets.map(({ id, label }) => ({ id, label })),
-          ...(bookingSession
-            ? {
-                allowedOptions: () => bookingSession.allowedOptions(),
-                onBookingReschedule: (optionId) => bookingSession.onBookingReschedule(optionId),
-                onSelect: (optionId, state) => bookingSession.onSelect(optionId, state),
-                onSendLink: (state) => bookingSession.onSendLink(state),
-              }
-            : {}),
-          gate: (action, state) => {
-            stated = state.facts;
-            return policy.gate(action, state, known);
+      const summaryLlm = deps.summaryLlm ? await deps.summaryLlm() : noSummaryModel;
+      type BookingSession = typeof bookingSession;
+      // The engine for this session, and for the message-only conversation a live handover falls back to
+      // (s12-push): the same session, memory and recording, with the no-target rules and no booking.
+      const callsFor = (
+        policy: ReturnType<typeof makePolicy>,
+        effective: ScreeningConfig,
+        bookingSession: BookingSession,
+      ) => {
+        const rules = policy.rules();
+        const { rulesTexts } = policy;
+        const otherRulesTexts = (rulesTexts ?? []).map(({ text }) => text).filter((text) => text !== rules.text);
+        return createCallHost({
+          engine: {
+            rules,
+            ...(rulesTexts === undefined ? {} : { rulesChoice: { texts: rulesTexts, pick: () => policy.rules() } }),
+            onSignal: (signal) => deps.onSignal?.(sessionId, signal),
+            limits: deps.limits,
+            llm: recording ? recording.llm(llm) : llm,
+            guard,
+            clock: deps.clock,
+            allowedTargets: effective.forwardTargets.map(({ id, label }) => ({ id, label })),
+            ...(bookingSession
+              ? {
+                  allowedOptions: () => bookingSession.allowedOptions(),
+                  onBookingReschedule: (optionId) => bookingSession.onBookingReschedule(optionId),
+                  onSelect: (optionId, state) => bookingSession.onSelect(optionId, state),
+                  onSendLink: (state) => bookingSession.onSendLink(state),
+                }
+              : {}),
+            gate: (action, state) => {
+              stated = state.facts;
+              return policy.gate(action, state, known);
+            },
+            factKeys: [
+              ...new Set([
+                ...effective.questions.map(({ id }) => id),
+                ...(bookingSession === undefined ? [] : BOOKING_FACTS),
+                ...(policy.factKeys ?? []),
+              ]),
+            ],
+            // The caller said it (PANT-2384) and it answers what was asked, not a claim or a demand (PANT-2730).
+            acceptFact: (key, value, said) =>
+              isStated(value, said) && answersQuestion(kinds.get(key) ?? 'other', value),
+            // Counted when it is said: the engine passes the line through `shapeReply`.
+            askBeforeForward: (state) => (policy.takingPart ? undefined : asked.nextRequiredQuestion(state.facts)),
+            progressNotice: (state, party) => {
+              progressFacts = state.facts;
+              const turn = policy.takingPart ? undefined : asked.turnNotice(state.facts, party);
+              const progress = policy.progressNotice(state.facts, known);
+              return turn === undefined ? progress : `${progress} ${turn}`;
+            },
+            shapeReply: (text, state, party) => (policy.takingPart ? text : asked.shape(text, state.facts, party)),
+            context: combinedContextHook,
+            ...(recall === undefined ? {} : { rememberedContext: recall }),
+            ...(brain === undefined ? {} : { brain }),
+            monitor,
+            scriptedLines: hostScriptedLines(config),
+            // A Live session is set up with the speech form of the rules (PANT-3017); no reply may repeat either.
+            protectedTexts: [rules.text, ...otherRulesTexts].flatMap((text) =>
+              deps.realtime === undefined ? [text] : [text, speechRulesText(text)],
+            ),
           },
-          factKeys: [
-            ...new Set([
-              ...effective.questions.map(({ id }) => id),
-              ...(bookingSession === undefined ? [] : BOOKING_FACTS),
-              ...(policy.factKeys ?? []),
-            ]),
-          ],
-          // The caller said it (PANT-2384) and it answers what was asked, not a claim or a demand (PANT-2730).
-          acceptFact: (key, value, said) => isStated(value, said) && answersQuestion(kinds.get(key) ?? 'other', value),
-          // Counted when it is said: the engine passes the line through `shapeReply`.
-          askBeforeForward: (state) => (policy.takingPart ? undefined : asked.nextRequiredQuestion(state.facts)),
-          progressNotice: (state, party) => {
-            progressFacts = state.facts;
-            const turn = policy.takingPart ? undefined : asked.turnNotice(state.facts, party);
-            const progress = policy.progressNotice(state.facts, known);
-            return turn === undefined ? progress : `${progress} ${turn}`;
+          ...(deps.memory ? { memory: deps.memory } : {}),
+          ...(deps.receptionistId !== undefined ? { receptionistId: deps.receptionistId } : {}),
+          ...(deps.sharedMemory !== undefined ? { sharedMemory: deps.sharedMemory } : {}),
+          finish: {
+            summary: { llm: summaryLlm },
+            sink: deps.outcomeSink,
+            newMessageId: deps.newId,
+            now: () => new Date(deps.clock.now()).toISOString(),
+            ...(sellers === undefined
+              ? {}
+              : { endedWhy: () => (sellers.closed ? ('pitch_kept' as const) : undefined) }),
           },
-          shapeReply: (text, state, party) => (policy.takingPart ? text : asked.shape(text, state.facts, party)),
-          context: combinedContextHook,
-          ...(recall === undefined ? {} : { rememberedContext: recall }),
-          ...(brain === undefined ? {} : { brain }),
-          monitor,
-          scriptedLines: hostScriptedLines(config),
-          // A Live session is set up with the speech form of the rules (PANT-3017); no reply may repeat either.
-          protectedTexts: [rules.text, ...otherRulesTexts].flatMap((text) =>
-            deps.realtime === undefined ? [text] : [text, speechRulesText(text)],
-          ),
-        },
-        ...(deps.memory ? { memory: deps.memory } : {}),
-        ...(deps.receptionistId !== undefined ? { receptionistId: deps.receptionistId } : {}),
-        ...(deps.sharedMemory !== undefined ? { sharedMemory: deps.sharedMemory } : {}),
-        finish: {
-          summary: { llm: deps.summaryLlm ? await deps.summaryLlm() : noSummaryModel },
-          sink: deps.outcomeSink,
-          newMessageId: deps.newId,
-          now: () => new Date(deps.clock.now()).toISOString(),
-          ...(sellers === undefined ? {} : { endedWhy: () => (sellers.closed ? ('pitch_kept' as const) : undefined) }),
-        },
-        newSessionId: () => sessionId,
-        ...(deps.realtime === undefined
-          ? {}
-          : {
-              realtime: {
-                costMapping: deps.realtime.costMapping,
-                guard: deps.realtime.guardOptions(info),
-                instructions: speechRulesText(rules.text),
-                // The re-ask check on speech (PANT-3009): a question the card answers or that was let go is
-                // not released; what the caller heard is counted, as `shapeReply` counts on the turn path.
-                checkReply: (text, state) =>
-                  speechHold(effective, new Set([...known, ...asked.letGo(state.facts)]), text),
-                noteSaid: (text) => asked.noteSaid(text),
-                // The transcript keeps what the caller said and heard, as the handler does on the turn path.
-                wrap: (governor) =>
-                  recording === undefined
-                    ? governor
-                    : tapRealtime(governor, {
-                        heard: (turn) => recording.noteLine('party', realtimeTurnText(turn)),
-                        spoke: (text) => recording.noteLine('assistant', text),
-                      }),
-              },
-            }),
-      });
-      // What wraps the engine (a meeting's rules) can add a notice to the next turn.
+          newSessionId: () => sessionId,
+          ...(deps.realtime === undefined
+            ? {}
+            : {
+                realtime: {
+                  costMapping: deps.realtime.costMapping,
+                  guard: deps.realtime.guardOptions(info),
+                  instructions: speechRulesText(rules.text),
+                  // The re-ask check on speech (PANT-3009): a question the card answers or that was let go is
+                  // not released; what the caller heard is counted, as `shapeReply` counts on the turn path.
+                  checkReply: (text, state) =>
+                    speechHold(effective, new Set([...known, ...asked.letGo(state.facts)]), text),
+                  noteSaid: (text) => asked.noteSaid(text),
+                  // The transcript keeps what the caller said and heard, as the handler does on the turn path.
+                  wrap: (governor) =>
+                    recording === undefined
+                      ? governor
+                      : tapRealtime(governor, {
+                          heard: (turn) => recording.noteLine('party', realtimeTurnText(turn)),
+                          spoke: (text) => recording.noteLine('assistant', text),
+                        }),
+                },
+              }),
+        });
+      };
+      const calls = callsFor(policy, effective, bookingSession);
+      let messageCalls: typeof calls | undefined;
+      const messageEngine = (): typeof calls => {
+        const noTarget: ScreeningConfig = Object.freeze({ ...config, forwardTargets: Object.freeze([]) });
+        messageCalls ??= callsFor(makePolicy(noTarget), noTarget, undefined);
+        return messageCalls;
+      };
+      // What wraps the engine (a meeting's rules) can add a notice to the next turn. Asked for a
+      // message-only conversation in a screening, it begins one on the no-target engine (s12-push).
       const noted: typeof calls = {
         ...calls,
         begin: async (init) => ({
-          ...(await calls.begin(init)),
+          ...(await (init.mode === 'message_only' && mode === 'screen' ? messageEngine() : calls).begin(init)),
           noteForModel: (notice: string) => {
             nextNotice = notice;
           },

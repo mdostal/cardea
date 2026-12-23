@@ -289,6 +289,12 @@ export const EVENT_SCHEMAS = {
     data: z.strictObject({ msLeft: count() }),
     untrusted: untrusted({}),
   },
+  'handover.state': {
+    // A live handover (s12-push): a device is asked to take the conversation (`waiting`), one took it
+    // (`taken`), nobody did and a message was taken (`message_taken`), or it ended before either.
+    data: z.strictObject({ state: z.enum(['waiting', 'taken', 'message_taken', 'ended']) }),
+    untrusted: untrusted({}),
+  },
   'translation.ready': {
     data: z.strictObject({ ofSeq: z.number().int().positive(), language: eventId() }),
     untrusted: untrusted({ text: untrustedSchema('translation') }),
@@ -574,6 +580,7 @@ export const MEETING_STATE_REASONS = [
 export const MEETING_STATE_SCHEMAS = {
   data: z.strictObject({
     state: z.enum(MEETING_STATES),
+    roomResult: z.enum(['empty', 'not_confirmed']).optional(),
     audio: MeetingAudioMetricSchema.optional(),
     joinerId: eventId().optional(),
     reason: z.enum(MEETING_STATE_REASONS).optional(),

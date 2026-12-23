@@ -146,6 +146,13 @@ export const PUBLIC_ENTRY_DROP_REASONS = ['not_valid', 'not_projected'] as const
  */
 export const MEETING_ACTION = 'meeting_action';
 export const MEETING_ACTIONS = [
+  'end_for_all',
+  'remove_person',
+  'remove_recorders',
+  'disruption',
+  'overstay',
+  'warned',
+  'removed',
   'approve',
   'decline',
   'join',

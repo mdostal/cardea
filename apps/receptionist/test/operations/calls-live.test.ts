@@ -42,7 +42,7 @@ describe('calls.live.* (UI.49)', () => {
       })),
     );
     const protectedOps = approvalRequiredList(operations).map((entry) => entry.operation);
-    expect(protectedOps.filter((name) => name.startsWith('calls.'))).toEqual([]);
+    expect(protectedOps.filter((name) => name.startsWith('calls.live.'))).toEqual([]);
     // The line goes in and never comes back out.
     for (const op of ops) expect(Object.keys(op?.output.shape ?? {}), op?.name).not.toContain('line');
   });

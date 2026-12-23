@@ -63,6 +63,17 @@ A confirmed control first answers `confirm_required` with the sentence to confir
 
 A conversation you took returns to `model` after 120 seconds without a line from you, so a caller is never left with nobody. On a phone call the silence limit is shorter and comes first when the caller is quiet too; the 120 seconds are for a caller who goes on talking while you do not answer.
 
+## When a caller asks for you
+
+With `push.handover` on and a device subscribed to push (Devices, "Turn push on"), a forward the model
+decides on a live call becomes a handover (s12-push, D92 point 6). The receptionist tells the caller it
+is fetching you, your device gets an urgent push that opens the call on Live, and `handover.state`
+says `waiting`. Take the call within `handover.wait_seconds` (default 20, at most 120) and it is
+yours (`taken`). Otherwise the receptionist says the forward did not go through and takes a message
+(`message_taken`); the call ends as a message taken after a failed forward, and no second push for
+that message is sent. Without a subscribed device, VAPID keys or the setting, the forward goes ahead
+as before.
+
 ## Your line
 
 At most 500 characters, one line every two seconds. Control characters and text-direction marks are removed. A line that holds one of the receptionist's own keys, or looks like a key, a token or a password, is refused and not spoken; the refusal does not repeat it.

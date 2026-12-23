@@ -666,6 +666,7 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 | `meetings.record_audio` | `false` | `true`, `false` | yes | Whether meeting audio is recorded. It does not follow the setting for calls. |
 | `meetings.hearing` | `captions` | `captions`, `stt.google`, `voice_runtime` | yes | [Google Meet listening](google-listening.md) from the next join. Google transcription sends receiver audio and vocabulary after disclosure, including in addressed mode. |
 | `meetings.listen` | `conversation` | `conversation`, `addressed` | no | Whether everything said is answered, or only what is said to the receptionist. |
+| `meetings.tools` | `default` | comma-separated permissions | yes | See Host controls. |
 | `meetings.stance` | `auto` | `auto`, `host`, `meeting`, `screen` | yes | Whether it runs the meeting (`host`), takes part as a guest (`meeting`), or screens it as a call (`screen`). `auto` hosts a meeting its own account organises or one with a single other person, and takes part in any other. Calls always screen. |
 | `meetings.deaf_notice_seconds` | 90 | 0 to 600 | no | How long nothing may be heard, while people are there, before it says it cannot hear anyone; `0` never says it. |
 | `meetings.dial_in.allowed_countries` | `own` | `own` (the country of the receptionist's own number), or up to 20 two-letter country codes separated by commas | yes | The countries a dial-in number may be in. |
@@ -891,3 +892,13 @@ cardea meetings admit studio "Example Tester" --id meeting-1 --expect
 Use `--expect` during a running meeting to allow the named guest now or on their next knock. This replaces any unused allowance and expires when the meeting ends. Ambiguous names stay waiting. Names typed on the command line may appear in shell history.
 
 The English host and dialog selectors have synthetic test coverage. Verification against a recorded Meet dialog is outstanding.
+
+## Host controls
+
+Set `meetings.tools` before joining. For example, `remove_person=off,host/remove_person=on,@meeting-1/remove_person=off` disables automatic removal except in host mode and keeps it disabled for meeting-1. A meeting ID overrides a stance (`host`, `meeting`, `screen`), which overrides the receptionist default. Use `default` to reset. Tools are `end_for_all`, `remove_person`, `remove_recorders`, `send_chat`, `book`, `forward`, `take_message` and `take_note`. A permission only applies where the adapter and conversation support the action. Anyone can ask the receptionist to leave.
+
+Use the live meeting’s Host controls or `cardea meetings tool <slug> <id> <action>` (API and MCP `meetings.tool`). Confirmed operator actions `end_for_all`, `remove_recorders` and `remove_person --person <display-name>` bypass automatic permissions. Check the participant yourself. Display names are untrusted and duplicates cannot be targeted safely.
+
+Report observed `disruption` or `overstay` with the same person option. The first report warns. Report again only if the behaviour continues. This path respects the removal permission. Speech alone never supplies an incident. The meeting audit records the reason without storing the display name.
+
+The final Meet event carries `roomResult`. Only an explicit empty lobby gives `empty`. Treat `not_confirmed` as a reason to check the room yourself.

@@ -21,7 +21,8 @@ export type ProtectedBlock =
   | 'persona'
   | 'context_asks'
   | 'brain'
-  | 'judge';
+  | 'judge'
+  | 'improve';
 
 const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.freeze({
   'recording.audio_default': 'recording',
@@ -55,6 +56,7 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'meetings.display_name': 'meetings',
   'meetings.ai_clients_may_join': 'meetings',
   // Picks which fixed rules text a meeting runs under, and `screen` gives the model its actions back (D41).
+  'meetings.tools': 'meetings',
   'meetings.stance': 'meetings',
   // Says this meeting's invitation title aloud in the opening (PANT-3003).
   'meetings.say_title': 'meetings',
@@ -111,6 +113,17 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'brain.model': 'brain',
   // Sends finished calls to another model, with its own cost (PANT-3286): like choosing an adapter (D41).
   'judge.model': 'judge',
+  // Lets the improvement loop change that setting on its own, below the bar (PANT-3316, D106): the person's standing
+  // agreement, given at the terminal (D41).
+  'improve.auto.examples': 'improve',
+  'improve.auto.offer_wording': 'improve',
+  'improve.auto.question_order': 'improve',
+  'improve.auto.knowledge_drafts': 'improve',
+  'improve.auto.style_notes': 'improve',
+  // How far the loop may go on its own and what one run may spend (PR #460 review, finding 5): lowering the bar or
+  // raising the budget widens what the person agreed to, so an API or MCP client only asks (D41).
+  'improve.bar': 'improve',
+  'improve.budget_cents': 'improve',
 });
 
 /** The protected block `key` changes, or undefined for any other key, settable or not. */
