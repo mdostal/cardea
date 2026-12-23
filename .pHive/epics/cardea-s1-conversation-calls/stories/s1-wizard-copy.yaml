@@ -1,0 +1,16 @@
+id: s1-wizard-copy
+epic: cardea-s1-conversation-calls
+title: "Plainer wizard copy, a shorter Plivo path and the model on the review page"
+status: done
+ticket: PANT-3166
+proof:
+- apps/operator-ui/test/wizard/first-setup.test.tsx
+- apps/receptionist/test/wizard/persona-sim-fixes-screens.test.ts
+- apps/receptionist/test/wizard/persona-sim-fixes.test.ts
+- apps/receptionist/test/wizard-e2e/plan-order.test.ts
+description: |
+  Shipped as PANT-3166 (#410) without a story file; written after the fact by PANT-3257 (retry
+  of PANT-2783) so the record names the ticket and the tests that prove it. The ticket holds the
+  full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-3166, pass in scripts/verify."

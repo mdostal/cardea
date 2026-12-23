@@ -1,7 +1,11 @@
 id: m6-recall
 epic: cardea-s5-caller-memory
 title: Find the right earlier conversation while the caller is talking
-status: pending
+status: done
+ticket: PANT-2579
+proof:
+- apps/receptionist/test/calls/recall.test.ts
+- apps/receptionist/test/calls/recall-erase.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

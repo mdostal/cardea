@@ -283,6 +283,19 @@ describe('the Inbox page', () => {
     });
   });
 
+  it('directs named IMAP drafts to the mail client without offering to send', async () => {
+    const list = fixtures();
+    const row = list[0]?.row;
+    if (!row?.reply) throw new Error('Missing draft fixture');
+    row.connection = 'channel.imap:work';
+    row.reply.sent_from = 'in_imap';
+    setup(list);
+    await screen.findByText(/Review and send this draft in your IMAP mail client/);
+    const imap = within(card('escalate_or_book'));
+    expect(imap.queryByRole('button', { name: 'Approve and send' })).toBeNull();
+    expect(imap.queryByText(GMAIL_SEND_LATER)).toBeNull();
+  });
+
   it('directs manual DM drafts to Waiting replies without offering to send', async () => {
     const list = fixtures();
     const row = list[0]?.row;

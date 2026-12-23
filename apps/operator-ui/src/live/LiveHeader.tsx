@@ -18,7 +18,8 @@ function elapsed(view: SessionView, now: number): number | null {
   return start === null ? null : now - start;
 }
 
-function useNow(now: Clock, running: boolean): number {
+/** The time now, read again every second while `running`. */
+export function useNow(now: Clock, running: boolean): number {
   const [time, setTime] = useState(now);
   useEffect(() => {
     if (!running) return;

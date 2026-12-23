@@ -186,6 +186,7 @@ describe('the room_sound.clips adapter (D79)', () => {
     expect(ROOM_SOUND_PATHS.plays.join(' ')).toMatch(/Plivo/);
     expect(ROOM_SOUND_PATHS.plays.join(' ')).toMatch(/Google Meet/);
     expect(ROOM_SOUND_PATHS.silent.join(' ')).toMatch(/Twilio/);
-    expect(ROOM_SOUND_PATHS.silent.join(' ')).toMatch(/LiveKit/);
+    expect(ROOM_SOUND_PATHS.plays.join(' ')).toMatch(/LiveKit/);
+    expect(ROOM_SOUND_PATHS.silent.join(' ')).toMatch(/talk page/);
   });
 });

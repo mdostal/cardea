@@ -3,7 +3,9 @@
 // whom it answers for, what is kept, how to stop that, and that it is leaving. Fixed text in code; only
 // the receptionist's name and whom it answers for come from its configuration, and, in the purpose line, what
 // `about.ts` lets it say about this one meeting and the operator's department and purpose (PANT-3003).
+import { sameName } from '../../character/meeting-name.js';
 import type { MeetingAbout } from './about.js';
+import type { Stance } from './stance.js';
 
 /** What is being kept of the meeting at this moment. */
 export interface Kept {
@@ -23,26 +25,42 @@ export interface MeetingNames {
 }
 
 /** The default opening line template, shown as the suggestion in the wizard. */
-export const DEFAULT_MEETING_OPENING_LINE = 'Hello, this is {name}, an AI assistant answering for {answers_for}.';
+export const DEFAULT_MEETING_OPENING_LINE = 'Hello, this is {name}, the AI assistant for {answers_for}.';
+
+/** The default line of a receptionist that has no name but the company's: the company is said once (PANT-3285). */
+const NAMELESS_OPENING_LINE = 'Hello, this is the AI assistant for {answers_for}.';
+
+/** The longest meeting title, in words, that the short opening asks about (PANT-3285). */
+const TITLE_ASKED_WORDS = 4;
+
+const nameless = ({ receptionistName, answersFor }: MeetingNames): boolean => sameName(receptionistName, answersFor);
 
 /** Fills `{name}` and `{answers_for}` in an opening line template. */
-export function renderOpeningLine(template: string, { receptionistName, answersFor }: MeetingNames): string {
-  return template
+export function renderOpeningLine(template: string, names: MeetingNames): string {
+  const { receptionistName, answersFor } = names;
+  return (template === DEFAULT_MEETING_OPENING_LINE && nameless(names) ? NAMELESS_OPENING_LINE : template)
     .replaceAll('{name}', receptionistName)
     .replaceAll('{receptionistName}', receptionistName)
     .replaceAll('{answers_for}', answersFor)
     .replaceAll('{answersFor}', answersFor);
 }
 
+/** What is said when audio is recorded; the wizard quotes it (`wizard/steps/recording.ts`). */
+export const MEETING_AUDIO_LINE =
+  'The audio of this meeting is being recorded, and I take notes. Say "stop recording" and both stop.';
+
 function keptLine({ notes, audio }: Kept): string {
   if (audio) {
-    return 'The audio of this meeting is being recorded, and I keep notes. Say "stop recording" at any time and both stop.';
+    return MEETING_AUDIO_LINE;
   }
-  if (notes) return 'I keep notes of this conversation. Say "stop recording" at any time and I stop.';
+  if (notes) return 'I take notes. Say "stop recording" and I stop.';
   return 'Nothing said here is being recorded.';
 }
 
-/** Says the opening line (operator's or default) followed by what is kept. Repeated for whoever joins later. */
+/**
+ * Says the opening line (operator's or default) followed by what is kept. It is also all that is said again for
+ * whoever joins later: what it is and that it takes notes, without the question (PANT-3285).
+ */
 export function meetingAnnouncement(names: MeetingNames, kept: Kept = { notes: true, audio: false }): string {
   const intro =
     names.openingLine !== undefined
@@ -51,25 +69,28 @@ export function meetingAnnouncement(names: MeetingNames, kept: Kept = { notes: t
   return `${intro} ${keptLine(kept)}`;
 }
 
-/** How it is in the meeting (`meetings.stance`): taking part, or screening it as a call. */
-export type Stance = 'meeting' | 'screen';
-
 /**
- * Why it is there. With `asks`, it opens the conversation; without, it says how to speak to it. Taking part
- * (the stance `meeting`), it keeps notes and asks nobody who they are.
+ * What follows the announcement. With `asks`, it opens the conversation; without, it says how to speak to it.
+ * Taking part or hosting, that is one short question (PANT-3285): the announcement already said what it is and
+ * that it takes notes. A short title goes into the question; a long one is left out.
  */
 export function meetingPurposeLine(
-  { receptionistName, answersFor, about }: MeetingNames,
+  { receptionistName, answersFor, about, openingLine }: MeetingNames,
   asks: boolean,
   stance: Stance = 'meeting',
 ): string {
-  const quiet = `I will stay out of the way; say ${receptionistName} when you want to talk to me.`;
   const { title, company, department, purpose } = about ?? {};
-  if (stance === 'meeting') {
-    const here = title === undefined ? '' : `I am here for ${title}. `;
-    const line = purpose ?? `I am here to take notes for ${answersFor} and to help where I can.`;
-    return `${here}${line} ${asks ? 'What would you like to talk about?' : quiet}`;
+  if (stance !== 'screen') {
+    const short = title !== undefined && title.split(' ').length <= TITLE_ASKED_WORDS;
+    const ask = short ? `How can I help with ${title}?` : 'How can I help?';
+    const call = sameName(receptionistName, answersFor) ? 'AI assistant' : receptionistName;
+    // The operator's own opening line says what they want said: the purpose is not read out after it, and a line
+    // that already asks something is not followed by a second question.
+    if (openingLine !== undefined && asks && openingLine.includes('?')) return '';
+    const why = purpose === undefined || openingLine !== undefined ? '' : `${purpose} `;
+    return `${why}${asks ? ask : `Say ${call} when you need me.`}`;
   }
+  const quiet = `I will stay out of the way; say ${receptionistName} when you want to talk to me.`;
   if (title === undefined && company === undefined && department === undefined && purpose === undefined) {
     const line = `I am here to find out what this meeting is about and to pass it on to ${answersFor}.`;
     return asks ? `${line} Who is here, and what would you like to talk about?` : `${line} ${quiet}`;
@@ -90,7 +111,7 @@ export function meetingPurposeLine(
 
 /** The first words in a meeting, spoken before anyone is heard: the announcement, then the purpose. */
 export function meetingOpening(names: MeetingNames, kept: Kept, asks: boolean, stance: Stance = 'meeting'): string {
-  return `${meetingAnnouncement(names, kept)} ${meetingPurposeLine(names, asks, stance)}`;
+  return `${meetingAnnouncement(names, kept)} ${meetingPurposeLine(names, asks, stance)}`.trim();
 }
 
 /**
@@ -106,6 +127,16 @@ export function meetingRecordingAnswer({ notes, audio }: Kept, answersFor: strin
   }
   return `Nothing said here is being recorded, and I cannot start a recording from the meeting: that is set by ${answersFor}.`;
 }
+
+/**
+ * What a host says when a reply only echoed what it heard, or only said that it cannot or does not know
+ * (PANT-3281): one question that moves the call on. Each is asked again only after the others.
+ */
+export const meetingMoveOnLines = (answersFor: string): readonly string[] => [
+  'What would help you most right now?',
+  `What would you like me to pass on to ${answersFor}?`,
+  'Shall I ask the team to get back to you?',
+];
 
 /** Said when nothing has been heard for a while though people are there (PANT-2716): it went deaf. */
 export const MEETING_DEAF_LINE = "Sorry, I can't hear anyone right now.";
@@ -139,6 +170,18 @@ export function meetingLeavingLine(receptionistName: string, customOpeningLine =
     ? `This is ${receptionistName}. I am leaving the meeting now. Goodbye.`
     : `This is ${receptionistName}, the AI assistant. I am leaving the meeting now. Goodbye.`;
 }
+
+/** The recap when the model has none. */
+export const MEETING_RECAP_LINE = 'Everything you told me is in my notes for the team.';
+
+/** Said after the recap, before it ends the meeting for everybody (D104). */
+export const MEETING_CLOSING_LINE = 'Goodbye, everyone. I am ending the call now, unless there is something else.';
+
+/** Its last words when somebody answers that. */
+export const MEETING_ENDING_LINE = 'Thank you. Goodbye.';
+
+/** Said when somebody says "wait" or "hold on" while it says goodbye (PANT-3307). */
+export const MEETING_STILL_HERE_LINE = "I'm still here. Go ahead.";
 
 /** Said when the operator takes the conversation over, and when they hand it back. */
 export function meetingTakeoverLines({ receptionistName, answersFor, openingLine }: MeetingNames): {

@@ -1,7 +1,13 @@
 id: s6-gmail
 epic: cardea-s6-mail-and-sellers
 title: 'Gmail: read the operator''s mail and draft replies'
-status: pending
+status: done
+ticket: PANT-2620
+proof:
+- apps/receptionist/test/adapters/channel/gmail/read-draft.test.ts
+- apps/receptionist/test/adapters/channel/gmail/history.test.ts
+- apps/receptionist/test/adapters/channel/gmail/safety.test.ts
+- apps/receptionist/test/adapters/channel/gmail/grant.test.ts
 complexity: high
 methodology: bdd
 depends_on:

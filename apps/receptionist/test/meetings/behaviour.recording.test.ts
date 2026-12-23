@@ -19,7 +19,7 @@ describe('recording in a meeting (J3.82)', () => {
     // Calls are recorded by default here; the meeting has its own choice, which is off.
     h = await behaviourHome({ records: true, decisions: [talk('Thank you. What is it about?')] });
     await h.arrive();
-    expect(h.spoken()[0]).toContain('I keep notes of this conversation.');
+    expect(h.spoken()[0]).toContain('I take notes.');
     expect(h.spoken()[0]).not.toMatch(/audio/i);
     await h.say('Hello, this is Riley.');
     await h.leave();
@@ -30,7 +30,7 @@ describe('recording in a meeting (J3.82)', () => {
     h.script([talk('Thank you. What is it about?'), talk('I see.'), talk('Of course, it is on again.')]);
     await h.inviteAgain({ uid: 'event-0002@example.com' });
     await h.arrive();
-    expect(h.spoken()[0]).toContain('The audio of this meeting is being recorded, and I keep notes.');
+    expect(h.spoken()[0]).toContain('The audio of this meeting is being recorded, and I take notes.');
     expect(h.spoken()[0]).toContain('"stop recording"');
     expect(h.link.recordings.started).toEqual([]);
     await h.say('Hello, this is Riley.', 'Riley');
@@ -62,7 +62,7 @@ describe('recording in a meeting (J3.82)', () => {
   it('a way in that cannot record says so by announcing notes only', async () => {
     h = await behaviourHome({ settings: { 'meetings.record_audio': 'true' } });
     await h.arrive();
-    expect(h.spoken()[0]).toContain('I keep notes of this conversation.');
+    expect(h.spoken()[0]).toContain('I take notes.');
     expect(h.spoken()[0]).not.toMatch(/audio/i);
   });
 });

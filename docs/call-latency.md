@@ -12,8 +12,10 @@ provider identifiers. Both runs exclude network transit to a phone and handset p
 
 ## Run it
 
-After the build, run `npx vitest run --maxWorkers=2 apps/receptionist/test/e2e/call-latency.test.ts`.
-The same file runs in the test step of `scripts/verify`. Look for `Call latency (ms)`.
+Run `npm run test:latency`. It runs the budget test alone with one worker and
+`CARDEA_LATENCY_BUDGETS=1`, as the test-latency step of `scripts/verify` does. Look for `Call latency (ms)`.
+The test step of `scripts/verify` runs the same file in the parallel suite, where it checks the
+call trace but not the budgets: other workers can stall it past them on a loaded host (PANT-3262).
 The defaults are 1500 ms for CARDEA_FIRST_AUDIO_MS and 250 ms for CARDEA_BARGE_STOP_MS.
 Both limits accept whole milliseconds. Set either to 1 to exercise a failing gate.
 The fake recognizer waits 20 ms on both final and interim input, the model 60 ms

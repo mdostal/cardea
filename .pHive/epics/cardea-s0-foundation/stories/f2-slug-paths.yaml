@@ -1,7 +1,10 @@
 id: f2-slug-paths
 epic: cardea-s0-foundation
 title: Parse slugs and join them to receptionist paths only through one contained function
-status: pending
+status: done
+ticket: PANT-2206
+proof:
+- apps/receptionist/test/store/slug.test.ts
 complexity: small
 methodology: bdd
 depends_on: []

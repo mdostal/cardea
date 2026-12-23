@@ -2,7 +2,17 @@ id: s1-tunnel
 epic: cardea-s1-conversation-calls
 title: 'Public address: a TunnelProvider with a cloudflared quick tunnel, a pinned binary fetch and the own-address
   alternative'
-status: pending
+status: done
+ticket: PANT-2291
+proof:
+- apps/receptionist/test/tunnel/cloudflared.test.ts
+- apps/receptionist/test/tunnel/restart.test.ts
+- apps/receptionist/test/tunnel/process.test.ts
+- apps/receptionist/test/tunnel/binary.test.ts
+- apps/receptionist/test/tunnel/own-url.test.ts
+- apps/receptionist/test/tunnel/check.test.ts
+- apps/receptionist/test/tunnel/install-setting.test.ts
+- apps/receptionist/test/tunnel/wizard-step.test.ts
 complexity: medium
 methodology: bdd
 depends_on: []

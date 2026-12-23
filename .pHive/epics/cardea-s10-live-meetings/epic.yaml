@@ -1,6 +1,6 @@
 name: cardea-s10-live-meetings
 title: 'Live meetings from a real browser: join, per-speaker ears, name pronunciation, shared concierge calendar, and two at once'
-status: planned
+status: done   # every story merged; s10-meet-ears (PANT-2684) as #229 (reconciled 2026-12-21, PANT-2783)
 target_codebase: .
 methodology: bdd
 depends_on_epic: cardea-s2-meetings
@@ -15,25 +15,35 @@ decisions:
 - D44
 - D45
 - D46
+- D50
 - D52
 - D58
 - D60
+- D67
+- D69
 done_when: Two receptionists on one install each receive an invitation through the shared concierge calendar's plus tags, join two different live Google Meet calls at the same time from their own real google-chrome-stable windows and kept profiles, hear each participant separately with barge-in and sub-second replies, pronounce operator-configured names as directed, and keep transcripts, memory and knowledge strictly apart.
 tracks:
   M:
     name: Meet browser and ears
     stories:
     - s10-meet-browser-join
+    - s10-attach-real-chrome
     - s10-meet-ears
+    - s10-meet-chat-live
+    - s10-networking-mode
+    - s10-meeting-stance
+    - s10-meeting-goodbye
   S:
     name: Speech and calendar routing
     stories:
     - s10-name-pronunciation
     - s10-calendar-plus-tags
+    - s10-own-name
   C:
     name: Concurrency
     stories:
     - s10-two-at-once
+    - s10-concurrent-receptionists
 critical_path:
 - s10-meet-browser-join
 - s10-meet-ears
@@ -49,6 +59,15 @@ grill:
 - challenge: Can one Google account safely serve multiple receptionists' calendars and concurrent meetings?
   answer: Yes. One Google Calendar OAuth grant on the install's shared concierge account routes invitations addressed to <account>+<receptionist>@ to the matching receptionist, while each receptionist books on its own secondary calendar. Each receptionist runs its own browser process, profile directory, and audio path so transcripts, memory, and knowledge remain isolated (D10, D58).
 deferred:
-- Character camera feed in meetings stays in epic s9 (s9-meeting-camera, PANT-2673).
-- Non-Meet browser platforms (Zoom, Microsoft Teams) behind the real-Chrome joiner.
+- Character camera feed in meetings stays in epic s9 (s9-meeting-camera, PANT-2673; done, drawn by the Meet page itself, D67 as amended).
+- Non-Meet browser platforms (Zoom, Microsoft Teams) behind the real-Chrome joiner; until then they go through joinly, unchanged.
 - Scaling beyond two concurrent meetings per host (50+ bots per account with pool orchestration).
+shipped:   # reconciled 2026-12-18 (PANT-2783): what merged beyond the stories planned above
+- "s10-attach-real-chrome (PANT-2851): the Meet joiner attaches to the operator's own Chrome instead of launching one, so Meet's bot check sees a real browser."
+- "s10-own-name (PANT-2690): each receptionist joins under its own persona name with the concierge title (D69)."
+- "s10-concurrent-receptionists (PANT-2613): several receptionists in meetings at once, with a voice roster per persona."
+- "s10-meet-breakout-rooms (PANT-2765): the Meet joiner follows breakout rooms and returns to the main call when they close."
+- "s10-meet-chat-live (PANT-2761): Meet chat is read live as untrusted meeting data, never sent to the model (see the S2 epic's shipped note on J3.87)."
+- "Joining from anyone (D50) and the operator's own name and opening line (D52) apply to these joins as to S2's."
+- "s10-meet-ears (PANT-2684, #229): per-speaker ears, barge-in and the captions fallback, proven by offline tests. The live 10-turn latency check (S10.08) is a live check, not a scripted test."
+- "s10-meeting-stance (PANT-2716, #242): meetings take part instead of running the phone-screening script on the room (meetings.stance, meetings.deaf_notice_seconds)."

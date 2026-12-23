@@ -1,7 +1,16 @@
 id: s1-call-outcomes
 epic: cardea-s1-conversation-calls
 title: 'Call outcomes: forward or take a message, post-call summary and contact memory'
-status: pending
+status: done
+ticket: PANT-2286
+proof:
+- apps/receptionist/test/calls/finish.test.ts
+- apps/receptionist/test/calls/message.test.ts
+- apps/receptionist/test/boundary/no-dial-in-calls.test.ts
+- apps/receptionist/test/calls/summary.test.ts
+- apps/receptionist/test/calls/memory-writer.test.ts
+- apps/receptionist/test/calls/returning-contact.test.ts
+- apps/receptionist/test/calls/write-once.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

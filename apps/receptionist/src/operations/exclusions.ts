@@ -42,6 +42,14 @@ export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
       'prints a pairing code that grants a browser a session; API: a session must be granted at the terminal, ' +
       'never by a network caller; MCP: a model client must never see or hand out a sign-in code',
   },
+  // PANT-3320: `cardea setup browser` (setup is the alias of init), the first setup in the browser; it starts
+  // the service and prints a pairing code.
+  {
+    command: 'init browser',
+    reason:
+      'owns the process like start and prints a pairing code like ui pair; API: a session must be granted at the terminal, ' +
+      'never by a network caller; MCP: a model client must never see or hand out a sign-in code',
+  },
   // c4-a2a-exposure: the token of another agent, made and shown once.
   {
     command: 'a2a peers token',
@@ -53,6 +61,12 @@ export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
     command: 'dispatch webhook secret',
     reason:
       "shows the webhook's signing secret once, at a terminal only; never exposed over API or MCP, like a2a peers token",
+  },
+  // PANT-3224: books a real meeting and drives signed-in browser profiles; asked for at the terminal.
+  {
+    command: 'check live meeting',
+    reason:
+      'books a real meeting and joins it with signed-in browser profiles after one approval at a TTY; never exposed over API or MCP (D27)',
   },
   { command: 'talk', reason: 'interactive terminal session, not a request/response operation' },
   // PANT-3007: the try-it conversation in the terminal; try.start, try.say and try.end are its API and MCP form.

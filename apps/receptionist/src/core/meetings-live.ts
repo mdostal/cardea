@@ -17,7 +17,7 @@ import { forwardReports, runtimeEventSink } from '../events/index.js';
 import { untrustedText } from '../events/types.js';
 import type { HomePath } from '../home/resolve.js';
 import { newOpaqueId } from '../log/audit.js';
-import { admission, bookedGuest, type GuestDecision } from '../meetings/admission.js';
+import { admission, bookedGuest, bookedRoom, type GuestDecision } from '../meetings/admission.js';
 import { companyFromAddress, type MeetingAbout, speakableTitle } from '../meetings/behaviour/about.js';
 import { createMeetingBehaviour } from '../meetings/behaviour/behaviour.js';
 import { SILENT_MS } from '../meetings/behaviour/leave-rules.js';
@@ -26,6 +26,8 @@ import type { MeetingSource } from '../meetings/contact.js';
 import { dialInCountries, type JoinerKinds, joinerChoices, meetingSpeech, openJoiners } from '../meetings/joiners.js';
 import { type AttachedIntro, attachIntroDrop } from '../meetings/networking/live.js';
 import { createMeetingNetworkingStore } from '../meetings/networking/store.js';
+import { organisedByAccount } from '../meetings/people.js';
+import { missingText } from '../meetings/readiness.js';
 import {
   createMeetingRunner,
   type MeetingRun,
@@ -50,6 +52,7 @@ import { openReceptionistFile, type ReceptionistStore } from '../store/reception
 import type { Slug } from '../store/slug.js';
 import type { HomeRuntime } from './adapters.js';
 import type { LiveSide } from './live-side.js';
+import { createReadyGate, type ReadReadiness, type ReadyGate } from './meeting-readiness.js';
 import { assertJoinable, auditMeeting, MeetingRefusal, withReceptionistFile } from './meetings-access.js';
 import { type MeetingWatch, openMeetingWatch } from './meetings-watch.js';
 import { openReceptionistRuntime, type ReceptionistRuntime } from './receptionist-runtime.js';
@@ -69,6 +72,8 @@ export interface LiveMeetingsDeps {
   installMaxConcurrent?: () => Promise<number>;
   /** Reads the memory of the machine before a meeting in a browser is joined; `hostMemory` by default. */
   memory?: MemoryProbe;
+  /** Whether a receptionist is ready for a meeting (PANT-3284); without it every join goes on unchecked. */
+  readiness?: ReadReadiness;
   /** Tells the operator on their own channels (networking mode's intro ask, PANT-2766); one fixed line. */
   notify?(slug: Slug, text: string): Promise<void>;
   /** After a networking meeting: extracts held contact drafts from its chat and transcript (PANT-2759). */
@@ -226,6 +231,25 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
     }
   };
 
+  const gates = new Map<Slug, ReadyGate>();
+  /** One receptionist's readiness check, which remembers what its operator was told. */
+  const gateOf = (slug: Slug): ReadyGate | undefined => {
+    const { readiness, notify } = deps;
+    if (readiness === undefined) return undefined;
+    let gate = gates.get(slug);
+    if (gate === undefined) {
+      gate = createReadyGate({
+        slug,
+        readiness: () => readiness(home, slug),
+        notify: notify === undefined ? undefined : (text) => notify(slug, text),
+        clock,
+        warn: (error, message) => deps.warn(slug, error, message),
+      });
+      gates.set(slug, gate);
+    }
+    return gate;
+  };
+
   const assertInstallCapacity = async (): Promise<void> => {
     const cap = await (
       deps.installMaxConcurrent ?? (async () => installMaxConcurrentMeetings(await installSettings()))
@@ -318,7 +342,10 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
           throw new MeetingRefusal(`${slug} has no usable screening rules; run the setup wizard for it.`);
         });
       // In a meeting the receptionist goes by its character's name when it has one (PANT-2801).
-      const receptionistName = meetingSpeakingName(ownName, readInstalledCharacter(home, slug));
+      const receptionistName = meetingSpeakingName(ownName, readInstalledCharacter(home, slug), {
+        answersFor: row.brand,
+        displayName: settings.display_name,
+      });
       const salt = await ensureContactSalt(store);
       const joiners = await openedJoiners(slug, runtime, document, warn);
       opened.push(joiners.close);
@@ -346,6 +373,12 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
     let giveBack = () => {};
     try {
       giveBack = await claimSeat(joiners);
+      const ready = await gateOf(slug)?.now();
+      if (ready !== undefined && ready.missing.length > 0 && ready.whenNotReady === 'hold') {
+        throw new MeetingRefusal(
+          `${slug} is not ready, and meetings.when_not_ready is hold: ${missingText(ready)} Run cardea doctor to see how to add what is missing.`,
+        );
+      }
       const startsAt = clock.now();
       const endsAt = startsAt + settings.max_minutes * MINUTE;
       const ways = {
@@ -430,12 +463,18 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       ...(settings.opening_line === undefined ? {} : { openingLine: settings.opening_line }),
       ...(about === undefined ? {} : { about }),
     };
+    // Its own account's meeting: the invitation says so, or it booked the event this room belongs to (PANT-3281).
+    const organises =
+      settings.stance === 'auto' &&
+      (organisedByAccount(invitation?.organiser, settings) ||
+        (target.link !== undefined && (await bookedRoom(store, target.link).catch(() => false))));
     const behaviour = createMeetingBehaviour({
       names,
       clock,
       listen: settings.listen,
       greetArrivals: settings.greet_arrivals,
       stance: settings.stance,
+      organises,
       deafNoticeMs: settings.deaf_notice_seconds * 1000,
       kept: () => held?.recording.kept(id),
       ...(expected?.otherAttendees === undefined ? {} : { otherAttendees: expected.otherAttendees }),
@@ -468,7 +507,12 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
               facts: () => ({ id, leaveReason }),
               recordAudio: settings.record_audio,
               mayForward: expected?.operatorAttends !== true,
-              stance: settings.stance,
+              speakingName: receptionistName,
+              stance:
+                settings.stance === 'auto'
+                  ? () => (behaviour.stance() === 'host' ? 'host' : 'meeting')
+                  : settings.stance,
+              proposeEnd: behaviour.proposeEnd,
               openingLine: (mode) => behaviour.openingLine(mode),
               wrap: (inner) => behaviour.wrap(inner),
             },
@@ -528,6 +572,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       onSpeech: (sessionId, speaker) => runtimeEventSink(live.bus, sessionId)({ type: 'speech', speaker }),
       admitWaitSeconds: settings.admit_wait_seconds,
       operatorWaitSeconds: settings.operator_wait_seconds,
+      rejoinSeconds: settings.rejoin_seconds,
       maxMinutes: settings.max_minutes,
       onSaid: (sessionId, line) => held?.noteSaid(sessionId, line),
       holds: (sessionId) => held?.holds(sessionId) ?? false,
@@ -694,6 +739,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         if (closing !== undefined || watches.has(slug)) continue;
         const warn = (error: unknown, message: string) => deps.warn(slug, error, message);
         try {
+          const gate = gateOf(slug);
           const watch = await openMeetingWatch({
             home,
             slug,
@@ -702,6 +748,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
             bus: live.bus,
             clock,
             warn,
+            ...(gate === undefined ? {} : { ready: gate.before }),
             join(meeting, target) {
               void counted(enterInvitation(slug, meeting, target)).catch((error: unknown) =>
                 warn(error, 'a meeting that was not joined could not be recorded'),

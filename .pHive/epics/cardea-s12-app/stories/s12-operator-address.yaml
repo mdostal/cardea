@@ -1,13 +1,17 @@
 id: s12-operator-address
 epic: cardea-s12-app
 title: "The operator address: a wizard step gives the phone a trusted https address that is never public"
-status: pending
+status: done
 complexity: medium
 methodology: bdd
 depends_on: []
 wave: S12-W1
 action_id: S12-04
 ticket: PANT-3088
+proof:
+- apps/receptionist/test/wizard/operator-address.test.ts
+- apps/receptionist/test/wizard/operator-address-refusals.test.ts
+- apps/receptionist/test/operations/operator-address-approval.test.ts
 description: |
   WHAT. Add the wizard step "Your phone" and an `operator_address` capability behind the adapter pattern (D16 to D19), with adapters `none` (default, loopback only), `tailscale` (first: `tailscale serve` publishes the operator listener to the operator's own tailnet at its `ts.net` name with a certificate browsers already trust; Funnel is refused) and `own_url` (an https address the operator runs in front of the listener on their own network; refused when it resolves to a public IP). Planned adapters are greyed (D90). The wizard checks the address by fetching a one-time nonce from this operator listener through it, then stores it; the setting feeds the host list that `CARDEA_UI_HOSTS` holds today (the variable stays as an override). Changing the adapter is approval-required (D41). `cardea doctor` reports the address and whether the nonce check still passes.
   WHY. D92, D45, D27. Replanned by PANT-2809 from grill round 1 (s12 H1, U1): nothing gave a phone a trusted secure origin, and the hand step contradicted D45.

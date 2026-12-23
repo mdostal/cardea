@@ -1,0 +1,17 @@
+id: s11-wizard-integrations-checklist
+epic: cardea-s11-install-and-launch
+title: "Wizard integrations checklist, online meetings asked once, and real section progress"
+status: done
+ticket: PANT-3161
+proof:
+- apps/receptionist/test/wizard/phone-path-screens.test.ts
+- apps/operator-ui/test/wizard/integrations-checklist.test.tsx
+description: |
+  Shipped as PANT-3161 (pull request #394) without a story file of its own; written after the
+  fact by PANT-3257 (the PANT-2783 retry) so the record names the ticket and the tests that
+  prove it. The wizard shows the main integrations as a checklist (new step
+  apps/receptionist/src/wizard/steps/integrations.ts), asks the online meetings question once,
+  and the operator UI shows a progress bar per section; docs/calendar.md and the first-run docs
+  match.
+acceptance_criteria:
+- "The tests under proof, added by PANT-3161, pass in scripts/verify."

@@ -8,12 +8,19 @@
 #   date       the day of the run (YYYY-MM-DD); required unless not_run
 #   evidence   where the run is recorded (pull request, script output in the repository); required
 #              unless not_run
+#   commit     the git commit the run was made on; required for a passed or failed meeting check
+#   measurements  what a meeting check measured (level, time, gate mode, join time, per-turn reply
+#              timing and aggregate receive energy); required for a passed or failed meeting check and
+#              validated by scripts/live-checks.mjs
 #   claims     words in release notes that promise this behaviour. While the check has not passed,
 #              any paragraph or list item of the release notes that uses one of them must also say
 #              "not proven live", or `npm run docs-check` fails (scripts/live-checks.mjs).
 #
 # A run is recorded by the change that adds it: the status, the date and the evidence in one commit,
 # with the script output in the pull request. `npm run release:gate` reads this file.
+#
+# A release may claim meetings only on a passing meeting-live-check (L1) at most seven days old, run on
+# a commit in the release's own history (PANT-3224). `cardea check live meeting <slug>` writes it.
 version: 1
 checks:
   - id: first-receptionist-acceptance
@@ -78,7 +85,30 @@ checks:
       - port your
 
   - id: meeting-live-check
-    title: The receptionist in a real meeting, on repository code
+    title: The receptionist books, joins and answers a real Google Meet (L1)
+    criterion: >-
+      `cardea check live meeting <slug>` on repository code: the meetings doctor passes, the check books
+      a 15-minute meeting through booking.approve at the terminal, the receptionist joins through the
+      Chrome extension on a hidden display within 60 seconds of the start, and a separately signed-in
+      tester on a second hidden display hears the opening disclosure (with its reply.spoken event). For
+      each of three recorded questions the service emits a matching turn.heard and a reply.spoken, and
+      the tester hears non-silent reply audio within 3 seconds of the end of the question under the
+      configured gate (strict by default). Zero receive energy is an inconclusive transport failure.
+    where: docs/live-meeting-check.md
+    tickets: [PANT-3224, PANT-2803]
+    status: not_run
+    date: null
+    evidence: null
+    commit: null
+    measurements: null
+    claims:
+      - meeting
+      - meetings
+      - google meet
+      - joins calls
+
+  - id: meeting-live-check-l2
+    title: The receptionist in a real meeting with three speakers (L2)
     criterion: >-
       The meet adapter in this repository joins a real meeting with a second participant, speaks and
       hears, announces itself before answering, ignores dial-in prompts and leaves on request. Record
@@ -89,17 +119,17 @@ checks:
       Follow docs/meetings.md for ten turns with three remote speakers,
       including overlap and a rapid handoff. Record all ten correct speaker labels, median reply
       latency under 1200 ms and maximum interruption delay at most 300 ms in PR #229. Check that
-      side speech leaves addressed-only replies playing.
+      side speech leaves addressed-only replies playing. Recorded, not required for a meeting claim.
     where: docs/first-meeting.md (The live check)
-    tickets: [PANT-2803, PANT-2684, PANT-2806]
+    tickets: [PANT-2803, PANT-2684, PANT-2806, PANT-3224]
     status: not_run
     date: null
     evidence: null
+    commit: null
+    measurements: null
     claims:
-      - meeting
-      - meetings
-      - google meet
-      - joins calls
+      - three speakers
+      - speaker labels
 
   - id: signalwire-calls
     title: SignalWire purchase, audio and forwarding
@@ -203,6 +233,31 @@ checks:
     claims:
       - rent a server
       - OVH US
+  - id: host-hetzner
+    title: Rent a Hetzner Cloud server
+    criterion: >-
+      List project prices, approve a rental with an SSH key, inspect the server and verify deletion.
+    where: docs/where-it-runs.md (Hetzner Cloud)
+    tickets: [PANT-3031]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - Hetzner
+
+  - id: livekit-meetings
+    title: Google Meet heard and spoken through LiveKit, with room sound
+    criterion: >-
+      With speech voice_runtime and LiveKit running, the bot joins a Google Meet, the other participant hears
+      the agent with the home loop under it at -30 dBFS, the agent never answers its own voice, and taking over
+      one of two meetings quiets only that one until release.
+    where: A Google Meet with a second participant and the receptionist's local LiveKit pair
+    tickets: [PANT-3074, PANT-3075]
+    status: not_run
+    date: null
+    evidence: null
+    claims: [voice runtime in Google Meet]
+
   - id: host-rent-ionos
     title: Rent an IONOS Cloud Cube
     criterion: >-
@@ -242,3 +297,19 @@ checks:
     evidence: null
     claims:
       - DigitalOcean
+
+  - id: sip-trunk-calls
+    title: A call over a real SIP trunk
+    criterion: >-
+      With livekit-server and livekit-sip on a reachable host and a trunk at a real SIP company (Commio
+      first), a call to the trunk's number is answered, screened and forwarded both by bridging the
+      target in and by REFER, the trunk credentials and the forward caller ID are accepted by the
+      company, and the audio is clear both ways.
+    where: docs/adapters.md (SIP trunk); test/adapters/channel/phone-sip/calls.test.ts covers the fake path
+    tickets: [PANT-3025]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - sip trunk
+      - livekit sip

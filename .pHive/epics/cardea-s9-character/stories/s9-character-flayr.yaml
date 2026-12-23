@@ -1,7 +1,14 @@
 id: s9-character-flayr
 epic: cardea-s9-character
 title: Import a character made in Flayr
-status: in_review
+status: done
+ticket: PANT-2670
+proof:
+- apps/receptionist/test/adapters/character-flayr.test.ts
+- apps/receptionist/test/adapters/character-flayr-bounds.test.ts
+- apps/receptionist/test/adapters/character-flayr-assets.test.ts
+- apps/receptionist/test/adapters/character-flayr-readonly.test.ts
+- apps/receptionist/test/adapters/character-flayr-refresh.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

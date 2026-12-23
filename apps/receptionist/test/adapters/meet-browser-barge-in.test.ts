@@ -17,6 +17,7 @@ it('S10.06 stops active playback before transcription, keeps the interrupting tu
   });
   const media = mediaFor(
     {
+      admitted: () => true,
       pcm: vi.fn(),
       drained: vi.fn(),
       enter: vi.fn(),
@@ -24,8 +25,13 @@ it('S10.06 stops active playback before transcription, keeps the interrupting tu
       ensureCaptions: vi.fn(),
       roomSound: vi.fn(),
       stopRoomSound: vi.fn(),
+      joinLiveKit: vi.fn(),
+      leaveLiveKit: vi.fn(),
       setCameraState: vi.fn(),
       leave: vi.fn(),
+      others: vi.fn(async () => []),
+      hosts: vi.fn(async () => false),
+      clearRoom: vi.fn(async () => {}),
       read: vi.fn(),
       async capture(cb) {
         if (cb) send = cb;
@@ -58,7 +64,8 @@ it('S10.06 stops active playback before transcription, keeps the interrupting tu
   const heard = vi.fn();
   media.onUtterance(heard);
   let allowed = false;
-  media.listen?.(() => allowed, report);
+  const mayInterrupt = vi.fn(() => allowed);
+  media.listen?.(mayInterrupt, report);
   const playing = media.speak('Reply', 50);
   await settle();
   const frame = (value: number) =>
@@ -85,6 +92,15 @@ it('S10.06 stops active playback before transcription, keeps the interrupting tu
   expect(report).toHaveBeenCalledWith({ replyMs: 50 });
   final('Please wait');
   expect(heard).toHaveBeenCalledWith({ text: 'Please wait', speaker: 'Participant', speechEnd: 434 });
+  mayInterrupt.mockClear();
+  clock.elapse(170);
+  frame(0);
+  for (let i = 0; i < 7; i++) {
+    clock.elapse(22);
+    frame(1500);
+  }
+  expect(mayInterrupt).toHaveBeenCalledOnce();
+  expect(stop).toHaveBeenCalledOnce();
   await media.close();
 });
 

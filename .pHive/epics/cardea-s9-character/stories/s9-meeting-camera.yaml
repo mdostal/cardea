@@ -1,7 +1,11 @@
 id: s9-meeting-camera
 epic: cardea-s9-character
 title: The character is on camera in meetings
-status: pending
+status: done
+ticket: PANT-2673
+proof:
+- apps/receptionist/test/adapters/meet-browser-camera.test.ts
+- apps/receptionist/test/adapters/meet-browser-camera-fallback.test.ts
 complexity: high
 methodology: bdd
 depends_on:

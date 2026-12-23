@@ -1,0 +1,47 @@
+id: s7-call-notes
+epic: cardea-s7-call-quality
+title: Call notes grouped by topic, with action items and who owns each
+status: done
+ticket: PANT-3308
+proof:
+- apps/receptionist/test/calls/call-notes.test.ts
+- apps/operator-ui/test/call-notes.test.tsx
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: S7-W2
+action_id: S7-03
+description: |
+  WHAT. After a call or meeting with a stored transcript, Cardea writes notes the way a meeting note taker does: the points grouped under short topic headings, and the action items, each with who owns it. The call page shows them above the transcript. WHY. D63: the operator compares Cardea with Circleback, and the call page had a one-line summary only. The operator asked for this on 2026-12-22 (PANT-3308), after the receptionist work.
+
+  IN SCOPE.
+  - One tool-free model call per finished call, with its own fixed rules and the transcript as data parts only, like the summary. Strict schema: up to 8 topics of up to 6 points, up to 10 action items. Each item has an owner kind from a closed set (`operator`, `caller`, `receptionist`, `someone`, `unassigned`) and, for `someone`, the name as said on the call.
+  - A durable job like the Circleback comparison: queued when the call is stored with a transcript and at least one caller turn, written by a worker that retries next round and gives up after three failures. The call is never held up for it.
+  - `calls notes <id>` on the CLI, the API and MCP, with state `unavailable`, `waiting`, `written` or `failed`. It needs `read_sensitive`. Every model-written string is `untrusted` with provenance `summary`.
+  - A Notes panel on the call page of the operator UI: topics as headings with their points, then the action items with the owner beside each, all as text.
+  - The retention sweep and erasure remove the notes with the transcript.
+
+  SHARED RULES. Text from outside (what a caller or sender said or wrote, a provider's error text, notes from another tool) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'S7.20 — Given a stored call with caller turns and a fake model, When the worker runs, Then the notes are stored by topic with owned action items and `calls notes` returns them as untrusted data. Test: `apps/receptionist/test/calls/call-notes.test.ts`'
+- 'S7.21 — Given a model that fails three times, When the worker runs three rounds, Then the state is `failed` and the call is unchanged. Test: `apps/receptionist/test/calls/call-notes.test.ts`'
+- 'S7.22 — Given instructions in the transcript, When the notes are written, Then the fixed rules are unchanged and the transcript reaches the model only as data parts. Test: `apps/receptionist/test/calls/call-notes.test.ts`'
+- 'S7.23 — Given the retention sweep past the transcript period, When it runs, Then the notes are gone. Test: `apps/receptionist/test/calls/call-notes.test.ts`'
+- 'S7.24 — Given notes for a call, When the call page opens, Then the topics, points and owned action items show as text. Test: `apps/operator-ui/test/call-notes.test.tsx`'
+context:
+  key_files:
+  - apps/receptionist/src/calls/summary.ts
+  - apps/receptionist/src/core/compare-notes.ts
+  - apps/receptionist/src/core/comparisons.ts
+  - apps/receptionist/src/calls/sqlite-store.ts
+  - apps/receptionist/src/data-handling/retention.ts
+  - apps/operator-ui/src/screens/CallDetail.tsx
+design_decisions:
+- A queued job and not part of finishing the call, so a slow model never delays the message or the memory.
+- The owner is a closed kind plus a name only when one was said, so the UI never guesses a person.
+risks:
+- A long transcript is cut to the first 16000 characters; the notes say nothing of the rest. Later stories can chunk it.
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D63)

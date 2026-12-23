@@ -67,6 +67,11 @@ export async function runApprove(
     const input = operation.input.parse(JSON.parse(pending.inputJson));
     runtime.stdout(`  ${await operation.confirm.preview(ctx, input)}\n`);
   }
+  if (operation?.confirm?.batch) {
+    const input = operation.input.parse(JSON.parse(pending.inputJson));
+    const review = await operation.confirm.batch({ home, services: runtime.services }, input);
+    if (review.summary !== pending.summary) throw new Error('Setup changed. Request a fresh approval.');
+  }
   const answer = await runtime.ask(`Type "${code}" to apply this change: `);
   if (answer.trim().toUpperCase() !== code) {
     // A code-checked operation records the wrong code, so the attempt is on the audit trail.
@@ -76,11 +81,11 @@ export async function runApprove(
   // An operation that needs protected values (a channel's token) asks for them now, at this terminal:
   // they were never part of the request an API or MCP client made, and they are not stored.
   let secrets: Awaited<ReturnType<typeof askTerminalSecrets>> | undefined;
-  if (operation?.terminalSecrets !== undefined) {
+  if (operation?.terminalSecrets || operation?.confirm?.batch) {
     const parsed = operation.input.safeParse(JSON.parse(pending.inputJson));
     if (parsed.success) {
       await runTerminalSetup(operation, parsed.data, runtime, home);
-      secrets = await askTerminalSecrets(operation, parsed.data, runtime);
+      secrets = await askTerminalSecrets(operation, parsed.data, runtime, home);
     }
   }
   const res = await port.approve(id, currentOsUser(), {

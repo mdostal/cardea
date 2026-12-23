@@ -5,6 +5,7 @@
 import { fileURLToPath } from 'node:url';
 import type { LlmAdapter, Registry } from '@cardea/conversation';
 import { digitalocean } from '../adapters/host/digitalocean.js';
+import { hetzner } from '../adapters/host/hetzner.js';
 import { ionos } from '../adapters/host/ionos.js';
 import { ovhUs } from '../adapters/host/ovh-us.js';
 import { vultr } from '../adapters/host/vultr.js';
@@ -37,6 +38,7 @@ export interface ModelCheckResult {
 
 export interface WhereServices {
   host?: HostAdapter;
+  hetzner?: HostAdapter;
   ionos?: HostAdapter;
   vultr?: HostAdapter;
   digitalocean?: HostAdapter;
@@ -55,6 +57,7 @@ export interface WhereServices {
 
 export interface WhereDeps {
   host?: HostAdapter;
+  hetzner?: HostAdapter;
   ionos?: HostAdapter;
   vultr?: HostAdapter;
   digitalocean?: HostAdapter;
@@ -115,6 +118,7 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
 
   return {
     ...(deps.host ? { host: deps.host } : testing ? {} : { host: ovhUs() }),
+    ...(deps.hetzner ? { hetzner: deps.hetzner } : testing ? {} : { hetzner: hetzner() }),
     ...(deps.ionos ? { ionos: deps.ionos } : testing ? {} : { ionos: ionos() }),
     ...(deps.vultr ? { vultr: deps.vultr } : testing ? {} : { vultr: vultr() }),
     ...(deps.digitalocean ? { digitalocean: deps.digitalocean } : testing ? {} : { digitalocean: digitalocean() }),

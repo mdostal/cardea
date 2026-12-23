@@ -1,7 +1,12 @@
 id: f0-workspaces-boundary
 epic: cardea-s0-foundation
 title: Create the npm workspaces, the engine package with Secret, and the enforced engine boundary tests
-status: pending
+status: done
+ticket: PANT-2197
+proof:
+- packages/conversation/test/boundary.test.ts
+- packages/conversation/test/secret.test.ts
+- apps/receptionist/test/boundary/engine-entry.test.ts
 complexity: medium
 methodology: bdd
 depends_on: []

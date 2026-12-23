@@ -1,7 +1,7 @@
 id: s10-two-at-once
 epic: cardea-s10-live-meetings
 title: Two receptionists in two meetings at once
-status: pending
+status: done
 complexity: medium
 methodology: bdd
 depends_on:
@@ -10,6 +10,9 @@ depends_on:
 wave: S10-W2
 action_id: S10-05
 ticket: PANT-2687
+proof:
+- apps/receptionist/test/meetings/two-at-once.test.ts
+- apps/receptionist/test/meetings/two-at-once-isolation.test.ts
 description: |
   WHAT. A concurrency and isolation verification story: two receptionists in two different meetings at the same hour, each with its own browser process, kept profile directory, and audio path; both talk concurrently; transcripts, memory, and knowledge stay strictly apart (D10, D58).
   WHY. The operator wants both receptionists taking meetings at once as the first scalability check. One Google account can be in many meetings at once (Recall.ai reports about 50).

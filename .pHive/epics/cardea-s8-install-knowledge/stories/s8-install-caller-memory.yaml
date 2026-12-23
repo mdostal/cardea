@@ -1,7 +1,11 @@
 id: s8-install-caller-memory
 epic: cardea-s8-install-knowledge
 title: A caller's memory belongs to the install
-status: pending
+status: done
+ticket: PANT-2626
+proof:
+- apps/receptionist/test/calls/install-memory.test.ts
+- apps/receptionist/test/data-handling/forget-install.test.ts
 complexity: high
 methodology: bdd
 depends_on:

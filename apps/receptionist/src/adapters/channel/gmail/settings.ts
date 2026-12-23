@@ -37,7 +37,7 @@ export const GmailSettings = z.strictObject({
     .default('')
     .refine((value) => !value || value.split(',').every((v) => z.email().safeParse(v.trim()).success)),
 });
-export type MailSettings = z.infer<typeof GmailSettings>;
+export type MailSettings = Omit<z.infer<typeof GmailSettings>, 'client_id'>;
 export function signed(text: string, s: MailSettings) {
   const signature = s.signature.replace(
     /<(name|operator|organisation)>/g,

@@ -1,0 +1,9 @@
+id: s13-hearing-health
+epic: cardea-s13-meetings-you-attend
+title: "Hearing health: detect deafness, tell the operator live, say so in the room"
+status: done   # PANT-2804 merged as pull request #369 (reconciled 2026-12-22, PANT-3257)
+ticket: PANT-2804
+proof:
+- apps/receptionist/test/adapters/meet-browser/hearing.test.ts
+- apps/operator-ui/test/live/meeting-live.test.tsx
+description: Recorded after merge by PANT-3257 so the story record matches what shipped; the pull request #369 body carries the plan and verify output.

@@ -4,7 +4,7 @@ The setup wizard offers Plivo (the default for new lines) and Twilio. Both use t
 
 ## Plivo setup and acceptance
 
-1. Choose phone and then Plivo. The wizard links to the Plivo console for your Auth ID and Auth Token. Allow the calls step to reuse that token for signature checks. Enter a Deepgram key in the calls step. The receptionist sends caller audio to Deepgram for English transcription. Replies are spoken by the receptionist's text-to-speech voice when one is set, and by Deepgram otherwise (see [Who speaks a Plivo call](#who-speaks-a-plivo-call)). Speech service charges are separate from Plivo charges. This path keeps transcripts only.
+1. Choose phone and then Plivo. The wizard links to the Plivo console for your Auth ID and Auth Token. Allow the calls step to reuse that token for signature checks. Enter a Deepgram key in the speech-to-text step. By default, the receptionist sends caller audio to Deepgram for English transcription. Replies are spoken by the receptionist's text-to-speech voice when one is set, and by Deepgram otherwise (see [Who speaks a Plivo call](#who-speaks-a-plivo-call)). Speech service charges are separate from Plivo charges. This path keeps transcripts only.
 2. Choose an owned number or search by country and area code. Review the monthly rental and type the selected number back to authorize a purchase. For scripted setup, see the Plivo block in `answers.example.yaml`. If a purchase response is unclear, check the account before retrying and choose the owned number.
 3. Choose your public HTTPS address or the quick tunnel. Forward both HTTPS and WSS to the public listener. Cardea links the number to a Plivo application with a POST answer URL at `/hooks/<route-id>/voice`. With the tunnel, binding happens at startup. Changing the hostname updates the application.
 4. Run `cardea start`. Check the number’s linked application in Plivo, call from another phone and listen for the configured greeting. Speak a screening answer and verify a spoken response. For a forward, press 1 on the operator phone and verify two-way audio. A failed Plivo dial ends the call. The Twilio message fallback below is specific to Twilio.
@@ -12,6 +12,12 @@ The setup wizard offers Plivo (the default for new lines) and Twilio. Both use t
 To have Gemini Live hear and answer on a Plivo line instead of the speech service, run `cardea settings wizard <slug> voice_runtime` at a terminal and choose `voice_runtime.gemini_live` (over the API or MCP the change waits for an approval). Google then hears the callers' voices. The receptionist's fixed lines are still spoken word for word by its speech voice. See "Voice runtime: Gemini Live" in `docs/adapters.md`.
 
 For dedicated lines, repeat setup for each receptionist with its own number. For a shared line, only the owner binds the number. Set up each destination with Plivo, choose `skip` for the number, and set `acceptFrom` to the owner slug. On the owner, known caller mappings take priority over the one-digit menu. Menu prompts speak the configured slugs, so use public names. A timeout or unknown digit reaches the owner. A missing or nonconsenting destination returns busy. Caller ID only selects a route and grants no additional trust.
+
+### Who hears a Plivo call
+
+For streaming transcription, run `cardea settings adapter <slug> stt <adapter-id>`. The next call uses the selected listener. If it fails, the call ends with a speech error and Cardea keeps caller audio from going to a different provider.
+
+The default is `stt.deepgram` (Nova-3 with 400 ms of silence to end a phrase). Set its key with `cardea settings wizard <slug> stt`. Existing installations with no listener selected keep using the Deepgram key on the Plivo line. Setup accepts both the new `stt.deepgram.DEEPGRAM_API_KEY_FILE` and the old `channel.phone-plivo.DEEPGRAM_API_KEY_FILE` spelling.
 
 ### Who speaks a Plivo call
 
@@ -21,7 +27,7 @@ A Plivo call is spoken by the receptionist's `tts` setting, read afresh for ever
 - **`tts.google` or `tts.openai`**: that voice speaks the greeting and every reply. An installed character with a voice (`voice: {provider: google, model, voice: Puck, instructions}` in its `character.yaml`, see `docs/character-format.md`) sets the model, the voice and a fenced speaking style for it. The voice's WAV audio is resampled, with a low-pass filter, to the 8 kHz mu-law that Plivo's stream carries. Each reply is spoken sentence by sentence, and the next sentence is made while one plays, so the caller hears the first words without waiting for the whole reply. A caller who talks over a reply cuts it, and any sentence still being made is cancelled.
 - If the voice fails during a call (no key, a rate limit, an outage), Deepgram speaks the rest of that call, and the service log records the failure by adapter and kind, never the words.
 
-Transcription stays with Deepgram either way. Only words that have passed the fixed rules and the output guard reach a voice. A character's speaking style goes to the voice and never to the model, so it cannot change a rule. Switching voices is a settings change, and the next call uses the new one. `apps/receptionist/test/wizard-e2e/plivo-voice.test.ts` holds this to account with two fake voices.
+Only words that have passed the fixed rules and the output guard reach a voice. A character's speaking style goes to the voice and never to the model, so it cannot change a rule. Switching voices is a settings change, and the next call uses the new one. `apps/receptionist/test/wizard-e2e/plivo-voice.test.ts` holds this to account with two fake voices.
 
 ## Telnyx setup
 

@@ -38,10 +38,42 @@ interface AudioSource {
 interface PageAnalyser {
   fftSize: number;
   getByteTimeDomainData(array: Uint8Array): void;
+  getFloatTimeDomainData?(array: Float32Array): void;
+  connect?(destination: unknown): void;
+  disconnect?(): void;
 }
 interface PageStream {
   clone(): PageStream;
   getTracks?(): unknown[];
+}
+interface PageNode {
+  connect(destination: unknown): void;
+  disconnect(): void;
+}
+interface PageDelay extends PageNode {
+  delayTime: { value: number };
+}
+interface PageSink {
+  muted: boolean;
+  srcObject: PageStream | null;
+  play(): Promise<void>;
+  pause(): void;
+}
+/** The slice of livekit-client's UMD bundle (`window.LivekitClient`) the bot page uses. */
+interface LiveKitTrack {
+  kind: string;
+  mediaStreamTrack: unknown;
+}
+interface LiveKitRoom {
+  on(event: string, cb: (track: LiveKitTrack, publication: unknown, participant: { isAgent?: boolean }) => void): void;
+  connect(url: string, token: string): Promise<void>;
+  disconnect(): Promise<void>;
+  localParticipant: { publishTrack(track: unknown, opts: { name: string; source: string }): Promise<unknown> };
+}
+interface LiveKitClient {
+  Room: new () => LiveKitRoom;
+  RoomEvent: { TrackSubscribed: string; TrackUnsubscribed: string };
+  Track: { Kind: { Audio: string }; Source: { Microphone: string } };
 }
 interface PageCanvasContext {
   fillStyle: string;
@@ -78,11 +110,14 @@ declare const AudioContext: new () => {
   createBufferSource(): AudioSource;
   createGain(): RoomGain;
   createAnalyser?(): PageAnalyser;
+  createDelay?(maxSeconds: number): PageDelay;
+  createMediaStreamSource?(stream: PageStream): PageNode;
   resume(): Promise<void>;
   decodeAudioData(data: ArrayBuffer): Promise<PageAudioBuffer>;
 };
 declare const MediaStream: (new (tracks?: unknown[]) => PageStream) | undefined;
 declare const Image: (new () => PageImage) | undefined;
+declare const Audio: (new () => PageSink) | undefined;
 declare const navigator: {
   mediaDevices: { getUserMedia(request?: { audio?: unknown; video?: unknown }): Promise<unknown> };
 };
@@ -102,7 +137,19 @@ declare const document: CaptionElement & {
 export type MeetCameraBoot = Omit<MeetCameraConfig, 'liveFace'> & {
   displayName?: string;
   faceBudget?: { budgetMs: number; cooldownMs: number; maxFallbacks: number };
+  /** The meeting is heard and spoken through LiveKit (`speech: voice_runtime`, s1-livekit-meetings). */
+  liveKit?: boolean;
 };
+
+/** The character's pictures. They are megabytes, so they follow once Meet is open (PANT-3314). */
+export type MeetCameraPictures = Pick<MeetCameraConfig, 'background' | 'states' | 'layers'>;
+
+/** The agent's voice reaches the microphone this long after the meter has read it (s1-livekit-meetings). */
+export const VOICE_LEAD_SECONDS = 0.05;
+/** How often the meter reads the agent's voice; below the lead, so the room sound is lowered in time. */
+export const VOICE_METER_MS = 20;
+/** How long a voice peak counts for the room sound's limit: longer than the lead and one reading. */
+export const VOICE_HOLD_MS = 150;
 
 // Serialized by Playwright before Meet's first script. Never fall back to a physical device.
 export function installVoice(camera?: MeetCameraBoot) {
@@ -119,12 +166,17 @@ export function installVoice(camera?: MeetCameraBoot) {
   const samples = analyser ? new Uint8Array(analyser.fftSize) : undefined;
 
   let current: AudioSource | undefined;
+  /** The agent's LiveKit track while one plays (s1-livekit-meetings). */
+  let agentVoice:
+    | { track: unknown; nodes: PageNode[]; sink?: PageSink; meter: ReturnType<typeof setInterval> }
+    | undefined;
   const queued = new Set<AudioSource>();
   let generation = 0;
   let cameraStream: PageStream | undefined;
   let cameraTimer: ReturnType<typeof setInterval> | undefined;
   let currentState = 'idle';
   let loadFace: ((payload: LiveFacePayload) => boolean) | undefined;
+  let loadPictures: ((pictures: MeetCameraPictures) => void) | undefined;
   let faceStats: (() => FrameBudgetStats | undefined) | undefined;
 
   if (camera && typeof document?.createElement === 'function') {
@@ -143,20 +195,15 @@ export function installVoice(camera?: MeetCameraBoot) {
           img.src = uri;
           images.set(key, img);
         };
-        if (camera.background.startsWith('data:')) load('__bg__', camera.background);
-        for (const [state, uri] of Object.entries(camera.states)) load(state, uri);
-        if (camera.layers) {
-          load('__layer_body__', camera.layers.body);
-          if (camera.layers.eyes) {
-            for (const [k, uri] of Object.entries(camera.layers.eyes)) load(`__layer_eyes_${k}__`, uri);
-          }
-          if (camera.layers.brows) {
-            for (const [k, uri] of Object.entries(camera.layers.brows)) load(`__layer_brows_${k}__`, uri);
-          }
-          if (camera.layers.mouth) {
-            for (const [k, uri] of Object.entries(camera.layers.mouth)) load(`__layer_mouth_${k}__`, uri);
-          }
-        }
+        loadPictures = ({ background, states, layers }) => {
+          if (background.startsWith('data:')) load('__bg__', background);
+          for (const [state, uri] of Object.entries(states)) load(state, uri);
+          load('__layer_body__', layers?.body);
+          for (const [k, uri] of Object.entries(layers?.eyes ?? {})) load(`__layer_eyes_${k}__`, uri);
+          for (const [k, uri] of Object.entries(layers?.brows ?? {})) load(`__layer_brows_${k}__`, uri);
+          for (const [k, uri] of Object.entries(layers?.mouth ?? {})) load(`__layer_mouth_${k}__`, uri);
+        };
+        loadPictures(camera);
 
         const drawCentered = (img: PageImage, bounceY: number) => {
           const maxH = 540;
@@ -203,7 +250,7 @@ export function installVoice(camera?: MeetCameraBoot) {
           face?.budget.tick(now);
           // The analyser hears the voice only (clips and streamed speech, never room sound).
           let level = 0;
-          if ((current || queued.size > 0) && analyser && samples) {
+          if ((current || agentVoice || queued.size > 0) && analyser && samples) {
             analyser.getByteTimeDomainData(samples);
             let sum = 0;
             for (let i = 0; i < samples.length; i++) {
@@ -460,9 +507,16 @@ export function installVoice(camera?: MeetCameraBoot) {
     return max;
   };
   let room: { source: AudioSource; volume: RoomGain; peak: number } | undefined;
+  // The agent's live voice has no buffer to measure: its loudest reading in the hold time stands in.
+  let voicePeaks: { at: number; peak: number }[] = [];
+  const livePeak = () => {
+    const since = performance.now() - VOICE_HOLD_MS;
+    voicePeaks = voicePeaks.filter((reading) => reading.at >= since);
+    return voicePeaks.reduce((max, reading) => Math.max(max, reading.peak), 0);
+  };
   const limitRoom = () => {
     if (!room?.peak) return;
-    let voice = current ? peak(current.buffer) : 0;
+    let voice = Math.max(current ? peak(current.buffer) : 0, livePeak());
     for (const source of queued) voice = Math.max(voice, peak(source.buffer));
     const headroom = Math.max(0, 1 - voice);
     room.volume.gain.value = Math.min(1, headroom / room.peak);
@@ -499,6 +553,140 @@ export function installVoice(camera?: MeetCameraBoot) {
     } catch {}
     room = undefined;
   };
+  // LiveKit (s1-livekit-meetings): what the other people in the meeting say is mixed into `heard` and
+  // published to the room; the bot's own `output` (its voice and the room sound) never is. Only Meet's
+  // audio comes in: its decoder's output, and the tracks of peer connections Meet opened before the
+  // room was joined. LiveKit's own peer connections are never tapped.
+  const heard = camera?.liveKit ? context.createMediaStreamDestination() : undefined;
+  let meetPeers = true;
+  const sinks: PageSink[] = [];
+  const hear = (stream: PageStream, into: unknown) => {
+    // Chromium delivers silence to Web Audio until a media element plays the track: one muted sink each.
+    if (typeof Audio === 'function') {
+      const sink = new Audio();
+      sink.muted = true;
+      sink.srcObject = stream;
+      void sink.play().catch(() => {});
+      sinks.push(sink);
+    }
+    context.createMediaStreamSource?.(stream).connect(into);
+  };
+  if (heard) {
+    // Silent once Meet decodes for itself: the receivers' tracks are then silence or a duplicate.
+    const peerTracks = context.createGain();
+    peerTracks.connect(heard);
+    const meet = window as unknown as MeetAudioWindow;
+    if (meet.AudioWorkletNode)
+      meet.AudioWorkletNode = new Proxy(meet.AudioWorkletNode, {
+        construct(target, args, newTarget) {
+          const node = Reflect.construct(target, args, newTarget);
+          if (args[1] === 'neteq-processor')
+            try {
+              const out = args[0].createMediaStreamDestination();
+              node.connect(out);
+              peerTracks.gain.value = 0;
+              hear(out.stream, heard);
+            } catch {}
+          return node;
+        },
+      });
+    if (meet.RTCPeerConnection)
+      meet.RTCPeerConnection = new Proxy(meet.RTCPeerConnection, {
+        construct(target, args, newTarget) {
+          const peer = Reflect.construct(target, args, newTarget);
+          if (meetPeers)
+            peer.addEventListener('track', ({ track }: { track: { kind: string } }) => {
+              if (track.kind === 'audio' && typeof MediaStream === 'function')
+                hear(new MediaStream([track]), peerTracks);
+            });
+          return peer;
+        },
+      });
+  }
+  const stopAgent = () => {
+    if (!agentVoice) return;
+    clearInterval(agentVoice.meter);
+    for (const node of agentVoice.nodes) node.disconnect();
+    agentVoice.sink?.pause();
+    agentVoice = undefined;
+    voicePeaks = [];
+    limitRoom();
+  };
+  // The agent's track: read by the meter, then delayed by the lead into the microphone at gain 1, so
+  // the room sound is lowered before a louder word reaches the meeting. The voice is never changed.
+  const playAgent = (track: unknown) => {
+    stopAgent();
+    if (typeof MediaStream !== 'function' || !context.createMediaStreamSource || !context.createDelay) return;
+    const meter = context.createAnalyser?.();
+    if (!meter?.connect) return;
+    meter.fftSize = 2048;
+    const stream = new MediaStream([track]);
+    const source = context.createMediaStreamSource(stream);
+    const delay = context.createDelay(1);
+    delay.delayTime.value = VOICE_LEAD_SECONDS;
+    const voice = context.createGain();
+    voice.gain.value = 1;
+    source.connect(meter);
+    source.connect(delay);
+    delay.connect(voice);
+    voice.connect(output);
+    if (analyser) voice.connect(analyser);
+    let sink: PageSink | undefined;
+    if (typeof Audio === 'function') {
+      sink = new Audio();
+      sink.muted = true;
+      sink.srcObject = stream;
+      void sink.play().catch(() => {});
+    }
+    const reading = new Float32Array(meter.fftSize);
+    const bytes = new Uint8Array(meter.fftSize);
+    const read = () => {
+      let max = 0;
+      if (meter.getFloatTimeDomainData) {
+        meter.getFloatTimeDomainData(reading);
+        for (const sample of reading) max = Math.max(max, Math.abs(sample));
+      } else {
+        meter.getByteTimeDomainData(bytes);
+        for (const sample of bytes) max = Math.max(max, Math.abs(sample - 128) / 128);
+      }
+      voicePeaks.push({ at: performance.now(), peak: Math.min(1, max) });
+      limitRoom();
+    };
+    agentVoice = {
+      track,
+      nodes: [source, meter as PageNode, delay, voice],
+      ...(sink ? { sink } : {}),
+      meter: setInterval(read, VOICE_METER_MS),
+    };
+    read();
+  };
+  let liveKitRoom: LiveKitRoom | undefined;
+  const joinLiveKit = async (join: { serverUrl: string; accessToken: string }) => {
+    const client = window.LivekitClient;
+    if (!heard || !client) throw new Error('LiveKit is not loaded on this page');
+    // From here on a new peer connection is LiveKit's: what it receives is the agent, never the meeting.
+    meetPeers = false;
+    await context.resume();
+    const lk = new client.Room();
+    lk.on(client.RoomEvent.TrackSubscribed, (track, _publication, participant) => {
+      if (track.kind === client.Track.Kind.Audio && participant.isAgent) playAgent(track.mediaStreamTrack);
+    });
+    lk.on(client.RoomEvent.TrackUnsubscribed, (track) => {
+      if (agentVoice?.track === track.mediaStreamTrack) stopAgent();
+    });
+    liveKitRoom = lk;
+    await lk.connect(join.serverUrl, join.accessToken);
+    const [track] = heard.stream.getTracks?.() ?? [];
+    if (!track) throw new Error('Nothing to publish');
+    await lk.localParticipant.publishTrack(track, { name: 'caller', source: client.Track.Source.Microphone });
+  };
+  const leaveLiveKit = async () => {
+    stopAgent();
+    for (const sink of sinks.splice(0)) sink.pause();
+    const lk = liveKitRoom;
+    liveKitRoom = undefined;
+    await lk?.disconnect();
+  };
   const stopCamera = () => {
     if (cameraTimer !== undefined) {
       clearInterval(cameraTimer);
@@ -510,6 +698,8 @@ export function installVoice(camera?: MeetCameraBoot) {
     cardeaVoice: {
       stop,
       stopRoomSound,
+      liveKit: joinLiveKit,
+      leaveLiveKit,
       async roomSound(encoded: string) {
         stopRoomSound();
         const token = roomGeneration;
@@ -595,11 +785,24 @@ export function installVoice(camera?: MeetCameraBoot) {
             state: () => currentState,
             stop: stopCamera,
             loadFace: (payload: LiveFacePayload) => loadFace?.(payload) ?? false,
+            loadPictures: (pictures: MeetCameraPictures) => loadPictures?.(pictures),
             liveFace: () => faceStats?.(),
           },
         }
       : {}),
   });
+}
+
+/** Meet's audio constructors, wrapped by the page script before Meet's own scripts run. */
+interface MeetAudioWindow {
+  AudioWorkletNode?: new (
+    context: { createMediaStreamDestination(): { stream: PageStream } },
+    name: string,
+    options?: unknown,
+  ) => PageNode;
+  RTCPeerConnection?: new (
+    ...args: unknown[]
+  ) => { addEventListener(event: 'track', fn: (event: { track: { kind: string } }) => void): void };
 }
 
 interface MeetWindow {
@@ -611,19 +814,52 @@ interface MeetWindow {
     stop(): number | undefined;
     roomSound(encoded: string): Promise<void>;
     stopRoomSound(): void;
+    /** Joins the meeting's LiveKit room: publishes what the meeting says, plays the agent. */
+    liveKit(join: { serverUrl: string; accessToken: string }): Promise<void>;
+    leaveLiveKit(): Promise<void>;
   };
+  LivekitClient?: LiveKitClient;
   cardeaCamera?: {
     setState(state: string): void;
     state(): string;
     stop(): void;
     /** Starts drawing the live face; false when the page cannot (no WebGL, or no live face asked for). */
     loadFace(payload: LiveFacePayload): boolean;
+    loadPictures(pictures: MeetCameraPictures): void;
     /** Frame times and fallbacks of the live face, once one is loaded. */
     liveFace(): FrameBudgetStats | undefined;
   };
   cardeaLiveFaceKit?: LiveFaceKit;
   captionIds?: WeakMap<CaptionElement, number>;
   lastId?: number;
+}
+
+/** The part of a DOM element that finding a tile needs. */
+interface Tile {
+  querySelector(selector: string): unknown;
+  parentElement: Tile | null;
+}
+
+/**
+ * The people in the call besides the receptionist, by the names on their tiles. Page code: self-contained. A
+ * recorder or note-taking bot is no person (D104): with only those left, the receptionist is alone.
+ */
+export function others(): { name: string; recorder: boolean }[] {
+  const bots =
+    /\b(?:note ?-?taker|recorder|circleback|otter(?:\.ai| ?pilot)|fireflies|fathom|read\.ai|tl;?dv|avoma|granola|meetgeek|sembly|krisp)\b/i;
+  const names = new Map<string, boolean>();
+  for (const more of Array.from(document.querySelectorAll('button[aria-label^="More options for "]'))) {
+    const name = (more.getAttribute('aria-label') ?? '').slice('More options for '.length).trim().slice(0, 120);
+    // Its own tile is the one with its own camera controls.
+    let tile: Tile | null = more as unknown as Tile;
+    for (let up = 0; tile && up < 8 && !tile.querySelector('button[aria-label^="Pin "]'); up += 1) {
+      if (tile.querySelector('button[aria-label="Backgrounds and effects"], button[aria-label="Reframe"]')) break;
+      tile = tile.parentElement;
+    }
+    const own = tile?.querySelector('button[aria-label="Backgrounds and effects"], button[aria-label="Reframe"]');
+    if (name && !own) names.set(name, bots.test(name));
+  }
+  return Array.from(names, ([name, recorder]) => ({ name, recorder }));
 }
 
 // Only caption rows become speech. Roster keys stay in the browser adapter.
@@ -706,51 +942,103 @@ export function captionReader() {
   };
 }
 
+/** The longest it spends on removing others before it leaves anyway. */
+const CLEAR_ROOM_MS = 15_000;
+
 export function meetPage(page: Page, capture = false) {
   const button = (name: RegExp) => page.getByRole('button', { name }).first();
   const hangup = button(/^leave call/i);
   // "Switch here" shows when a stopped service is still counted as in the call.
-  const join = button(/^(join now|ask to join|switch here)$/i);
+  const join = button(/^(join now(?: without camera)?|ask to join|switch here)$/i);
   const guest = page.getByRole('textbox', { name: /your name/i }).first();
   const denied = page
     .getByText(/^(?:you can.t join this (?:video )?call|your request to join was denied|you weren.t let in)/i)
     .first();
   const signIn = page.getByText(/^sign in to join/i).first();
   const muted = button(/^turn on microphone/i);
-  const captions = button(/^turn on captions/i);
-  const captionMenu = button(/^captions and translation/i);
+  const live = button(/^turn off microphone/i);
+  const allow = button(/^allow microphone(?: and camera)?$/i);
+  const problem = button(/^(microphone problem|show more info about microphone permission)/i);
+  const recoverMic = async () => {
+    const control = live.or(muted).or(problem).or(allow).first();
+    // A page that shows no microphone control has nothing to recover.
+    if (
+      !(await control.waitFor({ timeout: 3000 }).then(
+        () => true,
+        () => false,
+      ))
+    )
+      return;
+    if (await live.isVisible()) return;
+    const recovering = (await problem.isVisible()) || (await allow.isVisible());
+    if (recovering) {
+      if (new URL(page.url()).origin !== 'https://meet.google.com') throw new Error('Left Meet');
+      await page.context().grantPermissions(['microphone'], { origin: 'https://meet.google.com' });
+      if (await problem.isVisible()) await problem.click({ timeout: 3000 });
+      const retry = button(/^(try again|retry microphone)$/i);
+      await allow.or(retry).or(live).or(muted).first().waitFor({ timeout: 3000 });
+      if (await allow.isVisible()) await allow.click({ timeout: 3000 });
+      else if (await retry.isVisible()) await retry.click({ timeout: 3000 });
+      await live.or(muted).first().waitFor({ timeout: 3000 });
+    }
+    if (await muted.isVisible()) await muted.click({ timeout: 3000 });
+    await live.waitFor({ timeout: 3000 });
+  };
 
   let admitted = false;
   let receive: ((packet: unknown) => void) | undefined;
   let installed = false;
   /** Captions are per call: on after joining, and again in every room. */
   const ensureCaptions = async () => {
-    const off = button(/^turn off captions/i);
-    await captions.or(off).or(captionMenu).first().waitFor({ timeout: 10000 });
-    if (await captions.isVisible()) return captions.click({ timeout: 3000 });
-    if (await off.isVisible()) return;
+    const item = (name: RegExp) => page.getByRole('menuitem', { name }).first();
+    const on = button(/^turn off captions/i)
+      .or(item(/^turn off captions/i))
+      .first();
+    const off = button(/^turn on captions/i)
+      .or(item(/^turn on captions/i))
+      .first();
+    // Meet's newer layout keeps the switch in its "Captions and translation" menu, on the bar or under "More options".
+    const menu = button(/^captions and translation/i)
+      .or(item(/^captions and translation$/i))
+      .first();
+    const more = button(/^more options/i);
+    await off.or(on).or(menu).or(more).first().waitFor({ timeout: 10000 });
+    if (await off.isVisible()) return off.click({ timeout: 3000 });
+    if (await on.isVisible()) return;
     if (await page.locator('[role="region"][aria-label="Captions"], [data-captions-region]').count()) return;
-    // Meet's newer layout keeps the switch in its "Captions and translation" menu.
-    await captionMenu.click({ timeout: 3000 });
+    if (!(await menu.isVisible())) await more.click({ timeout: 3000 });
+    await menu.or(off).or(on).first().waitFor({ timeout: 3000 });
     try {
-      await captions.click({ timeout: 5000 });
+      if (await menu.isVisible()) await menu.click({ timeout: 3000 });
+      await off.or(on).first().waitFor({ timeout: 5000 });
+      if (await off.isVisible()) await off.click({ timeout: 3000 });
     } finally {
       if (await page.getByRole('dialog', { name: /^captions and translation/i }).count())
         await page.keyboard.press('Escape');
     }
   };
   return {
+    admitted: () => admitted,
     async enter(
       url: string,
       displayName: string,
       waiting: () => void,
       camera?: MeetCameraConfig,
+      /** livekit-client's UMD bundle, for a meeting heard and spoken through LiveKit. */
+      liveKit?: { client: string },
     ): Promise<JoinRefusal | undefined> {
-      const { liveFace, ...stills } = camera ?? { background: CHARACTER_DEFAULT_BACKGROUND, states: {} };
+      const { liveFace, states, layers, background, ...small } = camera ?? {
+        background: CHARACTER_DEFAULT_BACKGROUND,
+        states: {},
+      };
       if (liveFace) await page.addInitScript({ content: liveFaceKitScript() });
+      if (liveKit) await page.addInitScript({ path: liveKit.client });
       await page.addInitScript(installVoice, {
-        ...stills,
+        ...small,
+        background: background.startsWith('data:') ? CHARACTER_DEFAULT_BACKGROUND : background,
+        states: {},
         displayName,
+        ...(liveKit ? { liveKit: true } : {}),
         ...(liveFace
           ? {
               faceBudget: {
@@ -773,9 +1061,15 @@ export function meetPage(page: Page, capture = false) {
           /* Captions remain available. */
         }
       }
-      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      // A busy machine or a slow line gets one more try; a closed tab fails the second one at once.
+      const load = async () => page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      await load().catch(load);
       if (new URL(page.url()).origin !== 'https://meet.google.com') return 'sign_in_required';
-      // The model is large, so it goes to the open Meet tab once rather than into every frame's script.
+      // The pictures and the model are large, so they go to the open Meet tab once rather than into every
+      // frame's script: a character's pictures there kept Meet from opening at all (PANT-3314).
+      await page
+        .evaluate((pictures) => window.cardeaCamera?.loadPictures(pictures), { background, states, layers })
+        .catch(() => undefined);
       if (liveFace)
         await page.evaluate((payload) => window.cardeaCamera?.loadFace(payload), liveFace).catch(() => false);
       await join.or(guest).or(denied).or(signIn).first().waitFor({ timeout: 30000 });
@@ -786,15 +1080,22 @@ export function meetPage(page: Page, capture = false) {
         await guest.fill(displayName, { timeout: 5000 });
         await join.waitFor({ timeout: 10000 });
       }
-      if (await muted.isVisible()) await muted.click({ timeout: 3000 });
+      await recoverMic();
       const knock = await join.innerText();
       await join.click({ timeout: 5000 });
       if (/ask to join/i.test(knock)) waiting();
       await hangup.or(denied).or(signIn).first().waitFor({ timeout: 300000 });
       if (await denied.isVisible()) return 'not_admitted';
       if (await signIn.isVisible()) return 'sign_in_required';
+      // Invited accounts can see Leave call before a host lets them in.
+      const lobby = page.getByText(/^please wait until a meeting host brings you into the call/i).first();
+      if (await lobby.isVisible()) {
+        if (!/ask to join/i.test(knock)) waiting();
+        await lobby.waitFor({ state: 'hidden', timeout: 300000 });
+        if ((await denied.isVisible()) || !(await hangup.isVisible())) return 'not_admitted';
+      }
       admitted = true;
-      if (await muted.isVisible()) await muted.click({ timeout: 3000 });
+      await recoverMic();
       // It is in the meeting: captions that cannot be turned on yet are tried again while it reads them.
       await ensureCaptions().catch(() => {});
     },
@@ -806,7 +1107,13 @@ export function meetPage(page: Page, capture = false) {
     /** What the tab shows about breakout rooms; with `act`, presses that prompt's button. */
     rooms: (act?: 'join' | 'return') => page.evaluate(readRooms, act ?? ''),
     async read() {
-      if (!(await hangup.isVisible())) return undefined;
+      if (!(await hangup.isVisible())) {
+        const heading = (name: RegExp) => page.getByRole('heading', { name }).first().isVisible();
+        if (await heading(/^you(?:.ve| have| were) (?:been )?removed from the meeting$/i)) return 'removed' as const;
+        if (await heading(/^the meeting has ended$/i)) return 'ended' as const;
+        if (await page.getByRole('dialog').first().isVisible()) return 'overlay' as const;
+        return 'lost' as const;
+      }
       return page.evaluate(snapshot);
     },
     pcm: (audio: Buffer) => page.evaluate((data) => window.cardeaVoice.pcm(data), audio.toString('base64')),
@@ -818,12 +1125,55 @@ export function meetPage(page: Page, capture = false) {
     roomSound: (wav: Uint8Array) =>
       page.evaluate((data) => window.cardeaVoice.roomSound(data), Buffer.from(wav).toString('base64')),
     stopRoomSound: () => page.evaluate(() => window.cardeaVoice.stopRoomSound()),
+    /** Joins the meeting's LiveKit room (s1-livekit-meetings). */
+    joinLiveKit: (join: { serverUrl: string; accessToken: string }) =>
+      page.evaluate((next) => window.cardeaVoice.liveKit(next), join),
+    leaveLiveKit: () => page.evaluate(() => window.cardeaVoice.leaveLiveKit()),
     setCameraState: (state: CharacterState) => page.evaluate((next) => window.cardeaCamera?.setState(next), state),
-    async leave() {
+    others: () => page.evaluate(others),
+    /** Host controls are on the bar only for the host of the meeting. */
+    hosts: () => button(/^host controls$/i).isVisible(),
+    /**
+     * Leaves. As the host it first removes the recorders when nobody else is left, and with `everyone` whoever
+     * is still there: leaving alone keeps the meeting open for them. Meet offers its own "end the call for
+     * everyone" only sometimes, so that is taken when shown and never waited for long.
+     */
+    async leave(everyone = false) {
+      if (admitted && new URL(page.url()).origin === 'https://meet.google.com')
+        await this.clearRoom(everyone).catch(() => {});
       if (admitted && new URL(page.url()).origin === 'https://meet.google.com') {
         await page.evaluate(() => window.cardeaVoice?.stopRoomSound()).catch(() => {});
+        await page.evaluate(() => window.cardeaVoice?.leaveLiveKit()).catch(() => {});
         await page.evaluate(() => window.cardeaCamera?.stop()).catch(() => {});
         if (await hangup.isVisible()) await hangup.click({ timeout: 2000 });
+        if (everyone) {
+          const endAll = button(/^end (?:the )?call(?: for everyone)?$/i);
+          await endAll.click({ timeout: 1500 }).catch(() => {});
+        }
+      }
+    },
+    async clearRoom(everyone: boolean) {
+      if (!(await this.hosts())) return;
+      const until = Date.now() + CLEAR_ROOM_MS;
+      const tried = new Set<string>();
+      while (Date.now() < until) {
+        const there = await page.evaluate(others);
+        if (!everyone && there.some(({ recorder }) => !recorder)) return;
+        const next = there.find(({ name }) => !tried.has(name));
+        if (next === undefined) return;
+        tried.add(next.name);
+        const pressed = async () => {
+          await page
+            .getByRole('button', { name: `More options for ${next.name}`, exact: true })
+            .first()
+            .click({ timeout: 2000 });
+          await page
+            .getByRole('menuitem', { name: /remove from the call/i })
+            .first()
+            .click({ timeout: 2000 });
+          await page.getByRole('button', { name: 'Remove', exact: true }).first().click({ timeout: 2000 });
+        };
+        await pressed().catch(() => page.keyboard.press('Escape').catch(() => {}));
       }
     },
   };

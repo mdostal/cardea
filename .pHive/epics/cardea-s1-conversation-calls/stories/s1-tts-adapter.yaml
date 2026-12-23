@@ -1,0 +1,20 @@
+id: s1-tts-adapter
+epic: cardea-s1-conversation-calls
+title: "Speech out as an adapter: the tts contract, its suite and a first adapter"
+status: done
+ticket: PANT-2511
+proof:
+- apps/receptionist/test/adapters/tts/conformance.test.ts
+- apps/receptionist/test/adapters/tts/openai.test.ts
+- apps/receptionist/test/boundary/ai-sdk-single-import.test.ts
+- apps/receptionist/test/cli/init.test.ts
+- apps/receptionist/test/core/init-failure.test.ts
+- apps/receptionist/test/wizard/simplest-path.test.ts
+- apps/receptionist/test/wizard/speech-out.test.ts
+- packages/conversation/test/contact-assurance.test.ts
+- packages/conversation/test/contracts/speech-format.test.ts
+description: |
+  Shipped as PANT-2511 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2511, pass in scripts/verify."

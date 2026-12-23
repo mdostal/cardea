@@ -21,7 +21,7 @@ import {
 } from '@cardea/conversation';
 import { type HostSessionInfo, hostScriptedLines } from '../channels/host.js';
 import type { ScreeningConfig } from '../contracts/index.js';
-import { createScreeningPolicy, deskSectionOf, speechRulesText } from '../screening/index.js';
+import { createScreeningPolicy, deskSectionOf, speechRulesText, standingOfferLine } from '../screening/index.js';
 
 export interface SafetyDeps {
   limits: ConversationLimits;
@@ -76,6 +76,9 @@ export function createVerdictLog(max = 1000): VerdictSink & { readonly records: 
   };
 }
 
+/** Every rules text the session may run under. */
+const rulesTextsOf = (info: HostSessionInfo): string[] => [info.rulesText, ...(info.otherRulesTexts ?? [])];
+
 export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
   const numbersOf = deps.numbers ?? targetNumbers;
 
@@ -96,7 +99,9 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
       ...config.operatorSegments,
       // What it offers when asked what it can do is meant to be said (PANT-3003), as this session's rules list it.
       ...rulesTexts.map(deskSectionOf).filter((section) => section !== ''),
-      ...(config.sellers?.standingOffer ? [config.sellers.standingOffer] : []),
+      // The offer is said as the rules give it, often with its label ("our standing offer: ..."): eight words
+      // of the rules in a row that leak nothing (PANT-3269). Runs into the lines around it stay refused.
+      ...(config.sellers?.standingOffer ? [standingOfferLine(config.sellers.standingOffer)] : []),
     ],
     forbiddenSubstrings: [
       ...(deps.secrets?.() ?? []),
@@ -112,14 +117,14 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
     guardFactory: (info: HostSessionInfo) =>
       createOutputGuard({
         ...(info.judgement ? { judgement: info.judgement } : {}),
-        ...guardOptions(info.config, [info.rulesText], deps.limits.maxOutputCharsPerTurn, info.neverSay),
+        ...guardOptions(info.config, rulesTextsOf(info), deps.limits.maxOutputCharsPerTurn, info.neverSay),
         ...(deps.sink ? { sink: deps.sink } : {}),
       }),
     guardOptions: (info: HostSessionInfo) => {
       // A Live session is set up with the speech form of the rules (PANT-3017): no reply may repeat either form.
       const { lines: _lines, ...options } = guardOptions(
         info.config,
-        [info.rulesText, speechRulesText(info.rulesText)],
+        rulesTextsOf(info).flatMap((text) => [text, speechRulesText(text)]),
         deps.limits.maxOutputCharsPerTurn,
         info.neverSay,
       );

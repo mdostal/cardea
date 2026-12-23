@@ -2,8 +2,8 @@
 // voice runtime calls `handler` once per turn. The rules in this file hold in
 // code, outside the model (D38, D42):
 // - tool-free: every model call carries the no-tools marker and no tool field;
-// - rules immutable: `ModelInput.rules` is the configured `TrustedRules`
-//   object on every call; party, memory and engine text reach the model only
+// - rules immutable: `ModelInput.rules` is a configured `TrustedRules`
+//   object on every call (`rules`, or one of the fixed `rulesChoice.texts`); party, memory and engine text reach the model only
 //   as origin-tagged context parts or as history;
 // - guard before output: a model reply passes the `OutputGuard`, then the
 //   limit counter, before the one `reply` event leaves; there are no partials;
@@ -11,6 +11,7 @@
 //   anything else becomes `take_message`.
 // The engine knows `forward`, `take_message` and `end` only as generic
 // actions. Screening belongs to the application's `ActionGate`.
+
 import { type HistoryMessage, type LlmAdapter, LlmError, type LlmResponse } from '../llm.js';
 import { memoryPart } from '../parts.js';
 import type { TrustedRules } from '../rules.js';
@@ -47,6 +48,7 @@ import type {
   ConversationState,
   TargetRef,
 } from './types.js';
+import { withinLength } from './within-length.js';
 
 /** The most characters one memory value may bring into the model's context. */
 export const MEMORY_PART_MAX_CHARS = 4000;
@@ -102,6 +104,13 @@ export interface ConversationMemory {
 /** Everything one conversation needs; all time comes from `clock`. */
 export interface ConversationConfig {
   rules: TrustedRules;
+  /**
+   * For an application whose situation changes during a conversation: the finished rules it may switch
+   * between, and which of them holds now, read at each model call. A pick that is not one of `texts`
+   * counts as `rules`, so no rules can be made up while the conversation runs. The application decides
+   * from facts of its own, never from what anybody says.
+   */
+  rulesChoice?: { texts: readonly TrustedRules[]; pick(): TrustedRules };
   limits: ConversationLimits;
   llm: LlmAdapter;
   guard: OutputGuard;
@@ -225,10 +234,17 @@ export interface Conversation {
    * Adds a line exchanged outside a model turn to the history, as it happens: the other party's as
    * `party`, whatever was said to them as `assistant`. The model is not called, and the line is
    * history only: never a rule, a notice or a context part. The limits and the monitor see a party
-   * line as they see any turn; a verdict that ends the conversation ends it here too and is
+   * line as they see any turn, except what `hold` sets aside; a verdict that ends the conversation ends it here too and is
    * returned, with the line to close with in `outcome().finalLine`. Ignored once the conversation ended.
    */
   noteExchange(line: ExchangedLine): GuardVerdict | undefined;
+  /**
+   * A person answers in place of the model (`true`), or the model again (`false`). The silence and
+   * turn limits are the model's: while a person holds the conversation, silence is not counted and a
+   * party line counts toward neither the turn limit nor the monitor's turn checks. The duration and
+   * DTMF limits still apply. Back with the model, silence counts from then.
+   */
+  hold(held: boolean): void;
   outcome(): ConversationOutcome | undefined;
   state(): Readonly<ConversationState>;
   /** Ends the conversation from outside; returns the outcome, or the existing one when it had already ended. */
@@ -339,6 +355,12 @@ export async function createConversation(
   const schema = modelDecisionSchema(cfg.factKeys, { thought: cfg.brain !== undefined });
   const decisionSchema = cfg.brain === undefined ? TurnDecisionSchema : ThoughtfulDecisionSchema;
 
+  const choices: ReadonlySet<TrustedRules> = new Set(cfg.rulesChoice?.texts);
+  const rulesNow = (): TrustedRules => {
+    const picked = cfg.rulesChoice?.pick();
+    return picked !== undefined && choices.has(picked) ? picked : cfg.rules;
+  };
+
   const memoryParts: ContentPart[] = [];
   if (cfg.memory) {
     for (const key of cfg.memoryKeys ?? []) {
@@ -362,6 +384,8 @@ export async function createConversation(
   const startedAt = cfg.clock.now();
   let lastActivity = startedAt;
   let activeTurns = 0;
+  /** A person answers in place of the model (`hold`). */
+  let held = false;
   let turns = 0;
   let consecutiveFailures = 0;
   let heldMessage = false;
@@ -394,7 +418,7 @@ export async function createConversation(
     cfg.brain === undefined
       ? undefined
       : createThoughtDesk(cfg.brain, {
-          rules: cfg.rules,
+          rules: rulesNow,
           clock: cfg.clock,
           charge: (usage) => {
             const units = costUnits(usage);
@@ -485,11 +509,12 @@ export async function createConversation(
     const now = cfg.clock.now();
     lastActivity = now;
     turns += 1;
+    // A line a person answers is not the model's turn: only the duration and the DTMF digits count.
     const limitVerdicts: (GuardVerdict | undefined)[] = [
-      counter.note({ type: 'turn' }),
+      held ? undefined : counter.note({ type: 'turn' }),
       counter.note({ type: 'elapsed', ms: now - startedAt }),
     ];
-    const monitorVerdicts: (GuardVerdict | undefined)[] = [observe({ type: 'turn', sessionId, turn })];
+    const monitorVerdicts: (GuardVerdict | undefined)[] = held ? [] : [observe({ type: 'turn', sessionId, turn })];
     for (const part of turn.parts) {
       if (part.type !== 'dtmf') continue;
       monitorVerdicts.push(observe({ type: 'dtmf', sessionId, digits: part.digits }));
@@ -573,7 +598,7 @@ export async function createConversation(
     const ask = (parts: ContentPart[], maxOutputTokens: number) =>
       abortable(
         cfg.llm.generate({
-          input: buildModelInput(cfg.rules, parts),
+          input: buildModelInput(rulesNow(), parts),
           history: Object.freeze(history.map((line) => Object.freeze({ ...line }))),
           schema,
           maxOutputTokens,
@@ -593,7 +618,10 @@ export async function createConversation(
         // Parsed again here: an adapter's word that the value passed the schema is not enough.
         const parsed = decisionSchema.safeParse(withoutBlankFacts(result.value));
         if (!parsed.success) throw new LlmError('invalid_output', true, 'the answer did not match the decision schema');
-        response = { ...result, value: parsed.data };
+        response = {
+          ...result,
+          value: { ...parsed.data, say: withinLength(parsed.data.say, limits.maxOutputCharsPerTurn) },
+        };
         failure = undefined;
         break;
       } catch (error) {
@@ -805,6 +833,7 @@ export async function createConversation(
         const breach = charge(result);
         if (breach) return yield* close(lines.limit, TAKE_MESSAGE, 'limit', breach);
         rewrite = decisionSchema.parse(withoutBlankFacts(result.value));
+        rewrite = { ...rewrite, say: withinLength(rewrite.say, limits.maxOutputCharsPerTurn) };
       } catch {
         if (signal.aborted) return;
         counters.modelFailures += 1;
@@ -895,7 +924,8 @@ export async function createConversation(
   const tick = (): GuardVerdict | undefined => {
     if (current) return undefined;
     const now = cfg.clock.now();
-    const idle = activeTurns === 0; // Silence is not counted while a turn is being answered.
+    // Silence is not counted while a turn is being answered, nor while a person holds the conversation.
+    const idle = activeTurns === 0 && !held;
     const silentMs = now - lastActivity;
     const breach =
       counter.note({ type: 'elapsed', ms: now - startedAt }) ??
@@ -926,6 +956,11 @@ export async function createConversation(
   };
 
   const noteActivity = (): void => {
+    lastActivity = cfg.clock.now();
+  };
+
+  const hold = (next: boolean): void => {
+    held = next;
     lastActivity = cfg.clock.now();
   };
 
@@ -966,6 +1001,7 @@ export async function createConversation(
     noteInterrupted,
     noteActivity,
     noteExchange,
+    hold,
     outcome: () => current,
     state,
     end,

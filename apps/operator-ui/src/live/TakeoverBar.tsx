@@ -13,11 +13,13 @@ import type { LiveCallRef, LiveCallSummary } from '../api/operations';
 import type { BrowserSession } from '../api/session';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
+import { PauseIcon } from '../components/icons';
 import { StatusLine } from '../components/StatusLine';
 import { ConfirmSheet, type ConfirmSheetProps } from './ConfirmSheet';
+import { type Clock, useNow } from './LiveHeader';
 import type { Forward, SessionView } from './reduce';
 import { SayBox } from './SayBox';
-import { forwardLabel, refusalText } from './text';
+import { clock, forwardLabel, lengthLeftText, refusalText } from './text';
 
 /** What the bar says once nothing steers the call any more: its end, or how the put-through went. */
 function leavingText(leaving: 'end' | 'forward', state: Forward['state'] | undefined): [string, string] {
@@ -89,9 +91,11 @@ function useLiveRow({ slug, session_id }: LiveCallRef, mode: string): LiveCallSu
 export interface TakeoverBarProps {
   slug: string;
   view: SessionView;
+  /** The clock of the countdown to the call-length limit; tests and replays inject their own. */
+  now?: Clock;
 }
 
-export function TakeoverBar({ slug, view }: TakeoverBarProps) {
+export function TakeoverBar({ slug, view, now = Date.now }: TakeoverBarProps) {
   const { client, session } = useServices();
   const id = useId();
   const ref: LiveCallRef = { slug, session_id: view.session.id };
@@ -109,6 +113,9 @@ export function TakeoverBar({ slug, view }: TakeoverBarProps) {
   // A session with no id of its own (the development proxy) cannot tell; it shows its own words.
   const mine = taken && (own === null || view.holder === own);
   const leaving = view.leaving ?? (view.forward?.state === 'attempting' ? 'forward' : null);
+  // The warning before the call-length limit (PANT-3304), counted down while somebody holds the call.
+  const endsAt = taken && leaving === null ? view.lengthEndsAt : null;
+  const time = useNow(now, endsAt !== null);
 
   // --- what this call can do ---------------------------------------------------
 
@@ -226,6 +233,14 @@ export function TakeoverBar({ slug, view }: TakeoverBarProps) {
           </span>
         ) : null}
       </p>
+      {endsAt !== null ? (
+        <p className="status warn" data-slot="length-left">
+          <PauseIcon />
+          {/* Announced when it appears and when the limit is reached; the countdown itself is not. */}
+          <span role="status">{lengthLeftText(endsAt - time)}</span>
+          {endsAt - time > 0 ? <span role="timer">{clock(endsAt - time)} left</span> : null}
+        </p>
+      ) : null}
       {problem ? <StatusLine tone="warn">{problem}</StatusLine> : null}
       <div className="takeover-actions">
         {mine ? null : (

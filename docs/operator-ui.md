@@ -80,14 +80,17 @@ icons, manifest) and nothing else: it has no runtime caching rule, so an `/api/`
 to the network. The operator listener also sends `Cache-Control: no-store` for every `/api/` response,
 including errors. The worker serves
 `index.html` for navigations outside `/api/`. A new version is downloaded in the background and takes
-over the next time the app is opened. `registerSW.js` registers it from a file, as the CSP forbids
-inline script.
+over the next time the app is opened. The bundle registers it (`src/app/service-worker.ts`, as the CSP
+forbids inline script) as `/ui/sw.js` with scope `/ui/`, named from the app's base rather than the
+page's address, so a page opened at a deep link such as `/ui/settings/setup` registers the same worker.
+The listener answers such a page's relative requests for the manifest and icons
+(`/ui/settings/manifest.webmanifest`) with the top-level file.
 
-Only the operator listener serves any of it: the manifest, the icons, `sw.js` and `registerSW.js` are
+Only the operator listener serves any of it: the manifest, the icons and `sw.js` are
 files of the shell under `/ui/`, so the worker's scope is `/ui/` and the public listener answers its
-fixed 404 for every one of them. The listener sends `index.html`, `sw.js`, `registerSW.js` and the
-manifest with `cache-control: no-cache`, so a browser checks them with the install on every open and
-an update of the install reaches the installed app; the hashed assets keep the default.
+fixed 404 for every one of them. The listener sends `index.html`, `sw.js` and the manifest with
+`cache-control: no-cache`, so a browser checks them with the install on every open and an
+update of the install reaches the installed app; the hashed assets keep the default.
 
 **Offline.** The installed app opens from the worker's copy of the shell with no network, but nothing
 it shows was ever stored, so it shows the offline screen (`src/app/Offline.tsx`) over the app: it
@@ -201,22 +204,37 @@ page naming `npm run build --workspace @cardea/operator-ui`. The public listener
 - **Signing in.** Signed out, the app shows the sign-in screen (`src/screens/SignIn.tsx`). Run
   `cardea ui pair` at the terminal of the machine running Cardea (`--receptionist <slug>`, repeatable,
   limits the receptionists; `--name <label>` names the device); it prints the address and an
-  eight-character code once. The screen posts `{code, device, remember}` as JSON to
+  eight-character code once. When an operator address is set (see "A phone on the network" below),
+  it also prints that address for a phone and a QR code of the address only, never of the code: scan
+  it, then type the code on the phone's sign-in screen. Without an address the printout is unchanged.
+  On a brand-new install, `cardea setup browser` (PANT-3320) is the one command: it prepares the
+  home with no receptionist, starts Cardea in that window, and prints `<address>/ui/settings/setup`
+  with a code that reaches the install's receptionists (none yet). It runs only at a terminal, like
+  `cardea ui pair`. Signed in with no receptionist, Live sends the browser to the setup wizard once;
+  the wizard's `receptionist.add` creates the first receptionist and extends the session to it, and
+  the receptionist list is read again on each move until one exists. Keys are still typed at a
+  terminal, where the wizard shows the command.
+  The screen posts `{code, device, remember}` as JSON to
   `POST /api/v1/ui/session`, the one route without a bearer. That route accepts only a same-origin
   JSON request with a Host the listener answers to, is rate limited, and answers every failure with
   a fixed message. The code is used once and lasts five minutes; five wrong codes in a minute lock
   pairing for that minute. The answer is `{token, id, expires_at, scopes, receptionists}`: a `ui`
   token with `read`, `read_sensitive` and `write` for the paired receptionists. The code never goes
-  in an address; `test/screens/sign-in.test.tsx` (UI.34) checks it.
+  in an address; `test/screens/sign-in.test.tsx` (UI.34) checks it. An app opened from the home
+  screen also sends `installed: true`, which the Devices page shows and nothing else uses. A phone is
+  a browser session like any other: there is one pairing model and no separate device operations
+  (`test/operations/one-pairing-model.test.ts`).
 - **Staying signed in.** `src/api/session.ts` keeps the token in memory and in `sessionStorage`
   (12 hours, gone when the tab closes). With "stay signed in on this device" ticked it uses
   `localStorage` instead and the token lasts 30 days. The server re-reads the token's record on every
   request, so expiry and revocation take effect at once.
 - **Revoking a device.** "Sign out" in the top bar calls `ui.sessions.revoke` for this browser's own
   session, then forgets the token. The "Devices" page (`/devices`, linked from the top bar;
-  `src/screens/Devices.tsx`) lists the signed-in browsers (`ui.sessions.list`) and signs any of them
-  out after the exact confirmation text. At the terminal: `cardea ui sessions list` and
-  `cardea ui sessions revoke <id>`.
+  `src/screens/Devices.tsx`) lists the signed-in browsers and phones (`ui.sessions.list`), each as
+  "Installed app" or "Browser tab" and with or without notifications, and signs any of them out after
+  the exact confirmation text. At the terminal: `cardea ui sessions list` and
+  `cardea ui sessions revoke <id>`. Revoking a session, or its expiry, deletes its push subscription
+  in the same write, so a signed-out phone gets no further notifications.
 - **A phone on the network.** The default is this computer only. To connect over Tailscale,
   join the phone to the same tailnet and choose Tailscale in setup. Cardea finds the client
   or downloads a verified Linux x64 or arm64 CLI. The Tailscale daemon must be running.
@@ -228,7 +246,9 @@ page naming `npm run build --workspace @cardea/operator-ui`. The public listener
   Run `cardea operator-address show` for the address and `cardea doctor` to check it again.
   Change it with `cardea operator-address set --provider tailscale`, `--provider own_url --url
   https://desk.home.example` or `--provider none`. The API and MCP expose `operator_address.get`
-  and `operator_address.set`. Changes require approval at the terminal.
+  and `operator_address.set`. Changes require approval at the terminal. Once an address is set,
+  `cardea ui pair` prints `<address>/ui/` and its QR code; pairing itself stays at the terminal and
+  is never offered over the API or MCP.
 - **What a signed-in browser may call.** The operations these screens use and nothing else, for the
   paired receptionists only; the list is `apps/receptionist/src/control/ui/browser-operations.ts` and
   [control-surfaces.md](control-surfaces.md#browser-sessions) explains it. A screen that needs another
@@ -296,6 +316,10 @@ call fills the window: the transcript scrolls and the controls stay under it.
   `reply.spoken` says the caller heard it. Two devices therefore always show the same. The
   `operatorSessionId` in the event tells the panel whether you hold the conversation or "another
   device" does; the other session is not named.
+- **Call-length warning.** While somebody holds the call, `takeover.time_left` puts a warning on the bar
+  a minute before the call-length limit ends the call, with the time left counted down from when the
+  server sent it. The sentence is announced once; the ticking time is a `timer`, not a live region. A
+  release takes it away.
 - **Confirmations** show a short question, what will happen, and the operation's own text, which is sent
   back word for word. Cancelling sends nothing.
 - **The line** has at most 500 characters. After a send the box is empty and off for two seconds, the
