@@ -6,9 +6,10 @@ import { writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';
-import { INTAKE_WAYS, waysIn } from '../../intake/channels.js';
+import { BROWSER_VOICE_RUNTIME, INTAKE_WAYS, waysIn } from '../../intake/channels.js';
 import { draftFile, draftsOf, openQuestionsOf } from '../../intake/draft.js';
 import { INTAKE_NAME, INTAKE_NAME_RULE, type Interview } from '../../intake/store.js';
+import { LOCAL_VOICE_RULE } from '../../wizard/steps/reach.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
 import { maySeeSensitive, type Operation, type OperationContext } from '../types.js';
 import { slugField } from './fields.js';
@@ -68,9 +69,7 @@ export const intakeListOperation: Operation<typeof listInput, typeof listOutput>
 };
 
 const waysOutput = z.strictObject({
-  ways: z.array(
-    z.strictObject({ way: z.enum(INTAKE_WAYS), label: z.string(), works: z.boolean(), how: z.string() }),
-  ),
+  ways: z.array(z.strictObject({ way: z.enum(INTAKE_WAYS), label: z.string(), works: z.boolean(), how: z.string() })),
 });
 
 export const intakeWaysOperation: Operation<typeof listInput, typeof waysOutput> = {
@@ -86,7 +85,13 @@ export const intakeWaysOperation: Operation<typeof listInput, typeof waysOutput>
   async handler(ctx, { slug }) {
     const shown = await ctx.services.showSettings(ctx.home, slug);
     if (!shown.ok) throw new OperationError(shown.reason);
-    const facts = Object.fromEntries(shown.adapters.map(({ capability, adapter }) => [capability, adapter]));
+    const facts: Record<string, string | null> = Object.fromEntries(
+      shown.adapters.map(({ capability, adapter }) => [capability, adapter]),
+    );
+    // Browser voice chosen beside a phone runtime is held in its own rule block, written only when chosen.
+    if (shown.settings.some((row) => row.setting === `response_rules.${LOCAL_VOICE_RULE}`)) {
+      facts.browser_voice = BROWSER_VOICE_RUNTIME;
+    }
     return { ways: waysIn(slug, facts) };
   },
 };

@@ -18,8 +18,14 @@ export const WAY_LABELS: Readonly<Record<IntakeWay, string>> = Object.freeze({
   type_instead: 'Type instead',
 });
 
-/** The adapters of a receptionist that decide the ways in: capability to adapter id, null when none. */
+/**
+ * The adapters of a receptionist that decide the ways in: capability to adapter id, null when none.
+ * `browser_voice` is the runtime of the local voice page, which may be held beside a phone runtime.
+ */
 export type WayFacts = Readonly<Record<string, string | null | undefined>>;
+
+/** The voice runtime the local voice page runs on (`cardea talk --voice`). */
+export const BROWSER_VOICE_RUNTIME = 'voice_runtime.livekit';
 
 export interface WayIn {
   way: IntakeWay;
@@ -43,6 +49,7 @@ export const CALLS_OUT = false;
 export function waysIn(slug: string, facts: WayFacts, callsOut = CALLS_OUT): WayIn[] {
   const model = (facts.llm ?? null) !== null;
   const voice = (facts.voice_runtime ?? null) !== null;
+  const browserVoice = facts.voice_runtime === BROWSER_VOICE_RUNTIME || facts.browser_voice === BROWSER_VOICE_RUNTIME;
   const phone = isPhone(facts.channel);
   const booking = (facts.booking ?? null) !== null;
   const needModel = `It needs a model: run cardea settings wizard ${slug} llm.`;
@@ -57,7 +64,7 @@ export function waysIn(slug: string, facts: WayFacts, callsOut = CALLS_OUT): Way
       'talk_now',
       [
         [model, needModel],
-        [voice, needVoice],
+        [browserVoice, `It needs browser voice: run cardea settings wizard ${slug} voice_runtime.`],
       ],
       `Run cardea talk ${slug} --voice --intake <name> and open the link it prints.`,
     ),
