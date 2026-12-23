@@ -3,6 +3,7 @@
 // A receptionist with no stored pairing keeps working as it did: its own name (the registry brand) and its own
 // installed character are a derived assistant with its slug, locked to it, serving people outside. Nothing is
 // written for it until the operator stores an assistant with that slug or pairs the role.
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { HomePath } from '../home/resolve.js';
 import { migrate } from '../store/migrate.js';
@@ -112,6 +113,20 @@ async function state(store: Store): Promise<AssistantsState> {
 /** Every assistant and every role's pairing, the derived ones included. */
 export function readAssistants(home: HomePath): Promise<AssistantsState> {
   return withRegistry(home, state);
+}
+
+/** The same, or nothing stored when the install has no registry yet: a first setup creates none to read it. */
+export function readAssistantsIfAny(home: HomePath): Promise<AssistantsState> {
+  return existsSync(join(home, INSTANCE_DB)) ? readAssistants(home) : Promise.resolve({ assistants: [], pairings: [] });
+}
+
+/** Forgets one role's stored pairing: it keeps its own assistant again. Used by setup's rollback (PANT-3336). */
+export function removePairing(home: HomePath, role: string): Promise<void> {
+  return withRegistry(home, async (store) => {
+    await store.run('delete from role_assistants where receptionist_id in (select id from receptionists where slug = ?)', [
+      role,
+    ]);
+  });
 }
 
 /** The pairing of one role and the assistants it may use, or undefined for a slug that is no role here. */

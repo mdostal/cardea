@@ -260,6 +260,11 @@ export interface RoleChoice {
   shared?: { slug: string; name: string };
 }
 
+/** True for a role for the team, or one that reads a level that is not for everyone: both need a person (D41). */
+export function readsInside(choice: Pick<RoleChoice, 'audience' | 'knowledge'>): boolean {
+  return choice.audience === 'inside' || internalLevels(choice.knowledge ?? []).length > 0;
+}
+
 export function roleChoiceOf(answers: Answers): RoleChoice {
   const template = templateOf(answers);
   const knowledge = knowledgeOf(answers[ROLE_KNOWLEDGE_KEY] ?? templateKnowledge(template));
