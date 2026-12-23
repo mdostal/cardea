@@ -30,6 +30,8 @@ it('S10.06 stops active playback before transcription, keeps the interrupting tu
       leave: vi.fn(),
       others: vi.fn(async () => []),
       hosts: vi.fn(async () => false),
+      removePerson: vi.fn(),
+      endRoom: vi.fn(),
       clearRoom: vi.fn(async () => {}),
       read: vi.fn(),
       async capture(cb) {

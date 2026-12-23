@@ -726,6 +726,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       next: 'cardea channels list studio',
     },
   },
+  'meetings.tool': {
+    input: { slug: 'studio', id: 'meeting-1', action: 'remove_recorders' },
+    output: { result: 'cleared' },
+  },
   'meetings.admit': {
     input: { slug: 'studio', id: 'meeting-1', name: 'Guest' },
     output: { id: 'meeting-1', state: 'in_meeting', changed: true },

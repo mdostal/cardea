@@ -34,6 +34,7 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'channels.disconnect': { slug: 'studio', adapter: 'channel.test-chat' },
   'a2a.peers.remove': { slug: 'studio', peer: 'peer_0123456789abcdef' },
   'contacts.identities.unlink': { slug: 'studio', account: 'ct_0123456789abcdef01234567' },
+  'meetings.tool': { slug: 'studio', id: 'meeting-1', action: 'end_for_all' },
   'meetings.admit': { slug: 'studio', id: 'meeting-1', name: 'Example Guest' },
   'meetings.approve': { slug: 'studio', id: 'meeting-1' },
   'meetings.capture.start': { slug: 'studio', id: 'meeting-1', notice: 'chat' },

@@ -20,6 +20,8 @@ export interface ToolRequest {
   action: ToolAction;
   person?: string | undefined;
 }
+export const confirmation = (slug: string, input: ToolRequest) =>
+  `Run ${input.action} in meeting ${input.id} of ${slug}${input.person ? ' for the selected display name' : ''}?`;
 export type ToolResult = 'warned' | 'removed' | 'unavailable' | 'ended' | 'cleared';
 export const validRules = (rules: string) =>
   rules === 'default' ||
@@ -39,8 +41,7 @@ export function permissions(rules: string, kind: () => Stance, id: string) {
     }),
   );
   return (tool: Tool) =>
-    tool === 'leave' ||
-    (values.get('@' + id + '/' + tool) ?? values.get(kind() + '/' + tool) ?? values.get(tool) ?? true);
+    tool === 'leave' || (values.get(`@${id}/${tool}`) ?? values.get(`${kind()}/${tool}`) ?? values.get(tool) ?? true);
 }
 
 // Only trusted observations enter here. Never infer an incident from captions, names or a model decision.
@@ -64,7 +65,7 @@ export function moderator(
             : 'Your time has ended. Please leave now or I will remove you.',
         );
         warned.set(person, reason);
-        record('warned_' + reason);
+        record(`warned_${reason}`);
         return 'warned';
       }
       await say(
@@ -75,7 +76,7 @@ export function moderator(
       if (!(await allowed())) return 'unavailable';
       await remove(person);
       warned.delete(person);
-      record('removed_' + reason);
+      record(`removed_${reason}`);
       return 'removed';
     } finally {
       busy = false;

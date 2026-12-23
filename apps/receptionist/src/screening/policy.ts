@@ -58,7 +58,19 @@ export function createScreeningPolicy(config: ScreeningConfig, answering?: Answe
 export function meetingScreeningPolicy(
   openingLine: (mode: 'screen' | 'message_only') => string,
   stance: MeetingStance | (() => 'host' | 'meeting'),
+  allowed?: (tool: import('../meetings/call-tools.js').Tool) => boolean,
 ): (config: ScreeningConfig, answering?: AnsweringRules) => ScreeningPolicyHandle {
+  if (allowed)
+    return (config, answering) => {
+      const base = meetingScreeningPolicy(openingLine, stance)(config, answering);
+      const gate = (action: DecisionAction, state: ConversationState, known?: ReadonlySet<string>) => {
+        const decision = base.gate(action, state, known);
+        if (!decision || decision.type === 'end') return decision;
+        const tool = decision.type === 'forward' || decision.type === 'take_message' ? decision.type : 'book';
+        return allowed(tool) ? decision : null;
+      };
+      return { ...base, gate: Object.assign(gate, { check: base.gate.check }) };
+    };
   if (typeof stance === 'function') return changingPolicy(openingLine, stance);
   return (config, answering) => {
     const handle = policyOver(config, createMeetingRulesProvider(config, answering, stance), openingLine);

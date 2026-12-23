@@ -25,6 +25,7 @@ import {
   meetingsListOperation,
   meetingsOpenOperation,
   meetingsShowOperation,
+  meetingsToolOperation,
 } from '../../operations/ops/meetings.js';
 import {
   meetingsCaptureStartOperation,
@@ -89,6 +90,19 @@ export function registerCommands(program: Command): void {
       { flags: '--expect', field: 'expect', description: 'allow this name once if nobody is waiting under it' },
       { flags: '--id <id>', field: 'id', description: 'restrict to this running meeting' },
     ],
+  });
+  registerOperationCommand(meetings, meetingsToolOperation, {
+    name: 'tool',
+    arguments: [
+      slug,
+      id,
+      {
+        name: 'action',
+        field: 'action',
+        description: 'end_for_all, remove_person, remove_recorders, disruption or overstay',
+      },
+    ],
+    options: [{ flags: '--person <name>', field: 'person', description: 'exact participant display name' }],
   });
   registerOperationCommand(meetings, meetingsLeaveOperation, {
     name: 'leave',

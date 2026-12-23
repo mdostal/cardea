@@ -922,6 +922,12 @@ export interface MeetingsServices {
   approve(home: HomePath, slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;
   decline(home: HomePath, slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;
   join(home: HomePath, slug: Slug, wanted: HandJoin, by: ChangeBy): Promise<MeetingActionResult>;
+  tool?(
+    home: HomePath,
+    slug: Slug,
+    input: import('../meetings/call-tools.js').ToolRequest,
+    by: ChangeBy,
+  ): Promise<import('../meetings/call-tools.js').ToolResult>;
   admit(
     home: HomePath,
     slug: Slug,

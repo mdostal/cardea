@@ -872,6 +872,10 @@ export interface Operations {
   'meetings.decline': { input: MeetingRef; output: MeetingActed };
   /** A link, or a number and its digits, in one text. */
   'meetings.join': { input: { slug: string; way_in: string }; output: MeetingActed };
+  'meetings.tool': {
+    input: MeetingRef & { action: 'end_for_all' | 'remove_recorders' | 'remove_person'; person?: string };
+    output: { result: string };
+  };
   'meetings.admit': { input: MeetingRef & { name: string; deny?: boolean }; output: MeetingActed };
   'meetings.leave': { input: MeetingRef & { handed_over?: boolean }; output: MeetingActed };
   /** The way in comes back only in `untrusted` (`link`, `number`, `digits`). */

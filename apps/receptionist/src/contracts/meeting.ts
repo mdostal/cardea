@@ -140,6 +140,10 @@ export interface MeetingHearingSample {
 }
 
 const mediaBase = {
+  removePerson: fn<(name: string) => Promise<void>>().optional(),
+  removeRecorders: fn<() => Promise<void>>().optional(),
+  endRoom: fn<(clear: boolean) => Promise<'empty' | 'not_confirmed'>>().optional(),
+  canEndForAll: fn<() => Promise<boolean>>().optional(),
   onState: fn<(cb: (signal: MeetingStateSignal) => void) => void>(),
   /**
    * How many people are in the meeting besides the receptionist, told on listening when it is known and at every
@@ -173,7 +177,7 @@ export const TextMeetingMediaSchema = z.object({
    * Whether it hosts this meeting and so may end it for everybody (D104). Asked when somebody wants the call
    * ended. Absent where the way in cannot end a meeting.
    */
-  canEndForAll: fn<() => Promise<boolean>>().optional(),
+
   /**
    * Each look at what it can hear (PANT-2804). Absent where the way in cannot tell; the runner then
    * cannot notice that it is deaf.

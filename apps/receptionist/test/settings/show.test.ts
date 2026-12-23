@@ -64,6 +64,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'meetings.record_audio               false',
         'meetings.hearing                    captions',
         'meetings.listen                     conversation',
+        'meetings.tools                      default',
         'meetings.stance                     auto',
         'meetings.dial_in.allowed_countries  own',
         'meetings.dial_in.settle_seconds     8',

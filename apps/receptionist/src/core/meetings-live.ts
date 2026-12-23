@@ -22,6 +22,7 @@ import { companyFromAddress, type MeetingAbout, speakableTitle } from '../meetin
 import { createMeetingBehaviour } from '../meetings/behaviour/behaviour.js';
 import { SILENT_MS } from '../meetings/behaviour/leave-rules.js';
 import { meetingLeavingLine, meetingTakeoverLines } from '../meetings/behaviour/lines.js';
+import { permissions, type ToolRequest, type ToolResult } from '../meetings/call-tools.js';
 import type { MeetingSource } from '../meetings/contact.js';
 import { dialInCountries, type JoinerKinds, joinerChoices, meetingSpeech, openJoiners } from '../meetings/joiners.js';
 import { type AttachedIntro, attachIntroDrop } from '../meetings/networking/live.js';
@@ -98,6 +99,7 @@ export interface LiveMeetings {
   /** Reads one receptionist's calendar now; `stopped` when this service does not watch it. */
   sync(slug: Slug): Promise<SyncOutcome>;
   join(slug: Slug, wanted: HandJoin, by: ChangeBy): Promise<MeetingActionResult>;
+  tool?(slug: Slug, input: ToolRequest, by: ChangeBy): Promise<ToolResult>;
   admit(slug: Slug, decision: GuestDecision, by: ChangeBy): Promise<MeetingActionResult>;
   leave(slug: Slug, meeting: { id: string; handedOver: boolean }, by: ChangeBy): Promise<MeetingActionResult>;
   /** Answers the intro waiting in a meeting `slug` is in now (PANT-2766). */
@@ -480,6 +482,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       ...(expected?.otherAttendees === undefined ? {} : { otherAttendees: expected.otherAttendees }),
       operatorAttends: expected?.operatorAttends === true,
     });
+    const allowed = permissions(settings.tools ?? 'default', behaviour.stance, id);
     opened.push(async () => (await conversation)?.close());
     const host: ConversationHost = {
       async begin(init) {
@@ -504,6 +507,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
               }),
             runtimeAudioRecording: recorder !== undefined,
             meeting: {
+              allowed,
               facts: () => ({ id, leaveReason }),
               recordAudio: settings.record_audio,
               mayForward: expected?.operatorAttends !== true,
@@ -548,6 +552,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       }),
     );
     const run = createMeetingRunner({
+      allowed,
       async duplex() {
         const resolved = await runtime.resolver.get(slug, 'voice_runtime');
         if (!resolved.ok || resolved.adapterId !== GEMINI_LIVE_RUNTIME_ID)
@@ -587,7 +592,15 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         held.intro = attachIntroDrop({
           meetingId: id,
           slug,
-          media,
+          media: media.sendChat
+            ? {
+                ...media,
+                sendChat: async (line) => {
+                  if (!allowed('send_chat')) throw new Error('Chat disabled');
+                  await media.sendChat?.(line);
+                },
+              }
+            : media,
           bus: live.bus,
           networking: async () => (await networking.mode(id)) === 'networking',
           config: async () => {
@@ -816,6 +829,15 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       return { ok: true, id, state, changed };
     },
 
+    async tool(slug, input, by) {
+      const held = runs.get(input.id);
+      if (!held || held.slug !== slug || held.leaving || !held.run.tool) return 'unavailable';
+      await auditMeeting(held.store, held.store.receptionistId, input.action, input.id, by);
+      const result = await held.run.tool(input).catch(() => 'unavailable' as const);
+      if (result === 'removed' || result === 'warned')
+        await auditMeeting(held.store, held.store.receptionistId, result, input.id, by);
+      return result;
+    },
     async intro(slug, { id, answer }, by) {
       const held = runs.get(id);
       const drop = held?.slug === slug ? held.intro?.drop : undefined;

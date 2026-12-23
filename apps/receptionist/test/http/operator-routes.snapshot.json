@@ -133,6 +133,7 @@
   { "method": "POST", "url": "/api/v1/operations/meetings.open" },
   { "method": "POST", "url": "/api/v1/operations/meetings.show" },
   { "method": "POST", "url": "/api/v1/operations/meetings.sync" },
+  { "method": "POST", "url": "/api/v1/operations/meetings.tool" },
   { "method": "POST", "url": "/api/v1/operations/memory.account.import" },
   { "method": "POST", "url": "/api/v1/operations/memory.account.set" },
   { "method": "POST", "url": "/api/v1/operations/memory.account.show" },

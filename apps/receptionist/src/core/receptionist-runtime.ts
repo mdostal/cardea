@@ -119,6 +119,7 @@ export class ReceptionistNotReadyError extends Error {
 
 /** What a conversation held in a meeting does differently from a call (j3-meeting-screening). */
 export interface MeetingPath {
+  allowed?: (tool: import('../meetings/call-tools.js').Tool) => boolean;
   /** The meeting in the call record, read when the conversation ends. */
   facts(): NonNullable<CallFacts['meeting']>;
   /** `meetings.record_audio`: the meeting's own choice, in place of the default for calls. */
@@ -872,7 +873,13 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           ...(takeover === undefined && meeting === undefined ? {} : { wrapEngine: steered }),
           ...(meeting === undefined
             ? {}
-            : { policy: meetingScreeningPolicy((mode) => meeting.openingLine(mode), meeting.stance ?? 'meeting') }),
+            : {
+                policy: meetingScreeningPolicy(
+                  (mode) => meeting.openingLine(mode),
+                  meeting.stance ?? 'meeting',
+                  meeting.allowed,
+                ),
+              }),
         }),
       );
 
