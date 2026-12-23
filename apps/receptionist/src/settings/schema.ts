@@ -957,7 +957,7 @@ export function bookingOf(document: { booking?: z.infer<typeof booking> }): Book
     daily_limit: stored.daily_limit ?? BOOKING_DAILY_LIMIT_DEFAULT,
     notice_hours: stored.notice_hours ?? BOOKING_NOTICE_HOURS_DEFAULT,
     time_zone: stored.time_zone ?? 'UTC',
-    hold_in_meetings: stored.hold_in_meetings ?? false,
+    hold_in_meetings: stored.hold_in_meetings ?? true,
     meet_link: stored.meet_link ?? true,
     create_mode: stored.create_mode ?? 'hold',
     reschedule_mode: stored.reschedule_mode ?? 'hold',
