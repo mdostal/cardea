@@ -108,6 +108,12 @@ To keep a copy, run `cardea calls recording <id> --out <file>` (add `--slug <slu
 - `cardea talk` and `cardea talk --voice` keep nothing after the session, as before.
 - Starting a carrier recording while the call is connected to the conversation relay, at the start of a call or later, has been tested against a fake carrier only. The first real call with audio on must check that the announcement is heard, that the carrier shows the recording, that it stops when asked, and that you can start it again.
 
+## Notes by topic and action items
+
+After a call or meeting with a transcript is recorded, the service asks the receptionist's model, in a separate request with its own fixed rules, for notes the way a meeting note taker writes them: what was discussed grouped under short topics, and the action items with who owns each (you, the caller, the receptionist, someone named on the call, or nobody). It runs in the background, roughly once a minute, so the call ends without waiting for it. A call with recording off, or with nothing said by the other party, gets no notes. The model is tried up to three times; after that the notes show as `failed` and `cardea doctor` checks the model. The notes stay out of conversation memory, and transcript retention and erasing a person remove them.
+
+Open the call in the operator UI or run `cardea calls notes <id>` (add `--slug <slug>` for multiple receptionists). The API and MCP operation `calls.notes` takes `slug` and `id` and requires `read_sensitive`. Every topic, point, action item and owner name is model-written from what callers said, so it is under `untrusted`.
+
 ## Compare a recording with Circleback
 
 Run `cardea settings wizard <slug> notes_source` and choose Circleback. The wizard explains how to create a key under Circleback Settings → API keys. The receptionist stores the key in its secret store. `cardea doctor` checks it with one meeting list request. No webhook or public listener is needed.

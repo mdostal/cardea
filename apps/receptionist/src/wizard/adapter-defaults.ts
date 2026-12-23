@@ -3,12 +3,14 @@
 // by adapter id and by the name the adapter gave the field. A field that decides about money (which
 // number, whether to buy) has none: it must be answered.
 //
-// Plain data: the only imports are the adapters' own names and lists.
+// Plain data: the only imports are the adapters' own names and lists (and whether this machine has a
+// pinned voice server release).
 
 import { DEFAULT_MAX_CONCURRENT_CALLS } from '../adapters/channel/phone-twilio/settings.js';
 import { EMBEDDINGS_MODEL_SUGGESTIONS, EMBEDDINGS_REUSE_FIELD } from '../adapters/embeddings/index.js';
 import { MODEL_SUGGESTIONS } from '../adapters/llm/models.js';
 import { REUSE_FIELD, SPEECH_MODELS, SPEECH_VOICES, TTS_OPENAI_ID } from '../adapters/tts/openai.js';
+import { hasPinnedServer } from '../adapters/voice-runtime/livekit/pins.js';
 
 export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<string, string | boolean>>>> =
   Object.freeze({
@@ -56,6 +58,7 @@ export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<str
     'numbers.plivo': Object.freeze({ country: 'US' }),
     'channel.phone-plivo': Object.freeze({ same_account_as_number: true, shared: false }),
     'numbers.twilio': Object.freeze({ country: 'US' }),
+    'channel.phone-sip': Object.freeze({ carrier: 'commio', transport: 'udp', forward_mode: 'bridge' }),
     // Copying a key is an explicit yes.
     [TTS_OPENAI_ID]: Object.freeze({
       model: SPEECH_MODELS[0],
@@ -72,13 +75,14 @@ export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<str
       gate: 'strict',
       reuse_model_account: false,
     }),
-    // Browser voice: OpenAI speech with its default voice. Copying the model key and downloading the
-    // server are each an explicit yes; a "no" to both leaves the path of an installed server to give.
+    // Browser voice: OpenAI speech with its default voice. Copying the model key is an explicit yes.
+    // Where a pinned server release exists (Linux) the download is the default, since a "no" there
+    // is refused unless a path is given (PANT-3321); on macOS the path of an installed server is asked.
     'voice_runtime.livekit': Object.freeze({
       stt_provider: 'openai',
       tts_voice: 'alloy',
       reuse_model_for_speech: false,
-      fetch_server: false,
+      fetch_server: hasPinnedServer(),
     }),
   });
 

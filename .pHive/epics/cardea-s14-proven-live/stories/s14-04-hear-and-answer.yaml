@@ -1,0 +1,49 @@
+id: s14-04-hear-and-answer
+epic: cardea-s14-proven-live
+title: 'Hear and answer in meetings through the voice runtime (Gemini Live path), on top of PR #229''s remote-audio
+  ears'
+status: dropped
+reason: "Built before this plan merged; PANT-3221 is recorded in story s10-meeting-gemini."
+methodology: bdd
+complexity: high
+depends_on:
+- s14-02-joiner-sign-in
+- 'PANT-2684 (PR #229)'
+description: 'On dev, meetings hear only through Meet captions read by minified class names (`meet-page.ts:509-517`).
+  Nothing is logged when no rows are read. PR #229 (PANT-2684) adds remote-audio ears but uses the LiveKit runtime''s
+  OpenAI speech-to-text. An install with only a Gemini key, like the 20 Dec test install, cannot use it.
+
+
+  Build, after #229 merges:
+
+  - A meeting path for `voice_runtime.gemini_live`. The tapped remote PCM (16 kHz mono, from #229''s remote-audio
+  tap) goes to the runtime in Node over a page binding. The runtime''s 24 kHz audio comes back through the existing
+  `cardeaVoice` fake microphone. The key stays in Node; the page never sees a key or token.
+
+  - System instruction: the fixed rules (D38) plus the receptionist''s knowledge-level-scoped context. The runtime''s
+  `gate` setting is respected (`strict` default: nothing is heard before it is checked).
+
+  - Share a runtime-neutral hearing contract with #229. Forward nothing before admission and disclosure.
+  Switch between labelled receivers by active speaker. Enforce addressed listening before model input and
+  apply the realtime governor and 16/24 kHz PCM gate. Test silence before disclosure and unrelated speech.
+
+  - Barge-in: remote speech while Cardea plays stops playback (use #229''s barge-in).
+
+  - Every `turn.heard` and `reply.spoken` line goes to the meeting event stream (D46), the transcript and memory, as untrusted data.
+
+  - Hearing health (links PANT-2804): set `meeting.state.data.audio.fallback` to `no_utterance` when remote audio is present for 20 s with
+  no utterance, or when captions are on screen but zero rows are read. Show it in the live view.
+
+  - Opening line: from settings and the character name. The Google account display name is never used as the receptionist''s
+  name.
+
+
+  Tests:
+
+  - unit tests with a fake Gemini Live socket: audio in, the right `realtimeInput` frames out, the server audio
+  played into the fake mic, `interrupted` stopping playback, and the gate holding audio until checked;
+
+  - a hidden real-Chrome test on the S14-01 seat: a fake meeting page with a WebRTC loopback peer plays a recorded
+  question; the fake runtime answers; the test asserts the answer audio reached the page''s outgoing track.'
+process: 'Branch pant-<n>-<slug> from dev; one PR to dev naming the ticket with the scripts/verify tail (D43, D44).
+  No visible windows: tests use the hidden seat. No real addresses, names or secrets in the repo.'

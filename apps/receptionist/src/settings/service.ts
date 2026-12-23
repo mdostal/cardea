@@ -95,7 +95,12 @@ import {
   PERSONA_CAPS,
   type PersonaBlock,
   type PersonaSettings,
+  parseReferralRange,
   personaOf,
+  REFERRAL_DIRECTIONS,
+  type ReferralDirection,
+  type ReferralRange,
+  referralRangeText,
   splitTagged,
   taggedText,
 } from './persona.js';
@@ -144,6 +149,7 @@ import {
   isIntroLink,
   JOIN_KINDS,
   JOINERS_MAX,
+  judgeModelOf,
   LEVELS,
   MEETING_ADDRESS,
   MEETING_DISPLAY_NAME_MAX,
@@ -174,6 +180,7 @@ import {
   repliesExpireDaysOf,
   retentionOf,
   roomSoundOf,
+  type ScriptedChoices,
   SELLERS_KEEP_LIMIT,
   SELLERS_SIGN_MAX,
   SELLERS_SIGNS_MAX,
@@ -187,6 +194,7 @@ import {
   TYPE_IDS,
   type TypeId,
   textLimitsOf,
+  WHEN_NOT_READY,
 } from './schema.js';
 
 const ADAPTER_ID = /^[a-z][a-z_]*\.[a-z0-9][a-z0-9_-]*$/;
@@ -299,6 +307,7 @@ function withInvitations(
 
 /** What setup chose on top of the type preset. It is stored with the seed, in the same transaction. */
 export interface SeedChoices {
+  scripted?: ScriptedChoices;
   brainModel?: string;
   /** The answer to the recording question. */
   recording?: { audio_default: boolean; announce: boolean };
@@ -334,7 +343,7 @@ export interface SeedInput {
 }
 
 /** The preset document with setup's choices on top, and one audit row per choice that differs from the preset. */
-function withChoices(
+export function withChoices(
   preset: SettingsDocument,
   receptionistId: string,
   choices: SeedChoices,
@@ -382,11 +391,31 @@ function withChoices(
   }
   if (choices.booking) {
     document = { ...document, booking: choices.booking };
-    for (const key of Object.keys(choices.booking)) rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'booking.' + key });
+    for (const key of Object.keys(choices.booking)) rows.push({ kind: SETTINGS_CHANGED, ...by, key: `booking.${key}` });
   }
   const invites = withInvitations(document, choices.invitations);
   document = invites.document;
   for (const changed of invites.changed) rows.push({ kind: SETTINGS_CHANGED, ...by, ...changed });
+  const setup = choices.scripted;
+  if (setup) {
+    if (setup.meetings) {
+      document = { ...document, meetings: { ...document.meetings, ...setup.meetings } };
+      for (const key of Object.keys(setup.meetings))
+        rows.push({ kind: SETTINGS_CHANGED, ...by, key: `meetings.${key}` });
+    }
+    if (setup.booking) {
+      document = { ...document, booking: { ...document.booking, ...setup.booking } };
+      for (const key of Object.keys(setup.booking)) rows.push({ kind: SETTINGS_CHANGED, ...by, key: `booking.${key}` });
+    }
+    if (setup.level !== undefined) {
+      document = { ...document, level: setup.level };
+      rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'level', from: preset.level, to: setup.level });
+    }
+    if (setup.may_respond !== undefined) {
+      document = { ...document, response_rules: { ...document.response_rules, may_respond: setup.may_respond } };
+      rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'response_rules.may_respond', to: String(setup.may_respond) });
+    }
+  }
   // How it sounds (PANT-3007): only what differs from the defaults is stored, each named in its own audit row.
   const persona = choices.persona ?? {};
   if (persona.fillers !== undefined || (persona.offers?.length ?? 0) > 0) {
@@ -507,7 +536,7 @@ const autonomySetting = (connection: string, slug: string): Settable<Autonomy> =
     const entry = (document.channels ?? []).find((c) => connectionKey(c) === connection);
     if (entry === undefined) throw new SettingsError(`${connection} is not connected to ${slug}`);
     // Only a mail connection reads its mode in this version; any other would keep a setting that does nothing.
-    if (entry.id !== 'channel.gmail')
+    if (entry.id !== 'channel.gmail' && entry.id !== 'channel.imap')
       throw new SettingsError(`${connection} has no autonomy modes; Gmail connections do`);
     return entry;
   };
@@ -624,6 +653,8 @@ const meetingWord = <
     | 'record_audio'
     | 'ai_clients_may_join'
     | 'say_title'
+    | 'when_not_ready'
+    | 'few_entries_ok'
     | 'greet_arrivals',
 >(
   key: K,
@@ -706,7 +737,7 @@ function withPersona(document: SettingsDocument, patch: Partial<PersonaBlock>): 
 }
 
 /** A one-line persona text: empty or `none` clears it. */
-const personaText = (field: 'department' | 'purpose', max: number): Settable<string> => ({
+const personaText = (field: 'department' | 'purpose' | 'playbook', max: number): Settable<string> => ({
   allowed: `1 to ${max} characters on one line, or none to clear`,
   parse: (value) => {
     const trimmed = value.trim();
@@ -715,6 +746,23 @@ const personaText = (field: 'department' | 'purpose', max: number): Settable<str
   },
   read: (document) => personaOf(document)[field] ?? '',
   write: (document, value) => withPersona(document, { [field]: value === '' ? undefined : value }),
+});
+
+/** One direction of the referral terms (PANT-3315): a range in whole percent; empty or `none` clears it. */
+const referralTerm = (direction: ReferralDirection): Settable<ReferralRange | null> => ({
+  allowed: `whole percent of the referred work from 0 to ${PERSONA_CAPS.referralPercent}, one figure or a range (10 or 10-15), or none to clear`,
+  parse: (value) => {
+    const trimmed = value.trim();
+    if (trimmed === '' || trimmed.toLowerCase() === 'none') return null;
+    return parseReferralRange(trimmed) ?? INVALID;
+  },
+  read: (document) => personaOf(document).referral[direction] ?? null,
+  write: (document, value) => {
+    const next: Partial<Record<ReferralDirection, ReferralRange>> = { ...personaOf(document).referral };
+    if (value === null) delete next[direction];
+    else next[direction] = { ...value };
+    return withPersona(document, { referral: Object.keys(next).length === 0 ? undefined : next });
+  },
 });
 
 /** One context-ask line (PANT-2946, G29): empty or `none` clears it. */
@@ -753,6 +801,14 @@ function personaRows(document: SettingsDocument): SettingsView['settings'] {
     },
     { setting: 'persona.department', value: p.department ?? 'none' },
     { setting: 'persona.purpose', value: p.purpose ?? 'none' },
+    ...REFERRAL_DIRECTIONS.map((direction) => {
+      const range = p.referral[direction];
+      return {
+        setting: `persona.referral.${direction}`,
+        value: range === undefined ? 'none' : referralRangeText(range),
+      };
+    }),
+    { setting: 'persona.playbook', value: p.playbook ?? 'none' },
   ];
 }
 
@@ -940,6 +996,17 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<string | undefined>,
   'brain.timeout_ms': brainNumber('timeout_ms'),
   'brain.max_thoughts': brainNumber('max_thoughts'),
+  // Protected: a finished call then goes to another model, at its own cost (PANT-3286, D41).
+  'judge.model': {
+    allowed: `off, a model name of the receptionist's llm provider, or llm.<adapter>/<model> (at most ${BRAIN_MODEL_MAX} characters)`,
+    parse: (value) => {
+      if (value === 'off') return undefined;
+      return value.length <= BRAIN_MODEL_MAX && BRAIN_MODEL_PATTERN.test(value) ? value : INVALID;
+    },
+    read: judgeModelOf,
+    write: (document, value) => ({ ...document, judge: value === undefined ? {} : { model: value } }),
+    raises: (from, to) => to !== undefined && to !== from,
+  } satisfies Settable<string | undefined>,
   'text.idle_minutes': textLimit('idle_minutes'),
   'text.messages_per_minute': textLimit('messages_per_minute'),
   'text.sessions_per_contact_day': textLimit('sessions_per_contact_day'),
@@ -989,12 +1056,15 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'meetings.record_audio': meetingWord('record_audio', 'true or false', bool),
   'meetings.hearing': meetingWord('hearing', MEETING_STT.join(' or '), oneOf(MEETING_STT)),
   'meetings.listen': meetingWord('listen', MEETING_LISTEN.join(' or '), oneOf(MEETING_LISTEN)),
-  'meetings.stance': meetingWord('stance', MEETING_STANCE.join(' or '), oneOf(MEETING_STANCE)),
+  'meetings.stance': meetingWord('stance', MEETING_STANCE.join(', '), oneOf(MEETING_STANCE)),
   'meetings.opening_line': meetingText('opening_line', MEETING_OPENING_LINE_MAX),
   'meetings.display_name': meetingText('display_name', MEETING_DISPLAY_NAME_MAX),
   'meetings.ai_clients_may_join': meetingWord('ai_clients_may_join', 'true or false', bool),
   // The opening names this meeting's own invitation title (PANT-3003): who hears it is the meeting.
   'meetings.say_title': meetingWord('say_title', 'true or false', bool),
+  // The readiness check before a meeting (PANT-3284).
+  'meetings.when_not_ready': meetingWord('when_not_ready', WHEN_NOT_READY.join(' or '), oneOf(WHEN_NOT_READY)),
+  'meetings.few_entries_ok': meetingWord('few_entries_ok', 'true or false', bool),
   'meetings.greet_arrivals': meetingWord('greet_arrivals', 'true or false', bool),
   // Networking mode's intro (PANT-2766): operator text posted to a meeting chat, and whether it waits for the operator.
   'meetings.networking.intro_text': {
@@ -1327,6 +1397,11 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<PersonaSettings['examples']>,
   'persona.department': personaText('department', PERSONA_CAPS.department),
   'persona.purpose': personaText('purpose', PERSONA_CAPS.purpose),
+  // Referral terms, one key per direction so who pays whom is never shorthand (PANT-3315).
+  ...Object.fromEntries(
+    REFERRAL_DIRECTIONS.map((direction) => [`persona.referral.${direction}`, referralTerm(direction)]),
+  ),
+  'persona.playbook': personaText('playbook', PERSONA_CAPS.playbook),
   // The context-first ask lines (PANT-2946, S13.8, G29). Protected like the standing offer (D41).
   ...Object.fromEntries(CONTEXT_ASK_KEYS.map((key) => [`context_asks.${key}`, contextAskLine(key)])),
 });
@@ -1411,6 +1486,8 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.display_name', value: meetings.display_name ?? 'default' },
     { setting: 'meetings.ai_clients_may_join', value: meetings.ai_clients_may_join },
     { setting: 'meetings.say_title', value: meetings.say_title },
+    { setting: 'meetings.when_not_ready', value: meetings.when_not_ready },
+    { setting: 'meetings.few_entries_ok', value: meetings.few_entries_ok },
     { setting: 'meetings.greet_arrivals', value: meetings.greet_arrivals },
     { setting: 'meetings.networking.intro_text', value: meetings.networking.intro_text ?? 'none' },
     { setting: 'meetings.networking.intro_links', value: list(meetings.networking.intro_links) },
@@ -1506,6 +1583,7 @@ function view(
     { setting: 'brain.model', value: brainOf(document).model ?? 'off' },
     { setting: 'brain.timeout_ms', value: brainOf(document).timeout_ms },
     { setting: 'brain.max_thoughts', value: brainOf(document).max_thoughts },
+    { setting: 'judge.model', value: judgeModelOf(document) ?? 'off' },
     ...Object.entries(textLimitsOf(document)).map(([key, value]) => ({ setting: `text.${key}`, value })),
     // Each connected text channel: its adapter id and audience; its settings are shown by `channels list`.
     ...(document.channels ?? []).map((entry) => ({
@@ -1866,7 +1944,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
               kind: SETTINGS_CHANGED as typeof SETTINGS_CHANGED,
               receptionistId,
               ...madeBy(by, true),
-              key: 'booking.' + key,
+              key: `booking.${key}`,
             })),
             ...invites.changed.map((changed) => ({
               kind: SETTINGS_CHANGED as typeof SETTINGS_CHANGED,

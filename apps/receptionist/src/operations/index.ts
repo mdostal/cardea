@@ -4,6 +4,7 @@ import { INBOUND_OPERATIONS } from './ops/inbound.js';
 import { dmConfigure, dmIntake, linkedinMarkSentOperation, linkedinPasteOperation } from './ops/linkedin.js';
 import { outreachMark, outreachUnmark } from './ops/outreach.js';
 import { QUARANTINE_OPERATIONS } from './ops/quarantine.js';
+import { setupApplyOperation } from './ops/setup-apply.js';
 import { THREADS_OPERATIONS } from './ops/threads.js';
 import { TRUST_OPERATIONS } from './ops/trust.js';
 // The one operations registry. Add an operation by defining it under ops/ and listing it here; the
@@ -14,7 +15,8 @@ import { adaptersCheckOperation, adaptersListOperation, adaptersShowOperation } 
 import { approvalsListOperation } from './ops/approvals.js';
 import { BOOKING_OPERATIONS } from './ops/booking.js';
 import { callsEventsOperation, callsLiveListOperation } from './ops/call-events.js';
-import { callsCompareOperation, callsListOperation, callsShowOperation } from './ops/calls.js';
+import { callsCompareOperation, callsListOperation, callsNotesOperation, callsShowOperation } from './ops/calls.js';
+import { callsJudgeOperation, callsScoreOperation } from './ops/calls-judge.js';
 import {
   callsLiveEndOperation,
   callsLiveForwardOperation,
@@ -53,6 +55,7 @@ import {
 import { HANDOVER_OPERATIONS } from './ops/handover.js';
 import { initOperation } from './ops/init.js';
 import { KNOWLEDGE_OPERATIONS, knowledgePublicOperation } from './ops/knowledge.js';
+import { KNOWLEDGE_DRAFT_OPERATIONS } from './ops/knowledge-draft.js';
 import {
   receptionistBackupOperation,
   receptionistReleaseOperation,
@@ -66,6 +69,7 @@ import { MEETINGS_CHAT_OPERATIONS } from './ops/meetings-chat.js';
 import { MEETINGS_FALLBACK_OPERATIONS } from './ops/meetings-fallback.js';
 import { MEETINGS_NETWORKING_OPERATIONS } from './ops/meetings-networking.js';
 import { meetingsSyncOperation } from './ops/meetings-sync.js';
+import { MEETINGS_TEST_CALL_OPERATIONS } from './ops/meetings-test-call.js';
 import { MEMORY_ACCOUNT_OPERATIONS } from './ops/memory-account.js';
 import { MEMORY_CARDS_OPERATIONS } from './ops/memory-cards.js';
 import { MEMORY_MOVE_OPERATIONS } from './ops/memory-move.js';
@@ -141,9 +145,12 @@ export const ALL_OPERATIONS = [
   callsShowOperation,
   callsCompareOperation,
   callsRecordingFetchOperation,
+  callsNotesOperation,
   callsReviewOperation,
   callsReviewsOperation,
   callsReviewExportOperation,
+  callsJudgeOperation,
+  callsScoreOperation,
   callsLiveListOperation,
   callsEventsOperation,
   uiSessionsListOperation,
@@ -159,6 +166,7 @@ export const ALL_OPERATIONS = [
   contactsForgetOperation,
   memoryExportOperation,
   retentionRunOperation,
+  setupApplyOperation,
   wizardNextOperation,
   wizardStackOperation,
   numbersSearchOperation,
@@ -177,6 +185,7 @@ export const ALL_OPERATIONS = [
   trySayOperation,
   tryEndOperation,
   ...KNOWLEDGE_OPERATIONS,
+  ...KNOWLEDGE_DRAFT_OPERATIONS,
   ...CONTACTS_OPERATIONS,
   ...CONTACTS_CARD_OPERATIONS,
   ...CONTACTS_SINK_OPERATIONS,
@@ -189,6 +198,7 @@ export const ALL_OPERATIONS = [
   ...MEMORY_CARDS_OPERATIONS,
   ...MEMORY_MOVE_OPERATIONS,
   ...MEETINGS_OPERATIONS,
+  ...MEETINGS_TEST_CALL_OPERATIONS,
   ...MEETINGS_CHAT_OPERATIONS,
   ...MEETINGS_NETWORKING_OPERATIONS,
   ...MEETINGS_CAPTURE_OPERATIONS,

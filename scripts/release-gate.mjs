@@ -8,18 +8,34 @@
 //      before release).
 //   4. Release notes exist and promise nothing whose live check has not passed without saying
 //      "not proven live" (the same rule docs-check runs on every change).
+//   5. A meeting claim needs more than a passed status (PANT-3224, OD4): a passing L1 of
+//      `cardea check live meeting` at most seven days old on the release day, run on a commit in the
+//      release's own history. Fresh evidence lets the notes claim meetings; stale, failed, unrelated or
+//      missing evidence makes the claim "not proven live", as in 4. Releases that claim no meeting are
+//      never held back by it.
 //
 // Problems with 1 and 2 always fail. 3 and 4 fail a release: the root package.json version has no
 // pre-release part (the bump of the release story), or --release is given. On a -dev version they are
 // printed as what would block the release, and the gate passes.
 //
-//   node scripts/release-gate.mjs [--release] [repository-root]
+//   node scripts/release-gate.mjs [--release] [--date YYYY-MM-DD] [repository-root]
+//
+// --date is the release day (default today, UTC); the commit history is the root's HEAD.
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
-import { checkReleaseNotes, isDate, loadLedger, releaseNotesFiles, validateLedger } from './live-checks.mjs';
+import {
+  checkReleaseNotes,
+  isDate,
+  loadLedger,
+  MEETING_CHECK_ID,
+  meetingEvidence,
+  NOT_PROVEN,
+  releaseNotesFiles,
+  validateLedger,
+} from './live-checks.mjs';
 
 const defaultRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
@@ -105,36 +121,56 @@ export function checkBlockers(root) {
 }
 
 /** Runs the gate; returns `{ problems, blocking, release }` (the gate fails when problems is non-empty). */
-export function runGate(root = defaultRoot, { release } = {}) {
+export function runGate(root = defaultRoot, { release, date } = {}) {
   const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
   const strict = release === true || isReleaseVersion(version);
   const ledger = loadLedger(root);
   const problems = [...validateLedger(ledger)];
+  if (date !== undefined && !isDate(date)) problems.push(`--date ${date} is not YYYY-MM-DD`);
   const blockers = checkBlockers(root);
   problems.push(...blockers.problems);
 
+  // A meeting pass that is stale, unrelated or incomplete counts as not passed for the notes rule.
+  const meeting = meetingEvidence(root, ledger, isDate(date) ? { date } : {});
+  const notesLedger =
+    meeting.proven || !Array.isArray(ledger?.checks)
+      ? ledger
+      : {
+          ...ledger,
+          checks: ledger.checks.map((check) =>
+            check?.id === MEETING_CHECK_ID ? { ...check, status: `${NOT_PROVEN}: ${meeting.reason}` } : check,
+          ),
+        };
+
   const blocking = [
     ...blockers.open.map((one) => `persona finding open and not accepted by the operator: ${one}`),
-    ...checkReleaseNotes(root, ledger),
+    ...checkReleaseNotes(root, notesLedger),
   ];
   if (releaseNotesFiles(root).length === 0)
     blocking.push('release notes: none found (CHANGELOG.md, RELEASE_NOTES.md or docs/release-notes/)');
   if (strict) problems.push(...blocking);
-  return { problems, blocking, strict, version, ledger };
+  return { problems, blocking, strict, version, ledger, meeting };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const release = args.includes('--release');
-  const rootArg = args.find((arg) => !arg.startsWith('--'));
+  const dateAt = args.indexOf('--date');
+  const date = dateAt === -1 ? undefined : (args[dateAt + 1] ?? '');
+  const rootArg = args.find((arg, at) => !arg.startsWith('--') && (dateAt === -1 || at !== dateAt + 1));
   const root = rootArg ? resolve(rootArg) : defaultRoot;
-  const { problems, blocking, strict, version, ledger } = runGate(root, { release });
+  const { problems, blocking, strict, version, ledger, meeting } = runGate(root, { release, date });
   const checks = Array.isArray(ledger?.checks) ? ledger.checks : [];
   for (const check of checks) {
     process.stdout.write(
       `release-gate: live check ${check.id}: ${check.status}${check.date ? ` ${check.date}` : ''}\n`,
     );
   }
+  process.stdout.write(
+    meeting.proven
+      ? `release-gate: meeting claim proven live: ${meeting.reason}\n`
+      : `release-gate: meeting claim ${NOT_PROVEN}: ${meeting.reason}\n`,
+  );
   for (const problem of problems) process.stderr.write(`release-gate: ${problem}\n`);
   if (problems.length > 0) {
     process.stderr.write(`release-gate: FAILED for ${version}${strict ? ' (release)' : ''}\n`);

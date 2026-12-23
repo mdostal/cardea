@@ -2,7 +2,13 @@
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import { callsEventsFollow, callsEventsOperation, callsLiveListOperation } from '../../operations/ops/call-events.js';
-import { callsCompareOperation, callsListOperation, callsShowOperation } from '../../operations/ops/calls.js';
+import {
+  callsCompareOperation,
+  callsListOperation,
+  callsNotesOperation,
+  callsShowOperation,
+} from '../../operations/ops/calls.js';
+import { callsJudgeOperation, callsScoreOperation } from '../../operations/ops/calls-judge.js';
 import {
   callsLiveEndOperation,
   callsLiveForwardOperation,
@@ -51,6 +57,25 @@ export function registerCommands(program: Command): void {
     options: [
       { flags: '--slug <slug>', field: 'slug', description: 'receptionist (required for multiple receptionists)' },
       { flags: '--out <file>', field: 'out', description: 'the file to write the audio to (created private)' },
+    ],
+  });
+  for (const [name, operation] of [
+    ['judge', callsJudgeOperation],
+    ['score', callsScoreOperation],
+  ] as const) {
+    registerOperationCommand(calls, operation, {
+      name,
+      arguments: [{ name: 'id', field: 'id', description: 'the call id, from cardea calls list' }],
+      options: [
+        { flags: '--slug <slug>', field: 'slug', description: 'receptionist (required for multiple receptionists)' },
+      ],
+    });
+  }
+  registerOperationCommand(calls, callsNotesOperation, {
+    name: 'notes',
+    arguments: [{ name: 'id', field: 'id', description: 'recorded call id' }],
+    options: [
+      { flags: '--slug <slug>', field: 'slug', description: 'receptionist (required for multiple receptionists)' },
     ],
   });
   registerOperationCommand(calls, callsListOperation, { name: 'list', arguments: [slugArg] });

@@ -1,0 +1,49 @@
+id: s14-06-doctor-preflight
+epic: cardea-s14-proven-live
+title: 'Doctor preflight for meetings: Chrome, seat display, sign-in, Calendar API enabled, OAuth redirect, calendar
+  linkage, voice key'
+status: dropped
+reason: "Built before this plan merged; PANT-3223 is recorded in story s13-meetings-doctor."
+methodology: bdd
+complexity: medium
+depends_on:
+- s14-01-hidden-seat
+- s14-02-joiner-sign-in
+- s14-03-booked-means-joined
+description: 'On 20 Dec each of these failed one at a time, live, with no warning:
+
+  - no Chrome;
+
+  - the Calendar API disabled (403 "has not been used ... or it is disabled");
+
+  - an OAuth client that refuses loopback redirects (redirect_uri_mismatch);
+
+  - the booking calendar not read by the meetings sync;
+
+  - no display.
+
+
+  Build `cardea doctor <slug> --meetings` (an operation on all surfaces). Each check gives `ok | warn | fail`, one
+  plain-language line and one fix line:
+
+  - Chrome present. Offer `cardea setup chrome` to fetch Google Chrome Stable into the install without sudo (extract
+  the official package).
+
+  - Prove the display works by launching hidden Chrome (S14-01). Doctor stays read-only.
+
+  - The joiner is signed in (S14-02).
+
+  - The Calendar API is enabled: make a real `calendarList.get` call; on 403 `accessNotConfigured`, give the exact
+  enable link with the project number taken from the error.
+
+  - The OAuth client can use the redirect the wizard uses: classify web vs installed from the token endpoint error
+  and say which redirect to register.
+
+  - The booking calendar is read by the meetings sync (S14-03).
+
+  - The voice runtime key works (a one-turn probe).
+
+
+  Tests: unit tests per check with recorded Google error bodies, and the parity test.'
+process: 'Branch pant-<n>-<slug> from dev; one PR to dev naming the ticket with the scripts/verify tail (D43, D44).
+  No visible windows: tests use the hidden seat. No real addresses, names or secrets in the repo.'

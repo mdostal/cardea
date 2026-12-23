@@ -32,6 +32,11 @@ const PLAN = [
   ['meetings.joiners.remove', 'confirmed', 'admin', true, JOINER],
   ['meetings.joiners.status', 'read', 'read', true, { slug: 'studio' }],
   ['meetings.joiners.sign_in', 'approval_required', 'admin', true, { slug: 'studio' }],
+  // Test calls with a brief (PANT-3288): an AI client cannot go ahead, and what it books is held.
+  ['meetings.test_call', 'plain', 'write', true, { slug: 'studio', start: '2026-01-05T10:00:00Z' }],
+  ['meetings.test_calls', 'read', 'read', true, { slug: 'studio' }],
+  ['meetings.test_call.result', 'plain', ['read_sensitive', 'write'], true, { slug: 'studio', call_id: 'call-1' }],
+  ['meetings.test_call.correct', 'plain', 'write', true, { slug: 'studio', brief: 'b-1', item: 'human' }],
   ['meetings.chat.import', 'confirmed', 'write', true, CHAT],
   ['meetings.chat.list', 'read', 'read', true, ONE],
   ['meetings.chat.live', 'plain', 'write', true, ONE],
@@ -82,7 +87,7 @@ describe('meetings operations (J3.38)', () => {
       expect(classOf(name, input), name).toBe(kind);
       expect(op, name).toMatchObject({
         surfaces: { cli: true, api: true, mcp: onMcp },
-        scopes: [scope],
+        scopes: typeof scope === 'string' ? [scope] : scope,
         slugArg: 'slug',
       });
       expect(op?.confirm?.describe(input as never) ?? '', name).not.toContain('00000000000');
@@ -99,6 +104,7 @@ describe('meetings operations (J3.38)', () => {
         'meetings.list',
         'meetings.show',
         'meetings.joiners.status',
+        'meetings.test_calls',
         'meetings.chat.list',
         'meetings.capture.status',
         'meetings.fallback.status',

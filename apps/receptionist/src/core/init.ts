@@ -661,6 +661,57 @@ const anotherFirst = (rows: readonly ReceptionistRow[], slug: Slug): string =>
   `Add another with \`cardea receptionist add ${slug}\`.`;
 
 /**
+ * Creates the home directory, the registry and the operator token where missing, notes each, and
+ * returns the open registry for the caller to close.
+ */
+async function openPrepared(home: HomePath, note: (item: InitItem, wasThere: boolean) => void): Promise<SystemStore> {
+  const homeExisted = lstatOrUndefined(home) !== undefined;
+  if (!homeExisted) mkdirPrivate(home);
+  note('home', homeExisted);
+
+  const registryExisted = lstatOrUndefined(join(home, INSTANCE_DB)) !== undefined;
+  const registry = await openSystemStore(home);
+  try {
+    note('registry', registryExisted);
+    const tokenExisted = hasOperatorToken(home);
+    if (!tokenExisted) createOperatorToken(home);
+    note('operator token', tokenExisted);
+  } catch (error) {
+    await registry.close();
+    throw error;
+  }
+  return registry;
+}
+
+export type PrepareResult =
+  { ok: true; created: readonly InitItem[]; existed: readonly InitItem[] } | { ok: false; reason: string };
+
+/**
+ * Creates the home directory, the registry and the operator token where missing, and no receptionist:
+ * what `cardea setup browser` needs so the browser wizard can create the first one (PANT-3320).
+ * Anything that already exists is left exactly as it is, so a second run changes nothing, and work
+ * a crashed setup left behind is cleared as `init` clears it.
+ */
+export async function prepareInstance(home: HomePath): Promise<PrepareResult> {
+  const problem = homeProblem(home);
+  if (problem !== undefined) return { ok: false, reason: problem };
+  const created: InitItem[] = [];
+  const existed: InitItem[] = [];
+  try {
+    const registry = await openPrepared(home, (item, wasThere) => (wasThere ? existed : created).push(item));
+    try {
+      const cleaned = await removeLeftovers(registry, home);
+      if (!cleaned.ok) return cleaned;
+    } finally {
+      await registry.close();
+    }
+  } catch (error) {
+    return { ok: false, reason: reasonOf(error) };
+  }
+  return { ok: true, created, existed };
+}
+
+/**
  * Creates whatever the instance is missing, in this order: the home directory, the registry, the
  * operator token, the first receptionist. Anything that already exists is left exactly as it is and
  * reported in `existed`, so a second run changes nothing. A re-run after a crash removes leftover
@@ -681,19 +732,8 @@ export async function initInstance(
   const note = (item: InitItem, wasThere: boolean) => (wasThere ? existed : created).push(item);
 
   try {
-    const homeExisted = lstatOrUndefined(home) !== undefined;
-    if (!homeExisted) mkdirPrivate(home);
-    note('home', homeExisted);
-
-    const registryExisted = lstatOrUndefined(join(home, INSTANCE_DB)) !== undefined;
-    const registry = await openSystemStore(home);
+    const registry = await openPrepared(home, note);
     try {
-      note('registry', registryExisted);
-
-      const tokenExisted = hasOperatorToken(home);
-      if (!tokenExisted) createOperatorToken(home);
-      note('operator token', tokenExisted);
-
       const cleaned = await removeLeftovers(registry, home);
       if (!cleaned.ok) return cleaned;
 
@@ -830,8 +870,8 @@ const records = createCallRecordsService();
  */
 export const closeCoreStores = (home: HomePath): Promise<void> => records.close(home);
 
-/** The `doctor` findings about public knowledge. */
-export const { publicKnowledgeFindings } = records;
+/** The `doctor` findings about public knowledge, and what a caller can hear from one receptionist. */
+export const { publicKnowledgeFindings, publicKnowledge } = records;
 
 /**
  * The registry, call-record and public-knowledge functions of `ctx.services`. `initInstance` and `createReceptionist`

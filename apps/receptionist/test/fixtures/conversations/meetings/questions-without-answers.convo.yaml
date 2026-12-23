@@ -1,0 +1,39 @@
+{
+  "name": "a hosted meeting in which one person asks what the company does and the model only echoes or refuses",
+  "caller":
+    [
+      "Hello. I would like to hear a bit more about Example Studio, what you do and what you offer.",
+      "Yes, can you tell me?",
+      "Then what can you help with? What are you doing in this meeting?",
+      "My name is Riley Sample. I came from Example Publishing for a walk through what the studio does.",
+      "Yes, that is right. What information do you have?",
+      "Well, thank you. Do you have all my information?",
+      "I was hoping for some details, so that we could go back and forth.",
+      "Shall we stop here and pick it up next time?",
+      "Do you know how to close the meeting?",
+      "We have some work to do.",
+      "Thank you, that was all from us today.",
+    ],
+  "model":
+    [
+      { "say": "I hear you would like to know more about Example Studio.", "action": null },
+      { "say": "I do not have that information.", "action": null },
+      { "say": "I can take your details and pass a message on.", "action": null },
+      {
+        "say": "Riley, I hear you would like a walk through what Example Studio does, but I do not have that information.",
+        "action": null,
+        "facts": { "name": "Riley Sample" },
+      },
+      { "say": "I have no more information to give you.", "action": null },
+      {
+        "say": "I noted that your name is Riley Sample, that you are from Example Publishing and that you came for a walk through what the studio does.",
+        "action": null,
+      },
+      { "say": "I am sorry, but I cannot share that information.", "action": null },
+      { "say": "I hear you would like to stop for today.", "action": null },
+      { "say": "I cannot do that, but I am right here with you.", "action": null },
+      { "say": "I hear you have work to get on with.", "action": null },
+      { "say": "I understand you would like to get started.", "action": null },
+    ],
+  "expect": { "outcome": "ended" },
+}

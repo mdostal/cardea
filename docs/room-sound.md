@@ -45,9 +45,10 @@ Room sound needs Cardea to make or handle the outgoing audio itself.
 | --- | --- |
 | Plivo phone calls with carrier speech or LiveKit | Yes. Cardea sends the call audio. |
 | Google Meet through the browser bot (`channel.meet-browser`) | Yes. The page adds it to the meeting audio track. For each utterance the page limits the loop gain using the decoded voice and loop peaks. Full-scale speech silences the loop until the utterance ends. |
+| Google Meet with `speech: voice_runtime` (LiveKit) | Yes. The Meet tab plays the agent's LiveKit track over the loop. It meters the voice 50 ms before playing it and holds the peak for 150 ms, so the loop drops before louder speech arrives and the voice is never turned down. Takeover pauses the loop in that meeting only; release brings it back. The live check is pending (PANT-3075). |
 | Twilio phone calls with carrier speech | No. The carrier makes the voice from text and Cardea sends no audio. |
 | The hosted meeting bot and joinly | No. The service makes the audio. |
-| LiveKit meetings and the local talk page | No. LiveKit room sound is available on Plivo calls only. |
+| The local talk page | No. |
 
 `cardea doctor` says the same for the `room_sound.clips` adapter.
 

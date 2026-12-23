@@ -7,6 +7,7 @@ import { exchangePairingCode } from '../api/session';
 import { Button } from '../components/Button';
 import { Mark } from '../components/Mark';
 import { StatusLine } from '../components/StatusLine';
+import { installed } from './InstallHint';
 
 export interface SignInProps {
   /** Called with the new session; the caller keeps it (`BrowserSession.signedIn`). */
@@ -26,7 +27,7 @@ export function SignIn({ onSignedIn, fetch: doFetch }: SignInProps) {
     if (busy || code.trim() === '') return;
     setBusy(true);
     setFailure(null);
-    const result = await exchangePairingCode({ code, device, remember }, doFetch);
+    const result = await exchangePairingCode({ code, device, remember, installed: installed() }, doFetch);
     setBusy(false);
     if (!result.ok) {
       setFailure(result.message);
@@ -46,7 +47,8 @@ export function SignIn({ onSignedIn, fetch: doFetch }: SignInProps) {
         <h1 id="screen-title">Sign in</h1>
         <p className="muted">
           At the terminal of this Cardea, run <code>cardea ui pair</code> and type the code it prints. A code works
-          once, for five minutes.
+          once, for five minutes. On a new install, <code>cardea setup browser</code> starts Cardea and prints the first
+          code.
         </p>
         <form onSubmit={submit} noValidate>
           <label className="lbl" htmlFor="pairing-code">

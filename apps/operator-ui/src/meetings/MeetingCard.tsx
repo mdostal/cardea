@@ -133,6 +133,18 @@ export function MeetingCard({ slug, meeting, index, untrusted, now, busy, act }:
           {fix}
         </p>
       ) : null}
+      {meeting.missing !== undefined && meeting.missing.length > 0 ? (
+        <div className="small" data-missing>
+          <p>The receptionist is not ready for it:</p>
+          <ul>
+            {meeting.missing.map(({ piece, says, fix: command }) => (
+              <li key={piece}>
+                {says} {command}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {meeting.reason === 'imported' ? (
         <p className="small muted">You made it for a chat you imported; Cardea was not in it.</p>
       ) : meeting.origin === 'operator' ? (

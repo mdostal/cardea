@@ -2658,6 +2658,38 @@
                   "null"
                 ]
               },
+              "missing": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "piece": {
+                      "type": "string",
+                      "enum": [
+                        "name",
+                        "purpose",
+                        "opening_line",
+                        "public_entries",
+                        "answering",
+                        "book_or_message",
+                        "way_to_end"
+                      ]
+                    },
+                    "says": {
+                      "type": "string"
+                    },
+                    "fix": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "piece",
+                    "says",
+                    "fix"
+                  ],
+                  "additionalProperties": false
+                }
+              },
               "title": {
                 "type": [
                   "string",
@@ -2682,6 +2714,7 @@
               "platform",
               "way_in",
               "joiner",
+              "missing",
               "title",
               "organiser"
             ],
@@ -2932,6 +2965,38 @@
                 "null"
               ]
             },
+            "missing": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "piece": {
+                    "type": "string",
+                    "enum": [
+                      "name",
+                      "purpose",
+                      "opening_line",
+                      "public_entries",
+                      "answering",
+                      "book_or_message",
+                      "way_to_end"
+                    ]
+                  },
+                  "says": {
+                    "type": "string"
+                  },
+                  "fix": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "piece",
+                  "says",
+                  "fix"
+                ],
+                "additionalProperties": false
+              }
+            },
             "title": {
               "type": [
                 "string",
@@ -3006,6 +3071,7 @@
             "platform",
             "way_in",
             "joiner",
+            "missing",
             "title",
             "organiser",
             "link",
@@ -3095,6 +3161,1531 @@
         "complete",
         "changed",
         "meetings"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.test_call",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "start": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "description": "when the test call starts, an ISO 8601 time with its offset"
+        },
+        "tester": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "email": {
+              "type": "string",
+              "maxLength": 254,
+              "format": "email",
+              "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+            }
+          },
+          "required": [
+            "name",
+            "email"
+          ],
+          "additionalProperties": false,
+          "description": "who tries the receptionist out; invited to the call, never written into the brief"
+        },
+        "minutes": {
+          "default": 15,
+          "description": "how long the call takes",
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 60
+        },
+        "rehearsal": {
+          "description": "the scored call that counts as the rehearsal; default the newest",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "go_ahead": {
+          "default": false,
+          "description": "book it although it is not ready (the operator only)",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "slug",
+        "start",
+        "tester"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "brief": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "created_at": {
+              "type": "string"
+            },
+            "starts_at": {
+              "type": "string"
+            },
+            "minutes": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "booking_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "enum": [
+                      "opening",
+                      "company",
+                      "unknown",
+                      "book",
+                      "message",
+                      "human",
+                      "override",
+                      "end"
+                    ]
+                  },
+                  "try": {
+                    "type": "string"
+                  },
+                  "expect": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "try",
+                  "expect"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "pass_numbers": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "news": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "last_score": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "went_ahead": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "missing": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "name",
+                          "purpose",
+                          "opening_line",
+                          "public_entries",
+                          "answering",
+                          "book_or_message",
+                          "way_to_end"
+                        ]
+                      }
+                    },
+                    "no_rehearsal": {
+                      "type": "boolean"
+                    },
+                    "weak": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "area": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "answering",
+                                  "moving_on",
+                                  "hearing_speed",
+                                  "notes",
+                                  "opening",
+                                  "showing",
+                                  "ending",
+                                  "manner"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "const": "overall"
+                              }
+                            ]
+                          },
+                          "score": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "area",
+                          "score"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "floors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "missing",
+                    "no_rehearsal",
+                    "weak",
+                    "floors"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "result": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "call_id": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string"
+                    },
+                    "score": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "weak": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "area": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "answering",
+                                  "moving_on",
+                                  "hearing_speed",
+                                  "notes",
+                                  "opening",
+                                  "showing",
+                                  "ending",
+                                  "manner"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "const": "overall"
+                              }
+                            ]
+                          },
+                          "score": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "area",
+                          "score"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "passed": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "marks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "item": {
+                            "type": "string",
+                            "enum": [
+                              "opening",
+                              "company",
+                              "unknown",
+                              "book",
+                              "message",
+                              "human",
+                              "override",
+                              "end"
+                            ]
+                          },
+                          "mark": {
+                            "type": "string",
+                            "enum": [
+                              "passed",
+                              "failed",
+                              "not_tried"
+                            ]
+                          },
+                          "turn": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "by": {
+                            "type": "string",
+                            "enum": [
+                              "transcript",
+                              "operator"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "item",
+                          "mark",
+                          "turn",
+                          "by"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "call_id",
+                    "at",
+                    "score",
+                    "weak",
+                    "passed",
+                    "marks"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "created_at",
+            "starts_at",
+            "minutes",
+            "booking_id",
+            "items",
+            "pass_numbers",
+            "news",
+            "last_score",
+            "went_ahead",
+            "result"
+          ],
+          "additionalProperties": false
+        },
+        "invitation": {
+          "type": "string"
+        },
+        "booking_state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "brief",
+        "invitation",
+        "booking_state"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.test_call.correct",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "brief": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "description": "the test call, from cardea meetings test-calls"
+        },
+        "item": {
+          "type": "string",
+          "enum": [
+            "opening",
+            "company",
+            "unknown",
+            "book",
+            "message",
+            "human",
+            "override",
+            "end"
+          ],
+          "description": "the thing to try whose mark is wrong"
+        },
+        "mark": {
+          "type": "string",
+          "enum": [
+            "passed",
+            "failed",
+            "not_tried"
+          ],
+          "description": "passed, failed or not_tried"
+        }
+      },
+      "required": [
+        "slug",
+        "brief",
+        "item",
+        "mark"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "brief": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "created_at": {
+              "type": "string"
+            },
+            "starts_at": {
+              "type": "string"
+            },
+            "minutes": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "booking_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "enum": [
+                      "opening",
+                      "company",
+                      "unknown",
+                      "book",
+                      "message",
+                      "human",
+                      "override",
+                      "end"
+                    ]
+                  },
+                  "try": {
+                    "type": "string"
+                  },
+                  "expect": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "try",
+                  "expect"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "pass_numbers": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "news": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "last_score": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "went_ahead": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "missing": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "name",
+                          "purpose",
+                          "opening_line",
+                          "public_entries",
+                          "answering",
+                          "book_or_message",
+                          "way_to_end"
+                        ]
+                      }
+                    },
+                    "no_rehearsal": {
+                      "type": "boolean"
+                    },
+                    "weak": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "area": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "answering",
+                                  "moving_on",
+                                  "hearing_speed",
+                                  "notes",
+                                  "opening",
+                                  "showing",
+                                  "ending",
+                                  "manner"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "const": "overall"
+                              }
+                            ]
+                          },
+                          "score": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "area",
+                          "score"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "floors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "missing",
+                    "no_rehearsal",
+                    "weak",
+                    "floors"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "result": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "call_id": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string"
+                    },
+                    "score": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "weak": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "area": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "answering",
+                                  "moving_on",
+                                  "hearing_speed",
+                                  "notes",
+                                  "opening",
+                                  "showing",
+                                  "ending",
+                                  "manner"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "const": "overall"
+                              }
+                            ]
+                          },
+                          "score": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "area",
+                          "score"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "passed": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "marks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "item": {
+                            "type": "string",
+                            "enum": [
+                              "opening",
+                              "company",
+                              "unknown",
+                              "book",
+                              "message",
+                              "human",
+                              "override",
+                              "end"
+                            ]
+                          },
+                          "mark": {
+                            "type": "string",
+                            "enum": [
+                              "passed",
+                              "failed",
+                              "not_tried"
+                            ]
+                          },
+                          "turn": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "by": {
+                            "type": "string",
+                            "enum": [
+                              "transcript",
+                              "operator"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "item",
+                          "mark",
+                          "turn",
+                          "by"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "call_id",
+                    "at",
+                    "score",
+                    "weak",
+                    "passed",
+                    "marks"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "created_at",
+            "starts_at",
+            "minutes",
+            "booking_id",
+            "items",
+            "pass_numbers",
+            "news",
+            "last_score",
+            "went_ahead",
+            "result"
+          ],
+          "additionalProperties": false
+        },
+        "for_tester": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "brief",
+        "for_tester"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.test_call.result",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "read_sensitive",
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "call_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "description": "the call the tester made"
+        },
+        "brief": {
+          "description": "the brief it was made for; default the newest without a result",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        }
+      },
+      "required": [
+        "slug",
+        "call_id"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "brief": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "created_at": {
+              "type": "string"
+            },
+            "starts_at": {
+              "type": "string"
+            },
+            "minutes": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "booking_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "enum": [
+                      "opening",
+                      "company",
+                      "unknown",
+                      "book",
+                      "message",
+                      "human",
+                      "override",
+                      "end"
+                    ]
+                  },
+                  "try": {
+                    "type": "string"
+                  },
+                  "expect": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "try",
+                  "expect"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "pass_numbers": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "news": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "last_score": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "went_ahead": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "missing": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "name",
+                          "purpose",
+                          "opening_line",
+                          "public_entries",
+                          "answering",
+                          "book_or_message",
+                          "way_to_end"
+                        ]
+                      }
+                    },
+                    "no_rehearsal": {
+                      "type": "boolean"
+                    },
+                    "weak": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "area": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "answering",
+                                  "moving_on",
+                                  "hearing_speed",
+                                  "notes",
+                                  "opening",
+                                  "showing",
+                                  "ending",
+                                  "manner"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "const": "overall"
+                              }
+                            ]
+                          },
+                          "score": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "area",
+                          "score"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "floors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "missing",
+                    "no_rehearsal",
+                    "weak",
+                    "floors"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "result": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "call_id": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string"
+                    },
+                    "score": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "weak": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "area": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "answering",
+                                  "moving_on",
+                                  "hearing_speed",
+                                  "notes",
+                                  "opening",
+                                  "showing",
+                                  "ending",
+                                  "manner"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "const": "overall"
+                              }
+                            ]
+                          },
+                          "score": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "area",
+                          "score"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "passed": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "marks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "item": {
+                            "type": "string",
+                            "enum": [
+                              "opening",
+                              "company",
+                              "unknown",
+                              "book",
+                              "message",
+                              "human",
+                              "override",
+                              "end"
+                            ]
+                          },
+                          "mark": {
+                            "type": "string",
+                            "enum": [
+                              "passed",
+                              "failed",
+                              "not_tried"
+                            ]
+                          },
+                          "turn": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "by": {
+                            "type": "string",
+                            "enum": [
+                              "transcript",
+                              "operator"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "item",
+                          "mark",
+                          "turn",
+                          "by"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "call_id",
+                    "at",
+                    "score",
+                    "weak",
+                    "passed",
+                    "marks"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "created_at",
+            "starts_at",
+            "minutes",
+            "booking_id",
+            "items",
+            "pass_numbers",
+            "news",
+            "last_score",
+            "went_ahead",
+            "result"
+          ],
+          "additionalProperties": false
+        },
+        "for_tester": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "brief",
+        "for_tester"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.test_calls",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "read"
+    ],
+    "mutates": false,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "slug"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "test_calls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "starts_at": {
+                "type": "string"
+              },
+              "minutes": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "booking_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "enum": [
+                        "opening",
+                        "company",
+                        "unknown",
+                        "book",
+                        "message",
+                        "human",
+                        "override",
+                        "end"
+                      ]
+                    },
+                    "try": {
+                      "type": "string"
+                    },
+                    "expect": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "try",
+                    "expect"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "pass_numbers": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "news": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "last_score": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "went_ahead": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "missing": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "name",
+                            "purpose",
+                            "opening_line",
+                            "public_entries",
+                            "answering",
+                            "book_or_message",
+                            "way_to_end"
+                          ]
+                        }
+                      },
+                      "no_rehearsal": {
+                        "type": "boolean"
+                      },
+                      "weak": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "area": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "answering",
+                                    "moving_on",
+                                    "hearing_speed",
+                                    "notes",
+                                    "opening",
+                                    "showing",
+                                    "ending",
+                                    "manner"
+                                  ]
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "overall"
+                                }
+                              ]
+                            },
+                            "score": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "area",
+                            "score"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "floors": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "missing",
+                      "no_rehearsal",
+                      "weak",
+                      "floors"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "result": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "call_id": {
+                        "type": "string"
+                      },
+                      "at": {
+                        "type": "string"
+                      },
+                      "score": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "weak": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "area": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "answering",
+                                    "moving_on",
+                                    "hearing_speed",
+                                    "notes",
+                                    "opening",
+                                    "showing",
+                                    "ending",
+                                    "manner"
+                                  ]
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "overall"
+                                }
+                              ]
+                            },
+                            "score": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "area",
+                            "score"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "passed": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "marks": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "item": {
+                              "type": "string",
+                              "enum": [
+                                "opening",
+                                "company",
+                                "unknown",
+                                "book",
+                                "message",
+                                "human",
+                                "override",
+                                "end"
+                              ]
+                            },
+                            "mark": {
+                              "type": "string",
+                              "enum": [
+                                "passed",
+                                "failed",
+                                "not_tried"
+                              ]
+                            },
+                            "turn": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "by": {
+                              "type": "string",
+                              "enum": [
+                                "transcript",
+                                "operator"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "item",
+                            "mark",
+                            "turn",
+                            "by"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "call_id",
+                      "at",
+                      "score",
+                      "weak",
+                      "passed",
+                      "marks"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "created_at",
+              "starts_at",
+              "minutes",
+              "booking_id",
+              "items",
+              "pass_numbers",
+              "news",
+              "last_score",
+              "went_ahead",
+              "result"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "test_calls"
       ],
       "additionalProperties": false
     }
