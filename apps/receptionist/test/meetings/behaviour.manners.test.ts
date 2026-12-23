@@ -5,7 +5,7 @@
 // script was answered as if it named somebody. Placeholder names; the model is scripted.
 import { afterEach, describe, expect, it } from 'vitest';
 import { HOST_APOLOGY } from '../../src/channels/host.js';
-import { MEETING_UNCLEAR_LINE, meetingGoodbyeLine } from '../../src/meetings/behaviour/lines.js';
+import { MEETING_UNCLEAR_LINE, meetingGoodbyeLine, meetingLanguagesLine } from '../../src/meetings/behaviour/lines.js';
 import { type BehaviourHome, behaviourHome, talk } from './behaviour-rig.js';
 
 let h: BehaviourHome | undefined;
@@ -95,9 +95,22 @@ describe('manners in a hosted meeting (PANT-3314)', () => {
     await h.arrive();
     expect(await h.say('Звук шум')).toEqual([]);
     expect(await h.say('噪音噪音')).toEqual([MEETING_UNCLEAR_LINE]);
-    expect(await h.say('ノイズ')).toEqual([]);
+    expect(await h.say('เสียง')).toEqual([]);
     expect(h.modelRequests()).toHaveLength(0);
     // Somebody heard clearly is answered as before.
     expect(await h.say('Could you pass a note on to the studio?')).toEqual(['Of course, I will pass that on.']);
+  });
+
+  it('6. two sentences in the same other script are a person: told its languages and offered a message', async () => {
+    h = await behaviourHome({ decisions: [talk('مرحبا، سأنقل رسالتك.')] });
+    await h.arrive();
+    expect(await h.say('مرحبا، أريد أن أتحدث مع الاستوديو من فضلك.')).toEqual([]);
+    expect(await h.say('هل يمكنك أن تنقل رسالة إلى المصمم؟')).toEqual([
+      meetingLanguagesLine(['English'], 'Example Studio'),
+    ]);
+    expect(h.modelRequests()).toHaveLength(0);
+    // From then on that person is answered, not ignored.
+    expect(await h.say('شكرا، اسمي سامي وأريد ملصقات.')).toEqual(['مرحبا، سأنقل رسالتك.']);
+    expect(h.modelRequests()).toHaveLength(1);
   });
 });
