@@ -36,6 +36,8 @@ const KEYS = [
   'persona.playbook',
 ];
 
+const PLAYBOOK = `Let them pitch first. ${'Then ask. '.repeat(190)}`.trim();
+
 const persona = async (h: Awaited<ReturnType<typeof settingsHome>>) =>
   personaOf((await h.stored('studio')).document as object);
 
@@ -102,6 +104,7 @@ describe('PANT-3003 settings: persona', () => {
       ['persona.examples.add', 'private: read out the month-end figures'],
       ['persona.department', 'the front desk team'],
       ['persona.purpose', 'I help our customers find the right person.'],
+      ['persona.playbook', PLAYBOOK],
     ]) {
       const set = await h.run(['settings', 'set', 'studio', key as string, value as string], confirm);
       expect(set.code, `${key}: ${set.err}`).toBe(0);
@@ -119,6 +122,7 @@ describe('PANT-3003 settings: persona', () => {
       ],
       department: 'the front desk team',
       purpose: 'I help our customers find the right person.',
+      playbook: PLAYBOOK,
     });
     const after = (await h.run(['settings', 'show', 'studio'])).out;
     expect(after).toMatch(/^persona\.offers\s+transfer: pass on a call to the right person; partner_fit: /m);

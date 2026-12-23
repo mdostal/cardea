@@ -78,7 +78,7 @@ const changeOutput = z.strictObject({
   next: z.string(),
 });
 
-const setInput = z.strictObject({ slug: slugField, key: z.string().min(1).max(96), value: z.string().max(600) });
+const setInput = z.strictObject({ slug: slugField, key: z.string().min(1).max(96), value: z.string().max(2000) });
 
 const RAISES: Readonly<Record<string, { value: string; what: string }>> = {
   level: {
