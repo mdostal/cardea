@@ -442,6 +442,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     const onChange = deps.live === undefined ? undefined : recordingReports(deps.live.bus);
     const sessions = createRecordingSessions({
       warn,
+      clock,
       onAudioFailed: (sessionId) =>
         onChange?.({ sessionId, from: 'recording', to: 'transcript_only', reason: 'carrier_failed' }),
     });
