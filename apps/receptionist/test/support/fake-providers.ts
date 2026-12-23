@@ -160,7 +160,7 @@ const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1', '::ffff:127.0.0.1']);
  * Refuses every socket to anything but this machine while an install is open, and records the
  * attempt: a provider call that slipped past its fake fails here instead of reaching the network.
  */
-function guardNetwork(outbound: string[]): () => void {
+function guardNetwork(outbound: string[], localNames: readonly string[] = []): () => void {
   const real = Socket.prototype.connect;
   Socket.prototype.connect = function guarded(this: Socket, ...args: unknown[]) {
     const first = args[0];
@@ -171,7 +171,7 @@ function guardNetwork(outbound: string[]): () => void {
         : typeof args[1] === 'string'
           ? args[1]
           : undefined;
-    if (host !== undefined && !LOOPBACK.has(host)) {
+    if (host !== undefined && !LOOPBACK.has(host) && !localNames.includes(host)) {
       outbound.push(host);
       throw new Error(`a test tried to reach ${host}; every provider is a fake here`);
     }
@@ -203,13 +203,17 @@ export interface FakeInstallOptions {
   calendarFetch?: FetchLike;
   /** How the running service's web pushes reach a fake push service. */
   pushFetch?: typeof fetch;
+  /** The operator listener's port, in place of any free one (a proxy in front of it needs to know it). */
+  operatorPort?: number;
+  /** Host names the test resolves to this machine itself; connections to them are not outbound. */
+  localNames?: readonly string[];
 }
 
 export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
   // First, so a missing root throws before anything is installed or written (PANT-3004).
   const root = testHomeRoot();
   const outbound: string[] = [];
-  const unguard = guardNetwork(outbound);
+  const unguard = guardNetwork(outbound, opts.localNames);
   const home = join(root, 'instance') as HomePath;
   const scratch = join(root, 'operator-files');
   mkdirSync(scratch, { recursive: true, mode: 0o700 });
@@ -259,7 +263,7 @@ export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
     ...(opts.pushFetch === undefined ? {} : { pushFetch: opts.pushFetch }),
     hooks: [phoneStartHook({ cloudflared: async () => tunnel.provider })],
     listen: {
-      operator: { host: '127.0.0.1', port: 0 },
+      operator: { host: '127.0.0.1', port: opts.operatorPort ?? 0 },
       ...(opts.publicListener === false ? {} : { public: { host: '127.0.0.1', port: 0 } }),
     },
     logger: createLogger({ destination }),
