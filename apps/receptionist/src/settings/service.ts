@@ -188,6 +188,7 @@ import {
   TYPE_IDS,
   type TypeId,
   textLimitsOf,
+  WHEN_NOT_READY,
 } from './schema.js';
 
 const ADAPTER_ID = /^[a-z][a-z_]*\.[a-z0-9][a-z0-9_-]*$/;
@@ -625,6 +626,8 @@ const meetingWord = <
     | 'record_audio'
     | 'ai_clients_may_join'
     | 'say_title'
+    | 'when_not_ready'
+    | 'few_entries_ok'
     | 'greet_arrivals',
 >(
   key: K,
@@ -1007,6 +1010,9 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'meetings.ai_clients_may_join': meetingWord('ai_clients_may_join', 'true or false', bool),
   // The opening names this meeting's own invitation title (PANT-3003): who hears it is the meeting.
   'meetings.say_title': meetingWord('say_title', 'true or false', bool),
+  // The readiness check before a meeting (PANT-3284).
+  'meetings.when_not_ready': meetingWord('when_not_ready', WHEN_NOT_READY.join(' or '), oneOf(WHEN_NOT_READY)),
+  'meetings.few_entries_ok': meetingWord('few_entries_ok', 'true or false', bool),
   'meetings.greet_arrivals': meetingWord('greet_arrivals', 'true or false', bool),
   // Networking mode's intro (PANT-2766): operator text posted to a meeting chat, and whether it waits for the operator.
   'meetings.networking.intro_text': {
@@ -1423,6 +1429,8 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.display_name', value: meetings.display_name ?? 'default' },
     { setting: 'meetings.ai_clients_may_join', value: meetings.ai_clients_may_join },
     { setting: 'meetings.say_title', value: meetings.say_title },
+    { setting: 'meetings.when_not_ready', value: meetings.when_not_ready },
+    { setting: 'meetings.few_entries_ok', value: meetings.few_entries_ok },
     { setting: 'meetings.greet_arrivals', value: meetings.greet_arrivals },
     { setting: 'meetings.networking.intro_text', value: meetings.networking.intro_text ?? 'none' },
     { setting: 'meetings.networking.intro_links', value: list(meetings.networking.intro_links) },

@@ -522,6 +522,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    * Absent in a stub; `knowledge.public` then fails naming why.
    */
   publicKnowledge?(home: HomePath, slug: Slug): Promise<PublicKnowledgeReader>;
+  /** Reads a public web page for a knowledge draft; the checked reader (knowledge/page.ts) when absent. */
+  fetchPage?: import('../knowledge/page.js').FetchPage;
   /**
    * Erasing one person, exporting knowledge and the retention sweep of one receptionist. The caller
    * closes it. Absent in a stub, where those operations fail naming why.
@@ -909,6 +911,8 @@ export interface HandJoin {
 export interface MeetingsServices {
   account(home: HomePath, slug: Slug, signIn: boolean): Promise<import('../meetings/account.js').AccountStatus>;
   list(home: HomePath, slug: Slug, limit: number): Promise<StoredMeeting[]>;
+  /** What a receptionist still lacks to be sent into a meeting (PANT-3284); absent in a stub. */
+  readiness?(home: HomePath, slug: Slug): Promise<import('../meetings/readiness.js').Readiness>;
   /** One meeting with its history and, while it is stored, its way in. */
   show(
     home: HomePath,

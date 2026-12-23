@@ -50,6 +50,7 @@ import {
 import { HANDOVER_OPERATIONS } from './ops/handover.js';
 import { initOperation } from './ops/init.js';
 import { KNOWLEDGE_OPERATIONS, knowledgePublicOperation } from './ops/knowledge.js';
+import { KNOWLEDGE_DRAFT_OPERATIONS } from './ops/knowledge-draft.js';
 import {
   receptionistBackupOperation,
   receptionistReleaseOperation,
@@ -175,6 +176,7 @@ export const ALL_OPERATIONS = [
   trySayOperation,
   tryEndOperation,
   ...KNOWLEDGE_OPERATIONS,
+  ...KNOWLEDGE_DRAFT_OPERATIONS,
   ...CONTACTS_OPERATIONS,
   ...CONTACTS_CARD_OPERATIONS,
   ...CONTACTS_SINK_OPERATIONS,

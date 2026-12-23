@@ -201,6 +201,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'meeting-doctor.ts'),
       // A meeting's people wait in the outbox only when a contact book is chosen (adapters.contacts_sink).
       join('core', 'meeting-outbox.ts'),
+      // Whether a receptionist is ready for a meeting (PANT-3284): these two read everything but `recording`.
+      join('core', 'meeting-readiness.ts'),
       join('core', 'meetings-access.ts'),
       join('core', 'meetings-chat.ts'),
       join('core', 'meetings-live.ts'),
@@ -223,6 +225,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('meetings', 'joiners.ts'),
       join('meetings', 'people.ts'),
       join('meetings', 'policy.ts'),
+      join('meetings', 'readiness.ts'),
       join('meetings', 'rules.ts'),
       // A dispatch reads the stored connections and how long a held reply waits (PANT-2939), handed to the engine.
       join('operations', 'dispatch-settings.ts'),

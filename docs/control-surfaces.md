@@ -145,6 +145,9 @@ Each operation reads and writes only the named receptionist's own store (D10); t
 | `knowledge.search` | `cardea knowledge search <slug> <words> [--limit n]` | `read_sensitive` | Entries whose title or text holds the words, matched as plain words (default 10, at most 20) |
 | `knowledge.remove` | `cardea knowledge remove <slug> <id>` | `write`, with a confirmation | `removed`; a public entry stops being heard |
 | `knowledge.import` | `cardea knowledge import <slug> <file> [--dry-run] [--prune]` | `write`; approval-required when the file holds a public entry, confirmed with `--prune` | The plan or the result: ids `added`, `updated`, `unchanged`, `removed` and `made_public`. The whole file is checked first ([knowledge.md](knowledge.md#the-import-file)) |
+| `knowledge.draft` | `cardea knowledge draft <slug> --from <url or file>` | `write` | A private list of proposed public entries, each with its source line. `from` is an `https` address, or `{ name, text }` of a file. The page's text is outside data and comes back in `untrusted` ([knowledge.md](knowledge.md#drafting-entries-from-your-own-page)) |
+| `knowledge.drafts` | `cardea knowledge drafts <slug>` | read; `read_sensitive` | The list that waits for approval, or none |
+| `knowledge.approve` | `cardea knowledge approve <slug> <draft> [--except <numbers>] [--answering]` | `write`; always approval-required | The ids published. `draft` names the exact list; `answering` also switches on answering |
 | `contacts.add` | `cardea contacts add <slug> [--kind] --name <name> [--email] [--phone] [--domain]` | `write` | The contact and whether it was `created`; an existing contact with one of the keys is returned unchanged |
 | `contacts.show` | `cardea contacts show <slug> (--email \| --phone \| --domain)` | `read_sensitive` | One contact with its keys and relations, each with `status` `current`, `ended` or `future` |
 | `contacts.find` | `cardea contacts find <slug> [--email] [--phone] [--domain] [--name <words>]` | `read_sensitive` | The contacts found |
@@ -305,7 +308,7 @@ The meetings of a receptionist ([meetings.md](meetings.md)). All thirty-two are 
 
 | Operation | CLI | Class and scope | Notes |
 |---|---|---|---|
-| `meetings.list` | `cardea meetings list <slug>` | read; `read` | Each meeting: times, state, reason, platform and way in. Title and organiser are outside data and come back in `untrusted` |
+| `meetings.list` | `cardea meetings list <slug>` | read; `read` | Each meeting: times, state, reason, platform and way in, and in `missing` what the receptionist still lacks for one that is to come. Title and organiser are outside data and come back in `untrusted` |
 | `meetings.show` | `cardea meetings show <slug> <id>` | read; `read` | The same with the history of its states. The link and the number are masked |
 | `meetings.sync` | `cardea meetings sync <slug>` | plain; `write` | Reads the calendar now, in the service that serves the API, and returns when it was read, whether it was complete and how many meetings are in each state. No word of an invitation is in the answer. Asked again within ten seconds, it returns the same answer without reading |
 | `meetings.open` | `cardea meetings open <slug> <id>` | read; `read_sensitive`; not on MCP | The link, or the number and digits, in `untrusted`; null once they are deleted |

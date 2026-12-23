@@ -1120,6 +1120,28 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', id: 'opening-hours' },
     output: { id: 'opening-hours', removed: true },
   },
+  'knowledge.draft': {
+    input: { slug: 'studio', from: { name: 'about.md', text: 'We design signs.' } },
+    output: {
+      receptionist: 'studio',
+      draft: '0123456789abcdef',
+      source: 'about.md',
+      created_at: '2026-01-01T00:00:00.000Z',
+      left_out: 0,
+      entries: [],
+      next: 'cardea knowledge approve studio 0123456789abcdef',
+    },
+  },
+  'knowledge.approve': {
+    input: { slug: 'studio', draft: '0123456789abcdef' },
+    output: {
+      receptionist: 'studio',
+      published: ['opening-hours'],
+      unchanged: [],
+      answering: false,
+      next: 'cardea settings rules show studio',
+    },
+  },
   'knowledge.import': {
     input: { slug: 'studio', file: { name: 'faq.yaml', text: 'version: 1\nentries: []\n' }, dry_run: true },
     output: { file: 'faq.yaml', dry_run: true, added: [], updated: [], unchanged: [], removed: [], made_public: [] },

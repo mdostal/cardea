@@ -153,6 +153,7 @@ import {
   createCallRecordsService,
   isInitialised,
   notInitialised,
+  publicKnowledge,
   publicKnowledgeFindings,
 } from './init.js';
 import { openInstallStorage } from './install-storage.js';
@@ -163,6 +164,7 @@ import { createLiveRemoval } from './live-removal.js';
 import { createLiveSide, type LiveSide } from './live-side.js';
 import { meetingContacts } from './meeting-contacts.js';
 import { meetingDoctor } from './meeting-doctor.js';
+import { createReadiness, readinessDoctorFindings } from './meeting-readiness.js';
 import { calendarDoctorFindings, createMeetingsServices, joinerDoctorFindings } from './meetings.js';
 import { createMeetingCaptureServices } from './meetings-capture.js';
 import { createMeetingChatServices } from './meetings-chat.js';
@@ -277,6 +279,9 @@ async function linkedinPolicy(store: import('../store/sqlite.js').Store) {
 
 /** How long a command waits for the running service to send an approved mail (PANT-2940). */
 const SEND_ANSWER_MS = 60_000;
+
+const readinessWith = (mechanism: Pick<AdapterMechanism, 'joinerKinds'>) =>
+  createReadiness({ kinds: mechanism.joinerKinds, publicKnowledge });
 
 /**
  * Every core function the operations layer calls, for the CLI and the running service alike; `env` is
@@ -398,6 +403,7 @@ export function instanceServices(
       settings: settingsServices,
       kinds: mechanism.joinerKinds,
       open: (home) => mechanism.open(home),
+      readiness: readinessWith(mechanism),
     }),
     meetingChat: createMeetingChatServices(),
     meetingCapture: createMeetingCaptureServices(),
@@ -463,6 +469,18 @@ export function instanceServices(
             kinds: mechanism.joinerKinds,
             open: (h) => mechanism.open(h),
           })),
+        );
+        // What a receptionist lacks for a meeting is told before the meeting, and here (PANT-3284).
+        findings.push(
+          ...(await readinessDoctorFindings(
+            home,
+            (
+              await coreServices.listReceptionists(home)
+            )
+              .filter(({ state }) => state === 'ready')
+              .map(({ slug }) => slug),
+            readinessWith(mechanism),
+          )),
         );
         // Other agents reach a receptionist at the public address only, with a token.
         findings.push(...(await agentChannelFindings(home)));
@@ -639,6 +657,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     ...(opts.memory === undefined ? {} : { memory: opts.memory }),
     // Networking mode (PANT-2766): the intro ask and the follow-up packet go to the operator's channels.
     notify: async (slug, text) => notices?.tell(slug, text),
+    readiness: readinessWith(mechanism),
     async harvest(slug, id) {
       const { added, incomplete } = await meetingContacts(mechanism).extract(home, slug, id, {
         actor: 'system',
@@ -680,6 +699,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       settings: createSettingsServices({ registry: mechanism.registry }),
       kinds: mechanism.joinerKinds,
       open: (h) => mechanism.open(h),
+      readiness: readinessWith(mechanism),
       live: meetings,
       ...(opts.meetingsClock === undefined ? {} : { now: opts.meetingsClock.now }),
     }),
