@@ -73,6 +73,7 @@ import { removeRunFile, writeRunFile } from '../home/run-file.js';
 import { createTokenReader, createTokenResolver, secretsPath } from '../home/token.js';
 import { type Listeners, startListeners } from '../http/listeners.js';
 import { createPublicServer } from '../http/public.js';
+import { recordingPlaybackMount } from '../http/recording-playback.js';
 import { startNightlyStorageCopy } from '../lifecycle/storage-copy.js';
 import type { InstallAuditKind } from '../log/audit.js';
 import { createLogger, type Logger } from '../log/logger.js';
@@ -90,9 +91,7 @@ import type {
   UiAuditKind,
   WizardServices,
 } from '../operations/types.js';
-import { recordingPlaybackMount } from '../http/recording-playback.js';
 import { addressCheckMount } from '../operator-address/check.js';
-import { playRecording } from '../recording/playback.js';
 import { createOperatorHosts } from '../operator-address/hosts.js';
 import { createOperatorAddressService } from '../operator-address/service.js';
 import { meetingDialDoctorFindings } from '../phone/meeting-dial.js';
@@ -102,6 +101,7 @@ import { PUBLIC_BASE_URL_KEY, readInstallSetting, storedPhoneWiring, storedRecor
 import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
 import { publicRoutePath } from '../public/route-grammar.js';
+import { playRecording } from '../recording/playback.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
 import { createRepliesService } from '../replies/service.js';
 import { writeWav } from '../room-sound/pcm.js';

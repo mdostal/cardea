@@ -17,12 +17,12 @@ export {
 export {
   announcedGreeting,
   type CallRecorder,
-  type RecordingAudio,
   createHostRecording,
   decideRecording,
   type HostRecording,
   type HostRecordingDeps,
   RECORDING_ANNOUNCEMENT,
+  type RecordingAudio,
   RecordingNotChosenError,
   type SessionRecording,
   STOP_NOTICES,

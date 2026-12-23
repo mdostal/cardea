@@ -36,7 +36,10 @@ function mayPlay(request: Parameters<typeof callerOf>[0], slug: string): boolean
   if (caller === undefined) return false;
   if (caller.kind === 'operator') return true;
   const receptionists: 'all' | readonly string[] = caller.receptionists;
-  return (caller.scopes as readonly string[]).includes('read_sensitive') && (receptionists === 'all' || receptionists.includes(slug));
+  return (
+    (caller.scopes as readonly string[]).includes('read_sensitive') &&
+    (receptionists === 'all' || receptionists.includes(slug))
+  );
 }
 
 /** `bytes=a-b` as offsets into `total` bytes; undefined when it cannot be met. */

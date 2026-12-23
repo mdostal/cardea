@@ -134,7 +134,8 @@ export function createTwilioRecorder(deps: TwilioRecorderDeps): CallRecorder {
         throw new CallRecorderError('not_configured', 'The carrier account is not set up, so audio cannot be played.');
       }
       const account = credentials.accountSid.reveal();
-      if (!ACCOUNT_SID.test(account)) throw new CallRecorderError('not_configured', 'The carrier account id is not usable.');
+      if (!ACCOUNT_SID.test(account))
+        throw new CallRecorderError('not_configured', 'The carrier account id is not usable.');
       const auth = Buffer.from(`${account}:${credentials.authToken.reveal()}`, 'utf8').toString('base64');
       let answer: Response;
       try {
