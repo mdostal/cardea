@@ -340,6 +340,8 @@ export function mediaFor(
 export function liveKitMedia(text: TextMeetingMedia, room: GoogleMeetLiveKitRoom): MeetingMedia {
   return {
     kind: 'runtime',
+    welcomeMedia: () => text,
+    ...(text.onPeople ? { onPeople: text.onPeople } : {}),
     onState(cb) {
       text.onState(cb);
       room.onState(cb);

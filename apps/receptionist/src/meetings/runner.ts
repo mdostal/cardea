@@ -54,6 +54,7 @@ import { type MeetingSource, meetingContact } from './contact.js';
 import { createHearingMonitor, type HearingChange } from './hearing.js';
 import type { MeetingStorePort, StoredMeetingRunState } from './store-port.js';
 import { startTextSession, type TextSession, type TextSessionDeps, type TextSessionTimers } from './text-session.js';
+import { asksToStart, type Welcome, welcomeRoom } from './welcome.js';
 
 /** The default bound on the wait to be let in (`meetings.admit_wait_seconds`). */
 export const DEFAULT_ADMIT_WAIT_SECONDS = 300;
@@ -597,29 +598,29 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           publish('hearing_restored', { joinerId: entry.id });
         };
         let duplex: TextSessionDeps['duplex'];
+        const welcomeFor = (text: TextMeetingMedia, conversation: LiveConversation): Welcome | undefined => {
+          if (!text.guests || deps.waitForPeople === false) return undefined;
+          welcoming = true;
+          return {
+            guests: text.guests,
+            name: receptionistName,
+            expected: deps.expectedGuests ?? 0,
+            lines: behaviour.welcomeLines,
+            greeted() {
+              quietSince = deps.clock.now();
+              conversation.noteActivity?.();
+            },
+            started() {
+              welcoming = false;
+              quietSince = deps.clock.now();
+              behaviour.joined({ reportsParticipants: entry.joiner.abilities.reports_participants });
+            },
+          };
+        };
         const openText = (text: TextMeetingMedia, conversation: LiveConversation): TextSession => {
-          const guests = deps.waitForPeople === false ? undefined : text.guests;
-          welcoming = !!guests;
+          const welcome = welcomeFor(text, conversation);
           return startTextSession({
-            ...(guests
-              ? {
-                  welcome: {
-                    guests,
-                    name: receptionistName,
-                    expected: deps.expectedGuests ?? 0,
-                    lines: behaviour.welcomeLines,
-                    greeted() {
-                      quietSince = deps.clock.now();
-                      conversation.noteActivity?.();
-                    },
-                    started() {
-                      welcoming = false;
-                      quietSince = deps.clock.now();
-                      behaviour.joined({ reportsParticipants: entry.joiner.abilities.reports_participants });
-                    },
-                  },
-                }
-              : {}),
+            ...(welcome ? { welcome } : {}),
             media: text,
             duplex,
             onEvent: (event) => deps.onRuntimeEvent?.(conversation.sessionId, event),
@@ -692,6 +693,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         let rules: unknown;
         let result: Promise<StayResult> | undefined;
         let settle: (p: Promise<StayResult>) => void = () => {};
+        const endWelcome = new AbortController();
         const left = new Promise<StayResult>((resolve) => {
           settle = resolve;
         });
@@ -703,6 +705,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           // still unused: it is joined once more (PANT-2764). A removal is the host's decision and never is.
           const drop = reason === 'lost' && over === 'lost' && rejoinMs > 0 && !rejoined && stopReason === undefined;
           result = (async (): Promise<StayResult> => {
+            endWelcome.abort();
             deps.clock.clearInterval(rules);
             stopWaiting();
             if (fetching !== undefined && asked?.reached === 'no') {
@@ -912,7 +915,20 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             { once: true },
           );
           try {
-            await media.attach(first, contact);
+            // LiveKit can already hear the browser when attached. Use the
+            // page for disclosure first, then attach without a second opening.
+            const page = media.welcomeMedia?.();
+            const welcome = page && welcomeFor(page, first);
+            if (page && welcome) {
+              const signal = AbortSignal.any([first.signal, endWelcome.signal, stopper.signal]);
+              const room = welcomeRoom(welcome, deps.clock, signal, (line) => page.speak(line));
+              page.onUtterance(({ kind, text }) => {
+                if (kind !== 'chat' && room.waiting() && asksToStart(text, welcome.name)) room.request();
+              });
+              await room.open();
+              if (signal.aborted) return left;
+              await media.attach({ ...first, openingLine: '' }, contact);
+            } else await media.attach(first, contact);
           } catch {
             return leave('lost');
           }

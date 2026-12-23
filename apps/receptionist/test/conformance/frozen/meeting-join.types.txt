@@ -51,9 +51,9 @@ onPeople: fn<(cb: (others: number) => void) => void>().optional(),
 
 close: fn<() => Promise<void>>(),
 
-guests: fn<() => number | undefined>().optional(),
-
 pauseRoomSound: fn<(paused: boolean) => void>().optional(),
+
+guests: fn<() => number | undefined>().optional(),
 
 onUtterance: fn<(cb: (utterance: MeetingUtterance) => void) => void>(),
 
@@ -72,6 +72,8 @@ sendChat: fn<(text: string) => Promise<void>>().optional(),
 canEndForAll: fn<() => Promise<boolean>>().optional(),
 
 onHearing: fn<(cb: (sample: MeetingHearingSample) => void) => void>().optional(),
+
+welcomeMedia: fn<() => TextMeetingMedia>().optional(),
 
 attach: fn<(conversation: LiveConversation, contact: ContactRef) => Promise<void>>(),
 

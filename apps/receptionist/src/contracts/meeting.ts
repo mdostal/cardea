@@ -196,6 +196,8 @@ export type MeetingForward = { reached: 'yes'; over: Promise<void> } | { reached
 export const RuntimeMeetingMediaSchema = z.object({
   ...mediaBase,
   kind: z.literal('runtime'),
+  /** A browser that can announce notes before attaching a voice worker. Absent for dial-in. */
+  welcomeMedia: fn<() => TextMeetingMedia>().optional(),
   attach: fn<(conversation: LiveConversation, contact: ContactRef) => Promise<void>>(),
   /**
    * Says a line outside a turn: one of the receptionist's fixed lines, or the operator's. With `last`
