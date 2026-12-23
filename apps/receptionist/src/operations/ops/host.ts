@@ -12,7 +12,7 @@ import { ovhWalkthrough } from '../../adapters/host/ovh-keys.js';
 import { type HostCredential, KeyProblem, OrderNotPlaced } from '../../contracts/host.js';
 import { rentSummary } from '../../where/rental.js';
 import { OperationError } from '../registry.js';
-import type { Operation, OperationContext } from '../types.js';
+import type { Operation, OperationContext, TerminalSecretField } from '../types.js';
 import { slugField } from './fields.js';
 
 export { HOST_CAPABILITY } from '../../adapters/planned.js';
@@ -67,7 +67,7 @@ const target = z
 const inspection = z.strictObject({ service: serviceId, state: z.string() });
 const releaseOutput = z.strictObject({ termination: z.enum(['requested', 'confirmed']), next: z.string() });
 // The three values OVH's key page shows (PANT-3358); an OAuth access token still goes in the first.
-const ovhKeys = [
+const ovhKeys: readonly TerminalSecretField[] = [
   { name: 'ovhApplicationKey', label: 'OVH application key (or an OAuth access token)', required: true },
   { name: 'ovhApplicationSecret', label: 'OVH application secret (blank with an OAuth token)', required: false },
   { name: 'ovhConsumerKey', label: 'OVH consumer key (blank with an OAuth token)', required: false },
@@ -76,7 +76,8 @@ const projectToken = { name: 'hetznerToken', label: 'Hetzner Cloud project token
 const ionosToken = { name: 'ionosToken', label: 'IONOS Cloud API token', required: true };
 const vultrKey = { name: 'vultrApiKey', label: 'Vultr API key', required: true };
 const doToken = { name: 'digitaloceanToken', label: 'DigitalOcean API token', required: true };
-function fields(provider: string) {
+const [ovhApplicationKey] = ovhKeys as [TerminalSecretField];
+function fields(provider: string): readonly TerminalSecretField[] {
   return provider === OVH ? ovhKeys : [field(provider)];
 }
 function field(provider: string) {
@@ -88,7 +89,7 @@ function field(provider: string) {
         ? vultrKey
         : provider === DIGITALOCEAN
           ? doToken
-          : ovhKeys[0];
+          : ovhApplicationKey;
 }
 const protectedCall = {
   surfaces,

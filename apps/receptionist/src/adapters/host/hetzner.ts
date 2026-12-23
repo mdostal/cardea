@@ -63,7 +63,7 @@ export function hetzner(send: typeof fetch = fetch): HostAdapter & Required<Pick
   return {
     list,
     quote,
-    async rent(offer, token) {
+    async rent(offer, token: Secret) {
       const key = Number(resourceId.parse(offer.sshKey));
       const current = await quote(offer.region, token, offer.plan);
       if (offer.provider !== HETZNER || current.monthlyUsd !== offer.monthlyUsd)
@@ -80,7 +80,7 @@ export function hetzner(send: typeof fetch = fetch): HostAdapter & Required<Pick
       );
       return { order: server.id, service: String(server.id) };
     },
-    async inspect(service, token) {
+    async inspect(service, token: Secret) {
       const { server } = z
         .object({
           server: z.object({
@@ -102,7 +102,7 @@ export function hetzner(send: typeof fetch = fetch): HostAdapter & Required<Pick
       if (String(server.id) !== service) throw new Error('Unexpected server');
       return { service, state: server.status };
     },
-    async release(service, token) {
+    async release(service, token: Secret) {
       const { action } = z
         .object({ action: z.object({ status: z.enum(['running', 'success']) }) })
         .parse(await request(token, `/servers/${resourceId.parse(service)}`, 'DELETE'));

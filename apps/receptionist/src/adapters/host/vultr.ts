@@ -121,7 +121,7 @@ export function vultr(send: typeof fetch = fetch, options: VultrOptions = {}): H
   return {
     list: () => catalog(),
     quote,
-    async rent(offer, token) {
+    async rent(offer, token: Secret) {
       const current = await quote(offer.region, token, offer.plan);
       if (offer.provider !== VULTR || offer.monthlyUsd !== current.monthlyUsd)
         throw new OrderNotPlaced('Offer changed. Request a new quote.');
@@ -152,11 +152,11 @@ export function vultr(send: typeof fetch = fetch, options: VultrOptions = {}): H
       // Vultr has no order number; the instance ID is the bill and the handle.
       return { order: 0, service: made.id };
     },
-    async inspect(service, token) {
+    async inspect(service, token: Secret) {
       const { instance: seen } = instance.parse(await request(`/instances/${instanceId.parse(service)}`, token));
       return { service, state: seen.status === 'active' && seen.power_status ? seen.power_status : seen.status };
     },
-    async release(service, token) {
+    async release(service, token: Secret) {
       await request(`/instances/${instanceId.parse(service)}`, token, 'DELETE');
       return 'confirmed';
     },

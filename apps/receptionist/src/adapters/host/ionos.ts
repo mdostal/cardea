@@ -123,7 +123,7 @@ export function ionos(send: typeof fetch = fetch, options: IonosOptions = {}): H
   return {
     list: catalog,
     quote,
-    async rent(offer, token) {
+    async rent(offer, token: Secret) {
       const current = await quote(offer.region, token, offer.plan);
       if (offer.provider !== IONOS || offer.monthlyUsd !== current.monthlyUsd)
         throw new OrderNotPlaced('Offer changed. Request a new quote.');
@@ -165,13 +165,13 @@ export function ionos(send: typeof fetch = fetch, options: IonosOptions = {}): H
       // The data center is the bill and the handle: it is returned even if the server is still starting.
       return { order: contract.properties.contractNumber, service: datacenter };
     },
-    async inspect(service, token) {
+    async inspect(service, token: Secret) {
       const { items } = servers.parse(
         await request(`${cloud}/datacenters/${datacenterId.parse(service)}/servers?depth=1`, token),
       );
       return { service, state: items[0]?.properties.vmState.toLowerCase() ?? 'empty' };
     },
-    async release(service, token) {
+    async release(service, token: Secret) {
       await request(`${cloud}/datacenters/${datacenterId.parse(service)}`, token, 'DELETE');
       return 'confirmed';
     },

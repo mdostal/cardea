@@ -108,10 +108,10 @@ export function ovhUs(send: typeof fetch = fetch, now: () => number = Date.now):
     };
     if (keys instanceof Secret) {
       // An OAuth token's rights cannot be read; one call shows whether OVH takes it at all.
-      await request('/me', keys).catch((error) => refused(error, redo.keys));
+      await request('/me', credential).catch((error) => refused(error, redo.keys));
     } else {
       const info = credentialInfo.parse(
-        await request('/auth/currentCredential', keys).catch((error) => refused(error, redo.keys)),
+        await request('/auth/currentCredential', credential).catch((error) => refused(error, redo.keys)),
       );
       if (info.status !== 'validated') throw new KeyProblem(redo.expired);
       const missing = missingRights(info.rules, need);
@@ -121,7 +121,7 @@ export function ovhUs(send: typeof fetch = fetch, now: () => number = Date.now):
     const methods = z
       .array(z.number())
       .parse(
-        await request('/me/payment/method?status=VALID', keys).catch((error) =>
+        await request('/me/payment/method?status=VALID', credential).catch((error) =>
           refused(error, redo.rights(['GET /me/payment/method'])),
         ),
       );

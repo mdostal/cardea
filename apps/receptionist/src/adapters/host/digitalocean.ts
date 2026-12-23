@@ -116,7 +116,7 @@ export function digitalocean(send: typeof fetch = fetch, options: DigitalOceanOp
   return {
     list: (token) => catalog(token),
     quote,
-    async rent(offer, token) {
+    async rent(offer, token: Secret) {
       const current = await quote(offer.region, token, offer.plan);
       if (offer.provider !== DIGITALOCEAN || offer.monthlyUsd !== current.monthlyUsd)
         throw new Error('Offer changed. Request a new quote.');
@@ -148,11 +148,11 @@ export function digitalocean(send: typeof fetch = fetch, options: DigitalOceanOp
       // DigitalOcean has no order number; the Droplet ID is the bill and the handle.
       return { order: 0, service: String(made.id) };
     },
-    async inspect(service, token) {
+    async inspect(service, token: Secret) {
       const { droplet: seen } = droplet.parse(await request(`/droplets/${dropletId.parse(service)}`, token));
       return { service, state: seen.status };
     },
-    async release(service, token) {
+    async release(service, token: Secret) {
       await request(`/droplets/${dropletId.parse(service)}`, token, 'DELETE');
       return 'confirmed';
     },
