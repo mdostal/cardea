@@ -1,7 +1,8 @@
 id: s16-intake-interview
 epic: cardea-s16-conversation-and-intake
 title: 'The intake interview: one conversation that designs the receptionists'
-status: pending
+status: done
+ticket: PANT-3289
 complexity: high
 methodology: bdd
 depends_on:
