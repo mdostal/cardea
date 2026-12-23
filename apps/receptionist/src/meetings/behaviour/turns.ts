@@ -171,10 +171,15 @@ const OPENER =
  * who it is ("This is Ava, an AI assistant ...") or a first question ("How can I help you today?"). Its opening
  * line did all of that already, so in the middle of a conversation it is a restart.
  */
+/** True for a short greeting on its own: "Hello!", "Good morning." */
+export function greetsOnly(sentence: string): boolean {
+  const said = plain(sentence);
+  return GREETING.test(said) && said.split(' ').filter(Boolean).length <= 4;
+}
+
 export function reintroduces(sentence: string, receptionistName: string): boolean {
   const said = plain(sentence);
-  const words = said.split(' ').filter(Boolean);
-  if (GREETING.test(said) && words.length <= 4) return true;
+  if (greetsOnly(sentence)) return true;
   if (OPENER.test(said)) return true;
   const name = plain(receptionistName);
   if (name === '') return false;

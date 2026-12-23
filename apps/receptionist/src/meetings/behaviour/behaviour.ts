@@ -35,6 +35,7 @@ import {
   asksForName,
   asksToHalt,
   deniesName,
+  greetsOnly,
   isFarewell,
   isFragment,
   probesWant,
@@ -178,9 +179,13 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   const shape = (text: string, ending: boolean, facts = ''): string => {
     const kept: string[] = [];
     let askedName = false;
+    let greeting: string | undefined;
     for (const sentence of sentencesOf(text)) {
       if (!ending && (isFarewell(sentence) || saysLeaving(sentence))) continue;
-      if (reintroduces(sentence, names.receptionistName)) continue;
+      if (reintroduces(sentence, names.receptionistName)) {
+        if (greetsOnly(sentence)) greeting ??= sentence;
+        continue;
+      }
       if (saysNoted(sentence)) {
         if (facts === notedFacts) continue;
         notedFacts = facts;
@@ -194,6 +199,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       }
       kept.push(sentence);
     }
+    // A greeting answered with nothing but a greeting keeps it; beside anything else it is a restart and goes.
+    if (kept.length === 0 && greeting !== undefined) return greeting;
     return kept.join(' ');
   };
 
