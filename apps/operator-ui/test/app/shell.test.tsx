@@ -20,6 +20,7 @@ const LABELS = [
   'Talk',
   'Character',
   'Settings',
+  'Interviews',
   'Approvals',
 ];
 

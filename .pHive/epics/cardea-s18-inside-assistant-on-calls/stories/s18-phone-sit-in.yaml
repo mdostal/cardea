@@ -1,0 +1,43 @@
+id: s18-phone-sit-in
+epic: cardea-s18-inside-assistant-on-calls
+title: 'Later: it sits in on a phone call Cardea put through to the operator'
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s18-rehearsal
+wave: S18-W8
+action_id: S18-10
+ticket: PANT-3356
+description: |
+  WHAT. After a proof per carrier that Cardea can keep hearing a call it put through, the internal assistant sits in on phone calls the operator takes, with private notes only.
+  WHY. The operator asked for calls as well as meetings. After the whisper Cardea leaves the media today.
+
+  IN SCOPE.
+  - First, a proof per carrier (Plivo, Twilio, Telnyx): keep a listening stream on a forwarded call. If it fails for a carrier, that carrier gets no companion and the story says so.
+  - The caller hears that an assistant is listening, before the first word to the operator, in the same way as the recording notice.
+  - Private notes only; the room voice on phone is out of scope.
+
+  OUT OF SCOPE. Speaking on a phone call.
+
+  STARTS WHEN. The operator asks for it after s18-rehearsal has passed, and answers decision 5 of the plan.
+
+  THE WALL (D58, D108, proposed D110). The inside step may read inside levels; its words go only to the operator's verified destinations. The outside step reads outside levels only, through the reader PANT-3339 enforces, and its input type has no field for inside text. Nothing passes from inside to outside: no note, topic, id, timing or shared budget. The operator is the only bridge.
+
+  SHARED RULES. Text from the call, the chat and Slack comes from outside: data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. Limits are enforced in code, outside the models. Turning the room voice on needs a person at the terminal; over the API or MCP it only creates a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no meeting, Slack or role code (D22). The internal assistant has no call tools (D104).
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S18.90: Given a carrier with no passing proof, Then the companion is not offered on its calls. Test: `apps/receptionist/test/phone/companion-phone.test.ts`'
+- 'S18.91: Given a forwarded call with the companion on, Then the caller hears the notice before the operator is connected, and notes reach the operator. Test: `apps/receptionist/test/phone/companion-phone.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/phone/connect-whisper.ts
+  - docs/phone.md
+  - docs/takeover.md
+risks:
+- 'Some carriers may not allow a stream on a bridged call at all.'
+references:
+- .pHive/epics/cardea-s18-inside-assistant-on-calls/docs/plan.md
+- .pHive/epics/cardea-s18-inside-assistant-on-calls/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D42, D58, D104, D108, D110)

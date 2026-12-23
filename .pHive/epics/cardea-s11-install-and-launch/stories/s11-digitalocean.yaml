@@ -1,0 +1,9 @@
+ticket: PANT-3033
+title: Rent a server from DigitalOcean during setup
+status: done
+proof:
+- apps/receptionist/test/conformance/host.test.ts
+- apps/receptionist/test/adapters/host-digitalocean.test.ts
+- apps/receptionist/test/settings/where-digitalocean.test.ts
+acceptance:
+- Offer DigitalOcean in setup and exercise the host lifecycle against a fake DigitalOcean API.

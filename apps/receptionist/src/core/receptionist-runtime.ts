@@ -20,6 +20,9 @@ import type {
 } from '@cardea/conversation';
 import { createAccountsProvider } from '../answers/accounts-provider.js';
 import { createAnswersProvider } from '../answers/provider.js';
+import { roleAudienceOf, walledOutside } from '../assistants/audience.js';
+import { assistantForCall } from '../assistants/store.js';
+import { wearAssistant } from '../assistants/wear.js';
 import { createBookingSession, openBookingStore } from '../booking/index.js';
 import type { LinkSender } from '../booking/link.js';
 import { busyAcross } from '../calendar/busy.js';
@@ -202,6 +205,12 @@ export interface ReceptionistRuntimeDeps {
      * Absent: the voice runtime does both, or neither when it is speech-to-speech.
      */
     speech?: HostEventMeta['speech'];
+    /**
+     * The assistant asked for by what brought the call: the line, the invitation or the desk rule (PANT-3333,
+     * D108). Absent: the role's default. One the role does not allow is refused and the default answers. Never
+     * taken from anything said in the conversation.
+     */
+    assistant?: string;
   };
   /** The carrier's call recording, on a path that has one. */
   recorder?: CallRecorder;
@@ -287,6 +296,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     });
     const meeting = deps.path.meeting;
     const audience = deps.path.audience ?? 'guests';
+    // An inside role is verified as inside only on a path only the operator talks to (PANT-3339): anywhere else it
+    // reads what a guest may hear, as an outside persona does. A role whose audience cannot be read is walled too.
+    const outsideOnly = walledOutside(await roleAudienceOf(home, slug).catch(() => 'inside' as const), audience);
     /**
      * How it answers "what can you do" (PANT-3003): the operator's `persona.*`, with the example tasks of the
      * knowledge levels it reads on this path only (D58), and fillers only in a spoken conversation.
@@ -297,7 +309,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       const readable =
         persona.examples.length === 0 && improve.knowledge_drafts.length === 0
           ? new Set<string>()
-          : await readableLevelIds(store, audience);
+          : await readableLevelIds(store, audience, { outsideOnly });
       return {
         offers: persona.offers,
         examples: persona.examples.filter((example) => readable.has(example.level)).map((example) => example.text),
@@ -311,15 +323,30 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           ? {}
           : { knowledgeDrafts: improve.knowledge_drafts }),
         ...referralOf(persona),
-        ...(persona.audience === undefined ? {} : { audience: persona.audience }),
+        ...(outsideOnly
+          ? { audience: 'outside' as const }
+          : persona.audience === undefined
+            ? {}
+            : { audience: persona.audience }),
         ...(persona.playbook === undefined ? {} : { playbook: persona.playbook }),
       };
     };
     const screening = async (): Promise<ScreeningSetup> => {
       try {
-        const setup = await source.load();
-        const character = readInstalledCharacter(home, slug);
-        const persona = character?.manifest.persona;
+        const loaded = await source.load();
+        // Who answers (PANT-3333, D108): fixed here, from the stored pairing and what brought the call only.
+        const paired = await assistantForCall(home, slug, deps.path.assistant);
+        if (paired?.refused !== undefined) {
+          warn(
+            undefined,
+            `${slug} does not allow assistant ${paired.refused}; its default ${paired.assistant.slug} answers.`,
+          );
+        }
+        const characterOwner = paired === undefined ? slug : paired.assistant.characterOf;
+        const character = characterOwner === null ? null : readInstalledCharacter(home, characterOwner);
+        const setup =
+          paired === undefined ? loaded : wearAssistant(loaded, paired.assistant, character?.manifest.persona);
+        const persona = paired === undefined ? character?.manifest.persona : undefined;
         const document = await deps.settings.document(store);
         // The receptionist's own chattiness, read as each conversation starts; absent, the character's applies.
         const chattiness = chattinessSettingOf(document);
@@ -334,9 +361,14 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         const configured = deps.trial === undefined ? { ...ordered, desk } : trialSetup(ordered, desk);
         if (meeting === undefined) return configured;
         // A meeting hears the character's name, as the opening line and the shown name say (PANT-2801).
+        // In a meeting whom it answers for is said apart, so the assistant's name is the one it goes by.
+        const { assistantName: _apart, ...inMeeting } = configured;
         const named = {
-          ...configured,
-          receptionistName: meeting.speakingName ?? meetingSpeakingName(configured.receptionistName, character),
+          ...inMeeting,
+          receptionistName:
+            paired !== undefined
+              ? paired.assistant.name
+              : (meeting.speakingName ?? meetingSpeakingName(configured.receptionistName, character)),
         };
         const forward = meeting.mayForward && meeting.allowed?.('forward') !== false;
         meeting.offers?.('forward', forward && named.forwardTargets.length > 0);
@@ -403,12 +435,13 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     const memory = runtime.memory(slug);
     const answers = createAnswersProvider({
       publicKnowledge: publicKnowledgeFor(store),
-      levelSearch: levelSearchFor(store, audience),
+      levelSearch: levelSearchFor(store, audience, { outsideOnly }),
       settings: () => deps.settings.document(store),
     });
     const accounts = createAccountsProvider({
       memory,
       settings: () => deps.settings.document(store),
+      outsideOnly,
     });
 
     const modelFailed = deps.modelFailed ?? ((error: LlmError) => warn(error, 'the model did not answer'));

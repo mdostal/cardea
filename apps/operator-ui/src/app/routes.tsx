@@ -6,6 +6,7 @@ import { Character } from '../screens/Character';
 import { ContactCardScreen } from '../screens/ContactCard';
 import { ContactsOutbox } from '../screens/ContactsOutbox';
 import { Inbox } from '../screens/Inbox';
+import { Interviews } from '../screens/Interviews';
 import { Levels } from '../screens/Levels';
 import { LinkedIn } from '../screens/LinkedIn';
 import { LivePanel } from '../screens/LivePanel';
@@ -45,6 +46,7 @@ export const routes: readonly ScreenRoute[] = [
   { path: '/talk', label: 'Talk', screen: <Talk /> },
   { path: '/character', label: 'Character', screen: <Character /> },
   { path: '/settings', pattern: '/settings/:page?/:capability?', label: 'Settings', screen: <Settings /> },
+  { path: '/interviews', label: 'Interviews', screen: <Interviews /> },
   {
     path: '/approvals',
     pattern: '/approvals/:id?',

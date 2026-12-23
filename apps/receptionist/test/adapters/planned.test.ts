@@ -34,7 +34,6 @@ const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 const TICKETS: Readonly<Record<string, string>> = {
   'host.netcup': 'PANT-3028',
   'host.contabo': 'PANT-3030',
-  'host.digitalocean': 'PANT-3033',
 };
 
 interface ListRow {
@@ -63,7 +62,7 @@ describe('PANT-3021: the planned list', () => {
     }
     // Every carrier from docs/research/carriers.md is built (PANT-3025, PANT-3026, PANT-3027).
     expect(plannedFor('numbers')).toEqual([]);
-    expect(plannedFor(HOST_CAPABILITY)).toHaveLength(3);
+    expect(plannedFor(HOST_CAPABILITY)).toHaveLength(2);
   });
 
   it('a planned entry has no factory, and a planned id that is also built fails', () => {
@@ -123,6 +122,7 @@ describe('PANT-3021: adapters list shows them on the CLI, API and MCP', () => {
       'host.hetzner',
       'host.ionos',
       'host.vultr',
+      'host.digitalocean',
       ...plannedFor('host').map((entry) => entry.id),
     ]);
 
@@ -214,7 +214,7 @@ describe('PANT-3021: choosing a planned id is refused with its ticket', () => {
     expect(refused.err).toContain('PANT-3028');
     // The operation refuses it once the input parses and before a prompt or an approval, naming the ticket.
     const op = operations.get('settings.adapter');
-    expect(op?.refuse?.({ slug: 'studio', capability: 'host', adapter: 'host.digitalocean' })).toContain('PANT-3033');
+    expect(op?.refuse?.({ slug: 'studio', capability: 'host', adapter: 'host.contabo' })).toContain('PANT-3030');
     // A built adapter, and none, pass.
     expect(op?.refuse?.({ slug: 'studio', capability: 'numbers', adapter: 'numbers.plivo' })).toBeUndefined();
     expect(op?.refuse?.({ slug: 'studio', capability: 'numbers', adapter: 'none' })).toBeUndefined();
@@ -337,17 +337,17 @@ describe('PANT-3021: the wizard lists them after the built choices', () => {
     const place = plan.steps.find((step) => step.id === 'where.place')?.fields[0];
     expect(place?.choices).toEqual(['this-machine', 'own-server', 'rent-server']);
     const field = plan.steps.find((step) => step.id === 'where.provider')?.fields[0] as PlanField;
-    expect(field.choices).toEqual(['host.ovh-us', 'host.hetzner', 'host.ionos', 'host.vultr']);
+    expect(field.choices).toEqual(['host.ovh-us', 'host.hetzner', 'host.ionos', 'host.vultr', 'host.digitalocean']);
     expect((field.options ?? []).map((option) => option.label)).toEqual([
       'OVH (United States)',
       'Hetzner',
       'IONOS',
       'Vultr',
+      'DigitalOcean',
       'Netcup',
       'Contabo',
-      'DigitalOcean',
     ]);
-    expect(fieldProblem(field, 'host.digitalocean')).toContain('PANT-3033');
+    expect(fieldProblem(field, 'host.netcup')).toContain('PANT-3028');
     expect(fieldProblem(field, 'host.ovh-us')).toBeUndefined();
   });
 
@@ -383,15 +383,16 @@ describe('PANT-3021: the wizard lists them after the built choices', () => {
     output.on('data', (chunk: Buffer) => {
       screen += chunk.toString('utf8');
     });
-    input.end(['5', 'Netcup', 'host.netcup', '1'].map((line) => `${line}\n`).join(''));
+    input.end(['6', 'Netcup', 'host.netcup', '1'].map((line) => `${line}\n`).join(''));
     const prompter = createLinePrompter({ input, output });
     expect(await prompter.ask(field, () => undefined)).toBe('host.ovh-us');
     expect(screen).toContain('  1. OVH (United States)');
     expect(screen).toContain('  2. Hetzner');
     expect(screen).toContain('  3. IONOS');
     expect(screen).toContain('  4. Vultr');
+    expect(screen).toContain('  5. DigitalOcean');
     expect(screen).toContain('  -  Netcup (planned, PANT-3028)');
-    expect(screen).not.toContain('  5. ');
+    expect(screen).not.toContain('  6. ');
     expect(screen).toContain('Netcup is planned, not built yet (PANT-3028)');
   });
 });
