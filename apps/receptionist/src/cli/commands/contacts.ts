@@ -166,6 +166,12 @@ export function registerCommands(program: Command): void {
       { flags: '--title <title>', field: 'title', description: 'their job title' },
       { flags: '--where <where>', field: 'where', description: 'where you met' },
       { flags: '--summary <text>', field: 'summary', description: 'one or two lines about them' },
+      {
+        flags: '--one-pager <url or file>',
+        field: 'one_pager',
+        read: 'url-or-file',
+        description: 'their one-pager: the https address of a page, or a text, markdown or HTML file',
+      },
     ],
   });
   const outbox = contacts
