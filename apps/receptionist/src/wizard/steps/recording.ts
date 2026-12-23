@@ -3,6 +3,7 @@
 // run that leaves the answer out is refused, naming the field. While audio recording is on, callers
 // are always told; `announce` cannot be false then.
 import type { Answers } from '@cardea/conversation';
+import { MEETING_AUDIO_LINE } from '../../meetings/behaviour/lines.js';
 import { RECORDING_ANNOUNCEMENT } from '../../recording/host.js';
 import { RECORDING_PATHS_TEXT } from '../../recording/paths.js';
 import type { CoreWizardStep } from '../plan.js';
@@ -35,7 +36,7 @@ export const RECORDING_REMINDER = [
 
 /** Shown with the meeting audio recording question when the joiner can record. */
 export const MEETING_RECORDING_REMINDER = [
-  'When meeting audio is recorded, participants hear: "The audio of this meeting is being recorded, and I keep notes. Say \\"stop recording\\" at any time and both stop."',
+  `When meeting audio is recorded, participants hear: "${MEETING_AUDIO_LINE}"`,
   'Consent: check the rules where you and the participants are before turning meeting audio on.',
   'Changing this later is a protected change: it needs your confirmation and is audited.',
 ].join('\n');

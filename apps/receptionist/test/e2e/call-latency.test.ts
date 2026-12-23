@@ -142,11 +142,15 @@ it('keeps every scripted carrier turn inside the latency budgets (PANT-2789)', a
   const turns = await call(model.adapter, voice);
   const firstAudioMs = Number(process.env.CARDEA_FIRST_AUDIO_MS ?? 1500);
   const bargeStopMs = Number(process.env.CARDEA_BARGE_STOP_MS ?? 250);
-  process.stdout.write(`Call latency (ms) ${JSON.stringify({ firstAudioMs, bargeStopMs, turns })}\n`);
+  // PANT-3262: a parallel suite can stall this worker for over a second, so the budgets apply only
+  // in the serial test-latency step of scripts/verify (`npm run test:latency`).
+  const enforced = process.env.CARDEA_LATENCY_BUDGETS === '1';
+  process.stdout.write(`Call latency (ms) ${JSON.stringify({ firstAudioMs, bargeStopMs, enforced, turns })}\n`);
   for (const limit of [firstAudioMs, bargeStopMs]) expect(Number.isSafeInteger(limit) && limit >= 0).toBe(true);
   for (const turn of turns) {
     expect(turn.firstAudioMs).toBeGreaterThanOrEqual(110);
     expect(turn.bargeStopMs).toBeGreaterThanOrEqual(15);
+    if (!enforced) continue;
     expect(turn.firstAudioMs).toBeLessThanOrEqual(firstAudioMs);
     expect(turn.bargeStopMs).toBeLessThanOrEqual(bargeStopMs);
   }

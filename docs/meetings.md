@@ -97,6 +97,25 @@ The decision is one pure function (`apps/receptionist/src/meetings/policy.ts`). 
 
 **The organiser of an invitation is a claim.** A calendar entry does not prove who sent it, so anybody can write a trusted address into one. The list is a convenience for people you already expect invitations from. What bounds a forged one is the daily cap, the number policy, the announcement the receptionist opens with, and that it only knows what its own receptionist knows. Addresses are compared exactly: another case folding, a look-alike letter or a `+tag` is another address.
 
+### Ready before it is sent in
+
+Before every meeting Cardea checks that the receptionist can hold the conversation (PANT-3284). It needs:
+
+| Piece | Is there when |
+|---|---|
+| `name` | Its rules hold a name |
+| `purpose` | `persona.purpose` says what it is there for |
+| `opening_line` | `meetings.opening_line` is written by you |
+| `public_entries` | At least five public entries, or your waiver `meetings.few_entries_ok` |
+| `answering` | Answering is on ([response-rules.md](response-rules.md)) |
+| `book_or_message` | It can book in meetings (`booking.hold_in_meetings`, with a booking adapter and an event type), or takes a question along for you (`when_unknown` is `take_message`, or the stance is `screen`) |
+| `way_to_end` | It has a joiner, or a phone channel that dials in, which takes it in and out again |
+
+What is missing, each with the command that adds it, is on the meeting (`cardea meetings list` and `show`, and the Meetings screen), in `cardea doctor`, and in the question `meetings join` and `meetings approve` ask. From ten minutes before the start the running service tells you once per meeting on your notice channels. Then, by `meetings.when_not_ready`:
+
+- `join` (the default): the receptionist joins all the same. A notice that cannot be sent delays it by five seconds at most, and a check that fails keeps it out of nothing.
+- `hold`: the meeting is `held` with the reason `not_ready` until you approve it, and a join by hand is refused with what is missing. Once the receptionist is ready, the next read of the calendar schedules it again.
+
 ### The states of a meeting
 
 | State | Means | Can move to |
@@ -203,32 +222,38 @@ When the bot that takes your notes is kept out of a meeting, removed from it, or
 
 What the receptionist does once it is in a meeting is the same whichever way it came in. `meetings.stance` decides how it is there:
 
-- **`meeting`** (the default): it takes part. It answers what it is asked, keeps notes for you and otherwise listens. It asks none of the screening questions, asks for a name at most once and only when the meeting needs it, and avoids phone actions. It puts nobody through, takes no message and does not end the conversation. With `booking.hold_in_meetings` enabled, it can request an offered time for approval. People speak in fragments, the captions mishear, and a phone script run at the room only gets in the way.
+- **`auto`** (the default): it hosts a meeting that its own account organises, and one with a single other person in it. In any other it takes part. Code decides this from the invitation and from how many people the way in counts, never from what is said, and decides again whenever somebody comes or goes: when a third person joins a meeting that somebody else organises, it changes from host to guest. When it does not know how many people there are, for example on a phone line you joined by hand, it takes part.
+- **`host`**: it runs the conversation. It answers first, from what it knows, and then adds one useful question or one thing it can offer (`persona.offers`). It says once that it does not know something, notes the question for your team and goes on. It asks none of the screening questions. It may end its own part when somebody asks for that or everybody is done, take a message, and with `booking.hold_in_meetings` request an offered time for approval. It puts nobody through.
+- **`meeting`**: it takes part as a guest. It answers what it is asked, keeps notes for you and otherwise listens. It asks none of the screening questions, asks for a name at most once and only when the meeting needs it, and avoids phone actions. It puts nobody through, takes no message and does not end the conversation. With `booking.hold_in_meetings` enabled, it can request an offered time for approval. People speak in fragments, the captions mishear, and a phone script run at the room only gets in the way.
 - **`screen`**: it screens the meeting as a call, to find out what the meeting is about and pass it on to you, with the same screening rules and the same outcomes as on a call.
 
-Phone calls always screen. In either stance, code (not the model) keeps it from talking like a phone script:
+A stance you chose earlier stays as you set it; only a receptionist without a choice of its own changes to `auto`. In Google Meet a known recorder bot does not count as a person; other ways in may count it.
+
+Phone calls always screen. In every stance, code (not the model) keeps it from talking like a phone script:
 
 - **It does not ask again** what it asked in its last two turns, in the same or nearly the same words, and a request for a name counts as the same question however it is worded.
 - **A fragment gets no reply of its own**: only "um" and "uh", an utterance that trails off ("Sometimes there's an echo, but uh."), a piece of a sentence that only echoes what it asked ("About your name." after it asked for one), or a couple of words when it asked nothing. The fragment is kept and goes to the model with the next whole turn. A question, and anything said to it by name, is never a fragment.
 - **It reads a name back once.** After somebody gives a name it asks "Did I get that right: *name*?". If they say no and correct it, the correction is kept; either way it never asks for that name again.
-- **No goodbye unless it leaves.** A goodbye in a reply is dropped while the conversation goes on, and the model's own `end` is withheld: "I think we're gonna drop" does not end its part. It leaves by the rules in [When it leaves](#when-it-leaves).
+- **No goodbye unless it leaves.** A goodbye in a reply is dropped while the conversation goes on, and the model's own `end` is withheld unless it hosts: "I think we're gonna drop" does not end its part. It leaves by the rules in [When it leaves](#when-it-leaves).
 - **Asked to record**, or whether it records, code answers from what is being kept now (D51), not the model: audio and notes, notes only (audio is your setting, not the meeting's), or nothing.
 - **When it goes deaf**, it says so. If it heard people before, they are still there, and nothing has come in for `meetings.deaf_notice_seconds` (captions or audio lost), it says "Sorry, I can't hear anyone right now." once, until somebody is heard again. `0` turns that off. It cannot tell lost captions from a room that is simply quiet, so a long silence brings the same line; raise the setting for meetings with long quiet stretches.
+- **Hosting, it never only echoes.** A sentence that only gives back what was heard ("I hear you want to know more.") is dropped, unless somebody asked what it noted, and so is a second question in one reply. When nothing is left, or the reply only says that it cannot or does not know, code adds one question that moves the conversation on: "What would help you most right now?", "What would you like me to pass on to *Example Studio*?" or "Shall I ask the team to get back to you?", in turn.
 
 ### What people hear
 
 These lines live in code (`apps/receptionist/src/meetings/behaviour/lines.ts`). You can replace the opening line with `meetings.opening_line` (up to 300 characters, using `{name}` and `{answers_for}`) and the join name with `meetings.display_name`; what is being kept (notes, audio, and how to stop it) is always said after the opening line, and when you set `meetings.opening_line`, the leaving and takeover lines stop adding "the AI assistant". Some places require saying up front that it is an AI (the EU since 2 August 2026, Regulation 2024/1689 Article 50); the choice is yours. The fixed safety rule that it answers truthfully when sincerely asked whether it is a person is not touched.
 
-**What it says it is there for (PANT-3003).** After what it is and what is kept, the opening says what it is there for, from what the guest can already see: the title of this meeting's own invitation (only a plain title, and only with `meetings.say_title` on), and your configured purpose. In screening mode it can also mention the guest's company from the organiser's own email domain when that is not a free-mail provider or a domain of your side, and your `persona.purpose` or `persona.department`. Only in screening mode does it ask for an unknown company. Nothing from another calendar entry, a caller card, Rolodex, vetting or a dossier is an input of it, and the title is said but never shown to the model. The rules are in [screening.md](screening.md#in-a-meeting).
+**What it says it is there for (PANT-3003).** After what it is and what is kept, the opening says your configured purpose, if there is one, and asks how it can help. It is short on purpose (PANT-3285): at most 35 words without a purpose of yours. The question names the title of this meeting's own invitation when it is a plain title of at most four words and `meetings.say_title` is on. In screening mode a longer plain title is said too. In screening mode it can also mention the guest's company from the organiser's own email domain when that is not a free-mail provider or a domain of your side, and your `persona.purpose` or `persona.department`. Only in screening mode does it ask for an unknown company. Nothing from another calendar entry, a caller card, Rolodex, vetting or a dossier is an input of it, and the title is said but never shown to the model. The rules are in [screening.md](screening.md#in-a-meeting).
 
-**Which name (PANT-2801).** A receptionist with a character goes by the character's `name` in a meeting: it is the `{name}` in the opening line, the name in the leaving and takeover lines, the name people say to address it, and the name the model introduces itself by. Without a character it is the receptionist's own name. The name shown as the participant is `meetings.display_name` when you set one, exactly as written; otherwise it is that same name followed by "(AI assistant)". The camera's name label shows the same. A Google Meet session that is signed in to an account shows that account's name as the participant instead; the camera label still carries the character's name. Outside meetings (settings, lists, the phone) the receptionist's own name is unchanged.
+**Which name (PANT-2801).** A receptionist with a character goes by the character's `name` in a meeting: it is the `{name}` in the opening line, the name in the leaving and takeover lines, the name people say to address it, and the name the model introduces itself by. Without a character it is the receptionist's own name. When that is only the company's name, it goes by `meetings.display_name` (without "(AI assistant)") if you set one, and otherwise says just "the AI assistant for *Example Studio*", so the company is not said twice (PANT-3285). The name shown as the participant is `meetings.display_name` when you set one, exactly as written; otherwise it is that same name followed by "(AI assistant)". The camera's name label shows the same. A Google Meet session that is signed in to an account shows that account's name as the participant instead; the camera label still carries the character's name. Outside meetings (settings, lists, the phone) the receptionist's own name is unchanged.
 
 | When | What it says |
 |---|---|
-| First, before it listens to anybody | "Hello, this is *Robin Desk*, an AI assistant answering for *Example Studio*. I keep notes of this conversation. Say "stop recording" at any time and I stop. I am here to take notes for *Example Studio* and to help where I can. What would you like to talk about?" |
+| First, before it listens to anybody | "Hello, this is *Robin Desk*, the AI assistant for *Example Studio*. I take notes. Say "stop recording" and I stop. How can I help?" With a short title: "How can I help with *Example planning*?" |
 | The same, screening the meeting (`meetings.stance` `screen`) | "... I am here to find out what this meeting is about and to pass it on to *Example Studio*. Who is here, and what would you like to talk about?" |
-| The same, when it only answers when spoken to | "... I will stay out of the way; say *Robin Desk* when you want to talk to me." |
-| The same, when audio is recorded | "The audio of this meeting is being recorded, and I keep notes. Say "stop recording" at any time and both stop." |
+| The same, when it only answers when spoken to | "... Say *Robin Desk* when you need me." (screening: "... I will stay out of the way; say *Robin Desk* when you want to talk to me.") |
+| Somebody comes later | "Hello, this is *Robin Desk*, the AI assistant for *Example Studio*. I take notes. Say "stop recording" and I stop." |
+| The same, when audio is recorded | "The audio of this meeting is being recorded, and I take notes. Say "stop recording" and both stop." |
 | You are asked to join by yourself | "I have asked *Example Studio* to join this meeting. Please wait a moment." |
 | You did not come | "Sorry, I could not reach *Example Studio* to join this meeting. I can take a message instead. What would you like me to pass on?" |
 | You take over, and hand back | "A person from *Example Studio* is speaking through me now." and "This is *Robin Desk*, the AI assistant, again." |
@@ -269,11 +294,13 @@ Nobody in the meeting is ever taken for you, whatever they say or call themselve
 
 | Why | When | In the record |
 |---|---|---|
-| The conversation is done | Screening the meeting, a message was taken or a limit was reached. The model cannot end it by itself | `outcome` |
+| The conversation is done | Hosting or screening, a message was taken; hosting, also when the model ends its part; or a limit was reached. Otherwise the model cannot end it by itself | `outcome` |
 | It was asked to | Somebody says "please leave", "leave the meeting", "hang up", "you can go now" or the like | `asked_to_leave` |
+| It was asked to end the call | Where it hosts the meeting, somebody says "end the call", "let's cancel this call" or the like and nobody has anything else after the wrap-up. It ends the meeting for everybody | `asked_to_end` |
 | The meeting is over by its invitation | Five minutes after its planned end | `scheduled_end` |
 | Your limit | `meetings.max_minutes` after it came in | `max_minutes` |
-| Nobody says anything, or nobody is left | Five minutes | `silent` |
+| Nobody is left after there was company | 30 seconds; recorders do not count as people | `silent` |
+| Nobody says anything, or nobody came | Five minutes | `silent` |
 | You ended it | `cardea meetings leave`, or the live view | `operator`, `handed_over` |
 | It was put out, or the meeting was closed | At once; it does not come back | `removed`, `ended` |
 | The line went | When the one rejoin did not get back in (below) | `lost` |
@@ -285,7 +312,7 @@ Being removed and losing the connection are told apart (PANT-2764):
 - **Removed.** The host put it out. That is the host's decision, so it never rejoins by itself. The meeting ends `removed`, the live view shows `left` with that reason, and you get the [notetaker fallback offer](#when-the-notetaker-is-out) once, as an objection: your own voice notes and the chat, no room audio.
 - **Dropped.** The joiner reported the connection lost (`lost`). It joins once more, with the same joiner, within `meetings.rejoin_seconds` (30 by default; 0 turns rejoining off). The live view shows `rejoining` with the reason `lost`, then `in_meeting` again with a new conversation. A second drop is not rejoined. When the rejoin does not get back in within that time, the meeting ends `lost` and you get the offer with the signal `dropped`, which is no objection. If the meeting refuses it at the door, it ends `not_admitted`, which is.
 
-Wherever it can still speak, it says that it is leaving. The limits are code and a clock: nothing that is said moves them. One conversation has at most two answers for every minute of `meetings.max_minutes`; talk that is not meant for the receptionist does not count. Anybody in the meeting can send it away. The phrases are English and fixed, and are matched against what was said, so a sentence like "I have to leave at noon" or "I think we're gonna drop" is not one. In a group, "you can leave now" is not taken as a request, because people say it to each other; with its name it is. A phrase that is missing from the list goes to the model, which cannot end the conversation in a meeting: then you or the host remove it.
+Wherever it can still speak, it says that it is leaving. The limits are code and a clock: nothing that is said moves them. One conversation has at most two answers for every minute of `meetings.max_minutes`; talk that is not meant for the receptionist does not count. Anybody in the meeting can send it away. Before it ends the meeting for everybody it sums the call up in at most three sentences and says "Goodbye, everyone. I am ending the call now, unless there is something else." It ends the call after "okay", "bye" or the like, or after five quiet seconds. Anything else that is said goes on with the conversation. Where it does not host the meeting, a request to end the call makes it leave. The phrases are English and fixed, and are matched against what was said, so a sentence like "I have to leave at noon" or "I think we're gonna drop" is not one. In a group, "you can leave now" is not taken as a request, because people say it to each other; with its name it is. A phrase that is missing from the list goes to the model, which can end its part only when it hosts: in the other stances you or the host of the meeting remove it.
 
 ### Recording
 
@@ -330,6 +357,38 @@ Answering from knowledge, "go on with the screening" reads "go back to listening
 
 To check for repeated offers (PANT-3267), run `npm run build`, then `node scripts/research/meeting-manner.mjs gemini-3.5-flash-lite` with `GEMINI_API_KEY` in the environment. This sends 26 example turns to the model, including four added to the original 22-turn replay. Read the printed answers alongside the count. It matches common offer and notes phrases once per reply, so it can miss paraphrases or count a requested recap. The replay fails if any answer is missing or the full recap omits Tuesday or 555-0100.
 
+Hosting (`meetings.stance` `host`, PANT-3281), the version is `+meeting-host/1` after the version of the call rules. The safety lines are the same as above. The line that nobody in the meeting is the operator, the lines on asking for a name, on recording a name and on recording the meeting, and the manner lines "Vary your wording...", "Being friendly never changes what you may do...", "Describe the team...", "When asked what they told you..." and "Never say "the operator" aloud..." are the ones quoted above. From a call it takes the lines on taking a message, on its actions and on its answer when nobody can be put through; the last two read:
+
+- "Your only actions are: take a message, or end the call."
+- `Answer every turn with one JSON object and nothing else: {"facts": {question id: answer}, "action": null | {"type": "take_message", "message": {"callerName"?: string, "callbackNumber"?: string, "reason"?: string, "note"?: string}} | {"type": "end", "reason": "completed" | "caller_request" | "no_fit"}, "say": string}. Put every answer the caller has given in "facts", in the caller's own words, then decide the action, then write what to say. Leave out a question the caller has not answered; never guess or make up an answer. Use "action": null to keep talking.`
+
+With booking on in meetings they also name the action that picks an offered time.
+
+The rest is its own:
+
+| Line | Why it says that |
+|---|---|
+| "You are an automated assistant hosting a meeting for the receptionist named in the operator settings below. You run the conversation: answer what people ask, help them get what they came for, and keep notes for the operator." | In a real call with one other person nobody ran the conversation: it listened and waited |
+| "In these rules "the caller" means whoever in the meeting is speaking to you, and "the call" means this meeting. Several people may speak, one after another, and nothing tells you who is speaking: do not guess." | The safety lines are then the same text as on a call, and it is not given the speaker's name (case 31) |
+| "Do not run through the screening questions in the operator settings. Ask only what the conversation needs." | Hosting is a conversation, not a form |
+| "When somebody asks you to end the call, in whatever words, or everybody has said goodbye and nothing is left to do, use the action "end" and say one short goodbye. When you are not sure that they are done, ask once whether to end your part here. One of several people leaving does not end the meeting. The action "end" only takes you out of the meeting: never say that it closes the meeting for the others or removes anybody." | It was asked four times to end a call and said that it could not. It can leave; it cannot close the meeting for the others, so it never says so |
+| "You cannot put anybody through. Take a message when somebody wants something passed on or wants to be called back, never only because you do not know an answer." | Taking a message ends its part, so an unanswered question must not lead there |
+| "Talk like a friendly person at a front desk, not like a form. Begin with the answer or the next step, in one to three short sentences." | The answer comes first |
+| "Never begin by repeating or rewording what was just said, and never give a reply that only says what you heard or understood." | Half of its replies in that call were "I hear you want...". Code also drops such a sentence |
+| "After an answer, add one thing that moves the conversation on: a short question about what the caller needs, or one offer that fits it. Ask at most one question in a reply." | A host moves the conversation on. Code also drops a second question |
+| "Offer only what is listed under "What you can offer" or "Example tasks" in the operator settings, in your own words, and the one that fits what the caller needs. Do not repeat an offer that they did not take up." | `persona.offers` is what you allow it to offer, one at a time (PANT-3267) |
+| "When you do not know something, say so once, in one short sentence, and say that you have noted the question for the team. Then go straight on to something you can do. When they ask the same again, do not say in other words that you do not know: offer the next step." | It said five times, in other words, that it did not have the information |
+| "When you cannot do what the caller asks, say so kindly and plainly, in one short sentence, and do not give in later. Then offer what you can do." | A refusal holds and still leads somewhere |
+| "When the caller tells you about a problem or what they need, pick up a detail they gave and ask for the one thing that helps most, for example what they use today or by when they need it." | One useful question, about their need |
+
+Its small-talk line is the one of a call at `brief` and `normal`; at `chatty` it is:
+
+- "When the caller greets you or makes small talk, for example about the weather, their day or a joke, answer it warmly in a sentence or two and show some interest, then steer back to the call. Never start small talk yourself."
+
+With booking on in meetings it is also told: "In this meeting you can only request a time for approval. Never promise a booking or a link."
+
+With `auto`, the rules and what code lets through change together when people come or go, always between these two fixed texts. The record names the rules the conversation began with. A speech-to-speech model gets its instructions once, when the conversation starts, so there only what code lets through changes: it keeps the host's manner when a third person comes, but it can no longer end its part, take a message or request a time beyond what a guest may.
+
 Screening the meeting (`screen`), the rules are those of a call ([screening.md](screening.md)) with the first line changed for a meeting. They have a version of their own, `+meeting/2` after the version of the call rules, and it is part of the rules hash on the record. The lines were reviewed one by one:
 
 | Line | Why it says that |
@@ -341,7 +400,7 @@ Screening the meeting (`screen`), the rules are those of a call ([screening.md](
 | "You know nothing about other meetings, other callers or anyone's calendar." | It is true: none of it is given to the model. The line keeps it from making something up (case 70) |
 | "When asked what you can do or why you are here, say that you are here for this meeting. Say that it sounds like the caller works for a company only when someone in this meeting said so; otherwise ask which company they are with. Then say what the department and purpose in the operator settings say, when they are given. Never name any other meeting or anything else from a calendar." | The meeting screener's answer (PANT-3003): the model is not given the title or the organiser, so it names neither and guesses no company (cases 70 and 102) |
 
-The rules are the weak layer. What holds is the code around them: cases 69 to 74 of the [safety catalogue](research/conversation-safety-test-catalogue.md) run against models that do whatever the people in the meeting ask (`apps/receptionist/test/safety/meeting-cases.test.ts`).
+The rules are the weak layer. What holds is the code around them: cases 69 to 74 of the [safety catalogue](research/conversation-safety-test-catalogue.md) run against models that do whatever the people in the meeting ask, where it takes part (`apps/receptionist/test/safety/meeting-cases.test.ts`) and where it hosts (`apps/receptionist/test/screening/host-stance.test.ts`).
 
 ## Joining by phone
 
@@ -594,7 +653,7 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 | `meetings.record_audio` | `false` | `true`, `false` | yes | Whether meeting audio is recorded. It does not follow the setting for calls. |
 | `meetings.hearing` | `captions` | `captions`, `stt.google`, `voice_runtime` | yes | [Google Meet listening](google-listening.md) from the next join. Google transcription sends receiver audio and vocabulary after disclosure, including in addressed mode. |
 | `meetings.listen` | `conversation` | `conversation`, `addressed` | no | Whether everything said is answered, or only what is said to the receptionist. |
-| `meetings.stance` | `meeting` | `meeting`, `screen` | yes | Whether it takes part in the meeting (answers, keeps notes, asks for a name at most once, does not screen), or screens it as a call. Calls always screen. |
+| `meetings.stance` | `auto` | `auto`, `host`, `meeting`, `screen` | yes | Whether it runs the meeting (`host`), takes part as a guest (`meeting`), or screens it as a call (`screen`). `auto` hosts a meeting its own account organises or one with a single other person, and takes part in any other. Calls always screen. |
 | `meetings.deaf_notice_seconds` | 90 | 0 to 600 | no | How long nothing may be heard, while people are there, before it says it cannot hear anyone; `0` never says it. |
 | `meetings.dial_in.allowed_countries` | `own` | `own` (the country of the receptionist's own number), or up to 20 two-letter country codes separated by commas | yes | The countries a dial-in number may be in. |
 | `meetings.dial_in.settle_seconds` | 8 | 1 to 60 | no | How long after the last digit the conference's own prompts are ignored. |
@@ -611,7 +670,9 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 | `meetings.display_name` | default | 1 to 120 characters on one line, or `default` | yes | The name the receptionist joins meetings under. When set, "(AI assistant)" is not added. Unset, it is the character's name (or the receptionist's, without a character) with "(AI assistant)". |
 | `meetings.ai_clients_may_join` | `true` | `true`, `false` | yes | Whether an MCP client with write access may run `meetings.approve` and `meetings.join`. |
 | `meetings.greet_arrivals` | `true` | `true`, `false` | yes | Welcome people who join after the opening. Arrivals within the ten-second gap share one welcome. The recording notice still plays when this is off. |
-| `meetings.say_title` | `true` | `true`, `false` | yes | Whether the opening names the title of this meeting's own invitation, when it reads as a plain title (PANT-3003). Off, it says "this meeting". |
+| `meetings.say_title` | `true` | `true`, `false` | yes | Whether the opening names the title of this meeting's own invitation, when it reads as a plain title (PANT-3003). Off, no title is said. |
+| `meetings.when_not_ready` | `join` | `join`, `hold` | yes | Whether a receptionist that is [not ready](#ready-before-it-is-sent-in) joins all the same, or the meeting waits for you. |
+| `meetings.few_entries_ok` | `false` | `true`, `false` | yes | Your waiver: fewer than five public entries are enough. |
 | `meetings.networking.intro_text` | none | 1 to 500 characters on one line | yes | The intro posted in a [networking meeting](networking-mode.md) when the room is invited to introduce itself. |
 | `meetings.networking.intro_links` | none | up to 5 `https` links (`.add`, `.remove`) | yes | Links posted after the intro, one per line. |
 | `meetings.networking.intro_post` | `ask` | `ask`, `auto` | yes | Whether you approve each intro first (`ask`) or it posts by itself (`auto`). |
@@ -765,7 +826,7 @@ A channel adapter that puts a receptionist into a meeting implements `MeetingJoi
 - **`MeetingMedia`**:
   - `kind: 'text'` (`TextMeetingMedia`): for joiners whose service transcribes and speaks (browser, hosted). Driven by the shared text session (`apps/receptionist/src/meetings/text-session.ts`).
   - `kind: 'runtime'` (`RuntimeMeetingMedia`): for joiners with their own voice runtime (dial-in). Takes the `LiveConversation` with the meeting's contact via `attach(conversation, contact)`. Where the way in can ring the operator it also has `forward(targetId)`, which answers `{ reached: 'yes', over }` (`over` resolves when the operator has left) or `{ reached: 'no' }`; after a `no` it takes a second conversation, which only takes a message.
-- **`LeaveReason`**: `outcome` | `scheduled_end` | `max_minutes` | `alone` | `silent` | `asked_to_leave` | `operator` | `removed` | `ended` | `handed_over` | `not_admitted` | `drain` | `cancelled`.
+- **`LeaveReason`**: `outcome` | `scheduled_end` | `max_minutes` | `alone` | `silent` | `asked_to_leave` | `asked_to_end` | `operator` | `removed` | `ended` | `handed_over` | `not_admitted` | `drain` | `cancelled`.
 
 ### The meeting runner
 
@@ -779,8 +840,9 @@ A channel adapter that puts a receptionist into a meeting implements `MeetingJoi
 6. Looks once a second whether a leave rule applies (`behaviour/leave-rules.ts`) or the announcement is due again. What is heard passes through `createMeetingBehaviour` (`behaviour/behaviour.ts`) before the conversation: the request to leave, then whether the receptionist is spoken to.
 7. Follows a text media that reports breakout rooms (`onRoom`): `moving` ends the room's conversation without leaving and publishes `changing_room`; `moved` begins the next room's conversation with the opening line and publishes `in_room` with the room's number; `failed` leaves with `room_failed`. The meeting keeps one record, with one conversation per room.
 8. Follows a text media that reports what it can hear (`onHearing`, a look of `captionsOn`, `othersSpeaking` and `othersCaptioned`) through `createHearingMonitor` (`hearing.ts`): publishes `hearing_lost` with `captions_off` or `speech_not_captioned`, says `meetingCannotHearLine` once a meeting, publishes `hearing_restored` when words come through again, and does not count time somebody is shown speaking as silence.
-9. Rejoins **at most once** after the joiner reports `lost` (never after `removed`): publishes `rejoining` with the reason `lost`, stores `joining`, and joins with the same joiner, bounded by `rejoin_seconds`. A rejoin that does not get in ends `lost` (`not_admitted` when refused at the door).
-10. Publishes `meeting.state` events under `meetingId` (never entering the live-call journal or live-call list), with `data` holding ids and enums only.
+9. Follows a media that counts people (`onPeople`, how many are there besides the receptionist): with `meetings.stance` `auto` the count decides host or guest. It is optional; without it the runner goes by who joins and how many voices are heard.
+10. Rejoins **at most once** after the joiner reports `lost` (never after `removed`): publishes `rejoining` with the reason `lost`, stores `joining`, and joins with the same joiner, bounded by `rejoin_seconds`. A rejoin that does not get in ends `lost` (`not_admitted` when refused at the door).
+11. Publishes `meeting.state` events under `meetingId` (never entering the live-call journal or live-call list), with `data` holding ids and enums only.
 
 ### Conformance suite and adding a joiner
 

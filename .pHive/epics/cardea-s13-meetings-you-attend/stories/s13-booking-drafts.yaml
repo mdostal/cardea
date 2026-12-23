@@ -1,0 +1,9 @@
+id: s13-booking-drafts
+epic: cardea-s13-meetings-you-attend
+title: "Meeting bookings are drafts until the operator approves"
+status: done
+ticket: PANT-3235
+proof:
+- apps/receptionist/test/meetings/behaviour.booking.test.ts
+- apps/receptionist/test/booking/through-the-app.test.ts
+description: "Recorded with the merge; pull request 430 carries the plan and the verify output."

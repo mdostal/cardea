@@ -34,7 +34,7 @@ interface Step {
 }
 
 async function receptionist(
-  mode: 'hold' | 'book',
+  mode: 'hold' | 'book' | undefined,
   given: BookingAdapter,
   options: { sender?: LinkSender; eventType?: string } = {},
 ) {
@@ -57,7 +57,7 @@ async function receptionist(
   await h.storeRuleBlock('studio', 'screening', { version: 1, ...screening });
   const settings = {
     'recording.audio_default': 'false',
-    'booking.mode': mode,
+    ...(mode ? { 'booking.mode': mode } : {}),
     'booking.event_type': options.eventType ?? '101',
   };
   for (const [key, value] of Object.entries(settings)) {
@@ -190,9 +190,9 @@ describe('booking through the app', () => {
     expect(await r.list()).toMatchObject([{ state: 'link_sent', attendeeEmail: 'alex@example.com' }]);
   });
 
-  it('invites the confirmed caller to one Google Meet only after approval', async () => {
+  it('the phone default invites the confirmed caller to one Google Meet only after approval', async () => {
     const { adapter, calls } = fakeGoogle();
-    const r = await receptionist('hold', adapter, { eventType: 'google-secondary-30m' });
+    const r = await receptionist(undefined, adapter, { eventType: 'google-secondary-30m' });
     const inserts = () => calls.filter((c) => c.method === 'POST' && c.url.pathname.endsWith('/events'));
     await r.call([WHO, PICK, ADDRESS, { caller: 'Yes.', pick: true }]);
     const [request] = await r.list();

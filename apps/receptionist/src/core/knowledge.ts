@@ -15,6 +15,9 @@ import type { AdapterMechanism } from './main.js';
 /** The built-in store's key of a record that names no contact (see `createBuiltinMemory`). */
 const publicSlot = (key: string): string => `e:${JSON.stringify([null, key])}`;
 
+/** Where the drafted list waits: a key of its own, which neither the memory nor the graph reads. */
+const DRAFT_KEY = 'knowledge-draft';
+
 export async function openKnowledge(
   mechanism: Pick<AdapterMechanism, 'open' | 'registry'>,
   home: HomePath,
@@ -63,6 +66,11 @@ export async function openKnowledge(
         : {}),
       builtin,
       dropPublicRecord: (key) => storage.delete(publicSlot(key)),
+      draft: {
+        read: () => storage.get(DRAFT_KEY),
+        write: (text) => storage.set(DRAFT_KEY, text),
+        clear: () => storage.delete(DRAFT_KEY),
+      },
       contacts,
       contactSalt,
       ...(withImportTransaction !== undefined ? { withImportTransaction } : {}),

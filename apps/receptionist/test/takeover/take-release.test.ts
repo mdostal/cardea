@@ -36,13 +36,16 @@ describe('take and release (UI.43)', () => {
     ]);
   });
 
-  it('the turn limit keeps counting while the operator answers', async () => {
+  it('the turn limit counts only what the model answers (PANT-3303)', async () => {
     const rig = takeoverRig({ limits: { ...firstNumberLimits, maxTurns: 3 } });
     const call = await rig.begin();
     await rig.service.take(call.sessionId, OPERATOR);
     for (const line of ['One.', 'Two.', 'Three.', 'Four.']) await call.say(line);
     expect(rig.model.requests).toHaveLength(0);
+    expect(call.live.signal.aborted).toBe(false);
+    await rig.service.say(call.sessionId, 'Back to the receptionist now.', OPERATOR);
+    await rig.service.release(call.sessionId, OPERATOR);
+    for (const line of ['Five.', 'Six.', 'Seven.', 'Eight.']) await call.say(line);
     expect(call.live.signal.aborted).toBe(true);
-    await expect(rig.service.say(call.sessionId, 'Hello?', OPERATOR)).rejects.toMatchObject({ code: 'not_live' });
   });
 });

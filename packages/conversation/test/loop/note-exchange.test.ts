@@ -55,6 +55,21 @@ describe('noteExchange', () => {
     expect(conversation.state().history).toHaveLength(before);
   });
 
+  it('while held, silence and turns are not counted; the silence clock starts again at the release (PANT-3303)', async () => {
+    const clock = fakeClock();
+    const conversation = await start({ clock, limits: limits({ maxTurns: 2 }) });
+    conversation.hold(true);
+    for (const line of ['One', 'Two', 'Three'])
+      expect(conversation.noteExchange({ party: partyTurn(line) })).toBeUndefined();
+    clock.advance(defaultLimits.maxSilenceMs * 3);
+    expect(conversation.tick()).toBeUndefined();
+    conversation.hold(false);
+    clock.advance(defaultLimits.maxSilenceMs - 1);
+    expect(conversation.tick()).toBeUndefined();
+    clock.advance(2);
+    expect(conversation.tick()?.reason).toBe('limit_silence');
+  });
+
   it('the monitor sees the lines: a repeated one is a loop, a redirect changes nothing', async () => {
     const clock = fakeClock();
     const monitor = createDeterministicMonitor({ limits: defaultLimits, clock });

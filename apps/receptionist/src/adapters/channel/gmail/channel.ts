@@ -96,7 +96,18 @@ export interface MailboxContext {
 
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 
-export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettings, ctx: MailboxContext) {
+// Both mailbox transports feed the same thread, triage and held-reply state machine.
+// Only Gmail supplies approval and send operations.
+export type MailApi = Omit<GmailApi, 'send' | 'draft' | 'compose' | 'thread' | 'exists'> &
+  Partial<Pick<GmailApi, 'send' | 'draft' | 'compose'>> & {
+    exists(draft: string, parent: string): Promise<boolean>;
+    thread(thread: string, parent?: string): ReturnType<GmailApi['thread']>;
+    namespace?: string;
+    wait?(signal: AbortSignal): Promise<void>;
+    close?(): void;
+  };
+
+export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSettings, ctx: MailboxContext) {
   const stop = new AbortController();
   const threads = ctx.threads ?? memoryThreadOwners();
   const autonomy = ctx.autonomy ?? (() => (ctx.audience() === 'guests' ? 'draft_only' : 'observe_only'));
@@ -117,8 +128,8 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
 
   async function reconcile() {
     for (const item of [...waiting]) {
-      if (await api.exists(item.draft)) continue;
-      const messages = await api.thread(item.thread);
+      if (await api.exists(item.draft, item.parent)) continue;
+      const messages = await api.thread(item.thread, item.parent);
       const sentMessages = messages.filter((m) => m.labelIds.includes('SENT'));
       // A reply is found by its In-Reply-To; a dispatch's new thread (PANT-2939) by one more sent message.
       const sent =
@@ -127,7 +138,9 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
           : sentMessages.length > item.outbound
             ? sentMessages.at(-1)
             : undefined;
-      await ctx.mailbox.finish(item.held, !!sent, sent ? outgoing(sent.payload).text : undefined);
+      // IMAP reconciles with headers alone, so the final text may be unknown.
+      const text = sent ? outgoing(sent.payload).text : undefined;
+      await ctx.mailbox.finish(item.held, !!sent, text || undefined);
       waiting = waiting.filter((w) => w !== item);
       await save();
       ctx.resume(item.session);
@@ -214,7 +227,7 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
     await storage.set(prefix + 'seen/' + input.inReplyTo, '1');
     await storage.delete(key);
     // Only the first flush of a new draft may attempt an automatic send.
-    if (fresh && autonomy() === 'auto_screen' && ctx.mailbox.automatic) {
+    if (fresh && api.send && api.draft && autonomy() === 'auto_screen' && ctx.mailbox.automatic) {
       const id = fresh;
       const sent = await ctx.mailbox.automatic(id, (expected, stillAllowed) =>
         sendHeld(id, { expected, stillAllowed }),
@@ -258,7 +271,8 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
   async function open() {
     const profile = await api.profile();
     address = profile.emailAddress;
-    prefix = digest(ctx.account === undefined ? address : `${address}\u0000${ctx.account}`) + '/';
+    prefix =
+      digest((api.namespace ?? '') + (ctx.account === undefined ? address : `${address}\u0000${ctx.account}`)) + '/';
     waiting = JSON.parse((await storage.get(prefix + 'waiting')) ?? '[]') as Waiting[];
     return profile;
   }
@@ -273,6 +287,7 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
     auto?: { expected: string; stillAllowed: () => Promise<boolean> },
   ): Promise<{ text: string }> {
     if (!sendsOnApproval(autonomy())) throw new Error('This connection does not send mail; Cardea only drafts here');
+    if (!api.send || !api.draft) throw new Error('Manage this draft in your mail client');
     if (!prefix) await open();
     const item = waiting.find((w) => w.held === held);
     if (!item) throw new Error('This draft is no longer waiting in Gmail');
@@ -326,6 +341,7 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
    * connection does not draft.
    */
   async function compose(message: ComposeMessage): Promise<{ thread: string; held: string }> {
+    if (!api.compose) throw new Error('This connection only drafts replies');
     if (stop.signal.aborted) throw new Error('This connection is stopped');
     if (!drafts()) throw new Error('This connection does not draft mail');
     if (!prefix) await open();
@@ -369,7 +385,7 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
       // The first run only. The profile was read first, so what lands meanwhile comes in the next poll.
       changes = await api.changes(undefined);
     }
-    if (!changes) throw new Error('Gmail history unavailable');
+    if (!changes) throw new Error('Mail history unavailable');
     if (drafts()) await flush();
     await reconcile();
     for (const thread of new Set(changes.refs.values())) {
@@ -464,21 +480,29 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
       while (!running.aborted) {
         try {
           await poll(sink);
+          if (api.wait && !running.aborted) {
+            await api.wait(running);
+            continue;
+          }
         } catch {
-          if (!running.aborted) ctx.onError(new Error('Gmail synchronization failed'));
+          if (!running.aborted)
+            ctx.onError(new Error(api.namespace ? 'IMAP synchronization failed' : 'Gmail synchronization failed'));
         }
         if (running.aborted) return;
-        await (ctx.wait?.(running) ?? delay(interval(), undefined, { signal: running })).catch(() => {});
+        await (
+          ctx.wait?.(running) ?? delay(api.wait ? s.poll_seconds * 1000 : interval(), undefined, { signal: running })
+        ).catch(() => {});
       }
     },
     async deliver(thread, text, ref) {
       if (!address) address = (await api.profile()).emailAddress;
       const result = await write(thread.id, text, ref);
-      if (!result) throw new Error('Gmail thread unavailable');
+      if (!result) throw new Error('Mail thread unavailable');
       return { messageRef: result.draft };
     },
     async dispose() {
       stop.abort();
+      api.close?.();
     },
   };
   return {
