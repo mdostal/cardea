@@ -22,6 +22,7 @@ export {
   type HostRecording,
   type HostRecordingDeps,
   RECORDING_ANNOUNCEMENT,
+  type RecordingAudio,
   RecordingNotChosenError,
   type SessionRecording,
   STOP_NOTICES,
@@ -51,4 +52,4 @@ export {
   recordingPolicyOf,
 } from './reader.js';
 export { detectStopRequest } from './stop-detector.js';
-export { CallRecorderError, createTwilioRecorder } from './twilio-recorder.js';
+export { BYTE_RANGE, CallRecorderError, createTwilioRecorder } from './twilio-recorder.js';

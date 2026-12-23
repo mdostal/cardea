@@ -216,14 +216,18 @@ it('LK-M2 keeps the room loop under full-scale agent speech with the voice at ga
 });
 
 /** One receptionist's Meet on LiveKit, with the page's voice object stood in for. */
-function liveKitBrowser() {
+function liveKitBrowser(count = 2) {
+  const spoken: string[] = [];
   const clock = meetingClock();
   const calls: string[] = [];
   const voice: TtsAdapter = {
     id: 'fake',
     formats: ['wav'],
     maxChars: 4000,
-    speak: async ({ text }) => ({ audio: Buffer.from(text), format: 'wav' }),
+    speak: async ({ text }) => {
+      spoken.push(text);
+      return { audio: Buffer.from(text), format: 'wav' };
+    },
   };
   const none = { first: () => none, or: () => none, isVisible: async () => false, waitFor: async () => {} };
   const some = {
@@ -252,7 +256,7 @@ function liveKitBrowser() {
       };
       vi.stubGlobal('window', { cardeaVoice });
       try {
-        return fn === snapshot ? { count: 2, captions: [] } : await fn(data);
+        return fn === snapshot ? { count, captions: [] } : await fn(data);
       } finally {
         vi.unstubAllGlobals();
       }
@@ -280,7 +284,18 @@ function liveKitBrowser() {
     { client: '/livekit-client.umd.js', open: async () => room },
   );
   const joiner = createMeetBrowserJoiner({ botUrl: 'http://127.0.0.1:8765', clock, meet });
-  return { calls, joiner, room, attached, page };
+  return {
+    calls,
+    joiner,
+    room,
+    attached,
+    page,
+    spoken,
+    clock,
+    arrive() {
+      count += 1;
+    },
+  };
 }
 
 it('LK-M3 taking over meeting A on LiveKit pauses only A’s loop, and release brings it back', async () => {
@@ -322,4 +337,25 @@ it('LK-M3 taking over meeting A on LiveKit pauses only A’s loop, and release b
   expect(b.room.close).toHaveBeenCalled();
   await a.joiner.dispose();
   await b.joiner.dispose();
+});
+
+it('waits for a guest and discloses notes before attaching the LiveKit worker', async () => {
+  const browser = liveKitBrowser(1);
+  const rig = meetingRig([{ id: 'channel.meet-browser', joiner: browser.joiner }], { clock: browser.clock });
+  const run = rig.runner.start({ meetingId: MEETING_ID, source: { eventUid: 'welcome' }, target });
+  try {
+    await settle();
+    expect(browser.spoken).toEqual([]);
+    expect(browser.attached).toEqual([]);
+    browser.arrive();
+    for (let i = 0; i < 3; i++) {
+      browser.clock.elapse(200);
+      await settle();
+    }
+    expect(browser.spoken[0]).toContain('take notes');
+    expect(browser.room.attach).toHaveBeenCalledWith(expect.objectContaining({ openingLine: '' }), expect.anything());
+  } finally {
+    await run.leave('operator');
+    await browser.joiner.dispose();
+  }
 });

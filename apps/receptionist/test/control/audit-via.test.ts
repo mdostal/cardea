@@ -189,6 +189,51 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       replay: { met: true, failures: [] },
     },
   },
+  'calls.improve': {
+    input: { slug: 'studio', id: 'call-1' },
+    output: {
+      call_id: 'call-1',
+      receptionist: 'studio',
+      applied: [],
+      proposed: [
+        {
+          proposal: 'p1',
+          setting: 'improve.style_notes',
+          kind: 'style_notes',
+          area: 'moving_on',
+          from: 52,
+          to: 66,
+          before: null,
+          after: '["Keep each reply short."]',
+          why: 'Shorter replies kept the caller on track.',
+        },
+      ],
+      held: null,
+      dropped: [{ setting: 'persona.examples', why: 'not_better' }],
+      rounds: 1,
+      spent_cents: 2,
+      stopped: 'no_change',
+      model: 'llm.example/strong-1',
+      next: 'cardea calls improve-list --slug studio',
+    },
+  },
+  'calls.improve.accept': {
+    input: { slug: 'studio', proposal: 'p1' },
+    output: { receptionist: 'studio', proposal: 'p1', version: 'v1', next: 'cardea calls improve-undo v1' },
+  },
+  'calls.improve.undo': {
+    input: { slug: 'studio', version: 'v1' },
+    output: { receptionist: 'studio', version: 'v1', next: 'cardea calls improve-list' },
+  },
+  'calls.improve.apply': {
+    input: { slug: 'studio', changes: [{ key: 'persona.purpose', after: 'Book a first call.' }] },
+    output: {
+      receptionist: 'studio',
+      version: 'v1',
+      settings: ['persona.purpose'],
+      next: 'cardea calls improve-undo v1',
+    },
+  },
   'calls.judge': {
     input: { slug: 'studio', id: 'call-1' },
     output: {
@@ -325,6 +370,22 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { id: 'ui_0123456789abcdef' },
     output: { revoked: true, id: 'ui_0123456789abcdef' },
   },
+  'ui.push.key': {
+    input: {},
+    output: { public_key: `B${'A'.repeat(86)}` },
+  },
+  'ui.push.subscribe': {
+    input: {
+      session: 'ui_0123456789abcdef',
+      endpoint: 'https://push.example.test/send/1',
+      keys: { p256dh: `B${'A'.repeat(86)}`, auth: 'A'.repeat(22) },
+    },
+    output: { subscribed: true, session: 'ui_0123456789abcdef' },
+  },
+  'ui.push.unsubscribe': {
+    input: { session: 'ui_0123456789abcdef' },
+    output: { unsubscribed: true, session: 'ui_0123456789abcdef' },
+  },
   'receptionist.backup': {
     input: { slug: 'studio', to: '/tmp/backups' },
     output: {
@@ -387,6 +448,19 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   'dispatch.cancel': {
     input: { slug: 'studio', id: 'dsp_0123456789abcdef' },
     output: { id: 'dsp_0123456789abcdef', cancelled: 1, dropped_drafts: 0 },
+  },
+  'dispatch.one_pager': {
+    input: { slug: 'studio', to: 'quinn@northbridge-partners.example' },
+    output: {
+      receptionist: 'studio',
+      dispatch: 'dsp_0123456789abcdef',
+      person: 'dit_0123456789abcdef',
+      state: 'drafted',
+      skip_reason: null,
+      reply: 'rpl_0123456789abcdef',
+      send: 'on_approval',
+      next: 'cardea replies show studio rpl_0123456789abcdef',
+    },
   },
   'dispatch.work': {
     input: { slug: 'studio' },
@@ -739,6 +813,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       lines: [],
       next: 'cardea channels list studio',
     },
+  },
+  'meetings.tool': {
+    input: { slug: 'studio', id: 'meeting-1', action: 'remove_recorders' },
+    output: { result: 'cleared' },
   },
   'meetings.admit': {
     input: { slug: 'studio', id: 'meeting-1', name: 'Guest' },
@@ -1347,6 +1425,21 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { from: 'incoming/studio' },
     output: { receptionist: 'studio', created: [], required_secrets: [], next: 'cardea doctor' },
   },
+  'update.apply': { input: {}, output: { outcome: 'current', from: '1.0.0', lines: [] } },
+  'update.mode': {
+    input: { mode: 'notify' },
+    output: { mode: 'off', source: 'github:mdostal/cardea', meetingWindowMinutes: 60, tokenStored: false },
+  },
+  'update.window': {
+    input: { minutes: 90 },
+    output: { mode: 'off', source: 'github:mdostal/cardea', meetingWindowMinutes: 60, tokenStored: false },
+  },
+  'update.source': {
+    input: { source: 'folder:/var/lib/cardea-releases' },
+    output: { mode: 'off', source: 'github:mdostal/cardea', meetingWindowMinutes: 60, tokenStored: false },
+  },
+  'update.migrate': { input: {}, output: { migrated: [], failed: [] } },
+  'update.auto': { input: {}, output: { mode: 'off', lines: [] } },
 };
 
 describe('control/audit-via (B6b.10)', () => {

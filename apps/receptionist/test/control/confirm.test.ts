@@ -20,8 +20,12 @@ const CONFIRM_OPS: readonly AnyOperation[] = operations.operations.filter(
 /** Sample inputs that trigger `op.confirm.required(input) === true` for each confirm-declaring op. */
 const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'settings.set': { slug: 'studio', key: 'level', value: 'responding' },
+  'update.mode': { mode: 'notify' },
+  'update.window': { minutes: 90 },
   'settings.rules.set': { slug: 'studio', block: 'answers', never_say_add: 'home address' },
   'calls.recording.stop': { slug: 'studio', session_id: 'call-1' },
+  'calls.improve.accept': { slug: 'studio', proposal: 'p1' },
+  'calls.improve.undo': { slug: 'studio', version: 'v1' },
   'calls.recording.start': { slug: 'studio', session_id: 'call-1' },
   'calls.live.take': { slug: 'studio', session_id: 'call-1' },
   'calls.live.forward': { slug: 'studio', session_id: 'call-1', target_id: 'operator' },
@@ -34,6 +38,7 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'channels.disconnect': { slug: 'studio', adapter: 'channel.test-chat' },
   'a2a.peers.remove': { slug: 'studio', peer: 'peer_0123456789abcdef' },
   'contacts.identities.unlink': { slug: 'studio', account: 'ct_0123456789abcdef01234567' },
+  'meetings.tool': { slug: 'studio', id: 'meeting-1', action: 'end_for_all' },
   'meetings.admit': { slug: 'studio', id: 'meeting-1', name: 'Example Guest' },
   'meetings.approve': { slug: 'studio', id: 'meeting-1' },
   'meetings.capture.start': { slug: 'studio', id: 'meeting-1', notice: 'chat' },
@@ -44,6 +49,7 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'meetings.followup.build': { slug: 'studio', id: 'meeting-1' },
   'quarantine.add': { slug: 'studio', thread: 'thread1' },
   'dispatch.cancel': { slug: 'studio', id: 'dsp_0123456789abcdef' },
+  'dispatch.one_pager': { slug: 'studio', to: 'quinn@northbridge-partners.example' },
   'dispatch.webhook.clear': { slug: 'studio' },
   'meetings.decline': { slug: 'studio', id: 'meeting-1' },
   'meetings.join': { slug: 'studio', way_in: 'https://example.zoom.us/j/00000000000' },
@@ -222,9 +228,15 @@ function makeRecordingRegistry(op: AnyOperation) {
           audio_kept: false,
         };
       }
+      if (op.name === 'meetings.tool') return { result: 'ended' };
       if (op.name === 'meetings.mode') return { id: 'meeting-1', mode: 'networking', changed: true };
       if (op.name.startsWith('meetings.')) return { id: 'meeting-1', state: 'scheduled', changed: true };
       if (op.name === 'knowledge.add' || op.name === 'knowledge.update') return { entry: KNOWLEDGE_ENTRY };
+      if (op.name === 'calls.improve.accept') {
+        return { receptionist: 'studio', proposal: 'p1', version: 'v1', next: 'cardea calls improve-undo v1' };
+      }
+      if (op.name === 'calls.improve.undo')
+        return { receptionist: 'studio', version: 'v1', next: 'cardea calls improve-list' };
       if (op.name === 'knowledge.remove') return { id: 'opening-hours', removed: true };
       if (op.name === 'knowledge.approve') {
         return {
@@ -273,9 +285,23 @@ function makeRecordingRegistry(op: AnyOperation) {
       }
       if (op.name === 'dispatch.cancel') return { id: 'dsp_0123456789abcdef', cancelled: 1, dropped_drafts: 0 };
       if (op.name === 'dispatch.webhook.clear') return { cleared: true };
+      if (op.name === 'dispatch.one_pager')
+        return {
+          receptionist: 'studio',
+          dispatch: 'dsp_0123456789abcdef',
+          person: 'dit_0123456789abcdef',
+          state: 'drafted',
+          skip_reason: null,
+          reply: 'rpl_0123456789abcdef',
+          send: 'on_approval',
+          next: 'cardea replies show studio rpl_0123456789abcdef',
+        };
       if (op.name === 'quarantine.add') return { id: 'qrn_0000000000000001', state: 'quarantined', created: true };
       if (op.name === 'where.service.remove') {
         return { removed: true, lines: ['Stopped and removed the systemd user service on this machine.'] };
+      }
+      if (op.name === 'update.mode' || op.name === 'update.window') {
+        return { mode: 'notify', source: 'github:mdostal/cardea', meetingWindowMinutes: 90, tokenStored: false };
       }
       throw new Error(`Add sample output for ${op.name}`);
     },

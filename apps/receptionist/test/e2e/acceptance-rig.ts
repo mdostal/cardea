@@ -24,7 +24,7 @@ import { slug as toSlug } from '../store/fixtures.js';
 import { DESK, HOST } from '../support/calendar-double.js';
 import { FakeCarrier, TEST_PUBLIC_URL } from '../support/fake-carrier.js';
 import { loopbackTransport } from '../support/fake-carrier-net.js';
-import { fakeHostedBot, HOSTED_KEY, HOSTED_SIGNING, said, signed } from '../support/fake-hosted-bot.js';
+import { fakeHostedBot, HOSTED_KEY, HOSTED_SIGNING, moved, said, signed } from '../support/fake-hosted-bot.js';
 import { fakeMeetBot } from '../support/fake-meet-bot.js';
 import { BRIDGE_NUMBER, callStartedBy } from '../support/fake-meeting-dial.js';
 import { type FakeInstallOptions, fakeInstall, SLUG } from '../support/fake-providers.js';
@@ -264,19 +264,32 @@ export async function acceptanceHome(opts: AcceptanceOptions = {}) {
     await until('the hosted bot was asked to join', () => hosted.bots.length > from);
     const bot = hosted.bots[from] as (typeof hosted.bots)[number];
     const [endpoint] = (bot.body.recording_config as { realtime_endpoints: { url: string }[] }).realtime_endpoints;
+    const deliver = async (payload: unknown) => {
+      const event = signed(payload, { at: Math.floor(Date.now() / 1000) });
+      const answer = await real(String(endpoint?.url).replace(TEST_PUBLIC_URL, publicUrl), {
+        method: 'POST',
+        headers: { ...(event.headers as Record<string, string>), 'content-type': 'application/json' },
+        body: new Uint8Array(event.rawBody as Buffer),
+      });
+      if (answer.status !== 204) throw new Error(`the hosted bot's event was refused: ${answer.status}`);
+    };
+    // This fixture has one guest. Admit them through the signed event path
+    // before expecting the bot to greet them.
+    await until(
+      'the hosted bot was admitted',
+      () =>
+        meetingEvents.filter(({ event }) => event.data.state === 'in_meeting' && event.data.joinerId === MEET_HOSTED_ID)
+          .length > from,
+    );
+    await deliver(moved(bot.id, { id: 7, name: 'Example Person' }, true));
+    clock.elapse(200);
     let at = 0;
     return {
       kind: 'hosted',
       spoken: () => voice.asked.slice(before).map(({ text }) => text),
       async say(text, speaker = 'Example Person') {
         at += 5;
-        const event = signed(said(bot.id, { id: 7, name: speaker }, text, at), { at: Math.floor(Date.now() / 1000) });
-        const answer = await real(String(endpoint?.url).replace(TEST_PUBLIC_URL, publicUrl), {
-          method: 'POST',
-          headers: { ...(event.headers as Record<string, string>), 'content-type': 'application/json' },
-          body: new Uint8Array(event.rawBody as Buffer),
-        });
-        if (answer.status !== 204) throw new Error(`the hosted bot's event was refused: ${answer.status}`);
+        await deliver(said(bot.id, { id: 7, name: speaker }, text, at));
       },
     };
   }

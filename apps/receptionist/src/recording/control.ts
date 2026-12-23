@@ -32,6 +32,8 @@ export interface RecordingFacts {
   audioRecordingId?: string;
   /** Further carrier recordings of the same call: one for each time the operator started it again. */
   moreAudioRecordingIds?: readonly string[];
+  /** How far after the session opened the first carrier recording began, in ms: what a turn's `atMs` is offset by in the audio. */
+  audioLeadMs?: number;
   /** The turns kept: every turn up to and including the one that asked to stop, and those after the operator started again. */
   turns: readonly StoredTurn[];
 }
@@ -127,6 +129,8 @@ interface Entry {
   audio?: Promise<AudioHandle | undefined>;
   /** Every carrier recording of the call, in order. */
   audioRecordingIds: string[];
+  /** When the first of them started, by the clock. */
+  audioStartedAtMs?: number;
   notice?: RecordingChange['reason'];
   /** Recordings that were told to stop and are not known to have stopped. */
   unconfirmed: Set<AudioHandle>;
@@ -162,7 +166,7 @@ export function createRecordingSessions(
     /** Test seam for the retries of an unconfirmed stop. */
     later?: Later;
     warn?(error: unknown, message: string): void;
-    /** The clock the turn times are read from. */
+    /** The clock the turn times and the start of the first recording are read from. */
     clock?: { now(): number };
     /** The carrier did not start the recording the call was announced with; it keeps a transcript only. */
     onAudioFailed?(sessionId: string): void;
@@ -173,6 +177,10 @@ export function createRecordingSessions(
   const warn = opts.warn ?? (() => {});
   const later = opts.later ?? realLater;
   const clock = opts.clock ?? { now: () => Date.now() };
+  const noteAudio = (entry: Entry, handle: AudioHandle): void => {
+    if (entry.audioRecordingIds.length === 0) entry.audioStartedAtMs = clock.now();
+    entry.audioRecordingIds.push(handle.recordingId);
+  };
 
   const stopAudio = async (entry: Entry): Promise<void> => {
     const handle = await entry.audio;
@@ -263,7 +271,7 @@ export function createRecordingSessions(
           if (entry.live && entry.state === 'recording') opts.onAudioFailed?.(sessionId);
           return undefined;
         }
-        entry.audioRecordingIds.push(handle.recordingId);
+        noteAudio(entry, handle);
         // Stopped, or over, while the start was in flight: the recording must not outlive that.
         if (entry.state === 'stopped' || !entry.live) {
           await handle.stop().catch((error) => warn(error, 'a carrier recording could not be stopped'));
@@ -291,7 +299,7 @@ export function createRecordingSessions(
       } finally {
         entry.resuming = false;
       }
-      entry.audioRecordingIds.push(handle.recordingId);
+      noteAudio(entry, handle);
       if (entry.stopRequests !== asked || !entry.live) {
         await handle.stop().catch((error) => {
           entry.unconfirmed.add(handle);
@@ -405,6 +413,9 @@ export function createRecordingSessions(
         ...(entry.stoppedAtTurn === undefined ? {} : { transcriptStoppedAtTurn: entry.stoppedAtTurn }),
         ...(firstId === undefined ? {} : { audioRecordingId: firstId }),
         ...(moreIds.length === 0 ? {} : { moreAudioRecordingIds: moreIds }),
+        ...(entry.audioStartedAtMs === undefined
+          ? {}
+          : { audioLeadMs: Math.max(0, Math.round(entry.audioStartedAtMs - entry.openedAt)) }),
         turns: entry.turns.map((turn) => ({ ...turn })),
       };
     },

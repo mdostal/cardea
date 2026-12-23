@@ -56,6 +56,10 @@ export interface FrontDesk {
   department?: string;
   /** `persona.purpose`: what it is there for, in the operator's words. */
   purpose?: string;
+  /** `improve.style_notes` (PANT-3316): how it words its replies. Style only, never a rule. */
+  styleNotes?: readonly string[];
+  /** `improve.knowledge_drafts` (PANT-3316): short facts, present only on a path that reads the private level. */
+  knowledgeDrafts?: readonly string[];
   /**
    * `persona.referral.*` (PANT-3315): the referral fee in whole percent of the referred work, one range per
    * direction. `wePay`: we pay them when they bring work to us; `theyPay`: they pay us when we send work to them.

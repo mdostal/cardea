@@ -67,7 +67,13 @@ describe('migration 0011 (J3.28)', () => {
       'meetings',
     ]);
     expect(await store.all('select * from calls')).toEqual(
-      calls.map((row) => ({ ...row, meeting_id: null, leave_reason: null, caller_assurance: 'carrier_attested' })),
+      calls.map((row) => ({
+        ...row,
+        meeting_id: null,
+        leave_reason: null,
+        caller_assurance: 'carrier_attested',
+        audio_lead_ms: null,
+      })),
     );
     expect(await store.all('select * from messages')).toEqual(messages);
 

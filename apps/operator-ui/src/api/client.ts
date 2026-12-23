@@ -56,6 +56,8 @@ export interface CallOptions {
 
 export interface OperationsClient {
   characterImage(slug: string, image: string, signal: AbortSignal): Promise<string>;
+  /** A phone call's recording from the operator listener's playback route; needs `read_sensitive`. */
+  recording(slug: string, id: string, signal: AbortSignal): Promise<Blob>;
   call<N extends OperationName>(
     name: N,
     input: OperationInput<N>,
@@ -85,6 +87,10 @@ const MESSAGES: Record<string, string> = {
   confirm_declined: 'Not confirmed; nothing changed.',
   network: 'The operator listener did not answer.',
   bad_response: 'The operator listener sent an answer the UI does not understand.',
+  no_audio: 'This call has no recording: only its transcript was kept.',
+  carrier_not_configured: 'The carrier is not set up, so the recording cannot be fetched.',
+  carrier_refused: 'The carrier refused to send the recording.',
+  carrier_unavailable: 'The carrier did not send the recording.',
 };
 
 const message = (code: string, fallback: string) => MESSAGES[code] ?? fallback;
@@ -194,5 +200,36 @@ export function createOperationsClient(options: ClientOptions): OperationsClient
       reader.readAsDataURL(blob);
     });
   }
-  return { characterImage, call: call as OperationsClient['call'] };
+  async function recording(slug: string, id: string, signal: AbortSignal): Promise<Blob> {
+    const token = options.session.token();
+    if (!token) signOut(0);
+    let response: Response;
+    try {
+      // The route is not an operation (control/exclusions.ts): the audio is binary, fetched with the
+      // bearer in the header like every call, and played from a blob URL, never from an address with a token.
+      response = await doFetch(`${base}/api/v1/calls/${encodeURIComponent(slug)}/${encodeURIComponent(id)}/recording`, {
+        method: 'GET',
+        headers: { authorization: `Bearer ${token}`, accept: 'audio/*' },
+        credentials: 'omit',
+        cache: 'no-store',
+        referrerPolicy: 'no-referrer',
+        signal,
+      });
+    } catch (error) {
+      if (signal.aborted) throw error;
+      options.onNetworkError?.();
+      throw new OperationError('network', message('network', ''), 0);
+    }
+    if (response.status === 401) signOut(401);
+    if (!response.ok) {
+      const body = await readJson(response);
+      const code = isObject(body) && typeof body.error === 'string' ? body.error : 'bad_response';
+      throw new OperationError(code, message(code, code), response.status);
+    }
+    if (!/^audio\//.test(response.headers.get('content-type') ?? '')) {
+      throw new OperationError('bad_response', message('bad_response', ''), response.status);
+    }
+    return response.blob();
+  }
+  return { characterImage, recording, call: call as OperationsClient['call'] };
 }

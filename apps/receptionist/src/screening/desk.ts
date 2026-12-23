@@ -70,6 +70,8 @@ export function deskFor(loaded: FrontDesk | undefined, can: DeskAbilities): Fron
     fillers: loaded?.fillers ?? false,
     ...(loaded?.department === undefined ? {} : { department: loaded.department }),
     ...(loaded?.purpose === undefined ? {} : { purpose: loaded.purpose }),
+    ...(loaded?.styleNotes?.length ? { styleNotes: Object.freeze([...loaded.styleNotes]) } : {}),
+    ...(loaded?.knowledgeDrafts?.length ? { knowledgeDrafts: Object.freeze([...loaded.knowledgeDrafts]) } : {}),
     ...(loaded?.referral === undefined ? {} : { referral: Object.freeze({ ...loaded.referral }) }),
     ...(loaded?.audience === undefined ? {} : { audience: loaded.audience }),
     ...(loaded?.playbook === undefined ? {} : { playbook: loaded.playbook }),

@@ -5,14 +5,21 @@
 // default, which is a settings change that needs approval. The start is not an MCP tool
 // (src/control/exclusions.ts). A process that holds no calls (the CLI, stdio MCP) sends either to the
 // running service (PANT-2787).
+import { createWriteStream } from 'node:fs';
+import { mkdir } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { z } from 'zod';
 import { RecordingStopError } from '../../recording/control.js';
 import { RecordingStartError } from '../../recording/operator-start.js';
+import { CallRecorderError } from '../../recording/twilio-recorder.js';
 import { TakeoverError } from '../../takeover/types.js';
-import { RefusedOperationError } from '../registry.js';
-import type { Operation } from '../types.js';
+import { OperationError, RefusedOperationError } from '../registry.js';
+import { maySeeSensitive, type Operation } from '../types.js';
 import { slugField } from './fields.js';
 import { inRunningService } from './in-service.js';
+import { recordIdField } from './records.js';
 
 const stopInput = z.strictObject({
   slug: slugField,
@@ -108,5 +115,68 @@ export const callsRecordingStartOperation: Operation<typeof stopInput, typeof st
       throw error;
     }
     return { session_id, recording: 'recording' };
+  },
+};
+
+const fetchInput = z.strictObject({
+  id: recordIdField,
+  /** Optional on the CLI when the install has one receptionist. */
+  slug: slugField.optional(),
+  out: z
+    .string()
+    .min(1)
+    .max(4096)
+    .refine((path) => !path.includes('\0') && path.trim().length > 0, 'a file path'),
+});
+const fetchOutput = z.strictObject({ call_id: z.string(), file: z.string(), bytes: z.number().int().nonnegative() });
+
+/**
+ * `calls.recording.fetch` (s7-recording-playback): writes a phone call's recording, streamed from the
+ * carrier with the key from the secret store, to a private file the operator names. Terminal only: the
+ * API and MCP have the exclusion in src/control/exclusions.ts, and the operator UI plays the recording
+ * through the operator listener's playback route instead.
+ */
+export const callsRecordingFetchOperation: Operation<typeof fetchInput, typeof fetchOutput> = {
+  name: 'calls.recording.fetch',
+  description: "Save a phone call's recording, streamed from the carrier, to a file. Requires read_sensitive.",
+  input: fetchInput,
+  output: fetchOutput,
+  surfaces: { cli: true, api: false, mcp: false },
+  slugArg: 'slug',
+  scopes: ['read_sensitive'],
+  mutates: false,
+  async handler(ctx, { id, slug, out }) {
+    if (!maySeeSensitive(ctx)) throw new OperationError('calls.recording.fetch needs the read_sensitive scope.');
+    if (ctx.services.recordingPlayback === undefined) {
+      throw new OperationError('This Cardea build has no recording playback; update Cardea.');
+    }
+    if (!slug) {
+      if (ctx.via !== 'cli') throw new OperationError('Specify the receptionist slug.');
+      const rows = await ctx.services.listReceptionists(ctx.home);
+      if (rows.length !== 1) throw new OperationError('Specify the receptionist with --slug <slug>.');
+      slug = slugField.parse(rows[0]?.slug);
+    }
+    const play = await ctx.services.recordingPlayback(ctx.home, slug, id).catch((error: unknown) => {
+      if (error instanceof CallRecorderError) {
+        throw new OperationError(
+          error.kind === 'not_configured'
+            ? 'The carrier credentials are not set up; run cardea setup.'
+            : `The carrier did not send the recording (${error.kind}).`,
+        );
+      }
+      throw error;
+    });
+    if (play.kind === 'no_call') throw new OperationError('No such call for this receptionist.');
+    if (play.kind === 'no_audio') throw new OperationError('This call has no recording: only its transcript was kept.');
+    if (play.kind === 'no_player') throw new OperationError("This receptionist's carrier cannot play recordings back.");
+    const target = resolve(out);
+    await mkdir(dirname(target), { recursive: true });
+    let bytes = 0;
+    const counted = Readable.fromWeb(play.audio.body as never).map((chunk: Buffer) => {
+      bytes += chunk.byteLength;
+      return chunk;
+    });
+    await pipeline(counted, createWriteStream(target, { mode: 0o600 }));
+    return { call_id: id, file: target, bytes };
   },
 };
