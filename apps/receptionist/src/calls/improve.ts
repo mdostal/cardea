@@ -330,7 +330,7 @@ export async function improveCall(
     result.held = await deps.approvals.request({
       operation: 'calls.improve.apply',
       receptionistSlug: options.receptionistSlug,
-      input: { changes: held.map(({ key, after }) => ({ key, after })) },
+      input: { slug: options.receptionistSlug, changes: held.map(({ key, after }) => ({ key, after })) },
       summary: `Apply ${held.length} protected ${held.length === 1 ? 'change' : 'changes'} the improvement loop tested: ${held
         .map((change) => `${change.key} (${change.area} ${change.from} to ${change.to})`)
         .join(', ')}`,

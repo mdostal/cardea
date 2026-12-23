@@ -345,7 +345,9 @@ describe('the improvement loop (PANT-3287)', () => {
     expect(kindOfKey('response_rules.may_respond')).toBe('protected');
     expect(r.approvals).toHaveLength(1);
     expect(r.approvals[0]).toMatchObject({ operation: 'calls.improve.apply', receptionistSlug: 'front-desk' });
+    // The slug goes with it, so the terminal runs calls.improve.apply on the same receptionist.
     expect(r.approvals[0]?.input).toEqual({
+      slug: 'front-desk',
       changes: [
         { key: 'safety.rules_version', after: 4 },
         { key: 'recording.announce', after: 'short' },
