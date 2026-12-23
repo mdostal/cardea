@@ -127,6 +127,8 @@ export function createRealtimeGovernor(
 
   const startedAt = cfg.clock.now();
   let lastActivity = startedAt;
+  /** A person answers in place of the model (`hold`). */
+  let held = false;
   let turns = 0;
   let guardRefusals = 0;
   let latestWords = '';
@@ -253,11 +255,14 @@ export function createRealtimeGovernor(
     const line = partyLine(turn);
     if (line.length > 0) history.push({ role: 'party', text: line });
 
+    // A line a person answers is not the model's turn: only the duration and the DTMF digits count.
     const limitVerdicts: (GuardVerdict | undefined)[] = [
-      counter.note({ type: 'turn' }),
+      held ? undefined : counter.note({ type: 'turn' }),
       counter.note({ type: 'elapsed', ms: now - startedAt }),
     ];
-    const monitorVerdicts: (GuardVerdict | undefined)[] = [observeMonitor({ type: 'turn', sessionId, turn })];
+    const monitorVerdicts: (GuardVerdict | undefined)[] = held
+      ? []
+      : [observeMonitor({ type: 'turn', sessionId, turn })];
     for (const part of turn.parts) {
       if (part.type !== 'dtmf') continue;
       monitorVerdicts.push(observeMonitor({ type: 'dtmf', sessionId, digits: part.digits }));
@@ -651,13 +656,20 @@ export function createRealtimeGovernor(
     if (current) return undefined;
     const now = cfg.clock.now();
     const silentMs = now - lastActivity;
+    // Silence is not counted while a person holds the conversation.
     const breach =
-      counter.note({ type: 'elapsed', ms: now - startedAt }) ?? counter.note({ type: 'silence', ms: silentMs });
+      counter.note({ type: 'elapsed', ms: now - startedAt }) ??
+      (held ? undefined : counter.note({ type: 'silence', ms: silentMs }));
     if (breach) return limitClose(breach);
-    const seen = observeMonitor({ type: 'silence', sessionId, silentMs });
+    const seen = held ? undefined : observeMonitor({ type: 'silence', sessionId, silentMs });
     const closes = seen && closesWith(seen);
     if (!seen || !closes) return undefined;
     return close(closes.line, closes.action, 'guard', seen);
+  };
+
+  const hold = (next: boolean): void => {
+    held = next;
+    lastActivity = cfg.clock.now();
   };
 
   const end = (cause: ConversationOutcome['cause']): ConversationOutcome =>
@@ -681,6 +693,7 @@ export function createRealtimeGovernor(
     observe,
     call,
     tick,
+    hold,
     outcome: () => current,
     state,
     end,
