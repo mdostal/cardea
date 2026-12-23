@@ -116,6 +116,14 @@ What is missing, each with the command that adds it, is on the meeting (`cardea 
 - `join` (the default): the receptionist joins all the same. A notice that cannot be sent delays it by five seconds at most, and a check that fails keeps it out of nothing.
 - `hold`: the meeting is `held` with the reason `not_ready` until you approve it, and a join by hand is refused with what is missing. Once the receptionist is ready, the next read of the calendar schedules it again.
 
+### Test calls
+
+`cardea meetings test-call <slug> --start <time> --tester "Name <address>"` books a test call with a tester and prints the invitation (PANT-3288). The invitation says what is new since the last test call, gives five to seven things to try in plain words with what should happen for each, the pass numbers (70 or more of 100 overall and no area under 50), the score of the last call and how long the call takes (`--minutes`, 15 by default). It holds counts, scores and fixed text only: nothing private, and not the tester's name or address.
+
+Booking is refused while the readiness check above fails, or while the rehearsal is below the bar, and the refusal names the weak areas. For now the rehearsal is the newest scored call over `cardea talk` or the local channel, or the call you name with `--rehearsal`. `--go-ahead` books it anyway and keeps what you overruled in the brief; over MCP it is refused, and a booking made over MCP is held.
+
+After the call, `cardea meetings test-call-result <slug> <call>` marks each thing to try passed, failed or not tried from the transcript, next to the call's score, and prints what the tester is sent. Something the tester never tried is `not tried`, not `failed`. `cardea meetings test-call-correct <slug> <brief> <item> <mark>` corrects a mark, which then shows as yours. `cardea meetings test-calls <slug>` lists the briefs, newest first; they are kept in `test-calls.json` in the receptionist's directory, the last 50.
+
 ### The states of a meeting
 
 | State | Means | Can move to |
