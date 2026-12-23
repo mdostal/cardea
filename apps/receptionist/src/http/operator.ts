@@ -42,6 +42,11 @@ export interface OperatorServerOptions {
    */
   addressCheck?: OperatorRouteMount;
   /**
+   * Recording playback (s7-recording-playback): streams a phone call's audio from the carrier to the
+   * operator UI. Only with `api`, behind the token, and never on the public listener.
+   */
+  recordings?: OperatorRouteMount;
+  /**
    * The conversation event stream (`GET /api/v1/events/stream`), mounted only together with `api`.
    * `authorize` defaults to the tokens of this listener: the operator token, token records and browser
    * sessions, each with the scopes and receptionists of its record.
@@ -143,7 +148,13 @@ export function createOperatorServer(opts: OperatorServerOptions): FastifyInstan
 
   const ui = opts.api === undefined ? undefined : opts.ui;
   const addressCheck = opts.api === undefined ? undefined : opts.addressCheck;
-  const open = [...OPEN_ROUTES, ...(ui?.openRoutes ?? []), ...(addressCheck?.openRoutes ?? [])];
+  const recordings = opts.api === undefined ? undefined : opts.recordings;
+  const open = [
+    ...OPEN_ROUTES,
+    ...(ui?.openRoutes ?? []),
+    ...(addressCheck?.openRoutes ?? []),
+    ...(recordings?.openRoutes ?? []),
+  ];
   openLists.set(server, open);
   registerHealthRoute(server, opts.version);
   if (opts.api !== undefined) {
@@ -171,5 +182,6 @@ export function createOperatorServer(opts: OperatorServerOptions): FastifyInstan
   }
   ui?.register(server);
   addressCheck?.register(server);
+  recordings?.register(server);
   return server;
 }

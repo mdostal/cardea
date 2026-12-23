@@ -68,6 +68,23 @@ export interface CallRecorder {
    * Resolves when the carrier no longer has it, also when it was already gone.
    */
   delete?(recordingId: string): Promise<void>;
+  /**
+   * Streams a finished recording from the carrier, nothing copied to disk (s7-recording-playback). A
+   * `range` (one `bytes=` range) is passed on; the answer says whether the carrier honoured it. Absent
+   * when the carrier offers no playback.
+   */
+  fetch?(recordingId: string, opts?: { range?: string; signal?: AbortSignal }): Promise<RecordingAudio>;
+}
+
+/** A recording as the carrier sends it: the audio itself, never written anywhere by Cardea. */
+export interface RecordingAudio {
+  /** 206 when the carrier answered the range asked for, 200 for the whole recording. */
+  status: 200 | 206;
+  contentType: string;
+  contentLength?: number;
+  /** The carrier's `Content-Range` of a 206. */
+  contentRange?: string;
+  body: ReadableStream<Uint8Array>;
 }
 
 export interface RecordingPath {

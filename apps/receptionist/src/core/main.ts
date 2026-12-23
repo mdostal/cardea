@@ -90,13 +90,15 @@ import type {
   UiAuditKind,
   WizardServices,
 } from '../operations/types.js';
+import { recordingPlaybackMount } from '../http/recording-playback.js';
 import { addressCheckMount } from '../operator-address/check.js';
+import { playRecording } from '../recording/playback.js';
 import { createOperatorHosts } from '../operator-address/hosts.js';
 import { createOperatorAddressService } from '../operator-address/service.js';
 import { meetingDialDoctorFindings } from '../phone/meeting-dial.js';
 import { createPhoneSetup } from '../phone/setup.js';
 import { phoneDoctorFindings } from '../phone/setup-state.js';
-import { PUBLIC_BASE_URL_KEY, readInstallSetting, storedPhoneWiring } from '../phone/stored.js';
+import { PUBLIC_BASE_URL_KEY, readInstallSetting, storedPhoneWiring, storedRecorder } from '../phone/stored.js';
 import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
 import { publicRoutePath } from '../public/route-grammar.js';
@@ -365,6 +367,29 @@ export function instanceServices(
     tunnelStatus: readTunnelStatus,
     knowledge: (home, slug) => openKnowledge(mechanism, home, slug),
     dataHandling: (home, slug) => openDataHandling(mechanism, home, slug),
+    // Streams a call's audio from the carrier with the stored key (s7-recording-playback).
+    recordingPlayback: (home, slug, callId, playOpts) =>
+      playRecording(
+        {
+          callRecords: coreServices.callRecords,
+          async recorder(h, s) {
+            const runtime = mechanism.open(h);
+            try {
+              return {
+                recorder: await storedRecorder({ slug: s, runtime, registry: mechanism.registry }),
+                close: () => runtime.close(),
+              };
+            } catch (error) {
+              await runtime.close();
+              throw error;
+            }
+          },
+        },
+        home,
+        slug,
+        callId,
+        playOpts,
+      ),
     contactsSink: (home, slug) => openContactsSink(mechanism, home, slug),
     accountMemory: (home, slug) => openAccountMemory(mechanism, home, slug),
     callerCards: (home, slug) => openCallerCards(mechanism, home, slug),
@@ -889,6 +914,9 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         }),
         events: streams,
         addressCheck: addressCheckMount(home),
+        ...(services.recordingPlayback === undefined
+          ? {}
+          : { recordings: recordingPlaybackMount({ home, play: services.recordingPlayback }) }),
         ...(mount === undefined ? {} : { mount }),
       });
     } catch (error) {
