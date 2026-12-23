@@ -30,12 +30,7 @@ import {
   openExtensionChrome,
   signInSteps,
 } from './extension/chrome.js';
-import {
-  type GoogleMeetLiveKit,
-  type GoogleMeetRoomSound,
-  googleMeet,
-  type MeetBrowser,
-} from './google-meet.js';
+import { type GoogleMeetLiveKit, type GoogleMeetRoomSound, googleMeet, type MeetBrowser } from './google-meet.js';
 import type { JoinErrorInfo } from './join-error.js';
 import {
   BOT_TOOLS,

@@ -52,6 +52,8 @@ export interface DoorView {
   captions?: 'on' | 'off';
   /** The receptionist's voice is in the page (installVoice ran). */
   voice: boolean;
+  /** Outside the call: why, as meetPage's `read` tells it (removed, ended, or a dialog over the page). */
+  exit?: 'removed' | 'ended' | 'overlay';
 }
 
 export type DoorAction = '' | 'join' | 'unmute' | 'captions' | 'leave';
@@ -95,6 +97,11 @@ export function meetDoor(act: DoorAction): DoorView {
     voice: Boolean(window.cardeaVoice),
   };
   if (join) view.door = /ask/i.test(name(join)) ? 'ask' : 'join';
+  if (!view.inside) {
+    if (said(/^you(?:.ve| have| were) (?:been )?removed from the meeting$/i)) view.exit = 'removed';
+    else if (said(/^the meeting has ended$/i)) view.exit = 'ended';
+    else if (Array.from(document.querySelectorAll('[role="dialog"]')).some(shown)) view.exit = 'overlay';
+  }
   if (captionsOff) view.captions = 'on';
   else if (captionsOn) view.captions = 'off';
   if (act === 'join') join?.click();

@@ -470,6 +470,8 @@ For each meeting Cardea starts that Chrome on the hidden display as a person wou
 
 When the extension does not connect, doctor and a failed join say so and print the steps above; when it is from another Cardea version, they ask you to reload it at `chrome://extensions`. When Meet shows the profile signed out or as a guest (a name field), the join is refused with `sign_in_required` and doctor prints how to sign in again. Cardea never joins as a guest.
 
+Two things work only in `attach` and `launch` mode for now. The extension does not carry livekit-client, so with the joiner's `speech: voice_runtime` an extension join hears the meeting by captions. Host controls are not among its page calls either, so it never removes recorders or ends the call for everyone; it leaves alone.
+
 The steps below are for `attach` mode, where Cardea steers the same kind of Chrome through a debugging port and can sign in with a password (D102).
 
 1. Install `google-chrome-stable` on the Linux machine that runs Cardea, and a hidden display program: `gamescope` on a machine with a GPU, or `Xvfb` anywhere (servers included). `cardea doctor` says which one is missing and how to install it. Configure the receptionist's voice with `cardea settings wizard studio tts`. Use English Meet controls and captions.

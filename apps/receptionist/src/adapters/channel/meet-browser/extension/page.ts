@@ -4,7 +4,7 @@
 import { CHARACTER_DEFAULT_BACKGROUND, type CharacterState } from '../../../../character/format.js';
 import type { JoinRefusal } from '../../../../contracts/meeting.js';
 import type { MeetCameraConfig } from '../camera.js';
-import { installVoice, snapshot } from '../meet-page.js';
+import { installVoice, others, snapshot } from '../meet-page.js';
 import { installReceivers, toggleCapture } from '../remote-audio.js';
 import { readRooms } from '../rooms.js';
 import type { ExtensionLink, ExtensionTab } from './bridge.js';
@@ -68,11 +68,13 @@ export function extensionMeetPage(link: ExtensionLink, capture = false, pause = 
   };
   return {
     tab: meetTab,
+    admitted: () => admitted,
     async enter(
       url: string,
       displayName: string,
       waiting: () => void,
       camera?: MeetCameraConfig,
+      _liveKit?: { client: string },
     ): Promise<JoinRefusal | undefined> {
       // The live face needs code that the extension does not carry; the character's stills are used.
       const { liveFace: _face, ...stills } = camera ?? { background: CHARACTER_DEFAULT_BACKGROUND, states: {} };
@@ -105,7 +107,8 @@ export function extensionMeetPage(link: ExtensionLink, capture = false, pause = 
     /** What the tab shows about breakout rooms; with `act`, presses that prompt's button. */
     rooms: (act?: 'join' | 'return') => current().evaluate(readRooms, act ?? ''),
     async read() {
-      if (!(await door()).inside) return undefined;
+      const view = await door();
+      if (!view.inside) return view.exit ?? ('lost' as const);
       return current().evaluate(snapshot);
     },
     /** Queues raw 24 kHz 16-bit mono PCM on the page's audio clock (live voice runtimes). */
@@ -127,7 +130,16 @@ export function extensionMeetPage(link: ExtensionLink, capture = false, pause = 
     setCameraState: async (state: CharacterState) => {
       await current().evaluate(cameraState, state);
     },
-    async leave() {
+    // The extension does not carry livekit-client: the join stays on captions (google-meet.ts never opens a room).
+    joinLiveKit: async (_join: { serverUrl: string; accessToken: string }): Promise<void> => {
+      throw new Error('LiveKit is not loaded on this page');
+    },
+    leaveLiveKit: async () => {},
+    others: () => current().evaluate(others),
+    // Host controls are not page calls yet, so the receptionist never ends the call for everyone or clears the room.
+    hosts: async () => false,
+    clearRoom: async (_everyone: boolean) => {},
+    async leave(_everyone = false) {
       const open = tab;
       if (!open) return;
       if (admitted && !open.gone.aborted) {

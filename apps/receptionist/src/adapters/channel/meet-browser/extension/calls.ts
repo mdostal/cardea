@@ -3,7 +3,7 @@
 
 import { knockDialog } from '../admission.js';
 import { readPanel, writePanel } from '../chat.js';
-import { installVoice, snapshot } from '../meet-page.js';
+import { installVoice, others, snapshot } from '../meet-page.js';
 import { installReceivers, toggleCapture } from '../remote-audio.js';
 import { readRooms } from '../rooms.js';
 import {
@@ -34,6 +34,7 @@ export const PAGE_CALLS = Object.freeze({
   knockDialog,
   meetAccount,
   meetDoor,
+  others,
   readPanel,
   writePanel,
   readRooms,

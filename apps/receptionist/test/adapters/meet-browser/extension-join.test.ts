@@ -268,3 +268,25 @@ it('queues live microphone PCM in the page through the voicePcm page call', asyn
     await x.win.happyDOM.close();
   }
 });
+
+it('tells why it is out of the call, as meetPage does, and never acts as host or joins LiveKit', async () => {
+  const x = extension(PREJOIN);
+  try {
+    await x.page.enter(link, 'Example Desk', () => {});
+    expect(x.page.admitted()).toBe(true);
+    expect(await x.page.hosts()).toBe(false);
+    await expect(x.page.joinLiveKit({ serverUrl: 'wss://example.test', accessToken: 'x' })).rejects.toThrow();
+    for (const [html, why] of [
+      ["<h1>You've been removed from the meeting</h1>", 'removed'],
+      ['<h1>The meeting has ended</h1>', 'ended'],
+      ['<div role="dialog">Something went wrong</div>', 'overlay'],
+      ['<p>Loading</p>', 'lost'],
+    ] as const) {
+      x.show(html);
+      expect(await x.page.read()).toBe(why);
+    }
+  } finally {
+    await x.page.leave();
+    await x.win.happyDOM.close();
+  }
+});
