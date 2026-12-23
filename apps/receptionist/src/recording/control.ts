@@ -62,7 +62,7 @@ export interface RecordingSessions {
   /** `recording` or `stopped` for a live session; undefined for one that is not live here. */
   state(sessionId: string): 'recording' | 'stopped' | undefined;
   mode(sessionId: string): RecordingMode | undefined;
-  /** Keeps one line of the transcript; a no-op once recording stopped. */
+  /** Keeps one line of the transcript, stamped with its offset from the session's start; a no-op once recording stopped. */
   noteTurn(sessionId: string, role: StoredTurn['role'], text: string, speaker?: string): void;
   /**
    * Starts the carrier recording for a session, once, unless recording already stopped. A start
@@ -121,6 +121,8 @@ interface Entry {
   state: 'recording' | 'stopped';
   live: boolean;
   turns: StoredTurn[];
+  /** When the session opened, in the clock's milliseconds: each turn's `atMs` counts from here. */
+  openedAt: number;
   stoppedAtTurn?: number;
   audio?: Promise<AudioHandle | undefined>;
   /** Every carrier recording of the call, in order. */
@@ -160,6 +162,8 @@ export function createRecordingSessions(
     /** Test seam for the retries of an unconfirmed stop. */
     later?: Later;
     warn?(error: unknown, message: string): void;
+    /** The clock the turn times are read from. */
+    clock?: { now(): number };
     /** The carrier did not start the recording the call was announced with; it keeps a transcript only. */
     onAudioFailed?(sessionId: string): void;
   } = {},
@@ -168,6 +172,7 @@ export function createRecordingSessions(
   const ended: string[] = [];
   const warn = opts.warn ?? (() => {});
   const later = opts.later ?? realLater;
+  const clock = opts.clock ?? { now: () => Date.now() };
 
   const stopAudio = async (entry: Entry): Promise<void> => {
     const handle = await entry.audio;
@@ -220,6 +225,7 @@ export function createRecordingSessions(
         state: 'recording',
         live: true,
         turns: [],
+        openedAt: clock.now(),
         owner: sessionId,
         audioRecordingIds: [],
         stoppedByCaller: false,
@@ -237,7 +243,11 @@ export function createRecordingSessions(
     noteTurn(sessionId, role, text, speaker) {
       const entry = entries.get(sessionId);
       if (!entry?.live || entry.state !== 'recording' || text === '') return;
-      entry.turns.push({ idx: entry.turns.length, role, text, ...(speaker === undefined ? {} : { speaker }) });
+      // A line is stamped when the runtime hands it over (a text channel: when it arrived), and never
+      // earlier than the line before it, so the times rise with the order even when the clock steps back.
+      const last = entry.turns.at(-1)?.atMs ?? 0;
+      const atMs = Math.max(last, Math.round(clock.now() - entry.openedAt));
+      entry.turns.push({ idx: entry.turns.length, role, text, ...(speaker === undefined ? {} : { speaker }), atMs });
     },
     async startAudio(sessionId, start) {
       const entry = entries.get(sessionId);

@@ -80,14 +80,17 @@ icons, manifest) and nothing else: it has no runtime caching rule, so an `/api/`
 to the network. The operator listener also sends `Cache-Control: no-store` for every `/api/` response,
 including errors. The worker serves
 `index.html` for navigations outside `/api/`. A new version is downloaded in the background and takes
-over the next time the app is opened. `registerSW.js` registers it from a file, as the CSP forbids
-inline script.
+over the next time the app is opened. The bundle registers it (`src/app/service-worker.ts`, as the CSP
+forbids inline script) as `/ui/sw.js` with scope `/ui/`, named from the app's base rather than the
+page's address, so a page opened at a deep link such as `/ui/settings/setup` registers the same worker.
+The listener answers such a page's relative requests for the manifest and icons
+(`/ui/settings/manifest.webmanifest`) with the top-level file.
 
-Only the operator listener serves any of it: the manifest, the icons, `sw.js` and `registerSW.js` are
+Only the operator listener serves any of it: the manifest, the icons and `sw.js` are
 files of the shell under `/ui/`, so the worker's scope is `/ui/` and the public listener answers its
-fixed 404 for every one of them. The listener sends `index.html`, `sw.js`, `registerSW.js` and the
-manifest with `cache-control: no-cache`, so a browser checks them with the install on every open and
-an update of the install reaches the installed app; the hashed assets keep the default.
+fixed 404 for every one of them. The listener sends `index.html`, `sw.js` and the manifest with
+`cache-control: no-cache`, so a browser checks them with the install on every open and an
+update of the install reaches the installed app; the hashed assets keep the default.
 
 **Offline.** The installed app opens from the worker's copy of the shell with no network, but nothing
 it shows was ever stored, so it shows the offline screen (`src/app/Offline.tsx`) over the app: it
@@ -204,6 +207,13 @@ page naming `npm run build --workspace @cardea/operator-ui`. The public listener
   eight-character code once. When an operator address is set (see "A phone on the network" below),
   it also prints that address for a phone and a QR code of the address only, never of the code: scan
   it, then type the code on the phone's sign-in screen. Without an address the printout is unchanged.
+  On a brand-new install, `cardea setup browser` (PANT-3320) is the one command: it prepares the
+  home with no receptionist, starts Cardea in that window, and prints `<address>/ui/settings/setup`
+  with a code that reaches the install's receptionists (none yet). It runs only at a terminal, like
+  `cardea ui pair`. Signed in with no receptionist, Live sends the browser to the setup wizard once;
+  the wizard's `receptionist.add` creates the first receptionist and extends the session to it, and
+  the receptionist list is read again on each move until one exists. Keys are still typed at a
+  terminal, where the wizard shows the command.
   The screen posts `{code, device, remember}` as JSON to
   `POST /api/v1/ui/session`, the one route without a bearer. That route accepts only a same-origin
   JSON request with a Host the listener answers to, is rate limited, and answers every failure with

@@ -177,6 +177,7 @@ export function wireRecording(
   recorder?: CallRecorder,
   runtimeAudioRecording = PATHS[path].runtimeAudioRecording,
   later?: Later,
+  clock?: { now(): number },
 ): Wired {
   const warnings: string[] = [];
   const changes: RecordingChange[] = [];
@@ -184,6 +185,7 @@ export function wireRecording(
   const sessions = createRecordingSessions({
     warn: (_error, message) => warnings.push(message),
     ...(later === undefined ? {} : { later }),
+    ...(clock === undefined ? {} : { clock }),
   });
   const audit = (change: RecordingChange) =>
     writeAudit(home.store, {

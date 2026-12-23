@@ -3,8 +3,8 @@
 // panes, every screen in the navigation on the left and the screen on the right.
 // The top bar holds the mark, the receptionist switcher, the install and devices links, "Pop out"
 // and "Sign out"; the call alert banner sits above every screen.
-import { type ComponentType, useEffect, useState } from 'react';
-import { Link, Redirect, Route, Switch, useRoute, useRouter } from 'wouter';
+import { type ComponentType, useEffect, useRef, useState } from 'react';
+import { Link, Redirect, Route, Switch, useLocation, useRoute, useRouter } from 'wouter';
 import type { ReceptionistSummary } from '../api/operations';
 import { signOut } from '../api/sign-out';
 import { Button } from '../components/Button';
@@ -13,6 +13,7 @@ import { StatusLine } from '../components/StatusLine';
 import { CallAlerts } from '../notify/CallAlerts';
 import { DEVICES_PATH, Devices } from '../screens/Devices';
 import { INSTALL_PATH, InstallHint } from '../screens/InstallHint';
+import { SETUP_PATH } from '../screens/Settings';
 import { InstallCard } from './InstallCard';
 import { MoreItem } from './MoreSheet';
 import { useMediaQuery, WIDE } from './media';
@@ -66,7 +67,20 @@ function Switcher() {
   const { slug, select } = useSelection();
   const [list, setList] = useState<readonly ReceptionistSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [location, navigate] = useLocation();
+  // A new install has no receptionist yet (PANT-3320): Live sends the operator to the setup wizard once,
+  // and the list is read again on every move until the wizard has created the first one.
+  const none = list?.length === 0;
+  const reread = none ? location : null;
+  const sentToSetup = useRef(false);
 
+  useEffect(() => {
+    if (!none || location !== HOME || sentToSetup.current) return;
+    sentToSetup.current = true;
+    navigate(SETUP_PATH, { replace: true });
+  }, [none, location, navigate]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `reread` changes only to read the list again.
   useEffect(() => {
     let live = true;
     client.call('receptionist.list', {}).then(
@@ -79,7 +93,7 @@ function Switcher() {
     return () => {
       live = false;
     };
-  }, [client]);
+  }, [client, reread]);
 
   useEffect(() => {
     const first = list?.[0];
