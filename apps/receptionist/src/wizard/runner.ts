@@ -327,7 +327,7 @@ async function askStep(
         const secret = await prompter.askSecret(field);
         if (secret === undefined) {
           secrets.delete(field.name);
-          later = !keyMayBeEmpty(opts, step, field, answers) && (await givenLater(opts, prompter, field, answers));
+          later = field.required && (await givenLater(opts, prompter, field, answers));
           answers[field.name] = later ? SECRET_LATER : '';
         } else {
           secrets.set(field.name, secret);

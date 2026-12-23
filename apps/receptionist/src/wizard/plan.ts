@@ -316,7 +316,7 @@ function adapterStep(
 ): ResolvedStep {
   // During setup every required key may wait (PANT-3163); a settings run on one piece is where it is given.
   const mayWait = setup || keyMayWait(adapter);
-  // An optional key its step insists on (a key, or a yes to copy one) may wait during setup too.
+  // An optional key its step insists on (a key, or a yes to copy one) may wait in the browser setup too.
   const insisted = setup && step.check !== undefined;
   const view: PlanStep = {
     id: adapterFieldKey(adapter.id, step.id),
