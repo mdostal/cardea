@@ -460,10 +460,10 @@ The browser joiner opens Google Meet in an ordinary Google Chrome Stable on a hi
 
 ### Google Meet in Chrome
 
-By default (`google_meet_chrome` is `extension`, D96) Cardea joins Google Meet through a small Cardea extension in the receptionist's own Chrome profile, signed in once by you. Set it up once:
+With `google_meet_chrome` set to `extension` (D96), Cardea joins Google Meet through a small Cardea extension in the receptionist's own Chrome profile, signed in once by you. Set it up once:
 
 1. Install `google-chrome-stable` and a hidden display program as in step 1 below, and configure the voice.
-2. Run `cardea meetings joiners add studio channel.meet-browser` and approve it at the terminal. `cardea doctor` (and the joiner's setup text) prints the command that opens the receptionist's Chrome and the folder of the extension, `<adapter dir>/meet-extension`.
+2. Save `{"google_meet_chrome":"extension"}` in `meet.json`. Run `cardea meetings joiners add studio channel.meet-browser --settings meet.json` and approve it at the terminal. `cardea doctor` (and the joiner's setup text) prints the command that opens the receptionist's Chrome and the folder of the extension, `<adapter dir>/meet-extension`.
 3. In that window sign in to the receptionist's Google account, go to `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and pick that folder. Close the window and run `cardea doctor` again.
 
 For each meeting Cardea starts that Chrome on the hidden display as a person would: no automation, test or debugging switch, no debugging port, and no extension loaded from the command line. The extension opens the meeting in a window of its own and acts only there. It has the `scripting`, `webNavigation` and `alarms` permissions and access to `https://meet.google.com/*` only; it cannot read cookies, other sites or other tabs. It talks to Cardea over a WebSocket on `127.0.0.1` (port `extension_port`, default 47831), says a token Cardea wrote into it, and runs only the page calls of its own table: Cardea sends call names, never code. Your Google sign-in stays in Chrome; Cardea never reads it and asks for no password in this mode.
@@ -488,7 +488,7 @@ Run `cardea doctor` to check local prerequisites. It proves the display by start
 
 In attach mode, for each meeting Cardea opens that receptionist's Chrome itself, on the hidden display: an ordinary Google Chrome Stable window on the signed-in profile, started without any test or automation switch (no `--enable-automation`, no headless mode, no test build, no `--no-sandbox`). It steers the window through a debugging port that Chrome picks and binds to `127.0.0.1`; any other address is refused before Chrome starts. Leaving the meeting quits that Chrome, which closes the port. If another Chrome already holds the profile, the sign-in driver refuses to use that window. Close the sign-in window before a meeting: Cardea cannot use the profile while a window it did not start holds it. While the debugging port is open, Chrome tells pages that it is remote-controlled (`navigator.webdriver`), so a meeting service can still notice it. Cardea does not hide that.
 
-The joiner setting `google_meet_chrome` says how Meet is opened: `extension` (the default, above), `attach` (the debugging port, above) or `launch`, which starts Chrome under test control through Playwright. Google turns `launch` away; it is kept for tests, and it never gets a display: the hidden display is for extension and attach mode only. Choose one with `--settings <file>` and, for example, `{"google_meet_chrome": "attach"}`.
+The joiner setting `google_meet_chrome` says how Meet is opened: `extension` (opt-in), `attach` (the default, using the debugging port) or `launch`, which starts Chrome under test control through Playwright. Google turns `launch` away; it is kept for tests, and it never gets a display: the hidden display is for extension and attach mode only. Choose one with `--settings <file>` and, for example, `{"google_meet_chrome": "attach"}`.
 
 #### When a Meet join fails
 

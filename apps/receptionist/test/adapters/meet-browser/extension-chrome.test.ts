@@ -6,6 +6,7 @@ import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TtsAdapter } from '@cardea/conversation';
 import { expect, it, vi } from 'vitest';
+import { ProfileInUseError } from '../../../src/adapters/channel/meet-browser/attach.js';
 import { profileOf } from '../../../src/adapters/channel/meet-browser/chrome.js';
 import { meetBrowserDescriptor } from '../../../src/adapters/channel/meet-browser/descriptor.js';
 import type { DisplayHold } from '../../../src/adapters/channel/meet-browser/display.js';
@@ -116,18 +117,17 @@ it('connects to the extension in the Chrome it started on the display, and stops
   expect(link.released()).toBe(1);
 });
 
-it('uses the Chrome already open with the extension, without starting another', async () => {
+it('refuses the operator’s connected Chrome without opening a meeting or probe', async () => {
   const link = bridge('connected', true);
   const browser = chrome();
   const hold = display();
-  const opened = await openExtensionChrome(desk(), {
+  await expect(openExtensionChrome(desk(), {
     port: 47_831,
     display: hold,
     binary: '/usr/bin/google-chrome-stable',
     spawn: browser.spawn,
     bridge: link.open,
-  });
-  await opened.close();
+  })).rejects.toThrow(ProfileInUseError);
   expect([browser.started.length, hold.acquired, browser.kills.length, link.released()]).toEqual([0, 0, 0, 1]);
 });
 
@@ -166,7 +166,7 @@ const voice: TtsAdapter = {
   speak: async () => ({ audio: Buffer.alloc(0), format: 'wav' }),
 };
 
-/** Doctor's check of a receptionist in extension mode (the default), with Chrome on PATH. */
+/** Doctor's check of a receptionist in extension mode, with Chrome on PATH. */
 async function doctor(open: () => Promise<ExtensionChrome>) {
   const dir = desk();
   const bin = join(testHomeRoot(), 'bin');
@@ -180,7 +180,7 @@ async function doctor(open: () => Promise<ExtensionChrome>) {
     openExtensionChrome: open,
     proveDisplay: async () => true,
   });
-  const channel = (await descriptor.create({ id: 'studio', dir } as Parameters<typeof descriptor.create>[0], {})) as {
+  const channel = (await descriptor.create({ id: 'studio', dir } as Parameters<typeof descriptor.create>[0], { google_meet_chrome: 'extension' })) as {
     check(depth: 'usable'): Promise<JoinerCheck>;
     setup(): string;
     dispose(): Promise<void>;
@@ -234,4 +234,10 @@ it('doctor says how to load the extension when it is missing', async () => {
     reason: "the Cardea Meet extension is not connected in the receptionist's Chrome profile.",
     fix: 'Load unpacked from the folder.',
   });
+});
+
+it('doctor reports an unknown account without claiming a signed-in profile', async () => {
+  const unknown = opened('unknown');
+  expect((await doctor(unknown.open)).result).toMatchObject({ok:false, reason:expect.stringMatching(/unknown/)});
+  expect(unknown.closed.count).toBe(1);
 });

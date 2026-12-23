@@ -9,7 +9,7 @@ import type { StreamingStt } from '../../../contracts/meeting.js';
 import type { LiveChatLine } from '../../../meetings/chat/types.js';
 import type { CheckedJoiner, JoinerCheck } from '../../../meetings/joiner-check.js';
 import { profileAccount } from './account.js';
-import { openAttachedChrome, proveDisplay } from './attach.js';
+import { openAttachedChrome, ProfileInUseError, proveDisplay } from './attach.js';
 import type { MeetCameraConfig } from './camera.js';
 import { chromeForScope, openChrome, profileReady } from './chrome.js';
 import { connectBot, loopbackFetch, type OpenWire } from './client.js';
@@ -266,7 +266,7 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
         id: 'bot',
         title: 'Joining meetings by link',
         help: [
-          ...meetChromeText('extension'),
+          ...meetChromeText('attach'),
           'In attach mode (google_meet_chrome attach) set google_account and bind joiner.google_password for hidden sign-in.',
           '',
           'For Zoom and Teams:',
@@ -407,7 +407,14 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
             const meet = await openExtension(scope.dir).then(
               async (opened) => {
                 try {
-                  return (await opened.account()) === 'signed_out'
+                  const status = await opened.account();
+                  if (status === 'unknown')
+                    return {
+                      ok: false as const,
+                      reason: "The receptionist's Google sign-in status is unknown.",
+                      fix: signInSteps(scope.dir),
+                    };
+                  return status === 'signed_out'
                     ? {
                         ok: false as const,
                         reason:
@@ -420,7 +427,9 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
                 }
               },
               (error: unknown) =>
-                error instanceof ExtensionMissingError
+                error instanceof ProfileInUseError
+                  ? { ok: false as const, reason: error.message, fix: 'Close the sign-in window and run cardea doctor again.' }
+                  : error instanceof ExtensionMissingError
                   ? { ok: false as const, reason: `${error.message}.`, fix: error.fix }
                   : error instanceof NoDisplayError
                     ? {

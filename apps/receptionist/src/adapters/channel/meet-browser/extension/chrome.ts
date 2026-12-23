@@ -10,8 +10,10 @@
 //   permission to.
 // - Chrome draws on the service's display (display.ts), as in attach mode.
 import { type ChildProcess, spawn } from 'node:child_process';
+import { lstatSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Page } from 'playwright-core';
-import { DESKTOP_SAFE_SWITCHES } from '../attach.js';
+import { DESKTOP_SAFE_SWITCHES, ProfileInUseError } from '../attach.js';
 import { chromeForScope, profileOf, profileReady, signInCommand } from '../chrome.js';
 import type { DisplayHold } from '../display.js';
 import type { MeetBrowser } from '../google-meet.js';
@@ -108,25 +110,25 @@ function exited(child: ChildProcess, ms: number): Promise<boolean> {
   });
 }
 
-/**
- * The receptionist's Chrome with the Cardea extension connected: started if it is not already running
- * (the extension is then already there), and stopped again on close if Cardea started it.
- */
+/** Only a Chrome started here may open meeting or doctor windows. */
 export async function openExtensionChrome(dir: string, opts: ExtensionChromeOptions): Promise<ExtensionChrome> {
   const binary = opts.binary ?? chromeForScope(dir);
   if (!binary || !profileReady(dir) || (process.env.CARDEA_TEST === '1' && !opts.binary))
     throw new Error('Meet profile unavailable');
+  // Chrome's lock is a symlink to a host/PID string, so existsSync would miss it.
+  if (lstatSync(join(profileOf(dir), 'SingletonLock'), { throwIfNoEntry: false })) throw new ProfileInUseError();
   const identity = writeExtension(dir, opts.port);
   const { link, release } = await (opts.bridge ?? acquireBridge)(identity);
   let child: ChildProcess | undefined;
   try {
-    if (link.state() !== 'connected') {
+    if (link.state() === 'connected') throw new ProfileInUseError();
       const { env } = await opts.display.acquire();
       const { args } = extensionCommand(dir, binary);
-      // A Chrome already open on the profile takes this over and this one exits; its extension connects.
+      if (link.state() === 'connected') throw new ProfileInUseError();
       child = (opts.spawn ?? spawn)(binary, args, { env, stdio: 'ignore' });
       child.on('error', () => {});
       const state = await link.waitFor(opts.connectMs ?? CONNECT_MS);
+      if (gone(child)) throw child.exitCode === 0 ? new ProfileInUseError() : new Error('Chrome did not start');
       if (state !== 'connected')
         throw new ExtensionMissingError(
           state,
@@ -134,7 +136,6 @@ export async function openExtensionChrome(dir: string, opts: ExtensionChromeOpti
             ? `Open the receptionist's Chrome with: ${signInCommand(dir)} Go to chrome://extensions and reload Cardea Meet, close the window, then run cardea doctor again.`
             : extensionSteps(dir, identity.folder),
         );
-    }
   } catch (error) {
     await stop(child);
     await release();
