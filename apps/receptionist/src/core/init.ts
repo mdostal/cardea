@@ -19,6 +19,7 @@
 // killed run left half made. A directory with no row that still holds `setup.pending` is never
 // adopted, because its protected values were never stored: when it passes the adoption checks it is
 // removed and built again, and when it does not it is refused and left as it is.
+
 import { closeSync, constants, lstatSync, readFileSync, renameSync, rmSync, type Stats, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DoctorFinding } from '@cardea/conversation';
@@ -38,6 +39,7 @@ import type {
   OperationServices,
   ReceptionistSummary,
 } from '../operations/types.js';
+import { improveStore } from '../settings/improve-store.js';
 import type { TypeId } from '../settings/schema.js';
 import { type SeedChoices, seedSettings } from '../settings/service.js';
 import {
@@ -795,7 +797,7 @@ export async function listReceptionists(home: HomePath): Promise<ReceptionistSum
  * registry and the receptionist handles of a home stay open until `close`, one set per home, and only
  * the named receptionist's own file is opened (D10).
  */
-export function createCallRecordsService(): Pick<OperationServices, 'callRecords'> & {
+export function createCallRecordsService(): Pick<OperationServices, 'callRecords' | 'improveHistory'> & {
   publicKnowledge(home: HomePath, slug: Slug): Promise<PublicKnowledgeReader>;
   /** Says which receptionist's public knowledge is not what its entries give; with `fix`, rebuilds each. */
   publicKnowledgeFindings(home: HomePath, opts?: { fix?: boolean }): Promise<DoctorFinding[]>;
@@ -817,6 +819,7 @@ export function createCallRecordsService(): Pick<OperationServices, 'callRecords
   return {
     callRecords: async (home, slug) => callRecordsFromStores(await storesOf(home))(slug),
     publicKnowledge: async (home, slug) => publicKnowledgeFor(await (await storesOf(home)).get(slug)),
+    improveHistory: async (home, slug, by, callId) => improveStore(await (await storesOf(home)).get(slug), by, callId),
     async publicKnowledgeFindings(home, { fix = false } = {}) {
       const stores = await storesOf(home);
       const findings: DoctorFinding[] = [];
@@ -879,10 +882,11 @@ export const { publicKnowledgeFindings, publicKnowledge } = records;
  */
 export const coreServices: Pick<
   OperationServices,
-  'listReceptionists' | 'callRecords' | 'publicKnowledge' | 'doctorFix'
+  'listReceptionists' | 'callRecords' | 'publicKnowledge' | 'doctorFix' | 'improveHistory'
 > = {
   listReceptionists,
   callRecords: records.callRecords,
+  improveHistory: records.improveHistory,
   publicKnowledge: records.publicKnowledge,
   doctorFix: (home) => records.publicKnowledgeFindings(home, { fix: true }),
 };

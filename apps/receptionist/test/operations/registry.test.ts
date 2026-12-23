@@ -37,6 +37,10 @@ const NOT_SECRET: Record<string, readonly string[]> = {
   // The install's public VAPID key, which every browser that subscribes to push is given (s12-push).
   'ui.push.key': ['public_key'],
   // Which things to try a test call has to pass, and whether it did: marks, never a password.
+  // Whether a read-only token for a private update source is stored, never the token (PANT-3318).
+  'update.mode': ['tokenStored'],
+  'update.window': ['tokenStored'],
+  'update.source': ['tokenStored'],
   'meetings.test_call': ['pass_numbers', 'passed'],
   'meetings.test_call.correct': ['pass_numbers', 'passed'],
   'meetings.test_call.result': ['pass_numbers', 'passed'],

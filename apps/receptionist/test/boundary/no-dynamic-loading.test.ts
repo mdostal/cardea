@@ -32,6 +32,8 @@ const DIRECTORY_LISTERS: Readonly<Record<string, string>> = {
   [join('data-handling', 'recordings.ts')]: 'the local recording files of a call being erased',
   [join('room-sound', 'clips.ts')]:
     "the operator's own room sound clips of a kind in the install (WAV files, never code)",
+  [join('update', 'source.ts')]: 'the release archives in a folder update source (data, verified before use)',
+  [join('update', 'verify.ts')]: 'the trusted Ed25519 public keys in release-keys/ (PEM files, never code)',
 };
 
 const LISTING_CALLS = ['readdir', 'readdirSync', 'opendir', 'opendirSync', 'glob', 'globSync'];

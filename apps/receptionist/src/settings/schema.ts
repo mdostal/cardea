@@ -46,6 +46,7 @@ import {
   type PronunciationMap,
 } from '../speech/pronunciation.js';
 import { contextAsksBlock } from './context-asks.js';
+import { improveBlock } from './improve.js';
 import { personaBlock } from './persona.js';
 
 export {
@@ -753,6 +754,8 @@ export const settingsDocument = z.strictObject({
   persona: personaBlock.optional(),
   /** The operator's lines a context-first ask is built from (PANT-2946, S13.8, G29). Protected (D41). */
   context_asks: contextAsksBlock.optional(),
+  /** The improvement loop (PANT-3316, D106). `improve.auto.*` are protected keys (D41). */
+  improve: improveBlock.optional(),
 });
 
 export type SettingsDocument = z.infer<typeof settingsDocument>;
