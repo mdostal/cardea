@@ -10,7 +10,7 @@
 // push service's (headless Chromium has no push service, and the run has no network), and the notification is
 // clicked from inside the service worker, where `focus()` is given the window, as a person's click would.
 import { join } from 'node:path';
-import { type Browser, type BrowserContext, chromium, type Page } from 'playwright-core';
+import { type BrowserContext, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { waitFor } from '../../receptionist/test/support/fake-carrier-net.js';
 import { SLUG } from '../../receptionist/test/support/fake-providers.js';
@@ -29,7 +29,6 @@ const WAIT_SECONDS = 5;
 const pushService = createFakePushService();
 let phone: LivePhone;
 let ca: RunCa;
-let browser: Browser;
 let context: BrowserContext;
 let page: Page;
 let origin: URL;
@@ -56,20 +55,28 @@ beforeAll(async () => {
       // An address set from a file waits for a person at the terminal (D41): they approve it here.
       const pending = /cardea approve (\S+?)\.?$/m.exec(printed)?.[1];
       if (pending === undefined) return;
-      const approved = await h.run(['approve', pending], { confirm: true, isTerminal: true });
+      const approved = await h.run(['approve', pending], {
+        isTerminal: true,
+        ask: async (question) => /Type "([A-Z0-9]+)" to apply this change/.exec(question)?.[1] ?? '',
+      });
       if (approved.err !== '' || approved.exitCode !== 0) throw new Error(approved.err || approved.out);
     },
   });
   undo.push(() => phone.close());
-  browser = await chromium.launch({
+  // A profile of its own, as a phone's browser has: an incognito window cannot install an app.
+  context = await chromium.launchPersistentContext(join(testHomeRoot(), 'phone-profile'), {
     args: [
       '--disable-gpu',
       `--host-resolver-rules=MAP ${PHONE_HOST} 127.0.0.1`,
       `--ignore-certificate-errors-spki-list=${ca.spki}`,
     ],
     executablePath: process.env.CARDEA_UI_E2E_CHROMIUM || undefined,
+    viewport: PHONE,
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 3,
   });
-  undo.push(() => browser.close());
+  undo.push(() => context.close());
 });
 
 afterAll(async () => {
@@ -93,7 +100,6 @@ it('S12.13: the operator address from the wizard is a secure, installable app fo
   }
 
   const subscription = pushService.subscribe();
-  context = await browser.newContext({ viewport: PHONE, isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
   await context.grantPermissions(['notifications'], { origin: origin.origin });
   await context.addInitScript((made) => {
     // The fake push service's subscription in place of the browser's own push service; the key it was asked
