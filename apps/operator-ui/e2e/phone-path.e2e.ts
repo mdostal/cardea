@@ -17,6 +17,7 @@ import { SLUG } from '../../receptionist/test/support/fake-providers.js';
 import { createFakePushService } from '../../receptionist/test/support/fake-push.js';
 import { freePort } from '../../receptionist/test/support/free-port.js';
 import { type LivePhone, livePhone, until } from '../../receptionist/test/support/live-phone.js';
+import { testHomeRoot } from '../../receptionist/test/support/test-home.js';
 import { atTerminal, httpsProxy, makeRunCa, PHONE_HOST, type RunCa, trustInProcess } from './phone-path-support.js';
 
 const CLI = join(import.meta.dirname, '../../receptionist/dist/cli/main.js');
@@ -32,30 +33,29 @@ let browser: Browser;
 let context: BrowserContext;
 let page: Page;
 let origin: URL;
+let operatorPort: number;
 const undo: (() => Promise<void> | void)[] = [];
 
 beforeAll(async () => {
-  const operatorPort = await freePort();
+  operatorPort = await freePort();
   const proxyPort = await freePort();
   origin = new URL(`https://${PHONE_HOST}:${proxyPort}`);
+  // The operator's reverse proxy and its certificate are there before the wizard checks the address.
+  ca = makeRunCa(join(testHomeRoot(), 'run-ca'));
+  undo.push(trustInProcess(ca));
+  const proxy = await httpsProxy(ca, proxyPort, operatorPort);
+  undo.push(() => proxy.close());
   phone = await livePhone({
     operatorPort,
     env: { CARDEA_PORT: String(operatorPort) },
     localNames: [PHONE_HOST],
     pushFetch: pushService.fetch,
-    answers: { 'operator_address.provider': 'own_url', 'operator_address.url': origin.origin },
+    answers: { 'operator_address.provider': 'own_url', 'operator_address.url': origin.origin, 'where.skip': false },
     async afterInit(h, printed) {
-      ca = makeRunCa(join(h.scratch, 'run-ca'));
-      undo.push(trustInProcess(ca));
-      const proxy = await httpsProxy(ca, proxyPort, operatorPort);
-      undo.push(() => proxy.close());
+      if (printed.includes('was not set up')) throw new Error(`init did not set the operator address: ${printed}`);
       // An address set from a file waits for a person at the terminal (D41): they approve it here.
       const pending = /cardea approve (\S+?)\.?$/m.exec(printed)?.[1];
-      if (pending === undefined) {
-        // init applied the address itself only after a person confirmed it; then the check ran already.
-        if (!printed.includes(origin.origin)) throw new Error(`init did not set the operator address: ${printed}`);
-        return;
-      }
+      if (pending === undefined) return;
       const approved = await h.run(['approve', pending], { confirm: true, isTerminal: true });
       if (approved.err !== '' || approved.exitCode !== 0) throw new Error(approved.err || approved.out);
     },
@@ -77,8 +77,9 @@ afterAll(async () => {
 });
 
 it('S12.13: the operator address from the wizard is a secure, installable app for a phone that trusts the run CA', async () => {
-  const stored = JSON.parse((await phone.h.run(['operator-address', 'get', '--json'])).out) as Record<string, unknown>;
-  expect(stored).toMatchObject({ provider: 'own_url', url: origin.origin });
+  const stored = (await phone.api('operator_address.get', {})).body.data as { provider: string; url: string };
+  expect(stored.provider).toBe('own_url');
+  expect(new URL(stored.url).origin).toBe(origin.origin);
 
   // Without the CA's SPKI hash the same browser build refuses the address: the trust is that flag alone.
   const untrusting = await chromium.launch({
@@ -134,7 +135,7 @@ it('S12.14: a code from a real terminal signs the phone in, a push opens its app
   const shown = await atTerminal([process.execPath, CLI, 'ui', 'pair'], {
     PATH: process.env.PATH,
     CARDEA_HOME: phone.h.home,
-    CARDEA_PORT: phone.h.seams.listen?.operator.port.toString(),
+    CARDEA_PORT: String(operatorPort),
   });
   expect(shown).toContain(`On a phone, open ${origin.origin}/ui/`);
   const code = CODE.exec(shown)?.[1];
