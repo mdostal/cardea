@@ -5,7 +5,14 @@
 // script was answered as if it named somebody. Placeholder names; the model is scripted.
 import { afterEach, describe, expect, it } from 'vitest';
 import { HOST_APOLOGY } from '../../src/channels/host.js';
-import { MEETING_UNCLEAR_LINE, meetingGoodbyeLine, meetingLanguagesLine } from '../../src/meetings/behaviour/lines.js';
+import { CLOSING_QUIET_MS } from '../../src/meetings/behaviour/behaviour.js';
+import {
+  MEETING_CLOSING_LINE,
+  MEETING_ENDING_LINE,
+  MEETING_UNCLEAR_LINE,
+  meetingGoodbyeLine,
+  meetingLanguagesLine,
+} from '../../src/meetings/behaviour/lines.js';
 import { type BehaviourHome, behaviourHome, talk } from './behaviour-rig.js';
 
 let h: BehaviourHome | undefined;
@@ -88,6 +95,27 @@ describe('manners in a hosted meeting (PANT-3314)', () => {
     expect(meetingGoodbyeLine()).toBe('Thank you for your time. Goodbye.');
     // The model is not asked, and the conversation does not end on it.
     expect(h.modelRequests()).toHaveLength(asked);
+  });
+
+  it('5. hosting, a goodbye after it said it ends the call ends it, with no second goodbye (PANT-3307)', async () => {
+    h = await behaviourHome({
+      settings: { 'meetings.stance': 'host' },
+      decisions: [{ say: 'Thank you. Goodbye!', action: { type: 'end', reason: 'caller_request' } }],
+    });
+    await h.arrive();
+    expect((await h.say('That concludes the review.')).join(' ')).toContain(MEETING_CLOSING_LINE);
+    expect(await h.say('Okay, thanks so much. Bye.')).toEqual([MEETING_ENDING_LINE]);
+    expect(await h.over()).toEqual(['ended', 'asked_to_end']);
+    expect(h.spoken()).not.toContain(meetingGoodbyeLine());
+  });
+
+  it('5. asked to leave, a goodbye while it goes gets no answer of its own (PANT-3307)', async () => {
+    h = await behaviourHome();
+    await h.arrive();
+    await h.say('Please leave the meeting.');
+    expect(await h.say('Thanks, bye.')).toEqual([]);
+    await h.pass(CLOSING_QUIET_MS + 2_000);
+    expect(await h.over()).toEqual(['ended', 'asked_to_leave']);
   });
 
   it('6. noise written as another script is not answered; a second in a row is asked about once', async () => {

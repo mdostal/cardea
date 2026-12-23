@@ -134,6 +134,8 @@ export interface MeetingPath {
    * a function where that changes while the meeting runs (`meetings.stance` `auto`, PANT-3281).
    */
   stance?: MeetingStance | (() => 'host' | 'meeting');
+  /** A host model's `end`, held back so that it first asks whether there is anything else (PANT-3307). */
+  proposeEnd?(): boolean;
   /** Puts the meeting's rules around the engine's conversations (meetings/behaviour). */
   wrap(host: ConversationHost): ConversationHost;
 }
@@ -879,7 +881,13 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           ...(takeover === undefined && meeting === undefined ? {} : { wrapEngine: steered }),
           ...(meeting === undefined
             ? {}
-            : { policy: meetingScreeningPolicy((mode) => meeting.openingLine(mode), meeting.stance ?? 'meeting') }),
+            : {
+                policy: meetingScreeningPolicy(
+                  (mode) => meeting.openingLine(mode),
+                  meeting.stance ?? 'meeting',
+                  meeting.proposeEnd,
+                ),
+              }),
         }),
       );
 
