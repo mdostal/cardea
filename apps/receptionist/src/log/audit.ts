@@ -179,10 +179,11 @@ export const MEETING_ACTIONS = [
   // Notetaker fallback (PANT-2763): the operator said the notetaker is out of a meeting, or dismissed the offer.
   'fallback_report',
   'fallback_dismiss',
-  // Cover for me (s19): one meeting's own cover set to notes or cover, or back to the role's.
+  // Cover for me (s19): one meeting's own cover set to notes or cover, or back to the role's; or only its N.
   'cover_notes',
   'cover_cover',
   'cover_unset',
+  'cover_minutes',
 ] as const;
 export type MeetingAction = (typeof MEETING_ACTIONS)[number];
 

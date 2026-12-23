@@ -903,6 +903,25 @@ export type MeetingActionResult = { ok: true; id: string; state: MeetingStoreSta
 export type MeetingModeResult =
   { ok: true; id: string; mode: import('../meetings/networking/store.js').MeetingMode; changed: boolean } | Refused;
 
+/** One meeting's own cover setting as it is asked for (s19): `unset` follows the role again. */
+export interface MeetingCoverChange {
+  id: string;
+  mode?: 'notes' | 'cover' | 'unset';
+  after_minutes?: number | 'unset';
+}
+
+/** What a meeting does when the operator is late (s19), and where each value comes from. */
+export type MeetingCoverView = import('../meetings/cover/settings.js').EffectiveCover & {
+  /** The meeting it is for; absent when the role's own values were asked for. */
+  id?: string;
+};
+
+/** The cover a meeting runs with after `meetings.cover`, or why it was not set, in fixed text. */
+export type MeetingCoverResult = { ok: true; cover: MeetingCoverView; changed: boolean } | Refused;
+
+/** The cover of a role or one of its meetings, or why there is none, in fixed text. */
+export type MeetingCoverStatusResult = { ok: true; cover: MeetingCoverView } | Refused;
+
 /** The operator's answer to an intro waiting in a meeting (PANT-2766). */
 export type IntroAnswer = 'approve' | 'decline';
 
@@ -976,6 +995,10 @@ export interface MeetingsServices {
     meeting: { id: string; mode: import('../meetings/networking/store.js').MeetingMode },
     by: ChangeBy,
   ): Promise<MeetingModeResult>;
+  /** Gives one meeting its own cover mode or N, or puts it back on the role's (s19). */
+  cover(home: HomePath, slug: Slug, change: MeetingCoverChange, by: ChangeBy): Promise<MeetingCoverResult>;
+  /** The cover mode and N of a role, or of one of its meetings, and where each comes from (s19). */
+  coverStatus(home: HomePath, slug: Slug, meeting: { id?: string }): Promise<MeetingCoverStatusResult>;
   /** Answers the intro waiting in a meeting the receptionist is in now; it needs the running service. */
   intro(
     home: HomePath,

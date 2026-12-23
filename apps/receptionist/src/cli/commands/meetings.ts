@@ -43,6 +43,7 @@ import {
   meetingsFallbackReportOperation,
   meetingsFallbackStatusOperation,
 } from '../../operations/ops/meetings-fallback.js';
+import { meetingsCoverOperation, meetingsCoverStatusOperation } from '../../operations/ops/meetings-cover.js';
 import {
   meetingsIntroApproveOperation,
   meetingsIntroDeclineOperation,
@@ -172,6 +173,25 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(meetings, meetingsModeOperation, {
     name: 'mode',
     arguments: [slug, id, { name: 'mode', field: 'mode', description: 'networking or standard' }],
+  });
+  // Cover for me (s19).
+  registerOperationCommand(meetings, meetingsCoverOperation, {
+    name: 'cover',
+    arguments: [slug, id],
+    options: [
+      { flags: '--mode <mode>', field: 'mode', description: "notes, cover, or unset for the role's" },
+      {
+        flags: '--after-minutes <n>',
+        field: 'after_minutes',
+        description: "whole minutes from 1 to 30 it waits for you, or unset for the role's",
+        parse: (value: string) => (value === 'unset' ? value : Number(value)),
+      },
+    ],
+  });
+  registerOperationCommand(meetings, meetingsCoverStatusOperation, {
+    name: 'cover-status',
+    arguments: [slug],
+    options: [{ flags: '--id <id>', field: 'id', description: "a meeting id; default the role's own values" }],
   });
   const intro = meetings.command('intro').description('Answer an intro waiting in a networking meeting.');
   registerOperationCommand(intro, meetingsIntroApproveOperation, { name: 'approve', arguments: [slug, id] });
