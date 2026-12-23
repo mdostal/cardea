@@ -12,12 +12,22 @@ export interface QuietFacts {
   meetingsInProgress: number;
   /** The earliest start of a held or scheduled meeting, ISO 8601, if any. */
   nextMeetingAt?: string;
+  /** Receptionists whose database could not be opened: whether they hold a meeting is not known. */
+  unreadable?: string[];
 }
 
-export type Quiet = { quiet: true } | { quiet: false; reason: string };
+/** A warning goes with quiet when a person goes on although something could not be read. */
+export type Quiet = { quiet: true; warning?: string } | { quiet: false; reason: string };
 
-/** Whether a restart now would interrupt nothing. */
-export function judgeQuiet(facts: QuietFacts, opts: { now: number; windowMinutes: number }): Quiet {
+/**
+ * Whether a restart now would interrupt nothing. A receptionist whose database cannot be opened might
+ * hold a meeting: the timer waits, while a person at the terminal (`acceptUnreadable`) goes on after a
+ * warning, so the release that fixes that database can still be installed.
+ */
+export function judgeQuiet(
+  facts: QuietFacts,
+  opts: { now: number; windowMinutes: number; acceptUnreadable?: boolean },
+): Quiet {
   if (facts.liveCalls > 0) {
     return { quiet: false, reason: `${facts.liveCalls} call${facts.liveCalls === 1 ? ' is' : 's are'} live` };
   }
@@ -31,27 +41,33 @@ export function judgeQuiet(facts: QuietFacts, opts: { now: number; windowMinutes
       };
     }
   }
+  const unreadable = facts.unreadable ?? [];
+  if (unreadable.length > 0) {
+    const what = `the database of ${unreadable.join(', ')} could not be opened, so a meeting there is not ruled out`;
+    return opts.acceptUnreadable === true ? { quiet: true, warning: what } : { quiet: false, reason: what };
+  }
   return { quiet: true };
 }
 
 /**
  * The meetings of every receptionist of `home`: those in progress, and the earliest held or scheduled
- * one that has not ended. A receptionist whose file cannot be opened counts as busy: nothing is known.
+ * one that has not ended. A receptionist whose file cannot be opened is named in `unreadable`.
  */
 export async function meetingFacts(
   home: HomePath,
   now: number,
-): Promise<{ meetingsInProgress: number; nextMeetingAt?: string }> {
+): Promise<{ meetingsInProgress: number; nextMeetingAt?: string; unreadable?: string[] }> {
   const registry = await openSystemStore(home);
   let inProgress = 0;
   let next: string | undefined;
+  const unreadable: string[] = [];
   try {
     for (const row of await registry.listReceptionists()) {
       let store: Awaited<ReturnType<typeof openReceptionistStore>>;
       try {
         store = await openReceptionistStore(home, row.slug, registry);
       } catch {
-        inProgress += 1;
+        unreadable.push(row.slug);
         continue;
       }
       try {
@@ -71,5 +87,9 @@ export async function meetingFacts(
   } finally {
     await registry.close();
   }
-  return { meetingsInProgress: inProgress, ...(next === undefined ? {} : { nextMeetingAt: next }) };
+  return {
+    meetingsInProgress: inProgress,
+    ...(next === undefined ? {} : { nextMeetingAt: next }),
+    ...(unreadable.length === 0 ? {} : { unreadable }),
+  };
 }

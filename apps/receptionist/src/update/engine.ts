@@ -4,13 +4,20 @@
 // both go back: a newer build can upgrade a home so far that the older one no longer opens it.
 //
 // One update runs at a time (the target's lock). From the stop on, a journal on the target says an
-// update is under way: when this process dies there, the next apply finds the journal and puts the old
-// version back before it does anything else, so a rerun never reports "newest" over a stopped service.
+// update is under way: when this process dies there, the next apply finds the journal and ends that
+// update before it does anything else, so a rerun never reports "newest" over a stopped service.
+//
+// Ending it never loses what happened since. The journal records when the new version was started
+// (from then on it may have taken calls) and when the old databases were put back (from then on the
+// old version may have). An update whose new version started and answers is finished forward; old
+// databases are put back at most once; whatever a restore replaces is set aside, never deleted; and
+// nothing is stopped to end it while a call is live or a meeting is held.
 import type { KeyObject } from 'node:crypto';
-import { hostname } from 'node:os';
+import { readFileSync } from 'node:fs';
+import { hostname, uptime } from 'node:os';
 import type { Quiet } from './quiet.js';
 import type { ReleaseSource } from './source.js';
-import type { UpdateTarget } from './target.js';
+import { BACKUP_KEEP_DAYS, type UpdateTarget } from './target.js';
 import { verifyRelease } from './verify.js';
 import { compareVersions } from './version.js';
 
@@ -60,6 +67,11 @@ export interface ApplyDeps {
   target: UpdateTarget;
   /** Asked after the build, right before the stop: nothing stops unless it says quiet. */
   quiet?: () => Promise<Quiet>;
+  /**
+   * Asked before ending an interrupted update stops the service: no call live, no meeting held (the
+   * meeting window does not apply: the service may be down). Default `quiet`.
+   */
+  live?: () => Promise<Quiet>;
   /** A version not to try again (the one an automatic update last failed to install). */
   skip?: string;
   /**
@@ -74,6 +86,10 @@ interface Journal {
   from: string;
   to: string;
   state: 'running' | 'rollback_failed';
+  /** The new version was started (written right before): it may have taken calls since. */
+  started?: boolean;
+  /** The old databases were put back: the old version may have run on them since. Never again. */
+  restored?: boolean;
   reason?: string;
 }
 
@@ -87,6 +103,8 @@ function parseJournal(text: string): Journal {
         from: value.from,
         to: value.to,
         state: value.state === 'rollback_failed' ? 'rollback_failed' : 'running',
+        ...(value.started === true ? { started: true } : {}),
+        ...(value.restored === true ? { restored: true } : {}),
         ...(typeof value.reason === 'string' ? { reason: value.reason } : {}),
       };
     }
@@ -112,7 +130,13 @@ export async function applyUpdate(deps: ApplyDeps): Promise<ApplyResult> {
   try {
     const journal = await target.readJournal();
     if (journal !== undefined) return await recover(deps, parseJournal(journal));
-    return await update(deps);
+    // Copies older than BACKUP_KEEP_DAYS hold callers' data no longer needed to undo anything.
+    const pruned = await target.prune(BACKUP_KEEP_DAYS).catch(() => [] as string[]);
+    const result = await update(deps);
+    if (pruned.length > 0) {
+      result.lines.push(`Deleted database copies older than ${BACKUP_KEEP_DAYS} days: ${pruned.join(', ')}.`);
+    }
+    return result;
   } finally {
     await target.unlock().catch(() => undefined);
   }
@@ -128,15 +152,37 @@ function alive(pid: number): boolean {
   }
 }
 
-/** Takes the target's lock; one left by a process of this machine that no longer runs is taken over. */
+/** This boot of this machine: the kernel's boot id, or else the boot time in seconds as `t<seconds>`. */
+export function bootId(): string {
+  try {
+    const id = readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim();
+    if (id !== '') return id;
+  } catch {
+    // Not Linux.
+  }
+  return `t${Math.round(Date.now() / 1000 - uptime())}`;
+}
+
+/** Whether two boot ids name the same boot; a boot time read twice may differ by a few seconds. */
+export function sameBoot(a: string, b: string): boolean {
+  if (a.startsWith('t') && b.startsWith('t')) return Math.abs(Number(a.slice(1)) - Number(b.slice(1))) <= 120;
+  return a === b;
+}
+
+/**
+ * Takes the target's lock. One left by a process of this machine that no longer runs, or that ran
+ * before the machine restarted (its process id may belong to another process now), is taken over,
+ * and only while that owner still holds it: of two processes taking over the same dead lock, one wins.
+ */
 async function lock(target: UpdateTarget): Promise<boolean> {
-  const self = `${hostname()} ${process.pid}`;
+  const self = `${hostname()} ${process.pid} ${bootId()}`;
   const first = await target.lock(self);
   if (first.taken) return true;
-  const [host, pid] = first.owner.split(' ');
-  if (host !== hostname() || !/^\d+$/.test(pid ?? '') || alive(Number(pid))) return false;
-  await target.unlock();
-  return (await target.lock(self)).taken;
+  const [host, pid, boot] = first.owner.split(' ');
+  if (host !== hostname() || !/^\d+$/.test(pid ?? '')) return false;
+  const dead = (boot !== undefined && !sameBoot(boot, bootId())) || !alive(Number(pid));
+  if (!dead) return false;
+  return (await target.takeOver(self, first.owner)).taken;
 }
 
 /** Puts back the version of an update that did not end: interrupted, or whose rollback failed. */
@@ -152,12 +198,51 @@ async function recover(deps: ApplyDeps, journal: Journal): Promise<ApplyResult> 
       lines: [`Not updating: ${reason}. Run cardea update apply to try putting ${from} back again.`],
     };
   }
+  const { target } = deps;
+  // The new version started and may have taken calls: when it answers, the update is finished forward.
+  if (journal.state === 'running' && journal.started === true && journal.restored !== true && (await target.answers())) {
+    await target.finish();
+    return {
+      outcome: 'updated',
+      from,
+      to,
+      lines: [
+        `An update from ${from} to ${to} on ${target.where} did not end; ${to} runs and answers its health check, so it stays.`,
+      ],
+    };
+  }
+  // The old databases are back already and the old version answers: only the end was missing.
+  if (journal.restored === true && (await target.answers())) {
+    await target.finish();
+    return {
+      outcome: 'rolled_back',
+      from,
+      to,
+      reason: journal.reason ?? `the update to ${to} did not end`,
+      lines: [`Cardea ${from} runs again on ${target.where} with its own databases, and answers its health check.`],
+    };
+  }
   const lines = [
     journal.state === 'running'
-      ? `An update from ${from} to ${to} on ${deps.target.where} did not end; putting ${from} back first.`
-      : `Trying again to put ${from} back on ${deps.target.where}.`,
+      ? `An update from ${from} to ${to} on ${target.where} did not end; putting ${from} back first.`
+      : `Trying again to put ${from} back on ${target.where}.`,
   ];
-  return rollBack(deps.target, { from, to, reason: journal.reason ?? `the update to ${to} did not end` }, lines);
+  // Ending it stops the service: never during a call.
+  const asked = deps.live ?? deps.quiet;
+  if (asked !== undefined) {
+    const quiet = await asked();
+    if (!quiet.quiet) {
+      return {
+        outcome: 'waiting',
+        from,
+        to,
+        reason: quiet.reason,
+        lines: [...lines, `Not now: ${quiet.reason}. Nothing changed; run cardea update apply again later.`],
+      };
+    }
+    if (quiet.warning !== undefined) lines.push(`Warning: ${quiet.warning}.`);
+  }
+  return rollBack(target, { ...journal, reason: journal.reason ?? `the update to ${to} did not end` }, lines);
 }
 
 async function update(deps: ApplyDeps): Promise<ApplyResult> {
@@ -206,6 +291,7 @@ async function update(deps: ApplyDeps): Promise<ApplyResult> {
         lines: [...lines, `Not restarting: ${quiet.reason}.`],
       };
     }
+    if (quiet.warning !== undefined) lines.push(`Warning: ${quiet.warning}; going on, as you asked.`);
   }
 
   const journal: Journal = { from, to, state: 'running' };
@@ -215,15 +301,16 @@ async function update(deps: ApplyDeps): Promise<ApplyResult> {
     await target.discardStaged().catch(() => undefined);
     return { outcome: 'build_failed', from, to, reason: message(error), lines: [...lines, `${message(error)}.`] };
   }
-  let backedUp = false;
   try {
     await target.stop();
     await target.backupData();
-    backedUp = true;
     lines.push('Stopped the service and copied every database aside.');
     await target.swap(to);
     await target.migrate(to);
     lines.push(`Migrated the databases for ${to}.`);
+    // From here the new version may take calls: an interrupted update is finished forward, not undone.
+    journal.started = true;
+    await target.writeJournal(JSON.stringify(journal));
     await target.start();
     if (!(await target.healthy())) throw new Error(`${to} did not answer its health check`);
     lines.push(`Cardea ${to} runs and answers its health check on ${target.where}.`);
@@ -232,36 +319,46 @@ async function update(deps: ApplyDeps): Promise<ApplyResult> {
   } catch (error) {
     const reason = message(error);
     lines.push(`${reason}; putting ${from} back.`);
-    return rollBack(target, { from, to, reason, backedUp }, lines);
+    return rollBack(target, { ...journal, reason }, lines);
   }
 }
 
 /**
  * Stops the service, puts back the old code if the swap began and the old databases if they were
- * copied (the target's markers say which), and starts it. On failure the journal stays, marked so.
+ * copied and not put back already (the target's markers say which), and starts it. The databases a
+ * restore replaces are set aside. On failure the journal stays, marked so.
  */
-async function rollBack(
-  target: UpdateTarget,
-  what: { from: string; to: string; reason: string; backedUp?: boolean },
-  lines: string[],
-): Promise<ApplyResult> {
-  const { from, to, reason } = what;
+async function rollBack(target: UpdateTarget, journal: Journal, lines: string[]): Promise<ApplyResult> {
+  const { from, to } = journal;
+  const reason = journal.reason ?? `the update to ${to} did not end`;
+  const state: Journal = { ...journal, reason };
+  let restored = false;
   try {
     await target.stop().catch(() => undefined);
     await target.restoreCode();
-    await target.restoreData();
+    if (state.restored !== true) {
+      const { setAside } = await target.restoreData();
+      restored = true;
+      state.restored = true;
+      if (setAside !== undefined) {
+        lines.push(`The databases ${to} left are set aside in ${setAside}, not deleted: they may hold calls taken since.`);
+      }
+      await target.writeJournal(JSON.stringify(state)).catch(() => undefined);
+    }
     await target.start();
     if (!(await target.healthy())) throw new Error(`${from} did not answer its health check after the rollback`);
     await target.finish();
   } catch (rollback) {
     lines.push(`${message(rollback)}.`);
-    const failed: Journal = { from, to, state: 'rollback_failed', reason: `${reason}; then ${message(rollback)}` };
+    const failed: Journal = { ...state, state: 'rollback_failed', reason: `${reason}; then ${message(rollback)}` };
     await target.writeJournal(JSON.stringify(failed)).catch(() => undefined);
-    lines.push(`The backup in update-backup is kept; cardea update apply tries putting ${from} back again.`);
+    lines.push(
+      state.restored === true
+        ? `The old databases are back; cardea update apply checks ${from} answers, and starts it again if not.`
+        : `The backup in update-backup is kept; cardea update apply tries putting ${from} back again.`,
+    );
     return { outcome: 'rollback_failed', from, to, reason: failed.reason, lines };
   }
-  lines.push(
-    `Cardea ${from} runs again with its own databases${what.backedUp === false ? '' : ', as they were before the update'}.`,
-  );
+  lines.push(`Cardea ${from} runs again with its own databases${restored ? ', as they were before the update' : ''}.`);
   return { outcome: 'rolled_back', from, to, reason, lines };
 }

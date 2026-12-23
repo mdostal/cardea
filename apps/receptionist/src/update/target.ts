@@ -6,9 +6,14 @@
 //
 // What makes a step safe to interrupt or repeat lives in the install folder, not in this process:
 //   update.lock             a folder: one update at a time (a manual apply and the timer share it)
+//   update.lock.takeover    a folder held for a moment while a dead owner's lock is taken over
 //   update-journal          an update between its stop and its end: the next apply finishes it first
 //   update-backup/pending   the databases in update-backup were copied and not yet put back or let go
 //   update-backup/swapped   the code swap began: restoreCode puts app.old back
+//   update-backup/restored  the copy was put back: it is never put back twice
+//   update-backup/kept      when the update ended; the copy is deleted BACKUP_KEEP_DAYS after
+//   update-aside/<time>/    the databases a restore replaced, which may hold calls taken since: set
+//                           aside, never deleted by a restore (pruned after BACKUP_KEEP_DAYS)
 import type { HostResult, HostShell } from '../where/host.js';
 
 /** One step on the target; throws an UpdateStepError naming it when it fails. */
@@ -20,6 +25,8 @@ export interface UpdateTarget {
    * hours is stale and taken over; every step times out well before.
    */
   lock(owner: string): Promise<{ taken: true } | { taken: false; owner: string }>;
+  /** Takes the lock for `owner` only while `expected` still holds it: of two takers, one wins. */
+  takeOver(owner: string, expected: string): Promise<{ taken: true } | { taken: false; owner: string }>;
   unlock(): Promise<void>;
   /** The journal an interrupted update left, as written. */
   readJournal(): Promise<string | undefined>;
@@ -38,12 +45,21 @@ export interface UpdateTarget {
   start(): Promise<void>;
   /** True once the started service answers its health check. */
   healthy(): Promise<boolean>;
+  /** True when the service that runs now answers its health check, asked once. */
+  answers(): Promise<boolean>;
   /** Puts app.old back in place of app, when the swap began; nothing otherwise. */
   restoreCode(): Promise<void>;
-  /** Puts the databases copied by backupData back, when they are pending; never deletes the copy. */
-  restoreData(): Promise<void>;
+  /**
+   * Puts the databases copied by backupData back, when they are pending and not put back already;
+   * never deletes the copy. The databases it replaces are set aside in update-aside, named in `setAside`.
+   */
+  restoreData(): Promise<{ setAside?: string }>;
   /** Removes app.new after a failed build. */
   discardStaged(): Promise<void>;
+  /** Deletes a copy and set-aside databases older than `days`, never a pending copy; names what went. */
+  prune(days: number): Promise<string[]>;
+  /** Deletes every copy and set-aside database (a caller's data was erased); true when a pending copy stays. */
+  discardBackups(): Promise<{ pendingKept: boolean }>;
 }
 
 export class UpdateStepError extends Error {
@@ -67,10 +83,44 @@ export interface TargetPlan {
   /** The image of a version, for that Image= line. */
   image?: (version: string) => string;
   healthy(): Promise<boolean>;
+  /** One health check of the service that runs now; default healthy. */
+  answers?(): Promise<boolean>;
 }
 
 /** A lock older than this was left by an update that was killed. */
 const STALE_LOCK_MINUTES = 180;
+/** A takeover folder older than this was left by a process killed in the middle of one. */
+const STALE_TAKEOVER_MINUTES = 10;
+/** How long the database copy and set-aside databases are kept after an update ends. */
+export const BACKUP_KEEP_DAYS = 7;
+
+/**
+ * sh run in the install folder: puts app.old back as app when a swap was killed between its two moves,
+ * so the cardea command (which runs from app) can start and finish the update. The launchers and the
+ * timer run it first. It holds no `$`, so it goes into a systemd unit as it is.
+ */
+export const HEAL_APP = 'if [ ! -d app ] && [ -d app.old ] && [ -f update-backup/swapped ]; then mv app.old app; fi';
+
+/** The lock helpers: take, and take over from an owner that is still `$1` under a short mutex. */
+const LOCK_FUNCTIONS = [
+  'take() { mkdir update.lock 2>/dev/null && printf "%s\\n" "$o" > update.lock/owner && echo taken; }',
+  'mutex() {',
+  '  if mkdir update.lock.takeover 2>/dev/null; then return 0; fi',
+  `  if [ -n "$(find update.lock.takeover -maxdepth 0 -mmin +${STALE_TAKEOVER_MINUTES} 2>/dev/null)" ]; then`,
+  '    rm -rf update.lock.takeover',
+  '    mkdir update.lock.takeover 2>/dev/null && return 0',
+  '  fi',
+  '  return 1',
+  '}',
+  'takeover() {',
+  '  mutex || return 1',
+  '  r=1',
+  '  if [ -d update.lock ] && [ "$(cat update.lock/owner 2>/dev/null || true)" = "$1" ]; then rm -rf update.lock; fi',
+  '  if take; then r=0; fi',
+  '  rmdir update.lock.takeover 2>/dev/null || true',
+  '  return $r',
+  '}',
+].join('\n');
 
 const DATABASES = "-type f \\( -name '*.db' -o -name '*.db-wal' -o -name '*.db-shm' -o -name '*.db-journal' \\)";
 
@@ -111,19 +161,27 @@ export function shellTarget(plan: TargetPlan): UpdateTarget {
         'taking the update lock',
         [
           'o=$3',
-          'take() { mkdir update.lock 2>/dev/null && printf "%s\\n" "$o" > update.lock/owner && echo taken; }',
+          LOCK_FUNCTIONS,
           'if take; then exit 0; fi',
+          'held=$(cat update.lock/owner 2>/dev/null || true)',
           `if [ -n "$(find update.lock -maxdepth 0 -mmin +${STALE_LOCK_MINUTES} 2>/dev/null)" ]; then`,
-          '  rm -rf update.lock',
-          '  if take; then exit 0; fi',
+          '  if takeover "$held"; then exit 0; fi',
           'fi',
           'echo held',
           'cat update.lock/owner 2>/dev/null || true',
         ].join('\n'),
         owner,
       );
-      const [first, ...rest] = result.stdout.trim().split('\n');
-      return first === 'taken' ? { taken: true } : { taken: false, owner: rest.join(' ').trim() };
+      return lockAnswer(result);
+    },
+    async takeOver(owner, expected) {
+      const result = await run(
+        'taking over the update lock',
+        ['o=$3', 'e=$(cat)', LOCK_FUNCTIONS, 'if takeover "$e"; then exit 0; fi', 'echo held', 'cat update.lock/owner 2>/dev/null || true'].join('\n'),
+        owner,
+        new TextEncoder().encode(expected),
+      );
+      return lockAnswer(result);
     },
     async unlock() {
       await run('letting go of the update lock', 'rm -rf update.lock');
@@ -144,7 +202,13 @@ export function shellTarget(plan: TargetPlan): UpdateTarget {
     async finish() {
       await run(
         'ending the update',
-        'rm -f update-backup/pending update-backup/swapped\nrm -rf update-restore\nrm -f update-journal',
+        [
+          'rm -f update-backup/pending update-backup/swapped update-backup/restored update-backup/now',
+          // The copy stays BACKUP_KEEP_DAYS from here, then prune deletes it.
+          'if [ -d update-backup ]; then date -u > update-backup/kept; fi',
+          'rm -rf update-restore',
+          'rm -f update-journal',
+        ].join('\n'),
       );
     },
     async stage(archive, version) {
@@ -209,6 +273,7 @@ export function shellTarget(plan: TargetPlan): UpdateTarget {
       await run('starting the service', plan.start);
     },
     healthy: () => plan.healthy(),
+    answers: () => (plan.answers ?? plan.healthy)(),
     async restoreCode() {
       const lines = [
         'if [ ! -f update-backup/swapped ]; then exit 0; fi',
@@ -235,10 +300,12 @@ export function shellTarget(plan: TargetPlan): UpdateTarget {
       await run('putting the old version back', lines.join('\n'));
     },
     async restoreData() {
-      await run(
+      const result = await run(
         'putting the old databases back',
         [
           'if [ ! -f update-backup/pending ]; then exit 0; fi',
+          // Put back once: from then on the service may have run on them again.
+          'if [ -f update-backup/restored ]; then exit 0; fi',
           // Extracted beside and checked before a live database is touched; data.tar itself stays.
           'rm -rf update-restore',
           'mkdir -m 700 update-restore',
@@ -246,17 +313,70 @@ export function shellTarget(plan: TargetPlan): UpdateTarget {
           'while IFS= read -r f; do',
           '  if [ ! -f "update-restore/$f" ]; then echo "the backup lacks $f" >&2; exit 1; fi',
           'done < update-backup/files',
-          `(cd "$h" && find . ${DATABASES} -exec rm -f {} +)`,
+          // What is there now may hold calls taken since the copy: copied aside and checked, never deleted.
+          `(cd "$h" && find . ${DATABASES} -print) > update-backup/now`,
+          'if [ -s update-backup/now ]; then',
+          '  a="update-aside/$(date -u +%Y%m%dT%H%M%SZ)-$$"',
+          '  mkdir -p -m 700 update-aside',
+          '  mkdir -m 700 "$a"',
+          '  (cd "$h" && tar -cf - -T -) < update-backup/now | (cd "$a" && tar -xpf -)',
+          '  while IFS= read -r f; do',
+          '    if [ ! -f "$a/$f" ]; then echo "$f could not be set aside" >&2; exit 1; fi',
+          '  done < update-backup/now',
+          `  (cd "$h" && find . ${DATABASES} -exec rm -f {} +)`,
+          '  echo "aside $a"',
+          'fi',
           '(cd update-restore && tar -cf - -T -) < update-backup/files | (cd "$h" && tar -xpf -)',
           'while IFS= read -r f; do',
           '  if [ ! -f "$h/$f" ]; then echo "$f did not go back" >&2; exit 1; fi',
           'done < update-backup/files',
-          'rm -rf update-restore',
+          ': > update-backup/restored',
+          'rm -rf update-restore update-backup/now',
         ].join('\n'),
       );
+      const aside = /^aside (.+)$/m.exec(result.stdout)?.[1];
+      return aside === undefined ? {} : { setAside: aside };
     },
     async discardStaged() {
       await run('removing the unfinished build', 'rm -rf app.new update.tar.gz');
     },
+    async prune(days) {
+      const minutes = Math.max(0, Math.floor(days * 1440));
+      const result = await run(
+        'deleting old database copies',
+        [
+          'm=$3',
+          'old() { [ -n "$(find "$1" -maxdepth 0 -mmin +"$m" 2>/dev/null)" ]; }',
+          'if [ -d update-backup ] && [ ! -f update-backup/pending ]; then',
+          '  k=update-backup/kept',
+          '  if [ ! -f "$k" ]; then k=update-backup/data.tar; fi',
+          '  if [ ! -e "$k" ] || old "$k"; then rm -rf update-backup; echo update-backup; fi',
+          'fi',
+          'if [ -d update-aside ]; then',
+          '  for a in update-aside/*; do',
+          '    if [ -d "$a" ] && old "$a"; then rm -rf "$a"; echo "$a"; fi',
+          '  done',
+          'fi',
+        ].join('\n'),
+        String(minutes),
+      );
+      return result.stdout.split('\n').filter((line) => line !== '');
+    },
+    async discardBackups() {
+      const result = await run(
+        'deleting the database copies',
+        [
+          'if [ -d update-backup ] && [ ! -f update-backup/pending ]; then rm -rf update-backup; fi',
+          'rm -rf update-aside',
+          'if [ -f update-backup/pending ]; then echo pending; fi',
+        ].join('\n'),
+      );
+      return { pendingKept: result.stdout.trim() === 'pending' };
+    },
   };
+}
+
+function lockAnswer(result: HostResult): { taken: true } | { taken: false; owner: string } {
+  const [first, ...rest] = result.stdout.trim().split('\n');
+  return first === 'taken' ? { taken: true } : { taken: false, owner: rest.join(' ').trim() };
 }
