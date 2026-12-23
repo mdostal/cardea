@@ -45,9 +45,10 @@ export const MEETING_MOVES: Readonly<Record<MeetingStoreState, readonly MeetingS
 
 /**
  * Why a meeting is in its state. `operator` is the operator's own approval, refusal or leave; `imported`
- * marks a meeting the operator made to hold a chat they saved (PANT-2758), which Cardea never joined.
+ * marks a meeting the operator made to hold a chat they saved (PANT-2758), which Cardea never joined;
+ * `not_ready` waits because the readiness check found something missing (PANT-3284).
  */
-export type MeetingReason = PolicyReason | JoinRefusal | JoinFailure | LeaveReason | 'imported';
+export type MeetingReason = PolicyReason | JoinRefusal | JoinFailure | LeaveReason | 'imported' | 'not_ready';
 
 /** The states whose meeting still needs its way in. In every other state the target is deleted. */
 const KEEPS_TARGET: readonly MeetingStoreState[] = ['held', 'scheduled', 'joining', 'in_meeting'];

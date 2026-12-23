@@ -34,6 +34,8 @@ export function createHearing(deps: {
   clock: JoinerClock;
   heard(utterance: MeetingUtterance): void;
   state(signal: MeetingStateSignal): void;
+  /** How many people are there besides the bot, after a change. */
+  people?(others: number): void;
 }): Hearing {
   const { clock, ownName } = deps;
   const used = new Set<string>();
@@ -74,7 +76,11 @@ export function createHearing(deps: {
       if (people.has(id)) return;
       people.add(id);
       deps.state('participant_joined');
-    } else if (people.delete(id) && people.size === 0) deps.state('alone');
+    } else {
+      if (!people.delete(id)) return;
+      if (people.size === 0) deps.state('alone');
+    }
+    deps.people?.(people.size);
   }
 
   return {

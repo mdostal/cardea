@@ -1,0 +1,19 @@
+status: done
+ticket: PANT-3025
+proof:
+- apps/receptionist/test/adapters/channel/phone-sip/calls.test.ts
+- apps/receptionist/test/wizard-e2e/sip-trunk.test.ts
+title: Answer and forward a call over a SIP trunk
+plan:
+  - Use LiveKit SIP (livekit-sip) for the SIP side, not a new SIP stack (D29, D33). It shares Redis with the server.
+  - channel.phone-sip takes the trunk host, the numbers and the credentials typed in the terminal.
+  - Carrier presets in order Commio, Flowroute, DIDWW, voip.ms, Plivo Zentrunk.
+  - numbers.sip-trunk is built; buying a number from setup stays per company and planned.
+review:
+  - Trunk credentials are secrets, entered in the terminal and kept out of settings, logs and output.
+  - Forwards bridge the target into the room over the outbound trunk by default; REFER is a setting.
+  - The caller is a claimed contact keyed on the number in the INVITE. Calls over the line limit are dropped.
+acceptance:
+  - A local SIP test peer is screened and forwarded end to end, in bridge and refer modes.
+  - The recorded adversarial suite runs on the SIP path.
+  - The wizard sets the path up from answers. Record the pending live check sip-trunk-calls.

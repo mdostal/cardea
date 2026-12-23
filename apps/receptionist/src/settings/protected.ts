@@ -20,7 +20,8 @@ export type ProtectedBlock =
   | 'manner'
   | 'persona'
   | 'context_asks'
-  | 'brain';
+  | 'brain'
+  | 'judge';
 
 const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.freeze({
   'recording.audio_default': 'recording',
@@ -57,6 +58,9 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'meetings.stance': 'meetings',
   // Says this meeting's invitation title aloud in the opening (PANT-3003).
   'meetings.say_title': 'meetings',
+  // Whether a receptionist that is not ready joins all the same, and what counts as ready (PANT-3284).
+  'meetings.when_not_ready': 'meetings',
+  'meetings.few_entries_ok': 'meetings',
   'meetings.greet_arrivals': 'meetings',
   'meetings.wait_for_people': 'meetings',
   // Networking mode's intro: operator text and links posted to a meeting chat, and whether it waits (PANT-2766).
@@ -102,6 +106,8 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'context_asks.closing': 'context_asks',
   // Sends the conversation to a second model, with its own cost (PANT-2904): like choosing an adapter (D41).
   'brain.model': 'brain',
+  // Sends finished calls to another model, with its own cost (PANT-3286): like choosing an adapter (D41).
+  'judge.model': 'judge',
 });
 
 /** The protected block `key` changes, or undefined for any other key, settable or not. */

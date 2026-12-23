@@ -3,8 +3,6 @@ epic: cardea-s13-meetings-you-attend
 title: Distinguish removal from connection loss
 status: done
 proof:
-- apps/receptionist/test/meetings/runner.rejoin.test.ts
-- apps/receptionist/test/meetings/fallback/fallback.test.ts
 - apps/receptionist/test/adapters/meet-browser/lost.test.ts
 methodology: bdd
 depends_on:

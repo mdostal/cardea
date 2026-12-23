@@ -226,3 +226,8 @@ export function forwardLabel(label: string | undefined): string {
   if (!label || (label.match(/\d/g)?.length ?? 0) >= 5) return 'the forward target';
   return label;
 }
+
+/** The warning on a held call close to its length limit (PANT-3304); the time left is shown beside it. */
+export function lengthLeftText(ms: number): string {
+  return ms > 0 ? 'The call-length limit ends this call soon.' : 'The call-length limit is ending this call.';
+}

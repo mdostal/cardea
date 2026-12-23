@@ -264,6 +264,8 @@ export function createMeetHostedJoiner(deps: MeetHostedDeps): MeetHostedJoiner {
     // Somebody may speak before the runner listens.
     const early: MeetingUtterance[] = [];
     let alone = false;
+    let others: number | undefined;
+    const counters: ((others: number) => void)[] = [];
     const signalState = (state: MeetingStateSignal) => {
       alone = state === 'alone';
       for (const cb of [...states]) cb(state);
@@ -276,6 +278,10 @@ export function createMeetHostedJoiner(deps: MeetHostedDeps): MeetHostedJoiner {
         for (const cb of [...utter]) cb(utterance);
       },
       state: signalState,
+      people(count) {
+        others = count;
+        for (const cb of [...counters]) cb(count);
+      },
     });
 
     const { link } = target;
@@ -364,6 +370,10 @@ export function createMeetHostedJoiner(deps: MeetHostedDeps): MeetHostedJoiner {
       onState(cb) {
         states.push(cb);
         if (alone) queueMicrotask(() => !over && alone && cb('alone'));
+      },
+      onPeople(cb) {
+        counters.push(cb);
+        if (others !== undefined) cb(others);
       },
       speak: async (text) => (over ? undefined : talk.speak(text)),
       interrupt: talk.interrupt,

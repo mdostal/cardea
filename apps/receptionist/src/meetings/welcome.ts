@@ -92,7 +92,8 @@ export function welcomeRoom(
         // Guests arriving during the wait missed the disclosure. Use the current
         // recording state in case someone has asked to stop in the meantime.
         const { notice, purpose } = welcome.lines();
-        await say(count() > present ? `${notice} ${purpose}` : purpose);
+        const line = count() > present ? `${notice} ${purpose}`.trim() : purpose;
+        if (line) await say(line);
         if (!signal.aborted) welcome.started();
         return;
       }

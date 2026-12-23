@@ -50,7 +50,33 @@ describe('M5.39 answering', () => {
 
     // Words that name no subject look nothing up, and neither does what is past the first 300 characters.
     await a.set({});
-    expect(await a.provider.context(turn('What do you do, and how are you?'))).toEqual([]);
+    expect(await a.provider.context(turn('Hello, how are you? Okay, thank you.'))).toEqual([]);
     expect(await a.provider.context(turn(`${'well '.repeat(70)} opening hours`))).toEqual([]);
+  });
+
+  it('answers "what do you do?" with the entries that say most about the company, public ones only', async () => {
+    const a = await answering();
+    await a.add(
+      { id: 'company', kind: 'info', title: 'About the studio', body: 'We record music.', visibility: 'public' },
+      { id: 'offer', kind: 'offer', title: 'Recording day', body: 'One day in the studio.', visibility: 'public' },
+      { id: 'secret', kind: 'info', title: 'About the owner', body: 'PRIVATE-PLANS', visibility: 'private' },
+    );
+    const turn = (text: string) => ({ parts: [{ type: 'text' as const, text, origin: 'party' as const }] }) as never;
+    const texts = async (text: string) =>
+      (await a.provider.context(turn(text))).map((part) => (part.type === 'text' ? part.text : ''));
+    for (const question of [
+      'What do you do?',
+      'Hi, how are you? So what do you guys actually do?',
+      'Can you tell me about you?',
+      'Who are you?',
+    ]) {
+      const found = await texts(question);
+      expect(found[0], question).toContain('About the studio');
+      expect(found[1], question).toContain('Recording day');
+      expect(found.join(' '), question).not.toContain('PRIVATE-PLANS');
+    }
+    expect(await texts('Okay, thank you for this.')).toEqual([]);
+    await a.set({ may_respond: false });
+    expect(await texts('What do you do?')).toEqual([]);
   });
 });

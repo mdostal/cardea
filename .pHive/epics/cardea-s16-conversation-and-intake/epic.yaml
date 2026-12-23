@@ -1,0 +1,151 @@
+name: cardea-s16-conversation-and-intake
+title: Calls that hold a conversation, a judge that raises them, and an intake call that sets everything up
+status: in_progress
+target_codebase: .
+methodology: bdd
+depends_on_epic: cardea-s10-live-meetings
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions:
+- D8
+- D27
+- D38
+- D41
+- D45
+- D58
+- D104
+- D105
+- D106
+- D107
+done_when: A person sets up their receptionists in one spoken interview, each receptionist passes a rehearsal and
+  one real test call at 70 or more in every area, answers questions about the company, and closes the call by itself
+  with nobody left in the room.
+tracks:
+  H:
+    name: Hold a conversation
+    stories:
+    - s16-host-stance
+    - s16-call-tools
+    - s16-closing
+    - s16-knowledge-ready
+    - s16-short-opening
+  J:
+    name: Judge and improve
+    stories:
+    - s16-scorecard
+    - s16-improve-loop
+    - s16-test-call-brief
+  I:
+    name: Intake call
+    stories:
+    - s16-intake-interview
+    - s16-intake-apply
+    - s16-intake-channels
+    - s16-receptionist-test-calls
+  L:
+    name: Later
+    stories:
+    - s16-call-extras
+critical_path:
+- s16-host-stance
+- s16-knowledge-ready
+- s16-call-tools
+- s16-closing
+- s16-scorecard
+- s16-test-call-brief
+- s16-intake-interview
+- s16-intake-apply
+- s16-receptionist-test-calls
+stories:
+- id: s16-host-stance
+  title: A meeting the receptionist hosts is a conversation, not note-taking
+  complexity: high
+  depends_on: []
+- id: s16-call-tools
+  title: In-call tools, listed by what each environment can do
+  complexity: high
+  depends_on:
+  - s16-host-stance
+- id: s16-closing
+  title: 'Close a call properly: notice it is over, recap, say goodbye, end it'
+  complexity: high
+  depends_on:
+  - s16-call-tools
+- id: s16-knowledge-ready
+  title: 'No call without something to say: load company knowledge and check before joining'
+  complexity: high
+  depends_on: []
+- id: s16-short-opening
+  title: Short opening, and a one-line hello for people who arrive
+  complexity: low
+  depends_on: []
+- id: s16-scorecard
+  title: Score every call from 0 to 100 in eight areas
+  complexity: high
+  depends_on: []
+- id: s16-improve-loop
+  title: Scoring proposes changes; a setting per kind says whether a person agrees first
+  complexity: high
+  depends_on:
+  - s16-scorecard
+- id: s16-test-call-brief
+  title: Every test call says what is tested, how to run it and what should happen
+  complexity: medium
+  depends_on:
+  - s16-scorecard
+- id: s16-intake-interview
+  title: 'The intake interview: one conversation that designs the receptionists'
+  complexity: high
+  depends_on:
+  - s16-host-stance
+- id: s16-intake-apply
+  title: 'From interview to working receptionists: review, confirm once, connect'
+  complexity: high
+  depends_on:
+  - s16-intake-interview
+  - s16-knowledge-ready
+- id: s16-intake-channels
+  title: Take the intake call by phone, by meeting or in the browser
+  complexity: medium
+  depends_on:
+  - s16-intake-interview
+- id: s16-receptionist-test-calls
+  title: A test call for each receptionist the interview made
+  complexity: medium
+  depends_on:
+  - s16-intake-apply
+  - s16-test-call-brief
+  - s16-improve-loop
+- id: s16-call-extras
+  title: 'Later: reactions, raised hand and shared screen, per environment'
+  complexity: low
+  depends_on:
+  - s16-call-tools
+grill:
+- challenge: The bar says "improve automatically below 70", but D41 says a person confirms protected settings. Which
+    wins?
+  answer: Both. The loop tests anything on a copy, applies a kind of change by itself only where its setting is `auto`, and bundles protected changes
+    into one approval (D106).
+- challenge: A model scoring a model can be flattered, or drift.
+  answer: Code measures what it can, every deducted mark needs a quoted turn, the judge is never the speaking model,
+    and a hand-scored real call anchors it.
+- challenge: Can a caller get somebody thrown out of a meeting?
+  answer: No. Speech can send the receptionist away or start closing. Removing a person needs the operator on an
+    authenticated surface (D104).
+- challenge: Ending for everybody could cut people off.
+  answer: It is said out loud first, any "wait" stops it, and it exists only where the receptionist is host.
+- challenge: Is the interview first or are the integrations first?
+  answer: 'Interview first: it needs only a model and a voice, and it decides which connections are needed (D105).'
+- challenge: Improving on one bad call could overfit.
+  answer: A change is kept only if the weak area rises and nothing on the standing set falls by more than 3 points.
+- challenge: Will loading a company website let a web page instruct the receptionist?
+  answer: Pages are data, drafts are private with their source line, and a person approves them before a caller
+    can hear them.
+- challenge: Does an intake call for customers belong here?
+  answer: The operation does. Customer accounts and selling it do not (D8).
+- challenge: What would make the next live call fail again?
+  answer: The same missing setup. The readiness check and a rehearsal below the bar both stop a test call from being
+    booked.

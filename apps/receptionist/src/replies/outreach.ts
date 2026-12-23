@@ -47,7 +47,7 @@ export async function stayOut(
 }
 export function outreachSkips(store: Store) {
   return store.all<{
-    channel: 'channel.gmail' | 'channel.linkedin-paste';
+    channel: 'channel.gmail' | 'channel.imap' | 'channel.linkedin-paste';
     thread: string;
     reason: OutreachReason;
     checked_at: string;

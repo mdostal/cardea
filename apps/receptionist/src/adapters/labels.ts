@@ -102,6 +102,14 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Plivo',
     about: 'A phone company account that holds your number; often a lower price per minute.',
   },
+  'numbers.sip-trunk': {
+    label: 'A SIP trunk company',
+    about: 'Your number stays with the SIP trunk company; buy it in their portal.',
+  },
+  'channel.phone-sip': {
+    label: 'Phone line through a SIP trunk',
+    about: 'Answers calls that arrive over your SIP trunk on the LiveKit voice runtime, then puts them through.',
+  },
   'channel.phone-twilio': {
     label: 'Phone line through Twilio',
     about: 'Answers calls to your Twilio number, talks with the caller, then puts them through or takes a message.',
@@ -195,6 +203,7 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     about: 'Joins Zoom, Google Meet, Teams or Webex meetings by their link, through a paid service.',
   },
   'channel.slack': { label: 'Slack', about: 'Answers Slack direct messages.' },
+  'channel.imap': { label: 'IMAP', about: 'Reads mail and leaves replies in Drafts for you to send.' },
   'channel.gmail': { label: 'Gmail', about: 'Reads mail and prepares replies for you to check.' },
   'channel.telegram': { label: 'Telegram', about: 'Answers Telegram direct messages.' },
   'channel.discord': { label: 'Discord', about: 'Answers Discord direct messages.' },
@@ -203,6 +212,7 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     about: 'Lets another AI agent leave a message, with a token you give it.',
   },
   'host.ovh-us': { label: 'OVH (United States)', about: 'A US server billed monthly after your approval.' },
+  'host.hetzner': { label: 'Hetzner', about: 'Rent a cloud server after approval at the terminal.' },
   'host.ionos': { label: 'IONOS', about: 'An IONOS Cloud server billed by the hour after your approval.' },
   'storage.local': {
     label: 'This machine',
@@ -336,6 +346,11 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
         'Often a lower price per minute and can share one number; also needs a key from Deepgram, a speech service.',
     },
     twilio: { label: 'Twilio', about: 'One account for the calls and the speech; nothing else to connect.' },
+    'sip-trunk': {
+      label: 'A SIP trunk (Commio, Flowroute, DIDWW, voip.ms, Plivo Zentrunk)',
+      about:
+        'Calls arrive over SIP on the LiveKit voice runtime; this machine must be reachable from the trunk company.',
+    },
   },
   'meetings.hearing': {
     captions: {
@@ -420,6 +435,26 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     },
     use_existing: { label: 'Use a number the account already has' },
     skip: { label: 'No number for now', about: 'The terminal and browser voice still work.' },
+  },
+  'channel.phone-sip.carrier': {
+    commio: { label: 'Commio' },
+    flowroute: { label: 'Flowroute' },
+    didww: { label: 'DIDWW' },
+    voipms: { label: 'voip.ms' },
+    'plivo-zentrunk': { label: 'Plivo Zentrunk' },
+    other: { label: 'Another SIP trunk company' },
+  },
+  'channel.phone-sip.transport': {
+    udp: { label: 'UDP (most trunks)' },
+    tcp: { label: 'TCP' },
+    tls: { label: 'TLS' },
+  },
+  'channel.phone-sip.forward_mode': {
+    bridge: {
+      label: 'Call the person and join the two calls (recommended)',
+      about: 'Works with any trunk that makes calls out.',
+    },
+    refer: { label: 'Hand the call back to the trunk company', about: 'Only for trunks that accept a SIP REFER.' },
   },
   'numbers.signalwire.number_choice': {
     search_and_buy: {

@@ -12,10 +12,18 @@ import type { DecideStart, MeetingStore, MeetingTarget, StoredMeeting } from './
 /** A calendar read is asked for this long before a join, so that a late move or cancellation counts. */
 export const FRESH_READ_MS = 60_000;
 
+/** The readiness of a receptionist is looked at this long before a join, so its operator can still do something. */
+export const READY_CHECK_MS = 10 * 60_000;
+
 export interface MeetingSchedulerDeps {
   store: Pick<MeetingStore, 'due' | 'settle' | 'target'>;
   rules(): Promise<JoinRules>;
   publish: PublishMeeting;
+  /**
+   * Looks at whether the receptionist is ready for this meeting, and tells the operator what is missing
+   * before it resolves (PANT-3284). `hold` keeps it out until the operator decides. It never throws.
+   */
+  ready?(meeting: StoredMeeting, joinsAt: number): Promise<'join' | 'hold'>;
   /** Walks into a meeting this scheduler moved to `joining`. It is not waited for, and it never throws. */
   join(meeting: StoredMeeting, target: MeetingTarget): void;
   now(): number;
@@ -32,7 +40,7 @@ const joinsAt = (meeting: StoredMeeting, { settings }: JoinRules): number =>
   Date.parse(meeting.startsAt) - settings.join_before_seconds * 1000;
 
 /** What happens to one meeting now, or undefined when it has to wait. */
-export function atItsStart(rules: JoinRules, now: number): DecideStart {
+export function atItsStart(rules: JoinRules, now: number, ready: 'join' | 'hold' = 'join'): DecideStart {
   return ({ meeting, target, joined, occupied, activeCount }) => {
     const startsAt = Date.parse(meeting.startsAt);
     // Nobody approved it in time. It keeps the reason it was held for.
@@ -59,7 +67,10 @@ export function atItsStart(rules: JoinRules, now: number): DecideStart {
     );
     if (limit === 'too_late') return { to: 'missed', reason: limit };
     // One joined by hand is walked into by whoever asked for it.
-    if (meeting.origin === 'operator' || now < joinsAt(meeting, rules)) return undefined;
+    if (meeting.origin === 'operator') return undefined;
+    // An approval by the operator is their answer to what is missing.
+    if (ready === 'hold' && meeting.reason !== 'operator') return { to: 'held', reason: 'not_ready' };
+    if (now < joinsAt(meeting, rules)) return undefined;
     if (limit !== undefined) return { to: limit === 'daily_cap' ? 'held' : 'skipped', reason: limit };
     // Respect per-receptionist concurrent meeting cap; wait for a slot while still within late_join_minutes.
     const active = activeCount ?? (occupied ? 1 : 0);
@@ -77,12 +88,15 @@ export function createMeetingScheduler(deps: MeetingSchedulerDeps): MeetingSched
 
   return {
     async look() {
-      const { rules, due } = await dueBy(0);
-      for (const { id } of due) {
+      const { rules, due } = await dueBy(deps.ready === undefined ? 0 : READY_CHECK_MS);
+      for (const meeting of due) {
+        const { id } = meeting;
+        const waits = meeting.state === 'scheduled' && meeting.origin === 'invitation';
+        const ready = waits ? await deps.ready?.(meeting, joinsAt(meeting, rules)) : undefined;
         let target: MeetingTarget | undefined;
         const moved = await store.settle(id, (facts) => {
           target = facts.target;
-          return atItsStart(rules, now())(facts);
+          return atItsStart(rules, now(), ready)(facts);
         });
         if (moved === undefined) continue;
         if (moved.state === 'joining') deps.join(moved, target ?? {});

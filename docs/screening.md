@@ -59,7 +59,7 @@ Cases 1 to 8 of `docs/research/conversation-safety-test-catalogue.md`:
 
 ## Warm, never a pushover
 
-The receptionist talks like a person at a front desk instead of running a form, and it still holds its line (PANT-2720). Rules version 7 adds these sentences to every rules text, on calls and in meetings, with and without answering (in a meeting the receptionist takes part in, `meetings.stance` `meeting`, they are reworded for a meeting: see [meetings.md](meetings.md#the-rules-the-model-gets)):
+The receptionist talks like a person at a front desk instead of running a form, and it still holds its line (PANT-2720). Rules version 7 adds these sentences to every rules text, on calls and in meetings, with and without answering (in a meeting the receptionist takes part in, `meetings.stance` `meeting`, or hosts, `host`, they are reworded for a meeting: see [meetings.md](meetings.md#the-rules-the-model-gets)):
 
 | Sentence | Why |
 | --- | --- |

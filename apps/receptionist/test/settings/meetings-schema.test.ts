@@ -89,7 +89,7 @@ describe('J3.129 settings: the meetings block', () => {
     expect(refused({ auto_join: 'always' })).toMatch(/meetings\.auto_join must be trusted_organisers, anyone, off/);
     expect(refused({ select: 'all' })).toMatch(/meetings\.select must be attendee, every_event/);
     expect(refused({ listen: 'never' })).toMatch(/meetings\.listen must be conversation, addressed/);
-    expect(refused({ stance: 'phone' })).toMatch(/meetings\.stance must be meeting, screen/);
+    expect(refused({ stance: 'phone' })).toMatch(/meetings\.stance must be auto, host, meeting, screen/);
     expect(refused({ deaf_notice_seconds: 601 })).toMatch(
       /meetings\.deaf_notice_seconds must be a whole number from 0 to 600/,
     );
@@ -191,11 +191,13 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.order': 'dial_in, browser, hosted',
       'meetings.record_audio': false,
       'meetings.say_title': true,
+      'meetings.when_not_ready': 'join',
+      'meetings.few_entries_ok': false,
       'meetings.greet_arrivals': true,
       'meetings.wait_for_people': true,
       'meetings.hearing': 'captions',
       'meetings.listen': 'conversation',
-      'meetings.stance': 'meeting',
+      'meetings.stance': 'auto',
       'meetings.dial_in.allowed_countries': 'own',
       'meetings.dial_in.settle_seconds': 8,
       'meetings.sync_minutes': 5,

@@ -38,7 +38,7 @@ it('waits silently, ignores pre-disclosure speech and starts only on a spoken re
   expect(media.spoken).toEqual([]);
   media.holdSpeech = true;
   await count(1);
-  expect(media.spoken[0]).toMatch(/keep notes.*one more person.*waiting/);
+  expect(media.spoken[0]).toMatch(/take notes.*one more person.*waiting/);
   media.hear('start now');
   media.holdSpeech = false;
   media.release();
@@ -49,7 +49,7 @@ it('waits silently, ignores pre-disclosure speech and starts only on a spoken re
   expect(media.spoken).toHaveLength(1);
   media.hear("Example Desk, let's get started.");
   await settle();
-  expect(media.spoken[1]).toContain('I am here');
+  expect(media.spoken[1]).toContain('How can I help?');
   expect(rig.fake.modelCalls()).toBe(0);
   media.hear('Could you help me schedule an appointment?');
   await settle();
@@ -62,8 +62,8 @@ it('starts when the last invitee arrives', async () => {
   const { run, media, count } = await room();
   await count(1);
   await count(2);
-  expect(media.spoken.at(-1)).toContain('keep notes');
-  expect(media.spoken.at(-1)).toContain('I am here');
+  expect(media.spoken.at(-1)).toContain('take notes');
+  expect(media.spoken.at(-1)).toContain('How can I help?');
   await run.leave('operator');
 });
 
@@ -73,7 +73,7 @@ it('starts after two minutes from the greeting', async () => {
   await advance(119999);
   expect(media.spoken).toHaveLength(1);
   await advance(1);
-  expect(media.spoken[1]).toContain('I am here');
+  expect(media.spoken[1]).toContain('How can I help?');
   await run.leave('operator');
 });
 
@@ -92,9 +92,9 @@ it('opens immediately after greeting the only guest and supports opting out', as
   await count(1);
   expect(media.spoken[0]).toContain('expecting anyone else');
   expect(media.spoken).toHaveLength(1);
-  expect(media.spoken[0]).toContain('I am here');
+  expect(media.spoken[0]).toContain('How can I help?');
   await run.leave('operator');
   const off = await room(2, false);
-  expect(off.media.spoken[0]).toContain('I am here');
+  expect(off.media.spoken[0]).toContain('How can I help?');
   await off.run.leave('operator');
 });

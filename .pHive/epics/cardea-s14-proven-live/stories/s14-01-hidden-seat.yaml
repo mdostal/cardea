@@ -1,0 +1,47 @@
+id: s14-01-hidden-seat
+epic: cardea-s14-proven-live
+title: 'Hidden seat: joiner Chrome runs on a display Cardea owns (gamescope headless / Xvfb / existing), never the
+  operator''s screen'
+status: dropped
+reason: "Built before this plan merged; PANT-3218 is recorded in story s13-hidden-seat."
+methodology: bdd
+complexity: medium
+depends_on: []
+description: 'The joiner spawns Chrome with whatever DISPLAY the service inherited (`meet-browser/attach.ts:182`).
+  There is no hidden display, so a join either fails as `provider_error` or takes over the operator''s screen (LEVEL
+  ZERO forbids this).
+
+
+  Build a `display` capability with descriptor, wizard and approval-required settings: `auto` (default), `gamescope-headless`, `xvfb`,
+  `existing`, `desktop`.
+
+  - `auto` tries gamescope-headless only with Vulkan, then xvfb, then `existing` (only when the service was started with a DISPLAY
+  and `seat.display_existing_ok` is set, as on a server image). It never picks `desktop`; selecting it requires terminal confirmation.
+
+  - The service starts the display once (child process, its own DISPLAY number, reported to it by gamescope/Xvfb),
+  keeps it for every join, restarts it if it dies, and stops it on shutdown.
+
+  - Chrome gets an allowlisted environment with that DISPLAY and a private XDG_RUNTIME_DIR. Exclude WAYLAND_DISPLAY,
+  XAUTHORITY, DBUS, PULSE and PIPEWIRE variables. Require --mute-audio, --password-store=basic and --disable-notifications.
+  Verify isolation before running any Chrome test, then use one worker. Limit each profile to one meeting.
+
+  - Doctor check: names the adapter in use, or says exactly what to install when none works.
+
+
+  Proven by hand on 20 Dec: `env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY gamescope --backend headless -W 1280
+  -H 800 -- <cmd>` gives `<cmd>` DISPLAY=:3 and shows nothing. Real Chrome 159 joined a Meet from it.
+
+
+  Tests (all in scripts/verify, none visible):
+
+  - unit tests for adapter choice, environment scrubbing and restart;
+
+  - a hidden real-Chrome test: launch the seat, open the existing fake meeting page used by `test/adapters/meet-browser-attach-chrome.test.ts`,
+  join, assert. It runs when gamescope or Xvfb is on PATH and is skipped with a printed reason otherwise;
+
+  - move every test that only needed a display off `CARDEA_DESKTOP_TESTS` onto the hidden seat;
+
+  - the no-desktop-takeover boundary test asserts that a seat never inherits WAYLAND_DISPLAY or the operator''s
+  DISPLAY.'
+process: 'Branch pant-<n>-<slug> from dev; one PR to dev naming the ticket with the scripts/verify tail (D43, D44).
+  No visible windows: tests use the hidden seat. No real addresses, names or secrets in the repo.'

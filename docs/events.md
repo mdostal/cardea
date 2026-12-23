@@ -35,6 +35,7 @@ The bus validates every event against its schema before it numbers it; an event 
 | `message.taken` | `messageId`, `why` | `callerName`, `callbackNumber`, `reason`, `note`, `summary` |
 | `recording.state` | `from`, `to` (`recording`, `transcript_only` or `stopped`), `reason` (`caller_request`, `operator`, `carrier_failed`, or after a stop `carrier_unconfirmed`, `carrier_confirmed` and `carrier_never_confirmed`) | none |
 | `takeover.state` | `mode`, `action`, `operatorSessionId` | none |
+| `takeover.time_left` | `msLeft` (the time left before the call-length limit, once per take, a minute ahead) | none |
 | `translation.ready` | `ofSeq` (the event translated), `language` | `text`: the translation |
 | `channel.note` | `note` (`reply_cut`, `inbound_cut`, `edit_replaced`, `edited_after_answer`, `deleted_after_answer`), optional `parts` | none: a text channel cut a reply or a message, or an edit or deletion arrived ([channels](channels.md)) |
 | `thought.changed` | `thoughtId` (`t1`, …), `change` (`asked`, `added`, `answered`, `failed`, `told`, `dropped`, `given_up`), `status` (`thinking`, `answered`, `failed`), optional `found`, `failure` (`timeout`, `model`), `ms` from the ask | `question`: what the receptionist asked the [brain](screening.md#thinking-in-the-background) (source `assistant`); `answer`: what it found (source `brain`) |

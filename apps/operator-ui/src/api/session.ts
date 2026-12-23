@@ -125,11 +125,12 @@ const SIGN_IN_FAILED = 'Signing in did not work. Run `cardea ui pair` for a new 
  * cookie and no referrer, and the answer's message is the server's fixed text.
  */
 export async function exchangePairingCode(
-  input: { code: string; device?: string; remember: boolean },
+  input: { code: string; device?: string; remember: boolean; installed?: boolean },
   doFetch: typeof fetch = (...args) => fetch(...args),
 ): Promise<SignInResult> {
   const body: Record<string, unknown> = { code: input.code.trim(), remember: input.remember };
   if (input.device?.trim()) body.device = input.device.trim();
+  if (input.installed === true) body.installed = true;
   let response: Response;
   try {
     response = await doFetch(SESSION_ROUTE, {

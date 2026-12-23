@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { defaults, type KnowledgeLevel, levelId } from './catalogue.js';
 import { type ContactLookupKind, contactIdFor } from './contact-id.js';
 import { type ContactImportOptions, type ContactImportReport, runContactImport } from './contact-import/import.js';
+import { type DraftEntry, type KnowledgeDraft, knowledgeDraftSchema } from './draft.js';
 import { OPERATOR_RELATION_VALUES, type OperatorRelationValue } from './kinds.js';
 
 /** The kinds of operator knowledge entry. Only `offer`, `faq` and `info` can be public. */
@@ -274,6 +275,11 @@ export interface KnowledgeServiceDeps {
   readonly builtin: MemoryCapability;
   /** Removes a public mirror record from the built-in store (the contract has no delete). */
   readonly dropPublicRecord: (key: string) => Promise<void>;
+  /**
+   * Where the one draft list of the receptionist waits for its person (PANT-3284). It is no entry and no
+   * node of the graph, so nothing a conversation reads from can find it. Absent, nothing can be drafted.
+   */
+  readonly draft?: { read(): Promise<string | undefined>; write(text: string): Promise<void>; clear(): Promise<void> };
   /** The selected memory adapter, for contacts; `memory` is absent when it could not open. */
   readonly contacts: { readonly adapterId: string; readonly memory?: MemoryCapability; readonly reason?: string };
   /** The receptionist's contact salt, for `contactIdFor`. */
@@ -294,6 +300,12 @@ export interface KnowledgeService {
   planImport(file: string, entries: readonly ImportEntry[], prune: boolean): Promise<ImportPlan>;
   /** Applies a validated import; idempotent by id. */
   applyImport(file: string, entries: readonly ImportEntry[], prune: boolean): Promise<ImportPlan>;
+  /** The list that waits for approval, each entry with the id of an entry that already has its title. */
+  readDraft(): Promise<WaitingDraft | undefined>;
+  /** Keeps a new list in place of the one before. Nothing becomes public. */
+  saveDraft(draft: KnowledgeDraft): Promise<WaitingDraft>;
+  /** Makes the entries of exactly this list public, but for the numbers left out, and clears the list. */
+  approveDraft(id: string, except: readonly number[]): Promise<{ added: KnowledgeEntry[]; skipped: number[] }>;
   /** The memory adapter contacts go to. */
   readonly contactsAdapter: string;
   addContact(kind: ContactKind, name: string, keys: ContactKeysInput): Promise<{ contact: Contact; created: boolean }>;
@@ -310,6 +322,16 @@ export interface KnowledgeService {
     },
   ): Promise<Contact>;
   importContacts(opts: ContactImportOptions): Promise<ContactImportReport>;
+}
+
+/** A drafted list, with what the receptionist already knows beside it. */
+export interface WaitingDraft extends Omit<KnowledgeDraft, 'entries'> {
+  readonly entries: readonly (DraftEntry & {
+    /** The entry that already has this title; approving adds another one beside it. */
+    readonly similar: string | null;
+    /** This very text is public already, so approving adds nothing. */
+    readonly known: boolean;
+  })[];
 }
 
 /** One receptionist's knowledge, open until `close()`. */
@@ -426,6 +448,31 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
       ? [...existing.values()].filter((e) => e.import_file === file && !inFile.has(e.id)).map((e) => e.id)
       : [];
     return { added, updated, unchanged, removed, made_public: madePublic };
+  };
+
+  // --- the draft list ---
+
+  const readDraft = async (): Promise<WaitingDraft | undefined> => {
+    const text = await deps.draft?.read();
+    if (text === undefined) return undefined;
+    const parsed = knowledgeDraftSchema.safeParse(JSON.parse(text));
+    if (!parsed.success) throw new KnowledgeRefusal('The draft cannot be read by this version; draft it again.');
+    const existing = await allEntries();
+    return {
+      ...parsed.data,
+      entries: parsed.data.entries.map((entry) => ({
+        ...entry,
+        similar: existing.find((one) => one.title === entry.title)?.id ?? null,
+        known: existing.some((one) => one.public && one.title === entry.title && one.body === entry.body),
+      })),
+    };
+  };
+
+  const freeId = (title: string, taken: ReadonlySet<string>): string => {
+    const base = entryIdFromTitle(title);
+    let id = base;
+    for (let n = 2; taken.has(id); n += 1) id = `${base}-${n}`;
+    return id;
   };
 
   // --- contacts ---
@@ -647,6 +694,45 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
       }
       if (change.size || result.removed.length) await deps.syncPublic?.();
       return result;
+    },
+
+    readDraft,
+
+    async saveDraft(draft) {
+      if (deps.draft === undefined) throw new KnowledgeRefusal('This build keeps no drafts. Nothing was changed.');
+      await deps.draft.write(JSON.stringify(knowledgeDraftSchema.parse(draft)));
+      return (await readDraft()) as WaitingDraft;
+    },
+
+    async approveDraft(id, except) {
+      const draft = await readDraft();
+      if (draft === undefined || draft.id !== id) {
+        throw new KnowledgeRefusal(
+          'That list is not waiting any more: it was approved, or a newer draft took its place. Read the list again with knowledge drafts. Nothing was changed.',
+        );
+      }
+      const unknown = except.filter((number) => !draft.entries.some((entry) => entry.number === number));
+      if (unknown.length > 0) {
+        throw new KnowledgeRefusal(`The list has no entry ${unknown.join(', ')}. Nothing was changed.`);
+      }
+      const wanted = draft.entries.filter((entry) => !except.includes(entry.number));
+      if (wanted.length === 0) throw new KnowledgeRefusal('Every entry was left out. Nothing was changed.');
+      const taken = new Set((await allEntries()).map((entry) => entry.id));
+      const added: KnowledgeEntry[] = [];
+      try {
+        for (const { kind, title, body, known } of wanted) {
+          if (known) continue;
+          const entryId = freeId(title, taken);
+          taken.add(entryId);
+          const entry = { id: entryId, kind, title, body, tags: [], ...placement({ kind, public: true }) };
+          added.push(await writeEntry(entry, null, false, true));
+        }
+      } finally {
+        // What was written is heard or not heard as one: a failure half way leaves the copy in step.
+        if (added.length > 0) await deps.syncPublic?.();
+      }
+      await deps.draft?.clear();
+      return { added, skipped: wanted.filter((entry) => entry.known).map((entry) => entry.number) };
     },
 
     contactsAdapter: deps.contacts.adapterId,
