@@ -81,7 +81,7 @@ describe('S1.113 caller-requested stop', () => {
       recordingState: 'stopped',
       audioRecordingId: 'RE0001fixture',
     });
-    expect(facts?.turns.at(-1)).toEqual({ idx: 3, role: 'party', text: 'Please stop recording.' });
+    expect(facts?.turns.at(-1)).toMatchObject({ idx: 3, role: 'party', text: 'Please stop recording.' });
     // Turn 0 is the greeting; the stop is the party's second turn, and it is the last one kept.
     expect(facts?.transcriptStoppedAtTurn).toBe(4);
     expect(JSON.stringify(facts?.turns)).not.toContain('book design');

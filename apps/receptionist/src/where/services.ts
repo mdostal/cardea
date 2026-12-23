@@ -7,6 +7,7 @@ import type { LlmAdapter, Registry } from '@cardea/conversation';
 import { hetzner } from '../adapters/host/hetzner.js';
 import { ionos } from '../adapters/host/ionos.js';
 import { ovhUs } from '../adapters/host/ovh-us.js';
+import { vultr } from '../adapters/host/vultr.js';
 import { checkLocalModel, type ModelCheck } from '../adapters/llm/latency.js';
 import type { HostAdapter } from '../contracts/host.js';
 import type { HomeRuntime } from '../core/adapters.js';
@@ -38,6 +39,7 @@ export interface WhereServices {
   host?: HostAdapter;
   hetzner?: HostAdapter;
   ionos?: HostAdapter;
+  vultr?: HostAdapter;
   prepareServer?(host: string): void;
   /** The Cardea user service of this machine, or null when there is none. */
   serviceState(home: HomePath): Promise<ServiceView | null>;
@@ -55,6 +57,7 @@ export interface WhereDeps {
   host?: HostAdapter;
   hetzner?: HostAdapter;
   ionos?: HostAdapter;
+  vultr?: HostAdapter;
   prepareServer?(host: string): void;
   /** This machine; default `localShell()`. */
   local?: HostShell;
@@ -114,6 +117,7 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
     ...(deps.host ? { host: deps.host } : testing ? {} : { host: ovhUs() }),
     ...(deps.hetzner ? { hetzner: deps.hetzner } : testing ? {} : { hetzner: hetzner() }),
     ...(deps.ionos ? { ionos: deps.ionos } : testing ? {} : { ionos: ionos() }),
+    ...(deps.vultr ? { vultr: deps.vultr } : testing ? {} : { vultr: vultr() }),
     ...(deps.prepareServer ? { prepareServer: deps.prepareServer } : testing ? {} : { prepareServer }),
     async serviceState() {
       const kind = await installedKind(local);

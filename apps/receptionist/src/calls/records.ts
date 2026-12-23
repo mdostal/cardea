@@ -88,6 +88,8 @@ export interface StoredTurn {
   text: string;
   /** Who a meeting service said was speaking: its own text, untrusted, for the operator only. */
   speaker?: string;
+  /** Milliseconds from the start of the call to when the line was said; absent for a call stored before this was kept. */
+  atMs?: number;
 }
 
 /** The notes job of a call as stored (PANT-3308): `result` is set once the state is `written`. */

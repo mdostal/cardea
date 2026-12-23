@@ -73,6 +73,7 @@ describe('asked to leave (J3.83)', () => {
 
     const asked = h.modelRequests().length;
     expect(await h.say('Okay. Please leave the meeting.')).toEqual([meetingLeavingLine('Example Studio')]);
+    await h.pass(5000);
     expect(await h.over()).toEqual(['ended', 'asked_to_leave']);
     expect(h.modelRequests()).toHaveLength(asked);
     expect(h.link.leaveCalls.map(({ reason }) => reason)).toEqual(['asked_to_leave']);
@@ -92,6 +93,7 @@ describe('asked to leave (J3.83)', () => {
     h = await behaviourHome({ settings: { 'meetings.listen': 'addressed' } });
     await h.arrive();
     await h.say('Please leave the meeting.', 'Riley');
+    await h.pass(5000);
     expect(await h.over()).toEqual(['ended', 'asked_to_leave']);
     expect(h.modelRequests()).toHaveLength(0);
   });
