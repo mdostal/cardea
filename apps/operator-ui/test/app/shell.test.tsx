@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { routes } from '../../src/app/routes';
 import { POPOUT_FEATURES, POPOUT_NAME } from '../../src/app/Shell';
-import { renderApp } from '../support/render';
+import { createFakeClient, defaultHandlers } from '../support/fake-client';
+import { fakeServices, renderApp } from '../support/render';
 
 const LABELS = [
   'Live',
@@ -103,5 +104,21 @@ describe('UI.24 shell layout', () => {
     expect(POPOUT_FEATURES).toContain('width=400');
     expect(POPOUT_FEATURES).toContain('height=720');
     open.mockRestore();
+  });
+
+  it('a new install with no receptionist opens the setup wizard, and the switcher appears once one exists', async () => {
+    const user = userEvent.setup();
+    let receptionists: { slug: string; level: string }[] = [];
+    const { client } = createFakeClient({ ...defaultHandlers(), 'receptionist.list': () => ({ receptionists }) });
+    const { location } = renderApp({ services: fakeServices({ client }) });
+    await waitFor(() => expect(location.history.at(-1)).toBe('/settings/setup'));
+    expect(screen.queryByRole('combobox', { name: 'Receptionist' })).toBeNull();
+
+    // The wizard created the first receptionist; the next move reads the list again and Live stays.
+    receptionists = [{ slug: 'studio', level: 'screening' }];
+    await user.click(screen.getByRole('link', { name: 'Live' }));
+    const select = await screen.findByRole('combobox', { name: 'Receptionist' });
+    await waitFor(() => expect((select as HTMLSelectElement).value).toBe('studio'));
+    expect(location.history.at(-1)).toBe('/live');
   });
 });
