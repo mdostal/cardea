@@ -1,7 +1,10 @@
 id: f1-docs-reconcile
 epic: cardea-s0-foundation
 title: Reconcile the docs with the standalone product and add docs-check
-status: pending
+status: done
+ticket: PANT-2205
+proof:
+- test/scripts/docs-check.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

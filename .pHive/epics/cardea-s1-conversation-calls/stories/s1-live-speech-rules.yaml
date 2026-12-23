@@ -1,0 +1,13 @@
+id: s1-live-speech-rules
+epic: cardea-s1-conversation-calls
+title: "Live sessions get a spoken answer rule instead of the text engine's JSON answer rule"
+status: done
+ticket: PANT-3017
+proof:
+- apps/receptionist/test/screening/speech-rules.test.ts
+description: |
+  Shipped as PANT-3017 (inside pull request #315 with PANT-2922) without a story file; written
+  after the fact by PANT-2783 so the record names the ticket and the tests that prove it.
+  speechRulesText keeps every fixed rule and swaps only the answer-format sentences.
+acceptance_criteria:
+- "The tests under proof, added or changed by PANT-3017, pass in scripts/verify."

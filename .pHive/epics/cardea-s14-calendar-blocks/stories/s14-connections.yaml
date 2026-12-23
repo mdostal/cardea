@@ -7,7 +7,6 @@ methodology: bdd
 depends_on: []
 wave: S14-W1
 action_id: S14-01
-ticket: TBD
 description: |
   WHAT. An install-level registry of calendar accounts (`account_id`, adapter, account label, scopes, secrets) and calendar connections under them (`id`, name, colour, calendar, `can_write`), an install id, and operations `calendar.accounts.list/add/remove` and `calendar.connections.list/show/add/rename/recolour/test/remove`.
   WHY. PANT-2553 ask 1. Every later story reads and writes through connections. Grill G3, G4, G10, G11.

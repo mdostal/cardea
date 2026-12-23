@@ -45,6 +45,21 @@ export class RefusedOperationError extends OperationError {
   override name = 'RefusedOperationError';
 }
 
+/**
+ * An approved call that can no longer apply as approved (D93): its base revision moved on (`stale`),
+ * or a check against what is stored now failed (`invalid`). The approval is closed as rejected and
+ * never applies; the message is fixed text with no outside text in it.
+ */
+export class RejectedApprovalError extends OperationError {
+  override name = 'RejectedApprovalError';
+  constructor(
+    readonly reason: 'stale' | 'invalid',
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 /** The token lacks a required scope or is not permitted to act on the addressed receptionist (B6b.26). */
 export class ForbiddenOperationError extends OperationError {
   override name = 'ForbiddenOperationError';
@@ -144,7 +159,9 @@ export function assertReceptionistAllowed(
   raw: unknown,
   token: Omit<TokenBinding, 'id' | 'scopes'>,
 ): void {
-  if (op.slugArg === undefined || token.receptionists === 'all') return;
+  if (token.receptionists === 'all') return;
+  if (op.installWide === true) throw new ForbiddenOperationError(op.name);
+  if (op.slugArg === undefined) return;
   const slug = (op.input.parse(raw) as Record<string, unknown>)[op.slugArg];
   if (typeof slug !== 'string' || !token.receptionists.includes(slug)) {
     throw new ForbiddenOperationError(op.name, typeof slug === 'string' ? slug : undefined);

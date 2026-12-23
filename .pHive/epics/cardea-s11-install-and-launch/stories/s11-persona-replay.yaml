@@ -1,0 +1,22 @@
+id: s11-persona-replay
+epic: cardea-s11-install-and-launch
+title: "Replay the 30 persona wizard paths without a model in scripts/verify"
+status: done
+ticket: PANT-2808
+proof:
+- scripts/research/persona-sim/replay.mjs
+- apps/operator-ui/test/wizard/skip-to-review.test.tsx
+- test/scripts/verify.test.ts
+depends_on:
+- s11-persona-sim
+description: |
+  Shipped as PANT-2808 (pull request #339) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and what proves it. The 30 persona paths from the
+  wizard study (s11-persona-sim) replay from `scripts/research/persona-sim/answers.json` with no
+  model account, each in a fresh marked test home through its own surface (panel `wizard.next`,
+  the interactive runner, or `setup --answers`). Every replay sets up the receptionist, passes
+  doctor and hears one model reply; it fails on a refusal, a missing answer at review, or a raw
+  adapter ID shown to the operator. "Skip to review" stops at a required yes/no decision with no
+  default. The replay runs as `npm run acceptance:personas` inside `scripts/verify`.
+acceptance_criteria:
+- "npm run acceptance:personas replays 30 of 30 paths inside scripts/verify, and the tests under proof pass."

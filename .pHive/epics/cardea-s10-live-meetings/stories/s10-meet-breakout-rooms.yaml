@@ -1,0 +1,14 @@
+id: s10-meet-breakout-rooms
+epic: cardea-s10-live-meetings
+title: "Follow Google Meet breakout rooms: join the assigned room, return to the main call when rooms close"
+status: done
+ticket: PANT-2765
+proof:
+- apps/receptionist/test/adapters/meet-browser/breakout-rooms.test.ts
+description: |
+  Shipped as PANT-2765 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+  The meeting contract gained room signals (room_failed, onRoom, MeetingRoomSignal); the frozen
+  contract snapshots under test/conformance/frozen/ record the change.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2765, pass in scripts/verify."

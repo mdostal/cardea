@@ -1,7 +1,12 @@
 id: f6b-listener-isolation
 epic: cardea-s0-foundation
 title: Prove the public listener cannot reach operations, control or MCP and snapshot the operator routes
-status: pending
+status: done
+ticket: PANT-2247
+proof:
+- apps/receptionist/test/boundary/public-imports.test.ts
+- apps/receptionist/test/http/status.test.ts
+- apps/receptionist/test/control/mcp-http.test.ts
 complexity: small
 methodology: bdd
 depends_on:

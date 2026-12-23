@@ -1,7 +1,16 @@
 id: s1-console-channel
 epic: cardea-s1-conversation-calls
 title: 'channel.console: `cardea talk <slug>` text chat in the terminal and the scripted conversation fixture'
-status: pending
+status: done
+ticket: PANT-2290
+proof:
+- apps/receptionist/test/channels/console-script.test.ts
+- apps/receptionist/test/channels/console-forward.test.ts
+- apps/receptionist/test/channels/console-end.test.ts
+- apps/receptionist/test/channels/host-modes.test.ts
+- apps/receptionist/test/cli/talk-command.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/channels/console-no-leak.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

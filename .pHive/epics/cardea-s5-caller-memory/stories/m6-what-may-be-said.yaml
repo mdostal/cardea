@@ -1,7 +1,11 @@
 id: m6-what-may-be-said
 epic: cardea-s5-caller-memory
 title: What the receptionist may say from memory
-status: pending
+status: done
+ticket: PANT-2580
+proof:
+- apps/receptionist/test/screening/memory-rules.test.ts
+- apps/receptionist/test/safety/memory-cases.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

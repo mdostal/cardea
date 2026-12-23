@@ -1,7 +1,14 @@
 id: s1-plivo
 epic: cardea-s1-conversation-calls
 title: Plivo numbers and live calls (PANT-2688, D16, D45)
-status: pending
+status: done
+ticket: PANT-2688
+proof:
+- apps/receptionist/test/e2e/first-meeting-doc.test.ts
+- apps/receptionist/test/public/listener-state.test.ts
+- apps/receptionist/test/wizard-e2e/plan-order.test.ts
+- apps/receptionist/test/wizard-e2e/plivo.test.ts
+- apps/receptionist/test/wizard-e2e/terminal-number.test.ts
 description: |
   Offer Plivo first for new lines (D71). Preserve Twilio answers. Pair a Plivo numbers adapter with a Plivo channel in setup.
   Search voice inventory, confirm exact E.164 before rent, persist before binding and

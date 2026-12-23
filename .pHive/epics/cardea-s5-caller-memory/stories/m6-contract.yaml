@@ -1,7 +1,13 @@
 id: m6-contract
 epic: cardea-s5-caller-memory
 title: Memory that holds conversations, and room for it in a turn
-status: pending
+status: done
+ticket: PANT-2577
+proof:
+- apps/receptionist/test/adapters/memory/builtin-conformance.test.ts
+- apps/receptionist/test/adapters/memory/conversations.test.ts
+- packages/conversation/test/loop/remembered-budget.test.ts
+- apps/receptionist/test/data-handling/erase-conversations.test.ts
 complexity: high
 methodology: bdd
 depends_on: []

@@ -1,0 +1,16 @@
+id: s10-google-listening
+epic: cardea-s10-live-meetings
+title: "Listen to a Google Meet with Google live transcription"
+status: done
+ticket: PANT-3266
+proof:
+- apps/receptionist/test/adapters/google-listening.test.ts
+- apps/receptionist/test/wizard/calendar-command.test.ts
+- apps/receptionist/test/wizard/review-cards.test.ts
+- apps/operator-ui/test/live/meeting-live.test.tsx
+description: |
+  Shipped as PANT-3266 (#419) without a story file; written after the fact by PANT-3257 (retry
+  of PANT-2783) so the record names the ticket and the tests that prove it. The ticket holds the
+  full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-3266, pass in scripts/verify."

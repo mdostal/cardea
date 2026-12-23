@@ -1,0 +1,17 @@
+id: s11-wizard-short-name
+epic: cardea-s11-install-and-launch
+title: "Wizard suggests the short name from the name callers hear"
+status: done
+ticket: PANT-2741
+proof:
+- apps/operator-ui/test/wizard/short-name.test.tsx
+- apps/receptionist/test/cli/init.test.ts
+- apps/receptionist/test/operations/commander.test.ts
+- apps/receptionist/test/operations/wizard-next.test.ts
+- apps/receptionist/test/wizard-e2e/short-name.test.ts
+- apps/receptionist/test/wizard/short-name.test.ts
+description: |
+  Shipped as PANT-2741 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2741, pass in scripts/verify."

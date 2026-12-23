@@ -5,7 +5,11 @@ status: done
 methodology: bdd
 depends_on: []
 action_id: S13-M08
-ticket: PANT-2765
+# PANT-2765 shipped as .pHive/epics/cardea-s10-live-meetings/stories/s10-meet-breakout-rooms.yaml, which keeps the ticket (one story per ticket);
+# this S13 story restates it for the S13 plan (reconciled 2026-12-21, PANT-2783).
+shipped_as: .pHive/epics/cardea-s10-live-meetings/stories/s10-meet-breakout-rooms.yaml
+proof:
+- apps/receptionist/test/adapters/meet-browser/breakout-rooms.test.ts
 description: Handle the join prompt, forced move and return. Keep one meeting, reset the conversation and re-enable
   captions on entry.
 acceptance_criteria:

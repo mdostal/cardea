@@ -1,0 +1,18 @@
+id: d4-one-use-link
+epic: cardea-s4-daily-use
+title: "On a call, send a one-use booking link when the caller would rather choose"
+status: done
+ticket: PANT-2727
+proof:
+- apps/receptionist/test/booking/send-link.test.ts
+- apps/receptionist/test/control/audit-via.test.ts
+- apps/receptionist/test/recording/caller-cannot-start.test.ts
+- apps/receptionist/test/store/migrate.test.ts
+- apps/receptionist/test/store/migration-0002.test.ts
+- packages/conversation/test/contracts/llm-types.test.ts
+- packages/conversation/test/loop/send-link.test.ts
+description: |
+  Shipped as PANT-2727 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2727, pass in scripts/verify."

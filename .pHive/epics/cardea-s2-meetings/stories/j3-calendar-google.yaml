@@ -1,7 +1,20 @@
 id: j3-calendar-google
 epic: cardea-s2-meetings
 title: 'Calendar adapter: Google Calendar'
-status: pending
+status: done
+ticket: PANT-2496
+proof:
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/conformance/calendar.test.ts
+- apps/receptionist/test/wizard/calendar-google.grant.test.ts
+- apps/receptionist/test/adapters/calendar/google.token.test.ts
+- apps/receptionist/test/adapters/calendar/google.window.test.ts
+- apps/receptionist/test/adapters/calendar/google.conference.test.ts
+- apps/receptionist/test/adapters/calendar/google.secret.test.ts
+- apps/receptionist/test/wizard/calendar-google.surfaces.test.ts
+- apps/receptionist/test/boundary/calendar-parser-import.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

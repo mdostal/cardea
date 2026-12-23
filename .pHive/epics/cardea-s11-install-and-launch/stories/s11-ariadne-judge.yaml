@@ -1,7 +1,7 @@
 id: s11-ariadne-judge
 epic: cardea-s11-install-and-launch
 title: "Ariadne maps and judges the operator UI and wizard"
-status: pending
+status: done
 complexity: medium
 methodology: bdd
 depends_on:
@@ -9,6 +9,10 @@ depends_on:
 wave: S11-W3
 action_id: S11-07
 ticket: PANT-2703
+proof:
+- apps/operator-ui/test/contrast/call-alert.test.tsx
+- apps/operator-ui/test/screens/settings-setup-link.test.tsx
+- apps/operator-ui/test/wizard/skip-to-review.test.tsx
 description: |
   WHAT. Run Ariadne (the operator's UI mapping tool) against the operator UI on a test install with invented data: map every screen and action at desktop and phone sizes, measure controls, text density, depth, required fields, contrast in light and dark, and the main flows (finish the wizard; approve a pending change; take over a live call; read a message; book a meeting). Fix the worst problems (flows over ten steps, dead ends, contrast failures) and record the map and numbers.
   WHY. D76: hard numbers on the UI before launch, independent of any model's opinion; the same map later feeds in-app help.

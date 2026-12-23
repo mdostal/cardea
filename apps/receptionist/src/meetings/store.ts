@@ -26,14 +26,15 @@ export type MeetingStoreState = (typeof MEETING_STORE_STATES)[number];
 
 /**
  * Every allowed move; docs/meetings.md has the same table. `held` and `skipped` may be decided again
- * with another reason, and `joining` is entered again when the next joiner is tried. `cancelled` and
+ * with another reason, and `joining` is entered again when the next joiner is tried, or from
+ * `in_meeting` for the one rejoin after a dropped connection (PANT-2764). `cancelled` and
  * `missed` were never joined, so the calendar can bring one back: see `put`.
  */
 export const MEETING_MOVES: Readonly<Record<MeetingStoreState, readonly MeetingStoreState[]>> = Object.freeze({
   held: ['held', 'scheduled', 'declined', 'missed', 'cancelled', 'skipped'],
   scheduled: ['held', 'declined', 'joining', 'missed', 'cancelled', 'skipped', 'failed'],
   joining: ['joining', 'in_meeting', 'ended', 'failed'],
-  in_meeting: ['ended', 'failed'],
+  in_meeting: ['joining', 'ended', 'failed'],
   skipped: ['skipped', 'held', 'scheduled', 'cancelled'],
   declined: [],
   ended: [],

@@ -24,6 +24,20 @@ const addresses = (n: number) => Array.from({ length: n }, (_, i) => `host-${i}@
 const joiners = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `channel.joiner-${i}`, settings: {} }));
 
 describe('J3.129 settings: the meetings block', () => {
+  it('switches Meet listening with terminal confirmation on the same install', async () => {
+    const h = await settingsHome();
+    const command = ['settings', 'set', 'studio', 'meetings.hearing'];
+    expect((await h.run([...command, 'stt.google', '--yes'])).code).toBe(1);
+    for (const mode of ['stt.google', 'voice_runtime', 'captions']) {
+      const changed = await h.run([...command, mode], { confirm: async () => true });
+      expect(changed.err).toBe('');
+      expect(changed.code).toBe(0);
+      expect((await h.run(['settings', 'show', 'studio'])).out).toContain(
+        `meetings.hearing                    ${mode}`,
+      );
+    }
+  });
+
   it('old documents and limits', async () => {
     const stored = JSON.parse(JSON.stringify(defaultSettings())) as SettingsDocument;
     expect(stored).not.toHaveProperty('meetings');
@@ -177,6 +191,8 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.order': 'dial_in, browser, hosted',
       'meetings.record_audio': false,
       'meetings.say_title': true,
+      'meetings.greet_arrivals': true,
+      'meetings.hearing': 'captions',
       'meetings.listen': 'conversation',
       'meetings.stance': 'meeting',
       'meetings.dial_in.allowed_countries': 'own',
@@ -191,6 +207,7 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.max_concurrent_meetings': 1,
       'meetings.keep_days': 30,
       'meetings.deaf_notice_seconds': 90,
+      'meetings.rejoin_seconds': 30,
       'meetings.opening_line': 'default',
       'meetings.display_name': 'default',
       'meetings.ai_clients_may_join': true,

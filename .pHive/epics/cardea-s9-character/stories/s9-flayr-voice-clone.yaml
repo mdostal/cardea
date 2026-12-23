@@ -1,0 +1,15 @@
+id: s9-flayr-voice-clone
+epic: cardea-s9-character
+title: "Import a Flayr character with a voice clone and keep the receptionist's voice"
+status: done
+ticket: PANT-2893
+proof:
+- apps/receptionist/test/adapters/character-flayr-voice.test.ts
+description: |
+  Shipped as PANT-2893 (pull request #338) without a story file of its own; written after the
+  fact by PANT-2783 so the record names the ticket and the test that proves it. The scope is
+  the PANT-2893 line in s9-character-flayr: when `bible.voice.source` is `clone`, the rest of
+  the character is imported with no voice override, the receptionist keeps its own voice, and
+  the wizard and the refresh preview show a note that the clone works only inside Flayr.
+acceptance_criteria:
+- "The tests under proof, added or changed by PANT-2893, pass in scripts/verify."

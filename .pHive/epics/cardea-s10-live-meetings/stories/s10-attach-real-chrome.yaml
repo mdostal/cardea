@@ -1,0 +1,15 @@
+id: s10-attach-real-chrome
+epic: cardea-s10-live-meetings
+title: "Meet joiner attaches to the operator's real Chrome instead of launching an automated browser"
+status: done
+ticket: PANT-2851
+proof:
+- apps/receptionist/test/adapters/meet-browser-attach-chrome.test.ts
+- apps/receptionist/test/adapters/meet-browser-attach-command.test.ts
+- apps/receptionist/test/boundary/meet-browser-import.test.ts
+- apps/receptionist/test/wizard/meet-browser.test.ts
+description: |
+  Shipped as PANT-2851 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2851, pass in scripts/verify."

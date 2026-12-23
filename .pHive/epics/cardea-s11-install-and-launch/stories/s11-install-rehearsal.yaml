@@ -1,13 +1,15 @@
 id: s11-install-rehearsal
 epic: cardea-s11-install-and-launch
 title: "Clean-machine install rehearsal: from the README to a first test call"
-status: pending
+status: done
 complexity: medium
 methodology: bdd
 depends_on: []
 wave: S11-W1
 action_id: S11-01
 ticket: PANT-2697
+proof:
+- apps/receptionist/test/e2e/install-rehearsal.test.ts
 description: |
   WHAT. Install Cardea on a clean machine user (a fresh container user or VM with only Node 24 and git) by following the README and `docs/first-receptionist.md` word for word, time each step to a first console conversation and a first phone test call, and fix every snag found in the install path.
   WHY. The operator wants to test the whole install themselves this week; every snag a newcomer hits there must already be gone.
