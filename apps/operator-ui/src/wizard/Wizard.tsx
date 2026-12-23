@@ -79,6 +79,8 @@ export function Wizard({ slug, capability }: WizardProps) {
   const [answers, setAnswers] = useState<WizardAnswers>({});
   /** Calendar links typed for a new receptionist, by field: in memory only, never in `answers`. */
   const [heldValues, setHeldValues] = useState<Record<string, string>>({});
+  /** What `receptionist.add` said about the calendar, for the finished page (PANT-3321). */
+  const [calendarNotes, setCalendarNotes] = useState<readonly string[]>([]);
   /** The label each held value was typed under, so the review names it in words. */
   const [heldLabels, setHeldLabels] = useState<Record<string, string>>({});
   const [plan, setPlan] = useState<WizardNext | null>(null);
@@ -315,8 +317,13 @@ export function Wizard({ slug, capability }: WizardProps) {
       },
       { confirm },
     );
-    // The calendar's pending approval is part of what comes next.
+    // The calendar's pending approval is part of what comes next: on the finished page of a new
+    // receptionist, in its own lines.
     if (result.kind !== 'done' || !result.data.calendar_notes?.length) return result;
+    if (!slug) {
+      setCalendarNotes(result.data.calendar_notes);
+      return result;
+    }
     return { ...result, data: { ...result.data, next: [result.data.next, ...result.data.calendar_notes].join(' ') } };
   };
   // One card per section, as the server reads the answers; the values held for approval get their own.
@@ -409,7 +416,12 @@ export function Wizard({ slug, capability }: WizardProps) {
             ? {}
             : {
                 finished: (next: string | null) => (
-                  <Finished slug={text(answers.slug)} browserVoice={answers['reach.browser_voice'] === true} next={next} />
+                  <Finished
+                    slug={text(answers.slug)}
+                    browserVoice={answers['reach.browser_voice'] === true}
+                    next={next}
+                    notes={calendarNotes}
+                  />
                 ),
               })}
         />

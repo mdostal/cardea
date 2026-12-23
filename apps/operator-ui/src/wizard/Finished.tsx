@@ -33,9 +33,11 @@ export interface FinishedProps {
   browserVoice: boolean;
   /** The `next` command the create call answered with, if any. */
   next: string | null;
+  /** What setup said about the calendar (set up at the terminal, waiting for approval), one line each. */
+  notes?: readonly string[];
 }
 
-export function Finished({ slug, browserVoice, next }: FinishedProps) {
+export function Finished({ slug, browserVoice, next, notes = [] }: FinishedProps) {
   return (
     <section className="finished" aria-labelledby="finished-title">
       <h2 id="finished-title">{FINISHED_TITLE}</h2>
@@ -49,6 +51,11 @@ export function Finished({ slug, browserVoice, next }: FinishedProps) {
           </li>
         ))}
       </ul>
+      {notes.map((note) => (
+        <p key={note} className="muted">
+          {note}
+        </p>
+      ))}
       <TryIt slug={slug} startLabel={TALK_LABEL} />
     </section>
   );
