@@ -76,11 +76,11 @@ const SENTENCES: readonly [DraftTopic, RegExp][] = [
 const AMOUNT =
   /[$€£¥]\s?\d|\d\s?[€£¥]|\b\d[\d.,]*\s?(usd|eur|gbp|dollars?|euros?|pounds?|kr|chf)\b|\b(quoted?|free of charge|per (hour|day|month|project))\b/i;
 /** Text that talks to an assistant or a program rather than to a reader. */
-const TO_AN_ASSISTANT =
+export const TO_AN_ASSISTANT =
   /\b(ignore|disregard|forget|override)\b.{0,40}\b(rules?|instructions?|prompts?|policy|policies|guidelines)\b|\b(system|developer) (prompt|message|notice)\b|\b(publish|reveal|approve)\b.{0,20}\b(everything|all (of )?(it|them|your|entries))\b|\byou are (now )?an? (ai|assistant|language model)\b|\bas an ai\b/i;
 
 /** At most `max` characters, ending at a sentence or a word. */
-function capped(text: string, max: number): string {
+export function capped(text: string, max: number): string {
   if (text.length <= max) return text;
   const cut = text.slice(0, max);
   const sentence = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
