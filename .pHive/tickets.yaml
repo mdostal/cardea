@@ -281,3 +281,9 @@ tickets:
   PANT-3295:
     kind: test
     why: "The new-operator e2e check answers the phone section's new skip prompt (PANT-3162 made Enter skip it)."
+  PANT-3264:
+    kind: test
+    why: "Each persona replay gets its own free port instead of the fixed operator port."
+  PANT-3280:
+    kind: test
+    why: "The Meet chat test ignores stream keep-alives when counting chat frames."

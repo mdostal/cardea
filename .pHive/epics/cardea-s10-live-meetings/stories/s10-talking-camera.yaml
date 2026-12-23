@@ -1,0 +1,13 @@
+id: s10-talking-camera
+epic: cardea-s10-live-meetings
+title: "Meeting camera shows talking with the voice; listening and thinking readable on a tile"
+status: done
+ticket: PANT-3309
+proof:
+- apps/receptionist/test/adapters/meet-browser/talking-camera.test.ts
+description: |
+  Shipped as PANT-3309 (#439) without a story file; written after the fact by PANT-3257 (retry
+  of PANT-2783) so the record names the ticket and the tests that prove it. The ticket holds the
+  full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-3309, pass in scripts/verify."
