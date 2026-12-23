@@ -91,11 +91,12 @@ const applyOutput = z.strictObject({
 export const updateApplyOperation: Operation<typeof applyInput, typeof applyOutput> = {
   name: 'update.apply',
   description:
-    'Install the newest verified release: back up the databases, build the new version beside the old one, stop the service, run the migrations, start it and wait for its health check. If any step fails the old code and the old databases are put back. A release not signed by a trusted key is refused. Restarts the service.',
+    'Install the newest verified release: back up the databases, build the new version beside the old one, stop the service, run the migrations, start it and wait for its health check. If any step fails the old code and the old databases are put back. A release not signed by a trusted key is refused. Restarts the service; over the API and MCP it creates a pending approval.',
   input: applyInput,
   output: applyOutput,
   surfaces: { cli: true, api: true, mcp: true },
   installWide: true,
+  class: 'approval_required',
   scopes: ['admin'],
   mutates: true,
   confirm: {

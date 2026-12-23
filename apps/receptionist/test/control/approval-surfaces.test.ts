@@ -246,6 +246,22 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "update.apply",
+          "when": "always",
+        },
+        {
+          "operation": "update.mode",
+          "when": "mode=auto",
+        },
+        {
+          "operation": "update.source",
+          "when": "always",
+        },
+        {
+          "operation": "update.window",
+          "when": "minutes=<fewer than now>",
+        },
+        {
           "operation": "where.move",
           "when": "always",
         },
