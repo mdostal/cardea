@@ -15,10 +15,12 @@
 // The drafter is given numbers and the settings, never the words of the call; a draft that still carries a run
 // of the caller's words is thrown away, so a caller can lower a score but never write a change. Every applied
 // change is one version in the history, and `undo` puts the keys it touched back as they were.
+// It is operator code, so it lives beside the judge's runner and outside `calls/`, which a conversation reaches.
+
+import type { CallScore } from '../calls/judge.js';
+import { JUDGE_AREAS, type JudgeArea, type JudgeFacts, type JudgeLine } from '../calls/judge-facts.js';
 import type { ApprovalRequest, PendingApproval } from '../control/approvals/port.js';
 import type { OperationVia } from '../operations/types.js';
-import type { CallScore } from './judge.js';
-import { JUDGE_AREAS, type JudgeArea, type JudgeFacts, type JudgeLine } from './judge-facts.js';
 
 /** The kinds of change that may be set to apply by themselves, and the setting each one is. */
 export const AUTO_KIND_KEYS = Object.freeze({

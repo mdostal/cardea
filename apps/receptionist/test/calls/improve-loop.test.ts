@@ -2,6 +2,9 @@
 // with set answers, so these tests hold what the loop does with them: what is tried on a copy, what is kept, what
 // applies by itself, what waits for a person and what undo puts back. They cannot show what a real model drafts.
 import { describe, expect, it } from 'vitest';
+import type { CallScore } from '../../src/calls/judge.js';
+import { JUDGE_AREAS, JUDGE_WEIGHTS, type JudgeArea, type JudgeLine } from '../../src/calls/judge-facts.js';
+import type { ApprovalRequest, PendingApproval } from '../../src/control/approvals/port.js';
 import {
   type DraftedChange,
   type DraftRequest,
@@ -13,10 +16,7 @@ import {
   kindOfKey,
   memoryHistory,
   type Simulated,
-} from '../../src/calls/improve.js';
-import type { CallScore } from '../../src/calls/judge.js';
-import { JUDGE_AREAS, JUDGE_WEIGHTS, type JudgeArea, type JudgeLine } from '../../src/calls/judge-facts.js';
-import type { ApprovalRequest, PendingApproval } from '../../src/control/approvals/port.js';
+} from '../../src/core/improve.js';
 
 const FACTS: CallScore['facts'] = {
   reply_seconds_median: 1.1,
