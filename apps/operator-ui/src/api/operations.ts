@@ -94,7 +94,8 @@ export interface CallRecord extends CallSummary {
   memory: string | null;
   sensitive_withheld: boolean;
   summary?: string | null;
-  transcript: { idx: number; role: 'party' | 'assistant' | 'operator'; text?: string }[] | null;
+  /** `at_ms`: milliseconds from the start of the call to the line; null for a call stored before this was kept. */
+  transcript: { idx: number; role: 'party' | 'assistant' | 'operator'; text?: string; at_ms?: number | null }[] | null;
 }
 
 /**
