@@ -442,6 +442,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     const onChange = deps.live === undefined ? undefined : recordingReports(deps.live.bus);
     const sessions = createRecordingSessions({
       warn,
+      now: () => clock.now(),
       onAudioFailed: (sessionId) =>
         onChange?.({ sessionId, from: 'recording', to: 'transcript_only', reason: 'carrier_failed' }),
     });
@@ -486,9 +487,13 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       started.delete(sessionId);
       const kept = sessions.facts(sessionId);
       sessions.forget(sessionId);
+      const startedAt = begun?.startedAt ?? new Date(clock.now()).toISOString();
+      // How far into the call the audio begins, so a transcript line can be played (s7-recording-playback).
+      const audioLeadMs =
+        kept?.audioStartedAtMs === undefined ? undefined : Math.max(0, kept.audioStartedAtMs - Date.parse(startedAt));
       return {
         ...UNKNOWN_CALL_FACTS,
-        startedAt: begun?.startedAt ?? new Date(clock.now()).toISOString(),
+        startedAt,
         channelId: deps.path.channelId,
         runtimeId: deps.path.runtimeId,
         modelId: begun?.modelId ?? modelId,
@@ -504,6 +509,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
                 ? {}
                 : { transcriptStoppedAtTurn: kept.transcriptStoppedAtTurn }),
               ...(kept.audioRecordingId === undefined ? {} : { audioRecordingId: kept.audioRecordingId }),
+              ...(audioLeadMs === undefined || Number.isNaN(audioLeadMs) ? {} : { audioLeadMs }),
               ...(kept.moreAudioRecordingIds === undefined
                 ? {}
                 : { moreAudioRecordingIds: kept.moreAudioRecordingIds }),

@@ -98,6 +98,8 @@ const showOutput = z.strictObject({
     audio_recording_id: z.string().nullable(),
     /** Further recordings of the same call, when the operator started recording again. */
     more_audio_recording_ids: z.array(z.string()),
+    /** How far into the call the first recording begins, in ms: a line plays at its offset less this. Null without audio. */
+    audio_lead_ms: z.number().int().nonnegative().nullable(),
     memory: z.string().nullable(),
     /** True when the caller's scopes do not include `read_sensitive`; summary and transcript are then null. */
     sensitive_withheld: z.boolean(),
@@ -142,6 +144,7 @@ export const callsShowOperation: Operation<typeof showInput, typeof showOutput> 
         transcript_stopped_at_turn: call.transcriptStoppedAtTurn,
         audio_recording_id: sensitive ? call.audioRecordingId : null,
         more_audio_recording_ids: sensitive ? [...call.moreAudioRecordingIds] : [],
+        audio_lead_ms: sensitive ? (call.audioLeadMs ?? null) : null,
         memory: call.memory,
         sensitive_withheld: !sensitive,
         summary: sensitive ? call.summary : null,
