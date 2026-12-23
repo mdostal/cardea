@@ -4,7 +4,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { meetingMeasurementProblems } from '../../scripts/live-checks.mjs';
 import {
   assessL1,
   bookingWindow,
@@ -15,11 +14,14 @@ import {
   type L1Run,
   QUESTIONS,
 } from '../../scripts/live/meet-e2e-lib.mjs';
+import { meetingMeasurementProblems } from '../../scripts/live-checks.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const T0 = Date.parse('2026-12-22T10:00:00Z');
 
 /** A run that met every deadline: joined 12 s in, three questions answered audibly within 1.4 s. */
+const turnsOf = (run: L1Run) => run.turns ?? [];
+
 function goodRun(): L1Run {
   return {
     time: '2026-12-22T10:00:00Z',
@@ -110,9 +112,9 @@ describe('assessL1', () => {
     const result = assessL1(goodRun());
     expect(result.status).toBe('passed');
     expect(result.measurements).toMatchObject({ joined_after_s: 12, turns: [{ first_audio_ms: 1400 }, {}, {}] });
-    expect(meetingMeasurementProblems(result.measurements, { status: 'passed', level: 'L1', date: '2026-12-22' })).toEqual(
-      [],
-    );
+    expect(
+      meetingMeasurementProblems(result.measurements, { status: 'passed', level: 'L1', date: '2026-12-22' }),
+    ).toEqual([]);
   });
 
   const failures: Array<[string, (run: L1Run) => void, RegExp]> = [
@@ -122,11 +124,15 @@ describe('assessL1', () => {
     ['zero receive energy', (run) => (run.receive = { tester: 0, receptionist: null }), /^inconclusive: transport/],
     ['an unheard disclosure', (run) => (run.opening = { heard: false, replySpoken: true }), /opening disclosure/],
     ['a greeting alone', (run) => (run.turns = []), /0 of 3 questions/],
-    ['an unmatched turn', (run) => (run.turns![1].heard = false), /question 2: no matching turn.heard/],
-    ['a model frame without reply.spoken', (run) => (run.turns![0].replySpoken = false), /question 1: no reply.spoken/],
-    ['no audio at the tester', (run) => (run.turns![2].firstAudioAt = null), /question 3: no reply audio/],
-    ['a slow reply', (run) => (run.turns![0].firstAudioAt = T0 + 60_000 + 3200), /after 3200 ms/],
-    ['silent reply audio', (run) => (run.turns![0].rms = 0), /question 1: the reply audio was silent/],
+    ['an unmatched turn', (run) => (turnsOf(run)[1].heard = false), /question 2: no matching turn.heard/],
+    [
+      'a model frame without reply.spoken',
+      (run) => (turnsOf(run)[0].replySpoken = false),
+      /question 1: no reply.spoken/,
+    ],
+    ['no audio at the tester', (run) => (turnsOf(run)[2].firstAudioAt = null), /question 3: no reply audio/],
+    ['a slow reply', (run) => (turnsOf(run)[0].firstAudioAt = T0 + 60_000 + 3200), /after 3200 ms/],
+    ['silent reply audio', (run) => (turnsOf(run)[0].rms = 0), /question 1: the reply audio was silent/],
   ];
   for (const [name, change, reason] of failures) {
     it(`fails ${name} with its reason, in a form the ledger accepts`, () => {
