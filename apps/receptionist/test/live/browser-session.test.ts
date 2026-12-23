@@ -475,6 +475,40 @@ describe('a browser signed in with a pairing code', () => {
     expect((await second.call('settings.show', { slug: 'third-desk' })).status).toBe(403);
   });
 
+  it('adds a receptionist with a model and browser voice: no key can come from here, so each waits for the terminal', async () => {
+    const p = await service();
+    const browser = await signInBrowser(p);
+    const answers = {
+      slug: 'voice-desk',
+      brand: 'Voice Desk',
+      blurb: '',
+      'phone.skip': false,
+      'reach.phone': false,
+      'reach.browser_voice': true,
+      'voice_runtime.livekit.stt_provider': 'openai',
+      'voice_runtime.livekit.reuse_model_for_speech': false,
+      'voice_runtime.livekit.fetch_server': true,
+      'where.skip': false,
+      'adapters.llm': 'llm.google',
+      'recording.audio_default': false,
+    };
+    const next = await browser.call('wizard.next', { answers });
+    expect(next.body.data.steps.map((step: { id: string }) => step.id)).toContain('voice_runtime.livekit.speech_key');
+    const added = await browser.confirmed('receptionist.add', answers);
+    expect(added.status, JSON.stringify(added.body)).toBe(200);
+    const shown = await browser.call('settings.show', { slug: 'voice-desk' });
+    expect(JSON.stringify(shown.body.data)).toContain('llm.google');
+
+    // An answer that stops the setup is named, not "invalid input".
+    const stopped = await browser.confirmed('receptionist.add', {
+      ...answers,
+      slug: 'stopped-desk',
+      'voice_runtime.livekit.fetch_server': false,
+    });
+    expect(stopped.status).toBe(400);
+    expect(JSON.stringify(stopped.body)).toContain('Setup stopped at voice_runtime.livekit.server_binary');
+  });
+
   it('keeps the origin, host and JSON guards on every operation and on the stream', async () => {
     const p = await service();
     const { relay, input } = await liveCall(p);

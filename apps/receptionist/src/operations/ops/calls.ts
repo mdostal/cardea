@@ -111,6 +111,8 @@ const showOutput = z.strictObject({
           text: untrusted(z.string(), { source: 'party' }),
           /** Who a meeting service said was speaking; absent or null where none did. */
           speaker: untrusted(z.string().nullable(), { source: 'party' }).optional(),
+          /** Milliseconds from the start of the call to when the line was said; null for a call stored before this was kept. */
+          at_ms: z.number().int().nonnegative().nullable(),
         }),
       )
       .nullable(),
@@ -146,7 +148,10 @@ export const callsShowOperation: Operation<typeof showInput, typeof showOutput> 
         memory: call.memory,
         sensitive_withheld: !sensitive,
         summary: sensitive ? call.summary : null,
-        transcript: sensitive && call.recordingState !== 'off' ? turns.map((t) => ({ ...t })) : null,
+        transcript:
+          sensitive && call.recordingState !== 'off'
+            ? turns.map(({ atMs, ...t }) => ({ ...t, at_ms: atMs ?? null }))
+            : null,
       },
     };
   },
