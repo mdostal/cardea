@@ -1,0 +1,27 @@
+id: s1-livekit-meetings
+epic: cardea-s1-conversation-calls
+title: 'The Meet browser bot can speak and listen through voice_runtime.livekit, with room sound (PANT-2729)'
+status: done
+ticket: PANT-3074
+proof:
+- apps/receptionist/test/adapters/meet-browser-livekit.test.ts
+complexity: large
+methodology: bdd
+depends_on:
+- s1-livekit-phone
+wave: S1-W6
+description: |
+  Plan: `.pHive/epics/cardea-s1-conversation-calls/docs/livekit-calls-meetings-plan.md` (decisions 3 and 4). Needs PR #247 (PANT-2719) merged.
+
+  WHAT. A `channel.meet-browser` setting `speech` with `captions` (default, today's path) and `voice_runtime`. With `voice_runtime` and LiveKit chosen, the bot page joins the meeting's LiveKit room: it publishes the remote participants' audio as the caller track and plays the agent's track into the bot's microphone destination, with the room sound loop under it. Captions still give the transcript and speaker names. WHY. D79 and D31: room sound under whatever runtime carries a meeting.
+
+  IN SCOPE. The setting on all three surfaces (D27) with the wizard question; the page side using the `livekit-client` bundle already served for the talk page; per-meeting takeover pause and release of the loop; the bot never publishes its own output; `ROOM_SOUND_PATHS` and docs move LiveKit meetings to "plays".
+
+  OUT OF SCOPE. The hosted meeting bot and joinly (the service makes the audio), video through LiveKit.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network, no LiveKit server and only the fakes in the repository (`test/support/fake-livekit*.{ts,mjs}`, `fake-relay.ts`). Update with `git merge origin/dev`, never rebase. The operator never arranges an account or key beforehand (D45).
+acceptance_criteria:
+- 'LK-M1 — Given the page test harness with `speech: voice_runtime`, When a remote participant speaks, Then their audio and never the bot destination is published to the room. Test: `apps/receptionist/test/adapters/meet-browser-livekit.test.ts`'
+- 'LK-M2 — Given room sound `home`, When the agent track plays full-scale speech, Then the page gain keeps the sum under full scale and the voice gain is 1. Test: same file'
+- 'LK-M3 — Given two meetings on one receptionist, When an operator takes over meeting A, Then only A goes quiet, and release brings the loop back in A. Test: same file'
+- 'LK-M4 — Given `speech: captions`, Then the page behaves as before (existing meet-browser tests unchanged). Test: `apps/receptionist/test/adapters/meet-browser-chrome-join.test.ts`'

@@ -17,7 +17,7 @@ import { createMeetBrowserJoiner } from '../../src/adapters/channel/meet-browser
 import { installVoice, snapshot } from '../../src/adapters/channel/meet-browser/meet-page.js';
 import { MeetBrowserSettingsSchema } from '../../src/adapters/channel/meet-browser/settings.js';
 import { defaultCharacterDir } from '../../src/character/default.js';
-import type { CharacterState } from '../../src/character/format.js';
+import { CHARACTER_DEFAULT_BACKGROUND, type CharacterState } from '../../src/character/format.js';
 import {
   LIVE_FACE_BUDGET_MS,
   LIVE_FACE_COOLDOWN_MS,
@@ -210,14 +210,17 @@ describe('Google Meet 2D canvas character camera (S9.40, S9.41)', () => {
       background: '#111827',
       states: { idle: 'data:image/png;base64,iVBORw0KGgo=' },
     };
+    const pictures: unknown[] = [];
     const page = {
       getByRole: (_: string, opts: { name: RegExp }) => locator(opts.name),
       getByText: locator,
       addInitScript: vi.fn(),
-      goto: vi.fn(),
+      // The first load times out, as on a busy machine: the join tries once more (PANT-3314).
+      goto: vi.fn().mockRejectedValueOnce(new Error('Timeout 30000ms exceeded.')),
       url: () => 'https://meet.google.com/abc-defg-hij',
       async evaluate(fn: unknown, arg?: unknown) {
         if (fn === snapshot) return { count: 2, captions: [] };
+        if (typeof arg === 'object' && arg !== null && 'states' in arg) pictures.push(arg);
         if (typeof arg === 'string' && ['listening', 'thinking', 'speaking', 'idle', 'goodbye'].includes(arg)) {
           cameraStates.push(arg as CharacterState);
         }
@@ -247,9 +250,12 @@ describe('Google Meet 2D canvas character camera (S9.40, S9.41)', () => {
     });
     await settle();
     expect(page.addInitScript).toHaveBeenCalledWith(installVoice, {
-      ...cameraConfig,
+      background: '#111827',
+      states: {},
       displayName: 'Example Desk (AI assistant)',
     });
+    // The pictures are megabytes: in every frame's script they kept Meet from opening (PANT-3314).
+    expect(pictures).toEqual([{ background: '#111827', states: cameraConfig.states, layers: undefined }]);
 
     for (const next of ['listening', 'thinking', 'speaking'] as const) {
       for (const fn of subscribers) fn(next);
@@ -377,9 +383,11 @@ describe('Google Meet live face camera (PANT-3170)', () => {
     await settle();
 
     expect(page.addInitScript).toHaveBeenNthCalledWith(1, { content: liveFaceKitScript() });
-    const { liveFace: _, ...stills } = camera ?? { background: '', states: {} };
+    const { liveFace: _, layers: _layers, ...stills } = camera ?? { background: '', states: {} };
     expect(page.addInitScript).toHaveBeenNthCalledWith(2, installVoice, {
       ...stills,
+      background: stills.background.startsWith('data:') ? CHARACTER_DEFAULT_BACKGROUND : stills.background,
+      states: {},
       displayName: 'Example Desk (AI assistant)',
       faceBudget: {
         budgetMs: LIVE_FACE_BUDGET_MS,
