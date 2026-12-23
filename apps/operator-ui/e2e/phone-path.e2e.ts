@@ -180,34 +180,46 @@ it('S12.14: a code from a real terminal signs the phone in, a push opens its app
   await session.send('ServiceWorker.enable');
   await until(async () => registrations.some((r) => r.scopeURL === new URL('/ui/', origin).href));
   const registration = registrations.find((r) => r.scopeURL === new URL('/ui/', origin).href);
+  const worker = context.serviceWorkers().find((w) => w.url().startsWith(new URL('/ui/', origin).href));
+  if (worker === undefined) throw new Error('no service worker');
+  // Headless Chromium has nowhere to show a notification (`getNotifications()` stays empty), so the worker
+  // records what its push handler asked to show, and still shows it.
+  await worker.evaluate(() => {
+    const scope = self as unknown as ServiceWorkerGlobalScope & { cardeaShown: unknown[] };
+    scope.cardeaShown = [];
+    const show = ServiceWorkerRegistration.prototype.showNotification;
+    ServiceWorkerRegistration.prototype.showNotification = function record(title, options) {
+      scope.cardeaShown.push({ title, options });
+      return show.call(this, title, options);
+    };
+  });
   await session.send('ServiceWorker.deliverPushMessage', {
     origin: origin.origin,
     registrationId: registration?.registrationId ?? '',
     data: JSON.stringify(body),
   });
-  const [worker] = context.serviceWorkers();
-  if (worker === undefined) throw new Error('no service worker');
-  const tag = `approval:${approvalId}`;
-  await until(() =>
+  const notified = () =>
     worker.evaluate(
-      async (t) => (await (self as unknown as ServiceWorkerGlobalScope).registration.getNotifications({ tag: t })).length === 1,
-      tag,
-    ),
-  );
+      () => (self as unknown as { cardeaShown: { title: string; options: NotificationOptions }[] }).cardeaShown,
+    );
+  await until(async () => (await notified()).length === 1);
+  const [notification] = await notified();
+  const approvalUrl = new URL(`/ui/approvals/${encodeURIComponent(approvalId)}`, origin).href;
+  expect(notification?.title).toBe('Approval waiting');
+  expect(notification?.options).toMatchObject({ tag: `approval:${approvalId}`, data: { url: approvalUrl } });
   // The notification is clicked in the worker; a person's click lets it bring the window forward.
-  await worker.evaluate(async (t) => {
-    const scope = self as unknown as ServiceWorkerGlobalScope;
-    const [notification] = await scope.registration.getNotifications({ tag: t });
+  await worker.evaluate(async (options) => {
     WindowClient.prototype.focus = function focus(this: WindowClient) {
       return Promise.resolve(this);
     };
-    try {
-      scope.dispatchEvent(new NotificationEvent('notificationclick', { notification: notification as Notification }));
-    } catch {
-      // `waitUntil` refuses an event the browser did not send; the navigation it was given is under way.
-    }
-  }, tag);
-  await page.waitForURL(new URL(`/ui/approvals/${encodeURIComponent(approvalId)}`, origin).href);
+    const click = new Event('notificationclick') as Event & { waitUntil(p: Promise<unknown>): void };
+    Object.defineProperty(click, 'notification', { value: { tag: options.tag, data: options.data, close() {} } });
+    const done: Promise<unknown>[] = [];
+    click.waitUntil = (p) => done.push(p);
+    self.dispatchEvent(click);
+    await Promise.all(done);
+  }, notification?.options ?? {});
+  await page.waitForURL(approvalUrl);
   await page.locator(`[data-approval-id="${approvalId}"][aria-current="true"]`).waitFor();
   await session.detach();
 
