@@ -226,6 +226,26 @@ When the bot that takes your notes is kept out of a meeting, removed from it, or
 - **A removal is an objection.** A host who removed or kept out the receptionist or the notetaker has objected: room audio of that meeting is refused from then on, also for your private notes, and no setting changes that. Your own voice notes (`--tracks mic`) and the chat still work. Not invited, a dropped connection, or an early end, is no objection, so a capture with a notice is allowed.
 - **One record.** What you capture and the chat you keep land on the same meeting, so the notes compare with the notetaker's as before. Starting a capture answers the offer (`voice_notes` or `capture`); dismissing it answers `dismissed`. The row keeps only the signal, the times and the answer, and goes with its meeting.
 
+## Cover for me
+
+When you are late to a meeting of your own, the receptionist can take notes until you arrive, or cover for you: say who it is, that you are on your way, and keep the meeting going (s19). Taking notes is the default. Cover is chosen per role, and a meeting can follow its role or take notes only.
+
+```bash
+cardea settings set studio meetings.cover.mode cover            # a person confirms at the prompt
+cardea settings set studio meetings.cover.after_minutes 3
+cardea settings set studio meetings.cover.operator_names "Ada Example, Ada"
+cardea meetings cover set studio <id> --mode notes               # this meeting takes notes only
+cardea meetings cover set studio <id> --mode unset --after-minutes 10
+cardea meetings cover status studio --id <id>                    # what it does, and where each value comes from
+```
+
+- **Cover is the operator's choice, at the terminal** (D41). Turning `meetings.cover.mode` to `cover` lets the receptionist speak for you, so only a person answering the prompt turns it on; over the operator API or MCP `settings.set` only creates a pending approval, and the role stays on notes until you approve it. Going back to notes is never protected.
+- **N is how late counts as late.** `meetings.cover.after_minutes` (1 to 30, default 5) is how many minutes after the start it waits for you. A meeting can set its own N with `--after-minutes`.
+- **A meeting can only narrow it** (decision 1(a)). `meetings.cover` sets one meeting's mode (`notes`, `cover`, or `unset` to follow the role) and N. Notes is always allowed; cover is refused on a role that only takes notes, with the sentence that says so, so turning cover on always goes through the terminal. A meeting's own choice is kept in `meeting_cover` and goes with its meeting.
+- **Status names its sources.** `meetings.cover.status` returns the mode and N a meeting runs with, each with `role` or `meeting` as its source; without `--id` it returns the role's.
+- **Your names.** `meetings.cover.operator_names` (up to 5, each up to 60 characters) are the names you go by, so the receptionist knows when someone means you. `meetings.cover.operator_spoken_name` (up to 40 characters) is the one it says aloud; unset, it is the first of your names.
+- **Everywhere the same.** The operations are on the CLI, the operator API and MCP (`meetings.cover` needs `write`, `meetings.cover.status` only `read`), and on the Meetings screen: a meeting still to come or under way shows what it does when you are late and a picker for "As the receptionist is set", "Notes only" and "Cover for me".
+
 ## In the meeting
 
 What the receptionist does once it is in a meeting is the same whichever way it came in. `meetings.stance` decides how it is there:
@@ -692,6 +712,10 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 | `meetings.networking.intro_links` | none | up to 5 `https` links (`.add`, `.remove`) | yes | Links posted after the intro, one per line. |
 | `meetings.networking.intro_post` | `ask` | `ask`, `auto` | yes | Whether you approve each intro first (`ask`) or it posts by itself (`auto`). |
 | `meetings.networking.chat_invites` | `false` | `true`, `false` | yes | Whether an invitation typed into the chat counts, as well as one that is said. |
+| `meetings.cover.mode` | `notes` | `notes`, `cover` | turning it to `cover` | What it does when you are late to a meeting: take notes only, or [cover for you](#cover-for-me). |
+| `meetings.cover.after_minutes` | 5 | 1 to 30 | no | How many minutes after the start you count as late. |
+| `meetings.cover.operator_names` | none | up to 5 names separated by commas, each 1 to 60 characters, or `none` | no | The names you go by. |
+| `meetings.cover.operator_spoken_name` | the first operator name | 1 to 40 characters on one line, or `default` | no | The name it says aloud for you. |
 
 **Booked means joined (PANT-3220).** A meeting the receptionist books with `booking.google` is on its own secondary calendar. The booking writes two private properties on that copy, `cardea_booking` (Cardea's booking id) and `cardea_receptionist` (the slug), and, when `booking.google`'s `account` is set, invites the receptionist's plus address as a guest who accepted. The meetings sync reads that calendar through the booking adapter's `listEvents` beside the `calendar` adapter's calendar, and takes an event found on both once. Such an event is an invitation whatever `meetings.select` says, but only when the receptionist's own booking store holds its event id: the private property alone is never enough. The join policy, its limits and the operator's dismissals apply to it as to any other invitation.
 
