@@ -76,7 +76,7 @@ export const SAFETY_RULES_VERSION = 1;
 export const LEVELS = ['basic', 'responding'] as const;
 export type Level = (typeof LEVELS)[number];
 
-export const TYPE_IDS = ['incoming-calls', 'full', 'internal-call-centre'] as const;
+export const TYPE_IDS = ['incoming-calls', 'full', 'internal-call-centre', 'cautious-screener'] as const;
 export type TypeId = (typeof TYPE_IDS)[number];
 
 /** A failure the operator can fix. The message names the problem and never holds a setting value. */

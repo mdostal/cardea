@@ -81,6 +81,7 @@
   { "method": "POST", "url": "/api/v1/operations/desk.paste" },
   { "method": "POST", "url": "/api/v1/operations/desk.rules.set" },
   { "method": "POST", "url": "/api/v1/operations/desk.rules.show" },
+  { "method": "POST", "url": "/api/v1/operations/desk.screen.resolve" },
   { "method": "POST", "url": "/api/v1/operations/dispatch.cancel" },
   { "method": "POST", "url": "/api/v1/operations/dispatch.list" },
   { "method": "POST", "url": "/api/v1/operations/dispatch.one_pager" },
