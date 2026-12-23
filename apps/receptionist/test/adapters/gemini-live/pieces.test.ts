@@ -241,6 +241,14 @@ describe('text_out on a Live model that answers in audio only (PANT-2922, measur
     );
   });
 
+  it('is refused for gemini-3.8-live and gemini-4-live, which close a text session with 1007 (PANT-3270)', () => {
+    for (const model of ['gemini-3.8-live', 'gemini-4-live']) {
+      const parsed = GeminiLiveSettingsSchema.safeParse({ gate: 'text_out', model });
+      expect(parsed.success).toBe(false);
+      expect(parsed.error?.issues[0]?.message).toContain(`${model} answers in audio only`);
+    }
+  });
+
   it('passes the close code and reason a server gives to the session', async () => {
     const reasons: (string | undefined)[] = [];
     const server = new (await import('ws')).WebSocketServer({ port: 0 });
