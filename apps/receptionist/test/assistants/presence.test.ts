@@ -67,7 +67,12 @@ describe('an assistant on two roles', () => {
     const stored = (await readAssistants(h.home)).assistants.find((a) => a.slug === 'ada');
     expect(stored).toMatchObject({
       meetingName: 'Ada from Example Studio',
-      voice: { provider: 'google', model: 'gemini-3.8-flash-tts', voice: 'Charon', instructions: 'Calm and unhurried.' },
+      voice: {
+        provider: 'google',
+        model: 'gemini-3.8-flash-tts',
+        voice: 'Charon',
+        instructions: 'Calm and unhurried.',
+      },
     });
 
     // The voice callers hear.
