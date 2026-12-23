@@ -184,14 +184,17 @@ export async function recordCall(
       ]);
     }
     for (const turn of turns) {
-      // `at_ms` is a column of migration 0049; null for a turn that carries no time.
-      await tx.run('insert into call_turns (call_id, idx, role, text, at_ms) values (?, ?, ?, ?, ?)', [
+      await tx.run('insert into call_turns (call_id, idx, role, text) values (?, ?, ?, ?)', [
         call.callId,
         turn.idx,
         turn.role,
         turn.text,
-        turnTime(turn.atMs),
       ]);
+      // A column of migration 0049; null for a turn that carries no time.
+      const atMs = turnTime(turn.atMs);
+      if (atMs !== null) {
+        await tx.run('update call_turns set at_ms = ? where call_id = ? and idx = ?', [atMs, call.callId, turn.idx]);
+      }
       // A column of migration 0012; only a meeting service names who speaks.
       if (turn.speaker !== undefined) {
         await tx.run('update call_turns set speaker = ? where call_id = ? and idx = ?', [
