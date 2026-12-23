@@ -1,7 +1,7 @@
 id: s16-improve-loop
 epic: cardea-s16-conversation-and-intake
 title: Scoring proposes changes; a setting per kind says whether a person agrees first
-status: pending
+status: done
 complexity: high
 methodology: bdd
 depends_on:
