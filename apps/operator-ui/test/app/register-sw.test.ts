@@ -8,8 +8,17 @@ function browser() {
   const register = vi.fn(async () => ({}) as ServiceWorkerRegistration);
   const listeners: Array<() => void> = [];
   const nav = { serviceWorker: { register } } as unknown as Navigator;
-  const win = { addEventListener: (_type: string, listener: () => void) => listeners.push(listener) } as unknown as Window;
-  return { register, nav, win, load: () => listeners.forEach((listener) => listener()) };
+  const win = {
+    addEventListener: (_type: string, listener: () => void) => listeners.push(listener),
+  } as unknown as Window;
+  return {
+    register,
+    nav,
+    win,
+    load: () => {
+      for (const listener of listeners) listener();
+    },
+  };
 }
 
 describe('PANT-3321 service worker registration', () => {
