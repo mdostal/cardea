@@ -40,6 +40,7 @@ import { registerCommands as registerTalk } from './commands/talk.js';
 import { registerCommands as registerToken } from './commands/token.js';
 import { registerCommands as registerTry } from './commands/try.js';
 import { registerCommands as registerUi } from './commands/ui.js';
+import { registerCommands as registerUpdate } from './commands/update.js';
 import { registerCommands as registerUsage } from './commands/usage.js';
 import { registerCommands as registerWhere } from './commands/where.js';
 import { registerCommands as registerWizard } from './commands/wizard.js';
@@ -98,6 +99,7 @@ export function createProgram(runtime: CliRuntime): Command {
   registerPolicy(program);
   registerHandover(program);
   registerWhere(program);
+  registerUpdate(program);
   registerOperatorAddress(program);
   registerDesk(program);
   registerCheck(program);

@@ -82,7 +82,7 @@ A line then goes when the transcript of every call that said it is deleted, and 
 
 ## What Cardea cannot erase
 
-- **Backups already made** still hold the person. Delete those backups, or erase the person again after a restore.
+- **Backups already made** still hold the person. Delete those backups, or erase the person again after a restore. The database copies an update kept on this machine (see [updates](updates.md)) are deleted with the person, except the copy of an update that has not ended yet; the command says so.
 - **Recordings held by the provider** when it offers no deletion or refuses. The command counts them and lists their ids, so you can delete them in the provider's console.
 - **Logs held by the provider**: the carrier's own call log, and what a speech or model provider keeps.
 - **Data in an external memory system** beyond what its adapter's erase removes.
