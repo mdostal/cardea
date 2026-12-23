@@ -8,7 +8,7 @@ depends_on:
 - s20-character-library
 wave: S20-W2
 action_id: S20-09
-ticket: null
+ticket: PANT-3381
 description: |
   WHAT. "Link Flayr" (UI) or `cardea character flayr link` (CLI) runs a device-code link (RFC 8628) against Flayr and stores a read-only key for the install.
   WHY. One step instead of making a key in Flayr and typing it into the wizard. A self-hosted install has no address Flayr can allowlist, so there is no return address.

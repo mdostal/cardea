@@ -8,7 +8,7 @@ depends_on:
 - s17-assistants-and-roles
 wave: S20-W1
 action_id: S20-06
-ticket: null
+ticket: PANT-3378
 description: |
   WHAT. Characters move to an install-wide library `<home>/characters/<id>/`; an assistant points at a character id; a migration moves installed characters in.
   WHY. With assistants (D108) carrying the look, giving an assistant a new character must not mean installing it on a role first.

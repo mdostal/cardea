@@ -10,7 +10,7 @@ depends_on_epic:
 starts_when:
 - 's17-assistants-and-roles: PANT-3333 (assistants and roles, D108) and PANT-3338 (an assistant''s voice, meeting name and look) are merged'
 - 'the operator takes the epic off the backlog, agrees proposed D112, and answers decisions 1 to 4 of docs/plan.md section 9'
-- 'Flayr track only: the Flayr link ticket (device-code link, link requests) and PANT-3362 have shipped behind their flag'
+- 'Flayr track only: the Flayr link ticket PANT-3385 (device-code link, link requests) and PANT-3362 have shipped behind their flag'
 version_bump: minor
 sidecar_retention: commit-docs-only
 git_flow:

@@ -8,7 +8,7 @@ depends_on:
 - s20-characters-screen
 wave: S20-W3
 action_id: S20-08
-ticket: null
+ticket: PANT-3380
 description: |
   WHAT. "Wear this" or "Change" opens a chooser with a side-by-side preview; confirming requests `assistants.set` with the new character id, which waits for `cardea approve`.
   WHY. The operator asked to give a character to an assistant from the UI.

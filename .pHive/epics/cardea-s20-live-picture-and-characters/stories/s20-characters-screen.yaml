@@ -8,7 +8,7 @@ depends_on:
 - s20-character-library
 wave: S20-W2
 action_id: S20-07
-ticket: null
+ticket: PANT-3379
 description: |
   WHAT. A Characters screen replaces the per-receptionist Character screen: assistants with their characters, the library, a character page with expressions and voice preview.
   WHY. The operator asked to see each assistant's character and preview its voice and expressions in the UI.

@@ -10,7 +10,7 @@ depends_on:
 - s20-flayr-new-character
 wave: S20-W5
 action_id: S20-12
-ticket: null
+ticket: PANT-3384
 description: |
   WHAT. The epic's done-when as one scripted acceptance test, plus one real Google Meet check recorded in `docs/live-checks.yaml`.
   WHY. The epic is done when the whole walk works end to end, and the Meet selectors hold on the real page.

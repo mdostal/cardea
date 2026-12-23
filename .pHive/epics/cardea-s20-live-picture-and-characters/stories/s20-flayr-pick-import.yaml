@@ -9,7 +9,7 @@ depends_on:
 - s20-characters-screen
 wave: S20-W3
 action_id: S20-10
-ticket: null
+ticket: PANT-3382
 description: |
   WHAT. "Add from Flayr" lists the linked account's characters with stills; picking one imports it into the library; "Refresh" shows what changed and follows the approval rules.
   WHY. The operator asked to pick a character, import it and refresh it in the UI.

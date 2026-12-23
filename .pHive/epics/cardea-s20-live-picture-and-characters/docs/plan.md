@@ -210,7 +210,7 @@ If the account is not linked yet, step 1 runs the link of 6.2 first. If Flayr on
 
 ## 8. Outside Cardea
 
-- **Flayr, new ticket**: the device-code link (6.2: `link/device`, `link/token`, link page, read-only scope, revoke) and link requests for "make a new one" (6.4). Filed in the Flayr project alongside PANT-3362. Until it ships, Cardea keeps paste-a-key and the s20 Flayr stories wait.
+- **Flayr, PANT-3385** (backlog): the device-code link (6.2: `link/device`, `link/token`, link page, read-only scope, revoke) and link requests for "make a new one" (6.4). Filed in the Flayr project next to PANT-3362. Until it ships, Cardea keeps paste-a-key and the s20 Flayr stories wait.
 - **PANT-3362** (Flayr): the base character and the pack. The plan's open points that touch Cardea: the `talking`/`speaking` name (handled in the adapter here), the API quota and key for free-plan buyers (Flayr side), and the allowlist (not needed with the device-code link).
 
 ## 9. Decisions for the operator

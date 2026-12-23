@@ -8,7 +8,7 @@ depends_on:
 - s20-camera-mirror
 wave: S20-W2
 action_id: S20-03
-ticket: null
+ticket: PANT-3375
 description: |
   WHAT. The Meet page composes a picture of the meeting from participant tiles, drawing only the character's tile and allowed participants, and sends it like the camera copy.
   WHY. The operator asked to see the meeting. What other people show must reach the operator only when they allow it; the page is the last place that can enforce that before any pixel leaves.

@@ -8,7 +8,7 @@ depends_on:
 - s20-room-picture
 wave: S20-W3
 action_id: S20-04
-ticket: null
+ticket: PANT-3376
 description: |
   WHAT. With `meetings.room_picture: ask`, the seat tells the room once, and fills the allowed list from people who say or type "show my video" and empties it on "stop showing me".
   WHY. Consent comes from each person, for themselves, and must be easy to take back.

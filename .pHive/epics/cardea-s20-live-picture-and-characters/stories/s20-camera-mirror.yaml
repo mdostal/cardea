@@ -7,7 +7,7 @@ methodology: bdd
 depends_on: []
 wave: S20-W1
 action_id: S20-01
-ticket: null
+ticket: PANT-3373
 description: |
   WHAT. The Meet seat sends a small copy of its camera canvas to the receptionist, which serves the latest frame on an operator-only media route; `CharacterPanel` shows it, or its own drawing when there is none.
   WHY. The ask is the character "as it is on camera now", including the live face, the mouth and the fall-backs. Today `CharacterPanel` draws the still for the latest state, which is a guess.

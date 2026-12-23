@@ -7,7 +7,7 @@ methodology: bdd
 depends_on: []
 wave: S20-W1
 action_id: S20-02
-ticket: null
+ticket: PANT-3374
 description: |
   WHAT. The character's outgoing voice is relayed live on an operator-only audio route and played in the UI after the operator presses Listen.
   WHY. The ask is the character "with its voice". The operator should hear what it says as it says it.

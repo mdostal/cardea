@@ -8,7 +8,7 @@ depends_on:
 - s20-flayr-pick-import
 wave: S20-W4
 action_id: S20-11
-ticket: null
+ticket: PANT-3383
 description: |
   WHAT. "Make a new one on Flayr" opens Flayr's new-character page with a link-request id, polls for the result while the screen is open, and imports the new character.
   WHY. The ask: "make a new one" opens Flayr's new-character page and brings the result back. The purchase is Flayr's (PANT-3362); Cardea never charges.
