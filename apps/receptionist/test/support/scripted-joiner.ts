@@ -72,6 +72,7 @@ export interface ScriptedJoiner extends MeetingJoiner {
   /** Sets what the next joins do, in order; the last step repeats. */
   script(...steps: ScriptedJoinStep[]): void;
   /** The receptionist hosts the meetings it joins, and may end them. */
+  hostControls?: Pick<TextMeetingMedia, 'removePerson' | 'endRoom' | 'removeRecorders'>;
   hosts: boolean;
   /** Lets a held join in. */
   admit(): void;
@@ -198,7 +199,8 @@ export function scriptedJoiner(opts: ScriptedJoinerOptions = {}): ScriptedJoiner
 
   const open = (kind: 'text' | 'runtime'): JoinResult => {
     const media = kind === 'text' ? scriptedTextMedia() : scriptedRuntimeMedia();
-    if (media.kind === 'text' && joiner.hosts) media.canEndForAll = async () => true;
+    if (media.kind === 'text' && joiner.hosts)
+      Object.assign(media, { canEndForAll: async () => true }, joiner.hostControls);
     joiner.media.push(media);
     return { state: 'joined', media };
   };

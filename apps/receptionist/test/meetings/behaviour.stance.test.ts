@@ -106,6 +106,7 @@ describe('the receptionist takes part in a meeting (PANT-2716)', () => {
 
   it('hosting, it checks before a model end and goes on when somebody has something else (PANT-3307)', async () => {
     h = await behaviourHome({ settings: { 'meetings.stance': 'host' }, decisions: [GOODBYE, talk('I have that.')] });
+    h.hosting();
     await h.arrive();
     expect((await h.say('That concludes the review.')).join(' ')).toContain(MEETING_CLOSING_LINE);
     await h.pass(CLOSING_QUIET_MS - 1_000);
@@ -117,6 +118,7 @@ describe('the receptionist takes part in a meeting (PANT-2716)', () => {
 
   it('hosting, it ends the call for everybody after an unanswered check (PANT-3307)', async () => {
     h = await behaviourHome({ settings: { 'meetings.stance': 'host' }, decisions: [GOODBYE] });
+    h.hosting();
     await h.arrive();
     await h.say('That concludes the review.');
     expect(h.link.leaveCalls).toHaveLength(0);

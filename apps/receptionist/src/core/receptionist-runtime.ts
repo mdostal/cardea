@@ -122,6 +122,8 @@ export class ReceptionistNotReadyError extends Error {
 
 /** What a conversation held in a meeting does differently from a call (j3-meeting-screening). */
 export interface MeetingPath {
+  offers?: (tool: 'book' | 'forward', enabled: boolean) => void;
+  allowed?: (tool: import('../meetings/call-tools.js').Tool) => boolean;
   /** The meeting in the call record, read when the conversation ends. */
   facts(): NonNullable<CallFacts['meeting']>;
   /** `meetings.record_audio`: the meeting's own choice, in place of the default for calls. */
@@ -331,7 +333,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           ...configured,
           receptionistName: meeting.speakingName ?? meetingSpeakingName(configured.receptionistName, character),
         };
-        return meeting.mayForward === false ? { ...named, forwardTargets: [] } : named;
+        const forward = meeting.mayForward && meeting.allowed?.('forward') !== false;
+        meeting.offers?.('forward', forward && named.forwardTargets.length > 0);
+        return !forward ? { ...named, forwardTargets: [] } : named;
       } catch (error) {
         throw new ReceptionistNotReadyError(
           `${slug} has no usable screening settings (${(error as Error).message}); run the setup wizard for it.`,
@@ -777,6 +781,8 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             });
           },
           booking: async ({ contact, sessionId, mode, calendarPolicy }) => {
+            meeting?.offers?.('book', false);
+            if (meeting?.allowed?.('book') === false) return undefined;
             // A typed conversation books in either mode (S13.6); a call that only takes a message does not.
             if (mode !== 'screen' && deps.path.channelKind !== 'message') return undefined;
             const doc = (await deps.settings.document(store)) as {
@@ -794,6 +800,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
               return undefined;
             }
             if (!adapter) return undefined;
+            meeting?.offers?.('book', true);
             // Only a phone caller can request delivery. Missing email must not disable picking a time.
             let linkSender: LinkSender | undefined;
             if (cfg.mode === 'book' && meeting === undefined && deps.path.channelId.startsWith('channel.phone-')) {
@@ -917,6 +924,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
                   (mode) => meeting.openingLine(mode),
                   meeting.stance ?? 'meeting',
                   meeting.proposeEnd,
+                  meeting.allowed,
                 ),
               }),
         }),
