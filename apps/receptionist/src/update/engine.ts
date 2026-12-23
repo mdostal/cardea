@@ -142,6 +142,33 @@ export async function applyUpdate(deps: ApplyDeps): Promise<ApplyResult> {
   }
 }
 
+/**
+ * Deletes copies older than BACKUP_KEEP_DAYS when no update runs: under the lock, and never while a
+ * journal says one did not end. Returns what was deleted.
+ */
+export async function pruneUpdateCopies(target: UpdateTarget): Promise<string[]> {
+  if (!(await lock(target))) return [];
+  try {
+    if ((await target.readJournal()) !== undefined) return [];
+    return await target.prune(BACKUP_KEEP_DAYS);
+  } finally {
+    await target.unlock().catch(() => undefined);
+  }
+}
+
+/**
+ * Deletes every copy an ended update kept, for when a caller's data is erased. While an update runs
+ * or did not end, its copy is still needed to undo it: `pendingKept` is then true.
+ */
+export async function discardUpdateCopies(target: UpdateTarget): Promise<{ pendingKept: boolean }> {
+  if (!(await lock(target))) return { pendingKept: true };
+  try {
+    return await target.discardBackups();
+  } finally {
+    await target.unlock().catch(() => undefined);
+  }
+}
+
 /** True when a process `pid` of this machine runs. */
 function alive(pid: number): boolean {
   try {

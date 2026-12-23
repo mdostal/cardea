@@ -26,7 +26,7 @@ import { openSystemStore } from '../store/system-store.js';
 import { type HostShell, inertShell, localShell, shQuote, sshShell } from '../where/host.js';
 import { checkoutRoot, HEALTH_JS, PROBE, parseFacts, REMOTE_BASE, REMOTE_PORT } from '../where/move.js';
 import { CONTAINER_NAME, installedKind, SERVICE_UNIT, type ServiceKind, UNIT_FILES } from '../where/service.js';
-import { type ApplyResult, applyUpdate, newerRelease } from './engine.js';
+import { type ApplyResult, applyUpdate, discardUpdateCopies, newerRelease, pruneUpdateCopies } from './engine.js';
 import { type MigrateReport, migrateHome } from './migrate.js';
 import { judgeQuiet, meetingFacts, type Quiet, type QuietFacts } from './quiet.js';
 import { DEFAULT_UPDATE_SOURCE, folderSource, githubSource, parseSource, type ReleaseSource } from './source.js';
@@ -413,7 +413,7 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
   /** Deletes old update copies when no update runs: auto does it as part of each update. */
   async function pruneCopies(home: HomePath): Promise<string[]> {
     try {
-      const removed = await copiesTarget(home).prune(BACKUP_KEEP_DAYS);
+      const removed = await pruneUpdateCopies(copiesTarget(home));
       return removed.length === 0
         ? []
         : [`Deleted database copies older than ${BACKUP_KEEP_DAYS} days: ${removed.join(', ')}.`];
@@ -671,7 +671,7 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
         // A container or a developer checkout keeps no update copies on this machine.
         return { pendingKept: false };
       }
-      return target.discardBackups();
+      return discardUpdateCopies(target);
     },
   };
 }
