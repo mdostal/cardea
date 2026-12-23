@@ -12,7 +12,14 @@ import type { HomePath } from '../../src/home/resolve.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { prepareServer } from '../../src/where/bootstrap.js';
 import { fakeHost } from '../support/fake-host.js';
-import { fakeOvh, service } from '../support/fake-ovh.js';
+import { fakeOvh, OVH_KEYS, service } from '../support/fake-ovh.js';
+
+// The hidden prompts answered with the three values OVH's key page shows (PANT-3358).
+const keyAnswers: Record<string, string> = {
+  ovhApplicationKey: OVH_KEYS.applicationKey,
+  ovhApplicationSecret: OVH_KEYS.applicationSecret,
+  ovhConsumerKey: OVH_KEYS.consumerKey,
+};
 import { ACCOUNT_KEY, alphaAnswers, request } from '../wizard/setup-support.js';
 import { fakeServer, SERVER, whereHome } from './where-harness.js';
 
@@ -178,7 +185,7 @@ describe('PANT-3022 host rental', () => {
           ? email
             ? Secret.of('sample-email')
             : undefined
-          : Secret.of('sample-access'),
+          : Secret.of(keyAnswers[field.name] ?? 'sample-access'),
       deps: {
         host: ovh.host,
         prepareServer: (host) =>
@@ -216,7 +223,9 @@ describe('PANT-3022 host rental', () => {
     expect(remote.host.calls).toHaveLength(0);
     const approved = await h.cli(['approve', id, '--json']);
     expect(approved.err).toBe('');
-    expect(approved.out).not.toContain('sample-access');
+    expect(approved.out).not.toMatch(/sample-(access|app-key|app-secret|consumer-key)/);
+    // Every authenticated call was signed with the keys from OVH's key page.
+    expect(ovh.signed()).toBeGreaterThan(5);
     expect(commands[0]).toEqual(
       expect.arrayContaining(['ssh-copy-id', 'StrictHostKeyChecking=ask', `debian@${service}`]),
     );

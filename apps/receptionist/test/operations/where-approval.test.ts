@@ -121,5 +121,5 @@ it.each(['api', 'mcp'])('host purchases and termination over %s only queue termi
   }
   expect((await approvals.list()).map((p) => p.operation).sort()).toEqual(['host.release', 'host.rent']);
   expect(h.remote.calls).toEqual([]);
-  expect((await api('host.release', { ...target, ovhAccessToken: 'sample' })).status).toBe(400);
+  expect((await api('host.release', { ...target, ovhApplicationKey: 'sample' })).status).toBe(400);
 });
