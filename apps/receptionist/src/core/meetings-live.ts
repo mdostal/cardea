@@ -10,7 +10,7 @@ import { type ConversationLimits, firstNumberLimits, type Registry } from '@card
 import { type TranslationSettings, TranslationSettingsSchema } from '../adapters/translation/llm/descriptor.js';
 import { meetingDuplex } from '../adapters/voice-runtime/gemini-live/meeting.js';
 import { GEMINI_LIVE_RUNTIME_ID, type GeminiLiveRuntime } from '../adapters/voice-runtime/gemini-live/runtime.js';
-import { pairedPresence } from '../assistants/presence.js';
+import { meetingNamesOf, pairedPresence } from '../assistants/presence.js';
 import { meetingSpeakingName } from '../character/meeting-name.js';
 import { readInstalledCharacter } from '../character/store.js';
 import type { ConversationHost } from '../contracts/channel.js';
@@ -359,13 +359,13 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       // In a meeting the receptionist goes by its character's name when it has one (PANT-2801). A role paired
       // with an assistant goes by the assistant's name and shows the assistant's meeting name (PANT-3338).
       const paired = await pairedPresence(home, slug);
-      const receptionistName =
-        paired?.name ??
-        meetingSpeakingName(ownName, readInstalledCharacter(home, slug), {
+      const { receptionistName, displayName } = meetingNamesOf(paired, () => ({
+        receptionistName: meetingSpeakingName(ownName, readInstalledCharacter(home, slug), {
           answersFor: row.brand,
           displayName: settings.display_name,
-        });
-      const displayName = paired === undefined ? settings.display_name : paired.meetingName;
+        }),
+        displayName: settings.display_name,
+      }));
       const salt = await ensureContactSalt(store);
       const joiners = await openedJoiners(slug, runtime, document, warn);
       opened.push(joiners.close);

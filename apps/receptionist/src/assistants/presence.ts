@@ -60,3 +60,19 @@ export async function pairedPresence(
   if (paired === undefined) return undefined;
   return presenceOf(paired.assistant, (slug) => readInstalledCharacter(home, slug));
 }
+
+/** The names a role goes by in a meeting: the one it speaks by, and the one shown when it is not the default. */
+export interface MeetingNames {
+  receptionistName: string;
+  displayName: string | undefined;
+}
+
+/**
+ * The meeting names of a role: a paired assistant's name and meeting name on every role it holds, else the
+ * role's own (`own`, read only when the role is not paired). The role's own display name never shows for an
+ * assistant: two roles sharing one assistant show the same name.
+ */
+export function meetingNamesOf(paired: AssistantPresence | undefined, own: () => MeetingNames): MeetingNames {
+  if (paired === undefined) return own();
+  return { receptionistName: paired.name, displayName: paired.meetingName };
+}
