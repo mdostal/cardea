@@ -211,14 +211,21 @@ describe('R0.18 control surface parity (B6b.15, B6b.29)', () => {
   // accepted because its exclusion is written down, on every surface, and for no other reason.
   it('the live camera route is no operation and has the written exclusion on every surface', async () => {
     expect(operations.get('calls.live.camera')).toBeUndefined();
-    expect(EXCLUSIONS.find((e) => e.name === 'calls.live.camera')).toMatchObject({ cli: false, api: false, mcp: false });
+    expect(EXCLUSIONS.find((e) => e.name === 'calls.live.camera')).toMatchObject({
+      cli: false,
+      api: false,
+      mcp: false,
+    });
     const server = createOperatorServer({
       version: 'test',
       host: '127.0.0.1',
       port: 0,
       logger: captureLogger().log,
       api: { readToken: async () => TOKEN, listReceptionists: async () => [] },
-      control: createApiPlugin(operations, { home: join(tmpdir(), 'cardea-parity-stub') as HomePath, services: {} as never }),
+      control: createApiPlugin(operations, {
+        home: join(tmpdir(), 'cardea-parity-stub') as HomePath,
+        services: {} as never,
+      }),
       liveMedia: liveMediaMount({ media: { camera: () => undefined } }),
     });
     try {
