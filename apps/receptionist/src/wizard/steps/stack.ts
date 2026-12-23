@@ -35,7 +35,7 @@ import {
   shownAdapter as shown,
   VOICE_RUNTIME_CAPABILITY,
 } from './core.js';
-import { LOCAL_VOICE_ADAPTER, PHONE_PATH_ADAPTERS, reachesByBrowserVoice, reachesByPhone } from './reach.js';
+import { LOCAL_VOICE_ADAPTER, onPlivo, PHONE_PATH_ADAPTERS, reachesByBrowserVoice, reachesByPhone } from './reach.js';
 import { STORAGE_ADAPTER_KEY } from './storage.js';
 
 export const STACK_STEP_ID = 'choice.stack';
@@ -74,9 +74,9 @@ export function pieceHome(capability: string, answers: Answers): PieceHome {
   return section === undefined ? 'stack' : 'deferred';
 }
 
-/** The recommended adapter of a piece for these answers (the phone decides the voice runtime). */
+/** The recommended adapter of a piece for these answers (the phone decides the voice runtime and, on Plivo, the listener). */
 export function recommendedFor(capability: string, answers: Answers): string | null {
-  return recommendedAdapter(capability, answersPhone(answers));
+  return recommendedAdapter(capability, answersPhone(answers), onPlivo(answers));
 }
 
 /** The header of the fifth choice. Enter, or "skip" in the browser, takes the recommended set. */
@@ -110,10 +110,24 @@ const CARRIER_COVERS: readonly string[] = STACK_GROUPS.filter((group) => group.i
 
 /**
  * What a piece best left empty reads as. "None (recommended)" looked broken on a phone receptionist
- * (PANT-3162, walkthrough #12), so it says why the piece is empty.
+ * (PANT-3162, walkthrough #12), so it says why the piece is empty. Browser voice hears and speaks
+ * with its own speech provider, so without a phone those pieces are its (PANT-3321).
  */
-function emptyLabel(capability: string, carrierSpeaks: boolean): string {
-  return carrierSpeaks && CARRIER_COVERS.includes(capability) ? 'Handled by the phone company' : 'Not needed';
+function emptyLabel(capability: string, carrierSpeaks: boolean, browserVoice: boolean): string {
+  if (!CARRIER_COVERS.includes(capability)) return 'Not needed';
+  if (carrierSpeaks) return 'Handled by the phone company';
+  return browserVoice ? 'Handled by browser voice' : 'Not needed';
+}
+
+/**
+ * The "Listening and speaking" row when browser voice was chosen: its runtime is held beside the active
+ * one (`response_rules.local_voice`), so the row names it instead of reading "Not needed" (PANT-3321).
+ */
+function withBrowserVoice(row: StackRow): StackRow {
+  if (row.capability !== VOICE_RUNTIME_CAPABILITY || row.adapter === LOCAL_VOICE_ADAPTER || row.state === 'skipped')
+    return row;
+  const browser = optionLabel(`adapters.${VOICE_RUNTIME_CAPABILITY}`, LOCAL_VOICE_ADAPTER);
+  return { ...row, adapterLabel: row.adapter === null ? browser : `${row.adapterLabel}; ${browser.toLowerCase()}` };
 }
 
 /**
@@ -165,10 +179,16 @@ export function stackRows(answers: Answers, available: (capability: string) => r
   const carrierSpeaks = rows.some(
     (row) => row.capability === VOICE_RUNTIME_CAPABILITY && row.adapter === PHONE_PATH_ADAPTERS.voice_runtime,
   );
+  const browserVoice = reachesByBrowserVoice(answers);
   return rows.map((row) => {
-    if (row.recommended !== null || row.state === 'skipped') return row;
-    const empty = emptyLabel(row.capability, carrierSpeaks);
-    return { ...row, recommendedLabel: empty, ...(row.adapter === null ? { adapterLabel: empty } : {}) };
+    const shownRow = browserVoice ? withBrowserVoice(row) : row;
+    if (row.recommended !== null || row.state === 'skipped') return shownRow;
+    const empty = emptyLabel(row.capability, carrierSpeaks, browserVoice);
+    return {
+      ...shownRow,
+      recommendedLabel: empty,
+      ...(row.adapter === null && shownRow === row ? { adapterLabel: empty } : {}),
+    };
   });
 }
 

@@ -36,6 +36,11 @@ const NOT_SECRET: Record<string, readonly string[]> = {
   'inbound.cheatsheet': ['key'],
   // The install's public VAPID key, which every browser that subscribes to push is given (s12-push).
   'ui.push.key': ['public_key'],
+  // Which things to try a test call has to pass, and whether it did: marks, never a password.
+  'meetings.test_call': ['pass_numbers', 'passed'],
+  'meetings.test_call.correct': ['pass_numbers', 'passed'],
+  'meetings.test_call.result': ['pass_numbers', 'passed'],
+  'meetings.test_calls': ['pass_numbers', 'passed'],
 };
 const home = '/nonexistent/cardea-home' as HomePath;
 

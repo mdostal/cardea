@@ -32,11 +32,14 @@ export interface ReviewProps {
   /** Runs the existing operations that apply the answers; the last result is shown. */
   apply(confirm: Confirm): Promise<CallResult<{ next?: string }>>;
   onBack?: () => void;
-  /** Shown once the answers were applied: the new receptionist's "Try it now" (PANT-3007). */
-  afterApplied?: ReactNode;
+  /**
+   * Shown instead of the review once the answers were applied, with the `next` command the apply answered:
+   * the new receptionist's finished page (PANT-3321).
+   */
+  finished?: (next: string | null) => ReactNode;
 }
 
-export function Review({ cards, label, apply, onBack, afterApplied }: ReviewProps) {
+export function Review({ cards, label, apply, onBack, finished: finishedPage }: ReviewProps) {
   const [outcome, setOutcome] = useState<Outcome>({ kind: 'idle' });
 
   const run = async (confirm: Confirm) => {
@@ -56,6 +59,7 @@ export function Review({ cards, label, apply, onBack, afterApplied }: ReviewProp
   };
 
   const finished = outcome.kind === 'applied' || outcome.kind === 'pending';
+  if (outcome.kind === 'applied' && finishedPage) return finishedPage(outcome.next);
 
   return (
     <section className="review" aria-labelledby="review-title">
@@ -76,7 +80,6 @@ export function Review({ cards, label, apply, onBack, afterApplied }: ReviewProp
       {outcome.kind === 'applied' ? (
         <StatusLine tone="ok">Applied.{outcome.next ? ` Next: ${outcome.next}` : null}</StatusLine>
       ) : null}
-      {outcome.kind === 'applied' ? afterApplied : null}
       {outcome.kind === 'pending' ? (
         <div className="pending-approval" data-approval={outcome.approval.id}>
           <StatusLine tone="warn">

@@ -13,7 +13,7 @@ A capability is one kind of outside service. The engine (`packages/conversation/
 | `secrets` | engine | Where adapter secrets are kept. | `secrets.local` |
 | `memory` | engine | What a receptionist remembers about a contact. | `memory.builtin`, `memory.mcp` |
 | `llm` | engine | The model that decides each reply. | `llm.openai`, `llm.anthropic`, `llm.google`, `llm.openai-compatible` |
-| `stt` | engine | Speech to text. | none |
+| `stt` | engine | Streaming speech to text. | `stt.deepgram` |
 | `tts` | engine | Text to speech, as finished audio. | `tts.openai` |
 | `channel` | application | How a conversation reaches the other party. | `channel.phone-twilio`, `channel.meet-browser`, `channel.meet-hosted` (both meetings only), and text channels such as `channel.slack` and `channel.a2a` (see [channels.md](channels.md)) |
 | `numbers` | application | Searching for, buying and binding phone numbers at a carrier. | `numbers.twilio` |
@@ -23,7 +23,7 @@ A capability is one kind of outside service. The engine (`packages/conversation/
 | `email` | application | Sending and reading mail. | none |
 | `translation` | application | Translating what is said, for the operator or the other party. | `translation.llm` |
 | `room_sound` | application | A quiet looping room sound under the voice (see [room-sound.md](room-sound.md)). | `room_sound.clips` |
-| `host` | application | Install-level server rental and release with terminal approval. | `host.ovh-us`, `host.hetzner`, `host.ionos` (see [Where it runs](where-it-runs.md)) |
+| `host` | application | Install-level server rental and release with terminal approval. | `host.ovh-us`, `host.hetzner`, `host.ionos`, `host.vultr` (see [Where it runs](where-it-runs.md)) |
 | `storage` | application | Install-level file store for recordings, exports and backups. | `storage.local`, `storage.folder`, `storage.restic` (encrypted off-site backups, see [restore-drill.md](restore-drill.md)) |
 | `contacts_sink` | application | Where the people a receptionist meets are offered (a contact book). Skipping this step selects `contacts_sink.none`, which keeps nothing. See [Contacts sink](#contacts-sink-contacts_sink). | `contacts_sink.none`, `contacts_sink.rolodex`, `contacts_sink.gigradar` |
 
@@ -131,9 +131,9 @@ Every option a study recommends gets an adapter. Until it is built, the menus sh
 | What | Planned entries |
 |---|---|
 | Phone carriers (`numbers`, from `docs/research/carriers.md`) | Buying a SIP trunk number from setup, per company |
-| Servers to rent (`host`) | Netcup (PANT-3028), Contabo (PANT-3030), Hetzner (PANT-3031), Vultr (PANT-3032), DigitalOcean (PANT-3033) |
+| Servers to rent (`host`) | Netcup (PANT-3028), Contabo (PANT-3030), DigitalOcean (PANT-3033) |
 
-- **`adapters list`** (CLI, API and MCP) lists them after the built adapters of their capability with the state `planned`, the `ticket` and the `about` line, and no `choose` command. OVH US, Hetzner and IONOS are selectable under `host`. The other server providers remain planned. `adapters show` of a planned id says it is planned and names the ticket.
+- **`adapters list`** (CLI, API and MCP) lists them after the built adapters of their capability with the state `planned`, the `ticket` and the `about` line, and no `choose` command. OVH US, Hetzner, IONOS and Vultr are selectable under `host`. The other server providers remain planned. `adapters show` of a planned id says it is planned and names the ticket.
 - **The terminal wizard** lists them after the built choices, dimmed with "planned" and their ticket, unnumbered and skipped by the cursor. Typing one is refused with its ticket. Planned carriers follow Plivo and Twilio in "Carrier"; planned servers follow "A server of yours" in "Where Cardea runs".
 - **The operator UI** shows them after the built choices of the same fields, greyed, with `aria-disabled` and no way to select them, and the ticket beside each. Their words are text, never markup.
 - **Refused by id.** An answers file or `--answers` run, a typed answer and `cardea settings adapter` that name a planned id (`numbers.sip-trunk`, or `sip-trunk` for the carrier field) are refused with "<label> is planned, not built yet (<ticket>)"; over the API and MCP the input is refused before an approval is created, and nothing is created or changed.
@@ -281,7 +281,7 @@ The wizard's fifth choice, **How it is built**, groups the technical pieces unde
 | Group | Piece | Recommended | Why |
 |---|---|---|---|
 | Voice | Voice runtime | `voice_runtime.carrier_speech` (phone only) | On a phone number the carrier hears and speaks for the receptionist, with nothing to run on this machine. Without a phone number, no voice runtime is recommended. |
-| Voice | Speech to text | none | The voice runtime turns the caller's speech into text itself. |
+| Voice | Speech to text | none | The voice runtime turns the caller’s speech into text itself, except on Plivo lines where setup recommends `stt.deepgram`. |
 | Voice | Text to speech | none | The voice runtime speaks the replies itself; on a Plivo line a voice set here speaks them instead. |
 | Thinking | Conversation model | `llm.google` | Gemini Flash is fast and has the lowest cost per call of the hosted models. |
 | Remembering | Memory | `memory.builtin` | Kept in the receptionist's own file, with nothing else to install. |

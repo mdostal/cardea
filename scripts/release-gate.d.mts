@@ -6,5 +6,12 @@ export declare function isReleaseVersion(version: unknown): boolean;
 export declare function checkBlockers(root: string): { problems: string[]; open: string[] };
 export declare function runGate(
   root?: string,
-  options?: { release?: boolean },
-): { problems: string[]; blocking: string[]; strict: boolean; version: string; ledger: Ledger | undefined };
+  options?: { release?: boolean; date?: string },
+): {
+  problems: string[];
+  blocking: string[];
+  strict: boolean;
+  version: string;
+  ledger: Ledger | undefined;
+  meeting: { proven: boolean; reason: string };
+};

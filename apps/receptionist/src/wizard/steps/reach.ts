@@ -35,6 +35,25 @@ export function reachesByBrowserVoice(answers: Answers): boolean {
   return answers[REACH_BROWSER_VOICE_KEY] === true;
 }
 
+/**
+ * True when the answers name Twilio's phone path without saying so: they predate `reach.carrier` (D71)
+ * and name only Twilio's adapters or fields.
+ */
+export function legacyTwilio(answers: Answers): boolean {
+  return (
+    answers['adapters.channel'] === 'channel.phone-twilio' ||
+    answers['adapters.numbers'] === 'numbers.twilio' ||
+    Object.keys(answers).some((key) => key.startsWith('numbers.twilio.') || key.startsWith('channel.phone-twilio.'))
+  );
+}
+
+/** True when the phone these answers set up is a Plivo line: chosen, or the default carrier (D71). */
+export function onPlivo(answers: Answers): boolean {
+  const carrier = answers['reach.carrier'];
+  if (carrier !== undefined) return carrier === 'plivo';
+  return answers['adapters.channel'] === 'channel.phone-plivo' || !legacyTwilio(answers);
+}
+
 /** True when the answers say the receptionist answers a phone number. */
 export function reachesByPhone(answers: Answers): boolean {
   return answers[REACH_PHONE_KEY] === true;

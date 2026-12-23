@@ -6,6 +6,7 @@ import {
   createResolver,
   type DoctorFinding,
   type Registry,
+  type SttAdapter,
   type TtsAdapter,
 } from '@cardea/conversation';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -1307,6 +1308,14 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       async tts() {
         const resolved = await origin.runtime.resolver.get(scope.id, 'tts');
         return resolved.ok ? (resolved.instance as TtsAdapter) : undefined;
+      },
+      // Read for each call too, so a changed listener is used on the next call (PANT-2932).
+      // One that is set but cannot be made refuses the call rather than send its audio elsewhere.
+      async stt() {
+        if (!(await origin.runtime.choose(scope.id, 'stt'))) return undefined;
+        const resolved = await origin.runtime.resolver.get(scope.id, 'stt');
+        if (!resolved.ok) throw new Error('stt unavailable');
+        return resolved.instance as SttAdapter;
       },
     };
   });

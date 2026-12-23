@@ -5,6 +5,7 @@ import { openEventStream } from './api/events';
 import { createBrowserSession, createMemorySession, type Session } from './api/session';
 import { App } from './app/App';
 import { createReachability } from './app/reachability';
+import { registerServiceWorker } from './app/service-worker';
 import type { Services } from './app/services';
 import { captureInstallPrompt } from './screens/InstallHint';
 import './styles/tokens.css';
@@ -34,6 +35,8 @@ const services: Services = {
 };
 
 captureInstallPrompt();
+// `vite dev` serves no worker.
+if (import.meta.env.PROD) registerServiceWorker(base);
 
 const root = document.getElementById('root');
 if (root) {

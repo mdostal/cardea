@@ -77,7 +77,7 @@ import {
 } from '../recording/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
 import { type MeetingStance, meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.js';
-import { personaOf } from '../settings/persona.js';
+import { personaOf, referralOf } from '../settings/persona.js';
 import {
   bookingOf,
   brainOf,
@@ -101,7 +101,7 @@ import { CALENDAR_CAPABILITY } from '../wizard/steps/core.js';
 import type { ChooseAdapter, HomeRuntime } from './adapters.js';
 import { offerCallContact } from './call-contacts.js';
 import type { LiveSide } from './live-side.js';
-import { reportingModel } from './model-failures.js';
+import { hedgedModel, reportingModel } from './model-failures.js';
 
 /**
  * How the composition root reads stored settings. `cli/services.ts` supplies it over the settings
@@ -136,6 +136,8 @@ export interface MeetingPath {
    * a function where that changes while the meeting runs (`meetings.stance` `auto`, PANT-3281).
    */
   stance?: MeetingStance | (() => 'host' | 'meeting');
+  /** A host model's `end`, held back so that it first asks whether there is anything else (PANT-3307). */
+  proposeEnd?(): boolean;
   /** Puts the meeting's rules around the engine's conversations (meetings/behaviour). */
   wrap(host: ConversationHost): ConversationHost;
 }
@@ -292,6 +294,8 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         fillers: persona.fillers && (deps.trial !== undefined || deps.path.channelKind !== 'message'),
         ...(persona.department === undefined ? {} : { department: persona.department }),
         ...(persona.purpose === undefined ? {} : { purpose: persona.purpose }),
+        ...referralOf(persona),
+        ...(persona.playbook === undefined ? {} : { playbook: persona.playbook }),
       };
     };
     const screening = async (): Promise<ScreeningSetup> => {
@@ -452,6 +456,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     const onChange = deps.live === undefined ? undefined : recordingReports(deps.live.bus);
     const sessions = createRecordingSessions({
       warn,
+      clock,
       onAudioFailed: (sessionId) =>
         onChange?.({ sessionId, from: 'recording', to: 'transcript_only', reason: 'carrier_failed' }),
     });
@@ -715,7 +720,11 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             return { ...config, sellers };
           },
           async llm() {
-            const model = await storedModel();
+            const stored = await storedModel();
+            // Somebody is waiting on the line: a hosted model that stalls is asked a second time (PANT-3314). A model
+            // on this machine (it has `warm`) would only get slower, and a typed channel can wait.
+            const hosted = deps.llm === undefined && stored.warm === undefined;
+            const model = hosted && deps.path.channelKind !== 'message' ? hedgedModel(stored) : stored;
             modelId = modelIdOf(model);
             warmUp(model);
             return deps.turnModel?.(model) ?? model;
@@ -888,7 +897,13 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           ...(takeover === undefined && meeting === undefined ? {} : { wrapEngine: steered }),
           ...(meeting === undefined
             ? {}
-            : { policy: meetingScreeningPolicy((mode) => meeting.openingLine(mode), meeting.stance ?? 'meeting') }),
+            : {
+                policy: meetingScreeningPolicy(
+                  (mode) => meeting.openingLine(mode),
+                  meeting.stance ?? 'meeting',
+                  meeting.proposeEnd,
+                ),
+              }),
         }),
       );
 

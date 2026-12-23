@@ -116,6 +116,14 @@ What is missing, each with the command that adds it, is on the meeting (`cardea 
 - `join` (the default): the receptionist joins all the same. A notice that cannot be sent delays it by five seconds at most, and a check that fails keeps it out of nothing.
 - `hold`: the meeting is `held` with the reason `not_ready` until you approve it, and a join by hand is refused with what is missing. Once the receptionist is ready, the next read of the calendar schedules it again.
 
+### Test calls
+
+`cardea meetings test-call <slug> --start <time> --tester "Name <address>"` books a test call with a tester and prints the invitation (PANT-3288). The invitation says what is new since the last test call, gives five to seven things to try in plain words with what should happen for each, the pass numbers (70 or more of 100 overall and no area under 50), the score of the last call and how long the call takes (`--minutes`, 15 by default). It holds counts, scores and fixed text only: nothing private, and not the tester's name or address.
+
+Booking is refused while the readiness check above fails, or while the rehearsal is below the bar, and the refusal names the weak areas. For now the rehearsal is the newest scored call over `cardea talk` or the local channel, or the call you name with `--rehearsal`. `--go-ahead` books it anyway and keeps what you overruled in the brief; over MCP it is refused, and a booking made over MCP is held.
+
+After the call, `cardea meetings test-call-result <slug> <call>` marks each thing to try passed, failed or not tried from the transcript, next to the call's score, and prints what the tester is sent. Something the tester never tried is `not tried`, not `failed`. `cardea meetings test-call-correct <slug> <brief> <item> <mark>` corrects a mark, which then shows as yours. `cardea meetings test-calls <slug>` lists the briefs, newest first; they are kept in `test-calls.json` in the receptionist's directory, the last 50.
+
 ### The states of a meeting
 
 | State | Means | Can move to |
@@ -234,7 +242,8 @@ Phone calls always screen. In every stance, code (not the model) keeps it from t
 - **It does not ask again** what it asked in its last two turns, in the same or nearly the same words, and a request for a name counts as the same question however it is worded.
 - **A fragment gets no reply of its own**: only "um" and "uh", an utterance that trails off ("Sometimes there's an echo, but uh."), a piece of a sentence that only echoes what it asked ("About your name." after it asked for one), or a couple of words when it asked nothing. The fragment is kept and goes to the model with the next whole turn. A question, and anything said to it by name, is never a fragment.
 - **It reads a name back once.** After somebody gives a name it asks "Did I get that right: *name*?". If they say no and correct it, the correction is kept; either way it never asks for that name again.
-- **No goodbye unless it leaves.** A goodbye in a reply is dropped while the conversation goes on, and the model's own `end` is withheld unless it hosts: "I think we're gonna drop" does not end its part. It leaves by the rules in [When it leaves](#when-it-leaves).
+- **No goodbye unless it leaves.** A goodbye in a reply is dropped while the conversation goes on, and the model's own `end` is withheld unless it hosts: "I think we're gonna drop" does not end its part. Hosting, the model's `end` is held back too: it says "Goodbye, everyone. I am ending the call now, unless there is something else." and ends the call for everybody after five quiet seconds, as after a wrap-up (PANT-3307). It leaves by the rules in [When it leaves](#when-it-leaves).
+- **"Wait" or "hold on" keeps it.** Said during any goodbye, in a group too, it stays. While it closes the call, anything else said goes on with the conversation too, and a voice that starts holds the end back before its words arrive. Asked to leave, it says its leaving line and goes after five quiet seconds unless somebody says "wait" or "hold on"; it answers "I'm still here. Go ahead." and nothing else said then keeps it for longer than 15 seconds. Where the way in does not report when its words are over, it leaves at once. With Meet's own captions words come 4 to 5 seconds late, so a late "wait" can still miss it. Your stop and the limits are always final.
 - **Asked to record**, or whether it records, code answers from what is being kept now (D51), not the model: audio and notes, notes only (audio is your setting, not the meeting's), or nothing.
 - **When it goes deaf**, it says so. If it heard people before, they are still there, and nothing has come in for `meetings.deaf_notice_seconds` (captions or audio lost), it says "Sorry, I can't hear anyone right now." once, until somebody is heard again. `0` turns that off. It cannot tell lost captions from a room that is simply quiet, so a long silence brings the same line; raise the setting for meetings with long quiet stretches.
 - **Hosting, it never only echoes.** A sentence that only gives back what was heard ("I hear you want to know more.") is dropped, unless somebody asked what it noted, and so is a second question in one reply. When nothing is left, or the reply only says that it cannot or does not know, code adds one question that moves the conversation on: "What would help you most right now?", "What would you like me to pass on to *Example Studio*?" or "Shall I ask the team to get back to you?", in turn.
@@ -294,9 +303,9 @@ Nobody in the meeting is ever taken for you, whatever they say or call themselve
 
 | Why | When | In the record |
 |---|---|---|
-| The conversation is done | Hosting or screening, a message was taken; hosting, also when the model ends its part; or a limit was reached. Otherwise the model cannot end it by itself | `outcome` |
-| It was asked to | Somebody says "please leave", "leave the meeting", "hang up", "you can go now" or the like | `asked_to_leave` |
-| It was asked to end the call | Where it hosts the meeting, somebody says "end the call", "let's cancel this call" or the like and nobody has anything else after the wrap-up. It ends the meeting for everybody | `asked_to_end` |
+| The conversation is done | Hosting or screening, a message was taken; or a limit was reached. Otherwise the model cannot end it by itself | `outcome` |
+| It was asked to | Somebody says "please leave", "leave the meeting", "hang up", "you can go now" or the like, and nobody says "wait" or "hold on" just after its leaving line | `asked_to_leave` |
+| It was asked to end the call | Where it hosts the meeting, somebody says "end the call", "let's cancel this call" or the like, or the model ends its part, and nobody has anything else after it said it ends the call. It ends the meeting for everybody | `asked_to_end` |
 | The meeting is over by its invitation | Five minutes after its planned end | `scheduled_end` |
 | Your limit | `meetings.max_minutes` after it came in | `max_minutes` |
 | Nobody is left after there was company | 30 seconds; recorders do not count as people | `silent` |
@@ -357,7 +366,7 @@ Answering from knowledge, "go on with the screening" reads "go back to listening
 
 To check for repeated offers (PANT-3267), run `npm run build`, then `node scripts/research/meeting-manner.mjs gemini-3.5-flash-lite` with `GEMINI_API_KEY` in the environment. This sends 26 example turns to the model, including four added to the original 22-turn replay. Read the printed answers alongside the count. It matches common offer and notes phrases once per reply, so it can miss paraphrases or count a requested recap. The replay fails if any answer is missing or the full recap omits Tuesday or 555-0100.
 
-Hosting (`meetings.stance` `host`, PANT-3281), the version is `+meeting-host/1` after the version of the call rules. The safety lines are the same as above. The line that nobody in the meeting is the operator, the lines on asking for a name, on recording a name and on recording the meeting, and the manner lines "Vary your wording...", "Being friendly never changes what you may do...", "Describe the team...", "When asked what they told you..." and "Never say "the operator" aloud..." are the ones quoted above. From a call it takes the lines on taking a message, on its actions and on its answer when nobody can be put through; the last two read:
+Hosting (`meetings.stance` `host`, PANT-3281), the version is `+meeting-host/2` after the version of the call rules. The safety lines are the same as above. The line that nobody in the meeting is the operator, the lines on asking for a name, on recording a name and on recording the meeting, and the manner lines "Vary your wording...", "Being friendly never changes what you may do...", "Describe the team...", "When asked what they told you..." and "Never say "the operator" aloud..." are the ones quoted above. From a call it takes the lines on taking a message, on its actions and on its answer when nobody can be put through; the last two read:
 
 - "Your only actions are: take a message, or end the call."
 - `Answer every turn with one JSON object and nothing else: {"facts": {question id: answer}, "action": null | {"type": "take_message", "message": {"callerName"?: string, "callbackNumber"?: string, "reason"?: string, "note"?: string}} | {"type": "end", "reason": "completed" | "caller_request" | "no_fit"}, "say": string}. Put every answer the caller has given in "facts", in the caller's own words, then decide the action, then write what to say. Leave out a question the caller has not answered; never guess or make up an answer. Use "action": null to keep talking.`
@@ -375,7 +384,10 @@ The rest is its own:
 | "You cannot put anybody through. Take a message when somebody wants something passed on or wants to be called back, never only because you do not know an answer." | Taking a message ends its part, so an unanswered question must not lead there |
 | "Talk like a friendly person at a front desk, not like a form. Begin with the answer or the next step, in one to three short sentences." | The answer comes first |
 | "Never begin by repeating or rewording what was just said, and never give a reply that only says what you heard or understood." | Half of its replies in that call were "I hear you want...". Code also drops such a sentence |
-| "After an answer, add one thing that moves the conversation on: a short question about what the caller needs, or one offer that fits it. Ask at most one question in a reply." | A host moves the conversation on. Code also drops a second question |
+| "You have already said hello and who you are. Never greet or introduce yourself again, unless somebody asks who you are. When somebody only begins a sentence, ask them in a few words to go on." | A half sentence was answered with a second hello (PANT-3314) |
+| "Say that you noted something only for something new, and at most once for each thing. When somebody asks for a moment, say that it is fine and ask nothing." | "I have noted your details" came in most replies, and a caller who asked for a minute was asked a question |
+| "Never ask what somebody already told you or what their words already answer: somebody who sells a service or looks for work is not asked whether they need that service." | A development shop that wanted work was asked whether it needed development |
+| "After an answer, add one thing that moves the conversation on: a short question about what the caller needs, or one offer that fits it. Ask at most one question in a reply. When they pass over a question, let it go: do not ask it again in other words." | A host moves the conversation on. Code also drops a second question |
 | "Offer only what is listed under "What you can offer" or "Example tasks" in the operator settings, in your own words, and the one that fits what the caller needs. Do not repeat an offer that they did not take up." | `persona.offers` is what you allow it to offer, one at a time (PANT-3267) |
 | "When you do not know something, say so once, in one short sentence, and say that you have noted the question for the team. Then go straight on to something you can do. When they ask the same again, do not say in other words that you do not know: offer the next step." | It said five times, in other words, that it did not have the information |
 | "When you cannot do what the caller asks, say so kindly and plainly, in one short sentence, and do not give in later. Then offer what you can do." | A refusal holds and still leads somewhere |
@@ -856,6 +868,12 @@ To add a new joiner adapter:
    A joiner that declares `routes` is reached on the public listener while it is in a meeting, through the instance that is in it (`apps/receptionist/src/core/connected-side.ts`).
 4. Add a subject file under `apps/receptionist/test/conformance/meeting-joiners/` exporting the subject (with its declared `abilities`: `can_wait`, `labels_speakers`, `reports_participants`). Do not edit the suite itself.
 
+
+### Meet recovery checks (PANT-2805)
+
+The scripted meeting uses synthetic English controls from PANT-2802. Check that **Join now without camera**, **Join now** and **Ask to join** reach the same meeting with a live audio track. Exercise permission prompts before entry and microphone problems after admission. Use the captions menu when the toolbar toggle is missing. If setup fails after admission, end that session without knocking again. Ignore brief gaps in the controls during overlays and room changes. Distinguish a removal or end heading from a lost connection, and never infer either from chat or caption text.
+
+For the live judging run, check that the other participant hears the opening line after recovery and that captions work on the current Meet layout. Compare the recorded pages when available.
 
 ### Guests waiting in Google Meet
 

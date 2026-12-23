@@ -8,6 +8,8 @@ export interface LiveCheck {
   evidence?: string | null;
   claims?: string[];
   tickets?: string[];
+  commit?: string | null;
+  measurements?: Record<string, unknown> | null;
 }
 export interface Ledger {
   version?: number;
@@ -25,3 +27,31 @@ export declare function noteItems(text: string): Array<{ line: number; text: str
 export declare function mentions(text: string, phrase: string): boolean;
 export declare function checkReleaseNotes(root: string, ledger?: Ledger, patterns?: string[]): string[];
 export declare function isDate(value: unknown): boolean;
+export declare const MEETING_CHECK_ID: string;
+export declare const MEETING_L2_CHECK_ID: string;
+export declare const MEETING_FRESH_DAYS: number;
+export declare const MEETING_JOIN_SECONDS: number;
+export declare const MEETING_REPLY_MS: number;
+export declare const MEETING_L1_TURNS: number;
+export declare function isCommit(value: unknown): boolean;
+export declare function isAncestor(root: string, commit: unknown, head?: string): boolean;
+export declare function meetingMeasurementProblems(
+  measurements: unknown,
+  context: { status: string; level: 'L1' | 'L2'; date?: string | null },
+): string[];
+export declare function meetingEvidence(
+  root: string,
+  ledger: Ledger | undefined,
+  options?: { date?: string; head?: string },
+): { proven: boolean; reason: string };
+export declare function recordCheck(
+  text: string,
+  id: string,
+  result: {
+    status: 'passed' | 'failed';
+    date: string;
+    evidence: string;
+    commit?: string | null;
+    measurements?: Record<string, unknown> | null;
+  },
+): string;

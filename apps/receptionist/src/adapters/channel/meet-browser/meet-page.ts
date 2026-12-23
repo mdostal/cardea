@@ -141,6 +141,9 @@ export type MeetCameraBoot = Omit<MeetCameraConfig, 'liveFace'> & {
   liveKit?: boolean;
 };
 
+/** The character's pictures. They are megabytes, so they follow once Meet is open (PANT-3314). */
+export type MeetCameraPictures = Pick<MeetCameraConfig, 'background' | 'states' | 'layers'>;
+
 /** The agent's voice reaches the microphone this long after the meter has read it (s1-livekit-meetings). */
 export const VOICE_LEAD_SECONDS = 0.05;
 /** How often the meter reads the agent's voice; below the lead, so the room sound is lowered in time. */
@@ -173,6 +176,7 @@ export function installVoice(camera?: MeetCameraBoot) {
   let cameraTimer: ReturnType<typeof setInterval> | undefined;
   let currentState = 'idle';
   let loadFace: ((payload: LiveFacePayload) => boolean) | undefined;
+  let loadPictures: ((pictures: MeetCameraPictures) => void) | undefined;
   let faceStats: (() => FrameBudgetStats | undefined) | undefined;
 
   if (camera && typeof document?.createElement === 'function') {
@@ -191,20 +195,15 @@ export function installVoice(camera?: MeetCameraBoot) {
           img.src = uri;
           images.set(key, img);
         };
-        if (camera.background.startsWith('data:')) load('__bg__', camera.background);
-        for (const [state, uri] of Object.entries(camera.states)) load(state, uri);
-        if (camera.layers) {
-          load('__layer_body__', camera.layers.body);
-          if (camera.layers.eyes) {
-            for (const [k, uri] of Object.entries(camera.layers.eyes)) load(`__layer_eyes_${k}__`, uri);
-          }
-          if (camera.layers.brows) {
-            for (const [k, uri] of Object.entries(camera.layers.brows)) load(`__layer_brows_${k}__`, uri);
-          }
-          if (camera.layers.mouth) {
-            for (const [k, uri] of Object.entries(camera.layers.mouth)) load(`__layer_mouth_${k}__`, uri);
-          }
-        }
+        loadPictures = ({ background, states, layers }) => {
+          if (background.startsWith('data:')) load('__bg__', background);
+          for (const [state, uri] of Object.entries(states)) load(state, uri);
+          load('__layer_body__', layers?.body);
+          for (const [k, uri] of Object.entries(layers?.eyes ?? {})) load(`__layer_eyes_${k}__`, uri);
+          for (const [k, uri] of Object.entries(layers?.brows ?? {})) load(`__layer_brows_${k}__`, uri);
+          for (const [k, uri] of Object.entries(layers?.mouth ?? {})) load(`__layer_mouth_${k}__`, uri);
+        };
+        loadPictures(camera);
 
         const drawCentered = (img: PageImage, bounceY: number) => {
           const maxH = 540;
@@ -786,6 +785,7 @@ export function installVoice(camera?: MeetCameraBoot) {
             state: () => currentState,
             stop: stopCamera,
             loadFace: (payload: LiveFacePayload) => loadFace?.(payload) ?? false,
+            loadPictures: (pictures: MeetCameraPictures) => loadPictures?.(pictures),
             liveFace: () => faceStats?.(),
           },
         }
@@ -825,6 +825,7 @@ interface MeetWindow {
     stop(): void;
     /** Starts drawing the live face; false when the page cannot (no WebGL, or no live face asked for). */
     loadFace(payload: LiveFacePayload): boolean;
+    loadPictures(pictures: MeetCameraPictures): void;
     /** Frame times and fallbacks of the live face, once one is loaded. */
     liveFace(): FrameBudgetStats | undefined;
   };
@@ -948,36 +949,76 @@ export function meetPage(page: Page, capture = false) {
   const button = (name: RegExp) => page.getByRole('button', { name }).first();
   const hangup = button(/^leave call/i);
   // "Switch here" shows when a stopped service is still counted as in the call.
-  const join = button(/^(join now|ask to join|switch here)$/i);
+  const join = button(/^(join now(?: without camera)?|ask to join|switch here)$/i);
   const guest = page.getByRole('textbox', { name: /your name/i }).first();
   const denied = page
     .getByText(/^(?:you can.t join this (?:video )?call|your request to join was denied|you weren.t let in)/i)
     .first();
   const signIn = page.getByText(/^sign in to join/i).first();
   const muted = button(/^turn on microphone/i);
-  const captions = button(/^turn on captions/i);
-  const captionMenu = button(/^captions and translation/i);
+  const live = button(/^turn off microphone/i);
+  const allow = button(/^allow microphone(?: and camera)?$/i);
+  const problem = button(/^(microphone problem|show more info about microphone permission)/i);
+  const recoverMic = async () => {
+    const control = live.or(muted).or(problem).or(allow).first();
+    // A page that shows no microphone control has nothing to recover.
+    if (
+      !(await control.waitFor({ timeout: 3000 }).then(
+        () => true,
+        () => false,
+      ))
+    )
+      return;
+    if (await live.isVisible()) return;
+    const recovering = (await problem.isVisible()) || (await allow.isVisible());
+    if (recovering) {
+      if (new URL(page.url()).origin !== 'https://meet.google.com') throw new Error('Left Meet');
+      await page.context().grantPermissions(['microphone'], { origin: 'https://meet.google.com' });
+      if (await problem.isVisible()) await problem.click({ timeout: 3000 });
+      const retry = button(/^(try again|retry microphone)$/i);
+      await allow.or(retry).or(live).or(muted).first().waitFor({ timeout: 3000 });
+      if (await allow.isVisible()) await allow.click({ timeout: 3000 });
+      else if (await retry.isVisible()) await retry.click({ timeout: 3000 });
+      await live.or(muted).first().waitFor({ timeout: 3000 });
+    }
+    if (await muted.isVisible()) await muted.click({ timeout: 3000 });
+    await live.waitFor({ timeout: 3000 });
+  };
 
   let admitted = false;
   let receive: ((packet: unknown) => void) | undefined;
   let installed = false;
   /** Captions are per call: on after joining, and again in every room. */
   const ensureCaptions = async () => {
-    const off = button(/^turn off captions/i);
-    await captions.or(off).or(captionMenu).first().waitFor({ timeout: 10000 });
-    if (await captions.isVisible()) return captions.click({ timeout: 3000 });
-    if (await off.isVisible()) return;
+    const item = (name: RegExp) => page.getByRole('menuitem', { name }).first();
+    const on = button(/^turn off captions/i)
+      .or(item(/^turn off captions/i))
+      .first();
+    const off = button(/^turn on captions/i)
+      .or(item(/^turn on captions/i))
+      .first();
+    // Meet's newer layout keeps the switch in its "Captions and translation" menu, on the bar or under "More options".
+    const menu = button(/^captions and translation/i)
+      .or(item(/^captions and translation$/i))
+      .first();
+    const more = button(/^more options/i);
+    await off.or(on).or(menu).or(more).first().waitFor({ timeout: 10000 });
+    if (await off.isVisible()) return off.click({ timeout: 3000 });
+    if (await on.isVisible()) return;
     if (await page.locator('[role="region"][aria-label="Captions"], [data-captions-region]').count()) return;
-    // Meet's newer layout keeps the switch in its "Captions and translation" menu.
-    await captionMenu.click({ timeout: 3000 });
+    if (!(await menu.isVisible())) await more.click({ timeout: 3000 });
+    await menu.or(off).or(on).first().waitFor({ timeout: 3000 });
     try {
-      await captions.click({ timeout: 5000 });
+      if (await menu.isVisible()) await menu.click({ timeout: 3000 });
+      await off.or(on).first().waitFor({ timeout: 5000 });
+      if (await off.isVisible()) await off.click({ timeout: 3000 });
     } finally {
       if (await page.getByRole('dialog', { name: /^captions and translation/i }).count())
         await page.keyboard.press('Escape');
     }
   };
   return {
+    admitted: () => admitted,
     async enter(
       url: string,
       displayName: string,
@@ -986,11 +1027,16 @@ export function meetPage(page: Page, capture = false) {
       /** livekit-client's UMD bundle, for a meeting heard and spoken through LiveKit. */
       liveKit?: { client: string },
     ): Promise<JoinRefusal | undefined> {
-      const { liveFace, ...stills } = camera ?? { background: CHARACTER_DEFAULT_BACKGROUND, states: {} };
+      const { liveFace, states, layers, background, ...small } = camera ?? {
+        background: CHARACTER_DEFAULT_BACKGROUND,
+        states: {},
+      };
       if (liveFace) await page.addInitScript({ content: liveFaceKitScript() });
       if (liveKit) await page.addInitScript({ path: liveKit.client });
       await page.addInitScript(installVoice, {
-        ...stills,
+        ...small,
+        background: background.startsWith('data:') ? CHARACTER_DEFAULT_BACKGROUND : background,
+        states: {},
         displayName,
         ...(liveKit ? { liveKit: true } : {}),
         ...(liveFace
@@ -1015,9 +1061,15 @@ export function meetPage(page: Page, capture = false) {
           /* Captions remain available. */
         }
       }
-      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      // A busy machine or a slow line gets one more try; a closed tab fails the second one at once.
+      const load = async () => page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      await load().catch(load);
       if (new URL(page.url()).origin !== 'https://meet.google.com') return 'sign_in_required';
-      // The model is large, so it goes to the open Meet tab once rather than into every frame's script.
+      // The pictures and the model are large, so they go to the open Meet tab once rather than into every
+      // frame's script: a character's pictures there kept Meet from opening at all (PANT-3314).
+      await page
+        .evaluate((pictures) => window.cardeaCamera?.loadPictures(pictures), { background, states, layers })
+        .catch(() => undefined);
       if (liveFace)
         await page.evaluate((payload) => window.cardeaCamera?.loadFace(payload), liveFace).catch(() => false);
       await join.or(guest).or(denied).or(signIn).first().waitFor({ timeout: 30000 });
@@ -1028,15 +1080,22 @@ export function meetPage(page: Page, capture = false) {
         await guest.fill(displayName, { timeout: 5000 });
         await join.waitFor({ timeout: 10000 });
       }
-      if (await muted.isVisible()) await muted.click({ timeout: 3000 });
+      await recoverMic();
       const knock = await join.innerText();
       await join.click({ timeout: 5000 });
       if (/ask to join/i.test(knock)) waiting();
       await hangup.or(denied).or(signIn).first().waitFor({ timeout: 300000 });
       if (await denied.isVisible()) return 'not_admitted';
       if (await signIn.isVisible()) return 'sign_in_required';
+      // Invited accounts can see Leave call before a host lets them in.
+      const lobby = page.getByText(/^please wait until a meeting host brings you into the call/i).first();
+      if (await lobby.isVisible()) {
+        if (!/ask to join/i.test(knock)) waiting();
+        await lobby.waitFor({ state: 'hidden', timeout: 300000 });
+        if ((await denied.isVisible()) || !(await hangup.isVisible())) return 'not_admitted';
+      }
       admitted = true;
-      if (await muted.isVisible()) await muted.click({ timeout: 3000 });
+      await recoverMic();
       // It is in the meeting: captions that cannot be turned on yet are tried again while it reads them.
       await ensureCaptions().catch(() => {});
     },
@@ -1048,7 +1107,13 @@ export function meetPage(page: Page, capture = false) {
     /** What the tab shows about breakout rooms; with `act`, presses that prompt's button. */
     rooms: (act?: 'join' | 'return') => page.evaluate(readRooms, act ?? ''),
     async read() {
-      if (!(await hangup.isVisible())) return undefined;
+      if (!(await hangup.isVisible())) {
+        const heading = (name: RegExp) => page.getByRole('heading', { name }).first().isVisible();
+        if (await heading(/^you(?:.ve| have| were) (?:been )?removed from the meeting$/i)) return 'removed' as const;
+        if (await heading(/^the meeting has ended$/i)) return 'ended' as const;
+        if (await page.getByRole('dialog').first().isVisible()) return 'overlay' as const;
+        return 'lost' as const;
+      }
       return page.evaluate(snapshot);
     },
     pcm: (audio: Buffer) => page.evaluate((data) => window.cardeaVoice.pcm(data), audio.toString('base64')),

@@ -27,6 +27,21 @@ import { SETUP_CHOICES } from './steps/core.js';
 import { normalizeStackAnswers, STACK_KEY } from './steps/stack.js';
 
 const FILE_SUFFIX = '_FILE';
+
+/**
+ * Answers keys that moved to another step, by their old name. The Plivo line's Deepgram key is asked by
+ * `stt.deepgram` since PANT-2932; an answers file written before still sets it.
+ */
+const MOVED_KEYS: Readonly<Record<string, string>> = Object.freeze({
+  'channel.phone-plivo.DEEPGRAM_API_KEY': 'stt.deepgram.DEEPGRAM_API_KEY',
+});
+
+/** `key` by its current name; a `_FILE` key follows its field. */
+function currentKey(key: string): string {
+  const file = key.endsWith(FILE_SUFFIX);
+  const moved = MOVED_KEYS[file ? key.slice(0, -FILE_SUFFIX.length) : key];
+  return moved === undefined ? key : `${moved}${file ? FILE_SUFFIX : ''}`;
+}
 const KEY = /^[A-Za-z][A-Za-z0-9_.-]*$/;
 /** The longest protected value read from a file. */
 const MAX_SECRET_BYTES = 8192;
@@ -172,7 +187,8 @@ export function loadAnswersFile(path: string): LoadedAnswers {
   if (!parsed.ok) return refused(`The answers file ${path} is not usable: ${parsed.reason}`);
   const answers: Record<string, string | boolean> = {};
   const secrets = new Map<string, Secret>();
-  for (const [key, value] of parsed.entries) {
+  for (const [written, value] of parsed.entries) {
+    const key = currentKey(written);
     if (!key.endsWith(FILE_SUFFIX)) {
       answers[key] = value;
       continue;

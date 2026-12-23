@@ -37,6 +37,7 @@ import { openaiCompatibleEmbeddings } from './embeddings/openai-compatible.js';
 import { hetznerDescriptor } from './host/hetzner.js';
 import { ionosDescriptor } from './host/ionos.js';
 import { ovhDescriptor } from './host/ovh-us.js';
+import { vultrDescriptor } from './host/vultr.js';
 import { anthropicLlm } from './llm/anthropic.js';
 import { googleLlm } from './llm/google.js';
 import { openaiLlm } from './llm/openai.js';
@@ -58,6 +59,7 @@ import { secretsLocal } from './secrets-local.js';
 import { storageFolder } from './storage/folder.js';
 import { storageLocal } from './storage/local.js';
 import { storageRestic } from './storage/restic.js';
+import { deepgramListener } from './stt/deepgram.js';
 import { translationLlmDescriptor } from './translation/llm/descriptor.js';
 import { googleSpeech } from './tts/google.js';
 import { openaiSpeech } from './tts/openai.js';
@@ -117,6 +119,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   googleEmbeddings,
   openaiEmbeddings,
   openaiCompatibleEmbeddings,
+  deepgramListener,
   openaiSpeech,
   googleSpeech,
   numbersTwilioDescriptor(),
@@ -171,6 +174,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   ovhDescriptor,
   hetznerDescriptor,
   ionosDescriptor,
+  vultrDescriptor,
 ]);
 
 export { proveDisplay } from './channel/meet-browser/attach.js';

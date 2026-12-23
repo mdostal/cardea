@@ -83,8 +83,10 @@ describe('PANT-3162 recommended answers', () => {
   it('#12: an empty piece says why: handled by the phone company, or not needed', () => {
     const label = (answers: Answers, capability: string) =>
       stepOf(answers, 'choice.stack')?.stack?.find((row) => row.capability === capability)?.recommendedLabel;
-    // On the phone, the carrier's speech hears and speaks.
-    expect(label(PHONE, 'stt')).toBe('Handled by the phone company');
+    // On the phone, the carrier's speech hears and speaks, except that a Plivo line (the default
+    // carrier, D71) is heard by its stt adapter, Deepgram unless another is chosen (PANT-2932).
+    expect(label({ ...PHONE, 'reach.carrier': 'twilio' }, 'stt')).toBe('Handled by the phone company');
+    expect(label(PHONE, 'stt')).toBe('Deepgram listening');
     expect(label(PHONE, 'tts')).toBe('Handled by the phone company');
     expect(label(PHONE, 'embeddings')).toBe('Not needed');
     // Without a phone, nothing listens or speaks for it.

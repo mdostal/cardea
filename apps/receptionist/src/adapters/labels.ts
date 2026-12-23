@@ -63,6 +63,10 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'A model on your own computer or server',
     about: 'Helps memory find related notes without sending them anywhere, for example with Ollama.',
   },
+  'stt.deepgram': {
+    label: 'Deepgram listening',
+    about: 'Turns what callers say on a Plivo line into text with Deepgram, using your Deepgram key.',
+  },
   'tts.openai': { label: 'OpenAI voice', about: 'Speaks the replies with an OpenAI voice, using your OpenAI key.' },
   'tts.google': {
     label: 'Google Gemini voice',
@@ -214,6 +218,10 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
   'host.ovh-us': { label: 'OVH (United States)', about: 'A US server billed monthly after your approval.' },
   'host.hetzner': { label: 'Hetzner', about: 'Rent a cloud server after approval at the terminal.' },
   'host.ionos': { label: 'IONOS', about: 'An IONOS Cloud server billed by the hour after your approval.' },
+  'host.vultr': {
+    label: 'Vultr',
+    about: 'A Vultr cloud server billed by the hour, up to its monthly price, after your approval.',
+  },
   'storage.local': {
     label: 'This machine',
     about: 'Backups, exports and recordings stay in the Cardea folder here.',

@@ -2,7 +2,7 @@
 // UI.88: the generated service worker precaches the built shell and nothing else. It has no runtime
 // caching rule, so a request under /api/ is never cached or answered from a cache, and the one
 // route it adds (the navigation fallback) skips /api/.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildApp, listFiles } from '../support/build';
@@ -54,8 +54,8 @@ describe('UI.88 service worker', () => {
     ]);
     expect(notify).not.toMatch(/fetch|caches|importScripts/);
 
-    // The page registers it from a file, scoped to the app's own directory.
-    const register = readFileSync(join(dist, 'registerSW.js'), 'utf8');
-    expect(register).toContain("navigator.serviceWorker.register('./sw.js', { scope: './' })");
+    // The bundle registers it from the app's base (`src/app/service-worker.ts`), not a generated
+    // `registerSW.js` that a deep link would ask for relative to the page (PANT-3321).
+    expect(existsSync(join(dist, 'registerSW.js'))).toBe(false);
   });
 });

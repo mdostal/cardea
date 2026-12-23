@@ -88,6 +88,14 @@ export interface StoredTurn {
   text: string;
   /** Who a meeting service said was speaking: its own text, untrusted, for the operator only. */
   speaker?: string;
+  /** Milliseconds from the start of the call to when the line was said; absent for a call stored before this was kept. */
+  atMs?: number;
+}
+
+/** The notes job of a call as stored (PANT-3308): `result` is set once the state is `written`. */
+export interface CallNotesRow {
+  state: 'waiting' | 'written' | 'failed';
+  result: string | null;
 }
 
 /** Operator rating of a finished call or meeting (s7-call-review, D63). */
@@ -128,6 +136,8 @@ export interface CallRecordsAccess {
   ): Promise<{ readAt: string; changed: boolean } | undefined>;
   listCalls(opts: { limit: number }): Promise<StoredCall[]>;
   comparison?(id: string): Promise<ComparisonRow | undefined>;
+  /** The notes job of a call (PANT-3308); undefined when none was queued. `result` is a JSON `CallNotes`. */
+  notes?(id: string): Promise<CallNotesRow | undefined>;
   getCall(id: string): Promise<{ call: StoredCall; turns: StoredTurn[] } | undefined>;
   /** The kept conversation events of a call with `seq > afterSeq`, oldest first; undefined when no such call. */
   listEvents(callId: string, afterSeq: number, limit: number): Promise<CallEvent[] | undefined>;

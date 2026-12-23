@@ -55,8 +55,9 @@ function pwa() {
   return VitePWA({
     strategies: 'generateSW',
     registerType: 'prompt',
-    // `registerSW.js` is a file of its own: the CSP allows no inline script.
-    injectRegister: 'script',
+    // `src/app/service-worker.ts` registers the worker from the app's base, so a deep link registers
+    // the same `/ui/sw.js` as `/ui/` does; a generated `registerSW.js` would be asked for relative to the page.
+    injectRegister: false,
     manifest: false,
     workbox: {
       mode: 'production',

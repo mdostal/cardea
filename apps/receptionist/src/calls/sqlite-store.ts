@@ -21,6 +21,7 @@ import type { Store } from '../store/sqlite.js';
 import type { CallScore } from './judge.js';
 import type { CallRecord, CallRecordPort } from './ports.js';
 import type {
+  CallNotesRow,
   CallRecordsAccess,
   CallReviewRating,
   CallReviewTag,
@@ -51,6 +52,11 @@ export interface CallFacts {
   /** The meeting the conversation was held in, and why the receptionist left it. */
   meeting?: { id: string; leaveReason: LeaveReason };
   turns: readonly StoredTurn[];
+}
+
+/** A turn's offset as it is stored: a whole, non-negative number of milliseconds, or null. */
+function turnTime(atMs: number | undefined): number | null {
+  return atMs !== undefined && Number.isFinite(atMs) && atMs >= 0 ? Math.round(atMs) : null;
 }
 
 /** A carrier recording id as it is stored: an id, never free text. */
@@ -186,6 +192,11 @@ export async function recordCall(
         turn.role,
         turn.text,
       ]);
+      // A column of migration 0049; null for a turn that carries no time.
+      const atMs = turnTime(turn.atMs);
+      if (atMs !== null) {
+        await tx.run('update call_turns set at_ms = ? where call_id = ? and idx = ?', [atMs, call.callId, turn.idx]);
+      }
       // A column of migration 0012; only a meeting service names who speaks.
       if (turn.speaker !== undefined) {
         await tx.run('update call_turns set speaker = ? where call_id = ? and idx = ?', [
@@ -194,6 +205,10 @@ export async function recordCall(
           turn.idx,
         ]);
       }
+    }
+    // Notes by topic with owned action items (PANT-3308), written in the background from what is kept.
+    if (facts.recordingState !== 'off' && turns.some((t) => t.role === 'party')) {
+      await tx.run('insert into call_notes (call_id) values (?)', [call.callId]);
     }
     // The call goes on its caller's card after this (calls/card-queue.ts). Only what is kept, and only of a
     // caller the carrier vouches for.
@@ -417,16 +432,22 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
     comparison(id) {
       return store.get<ComparisonRow>('select state,result from call_comparisons where call_id=?', [id]);
     },
+    notes(id) {
+      return store.get<CallNotesRow>('select state, result from call_notes where call_id = ?', [id]);
+    },
     async getCall(id) {
       const row = await store.get<CallRow>(`${CALL_SELECT} where c.id = ?`, [id]);
       if (row === undefined) return undefined;
-      const turns = await store.all<Omit<StoredTurn, 'speaker'> & { speaker: string | null }>(
-        'select idx, role, text, speaker from call_turns where call_id = ? order by idx',
-        [id],
-      );
+      const turns = await store.all<
+        Omit<StoredTurn, 'speaker' | 'atMs'> & { speaker: string | null; at_ms: number | null }
+      >('select idx, role, text, speaker, at_ms from call_turns where call_id = ? order by idx', [id]);
       return {
         call: toStoredCall(row),
-        turns: turns.map(({ speaker, ...turn }) => (speaker === null ? turn : { ...turn, speaker })),
+        turns: turns.map(({ speaker, at_ms, ...turn }) => ({
+          ...turn,
+          ...(speaker === null ? {} : { speaker }),
+          ...(at_ms === null ? {} : { atMs: at_ms }),
+        })),
       };
     },
     listUsage: ({ limit }) => listUsage(store, limit),

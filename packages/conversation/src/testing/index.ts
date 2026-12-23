@@ -27,6 +27,7 @@ export {
   scriptedSpeaker,
 } from './scripted-speaker.js';
 export { createInMemoryStorage, type InMemoryStorage } from './storage.js';
+export { sttConformance } from './stt-conformance.js';
 export {
   type DrainingInstance,
   type DrainingSession,

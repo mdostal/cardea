@@ -241,7 +241,7 @@ const BOOKING_FACTS = ['name', 'email'] as const;
 /** The engine's fixed lines, built from the operator's closing lines; none of them is model-written. */
 export function hostScriptedLines(config: ScreeningConfig): ScriptedLines {
   return Object.freeze({
-    apology: 'Sorry, I did not catch that. Could you say it again?',
+    apology: 'Sorry, that took me too long. Could you say it once more?',
     limit: config.closingLines.limit,
     refusal: 'I cannot help with that, but I can take a message.',
     replyRedirect: 'Sorry, I am repeating myself. Could you put that another way, or shall I take a message?',

@@ -74,6 +74,7 @@ export {
   mannerText,
   OPERATOR_BLOCK_START,
   RULES_VERSION,
+  referralTermsText,
   SELLERS_RULES_SUFFIX,
   SPEECH_RULES_SUFFIX,
   speechRulesText,

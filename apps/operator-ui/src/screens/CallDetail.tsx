@@ -22,6 +22,7 @@ import { eventLineText, shortId } from '../live/text';
 import { CallReviewPanel } from '../records/CallReview';
 import { CallScorePanel } from '../records/CallScore';
 import { ComparisonPanel } from '../records/Comparison';
+import { NotesPanel } from '../records/Notes';
 import {
   counterLabel,
   duration,
@@ -55,7 +56,10 @@ function turnEvents(call: CallRecord, untrusted: Untrusted): StreamEvent[] {
         type: turn.role === 'party' ? 'turn.heard' : 'reply.spoken',
         sessionId: call.id,
         at: '',
-        data: turn.role === 'party' ? {} : { by: turn.role === 'operator' ? 'operator' : 'receptionist' },
+        data: {
+          ...(turn.role === 'party' ? {} : { by: turn.role === 'operator' ? 'operator' : 'receptionist' }),
+          ...(typeof turn.at_ms === 'number' ? { atMs: turn.at_ms } : {}),
+        },
         untrusted: { text: { ...text, source: turn.role } },
       },
     ];
@@ -246,6 +250,7 @@ export function CallDetail({ id }: { id: string }) {
         ) : null}
       </dl>
       {slug ? <CallReviewPanel key={`review:${slug}:${id}`} slug={slug} id={id} withheld={withheld} /> : null}
+      {!withheld && slug ? <NotesPanel key={`notes:${slug}:${id}`} slug={slug} id={id} /> : null}
       {!withheld && slug ? <CallScorePanel key={`score:${slug}:${id}`} slug={slug} id={id} /> : null}
       {!withheld && slug ? <ComparisonPanel key={JSON.stringify([slug, id])} slug={slug} id={id} /> : null}
       <h2>Transcript</h2>

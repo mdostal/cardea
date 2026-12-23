@@ -73,6 +73,7 @@ import { integrationsStep, moreIntegrationsStep, showsMore, ticked } from './ste
 import { existingNumbersStep, NUMBER_CHOICE_FIELD, PUBLIC_ADDRESS_STEP, phoneNumberStep } from './steps/phone.js';
 import {
   LOCAL_VOICE_ADAPTER,
+  legacyTwilio,
   PHONE_PATH_ADAPTERS,
   reachesByBrowserVoice,
   reachesByPhone,
@@ -315,6 +316,8 @@ function adapterStep(
 ): ResolvedStep {
   // During setup every required key may wait (PANT-3163); a settings run on one piece is where it is given.
   const mayWait = setup || keyMayWait(adapter);
+  // An optional key its step insists on (a key, or a yes to copy one) may wait in the browser setup too.
+  const insisted = setup && step.check !== undefined;
   const view: PlanStep = {
     id: adapterFieldKey(adapter.id, step.id),
     title: step.title,
@@ -329,7 +332,7 @@ function adapterStep(
       const preset = ADAPTER_FIELD_DEFAULTS[adapter.id]?.[field.name];
       if (preset !== undefined && field.kind !== 'secret') copy.default = preset;
       if (ADAPTER_SILENT_FIELDS[adapter.id]?.includes(field.name)) copy.silent = true;
-      if (field.kind === 'secret' && field.required && mayWait) copy.later = adapter.capability;
+      if (field.kind === 'secret' && (field.required || insisted) && mayWait) copy.later = adapter.capability;
       return copy;
     }),
   };
@@ -608,12 +611,8 @@ function resolve(
   const notes: string[] = [];
   const byPhone = !skipped('phone') && reachesByPhone(answers);
   // D71. Existing answer files predate reach.carrier and name only Twilio's fields.
-  const legacyTwilio =
-    answers['adapters.channel'] === 'channel.phone-twilio' ||
-    answers['adapters.numbers'] === 'numbers.twilio' ||
-    Object.keys(answers).some((key) => key.startsWith('numbers.twilio.') || key.startsWith('channel.phone-twilio.'));
   const hasPlivo = registry.get('numbers.plivo') !== undefined && registry.get('channel.phone-plivo') !== undefined;
-  const carrierDefault = hasPlivo && !legacyTwilio ? 'plivo' : 'twilio';
+  const carrierDefault = hasPlivo && !legacyTwilio(answers) ? 'plivo' : 'twilio';
   const carriers = ['plivo', 'twilio'];
   if (registry.get('numbers.signalwire') && registry.get('channel.phone-signalwire')) carriers.push('signalwire');
   if (registry.get('numbers.telnyx') && registry.get('channel.phone-telnyx')) carriers.push('telnyx');
@@ -689,7 +688,11 @@ function resolve(
       ask,
       adapters,
       phoneAdapter === undefined ? undefined : { adapter: phoneAdapter, chosen: byPhone },
-      only === undefined && !inStack && ASKED_LATER.includes(ask.capability),
+      only === undefined &&
+        !inStack &&
+        (ASKED_LATER.includes(ask.capability) ||
+          // Browser voice without a phone number is already chosen: asking again offers None by default.
+          (ask.capability === VOICE_RUNTIME_CAPABILITY && !byPhone && reachesByBrowserVoice(answers))),
       [
         ...(isInternalMemory ? ['Account records for an internal call centre live in the chosen memory adapter.'] : []),
         ...(bookingNote === undefined ? [] : [bookingNote]),

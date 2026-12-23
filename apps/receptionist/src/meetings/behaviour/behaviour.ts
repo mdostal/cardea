@@ -5,7 +5,7 @@
 // `wrap` puts the rules around the conversation engine, inside the recording and the event stream. So
 // everything that is said is heard, kept in the notes and read for "stop recording", and only what is
 // meant for the receptionist goes on to the model and counts as a turn. A request to leave ends the
-// conversation here, with the leaving line and without the model.
+// conversation here, with the leaving line and without the model, unless somebody says "wait" just after it.
 //
 // A speaker label is the meeting service's text. Here it is only counted: a second one means a group.
 import type { ContentPart, ReplyEvent, Turn } from '@cardea/conversation';
@@ -21,6 +21,7 @@ import {
   MEETING_DEAF_LINE,
   MEETING_ENDING_LINE,
   MEETING_RECAP_LINE,
+  MEETING_STILL_HERE_LINE,
   type MeetingNames,
   meetingAnnouncement,
   meetingForwardFailedLine,
@@ -31,6 +32,7 @@ import {
   meetingRecordingAnswer,
 } from './lines.js';
 import { createStanceKeeper, type Stance, type StanceSetting } from './stance.js';
+import { plain } from './text.js';
 import {
   asks,
   asksAboutRecording,
@@ -67,6 +69,8 @@ const HELD_MAX_CHARS = 300;
 export const CLOSING_QUIET_MS = 5_000;
 /** Roughly how long the wrap-up takes to say, for a way in that does not report the end of speech. */
 const CLOSING_WORDS_MS = 20_000;
+/** Asked to leave, the longest it stays after its leaving line while people go on talking (PANT-3307). */
+export const LEAVING_HOLD_MS = 15_000;
 /** The most sentences of the recap before that. */
 const RECAP_SENTENCES = 3;
 const WRAP_UP_NOTICE =
@@ -100,6 +104,11 @@ export interface MeetingBehaviour {
   readonly names: MeetingNames;
   /** How it is in the meeting now; with `auto` it changes as people come and go (PANT-3281). */
   stance(): Stance;
+  /**
+   * The model ends the call while it hosts. True: the end is held back, and it asks first whether there is anything
+   * else (PANT-3307). False where it cannot ask, outside a turn it hears in words: then the end passes as it is.
+   */
+  proposeEnd(): boolean;
   /** Raw audio has no words yet. In a group, wait for the address matcher. */
   mayInterrupt(text?: string, speaker?: string): boolean;
   /** The rules around the engine of every conversation held in this meeting. */
@@ -110,8 +119,11 @@ export interface MeetingBehaviour {
   joined(way: { reportsParticipants: boolean; canEndForAll?: () => Promise<boolean> }): void;
   /** The joiner reports that somebody came in. */
   participantJoined(): void;
-  /** It said that it ends the call now, and nobody held it back: true once, when it is time to end it. */
-  dueToEnd(speaking: boolean | undefined): boolean;
+  /**
+   * It said that it ends the call now, or that it leaves, and nobody held it back: the reason, once, when it is
+   * time to go. While a person holds the conversation it does not end the call.
+   */
+  dueToEnd(speaking: boolean | undefined, byPerson?: boolean): typeof ASKED_TO_END | typeof ASKED_TO_LEAVE | undefined;
   /** The joiner reports that nobody else is there. */
   alone(): void;
   /** The joiner counts this many people besides the receptionist. */
@@ -128,6 +140,9 @@ export interface MeetingBehaviour {
 
 const textOf = (parts: readonly ContentPart[]): string =>
   parts.map((part) => (part.type === 'text' ? part.text : '')).join(' ');
+
+/** "Wait" or "hold on": said while it says goodbye, it stays (PANT-3307). */
+const holdsBack = (text: string): boolean => /\b(?:wait|hold on)\b/.test(plain(text));
 
 /**
  * Where the one read-back of a name stands: not given yet, read back and waiting for the answer, the answer
@@ -156,8 +171,18 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   let reportsParticipants = true;
   /** Whether it hosts this meeting, asked when somebody wants it ended. */
   let canEndForAll: () => Promise<boolean> = async () => false;
-  /** When it last said, or heard somebody begin to speak after saying, that it ends the call now. */
+  /** When it last said, or heard somebody begin to speak after saying, that it ends the call now or leaves. */
   let closing: number | undefined;
+  /** What the quiet after its words leads to: ending the call, or leaving it as it was asked to. */
+  let closingFor: typeof ASKED_TO_END | typeof ASKED_TO_LEAVE = ASKED_TO_END;
+  /** Asked to leave: when its leaving line was over. Talk after it holds it back for `LEAVING_HOLD_MS` at most. */
+  let leavingFrom = 0;
+  /** Its leaving line is being said: it does not go before it was. */
+  let sayingLeave = false;
+  /** A model turn is being heard in words: only then can a host's end be held back for a question first. */
+  let inTurn = false;
+  /** The model ended the call in this turn, and the end was held back. */
+  let proposed = false;
   /** Somebody was heard: from then on a repeated announcement does not open the conversation again. */
   let heard = false;
   let spokenTo = false;
@@ -307,6 +332,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       else inner.noteInterrupted?.(words);
       yield* answer(words);
       closing = clock.now();
+      closingFor = ASKED_TO_END;
     }
 
     async function* handler(turn: Turn, signal: AbortSignal): AsyncGenerator<ReplyEvent> {
@@ -320,10 +346,31 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       heardAt = clock.now();
       deafSaid = false;
 
+      // Asked to leave and on its way out: only "wait" or "hold on" keeps it, and nothing else is answered.
+      if (closing !== undefined && closingFor === ASKED_TO_LEAVE) {
+        if (!holdsBack(text)) return;
+        closing = undefined;
+        inner.noteExchange?.({ party: turn });
+        inner.noteExchange?.({ said: MEETING_STILL_HERE_LINE });
+        yield* answer(MEETING_STILL_HERE_LINE);
+        return;
+      }
+      // It says that it leaves, and goes after a short quiet: "wait" or "hold on" in it keeps it (PANT-3307).
       if (asksToLeave(text, { receptionistName: names.receptionistName, group: onlyAddressed() })) {
-        leaving = true;
-        yield line(meetingLeavingLine(names.receptionistName, names.openingLine !== undefined));
-        yield { type: 'end', sessionId, reason: ASKED_TO_LEAVE };
+        // Set before the line, so that "wait" over it stops it; the quiet counts once it was said.
+        closing = clock.now();
+        closingFor = ASKED_TO_LEAVE;
+        leavingFrom = closing;
+        sayingLeave = true;
+        try {
+          yield line(meetingLeavingLine(names.receptionistName, names.openingLine !== undefined));
+        } finally {
+          sayingLeave = false;
+        }
+        if (closing !== undefined && closingFor === ASKED_TO_LEAVE) {
+          closing = clock.now();
+          leavingFrom = closing;
+        }
         return;
       }
       // Ending it for everybody (D104): only as the host. It sums the call up, says that it ends it now unless there
@@ -332,7 +379,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       const wasClosing = closing;
       const wantsEnd = asksToEnd(text, { receptionistName: names.receptionistName, group: onlyAddressed() });
       closing = undefined;
-      if (wasClosing !== undefined && (wantsEnd || agreesToEnd(text))) {
+      if (wasClosing !== undefined && !holdsBack(text) && (wantsEnd || agreesToEnd(text))) {
         leaving = true;
         inner.noteExchange?.({ party: turn });
         yield line(MEETING_ENDING_LINE);
@@ -374,28 +421,48 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
 
       let reply: string | undefined;
       let ended = false;
-      for await (const event of inner.handler(whole, signal)) {
-        if (event.type === 'reply') {
-          const earlier = reply === undefined ? '' : shape(reply, false, text);
-          if (earlier !== '') yield* answer(earlier);
-          reply = textOf(event.reply.parts);
-          continue;
-        }
-        if (event.type === 'end') {
-          ended = true;
-          // The last words of a conversation that ends here are said as they are.
-          if (reply !== undefined) {
-            const closing = shape(reply, true, text);
-            if (closing !== '') yield* answer(closing);
-            reply = undefined;
+      proposed = false;
+      inTurn = true;
+      try {
+        for await (const event of inner.handler(whole, signal)) {
+          if (event.type === 'reply') {
+            const earlier = reply === undefined ? '' : shape(reply, false, text);
+            if (earlier !== '') yield* answer(earlier);
+            reply = textOf(event.reply.parts);
+            continue;
           }
-          if (inner.outcome()?.action.type !== 'forward') {
-            yield line(meetingLeavingLine(names.receptionistName, names.openingLine !== undefined));
+          if (event.type === 'end') {
+            ended = true;
+            // The last words of a conversation that ends here are said as they are.
+            if (reply !== undefined) {
+              const closing = shape(reply, true, text);
+              if (closing !== '') yield* answer(closing);
+              reply = undefined;
+            }
+            if (inner.outcome()?.action.type !== 'forward') {
+              yield line(meetingLeavingLine(names.receptionistName, names.openingLine !== undefined));
+            }
           }
+          yield event;
         }
-        yield event;
+      } finally {
+        inTurn = false;
       }
       if (ended || signal.aborted) return;
+
+      // Hosting, the model ended the call: it says so, unless there is something else, and ends it after a short
+      // quiet, for everybody (PANT-3307). Anything said in the quiet goes on with the call, as after a wrap-up.
+      if (proposed) {
+        proposed = false;
+        const kept = reply === undefined ? '' : shape(reply, false, text);
+        const words = `${kept} ${MEETING_CLOSING_LINE}`.trim();
+        if (reply === undefined) inner.noteExchange?.({ said: words });
+        else inner.noteInterrupted?.(words);
+        yield* answer(words);
+        closing = clock.now();
+        closingFor = ASKED_TO_END;
+        return;
+      }
 
       // A name given now is read back once: the captions mishear names. A correction is taken as it is.
       const given = nameNow();
@@ -440,9 +507,16 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   return {
     names,
     stance,
+    proposeEnd() {
+      if (!inTurn) return false;
+      proposed = true;
+      return true;
+    },
     mayInterrupt(text, speaker) {
-      // Somebody starts to speak while it closes: the quiet it waits for starts again.
+      // Somebody starts to speak while it closes: the quiet it waits for starts again, before any words arrive.
       if (closing !== undefined) closing = clock.now();
+      // "Wait" stops its goodbye at once, in a group too.
+      if (closing !== undefined && text !== undefined && holdsBack(text)) return true;
       const label = speaker?.trim();
       const another = label && label !== UNNAMED_SPEAKER && voices.size > 0 && !voices.has(label);
       const group = onlyAddressed() || (another && !(present !== undefined && present <= 1));
@@ -487,14 +561,23 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       keeper.people(others);
       if (others === 0) voices.clear();
     },
-    dueToEnd(speaking) {
-      if (closing === undefined) return false;
+    dueToEnd(speaking, byPerson = false) {
+      if (closing === undefined) return undefined;
+      const leaves = closingFor === ASKED_TO_LEAVE;
+      if (byPerson && !leaves) return undefined;
+      if (leaves && sayingLeave) return undefined;
       // The quiet counts from the end of its own words; where nobody reports that, from about when they are over.
-      if (speaking === true) closing = clock.now();
-      const over = speaking === undefined ? CLOSING_WORDS_MS : 0;
-      if (clock.now() < closing + over + CLOSING_QUIET_MS) return false;
+      if (speaking === true) {
+        closing = clock.now();
+        if (leaves) leavingFrom = closing;
+      }
+      // Asked to leave where the end of its words is not reported, it goes at once, as it always did.
+      const over = speaking === undefined ? (leaves ? Number.NEGATIVE_INFINITY : CLOSING_WORDS_MS) : 0;
+      // Talk that is not "wait" does not keep it long: anybody can send it away.
+      const held = leaves && clock.now() < leavingFrom + LEAVING_HOLD_MS;
+      if (clock.now() < closing + over + CLOSING_QUIET_MS && (held || !leaves)) return undefined;
       closing = undefined;
-      return true;
+      return closingFor;
     },
     dueAnnouncement() {
       const since = clock.now() - announcedAt;
