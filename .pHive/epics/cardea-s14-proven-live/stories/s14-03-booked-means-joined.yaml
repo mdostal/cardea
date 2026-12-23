@@ -1,0 +1,49 @@
+id: s14-03-booked-means-joined
+epic: cardea-s14-proven-live
+title: 'Booked means joined: events the receptionist books are always meetings it attends, on a calendar the meetings
+  sync reads'
+status: pending
+ticket: PANT-3220
+methodology: bdd
+complexity: medium
+depends_on: []
+description: '`booking.google` writes to a secondary calendar (`booking/google/settings.ts:32`). The meetings sync
+  reads only `calendar.google`''s calendar, default `primary` (`calendar/google/reader.ts:59,117`). The default
+  filter `select=attendee` with no `invite_address` keeps nothing (`calendar/select.ts:28-40`, `settings/schema.ts:830`).
+  So a booked meeting is never joined.
+
+
+  Build:
+
+  - The booking write adds the extended private property `cardea_booking=<booking id>` and `cardea_receptionist=<slug>`
+  to the event, and the receptionist''s unique D69 plus address as an attendee (accepted).
+
+  - The meetings sync reads the calendar.google calendar plus the booking adapter’s `listEvents` result when they differ, de-duplicating
+  by event id.
+
+  - `selectInvitations` keeps an event that carries `cardea_receptionist=<this slug>`, only when its event id
+  and booking id match this receptionist’s booking store. Keep D50 limits and dismissals. Every
+  other event still goes through `select` and is dropped unread when it is not an invitation (the privacy rule stays).
+
+  - The wizard sets `meetings.invite_address` to the same plus address when the calendar is the receptionist''s own
+  account, so the default no longer drops everything.
+
+  - Fix the calendar wizard contradiction: with `--answers`, it stops at "invite_address has no answer" and then
+  refuses the same key as "not a question of this wizard, which reconfigures calendar only".
+
+
+  Tests: unit and conformance tests with the fake Google calendar API:
+
+  - a booking creates the property and the attendee;
+
+  - the sync over two calendars;
+
+  - the filter keeps the booked event and rejects forged markers and cross-persona bookings on a shared account;
+
+  - the wizard answers file round-trips.
+
+
+  An end-to-end test (no network): the booking operation is followed by a sync tick, and then the scheduler has
+  the meeting queued for join.'
+process: 'Branch pant-<n>-<slug> from dev; one PR to dev naming the ticket with the scripts/verify tail (D43, D44).
+  No visible windows: tests use the hidden seat. No real addresses, names or secrets in the repo.'

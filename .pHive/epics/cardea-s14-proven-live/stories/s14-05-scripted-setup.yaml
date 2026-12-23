@@ -1,0 +1,44 @@
+id: s14-05-scripted-setup
+epic: cardea-s14-proven-live
+title: 'Scripted setup with terminal approvals: `cardea setup apply <answers.yaml>` covers calendar, meetings,
+  joiner, booking and secrets'
+status: pending
+ticket: PANT-3222
+methodology: bdd
+complexity: medium
+depends_on: []
+description: 'Every meeting setting, adding a joiner and `booking.create_mode` are terminal-prompt only, one at
+  a time (`settings/protected.ts:40-71`, `operations/ops/meetings.ts:305`). There is no scripted path from "new
+  install" to "joins its meetings".
+
+
+  Build an operation `setup.apply`:
+
+  - It validates the whole answers file: receptionist, model, calendar, booking, meetings, joiner, voice runtime,
+  character, and secret names only. Prompt individually at the terminal for values.
+
+  - Show old and new protected settings without secret values. Keep individual D41 confirmations. Over the API or MCP it
+  creates one pending approval that `cardea approve` replays with the same prompts at a terminal (D41).
+
+  - It applies the changes in order, all or nothing, and reports what changed.
+
+  - It is idempotent: a second run with the same file changes nothing and says so.
+
+
+  Also fix the wizard defect: text fields pre-filled with a default (`primary` for the Google calendar id) append
+  typed text to the default instead of replacing it. Use a placeholder instead.
+
+
+  Tests:
+
+  - the parity test (operation on CLI, API and MCP);
+
+  - each D41 change needs confirmation and refusal leaves settings unchanged;
+
+  - a pending approval over the API;
+
+  - idempotency and all-or-nothing on a bad file;
+
+  - the answers schema documented in `docs/` with an example that uses no real addresses.'
+process: 'Branch pant-<n>-<slug> from dev; one PR to dev naming the ticket with the scripts/verify tail (D43, D44).
+  No visible windows: tests use the hidden seat. No real addresses, names or secrets in the repo.'

@@ -1,0 +1,24 @@
+id: s14-02b-remote-sign-in-view
+epic: cardea-s14-proven-live
+title: Remote sign-in view in the operator UI for servers
+status: pending
+ticket: PANT-3226
+methodology: bdd
+complexity: medium
+depends_on:
+- s14-01-hidden-seat
+description: 'On a rented server there is no screen for `meetings.joiners.sign_in` to open. Add a remote sign-in
+  view to the operator UI, on the operator listener only (D46-D48):
+
+  - the hidden-display Chrome is shown as a CDP screencast;
+
+  - clicks and keys are forwarded from the operator''s browser;
+
+  - the view is started only by an operator who is signed in to the operator UI, and is approval-required;
+
+  - frames are never stored.
+
+
+  Proves sign-in, including Google''s second steps, can be finished with no visible window on the server.
+
+  '
