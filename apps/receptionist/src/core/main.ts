@@ -46,7 +46,9 @@ import { googleListening, googleStt } from '../adapters/stt/google.js';
 import { googleSpeech } from '../adapters/tts/google.js';
 import { GEMINI_LIVE_RUNTIME_ID, takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
 import { livekitRuntimeDescriptor, SPEECH_KEY_SECRET } from '../adapters/voice-runtime/livekit/descriptor.js';
+import { liveKitMeetings } from '../adapters/voice-runtime/livekit/meeting.js';
 import { phoneRooms } from '../adapters/voice-runtime/livekit/phone.js';
+import { talkAssets } from '../adapters/voice-runtime/livekit/talk-server.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { respondingOf } from '../channels/autonomy.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
@@ -1374,6 +1376,23 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       const bus = made.get(scope)?.live?.bus;
       if (bus === undefined) return () => {};
       return followCharacterState(bus, scope.id, onState);
+    },
+    liveKit(scope) {
+      const origin = made.get(scope);
+      if (origin === undefined) return undefined;
+      const meetings = liveKitMeetings(phoneRooms(origin.runtime, scope.id), {
+        setInterval: (fn, ms) => setInterval(fn, ms),
+        clearInterval: (handle) => clearInterval(handle as ReturnType<typeof setInterval>),
+      });
+      return {
+        client: talkAssets().client,
+        // Checked at each join: only a receptionist whose voice runtime is LiveKit hears a meeting through it.
+        async open() {
+          const choice = await origin.runtime.choose(scope.id, 'voice_runtime');
+          if (choice?.adapterId !== livekitRuntimeDescriptor().id) return undefined;
+          return meetings.open();
+        },
+      };
     },
     roomSound(scope) {
       const origin = made.get(scope);

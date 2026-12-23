@@ -50,11 +50,11 @@
                   "onState": {},
                   "onPeople": {},
                   "close": {},
+                  "pauseRoomSound": {},
                   "kind": {
                     "type": "string",
                     "const": "text"
                   },
-                  "pauseRoomSound": {},
                   "onUtterance": {},
                   "pcm": {},
                   "listen": {},
@@ -80,6 +80,7 @@
                   "onState": {},
                   "onPeople": {},
                   "close": {},
+                  "pauseRoomSound": {},
                   "kind": {
                     "type": "string",
                     "const": "runtime"
@@ -325,11 +326,11 @@
           "onState": {},
           "onPeople": {},
           "close": {},
+          "pauseRoomSound": {},
           "kind": {
             "type": "string",
             "const": "text"
           },
-          "pauseRoomSound": {},
           "onUtterance": {},
           "pcm": {},
           "listen": {},
@@ -355,6 +356,7 @@
           "onState": {},
           "onPeople": {},
           "close": {},
+          "pauseRoomSound": {},
           "kind": {
             "type": "string",
             "const": "runtime"
@@ -412,6 +414,7 @@
       "onState": {},
       "onPeople": {},
       "close": {},
+      "pauseRoomSound": {},
       "kind": {
         "type": "string",
         "const": "runtime"
@@ -434,11 +437,11 @@
       "onState": {},
       "onPeople": {},
       "close": {},
+      "pauseRoomSound": {},
       "kind": {
         "type": "string",
         "const": "text"
       },
-      "pauseRoomSound": {},
       "onUtterance": {},
       "pcm": {},
       "listen": {},

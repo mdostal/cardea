@@ -214,6 +214,20 @@ checks:
     evidence: null
     claims:
       - Hetzner
+
+  - id: livekit-meetings
+    title: Google Meet heard and spoken through LiveKit, with room sound
+    criterion: >-
+      With speech voice_runtime and LiveKit running, the bot joins a Google Meet, the other participant hears
+      the agent with the home loop under it at -30 dBFS, the agent never answers its own voice, and taking over
+      one of two meetings quiets only that one until release.
+    where: A Google Meet with a second participant and the receptionist's local LiveKit pair
+    tickets: [PANT-3074, PANT-3075]
+    status: not_run
+    date: null
+    evidence: null
+    claims: [voice runtime in Google Meet]
+
   - id: host-rent-ionos
     title: Rent an IONOS Cloud Cube
     criterion: >-

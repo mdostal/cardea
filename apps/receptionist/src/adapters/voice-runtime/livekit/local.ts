@@ -103,7 +103,7 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
   const jobs = new Set<Promise<void>>();
   const links: LinkServer = await createLinkServer({
     onLink(link, room) {
-      if (opts.phone && room.startsWith('phone-')) return opts.phone.accept(room, link);
+      if (opts.phone && (room.startsWith('phone-') || room.startsWith('meet-'))) return opts.phone.accept(room, link);
       if (!room.startsWith(roomPrefix)) {
         link.close();
         return;
@@ -201,6 +201,10 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
       rooms,
       caller: (room: string) =>
         rtcCaller(wsUrl, () => mintTalkToken({ slug: opts.slug, room, identity: 'caller', keys })),
+      page: async (room: string) => ({
+        serverUrl: wsUrl,
+        accessToken: await mintTalkToken({ slug: opts.slug, room, identity: 'caller', keys }),
+      }),
     };
     phone.server = server;
     void pair.ended.then(() => {
