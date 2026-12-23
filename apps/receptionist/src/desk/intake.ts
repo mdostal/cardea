@@ -28,11 +28,19 @@ import { migrate } from '../store/migrate.js';
 import { openStore, type Store } from '../store/sqlite.js';
 import { INSTANCE_DB, REGISTRY_APPLICATION_ID, REGISTRY_MIGRATIONS } from '../store/system-store.js';
 import {
+  type DESK_CATEGORIES,
+  type DeskClass,
+  type DeskFacts,
+  type DeskRules,
+  deskRulesSchema,
+  matchDeskRule,
+} from './rules.js';
+import {
+  DESK_SCREEN_CLARIFICATIONS,
+  DESK_SCREEN_TIMEOUT_MS,
   type DeskIndependentCheck,
   type DeskScreenFinding,
   type DeskUnsureReason,
-  DESK_SCREEN_CLARIFICATIONS,
-  DESK_SCREEN_TIMEOUT_MS,
   SCAM_NOTE,
   SCREENER_QUESTION,
   SCREENER_SENDER_NOTICE,
@@ -41,14 +49,6 @@ import {
   unsureNote,
   vettedNote,
 } from './screener.js';
-import {
-  type DESK_CATEGORIES,
-  type DeskClass,
-  type DeskFacts,
-  type DeskRules,
-  deskRulesSchema,
-  matchDeskRule,
-} from './rules.js';
 
 export const DESK_ITEM_STATES = ['received', 'assigned', 'screening', 'delivered', 'held', 'quarantined'] as const;
 export type DeskItemState = (typeof DESK_ITEM_STATES)[number];
@@ -543,7 +543,8 @@ export function createDeskRouter(home: HomePath, deps: DeskRouterDeps) {
     );
     // A later message of a thread under screening is the sender's clarification; it gets no route of its own.
     const open = thread.find(
-      (t) => t.state === 'screening' || (t.state === 'held' && (t.hold_reason === 'unsure' || t.hold_reason === 'suspect')),
+      (t) =>
+        t.state === 'screening' || (t.state === 'held' && (t.hold_reason === 'unsure' || t.hold_reason === 'suspect')),
     );
     let hold: DeskHoldReason | undefined;
     let screening = false;
@@ -558,7 +559,9 @@ export function createDeskRouter(home: HomePath, deps: DeskRouterDeps) {
       } else if (evidence.verdict === 'suspect') hold = 'suspect';
       else if (!ready) hold = 'target_unavailable';
       else {
-        const earlier = thread.find((t) => (t.state === 'assigned' || t.state === 'delivered') && t.destination !== null);
+        const earlier = thread.find(
+          (t) => (t.state === 'assigned' || t.state === 'delivered') && t.destination !== null,
+        );
         if (earlier !== undefined && earlier.destination !== match.to) hold = 'thread_owner_conflict';
       }
     }
@@ -722,7 +725,8 @@ export function createDeskRouter(home: HomePath, deps: DeskRouterDeps) {
         (row.hold_reason === 'unsure' ||
           row.hold_reason === 'suspect' ||
           (row.outcome === 'vetted_real' && row.hold_reason === 'target_unavailable')));
-    if (!waiting || row.staged_json === null) throw new DeskRefusal('This item is not waiting for a screening decision.');
+    if (!waiting || row.staged_json === null)
+      throw new DeskRefusal('This item is not waiting for a screening decision.');
     const staged = JSON.parse(row.staged_json) as StagedArrival;
     const guard = [id, row.state] as const;
     if (resolution.finding === 'impersonation') {

@@ -59,7 +59,17 @@ async function install() {
     return run;
   };
   await must(['init', '--answers', h.answersFile(NO_PHONE)]);
-  await must(['receptionist', 'add', SCREEN, '--yes', '--brand', 'Second Desk', '--blurb', 'Second.', '--no-record-audio']);
+  await must([
+    'receptionist',
+    'add',
+    SCREEN,
+    '--yes',
+    '--brand',
+    'Second Desk',
+    '--blurb',
+    'Second.',
+    '--no-record-audio',
+  ]);
   return Object.assign(h, { must });
 }
 
@@ -298,7 +308,12 @@ describe('S13.18 cautious screener', () => {
     const { item } = await desk.accept(arrival('missing'));
     world.states[SLUG] = undefined;
     const held = await desk.resolve(item.id, { finding: 'confirmed', check: 'in_person' });
-    expect(held).toMatchObject({ state: 'held', holdReason: 'target_unavailable', handoffs: 0, outcome: 'vetted_real' });
+    expect(held).toMatchObject({
+      state: 'held',
+      holdReason: 'target_unavailable',
+      handoffs: 0,
+      outcome: 'vetted_real',
+    });
     expect(world.delivered).toEqual([]);
     // Once the target is back, the operator's same decision hands it off once.
     world.states[SLUG] = 'ready';

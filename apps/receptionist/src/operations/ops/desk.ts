@@ -406,7 +406,7 @@ const resolveInput = z.strictObject({
 export const deskScreenResolveOperation: Operation<typeof resolveInput, typeof itemShowOutput> = {
   name: 'desk.screen.resolve',
   description:
-    "Record your own check of a suspected desk item. `impersonation` quarantines and reports it; `unconfirmed` keeps it held as unsure; `confirmed` with how you checked hands it once to the receptionist the approved rules give a clear item, with a private note, and drafts a thank-you for the sender. Nothing is sent: every reply waits for you to copy and send.",
+    'Record your own check of a suspected desk item. `impersonation` quarantines and reports it; `unconfirmed` keeps it held as unsure; `confirmed` with how you checked hands it once to the receptionist the approved rules give a clear item, with a private note, and drafts a thank-you for the sender. Nothing is sent: every reply waits for you to copy and send.',
   input: resolveInput,
   output: itemShowOutput,
   surfaces: { cli: true, api: true, mcp: false },

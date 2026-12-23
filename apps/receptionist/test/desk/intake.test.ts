@@ -337,7 +337,7 @@ describe('S13.17 shared LinkedIn desk', () => {
         facts: async () => ({ verdict: 'clear', flags: [] }),
         classify: async () => 'lead',
         targetState: async () => 'ready',
-      ...NO_SCREENER,
+        ...NO_SCREENER,
         ...NO_SCREENER,
         async deliver(_slug, _arrival, ref) {
           const existing = committed.get(ref);

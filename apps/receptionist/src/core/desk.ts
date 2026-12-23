@@ -126,7 +126,8 @@ export function deskService(mechanism: AdapterMechanism, linkedin: LinkedinServi
       },
       async targetType(slug) {
         const parsed = parseSlug(slug);
-        if (!parsed.ok || !mechanism.stored || (await runtime.access.receptionist(slug)) === undefined) return undefined;
+        if (!parsed.ok || !mechanism.stored || (await runtime.access.receptionist(slug)) === undefined)
+          return undefined;
         const settings = mechanism.stored;
         const { type } = await readReceptionistFile(home, parsed.slug, (store) => settings.document(store));
         return typeof type === 'string' ? type : undefined;

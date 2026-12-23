@@ -76,7 +76,8 @@ export function registerCommands(program: Command): void {
       {
         flags: '--check <how>',
         field: 'check',
-        description: 'how you checked: published_directory, contact_on_file or in_person (never details from the message)',
+        description:
+          'how you checked: published_directory, contact_on_file or in_person (never details from the message)',
       },
       {
         flags: '--reason <why>',

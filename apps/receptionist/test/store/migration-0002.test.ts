@@ -294,6 +294,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0010_desk_intake.sql',
       '0011_assistants.sql',
       '0012_assistant_presence.sql',
+      '0013_desk_screening.sql',
     ]);
     expect(registry.instanceId).toBe(instanceId);
     expect(await registry.listReceptionists()).toEqual(receptionists);
