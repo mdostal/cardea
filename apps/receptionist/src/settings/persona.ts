@@ -28,6 +28,16 @@ export const PERSONA_CAPS = Object.freeze({
 export const REFERRAL_DIRECTIONS = ['we_pay', 'they_pay'] as const;
 export type ReferralDirection = (typeof REFERRAL_DIRECTIONS)[number];
 
+/**
+ * Who a persona speaks for (PANT-3315, D58):
+ * - `outside`: talks to people outside the company. It may go deeper on the company, its areas and how it works,
+ *   but only from knowledge levels a guest may hear; no internal level reaches it, whatever it is granted.
+ * - `inside`: for the team only. It reads the internal levels it is granted, such as meeting figures and finances.
+ * Unset keeps the grants as they are. The wall is the knowledge level, checked in code (`knowledge/levels.ts`).
+ */
+export const PERSONA_AUDIENCES = ['outside', 'inside'] as const;
+export type PersonaAudience = (typeof PERSONA_AUDIENCES)[number];
+
 /** A referral fee range in whole percent; `min` equals `max` for a single figure. */
 export interface ReferralRange {
   min: number;
@@ -82,6 +92,9 @@ export const personaBlock = z.strictObject({
     })
     .optional(),
   playbook: text('persona.playbook', PERSONA_CAPS.playbook).optional(),
+  audience: z
+    .enum(PERSONA_AUDIENCES, { error: () => `persona.audience must be one of ${PERSONA_AUDIENCES.join(', ')}` })
+    .optional(),
 });
 
 export type PersonaBlock = z.infer<typeof personaBlock>;
@@ -95,6 +108,7 @@ export interface PersonaSettings {
   purpose?: string;
   referral: Readonly<Partial<Record<ReferralDirection, ReferralRange>>>;
   playbook?: string;
+  audience?: PersonaAudience;
 }
 
 /** The persona settings of a document; a block that does not parse reads as the defaults. */
@@ -109,6 +123,7 @@ export function personaOf(document: object): PersonaSettings {
     ...(stored.purpose === undefined ? {} : { purpose: stored.purpose }),
     referral: stored.referral ?? {},
     ...(stored.playbook === undefined ? {} : { playbook: stored.playbook }),
+    ...(stored.audience === undefined ? {} : { audience: stored.audience }),
   };
 }
 

@@ -34,6 +34,7 @@ export interface AccountSettings {
   type?: unknown;
   level?: unknown;
   response_rules?: unknown;
+  persona?: unknown;
 }
 
 export interface AccountsProviderDeps {
@@ -55,6 +56,8 @@ export interface AccountsProvider {
 
 function activeAccountRules(settings: AccountSettings): AccountRules | undefined {
   if (settings.knowledge && !settings.knowledge.levels.includes('role')) return undefined;
+  // Account values are a contact's records, internal knowledge an outside persona never reads (PANT-3315, D58).
+  if ((settings.persona as { audience?: unknown } | undefined)?.audience === 'outside') return undefined;
   if (settings.type !== 'internal-call-centre') return undefined;
   if (settings.level !== 'responding') return undefined;
   const rules = settings.response_rules;

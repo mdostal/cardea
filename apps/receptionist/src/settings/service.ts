@@ -39,7 +39,7 @@ import { type InstalledCharacter, readInstalledCharacter } from '../character/st
 import { OFFER_KINDS, type OfferKind } from '../contracts/screening.js';
 import { SECRETS_CAPABILITY } from '../core/adapters.js';
 import type { HomePath } from '../home/resolve.js';
-import { catalogue, grants, levelId, preservesLevels } from '../knowledge/catalogue.js';
+import { catalogue, grants, isOutsideLevel, type KnowledgeLevel, levelId, preservesLevels } from '../knowledge/catalogue.js';
 import {
   ADAPTER_CHANGED,
   type AuditActor,
@@ -95,6 +95,8 @@ import {
   PERSONA_CAPS,
   type PersonaBlock,
   type PersonaSettings,
+  PERSONA_AUDIENCES,
+  type PersonaAudience,
   parseReferralRange,
   personaOf,
   REFERRAL_DIRECTIONS,
@@ -784,6 +786,14 @@ function contextAskRows(document: SettingsDocument): SettingsView['settings'] {
 }
 
 /** The persona block as settings show lists it (PANT-3003). */
+/** The granted levels an outside persona may not read (PANT-3315): every level a guest may not hear. */
+function internalGrants(document: SettingsDocument, levels: readonly KnowledgeLevel[]): string[] {
+  return (document.knowledge?.levels ?? []).filter((id) => {
+    const level = levels.find((l) => l.id === id);
+    return level !== undefined && !isOutsideLevel(level);
+  });
+}
+
 function personaRows(document: SettingsDocument): SettingsView['settings'] {
   const p = personaOf(document);
   return [
@@ -809,6 +819,7 @@ function personaRows(document: SettingsDocument): SettingsView['settings'] {
       };
     }),
     { setting: 'persona.playbook', value: p.playbook ?? 'none' },
+    { setting: 'persona.audience', value: p.audience ?? 'none' },
   ];
 }
 
@@ -1402,6 +1413,17 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     REFERRAL_DIRECTIONS.map((direction) => [`persona.referral.${direction}`, referralTerm(direction)]),
   ),
   'persona.playbook': personaText('playbook', PERSONA_CAPS.playbook),
+  // Outside or inside (PANT-3315): an outside persona never reads an internal knowledge level (D58).
+  'persona.audience': {
+    allowed: `${PERSONA_AUDIENCES.join(' or ')}, or none to clear`,
+    parse: (value) => {
+      const trimmed = value.trim().toLowerCase();
+      if (trimmed === '' || trimmed === 'none') return null;
+      return (PERSONA_AUDIENCES as readonly string[]).includes(trimmed) ? (trimmed as PersonaAudience) : INVALID;
+    },
+    read: (document) => personaOf(document).audience ?? null,
+    write: (document, value) => withPersona(document, { audience: value ?? undefined }),
+  } satisfies Settable<PersonaAudience | null>,
   // The context-first ask lines (PANT-2946, S13.8, G29). Protected like the standing offer (D41).
   ...Object.fromEntries(CONTEXT_ASK_KEYS.map((key) => [`context_asks.${key}`, contextAskLine(key)])),
 });
@@ -1760,12 +1782,18 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
           }
           // The whole document is checked against the schema here; the one adapter a change names
           // was checked against the registry by its plan. Nothing is written when either fails.
-          if (change.setting === 'knowledge.levels') {
+          if (change.setting === 'knowledge.levels' || change.setting === 'persona.audience') {
             const system = await openInstalledRegistry(home);
             try {
               const levels = catalogue((await system.installSettings()).knowledge_levels);
               if (change.next.knowledge?.levels?.some((id) => !levels.some((l) => l.id === id)))
                 throw new SettingsError('Unknown knowledge level. Check settings install show.');
+              // The reader keeps the wall whatever is granted; refusing here says so before anyone relies on it.
+              const internal = personaOf(change.next).audience === 'outside' ? internalGrants(change.next, levels) : [];
+              if (internal.length > 0)
+                throw new SettingsError(
+                  `An outside persona reads no internal knowledge level (${internal.join(', ')}). Withdraw those levels with cardea settings set ${slug} knowledge.levels, or make it an inside persona.`,
+                );
             } finally {
               await system.close();
             }
