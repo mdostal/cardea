@@ -47,6 +47,7 @@
               {
                 "type": "object",
                 "properties": {
+                  "guests": {},
                   "onState": {},
                   "close": {},
                   "kind": {
@@ -318,6 +319,7 @@
       {
         "type": "object",
         "properties": {
+          "guests": {},
           "onState": {},
           "close": {},
           "kind": {
@@ -423,6 +425,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
+      "guests": {},
       "onState": {},
       "close": {},
       "kind": {
