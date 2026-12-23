@@ -512,6 +512,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
                 settings.stance === 'auto'
                   ? () => (behaviour.stance() === 'host' ? 'host' : 'meeting')
                   : settings.stance,
+              proposeEnd: behaviour.proposeEnd,
               openingLine: (mode) => behaviour.openingLine(mode),
               wrap: (inner) => behaviour.wrap(inner),
             },
