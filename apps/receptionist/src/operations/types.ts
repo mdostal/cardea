@@ -6,9 +6,13 @@ import type { PublicKnowledgeReader } from '@cardea/conversation/public';
 import type { ZodTypeAny, z } from 'zod';
 import type { AccountRules, AccountRulesChange } from '../answers/account-rules.js';
 import type { AnswerRules, AnswerRulesChange } from '../answers/rules.js';
+import type { ImproveBy, ImproveStore } from '../calls/improve-store.js';
+import type { CallScore } from '../calls/judge.js';
+import type { JudgeInput } from '../calls/judge-facts.js';
 import type { CallRecordsAccess } from '../calls/records.js';
 import type { TalkSessions } from '../channels/local/types.js';
 import type { AccountMemoryAccess } from '../core/account-memory.js';
+import type { CallImprover } from '../core/call-improve.js';
 import type { CallJudge } from '../core/call-judge.js';
 import type { CallerCardsAccess } from '../core/caller-cards.js';
 import type { ContactsSinkAccess } from '../core/contacts-sink.js';
@@ -554,6 +558,16 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    * message Cardea wrote when none is chosen or it cannot be opened. Absent in a stub.
    */
   callJudge?(home: HomePath, slug: Slug): Promise<CallJudge>;
+  /**
+   * The improvement loop's drafter, replays and adversarial run for one scored call (PANT-3316): the judge model
+   * and try-it hosts over copies of the settings. The caller closes it. Absent in a stub.
+   */
+  callImprover?(home: HomePath, slug: Slug, scored: { call: JudgeInput; score: CallScore }): Promise<CallImprover>;
+  /**
+   * The improvement loop's history and proposals in one receptionist's database (PANT-3316); changes are recorded
+   * as made `by`, for the call `callId`. Absent in a stub.
+   */
+  improveHistory?(home: HomePath, slug: Slug, by: ImproveBy, callId?: string): Promise<ImproveStore>;
   /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */
   meetingDoctor?(home: HomePath, slug: Slug): Promise<DoctorFinding[]>;
   setupChrome?(home: HomePath): Promise<void>;
