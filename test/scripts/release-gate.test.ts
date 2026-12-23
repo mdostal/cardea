@@ -220,7 +220,13 @@ describe('meeting claim evidence', () => {
 
   it('fresh evidence on the release history lets the notes claim meetings', () => {
     const { dir, head } = release();
-    record(dir, { status: 'passed', date: '2026-12-20', evidence: 'PR #1 output', commit: head, measurements: L1('2026-12-20') });
+    record(dir, {
+      status: 'passed',
+      date: '2026-12-20',
+      evidence: 'PR #1 output',
+      commit: head,
+      measurements: L1('2026-12-20'),
+    });
     const run = gate(dir, '--date', '2026-12-23');
     expect(run.stderr).toBe('');
     expect(run.status).toBe(0);
@@ -229,7 +235,13 @@ describe('meeting claim evidence', () => {
 
   it('stale evidence makes the claim "not proven live"', () => {
     const { dir, head } = release();
-    record(dir, { status: 'passed', date: '2026-12-10', evidence: 'PR #1 output', commit: head, measurements: L1('2026-12-10') });
+    record(dir, {
+      status: 'passed',
+      date: '2026-12-10',
+      evidence: 'PR #1 output',
+      commit: head,
+      measurements: L1('2026-12-10'),
+    });
     const run = gate(dir, '--date', '2026-12-23');
     expect(run.status).toBe(1);
     expect(run.stdout).toContain('meeting claim not proven live: the L1 pass of 2026-12-10 is older than 7 days');
@@ -259,7 +271,13 @@ describe('meeting claim evidence', () => {
     git(dir, 'commit', '-q', '-m', 'elsewhere');
     const unrelated = git(dir, 'rev-parse', 'HEAD');
     git(dir, 'checkout', '-q', 'release');
-    record(dir, { status: 'passed', date: '2026-12-22', evidence: 'PR #1 output', commit: unrelated, measurements: L1('2026-12-22') });
+    record(dir, {
+      status: 'passed',
+      date: '2026-12-22',
+      evidence: 'PR #1 output',
+      commit: unrelated,
+      measurements: L1('2026-12-22'),
+    });
     const run = gate(dir, '--date', '2026-12-23');
     expect(run.status).toBe(1);
     expect(run.stdout).toContain(`ran on ${unrelated}, which is not in this release's history`);
@@ -277,7 +295,13 @@ describe('meeting claim evidence', () => {
   it('a release that claims no meeting is not held back by missing or stale evidence', () => {
     const { dir, head } = release('- Docs fixes.\n');
     expect(gate(dir, '--date', '2026-12-23').status).toBe(0);
-    record(dir, { status: 'passed', date: '2026-11-01', evidence: 'PR #1 output', commit: head, measurements: L1('2026-11-01') });
+    record(dir, {
+      status: 'passed',
+      date: '2026-11-01',
+      evidence: 'PR #1 output',
+      commit: head,
+      measurements: L1('2026-11-01'),
+    });
     const run = gate(dir, '--date', '2026-12-23');
     expect(run.stderr).toBe('');
     expect(run.status).toBe(0);
@@ -286,12 +310,19 @@ describe('meeting claim evidence', () => {
   it('a recorded pass that misses a deadline is refused by the ledger', () => {
     const { dir, head } = release();
     const late = L1('2026-12-22');
-    (late.turns as Array<{ first_audio_ms: number }>)[1].first_audio_ms = 3400;
+    const [, second] = late.turns as Array<{ first_audio_ms: number }>;
+    if (second) second.first_audio_ms = 3400;
     expect(() =>
       record(dir, { status: 'passed', date: '2026-12-22', evidence: 'PR #1 output', commit: head, measurements: late }),
     ).toThrow('reply audio within 3000 ms');
     expect(() =>
-      record(dir, { status: 'passed', date: '2026-12-22', evidence: 'PR #1 output', commit: 'main', measurements: L1('2026-12-22') }),
+      record(dir, {
+        status: 'passed',
+        date: '2026-12-22',
+        evidence: 'PR #1 output',
+        commit: 'main',
+        measurements: L1('2026-12-22'),
+      }),
     ).toThrow('needs the commit it ran on');
   });
 });

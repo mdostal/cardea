@@ -19,8 +19,14 @@ import { meetingMeasurementProblems } from '../../scripts/live-checks.mjs';
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const T0 = Date.parse('2026-12-22T10:00:00Z');
 
+/** Question `n` (from 0) of `run`; every run here has three. */
+function turnOf(run: L1Run, n: number) {
+  const turn = run.turns?.[n];
+  if (turn === undefined) throw new Error(`no question ${n + 1}`);
+  return turn;
+}
+
 /** A run that met every deadline: joined 12 s in, three questions answered audibly within 1.4 s. */
-const turnsOf = (run: L1Run) => run.turns ?? [];
 
 function goodRun(): L1Run {
   return {
@@ -124,15 +130,15 @@ describe('assessL1', () => {
     ['zero receive energy', (run) => (run.receive = { tester: 0, receptionist: null }), /^inconclusive: transport/],
     ['an unheard disclosure', (run) => (run.opening = { heard: false, replySpoken: true }), /opening disclosure/],
     ['a greeting alone', (run) => (run.turns = []), /0 of 3 questions/],
-    ['an unmatched turn', (run) => (turnsOf(run)[1].heard = false), /question 2: no matching turn.heard/],
+    ['an unmatched turn', (run) => (turnOf(run, 1).heard = false), /question 2: no matching turn.heard/],
     [
       'a model frame without reply.spoken',
-      (run) => (turnsOf(run)[0].replySpoken = false),
+      (run) => (turnOf(run, 0).replySpoken = false),
       /question 1: no reply.spoken/,
     ],
-    ['no audio at the tester', (run) => (turnsOf(run)[2].firstAudioAt = null), /question 3: no reply audio/],
-    ['a slow reply', (run) => (turnsOf(run)[0].firstAudioAt = T0 + 60_000 + 3200), /after 3200 ms/],
-    ['silent reply audio', (run) => (turnsOf(run)[0].rms = 0), /question 1: the reply audio was silent/],
+    ['no audio at the tester', (run) => (turnOf(run, 2).firstAudioAt = null), /question 3: no reply audio/],
+    ['a slow reply', (run) => (turnOf(run, 0).firstAudioAt = T0 + 60_000 + 3200), /after 3200 ms/],
+    ['silent reply audio', (run) => (turnOf(run, 0).rms = 0), /question 1: the reply audio was silent/],
   ];
   for (const [name, change, reason] of failures) {
     it(`fails ${name} with its reason, in a form the ledger accepts`, () => {
