@@ -1316,10 +1316,20 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   'where.receive': {
     input: { from: 'incoming/studio' },
     output: { receptionist: 'studio', created: [], required_secrets: [], next: 'cardea doctor' },
-  },  'update.apply': { input: {}, output: { outcome: 'current', from: '1.0.0', lines: [] } },
-  'update.mode': { input: { mode: 'notify' }, output: { mode: 'off', source: 'github:mdostal/cardea', meetingWindowMinutes: 60, token: false } },
-  'update.window': { input: { minutes: 90 }, output: { mode: 'off', source: 'github:mdostal/cardea', meetingWindowMinutes: 60, token: false } },
-  'update.source': { input: { source: 'folder:/srv/releases' }, output: { mode: 'off', source: 'github:mdostal/cardea', meetingWindowMinutes: 60, token: false } },
+  },
+  'update.apply': { input: {}, output: { outcome: 'current', from: '1.0.0', lines: [] } },
+  'update.mode': {
+    input: { mode: 'notify' },
+    output: { mode: 'off', source: 'github:mdostal/cardea', meetingWindowMinutes: 60, token: false },
+  },
+  'update.window': {
+    input: { minutes: 90 },
+    output: { mode: 'off', source: 'github:mdostal/cardea', meetingWindowMinutes: 60, token: false },
+  },
+  'update.source': {
+    input: { source: 'folder:/var/lib/cardea-releases' },
+    output: { mode: 'off', source: 'github:mdostal/cardea', meetingWindowMinutes: 60, token: false },
+  },
   'update.migrate': { input: {}, output: { migrated: [], failed: [] } },
   'update.auto': { input: {}, output: { mode: 'off', lines: [] } },
 };
