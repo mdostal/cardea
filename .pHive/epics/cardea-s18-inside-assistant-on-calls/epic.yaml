@@ -1,6 +1,6 @@
 name: cardea-s18-inside-assistant-on-calls
 title: 'The internal assistant sits in on the operator''s calls: private notes to them, and speaking up when allowed'
-status: backlog   # planned 2026-12-23 by one author, grilled once by the same author; the operator has not reviewed it; open decisions in docs/plan.md section 7
+status: planned   # planned 2026-12-23 by one author, grilled once by the same author; the operator has not reviewed it; open decisions in docs/plan.md section 7
 ticket: PANT-3345
 target_codebase: .
 methodology: bdd
