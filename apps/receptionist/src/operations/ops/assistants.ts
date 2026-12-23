@@ -1,14 +1,16 @@
 // Assistants (who) and roles (what) (PANT-3333, D108), on the CLI, the operator API and MCP alike (D27):
 //
 //   assistants.list    every assistant (stored, and each receptionist's own derived one) and the roles it holds
-//   assistants.set     stores an assistant: the name callers hear, its manner, the character it wears
+//   assistants.set     stores an assistant: the name callers hear, its manner, the character it wears (its look),
+//                      its own voice and the name a meeting shows (PANT-3338), the same on every role it holds
 //   assistants.remove  removes a stored assistant no role uses
 //   roles.templates    the three ready-made roles
 //   roles.show         each role's audience, default assistant and the others it allows
 //   roles.assign         sets one role's audience, default assistant and allowed list. A change that puts one
 //                      assistant on both sides of the wall (an outside role and an inside role) shows a warning
 //                      and needs a person: at the terminal it is confirmed by typing yes (--yes does not apply);
-//                      over the API and MCP it only creates a pending approval (D41).
+//                      over the API and MCP it only creates a pending approval (D41). A role is not made
+//                      inside while it has a phone number or serves guests on a text channel (PANT-3339).
 //   numbers.assistant  the assistant the receptionist's line names for its calls (PANT-3337)
 //   meetings.assistant the assistant one meeting's invitation names (PANT-3337)
 //
@@ -18,11 +20,13 @@
 // The assistants and roles operations need install authority: a token limited to some receptionists is refused (D10, D58). The role's walls do
 // not move with any of this: knowledge, audience of each channel, permissions and memory stay the role's.
 import { z } from 'zod';
+import { publicReachRefusal } from '../../assistants/audience.js';
 import { writeMeetingAssistant } from '../../assistants/meeting.js';
 import {
   ASSISTANT_CAPS,
   assistantNameField,
   assistantSlugField,
+  meetingNameField,
   personalitySchema,
   ROLE_AUDIENCES,
   ROLE_TEMPLATES,
@@ -40,6 +44,7 @@ import {
   writeLineAssistant,
   writePairing,
 } from '../../assistants/store.js';
+import { CharacterVoiceSchema } from '../../character/format.js';
 import { untrusted } from '../../control/untrusted.js';
 import type { HomePath } from '../../home/resolve.js';
 import { openReceptionistFile } from '../../store/receptionist-store.js';
@@ -67,6 +72,17 @@ const assistantOut = z.strictObject({
   tone: operatorText.nullable(),
   bio: operatorText.nullable(),
   character_of: z.string().nullable(),
+  /** Its own voice (PANT-3338); null speaks with the worn character's voice, or the role's speech settings. */
+  voice: z
+    .strictObject({
+      provider: operatorText.nullable(),
+      model: operatorText.nullable(),
+      voice: operatorText.nullable(),
+      instructions: operatorText.nullable(),
+    })
+    .nullable(),
+  /** The name a meeting shows, as written; null shows its name followed by "(AI assistant)". */
+  meeting_name: operatorText.nullable(),
   /** True for a receptionist's own name and character, before anything is stored for it. */
   derived: z.boolean(),
   /** The roles that use it by default or allow it. */
@@ -79,7 +95,7 @@ const listOutput = z.strictObject({ assistants: z.array(assistantOut) });
 export const assistantsListOperation: Operation<typeof listInput, typeof listOutput> = {
   name: 'assistants.list',
   description:
-    "List this install's assistants: the name callers hear, the manner (tone and bio), the receptionist whose character it wears, whether it is a receptionist's own derived one, and which roles use it by default or allow it. Names and manner come back under untrusted.",
+    "List this install's assistants: the name callers hear, the manner (tone and bio), the receptionist whose character it wears (its look), its own voice, the name a meeting shows, whether it is a receptionist's own derived one, and which roles use it by default or allow it. Names and manner come back under untrusted.",
   input: listInput,
   output: listOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -96,6 +112,16 @@ export const assistantsListOperation: Operation<typeof listInput, typeof listOut
         tone: a.personality.tone ?? null,
         bio: a.personality.bio ?? null,
         character_of: a.characterOf,
+        voice:
+          a.voice === undefined
+            ? null
+            : {
+                provider: a.voice.provider ?? null,
+                model: a.voice.model ?? null,
+                voice: a.voice.voice ?? null,
+                instructions: a.voice.instructions ?? null,
+              },
+        meeting_name: a.meetingName ?? null,
         derived: a.derived,
         roles: pairings
           .filter((p) => p.defaultAssistant === a.slug || p.allowed.includes(a.slug))
@@ -112,26 +138,43 @@ const setInput = z.strictObject({
   bio: personalitySchema.shape.bio,
   /** A receptionist of this install whose installed character it wears; absent wears none. */
   character_of: assistantSlugField.optional(),
+  /** Its own voice, used on every role it holds (PANT-3338); absent fields keep the worn character's. */
+  voice_provider: CharacterVoiceSchema.shape.provider,
+  voice_model: CharacterVoiceSchema.shape.model,
+  voice: CharacterVoiceSchema.shape.voice,
+  voice_instructions: CharacterVoiceSchema.shape.instructions,
+  /** The name a meeting shows, as written; absent shows its name followed by "(AI assistant)". */
+  meeting_name: meetingNameField.optional(),
 });
 const changedOutput = z.strictObject({ slug: z.string(), status: z.enum(['stored', 'removed']) });
 
 export const assistantsSetOperation: Operation<typeof setInput, typeof changedOutput> = {
   name: 'assistants.set',
   description:
-    "Store or replace one assistant: its slug, the name callers hear (at most 60 characters), an optional tone and bio, and optionally the receptionist whose installed character it wears. An assistant changes only who answers; what a role may know, say and do stays the role's. A receptionist's own assistant has its slug; storing that slug replaces its derived name.",
+    "Store or replace one assistant: its slug, the name callers hear (at most 60 characters), an optional tone and bio, optionally the receptionist whose installed character it wears (its look on a meeting camera), optionally its own voice (speech provider, model, voice and speaking style) and the name a meeting shows. Voice, meeting name and look are the same on every role it holds. An assistant changes only who answers; what a role may know, say and do stays the role's. A receptionist's own assistant has its slug; storing that slug replaces its derived name. Requires terminal confirmation or approval.",
   input: setInput,
   output: changedOutput,
   surfaces: { cli: true, api: true, mcp: true },
   installWide: true,
+  // A name, a manner and a voice are heard by callers, like a receptionist's own persona (D41): a person confirms them
+  // at the terminal, and over the API and MCP they wait as an approval.
+  class: 'approval_required',
   scopes: ['admin'],
   mutates: true,
   confirm: {
     required: () => true,
     describe: ({ assistant, name }) => `Store assistant ${assistant}, heard as "${name}".`,
-    scriptable: true,
+    scriptable: false,
   },
   async handler(ctx, input) {
     requireInstallAuthority(ctx, 'assistants.set');
+    const voiceFields = {
+      ...(input.voice_provider === undefined ? {} : { provider: input.voice_provider }),
+      ...(input.voice_model === undefined ? {} : { model: input.voice_model }),
+      ...(input.voice === undefined ? {} : { voice: input.voice }),
+      ...(input.voice_instructions === undefined ? {} : { instructions: input.voice_instructions }),
+    };
+    const voice = Object.keys(voiceFields).length === 0 ? undefined : voiceFields;
     await writeAssistant(ctx.home, {
       slug: input.assistant,
       name: input.name,
@@ -140,6 +183,8 @@ export const assistantsSetOperation: Operation<typeof setInput, typeof changedOu
         ...(input.bio === undefined ? {} : { bio: input.bio }),
       },
       characterOf: input.character_of ?? null,
+      ...(voice === undefined ? {} : { voice }),
+      ...(input.meeting_name === undefined ? {} : { meetingName: input.meeting_name }),
     }).catch(refused);
     return { slug: input.assistant, status: 'stored' };
   },
@@ -266,6 +311,19 @@ async function crossingsOf(home: HomePath, input: PairInput): Promise<string[]> 
   return wallCrossings({ ...next, derived: false }, all);
 }
 
+/** Why the role cannot be made inside now: it can still be reached from outside (PANT-3339). Null otherwise. */
+async function insideRefusal(ctx: OperationContext, input: PairInput): Promise<string | null> {
+  if (input.audience !== 'inside') return null;
+  const line = await ctx.services.existingNumbers?.line(ctx.home, input.role);
+  const channels = await ctx.services.channels?.list(ctx.home, input.role);
+  const guestChannels =
+    channels?.ok === true ? channels.channels.filter((c) => c.audience === 'guests').map((c) => c.adapter) : [];
+  return publicReachRefusal(input.role, {
+    ...(line?.e164 === undefined ? {} : { number: line.e164 }),
+    guestChannels,
+  });
+}
+
 function assignSummary(input: PairInput): string {
   const others = (input.allowed ?? []).filter((a) => a !== input.default_assistant);
   return `Pair role ${input.role} (${input.audience}) with assistant ${input.default_assistant}${others.length === 0 ? '' : `, also allowing ${others.join(', ')}`}.`;
@@ -308,6 +366,11 @@ export const rolesAssignOperation: Operation<typeof pairInput, typeof pairOutput
       }
       // Reached only if the approval gate was passed by: never store it from here.
       throw new ForbiddenOperationError(ROLES_ASSIGN);
+    }
+    const reach = await insideRefusal(ctx, input);
+    if (reach !== null) {
+      if (ctx.approvalId !== undefined) throw new RejectedApprovalError('invalid', reach);
+      throw new OperationError(reach);
     }
     try {
       await writePairing(ctx.home, nextPairing(input));

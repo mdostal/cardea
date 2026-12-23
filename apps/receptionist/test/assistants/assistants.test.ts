@@ -105,17 +105,24 @@ describe('wearing an assistant', () => {
       persona: { role: 'front desk of a design studio', tone: 'formal', bio: 'Studio receptionist.' },
     };
     const worn = wearAssistant(role, { name: 'Ada', personality: { tone: 'warm and brief' } });
-    expect(worn.receptionistName).toBe('Ada');
+    expect(worn.assistantName).toBe('Ada');
+    // The caller still hears whom the role answers for.
+    expect(worn.receptionistName).toBe(role.receptionistName);
     expect(worn.persona).toEqual({ role: 'front desk of a design studio', tone: 'warm and brief' });
     expect(worn.characterPersona).toEqual({ tone: 'warm and brief' });
-    const { receptionistName: _a, greeting: _b, persona: _c, characterPersona: _d, ...rest } = worn;
-    const { receptionistName: _e, greeting: _f, persona: _g, characterPersona: _h, ...roleRest } = role;
+    const { assistantName: _a, greeting: _b, persona: _c, characterPersona: _d, ...rest } = worn;
+    const { greeting: _f, persona: _g, characterPersona: _h, ...roleRest } = role;
     expect(rest).toEqual(roleRest);
   });
 
   it('renames a default greeting and keeps a written one', () => {
     const role = { ...baseConfig(), greeting: defaultGreeting(baseConfig().receptionistName) };
-    expect(wearAssistant(role, { name: 'Ada', personality: {} }).greeting).toBe(defaultGreeting('Ada'));
+    const brand = role.receptionistName;
+    expect(wearAssistant(role, { name: 'Ada', personality: {} }).greeting).toBe(
+      `Hello, this is Ada, the automated assistant for ${brand}. Who am I speaking with?`,
+    );
+    // An assistant named like the business adds nothing.
+    expect(wearAssistant(role, { name: brand, personality: {} })).toEqual(role);
     const written = { ...baseConfig(), greeting: 'Studio line, how can we help?' };
     expect(wearAssistant(written, { name: 'Ada', personality: {} }).greeting).toBe('Studio line, how can we help?');
   });
@@ -148,7 +155,9 @@ describe('the operations', () => {
   it('puts one assistant on both sides of the wall only with a person at the terminal', async () => {
     const h = await settingsHome();
     await h.add('team');
-    expect((await h.run(['assistants', 'set', 'ada', '--name', 'Ada', '--yes'])).err).toBe('');
+    // Who callers hear is confirmed by a person, never by a script (D41).
+    expect((await h.run(['assistants', 'set', 'ada', '--name', 'Ada', '--yes'])).code).toBe(1);
+    expect((await h.run(['assistants', 'set', 'ada', '--name', 'Ada'], person)).err).toBe('');
     expect((await h.run(['roles', 'assign', 'studio', '--audience', 'outside', '--default', 'ada', '--yes'])).err).toBe(
       '',
     );

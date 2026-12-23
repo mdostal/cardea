@@ -326,3 +326,21 @@ tickets:
   PANT-3270:
     kind: fix
     why: "Gemini Live safety rerun for gemini-3.8-live and gemini-4-live (docs/research/live-gemini/2026-12-23.md); both models answer in audio only, so text_out is refused for them. Proved by test/adapters/gemini-live/pieces.test.ts."
+  PANT-3332:
+    kind: fix
+    why: "Commands in a new terminal use the home of the installed service, and a backup records the running version; proved by apps/receptionist/test/home/resolve.test.ts."
+  PANT-3335:
+    kind: test
+    why: "The phone browser test runs with the headless shell, which always reports notifications as denied."
+  PANT-3325:
+    kind: fix
+    why: "A partner one-pager from a call becomes a contact entry held for the operator; proved by apps/receptionist/test/contacts-outbox/one-pager.test.ts."
+  PANT-3331:
+    kind: fix
+    why: "The public half of the first release signing key is in the repository, so an install can check a signed release."
+  PANT-3338:
+    kind: fix
+    why: "The assistant that answers brings its voice and its meeting name and look; proved by apps/receptionist/test/assistants/assistants.test.ts."
+  PANT-3339:
+    kind: fix
+    why: "An inside role is refused a public phone line and guest channels, and reads outside-only knowledge unless the path is operator-only; proved by apps/receptionist/test/assistants/wall.test.ts."

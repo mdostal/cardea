@@ -1,7 +1,10 @@
 id: s16-intake-apply
 epic: cardea-s16-conversation-and-intake
 title: 'From interview to working receptionists: review, confirm once, connect'
-status: pending
+ticket: PANT-3290
+status: done
+proof:
+- apps/receptionist/test/intake/apply.test.ts
 complexity: high
 methodology: bdd
 depends_on:

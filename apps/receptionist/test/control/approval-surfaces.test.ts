@@ -46,6 +46,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "assistants.set",
+          "when": "always",
+        },
+        {
           "operation": "calls.improve.accept",
           "when": "a proposal for persona.*, improve.style_notes or improve.knowledge_drafts",
         },
@@ -94,6 +98,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "desk.connection.configure",
+          "when": "always",
+        },
+        {
           "operation": "desk.rules.set",
           "when": "always",
         },
@@ -119,6 +127,10 @@ describe('R0.18 approval-required surfaces', () => {
         },
         {
           "operation": "host.rent",
+          "when": "always",
+        },
+        {
+          "operation": "intake.apply",
           "when": "always",
         },
         {

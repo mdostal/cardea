@@ -6,6 +6,7 @@
 // several roles; each role has one default assistant and may allow others. Which pair answers is fixed per
 // call by what brought the call (a line, an invitation, a desk rule) and never by what the caller says.
 import { z } from 'zod';
+import type { CharacterVoice } from '../character/format.js';
 import { stripControl } from '../screening/config.js';
 import { SCREENING_CAPS } from '../screening/index.js';
 import { parseSlug, type Slug } from '../store/slug.js';
@@ -18,6 +19,8 @@ export const ASSISTANT_CAPS = Object.freeze({
   name: SCREENING_CAPS.receptionistName,
   tone: SCREENING_CAPS.personaTone,
   bio: SCREENING_CAPS.personaBio,
+  /** The name a meeting shows, as `meetings.display_name` allows. */
+  meetingName: 120,
   allowed: 16,
 });
 
@@ -47,6 +50,14 @@ export const assistantNameField = z
   .max(ASSISTANT_CAPS.name, `name is at most ${ASSISTANT_CAPS.name} characters`)
   .regex(SINGLE_LINE, 'name must be on one line');
 
+/** The name a meeting shows for the assistant, as written: one line, at most 120 characters (PANT-3338). */
+export const meetingNameField = z
+  .string()
+  .trim()
+  .min(1, 'meeting name is empty')
+  .max(ASSISTANT_CAPS.meetingName, `meeting name is at most ${ASSISTANT_CAPS.meetingName} characters`)
+  .regex(SINGLE_LINE, 'meeting name must be on one line');
+
 /** How the assistant sounds: its tone and a short bio. The role's job is not here. */
 export const personalitySchema = z.strictObject({
   tone: operatorText(ASSISTANT_CAPS.tone).optional(),
@@ -61,6 +72,13 @@ export interface Assistant {
   personality: Personality;
   /** The receptionist whose installed character (look, voice, manner) it wears; null wears none. */
   characterOf: string | null;
+  /**
+   * Its own voice (PANT-3338): the speech provider, model, voice and speaking style, in the character voice
+   * format. Absent: the voice of the character it wears, or the role's speech settings when it wears none.
+   */
+  voice?: CharacterVoice;
+  /** The name a meeting shows, as written (PANT-3338). Absent: its name followed by "(AI assistant)". */
+  meetingName?: string;
   /**
    * True for a receptionist's own name and character before any pairing is stored: the assistant every
    * existing receptionist has, locked to it. Nothing is written for it until the operator changes it.

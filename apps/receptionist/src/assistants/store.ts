@@ -4,6 +4,7 @@
 // installed character are a derived assistant with its slug, locked to it, serving people outside. Nothing is
 // written for it until the operator stores an assistant with that slug or pairs the role.
 import { join } from 'node:path';
+import { CharacterVoiceSchema } from '../character/format.js';
 import type { HomePath } from '../home/resolve.js';
 import { migrate } from '../store/migrate.js';
 import { openStore, type Store } from '../store/sqlite.js';
@@ -44,6 +45,8 @@ interface AssistantRow {
   name: string;
   personality_json: string | null;
   character_of: string | null;
+  voice_json: string | null;
+  meeting_name: string | null;
 }
 
 interface PairingRow {
@@ -60,12 +63,21 @@ function personalityOf(json: string | null): Personality {
   return parsed.success ? parsed.data : {};
 }
 
+function voiceOf(json: string | null): Assistant['voice'] {
+  if (json === null) return undefined;
+  const parsed = CharacterVoiceSchema.safeParse(JSON.parse(json));
+  return parsed.success && Object.keys(parsed.data).length > 0 ? parsed.data : undefined;
+}
+
 function storedAssistant(row: AssistantRow): Assistant {
+  const voice = voiceOf(row.voice_json);
   return {
     slug: row.slug,
     name: row.name,
     personality: personalityOf(row.personality_json),
     characterOf: row.character_of,
+    ...(voice === undefined ? {} : { voice }),
+    ...(row.meeting_name === null ? {} : { meetingName: row.meeting_name }),
     derived: false,
   };
 }
@@ -92,7 +104,9 @@ export interface AssistantsState {
 
 async function state(store: Store): Promise<AssistantsState> {
   const stored = (
-    await store.all<AssistantRow>('select slug, name, personality_json, character_of from assistants order by slug')
+    await store.all<AssistantRow>(
+      'select slug, name, personality_json, character_of, voice_json, meeting_name from assistants order by slug',
+    )
   ).map(storedAssistant);
   const rows = await store.all<PairingRow>(
     `select r.slug, r.brand, p.audience, p.default_assistant, p.allowed_json
@@ -139,15 +153,19 @@ export function writeAssistant(home: HomePath, assistant: Omit<Assistant, 'deriv
       }
     }
     await store.run(
-      `insert into assistants (slug, name, personality_json, character_of, created_at, updated_at)
-       values (?, ?, ?, ?, ?, ?)
+      `insert into assistants
+         (slug, name, personality_json, character_of, voice_json, meeting_name, created_at, updated_at)
+       values (?, ?, ?, ?, ?, ?, ?, ?)
        on conflict (slug) do update set name = excluded.name, personality_json = excluded.personality_json,
-         character_of = excluded.character_of, updated_at = excluded.updated_at`,
+         character_of = excluded.character_of, voice_json = excluded.voice_json,
+         meeting_name = excluded.meeting_name, updated_at = excluded.updated_at`,
       [
         assistant.slug,
         assistant.name,
         JSON.stringify(personalitySchema.parse(assistant.personality)),
         assistant.characterOf,
+        assistant.voice === undefined ? null : JSON.stringify(CharacterVoiceSchema.parse(assistant.voice)),
+        assistant.meetingName ?? null,
         now,
         now,
       ],

@@ -51,6 +51,7 @@ import { livekitRuntimeDescriptor, SPEECH_KEY_SECRET } from '../adapters/voice-r
 import { liveKitMeetings } from '../adapters/voice-runtime/livekit/meeting.js';
 import { phoneRooms } from '../adapters/voice-runtime/livekit/phone.js';
 import { talkAssets } from '../adapters/voice-runtime/livekit/talk-server.js';
+import { pairedPresence } from '../assistants/presence.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { respondingOf } from '../channels/autonomy.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
@@ -58,7 +59,12 @@ import { LIVE_FACE_ID } from '../character/live-face/index.js';
 import { meetingSpeakingName } from '../character/meeting-name.js';
 import { followCharacterState } from '../character/states.js';
 import { readInstalledCharacter } from '../character/store.js';
-import { meetingBotVoiceOf, withCharacterVoice, writeMeetingBotEnvFile } from '../character/voice.js';
+import {
+  meetingBotVoiceFrom,
+  meetingBotVoiceOf,
+  withCharacterVoice,
+  writeMeetingBotEnvFile,
+} from '../character/voice.js';
 import type { StreamingStt } from '../contracts/meeting.js';
 import type { NotesSource } from '../contracts/notes-source.js';
 import { ROOM_SOUND_CAPABILITY, type RoomSoundAdapter, type RoomSoundBed } from '../contracts/room-sound.js';
@@ -156,6 +162,7 @@ import { type ConnectedSide, channelAwareResolve, createConnectedSide } from './
 import { createContactLinksServices } from './contact-links.js';
 import { openContactsSink } from './contacts-sink.js';
 import { hasSomethingToExpire, openDataHandling, type RetentionSchedule, startRetention } from './data-handling.js';
+import { deskService } from './desk.js';
 import { type AdapterFinding, runDoctor } from './doctor.js';
 import {
   closeCoreStores,
@@ -453,6 +460,7 @@ export function instanceServices(
       open: (home) => mechanism.open(home),
     }),
     linkedin: linkedinService(mechanism, linkedinPolicy),
+    desk: deskService(mechanism, linkedinService(mechanism, linkedinPolicy)),
     replies: createRepliesService({
       deliver: async () => {
         throw new Error('The receptionist service must be running to send an approved reply.');
@@ -727,9 +735,11 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     },
   });
   const baseServices = instanceServices(env, mechanism, logger);
+  const liveLinkedin = linkedinService(mechanism, linkedinPolicy, live);
   const services: OperationServices = {
     ...baseServices,
-    linkedin: linkedinService(mechanism, linkedinPolicy, live),
+    linkedin: liveLinkedin,
+    desk: deskService(mechanism, liveLinkedin),
     ...live.services,
     meetingChat: createMeetingChatServices({ bus }),
     meetingCapture: capture,
@@ -1388,8 +1398,9 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
         const config = await settingsConfigSource({
           readSettings: async () => document as unknown as ScreeningSettingsDocument,
         }).load();
+        const paired = await pairedPresence(home, scope.id);
         return googleListening(key, [
-          meetingSpeakingName(config.receptionistName, readInstalledCharacter(home, scope.id)),
+          paired?.name ?? meetingSpeakingName(config.receptionistName, readInstalledCharacter(home, scope.id)),
           row.brand,
         ]);
       }
@@ -1414,16 +1425,25 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       const origin = made.get(scope);
       if (origin === undefined) return undefined;
       const { home, runtime } = origin;
-      const spec = meetingBotVoiceOf(readInstalledCharacter(home, scope.id));
+      // A role paired with an assistant speaks with the assistant's voice (PANT-3338).
+      const paired = await pairedPresence(home, scope.id);
+      const spec =
+        paired === undefined
+          ? meetingBotVoiceOf(readInstalledCharacter(home, scope.id))
+          : meetingBotVoiceFrom(paired.voice);
       if (spec === undefined) return undefined;
       const apiKey = await runtime.access.secretsFor(scope.id, googleSpeech).get(LLM_KEY_SECRET);
       const envFile = writeMeetingBotEnvFile(home, scope.id, apiKey);
       return { ...spec, envFile };
     },
-    camera(scope, mode) {
+    async camera(scope, mode) {
       const origin = made.get(scope);
       if (origin === undefined) return undefined;
-      return loadMeetCamera(origin.home, scope.id, mode, (reason) =>
+      // A role paired with an assistant shows the character the assistant wears, or none (PANT-3338).
+      const paired = await pairedPresence(origin.home, scope.id);
+      const wearer = paired === undefined ? scope.id : paired.characterOf;
+      if (wearer === null) return undefined;
+      return loadMeetCamera(origin.home, wearer, mode, (reason) =>
         opts.logger?.warn({ receptionist: scope.id, reason }, `${LIVE_FACE_ID}: the camera stays on stills`),
       );
     },

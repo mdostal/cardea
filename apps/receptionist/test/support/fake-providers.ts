@@ -77,10 +77,10 @@ export interface FakeInstall {
   script(model: readonly TurnDecision[] | LlmAdapter): void;
   /** Everything the scripted model was sent, oldest first. */
   asked: LlmRequest<unknown>[];
-  /** Runs `cardea <argv>` on this install. `confirm` and `collect` play a person at the terminal. */
+  /** Runs `cardea <argv>` on this install. `confirm` and `collect` play a person at the terminal; `confirm` may also see what is asked. */
   run(
     argv: string[],
-    opts?: { confirm?: boolean; collect?: CliRuntime['collect'] } & Partial<
+    opts?: { confirm?: boolean | ((message: string) => Promise<boolean>); collect?: CliRuntime['collect'] } & Partial<
       Pick<CliRuntime, 'ask' | 'askSecret' | 'isTerminal'>
     >,
   ): Promise<CliRun>;
@@ -316,7 +316,11 @@ export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
           started.push(service);
           return service;
         },
-        ...(runOpts.confirm === undefined ? {} : { confirm: async () => runOpts.confirm === true }),
+        ...(runOpts.confirm === undefined
+          ? {}
+          : {
+              confirm: typeof runOpts.confirm === 'function' ? runOpts.confirm : async () => runOpts.confirm === true,
+            }),
         ...(runOpts.collect === undefined ? {} : { collect: runOpts.collect }),
         ...(runOpts.ask === undefined ? {} : { ask: runOpts.ask }),
         ...(runOpts.askSecret === undefined ? {} : { askSecret: runOpts.askSecret }),

@@ -35,6 +35,15 @@ export function registerCommands(program: Command): void {
         field: 'character_of',
         description: 'the receptionist whose installed character (look, voice, manner) it wears',
       },
+      { flags: '--voice <voice>', field: 'voice', description: 'its own voice, on every role it holds' },
+      {
+        flags: '--voice-provider <provider>',
+        field: 'voice_provider',
+        description: 'the speech provider of that voice',
+      },
+      { flags: '--voice-model <model>', field: 'voice_model', description: 'the speech model of that voice' },
+      { flags: '--voice-instructions <text>', field: 'voice_instructions', description: 'how that voice speaks' },
+      { flags: '--meeting-name <name>', field: 'meeting_name', description: 'the name a meeting shows, as written' },
     ],
   });
   registerOperationCommand(assistants, assistantsRemoveOperation, {
