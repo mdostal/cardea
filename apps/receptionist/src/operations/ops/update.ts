@@ -10,7 +10,8 @@
 // - `update.window` how long before a scheduled meeting auto never restarts; shortening it is approval-required.
 // - `update.source` is approval-required: the read-only token of a private repository is typed at the terminal.
 // - `update.quiet` reads whether a restart now would interrupt anything.
-// - `update.migrate` and `update.auto` are what an update and the hourly timer run.
+// - `update.migrate` and `update.auto` are what an update and the hourly timer run; update.auto is
+//   approval-required, so it never runs inside the service it may stop.
 import { z } from 'zod';
 import { APPLY_OUTCOMES } from '../../update/engine.js';
 import { MEETING_WINDOW_MINUTES, UPDATE_MODES, UPDATE_TOKEN_NAME, type UpdateServices } from '../../update/services.js';
@@ -124,6 +125,7 @@ const settingsOutput = z.strictObject({
   meetingWindowMinutes: z.number().int(),
   tokenStored: z.boolean(),
   available: z.string().optional(),
+  failed: z.string().optional(),
   lines: z.array(z.string()).optional(),
 });
 
@@ -328,11 +330,13 @@ const autoOutput = z.strictObject({
 export const updateAutoOperation: Operation<typeof emptyInput, typeof autoOutput> = {
   name: 'update.auto',
   description:
-    'What the hourly update timer runs: nothing when update.mode is off, a check when notify, and when auto an update, only when no call is live and no meeting is near.',
+    'What the hourly update timer runs: nothing when update.mode is off, a check when notify, and when auto an update, only when no call is live and no meeting is near. Over the API and MCP it creates a pending approval: run inside the service, an update would stop the very process running it.',
   input: emptyInput,
   output: autoOutput,
   surfaces: { cli: true, api: true, mcp: true },
   installWide: true,
+  // The API and MCP are served by the service an update stops; approved at the terminal, it runs there.
+  class: 'approval_required',
   scopes: ['admin'],
   mutates: true,
   async handler(ctx) {

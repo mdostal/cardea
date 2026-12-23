@@ -6,6 +6,7 @@
 //   update.mode                     off (default) | notify | auto
 //   update.source                   github:<owner>/<repo> (default github:mdostal/cardea) | folder:<path>
 //   update.meeting_window_minutes   how long before a scheduled meeting auto never restarts (default 60)
+//   update.failed                   the release auto last failed to install: auto does not try it again
 // The read-only token of a private repository is the install secret `update.github` TOKEN.
 //
 // notify and auto run from a systemd user timer, cardea-update.timer, beside cardea.service: stopping
@@ -40,6 +41,7 @@ export const UPDATE_KEYS = {
   source: 'update.source',
   window: 'update.meeting_window_minutes',
   available: 'update.available',
+  failed: 'update.failed',
 } as const;
 export const MEETING_WINDOW_MINUTES = { default: 60, min: 0, max: 1440 } as const;
 export const UPDATE_TOKEN_ADAPTER = 'update.github';
@@ -59,6 +61,8 @@ export interface UpdateSettings {
   tokenStored: boolean;
   /** The newest version the last notify check found, if it was newer. */
   available?: string;
+  /** The release auto last failed to install; it waits for cardea update apply. */
+  failed?: string;
 }
 
 /** The update settings as stored, with their defaults. */
@@ -67,12 +71,14 @@ export function updateSettingsOf(stored: Readonly<Record<string, string>>): Omit
   const window = Number(stored[UPDATE_KEYS.window]);
   const { min, max } = MEETING_WINDOW_MINUTES;
   const available = stored[UPDATE_KEYS.available];
+  const failed = stored[UPDATE_KEYS.failed];
   return {
     mode,
     source: stored[UPDATE_KEYS.source] ?? DEFAULT_UPDATE_SOURCE,
     meetingWindowMinutes:
       Number.isInteger(window) && window >= min && window <= max ? window : MEETING_WINDOW_MINUTES.default,
     ...(available === undefined || available === '' ? {} : { available }),
+    ...(failed === undefined || failed === '' ? {} : { failed }),
   };
 }
 
@@ -99,6 +105,10 @@ export interface UpdateServices {
   setSource(home: HomePath, input: { source: string; token?: Secret }, by: By): Promise<UpdateSettings>;
   setWindow(home: HomePath, minutes: number, by: By): Promise<UpdateSettings>;
   check(home: HomePath, input: { host?: string }): Promise<CheckResult>;
+  /**
+   * Installs the newest release. Right before the stop it checks that no call is live and no meeting
+   * is held (the service's, or the server's with host); whenQuiet also keeps the meeting window.
+   */
   apply(home: HomePath, input: { host?: string; whenQuiet?: boolean }): Promise<ApplyResult>;
   migrate(home: HomePath): Promise<MigrateReport>;
   quiet(home: HomePath): Promise<QuietReport>;
@@ -149,6 +159,22 @@ async function askLiveCalls(home: HomePath): Promise<number> {
   }
   return live;
 }
+
+/** What a release is built with: the whole workspace, as scripts/install builds it, operator UI included. */
+export function nodeBuildScript(nodeDir: string): string {
+  return [
+    `export PATH=${shQuote(nodeDir)}:"$PATH"`,
+    '(cd app.new && npm ci --ignore-scripts --no-audit --no-fund --loglevel=error && npm run -s build)',
+  ].join('\n');
+}
+
+/** Outcomes after which auto leaves a release to a person: trying it every hour would fail every hour. */
+const FAILED_OUTCOMES: ReadonlySet<ApplyResult['outcome']> = new Set([
+  'refused',
+  'build_failed',
+  'rolled_back',
+  'rollback_failed',
+]);
 
 function timerUnits(home: string, node: string, cli: string): { service: string; timer: string } {
   return {
@@ -268,11 +294,7 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
     return dirname(root.replace(/\/+$/, ''));
   }
 
-  const nodeBuild = (nodeDir: string) =>
-    [
-      `export PATH=${shQuote(nodeDir)}:"$PATH"`,
-      '(cd app.new && npm ci --ignore-scripts --no-audit --no-fund --loglevel=error && npm run build --workspace @cardea/conversation --workspace @cardea/receptionist)',
-    ].join('\n');
+  const nodeBuild = nodeBuildScript;
   const imageBuild = 'podman build -t "localhost/cardea:$3" -f app.new/Dockerfile app.new';
   const podmanMigrate =
     'podman run --rm --userns=keep-id:uid=10001,gid=10001 -v "$h:/data:Z" "localhost/cardea:$3" update migrate --json';
@@ -374,35 +396,76 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
     return false;
   }
 
+  /** The calls and meetings of this machine's service, or why they could not be read. */
+  async function liveFacts(home: HomePath, at: number): Promise<QuietFacts | { unreadable: string }> {
+    try {
+      const liveCalls = await (deps.liveCalls ?? askLiveCalls)(home);
+      return { liveCalls, ...(await meetingFacts(home, at)) };
+    } catch (error) {
+      return { unreadable: `what is live could not be read (${(error as Error).message})` };
+    }
+  }
+
   async function quiet(home: HomePath): Promise<QuietReport> {
     const windowMinutes = (await settings(home)).meetingWindowMinutes;
     const at = now();
-    let facts: QuietFacts;
-    try {
-      const liveCalls = await (deps.liveCalls ?? askLiveCalls)(home);
-      facts = { liveCalls, ...(await meetingFacts(home, at)) };
-    } catch (error) {
-      return {
-        quiet: false,
-        reason: `what is live could not be read (${(error as Error).message})`,
-        facts: { liveCalls: 0, meetingsInProgress: 0 },
-        windowMinutes,
-      };
+    const facts = await liveFacts(home, at);
+    if ('unreadable' in facts) {
+      return { quiet: false, reason: facts.unreadable, facts: { liveCalls: 0, meetingsInProgress: 0 }, windowMinutes };
     }
     return { ...judgeQuiet(facts, { now: at, windowMinutes }), facts, windowMinutes };
   }
 
-  async function apply(home: HomePath, input: { host?: string; whenQuiet?: boolean }): Promise<ApplyResult> {
+  /** What is live on a server of `cardea where move`, asked of its own service there. */
+  async function remoteQuiet(host: string): Promise<Quiet> {
+    const shell = ssh(host);
+    const result = await shell.run(['sh', '-c', `"$HOME/${REMOTE_BASE}/bin/cardea" update quiet --json`]);
+    try {
+      const report = JSON.parse(result.stdout) as { liveCalls?: unknown; meetingsInProgress?: unknown };
+      if (result.code === 0 && typeof report.liveCalls === 'number' && typeof report.meetingsInProgress === 'number') {
+        return judgeQuiet(
+          { liveCalls: report.liveCalls, meetingsInProgress: report.meetingsInProgress },
+          { now: now(), windowMinutes: 0 },
+        );
+      }
+    } catch {
+      // Falls through.
+    }
+    return { quiet: false, reason: `what is live on ${host} could not be read (cardea update quiet failed there)` };
+  }
+
+  /** No call live and no meeting held: what a person's apply needs right before the stop. */
+  async function nothingLive(home: HomePath, host: string | undefined): Promise<Quiet> {
+    if (host !== undefined) return remoteQuiet(host);
+    const at = now();
+    const facts = await liveFacts(home, at);
+    if ('unreadable' in facts) return { quiet: false, reason: facts.unreadable };
+    // The window before a meeting is auto's: a person may update just before one.
+    return judgeQuiet(
+      { liveCalls: facts.liveCalls, meetingsInProgress: facts.meetingsInProgress },
+      { now: at, windowMinutes: 0 },
+    );
+  }
+
+  async function apply(
+    home: HomePath,
+    input: { host?: string; whenQuiet?: boolean },
+    opts: { skip?: string } = {},
+  ): Promise<ApplyResult> {
     const target = await (deps.target ?? realTarget)(home, input.host);
     const current = input.host === undefined ? deps.version : await remoteVersion(ssh(input.host));
-    return applyUpdate({
+    const result = await applyUpdate({
       current,
       source: await source(home),
       keys: trustedReleaseKeys(root),
       target,
-      // A server's live calls are its own service's: asked there only when it is this machine.
-      ...(input.whenQuiet ? { quiet: () => quiet(home) } : {}),
+      quiet: input.whenQuiet ? () => quiet(home) : () => nothingLive(home, input.host),
+      ...(opts.skip === undefined ? {} : { skip: opts.skip }),
+      // Only a person tries again to put back a version whose rollback failed.
+      retryFailedRollback: !input.whenQuiet,
     });
+    if (input.host === undefined && result.outcome === 'updated') await store(home, UPDATE_KEYS.failed, '', undefined);
+    return result;
   }
 
   async function installTimer(home: HomePath): Promise<string[]> {
@@ -506,8 +569,13 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
           ],
         };
       }
-      const result = await apply(home, { whenQuiet: true });
+      const { failed } = await settings(home);
+      const result = await apply(home, { whenQuiet: true }, failed === undefined ? {} : { skip: failed });
       if (result.outcome !== 'waiting') await store(home, UPDATE_KEYS.available, '', undefined);
+      if (FAILED_OUTCOMES.has(result.outcome) && result.to !== undefined) {
+        await store(home, UPDATE_KEYS.failed, result.to, undefined);
+        result.lines.push(`Automatic updates skip ${result.to} from now on; cardea update apply tries it again.`);
+      }
       return { mode, lines: result.lines, result };
     },
   };

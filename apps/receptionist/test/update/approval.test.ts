@@ -5,7 +5,7 @@
 // the CLI, the API and MCP.
 import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync, sign } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Secret } from '@cardea/conversation';
@@ -16,7 +16,7 @@ import { createMcpServer } from '../../src/control/mcp/server.js';
 import { createOperatorServer } from '../../src/http/operator.js';
 import { operations } from '../../src/operations/index.js';
 import { updateModeOperation } from '../../src/operations/ops/update.js';
-import { createUpdateServices, type UpdateDeps } from '../../src/update/services.js';
+import { createUpdateServices, nodeBuildScript, type UpdateDeps } from '../../src/update/services.js';
 import { shellTarget } from '../../src/update/target.js';
 import { RELEASE_KEYS_DIR, signedMessage } from '../../src/update/verify.js';
 import { localShell } from '../../src/where/host.js';
@@ -192,47 +192,59 @@ describe('the update source', () => {
   });
 });
 
+const person = { actor: 'operator' as const, via: 'cli' as const, confirmedVia: 'prompt' as const };
+
+/** fixture() with the live calls asked of a function. */
+function fixtureFor(liveCalls: () => Promise<number>) {
+  const f = fixture(0);
+  return { ...f, deps: { ...f.deps, liveCalls } };
+}
+
+/** A folder source with a signed 1.1.0, the key trusted by the running checkout, and a fake install. */
+function fixture(liveCalls: number, opts: { migrate?: string } = {}) {
+  const keys = generateKeyPairSync('ed25519');
+  const root = tmp('cardea-app-');
+  mkdirSync(join(root, RELEASE_KEYS_DIR));
+  writeFileSync(
+    join(root, RELEASE_KEYS_DIR, 'release.pem'),
+    keys.publicKey.export({ type: 'spki', format: 'pem' }).toString(),
+  );
+  const releases = tmp('cardea-releases-');
+  const stage = tmp('cardea-release-');
+  writeFileSync(join(stage, 'VERSION'), '1.1.0\n');
+  const archivePath = join(releases, 'cardea-1.1.0.tar.gz');
+  execFileSync('tar', ['-czf', archivePath, '-C', stage, '.']);
+  const archive = readFileSync(archivePath);
+  writeFileSync(`${archivePath}.sig`, sign(null, signedMessage('1.1.0', archive), keys.privateKey).toString('base64'));
+
+  const base = tmp('cardea-install-');
+  mkdirSync(join(base, 'app'));
+  mkdirSync(join(base, 'home'));
+  writeFileSync(join(base, 'app', 'VERSION'), '1.0.0\n');
+  const version = () => readFileSync(join(base, 'app', 'VERSION'), 'utf8').trim();
+  const target = shellTarget({
+    shell: localShell(),
+    base,
+    home: 'home',
+    build: '[ -f app.new/VERSION ]',
+    migrate: opts.migrate ?? 'true',
+    stop: 'echo stop >> "$b/events"',
+    start: 'echo start >> "$b/events"',
+    healthy: async () => true,
+  });
+  const events = () =>
+    existsSync(join(base, 'events')) ? readFileSync(join(base, 'events'), 'utf8').trim().split('\n') : [];
+  return {
+    root,
+    base,
+    releases,
+    version,
+    events,
+    deps: { root, liveCalls: async () => liveCalls, target: async () => target },
+  };
+}
+
 describe('an automatic update', () => {
-  /** A folder source with a signed 1.1.0, the key trusted by the running checkout, and a fake install. */
-  function fixture(liveCalls: number) {
-    const keys = generateKeyPairSync('ed25519');
-    const root = tmp('cardea-app-');
-    mkdirSync(join(root, RELEASE_KEYS_DIR));
-    writeFileSync(
-      join(root, RELEASE_KEYS_DIR, 'release.pem'),
-      keys.publicKey.export({ type: 'spki', format: 'pem' }).toString(),
-    );
-    const releases = tmp('cardea-releases-');
-    const stage = tmp('cardea-release-');
-    writeFileSync(join(stage, 'VERSION'), '1.1.0\n');
-    const archivePath = join(releases, 'cardea-1.1.0.tar.gz');
-    execFileSync('tar', ['-czf', archivePath, '-C', stage, '.']);
-    const archive = readFileSync(archivePath);
-    writeFileSync(
-      `${archivePath}.sig`,
-      sign(null, signedMessage('1.1.0', archive), keys.privateKey).toString('base64'),
-    );
-
-    const base = tmp('cardea-install-');
-    mkdirSync(join(base, 'app'));
-    mkdirSync(join(base, 'home'));
-    writeFileSync(join(base, 'app', 'VERSION'), '1.0.0\n');
-    const version = () => readFileSync(join(base, 'app', 'VERSION'), 'utf8').trim();
-    const target = shellTarget({
-      shell: localShell(),
-      base,
-      home: 'home',
-      build: '[ -f app.new/VERSION ]',
-      migrate: 'true',
-      stop: 'echo stop >> "$b/events"',
-      start: 'echo start >> "$b/events"',
-      healthy: async () => true,
-    });
-    return { root, releases, version, deps: { root, liveCalls: async () => liveCalls, target: async () => target } };
-  }
-
-  const person = { actor: 'operator' as const, via: 'cli' as const, confirmedVia: 'prompt' as const };
-
   it('waits while a call is live, then installs once it is quiet', async () => {
     const busy = fixture(1);
     const { h, update } = await surfaces(busy.deps);
@@ -250,6 +262,46 @@ describe('an automatic update', () => {
     const done = await second.update.auto(second.h.home);
     expect(done.result?.outcome).toBe('updated');
     expect(quiet.version()).toBe('1.1.0');
+  });
+
+  it('remembers a release it failed to install and does not restart for it again', async () => {
+    const f = fixture(0, { migrate: 'if [ ! -f "$b/migrations-fixed" ]; then exit 1; fi' });
+    const { h, update } = await surfaces(f.deps);
+    await update.setSource(h.home, { source: `folder:${f.releases}` }, person);
+    await update.setMode(h.home, 'auto', person);
+    const failed = await update.auto(h.home);
+    expect(failed.result?.outcome).toBe('rolled_back');
+    expect((await update.settings(h.home)).failed).toBe('1.1.0');
+    const restarts = f.events().length;
+
+    // The next hourly run leaves 1.1.0 alone: no stop, no start.
+    const next = await update.auto(h.home);
+    expect(next.result?.outcome).toBe('skipped');
+    expect(f.events()).toHaveLength(restarts);
+    expect(f.version()).toBe('1.0.0');
+
+    // A person may try it again; once it installs, the mark goes.
+    writeFileSync(join(f.base, 'migrations-fixed'), '');
+    expect((await update.apply(h.home, {})).outcome).toBe('updated');
+    expect((await update.settings(h.home)).failed).toBeUndefined();
+  });
+
+  it('does not retry every hour an update whose rollback failed: it waits for a person', async () => {
+    const f = fixture(0);
+    const { h, update } = await surfaces(f.deps);
+    await update.setSource(h.home, { source: `folder:${f.releases}` }, person);
+    await update.setMode(h.home, 'auto', person);
+    writeFileSync(
+      join(f.base, 'update-journal'),
+      JSON.stringify({ from: '1.0.0', to: '1.1.0', state: 'rollback_failed', reason: 'start failed' }),
+    );
+    const run = await update.auto(h.home);
+    expect(run.result?.outcome).toBe('rollback_failed');
+    expect(f.events()).toEqual([]);
+    // A person's apply tries putting 1.0.0 back.
+    const applied = await update.apply(h.home, {});
+    expect(applied.outcome).toBe('rolled_back');
+    expect(f.events()).toEqual(['stop', 'start']);
   });
 
   it('does nothing when the mode is off, and only notes the release when notify', async () => {
@@ -270,4 +322,76 @@ it('every update operation is on the CLI, the API and MCP', () => {
     expect(operations.get(name)?.surfaces, name).toEqual({ cli: true, api: true, mcp: true });
   }
   expect(operations.get('update.apply')).toMatchObject({ class: 'approval_required', scopes: ['admin'] });
+});
+
+describe('a person applying an update', () => {
+  it('builds, then does not stop the service while a call is live', async () => {
+    let asked = 0;
+    const f = fixtureFor(async () => {
+      asked += 1;
+      return 1;
+    });
+    const { h, update } = await surfaces(f.deps);
+    await update.setSource(h.home, { source: `folder:${f.releases}` }, person);
+    const result = await update.apply(h.home, {});
+    expect(result.outcome).toBe('waiting');
+    expect(result.reason).toBe('1 call is live');
+    // Asked once, after the build: right before the stop, which never came.
+    expect(asked).toBe(1);
+    expect(result.lines.some((line) => line.startsWith('Built 1.1.0'))).toBe(true);
+    expect(f.version()).toBe('1.0.0');
+    expect(f.events()).toEqual([]);
+  });
+
+  it('asks a server of cardea where move what is live there', async () => {
+    const f = fixtureFor(async () => 0);
+    const scripts: string[] = [];
+    const server = fakeHost({
+      where: 'example-host',
+      script: async (script) => {
+        scripts.push(script);
+        if (script.includes('package.json')) return { code: 0, stdout: '{"version":"1.0.0"}', stderr: '' };
+        if (script.includes('update quiet --json')) {
+          return { code: 0, stdout: JSON.stringify({ quiet: false, liveCalls: 2, meetingsInProgress: 0 }), stderr: '' };
+        }
+        return undefined;
+      },
+    });
+    const { h, update } = await surfaces({ ...f.deps, ssh: () => server });
+    await update.setSource(h.home, { source: `folder:${f.releases}` }, person);
+    const result = await update.apply(h.home, { host: 'example-host' });
+    expect(result.outcome).toBe('waiting');
+    expect(result.reason).toBe('2 calls are live');
+    expect(scripts.some((script) => script.includes('bin/cardea" update quiet --json'))).toBe(true);
+    expect(f.events()).toEqual([]);
+  });
+});
+
+describe('update.auto', () => {
+  it.each(['api', 'mcp'] as const)(
+    'over %s only creates a pending approval: it would stop its own service',
+    async (surface) => {
+      const f = fixtureFor(async () => 0);
+      const { h, update, approvals, call } = await surfaces(f.deps);
+      await update.setSource(h.home, { source: `folder:${f.releases}` }, person);
+      await update.setMode(h.home, 'auto', person);
+      const body = await call(surface, 'update.auto', {});
+      expect(body.data.pending_approval.id).toBeTypeOf('string');
+      expect(await approvals.list()).toMatchObject([{ operation: 'update.auto' }]);
+      expect(f.events()).toEqual([]);
+      expect(f.version()).toBe('1.0.0');
+    },
+  );
+});
+
+it('a release is built whole, operator UI included, as scripts/install builds it', () => {
+  const script = nodeBuildScript('/opt/node24/bin');
+  expect(script).toContain('npm ci --ignore-scripts');
+  expect(script).toContain('npm run -s build');
+  expect(script).not.toContain('--workspace');
+  const root = JSON.parse(readFileSync(join(import.meta.dirname, '../../../../package.json'), 'utf8')) as {
+    scripts: { build: string };
+  };
+  expect(root.scripts.build).toContain('@cardea/operator-ui');
+  expect(readFileSync(join(import.meta.dirname, '../../../../scripts/install'), 'utf8')).toContain('npm run -s build');
 });
