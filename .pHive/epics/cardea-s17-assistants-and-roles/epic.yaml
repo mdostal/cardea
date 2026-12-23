@@ -1,0 +1,25 @@
+name: cardea-s17-assistants-and-roles
+title: Assistants (who) and roles (what), kept apart in setup and paired per call
+status: in_progress
+target_codebase: .
+methodology: bdd
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions:
+- D10
+- D27
+- D41
+- D58
+- D103
+- D108
+done_when: An operator sets up assistants, then roles, then which assistant holds which role, in the browser and at
+  the terminal; each call is answered by the pair its line, invitation or desk rule names; and an assistant that also
+  holds an inside role reads nothing internal on an outside call.
+tracks:
+  A:
+    name: Assistants and roles
+    stories:
+    - s17-assistants-and-roles

@@ -13,6 +13,7 @@ import { TRUST_OPERATIONS } from './ops/trust.js';
 import { A2A_OPERATIONS } from './ops/a2a.js';
 import { adaptersCheckOperation, adaptersListOperation, adaptersShowOperation } from './ops/adapters.js';
 import { approvalsListOperation } from './ops/approvals.js';
+import { ASSISTANTS_OPERATIONS } from './ops/assistants.js';
 import { BOOKING_OPERATIONS } from './ops/booking.js';
 import { callsEventsOperation, callsLiveListOperation } from './ops/call-events.js';
 import { callsCompareOperation, callsListOperation, callsNotesOperation, callsShowOperation } from './ops/calls.js';
@@ -254,6 +255,7 @@ export const ALL_OPERATIONS = [
   ...UPDATE_OPERATIONS,
   ...OPERATOR_ADDRESS_OPERATIONS,
   ...DESK_OPERATIONS,
+  ...ASSISTANTS_OPERATIONS,
 ] as const;
 
 export const operations = createOperationRegistry(ALL_OPERATIONS);
