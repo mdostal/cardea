@@ -44,7 +44,7 @@ const instance = z.object({
 });
 
 export interface VultrOptions {
-  /** The operator's SSH public key, installed for root; default `~/.ssh/id_ed25519.pub`. */
+  /** The operator's SSH public key, installed for root; by default the Ed25519 one in the SSH folder of the home directory. */
   publicKey?: () => Promise<string>;
 }
 
