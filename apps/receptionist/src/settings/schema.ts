@@ -280,7 +280,10 @@ const text = z.strictObject({
 });
 
 /** Notices to the operator's own channels (channels plan 4.3). `include_summary` is a protected key. */
-const notices = z.strictObject({ include_summary: flag('notices.include_summary').optional(),include_brief:flag('notices.include_brief').optional() });
+const notices = z.strictObject({
+  include_summary: flag('notices.include_summary').optional(),
+  include_brief: flag('notices.include_brief').optional(),
+});
 
 /**
  * What a receptionist's contact book does without asking (PANT-2881, D81). `auto_send` is off unless an

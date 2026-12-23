@@ -75,7 +75,7 @@ const toRow = (b: StoredBooking) => ({
 });
 
 const listInput = z.strictObject({ slug: slugField, limit: limitField });
-const listOutput = z.strictObject({ bookings: z.array(z.strictObject({...bookingFields,brief:outside()})) });
+const listOutput = z.strictObject({ bookings: z.array(z.strictObject({ ...bookingFields, brief: outside() })) });
 
 export const bookingListOperation: Operation<typeof listInput, typeof listOutput> = {
   name: 'booking.list',
@@ -88,7 +88,12 @@ export const bookingListOperation: Operation<typeof listInput, typeof listOutput
   scopes: ['read'],
   mutates: false,
   async handler(ctx, { slug, limit }) {
-    return { bookings: (await bookingServicesOf(ctx).list(ctx.home, slug, limit)).map(b=>({...toRow(b),brief:b.brief??null})) };
+    return {
+      bookings: (await bookingServicesOf(ctx).list(ctx.home, slug, limit)).map((b) => ({
+        ...toRow(b),
+        brief: b.brief ?? null,
+      })),
+    };
   },
 };
 
@@ -227,26 +232,32 @@ export const bookingRescheduleOperation: Operation<typeof rescheduleInput, typeo
   },
 };
 
-const briefOutput=z.strictObject({brief:outside()});
-function briefOperation(refresh:boolean):Operation<typeof oneInput,typeof briefOutput>{
+const briefOutput = z.strictObject({ brief: outside() });
+function briefOperation(refresh: boolean): Operation<typeof oneInput, typeof briefOutput> {
   return {
-    name:refresh?'brief.refresh':'brief.show',
-    description:refresh?'Refresh operator research for a future booking. A changed brief queues an operator notice.':'Read the stored operator brief for a booking. Outside text is under untrusted.',
-    input:oneInput,output:briefOutput,
-    surfaces:{cli:true,api:true,mcp:true},slugArg:'slug',
-    scopes:[refresh?'write':'read'],mutates:refresh,
-    async handler(ctx,{slug,id}){
-      const service=bookingServicesOf(ctx);
-      if(!service.brief)throw new RefusedOperationError('Booking research is unavailable.');
-      return {brief:await service.brief(ctx.home,slug,id,refresh)};
-    }
+    name: refresh ? 'brief.refresh' : 'brief.show',
+    description: refresh
+      ? 'Refresh operator research for a future booking. A changed brief queues an operator notice.'
+      : 'Read the stored operator brief for a booking. Outside text is under untrusted.',
+    input: oneInput,
+    output: briefOutput,
+    surfaces: { cli: true, api: true, mcp: true },
+    slugArg: 'slug',
+    scopes: [refresh ? 'write' : 'read'],
+    mutates: refresh,
+    async handler(ctx, { slug, id }) {
+      const service = bookingServicesOf(ctx);
+      if (!service.brief) throw new RefusedOperationError('Booking research is unavailable.');
+      return { brief: await service.brief(ctx.home, slug, id, refresh) };
+    },
   };
 }
-export const briefShowOperation=briefOperation(false);
-export const briefRefreshOperation=briefOperation(true);
+export const briefShowOperation = briefOperation(false);
+export const briefRefreshOperation = briefOperation(true);
 
 export const BOOKING_OPERATIONS = [
-  briefShowOperation,briefRefreshOperation,
+  briefShowOperation,
+  briefRefreshOperation,
   bookingListOperation,
   bookingApproveOperation,
   bookingRefuseOperation,

@@ -33,7 +33,7 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'safety.operator_segments.remove': 'safety',
   // Sends caller text to a chat provider (channels plan 4.3, 4.9).
   'notices.include_summary': 'notices',
-  'notices.include_brief':'notices',
+  'notices.include_brief': 'notices',
   // Lets a person link their own chat account to their phone (channels plan 4.4).
   'identity.self_pairing': 'identity',
   // A number can be shared: whoever picks it up would hear what somebody else called about.

@@ -230,7 +230,7 @@ export function BookingsSection({ slug }: { slug: string }) {
                 return value ? (
                   <UntrustedText
                     key={field}
-                    inline={field !== "brief"}
+                    inline={field !== 'brief'}
                     text={value.text}
                     source="party"
                     truncated={value.truncated}

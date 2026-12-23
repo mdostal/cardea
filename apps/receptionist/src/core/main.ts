@@ -145,6 +145,7 @@ import {
 } from './adapters.js';
 import { agentChannelFindings, createAgentPeerServices, createAgentPeers } from './agent-peers.js';
 import { createBookingServices } from './booking.js';
+import { startBriefs } from './briefs.js';
 import { createCalendarBusy } from './calendar-busy.js';
 import { openCallImprover } from './call-improve.js';
 import { openCallJudge } from './call-judge.js';
@@ -1086,6 +1087,19 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug),
   );
   // The notetaker adapter's signal (PANT-2763): asked only where the notes source says whether its bot is in.
+  const briefs = startBriefs(
+    home,
+    receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug),
+    operatorUrl,
+    (slug) =>
+      connected
+        ?.get(slug)
+        ?.running('operator_only')
+        .some((c) => typeof c.instance.notify === 'function')
+        ? notices
+        : undefined,
+    (slug) => logger.warn({ receptionist: slug }, 'booking research unavailable'),
+  );
   const notetakers = startNotetakerWatch({
     home,
     slugs: receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug),
@@ -1134,6 +1148,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           cardRetries.stop(),
           comparisons.stop(),
           notetakers.stop(),
+          briefs.stop(),
           dispatches.stop(),
         ]);
         await stopHooks();

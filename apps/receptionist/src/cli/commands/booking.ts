@@ -5,9 +5,11 @@ import {
   bookingApproveOperation,
   bookingCancelOperation,
   bookingCreateOperation,
-  bookingListOperation,briefShowOperation,briefRefreshOperation,
+  bookingListOperation,
   bookingRefuseOperation,
   bookingRescheduleOperation,
+  briefRefreshOperation,
+  briefShowOperation,
 } from '../../operations/ops/booking.js';
 
 const slug = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
@@ -32,9 +34,9 @@ export function parseYesNo(value: string): boolean {
 }
 
 export function registerCommands(program: Command): void {
-  const brief=program.command('brief').description('Operator research on a booked meeting.');
-  registerOperationCommand(brief,briefShowOperation,{name:'show',arguments:[slug,id]});
-  registerOperationCommand(brief,briefRefreshOperation,{name:'refresh',arguments:[slug,id]});
+  const brief = program.command('brief').description('Operator research on a booked meeting.');
+  registerOperationCommand(brief, briefShowOperation, { name: 'show', arguments: [slug, id] });
+  registerOperationCommand(brief, briefRefreshOperation, { name: 'refresh', arguments: [slug, id] });
   const group = bookingListOperation.name.split('.')[0] ?? 'bookings';
   const booking = program
     .command(group)
