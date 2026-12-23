@@ -1,7 +1,18 @@
 id: m5-receptionist-types
 epic: cardea-s3-memory-rules
 title: 'Receptionist types that behave differently: incoming calls only, full, internal call centre'
-status: pending
+status: done
+ticket: PANT-2378
+proof:
+- apps/receptionist/test/types/incoming-only.test.ts
+- apps/receptionist/test/types/accounts.test.ts
+- apps/receptionist/test/types/spoof.test.ts
+- apps/receptionist/test/types/other-contact.test.ts
+- apps/receptionist/test/types/floor.test.ts
+- apps/receptionist/test/types/accounts-mcp.test.ts
+- apps/receptionist/test/types/wizard.test.ts
+- apps/receptionist/test/types/account-ops.test.ts
+- apps/receptionist/test/types/table.test.ts
 complexity: large
 methodology: bdd
 depends_on:

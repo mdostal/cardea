@@ -1,7 +1,11 @@
 id: s6-replies-that-wait
 epic: cardea-s6-mail-and-sellers
 title: Replies that wait for the operator
-status: pending
+status: done
+ticket: PANT-2619
+proof:
+- apps/receptionist/test/channels/text/replies-hold.test.ts
+- apps/receptionist/test/control/parity.test.ts
 complexity: medium
 methodology: bdd
 depends_on: []

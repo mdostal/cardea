@@ -28,7 +28,7 @@ const STUDIO = [
 
 // What setup reports of a new receptionist in this build: the capabilities with no adapter yet,
 // and nothing wrong.
-const NOTES = ['unavailable: stt, email', 'problems: none'];
+const NOTES = ['unavailable: email', 'problems: none'];
 
 const cleanup: (() => Promise<void> | void)[] = [];
 let savedUmask: number;

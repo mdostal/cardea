@@ -1,7 +1,11 @@
 id: m6-mnemosyne-adapter
 epic: cardea-s5-caller-memory
 title: Mnemosyne as the memory of an install
-status: pending
+status: done
+ticket: PANT-2584
+proof:
+- apps/receptionist/test/adapters/memory/mnemosyne.test.ts
+- apps/receptionist/test/adapters/memory/mnemosyne-outage.test.ts
 complexity: high
 methodology: bdd
 depends_on:

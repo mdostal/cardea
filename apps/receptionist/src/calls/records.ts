@@ -7,6 +7,7 @@ import type { ComparisonRow } from '../contracts/notes-source.js';
 import type { CallOutcome } from '../contracts/outcome.js';
 import type { CallEvent } from '../events/sqlite-event-store.js';
 import type { AuditActor } from '../log/audit.js';
+import type { CallScore } from './judge.js';
 import type { CallUsage } from './usage.js';
 
 /** A stored message as the operations read it (s1-call-records-ops). Caller fields are untrusted text. */
@@ -89,6 +90,12 @@ export interface StoredTurn {
   speaker?: string;
 }
 
+/** The notes job of a call as stored (PANT-3308): `result` is set once the state is `written`. */
+export interface CallNotesRow {
+  state: 'waiting' | 'written' | 'failed';
+  result: string | null;
+}
+
 /** Operator rating of a finished call or meeting (s7-call-review, D63). */
 export const CALL_REVIEW_RATINGS = ['good', 'needs_work'] as const;
 export type CallReviewRating = (typeof CALL_REVIEW_RATINGS)[number];
@@ -107,6 +114,14 @@ export interface StoredCallReview {
   updatedAt: string;
 }
 
+/** The scorecard of a finished call (PANT-3286). Its quotes and reasons are untrusted text. */
+export interface StoredCallScore {
+  callId: string;
+  judgeModel: string;
+  judgedAt: string;
+  result: CallScore;
+}
+
 /** One receptionist's calls and messages, read from its own database file only (D10). */
 export interface CallRecordsAccess {
   listMessages(opts: { unreadOnly: boolean; limit: number }): Promise<StoredMessage[]>;
@@ -119,6 +134,8 @@ export interface CallRecordsAccess {
   ): Promise<{ readAt: string; changed: boolean } | undefined>;
   listCalls(opts: { limit: number }): Promise<StoredCall[]>;
   comparison?(id: string): Promise<ComparisonRow | undefined>;
+  /** The notes job of a call (PANT-3308); undefined when none was queued. `result` is a JSON `CallNotes`. */
+  notes?(id: string): Promise<CallNotesRow | undefined>;
   getCall(id: string): Promise<{ call: StoredCall; turns: StoredTurn[] } | undefined>;
   /** The kept conversation events of a call with `seq > afterSeq`, oldest first; undefined when no such call. */
   listEvents(callId: string, afterSeq: number, limit: number): Promise<CallEvent[] | undefined>;
@@ -133,4 +150,10 @@ export interface CallRecordsAccess {
   getReview(callId: string): Promise<StoredCallReview | undefined>;
   /** Lists call reviews, newest first, optionally filtered by rating and/or tag. */
   listReviews(opts: { rating?: CallReviewRating; tag?: CallReviewTag; limit: number }): Promise<StoredCallReview[]>;
+  /** Titles the caller of this call must not hear: other meetings and other people's bookings (PANT-3286). */
+  privateTitles(callId: string): Promise<string[]>;
+  /** Stores or replaces a call's score; false when the call's text was erased meanwhile, and nothing is kept. */
+  saveScore(score: StoredCallScore): Promise<boolean>;
+  /** The score of one call, or undefined when it has not been judged. */
+  getScore(callId: string): Promise<StoredCallScore | undefined>;
 }

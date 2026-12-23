@@ -1,7 +1,11 @@
 id: f1-licence-template
 epic: cardea-s0-foundation
 title: Add the MIT licence, the PR template and .env.example
-status: pending
+status: done
+ticket: PANT-2202
+proof:
+- test/scripts/licence.test.ts
+- test/scripts/scan.test.ts
 complexity: small
 methodology: bdd
 depends_on: []

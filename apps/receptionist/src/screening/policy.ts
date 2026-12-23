@@ -1,7 +1,7 @@
 // The screening policy the host plugs into the engine (s1-screening-policy):
 // the trusted rules, the action gate and the opening line, all from one
 // operator config.
-import type { ConversationState, DecisionAction } from '@cardea/conversation';
+import type { ConversationState, DecisionAction, TrustedRules } from '@cardea/conversation';
 import type { ScreeningConfig, ScreeningPolicy } from '../contracts/index.js';
 import { createActionGate, type PolicyGate, sanitiseFacts } from './gate.js';
 import { nextRequiredQuestion, progressNotice } from './progress.js';
@@ -24,6 +24,8 @@ export interface ScreeningPolicyHandle extends ScreeningPolicy {
   nextRequiredQuestion(facts: Readonly<Record<string, unknown>>, known?: ReadonlySet<string>): string | undefined;
   /** Fact keys the model may record besides the screening question ids. */
   readonly factKeys?: readonly string[];
+  /** Every rules text `rules` may give in this conversation, when there is more than one (`meetings.stance` `auto`). */
+  readonly rulesTexts?: readonly TrustedRules[];
   /** Skip the phone host's screening prompts and reply shaping when taking part. */
   readonly takingPart?: boolean;
 }
@@ -47,11 +49,17 @@ export function createScreeningPolicy(config: ScreeningConfig, answering?: Answe
  * meeting ends, when it is asked to, or when the operator says so (PANT-2716), never because somebody
  * said they were dropping off. With the stance `meeting` it takes part instead: no screening question is
  * asked, only an opted-in appointment request may pass, and the notice says whether a name is already recorded.
+ * With the stance `host` (PANT-3281) it runs the meeting: ending its part and taking a message pass too, and
+ * nobody is put through.
+ *
+ * `stance` as a function is `meetings.stance` `auto`: read at every use, so that a meeting that grows from one
+ * other person to several changes from the host's rules and gate to the guest's, both at once.
  */
 export function meetingScreeningPolicy(
   openingLine: (mode: 'screen' | 'message_only') => string,
-  stance: MeetingStance,
+  stance: MeetingStance | (() => 'host' | 'meeting'),
 ): (config: ScreeningConfig, answering?: AnsweringRules) => ScreeningPolicyHandle {
+  if (typeof stance === 'function') return changingPolicy(openingLine, stance);
   return (config, answering) => {
     const handle = policyOver(config, createMeetingRulesProvider(config, answering, stance), openingLine);
     const { gate: screening } = handle;
@@ -63,8 +71,11 @@ export function meetingScreeningPolicy(
     return Object.freeze({
       ...handle,
       gate: Object.assign(
-        (action: DecisionAction, state: ConversationState, known?: ReadonlySet<string>) => {
+        (action: DecisionAction, state: ConversationState, known?: ReadonlySet<string>): DecisionAction | null => {
+          // What a host may do. A time is only ever requested here, and no question has to be answered first.
+          if (stance === 'host' && (action.type === 'end' || action.type === 'take_message')) return action;
           if (!answering?.booking || action.type !== 'select') return null;
+          if (stance === 'host') return { type: 'select', optionId: action.optionId };
           const checked = screening(action, state, known);
           return checked?.type === 'select' ? checked : null;
         },
@@ -74,6 +85,30 @@ export function meetingScreeningPolicy(
       nextRequiredQuestion: () => undefined,
       takingPart: true,
       factKeys: [NAME_FACT],
+    });
+  };
+}
+
+/** Host or guest, as `stance` says at the moment: the rules and the gate always come from the same one. */
+function changingPolicy(
+  openingLine: (mode: 'screen' | 'message_only') => string,
+  stance: () => 'host' | 'meeting',
+): (config: ScreeningConfig, answering?: AnsweringRules) => ScreeningPolicyHandle {
+  return (config, answering) => {
+    const host = meetingScreeningPolicy(openingLine, 'host')(config, answering);
+    const guest = meetingScreeningPolicy(openingLine, 'meeting')(config, answering);
+    const now = () => (stance() === 'host' ? host : guest);
+    return Object.freeze({
+      ...guest,
+      rules: () => now().rules(),
+      rulesTexts: Object.freeze([host.rules(), guest.rules()]),
+      // The rules the conversation began with, as its record names them.
+      rulesHash: now().rulesHash,
+      gate: Object.assign(
+        (action: DecisionAction, state: ConversationState, known?: ReadonlySet<string>) =>
+          now().gate(action, state, known),
+        { check: guest.gate.check },
+      ),
     });
   };
 }

@@ -51,6 +51,15 @@ export type GoogleMeetChromeMode = (typeof GOOGLE_MEET_CHROME_MODES)[number];
 export const MEET_CAMERA_MODES = ['stills', 'character.live-face'] as const;
 export type MeetCameraMode = (typeof MEET_CAMERA_MODES)[number];
 
+/**
+ * How the receptionist hears and speaks in a Google Meet. `captions`: Meet's captions are the turns and the
+ * receptionist's lines are spoken into the meeting. `voice_runtime`: with LiveKit as the voice runtime, the
+ * bot page joins a LiveKit room of its own, publishes what the meeting hears there and plays the agent's
+ * voice into the meeting (s1-livekit-meetings); captions still name who spoke.
+ */
+export const MEET_SPEECH_MODES = ['captions', 'voice_runtime'] as const;
+export type MeetSpeechMode = (typeof MEET_SPEECH_MODES)[number];
+
 export const MeetBrowserSettingsSchema = z.strictObject({
   /** Where the bot listens. The name says the rule, because a refusal names the setting only. */
   google_account: z.email().toLowerCase().optional(),
@@ -75,6 +84,8 @@ export const MeetBrowserSettingsSchema = z.strictObject({
    * voice, with the images whenever a frame misses the 15 fps budget (PANT-3170, a prototype).
    */
   meet_camera: z.enum(MEET_CAMERA_MODES).default('stills'),
+  /** How it hears and speaks in Google Meet (`MEET_SPEECH_MODES`); `captions` is today's way and the default. */
+  speech: z.enum(MEET_SPEECH_MODES).default('captions'),
   /**
    * Where the Google Meet Chrome draws (display.ts, PANT-3218). `auto` (the default): the service's hidden
    * display, gamescope's headless backend where there is a Vulkan device, else Xvfb, and the service's own

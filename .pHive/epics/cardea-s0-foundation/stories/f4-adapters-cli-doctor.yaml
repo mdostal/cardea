@@ -2,7 +2,13 @@ id: f4-adapters-cli-doctor
 epic: cardea-s0-foundation
 title: Application capabilities, static adapter list, adapters commands, doctor aggregation and boundary
   tests
-status: pending
+status: done
+ticket: PANT-2225
+proof:
+- apps/receptionist/test/adapters/adapters-cli.test.ts
+- apps/receptionist/test/adapters/doctor-aggregation.test.ts
+- apps/receptionist/test/boundary/adapter-imports.test.ts
+- apps/receptionist/test/boundary/no-dynamic-loading.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

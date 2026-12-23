@@ -8,7 +8,6 @@ depends_on:
 - s14-connections
 wave: S14-W2
 action_id: S14-03
-ticket: TBD
 description: |
   WHAT. Optional non-text fields on `CalendarEvent` (`provider_id`, `block_mark`, `all_day`, `transparency`, `self_response`), all-day events opt-in on `list`, a `rate_limited` read error, and receptionist-facing readers that drop marked blocks from `list()`.
   WHY. PANT-2553 asks 3 and 5. Grill G1, G2, G5: the read contract today cannot carry the loop guard or the counts.

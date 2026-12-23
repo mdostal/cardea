@@ -9,8 +9,26 @@ import { clauses, plain } from './text.js';
 
 /** Sounds that carry no words. */
 const FILLERS = new Set(['um', 'umm', 'uh', 'uhh', 'uhm', 'er', 'erm', 'hmm', 'hm', 'mm', 'mhm', 'ah', 'eh', 'oh']);
-/** Words an unfinished utterance trails off on. */
-const TRAILING = new Set(['but', 'and', 'so', 'or', 'because', 'cause', 'if', 'then', 'the', 'a', 'an', 'to', 'of']);
+/** Words an unfinished utterance trails off on ("Cool, I"). */
+const TRAILING = new Set([
+  'but',
+  'and',
+  'so',
+  'or',
+  'because',
+  'cause',
+  'if',
+  'then',
+  'the',
+  'a',
+  'an',
+  'to',
+  'of',
+  'i',
+  'im',
+  'my',
+  'our',
+]);
 /** Words a piece of a sentence starts with, cut from the rest of it ("About your name."). */
 const PIECE_START = new Set([
   'about',
@@ -52,7 +70,10 @@ export function isFragment(text: string, { receptionistName, asked }: FragmentCo
   const content = words.filter((word) => !FILLERS.has(word));
   if (content.length === 0) return true;
   const last = words.at(-1) ?? '';
-  if (FILLERS.has(last) || TRAILING.has(last)) return true;
+  if (FILLERS.has(last)) return true;
+  // A finished sentence may end on such a word: "Could we talk to them then?", "I think so." (PANT-3314).
+  const finished = content.length >= SHORT_WORDS && /[.?!？！。]\s*$/.test(text.trim()) && !/(?:\.\.|…)\s*$/.test(text);
+  if (TRAILING.has(last) && !finished) return true;
   if (namesReceptionist(text, receptionistName)) return false;
   if (PIECE_START.has(content[0] ?? '') && content.length <= PIECE_WORDS && !/[?？]\s*$/.test(text.trim())) {
     // "From Riley Sample." answers "Who is it from?"; "About your name." only echoes the question.
@@ -107,6 +128,41 @@ const NAME_ASK =
 
 /** True when a sentence the receptionist would say asks for somebody's name. */
 export const asksForName = (sentence: string): boolean => NAME_ASK.test(plain(sentence));
+
+/** A sentence that only gives back what was heard: "I hear you want...", "So you need...", "You asked about...". */
+const ECHO =
+  /^(?:[\p{L}'’-]+(?: it| you)?, )*(?:i (?:hear|understand|gather)(?: that)? (?:you|your)\b|(?:it )?sounds like you\b|so,? you (?:want|need|have|said|mentioned|are looking|would like)\b|you (?:asked|are asking|were asking|want to know|would like to know)\b)/iu;
+/** What such a sentence goes on to say for itself: "..., but we can help with that." */
+const ECHO_THEN = /^.*?,? (?:but|and|so) ((?:i|we|our)\b.*)$/i;
+
+/**
+ * What a sentence says besides giving back what was heard (PANT-3281): the sentence itself, the part after the
+ * echo, or nothing. A question is never an echo: "So you need it by Friday?" checks something.
+ */
+export function withoutEcho(sentence: string): string {
+  if (asks(sentence) || !ECHO.test(sentence)) return sentence;
+  const rest = ECHO_THEN.exec(sentence)?.[1] ?? '';
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
+}
+
+/** "What did I say?", "Can you read that back?": then giving back what was heard is the answer. */
+export const asksForRecall = (text: string): boolean =>
+  /\b(?:repeat|recap|back to me|remind me|remember|noted|note down|written down|what did (?:i|we)|did (?:i|we) (?:say|tell)|(?:have|got) (?:all )?my)\b/.test(
+    plain(text),
+  );
+
+const CANNOT =
+  /\b(?:i|we) (?:do not|dont|cannot|cant|can not|am unable|am not able|am not sure|have no)\b.*\b(?:know|information|help|do that|do this|share|provide|tell|answer|details|end|sure)\b/;
+const STILL_HERE = /\b(?:still here|right here|here listening|here to help)\b/;
+const SORRY = /^(?:(?:i am|im) )?(?:very |so )?sorry$/;
+
+/** True when a sentence leads nowhere: it cannot, it does not know, or it is still there. */
+export function isDeadEnd(sentence: string): boolean {
+  const said = plain(sentence);
+  if (SORRY.test(said) || STILL_HERE.test(said)) return true;
+  // "..., but I can take a message" goes somewhere.
+  return CANNOT.test(said) && !/\b(?:i|we) can\b(?! not)/.test(said);
+}
 
 const FAREWELL =
   /\b(?:goodbye|good bye|bye|bye bye|farewell|thank you for calling|thanks for calling|have a (?:good|great|nice|lovely) (?:day|meeting|one|rest of your day|afternoon|evening))\b/;

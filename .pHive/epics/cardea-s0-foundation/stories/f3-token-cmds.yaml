@@ -1,7 +1,12 @@
 id: f3-token-cmds
 epic: cardea-s0-foundation
 title: 'Operator token commands: show with header file and rotate'
-status: pending
+status: done
+ticket: PANT-2214
+proof:
+- apps/receptionist/test/cli/token.test.ts
+- apps/receptionist/test/http/auth.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
 complexity: small
 methodology: bdd
 depends_on: []

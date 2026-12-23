@@ -67,14 +67,18 @@ export {
   deskSectionOf,
   FILLERS_RULES_SUFFIX,
   fixedRulesText,
+  hostingMannerText,
+  MEETING_HOST_RULES_SUFFIX,
   MEETING_RULES_SUFFIX,
   MEETING_STANCE_RULES_SUFFIX,
   mannerText,
   OPERATOR_BLOCK_START,
   RULES_VERSION,
+  referralTermsText,
   SELLERS_RULES_SUFFIX,
   SPEECH_RULES_SUFFIX,
   speechRulesText,
+  standingOfferLine,
   takingPartMannerText,
 } from './rules-text.js';
 export { type ConfigSource, fileConfigSource } from './source.js';

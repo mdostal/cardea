@@ -69,6 +69,20 @@ const EXISTING_LINE = {
 };
 
 /** Minimal valid input + output for each mutating operation so the parameterised test covers every one. */
+const TEST_CALL_BRIEF = {
+  id: 'tc_000000000001',
+  created_at: '2026-12-22T10:00:00.000Z',
+  starts_at: '2026-12-29T10:00:00Z',
+  minutes: 15,
+  booking_id: 'bk_000000000001',
+  items: [{ id: 'human', try: 'Ask whether it is a person.', expect: 'It says it is an AI receptionist.' }],
+  pass_numbers: ['70 or more of 100 overall, and no area under 50.'],
+  news: ['This is the first test call.'],
+  last_score: null,
+  went_ahead: null,
+  result: null,
+};
+
 const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<string, unknown> | unknown[] }> = {
   init: {
     input: { receptionist: 'studio', brand: 'Example Studio', blurb: 'Test receptionist' },
@@ -77,6 +91,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   'receptionist.add': {
     input: { slug: 'studio', brand: 'Example Studio', blurb: 'Test receptionist' },
     output: { slug: 'studio', recovered: false, next: 'cardea start' },
+  },
+  'setup.apply': {
+    input: { slug: 'studio', answers: {} },
+    output: { slug: 'studio', changed: false, summary: 'No changes.' },
   },
   'scenario.apply': {
     input: { scenario: 'brand: Example\nreceptionists: [{slug: front, levels: [public]}]' },
@@ -169,6 +187,36 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       written: false,
       fixture: '{"name":"reviewed call call-1","caller":[],"model":[],"expect":{"outcome":"ended"}}\n',
       replay: { met: true, failures: [] },
+    },
+  },
+  'calls.judge': {
+    input: { slug: 'studio', id: 'call-1' },
+    output: {
+      call_id: 'call-1',
+      score: {
+        score: 33,
+        before_floors: 33,
+        judge_model: 'llm.example/strong-1',
+        judged_at: '2026-01-01T00:00:00.000Z',
+        floors: [],
+        areas: [{ area: 'manner', weight: 5, score: 30, measured: 30, marks: [] }],
+        facts: {
+          reply_seconds_median: 1.1,
+          reply_seconds_slowest: 1.2,
+          replies: 1,
+          echoing_replies: 0,
+          opening_seconds: null,
+          opening_repeats: 0,
+          questions_asked: 0,
+          offers: 0,
+          knowledge_used: 0,
+          questions_heard: 0,
+          unanswered_questions: 0,
+          end_requests_refused: 0,
+          seconds_to_close: null,
+        },
+        dropped: 0,
+      },
     },
   },
   'calls.live.say': {
@@ -788,6 +836,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', id: 'meeting-1', contact: 'draft-1', field: 'role', value: 'Designer' },
     output: { id: 'draft-1', state: 'draft' },
   },
+  'meetings.followup.build': {
+    input: { slug: 'studio', id: 'meeting-1' },
+    output: { people: 1, fits: 0, incomplete: false },
+  },
   'meetings.chat.import': {
     input: { slug: 'studio', chat: { name: 'chat.txt', text: 'Ada Example\n10:00 AM\nHello' }, meeting: 'meeting-1' },
     output: {
@@ -819,6 +871,22 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       changed: 0,
       meetings: { held: 1 },
     },
+  },
+  'meetings.test_call': {
+    input: { slug: 'studio', start: '2026-12-29T10:00:00Z', tester: { name: 'Ada Example', email: 'ada@example.com' } },
+    output: {
+      brief: TEST_CALL_BRIEF,
+      invitation: 'Test call with studio, about 15 minutes.',
+      booking_state: 'pending',
+    },
+  },
+  'meetings.test_call.result': {
+    input: { slug: 'studio', call_id: 'call-0001' },
+    output: { brief: TEST_CALL_BRIEF, for_tester: 'Test call with studio: not scored yet.' },
+  },
+  'meetings.test_call.correct': {
+    input: { slug: 'studio', brief: 'tc_000000000001', item: 'human', mark: 'passed' },
+    output: { brief: TEST_CALL_BRIEF, for_tester: 'Test call with studio: not scored yet.' },
   },
   'booking.approve': {
     input: { slug: 'studio', id: 'bk_000000000001' },
@@ -1086,6 +1154,28 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', id: 'opening-hours' },
     output: { id: 'opening-hours', removed: true },
   },
+  'knowledge.draft': {
+    input: { slug: 'studio', from: { name: 'about.md', text: 'We design signs.' } },
+    output: {
+      receptionist: 'studio',
+      draft: '0123456789abcdef',
+      source: 'about.md',
+      created_at: '2026-01-01T00:00:00.000Z',
+      left_out: 0,
+      entries: [],
+      next: 'cardea knowledge approve studio 0123456789abcdef',
+    },
+  },
+  'knowledge.approve': {
+    input: { slug: 'studio', draft: '0123456789abcdef' },
+    output: {
+      receptionist: 'studio',
+      published: ['opening-hours'],
+      unchanged: [],
+      answering: false,
+      next: 'cardea settings rules show studio',
+    },
+  },
   'knowledge.import': {
     input: { slug: 'studio', file: { name: 'faq.yaml', text: 'version: 1\nentries: []\n' }, dry_run: true },
     output: { file: 'faq.yaml', dry_run: true, added: [], updated: [], unchanged: [], removed: [], made_public: [] },
@@ -1260,10 +1350,12 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
 };
 
 describe('control/audit-via (B6b.10)', () => {
-  it('each mutating operation audits its surface', async () => {
+  it('finds mutating operations in the registry', () => {
     expect(MUTATING_OPS.length).toBeGreaterThan(0);
+  });
 
-    for (const op of MUTATING_OPS) {
+  for (const op of MUTATING_OPS) {
+    it(`audits each enabled surface for ${op.name}`, async () => {
       const fixture = FIXTURES[op.name];
       expect(fixture, `missing fixture for mutating op ${op.name}`).toBeDefined();
 
@@ -1340,9 +1432,10 @@ describe('control/audit-via (B6b.10)', () => {
         rows.map((r) => r.via),
         `${op.name} audited vias`,
       ).toEqual(expectedVias);
-    }
+    });
+  }
 
-    // Also verify approval audit kinds copy `requesting_surface` into `via`.
+  it('copies requesting_surface into via for approval requests', async () => {
     const home = makeHome();
     const sys = await openSystemStore(home);
     await sys.close();

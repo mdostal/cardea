@@ -1,6 +1,6 @@
 name: cardea-s7-call-quality
 title: 'Its calls get better: compared with Circleback, reviewed, and turned into tests'
-status: planned
+status: in_progress   # s7-turn-times (PANT-3310) and s7-recording-playback (PANT-3311) are open
 target_codebase: .
 methodology: bdd
 depends_on_epic: cardea-s2-meetings
@@ -18,6 +18,18 @@ tracks:
     stories:
     - s7-circleback-compare
     - s7-call-review
+    - s7-review-regression-fixtures
+  V:
+    name: Voice and manner
+    stories:
+    - s7-warm-never-pushover
+    - s7-room-sound
+  N:
+    name: Notes like a note taker (PANT-3308)
+    stories:
+    - s7-call-notes
+    - s7-turn-times
+    - s7-recording-playback
 critical_path:
 - s7-circleback-compare
 grill:

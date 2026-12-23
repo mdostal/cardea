@@ -1,9 +1,17 @@
 // `cardea meetings …`: thin wrappers over the meetings operations (meetings plan 4.10). The link or the
 // number and digits of `join` are typed at the prompt or read from a file: never on a command line,
 // which stays in the shell's history and shows in the list of processes.
-import type { Command } from 'commander';
+import { type Command, InvalidArgumentError } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
-import { approve, editContact, extract, list, reject } from '../../operations/ops/meeting-contacts.js';
+import {
+  approve,
+  editContact,
+  extract,
+  followUpBuild,
+  followUpShow,
+  list,
+  reject,
+} from '../../operations/ops/meeting-contacts.js';
 import {
   joinerSignIn,
   joinerStatus,
@@ -40,6 +48,12 @@ import {
   meetingsModeOperation,
 } from '../../operations/ops/meetings-networking.js';
 import { meetingsSyncOperation } from '../../operations/ops/meetings-sync.js';
+import {
+  meetingsTestCallCorrectOperation,
+  meetingsTestCallOperation,
+  meetingsTestCallResultOperation,
+  meetingsTestCallsOperation,
+} from '../../operations/ops/meetings-test-call.js';
 
 const slug = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
 const id = { name: 'id', field: 'id', description: 'the meeting id, from cardea meetings list' } as const;
@@ -48,6 +62,15 @@ const adapter = {
   field: 'adapter',
   description: 'the id of an adapter that joins meetings, for example channel.example',
 } as const;
+
+/** `--tester "Name <name@example.com>"`: who tries the receptionist out. */
+function parseTester(value: string): { name: string; email: string } {
+  const match = /^\s*(.+?)\s*<\s*([^<>\s]+)\s*>\s*$/.exec(value);
+  if (!match?.[1] || !match[2]) {
+    throw new InvalidArgumentError(`write it as "Name <address>", not ${JSON.stringify(value)}`);
+  }
+  return { name: match[1], email: match[2] };
+}
 
 export function registerCommands(program: Command): void {
   const meetings = program.command('meetings').description('See, approve, join and leave meetings.');
@@ -88,6 +111,44 @@ export function registerCommands(program: Command): void {
     options: [{ flags: '--handed-over', field: 'handed_over', description: 'you are in the meeting yourself now' }],
   });
   registerOperationCommand(meetings, meetingsOpenOperation, { name: 'open', arguments: [slug, id] });
+  // Test calls with a brief (PANT-3288).
+  registerOperationCommand(meetings, meetingsTestCallOperation, {
+    name: 'test-call',
+    arguments: [slug],
+    options: [
+      { flags: '--start <time>', field: 'start', description: 'when it starts, an ISO 8601 time with its offset' },
+      {
+        flags: '--tester <who>',
+        field: 'tester',
+        description: 'who tries it out, as "Name <address>"',
+        parse: parseTester,
+      },
+      { flags: '--minutes <n>', field: 'minutes', description: 'how long it takes (default 15)', parse: Number },
+      {
+        flags: '--rehearsal <call-id>',
+        field: 'rehearsal',
+        description: 'the scored call that counts as the rehearsal',
+      },
+      { flags: '--go-ahead', field: 'go_ahead', description: 'book it although the check or the rehearsal fails' },
+    ],
+  });
+  registerOperationCommand(meetings, meetingsTestCallsOperation, { name: 'test-calls', arguments: [slug] });
+  registerOperationCommand(meetings, meetingsTestCallResultOperation, {
+    name: 'test-call-result',
+    arguments: [slug, { name: 'call', field: 'call_id', description: 'the call id, from cardea calls list' }],
+    options: [
+      { flags: '--brief <id>', field: 'brief', description: 'the test call; default the newest without a result' },
+    ],
+  });
+  registerOperationCommand(meetings, meetingsTestCallCorrectOperation, {
+    name: 'test-call-correct',
+    arguments: [
+      slug,
+      { name: 'brief', field: 'brief', description: 'the test call id, from cardea meetings test-calls' },
+      { name: 'item', field: 'item', description: 'the thing to try, for example human' },
+      { name: 'mark', field: 'mark', description: 'passed, failed or not_tried' },
+    ],
+  });
   // Networking mode (PANT-2766).
   registerOperationCommand(meetings, meetingsModeOperation, {
     name: 'mode',
@@ -240,4 +301,9 @@ export function registerCommands(program: Command): void {
     arguments: [slug, id, contact, { name: 'field', field: 'field', description: 'field to correct' }],
     options: [{ flags: '--from <file>', field: 'value', description: 'file holding the corrected text', read: 'text' }],
   });
+  const followup = meetings
+    .command('followup')
+    .description('Build and read the ranked follow-up packet of a meeting. Cardea never sends the drafts.');
+  registerOperationCommand(followup, followUpBuild, { name: 'build', arguments: [slug, id] });
+  registerOperationCommand(followup, followUpShow, { name: 'show', arguments: [slug, id] });
 }

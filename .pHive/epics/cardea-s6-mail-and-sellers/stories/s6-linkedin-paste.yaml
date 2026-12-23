@@ -1,7 +1,10 @@
 id: s6-linkedin-paste
 epic: cardea-s6-mail-and-sellers
 title: 'LinkedIn: paste a message, get a reply to send'
-status: pending
+status: done
+ticket: PANT-2624
+proof:
+- apps/receptionist/test/adapters/channel/linkedin-paste.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

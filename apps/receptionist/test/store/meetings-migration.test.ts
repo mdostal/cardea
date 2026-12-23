@@ -35,7 +35,12 @@ describe('migration 0011 (J3.28)', () => {
         await raw.all<{ name: string }>("select name from sqlite_master where type = 'table' and name like 'meeting%'")
       ).map((row) => row.name);
     expect(await tables()).toEqual([]);
-    await recordCall(Object.assign(raw, { receptionistId: a.id, slug: a.slug }), callWithMessage(1));
+    // Recording off: today's writer queues no notes job (0048), whose table this old file does not have yet.
+    const first = callWithMessage(1);
+    await recordCall(Object.assign(raw, { receptionistId: a.id, slug: a.slug }), {
+      ...first,
+      facts: { ...first.facts, recordingState: 'off' },
+    });
     const calls = await raw.all<Record<string, unknown>>('select * from calls');
     const messages = await raw.all('select * from messages');
     expect([calls.length, messages.length]).toEqual([1, 1]);
@@ -54,6 +59,7 @@ describe('migration 0011 (J3.28)', () => {
       'meeting_chat',
       'meeting_contacts',
       'meeting_fallbacks',
+      'meeting_followups',
       'meeting_intro',
       'meeting_networking',
       'meeting_states',

@@ -1,0 +1,41 @@
+id: s7-recording-playback
+epic: cardea-s7-call-quality
+title: Play the recording from any line of the transcript
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s7-turn-times
+wave: S7-W3
+action_id: S7-05
+description: |
+  WHAT. On the call page, a call recorded as audio has a player, and each transcript line has a play button that starts the recording at that line. WHY. A note taker lets you hear what was said; the transcript can be wrong. Asked by the operator on 2026-12-22 (PANT-3308).
+
+  IN SCOPE.
+  - A `recording` capability method `fetch(recordingId)` that streams the audio from the carrier (`channel.phone-twilio` first) with the key in the secret store. Nothing is copied to disk; the retention sweep keeps deleting at the carrier as today.
+  - An operator-listener-only route that streams one recording of one call to a session holding `read_sensitive`, with range requests so the browser can seek. Never on the public listener. The API and MCP surfaces carry a written exclusion (binary audio), and `calls recording <id> --out <file>` saves it on the CLI.
+  - The lead between the call's start and the recording's start, stored when the recording starts, so a line's offset maps onto the audio.
+  - In the UI: an `<audio>` player, a play button per line with a time, and the line being played marked.
+  - A call with no audio says "Transcript only" and shows no player.
+
+  SHARED RULES. Text from outside (what a caller or sender said or wrote, a provider's error text, notes from another tool) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'S7.40 — Given a call with a fake carrier recording, When the operator plays line 3, Then the audio starts at that line''s offset less the lead. Test: `apps/operator-ui/test/call-playback.test.tsx`'
+- 'S7.41 — Given a token without `read_sensitive` or a request on the public listener, When the recording is asked for, Then it is refused. Test: `apps/receptionist/test/recording/playback-route.test.ts`'
+- 'S7.42 — Given a range request, When the recording is streamed, Then the answer is 206 with that range. Test: `apps/receptionist/test/recording/playback-route.test.ts`'
+- 'S7.43 — Given the parity test, When it runs, Then the recording operation is on the CLI and has a written exclusion for the API and MCP. Test: `apps/receptionist/test/control/parity.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/recording/twilio-recorder.ts
+  - apps/receptionist/src/http
+  - apps/receptionist/src/calls/records.ts
+  - apps/operator-ui/src/screens/CallDetail.tsx
+design_decisions:
+- Streamed from the carrier on demand, not copied: one copy of the audio, deleted by the existing sweep.
+risks:
+- Meetings and browser voice keep no audio today (docs/recording.md); playback is for phone calls until local capture records audio.
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D63)
+- docs/recording.md

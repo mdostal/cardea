@@ -1,0 +1,325 @@
+# Merged tickets that have no story file because they add no behaviour of their own.
+# scripts/story-status.mjs (run by docs-check) fails on a merged ticket that has neither a story
+# file nor an entry here. A feature always gets a story file with a proving test.
+tickets:
+  PANT-2194:
+    kind: epic
+    why: "Epic ticket for joining meetings; its work is in the stories of cardea-s2-meetings."
+  PANT-2195:
+    kind: epic
+    why: "Epic ticket for text channels; its work is in the stories of cardea-s3-channels."
+  PANT-2196:
+    kind: epic
+    why: "Epic ticket for deeper memory and response rules; its work is in the stories of cardea-s3-memory-rules."
+  PANT-2255:
+    kind: plan
+    why: "Amended the foundation plan for D44 (no GitHub Actions, local verify)."
+  PANT-2261:
+    kind: plan
+    why: "Plan correction for D45 (providers come from the wizard)."
+  PANT-2282:
+    kind: plan
+    why: "Planned the first working receptionist stories."
+  PANT-2302:
+    kind: plan
+    why: "Planned the operator UI stories."
+  PANT-2544:
+    kind: plan
+    why: "Recorded D49 to D56 and planned the daily-use epic."
+  PANT-2617:
+    kind: plan
+    why: "Planned epics s6 to s8 and recorded D61 to D64."
+  PANT-2668:
+    kind: plan
+    why: "Planned the character epic s9 and recorded D65 to D67."
+  PANT-2682:
+    kind: plan
+    why: "Planned epic s10, live meetings."
+  PANT-2696:
+    kind: plan
+    why: "Planned epics s11 and s12 and recorded D73 to D77."
+  PANT-2936:
+    kind: plan
+    why: "Planned epic s13, the inbound desk, and recorded D86 to D88."
+  PANT-2330:
+    kind: decision
+    why: "Recorded D46 to D48."
+  PANT-2616:
+    kind: decision
+    why: "Recorded D58 to D60."
+  PANT-2693:
+    kind: decision
+    why: "Recorded D68 to D72."
+  PANT-2721:
+    kind: decision
+    why: "Recorded D79 and D80."
+  PANT-2879:
+    kind: decision
+    why: "Recorded D81 (contacts go to Rolodex)."
+  PANT-2262:
+    kind: study
+    why: "Brand system and brand guide; documents only."
+  PANT-2299:
+    kind: study
+    why: "Design tokens and their preview page; documents only."
+  PANT-2574:
+    kind: study
+    why: "Memory study (docs/research/memory-study.md)."
+  PANT-2692:
+    kind: study
+    why: "Carrier cost-benefit study (docs/research/carriers.md)."
+  PANT-2342:
+    kind: fix
+    why: "Adapter id grammar accepts voice_runtime ids."
+  PANT-2344:
+    kind: fix
+    why: "secrets.local accepts values with = and /."
+  PANT-2351:
+    kind: fix
+    why: "Personal-data scan catches a committed secrets file and instance home."
+  PANT-2384:
+    kind: fix
+    why: "First real-model conversation fixes."
+  PANT-2399:
+    kind: fix
+    why: "Unconfirmed recording stop is not reported as stopped."
+  PANT-2406:
+    kind: fix
+    why: "A talking caller is not cut off as silent."
+  PANT-2407:
+    kind: fix
+    why: "Removing a receptionist on a call keeps the call files."
+  PANT-2408:
+    kind: fix
+    why: "LiveKit silence limit no longer counts speech."
+  PANT-2420:
+    kind: fix
+    why: "Unconfirmed recording stop shown on the ended call and in the audit log."
+  PANT-2427:
+    kind: fix
+    why: "Approval ids that start with a dash can be approved."
+  PANT-2428:
+    kind: fix
+    why: "Hosted models no longer think by default."
+  PANT-2429:
+    kind: fix
+    why: "Taking a message waits for the message."
+  PANT-2431:
+    kind: fix
+    why: "The wizard no longer suggests gemini-flash-latest."
+  PANT-2432:
+    kind: fix
+    why: "Removing a receptionist reports every call."
+  PANT-2503:
+    kind: fix
+    why: "Two database connections in one process no longer block each other."
+  PANT-2504:
+    kind: fix
+    why: "The calendar setup step is reached."
+  PANT-2518:
+    kind: fix
+    why: "adapters list marks unavailable adapters."
+  PANT-2520:
+    kind: fix
+    why: "Slack socket mode hands messages to the receptionist."
+  PANT-2522:
+    kind: fix
+    why: "A refused text channel is not shown as running."
+  PANT-2524:
+    kind: fix
+    why: "Says why the model did not answer; doctor runs beside Cardea."
+  PANT-2533:
+    kind: fix
+    why: "Doctor names the mending command."
+  PANT-2543:
+    kind: fix
+    why: "A receptionist on a Claude model can put a caller through."
+  PANT-2587:
+    kind: fix
+    why: "Removing a receptionist disconnects its chat channels."
+  PANT-2675:
+    kind: fix
+    why: "The message is taken only after the contact details are given."
+  PANT-2678:
+    kind: fix
+    why: "Knowledge level search ranks granted entries and stems."
+  PANT-2679:
+    kind: fix
+    why: "A repeated honest reply is not replaced by the refusal (D52)."
+  PANT-2730:
+    kind: fix
+    why: "Screening answers must answer the question."
+  PANT-2923:
+    kind: fix
+    why: "meetings-chat test no longer matches random ids."
+  PANT-2300:
+    kind: test
+    why: "scripts/verify finds a local Node 24."
+  PANT-2319:
+    kind: test
+    why: "Raised the test timeouts."
+  PANT-2350:
+    kind: test
+    why: "Tunnel test made stable under load."
+  PANT-2365:
+    kind: test
+    why: "operator-ui test timeouts raised."
+  PANT-2405:
+    kind: test
+    why: "Slow-host timeouts in docs and packaging tests."
+  PANT-2516:
+    kind: test
+    why: "Store lock tests no longer judge by the clock."
+  PANT-2605:
+    kind: test
+    why: "Memory test timeout under full-suite load."
+  PANT-2712:
+    kind: test
+    why: "Two load flakes fixed."
+  PANT-2728:
+    kind: test
+    why: "Tests pass with a Cardea already on port 8752 and on macOS."
+  PANT-2731:
+    kind: test
+    why: "verify reruns a crashed test file once."
+  PANT-2814:
+    kind: test
+    why: "Booking test times only the opening line."
+  PANT-2914:
+    kind: test
+    why: "Tests never open a visible browser."
+  PANT-2915:
+    kind: test
+    why: "Wall-clock flake in the remove-live-call test."
+  PANT-2998:
+    kind: test
+    why: "pack.test.ts install tests time out."
+  PANT-3004:
+    kind: test
+    why: "Test helpers never write operator files into the repository."
+  PANT-2585:
+    kind: chore
+    why: "Wizard model suggestion list changed; no new behaviour."
+  PANT-2783:
+    kind: chore
+    why: "Adds the story status and proof check to docs-check and reconciles the epics; proven by test/scripts/story-status.test.ts."
+  PANT-2919:
+    kind: chore
+    why: "Parent ticket; its work merged as PANT-2920 and PANT-2921, which have story files."
+  PANT-3006:
+    kind: chore
+    why: "verify skips the onnxruntime-node CUDA download."
+  PANT-3020:
+    kind: decision
+    why: "Recorded D89 to D91 (three places, planned adapters, renting a server); docs only."
+  PANT-3052:
+    kind: test
+    why: "scripts/new-operator forwards a custom timeout and accepts gtimeout; its test no longer needs GNU timeout."
+  PANT-3049:
+    kind: fix
+    why: "README five-minute demo and scripts/install-rehearsal use a script that forwards the caller; proved by test/e2e/install-rehearsal.test.ts."
+  PANT-3076:
+    kind: fix
+    why: "scripts/copy-assets.mjs removes a stale migration copy from dist; proved by test/scripts/copy-assets.test.ts."
+  PANT-3160:
+    kind: test
+    why: "test/e2e/live-controls-cli.test.ts holds the live call open and polls calls show longer under load; test only."
+  PANT-2744:
+    kind: test
+    why: "macOS script(1) is fed from a cat pipe in the levels suite and new-operator test helper; test only."
+  PANT-2777:
+    kind: plan
+    why: "Grill round 1 across every epic: grill records under .pHive/epics/*/docs/ and .pHive/grill/; planning only."
+  PANT-2809:
+    kind: plan
+    why: "Replanned the s12 phone path (operator address, pairing, push, phone path e2e) and recorded D92."
+  PANT-3002:
+    kind: study
+    why: "GNM-v4 live-face spike note in docs/research/live-face-gnm-v4.md; research only."
+  PANT-3079:
+    kind: chore
+    why: "Reviewer process: a current gate block is the gate result (CLAUDE.md, docs/contributing.md); docs only."
+  PANT-3208:
+    kind: test
+    why: "Sign-out in apps/operator-ui/e2e/real-service.e2e.ts no longer waits on a navigation; test only."
+  PANT-3200:
+    kind: test
+    why: "apps/receptionist/test/e2e/test-pack-start.test.ts gives the operator test-caller command more time on a loaded gate host; test only."
+  PANT-2757:
+    kind: plan
+    why: "Planned epic s13 (meetings you attend), mapped eleven meeting stories to fixtures and live checks, recorded D97 to D101; planning only."
+  PANT-2810:
+    kind: decision
+    why: "Recorded four grill decisions and narrowed D42 in docs/deep-dive/02-decisions-and-open-questions.md; docs only."
+  PANT-3167:
+    kind: test
+    why: "scripts/research/ariadne-judge.e2e.ts waits for the wizard's suggested short name; research test only."
+  PANT-3257:
+    kind: chore
+    why: "Retry of PANT-2783: merged dev into PR #326 and recorded story files for tickets merged since; .pHive only."
+  PANT-3215:
+    kind: plan
+    why: "Planned shared desk routing, scam screening and decision history for cardea-s13-inbound-desk (docs/orchestration.md); .pHive only."
+  PANT-2554:
+    kind: plan
+    why: "Planned calendar assistants in cardea-s15-calendar-assistants and recorded D103."
+  PANT-3261:
+    kind: test
+    why: "Wait for the URL change in the cloudflared restart test."
+  PANT-3275:
+    kind: test
+    why: "Extend the packaging test timeout on CPU-limited builders."
+  PANT-2553:
+    kind: plan
+    why: "Planned S14 calendar blocks across several calendars and recorded the grill decisions."
+  PANT-3212:
+    kind: test
+    why: "Allow 60 seconds per operator API call in the channels acceptance test helper."
+  PANT-3276:
+    kind: test
+    why: "The hidden-Chrome Meet test waits until the model has heard the question."
+  PANT-3295:
+    kind: test
+    why: "The new-operator e2e check answers the phone section's new skip prompt (PANT-3162 made Enter skip it)."
+  PANT-3264:
+    kind: test
+    why: "Each persona replay gets its own free port instead of the fixed operator port."
+  PANT-3280:
+    kind: test
+    why: "The Meet chat test ignores stream keep-alives when counting chat frames."
+  PANT-2695:
+    kind: chore
+    why: "Launch record and licence holder; proved by test/scripts/licence.test.ts."
+  PANT-2865:
+    kind: fix
+    why: "Imported character expressions map to conversation states; proved by test/adapters/character-flayr.test.ts."
+  PANT-3217:
+    kind: epic
+    why: "Epic ticket for proven live; its work is in the stories of cardea-s14-proven-live."
+  PANT-3262:
+    kind: test
+    why: "Call latency budgets run in their own serial verify step."
+  PANT-3282:
+    kind: fix
+    why: "Meetings can be ended for everybody; the rest of the ticket stays in story s16-call-tools, still pending."
+  PANT-3303:
+    kind: fix
+    why: "A held call hears no silence or turn limit line; proved by test/takeover/held-limits.test.ts."
+  PANT-3313:
+    kind: chore
+    why: "Lands finished pull requests together so the story records and the code arrive in one merge."
+  PANT-3317:
+    kind: chore
+    why: "Lands the second batch of finished pull requests in one merge."
+  PANT-2729:
+    kind: plan
+    why: "Planned LiveKit carrying calls and meetings with room sound; built as PANT-3073 and PANT-3074, live check in PANT-3075."
+  PANT-3314:
+    kind: fix
+    why: "Host manners, a playbook setting and a Meet join that opens with a character; proved by test/meetings/behaviour.turns.test.ts, test/core/hedged-model.test.ts and test/adapters/meet-browser-camera.test.ts."
+  PANT-2805:
+    kind: fix
+    why: "The Meet joiner recovers its microphone and captions and tells removed, ended and lost apart; proved by test/adapters/meet-browser/recovery.test.ts."
+  PANT-3287:
+    kind: fix
+    why: "The improvement loop tests changes on a copy; the rest of the ticket stays in story s16-improve-loop, still pending. Proved by test/calls/improve-loop.test.ts."

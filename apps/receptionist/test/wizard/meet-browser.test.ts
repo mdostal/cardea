@@ -98,6 +98,7 @@ describe('setting up the browser bot (J3.94)', () => {
           meet_camera: 'stills',
           display: 'auto',
           display_existing_ok: false,
+          speech: 'captions',
         },
       },
     ]);

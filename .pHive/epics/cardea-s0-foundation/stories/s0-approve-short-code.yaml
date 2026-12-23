@@ -1,0 +1,9 @@
+id: s0-approve-short-code
+epic: cardea-s0-foundation
+title: Confirm approvals with a fresh terminal code
+status: done
+ticket: PANT-3233
+proof:
+- apps/receptionist/test/control/approvals.test.ts
+acceptance_criteria:
+- Require the fresh code at the terminal and leave other requests pending.

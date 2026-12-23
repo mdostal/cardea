@@ -1,7 +1,13 @@
 id: f6-wizard-plan-runner
 epic: cardea-s0-foundation
 title: Wizard plan builder, runner, core and recording steps, and the prompt wrapper
-status: pending
+status: done
+ticket: PANT-2233
+proof:
+- apps/receptionist/test/wizard/plan.test.ts
+- apps/receptionist/test/wizard/runner.test.ts
+- apps/receptionist/test/wizard/no-secret-flags.test.ts
+- apps/receptionist/test/wizard/recording-step.test.ts
 complexity: medium
 methodology: bdd
 depends_on: []

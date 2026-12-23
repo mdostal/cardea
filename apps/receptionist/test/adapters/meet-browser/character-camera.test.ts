@@ -89,9 +89,11 @@ const FAKE_MEETING = `<!doctype html>
 <html><head><title>Fake meeting</title></head><body>
 <div id="lobby">
   <input type="text" aria-label="Your name" id="name">
+  <button aria-label="Turn off microphone"></button>
   <button id="join">Join now</button>
 </div>
 <div id="room" hidden>
+  <button aria-label="Turn off microphone"></button>
   <button aria-label="Leave call" id="leave">Leave</button>
   <button id="cc">Turn on captions</button>
   <div class="uGOf1d">2</div>
@@ -415,7 +417,7 @@ describe.skipIf(CHROMIUM === undefined)('PANT-2801 character on camera in a scri
         );
         await until(() => drawn.includes('speaking'), Boolean, 'speaking on camera');
         const opening = JSON.stringify(requests[0]);
-        expect(opening).toContain(`Hello, this is ${characterName}, an AI assistant answering for ${ANSWERS_FOR}.`);
+        expect(opening).toContain(`Hello, this is ${characterName}, the AI assistant for ${ANSWERS_FOR}.`);
 
         // Somebody speaks to it by the character's name; it listens, then answers.
         await until(

@@ -1,13 +1,17 @@
 id: s10-meet-browser-join
 epic: cardea-s10-live-meetings
 title: Join Google Meet from a real Chrome per receptionist
-status: in_review
+status: done
 complexity: high
 methodology: bdd
 depends_on: []
 wave: S10-W1
 action_id: S10-01
 ticket: PANT-2683
+proof:
+- apps/receptionist/test/adapters/meet-browser-chrome-launch.test.ts
+- apps/receptionist/test/adapters/meet-browser-chrome-join.test.ts
+- apps/receptionist/test/adapters/meet-browser-profile.test.ts
 description: |
   WHAT. A meeting adapter that joins Google Meet from a real `google-chrome-stable` with a visible window, one browser process, one kept profile directory, and one audio path per receptionist. The page's `getUserMedia` returns the receptionist's voice stream (WebAudio destination); Meet captions are read as the first way to hear. Replaces the joinly container path for Google Meet.
   WHY. The joinly container (Playwright Chromium, `--test-type`, `--no-sandbox`, Xvfb) gets "You can't join this video call" both as guest and signed in. A real browser tab with a kept signed-in profile, minimal flags, and trusted clicks succeeded on a live call.

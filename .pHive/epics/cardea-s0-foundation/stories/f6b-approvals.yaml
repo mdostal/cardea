@@ -1,7 +1,12 @@
 id: f6b-approvals
 epic: cardea-s0-foundation
 title: Add the approval-required class with terminal-only approval
-status: pending
+status: done
+ticket: PANT-2243
+proof:
+- apps/receptionist/test/control/may-respond.test.ts
+- apps/receptionist/test/control/approval-surfaces.test.ts
+- apps/receptionist/test/control/approvals.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

@@ -1,0 +1,19 @@
+id: s11-seat-resources
+epic: cardea-s11-install-and-launch
+title: "Measure a meeting seat and hold a join that will not fit in memory"
+status: done
+ticket: PANT-2888
+proof:
+- apps/receptionist/test/core/seat-memory.test.ts
+- apps/receptionist/test/core/doctor.test.ts
+- apps/receptionist/test/operations/meetings-memory.test.ts
+depends_on:
+- s11-where-it-runs
+description: |
+  Shipped as PANT-2888 (pull request #334) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and the tests that prove it. `scripts/measure-seat.mjs`
+  measures the memory and CPU of a meeting seat; `src/core/seat-memory.ts` holds the seat budget,
+  reads the host's (or container's) memory and refuses a meeting join that will not fit; doctor
+  reports it. Sizing: docs/install-server.md, docs/where-it-runs.md.
+acceptance_criteria:
+- "The tests under proof, added or changed by PANT-2888, pass in scripts/verify."

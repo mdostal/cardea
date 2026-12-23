@@ -56,6 +56,7 @@ export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<str
     'numbers.plivo': Object.freeze({ country: 'US' }),
     'channel.phone-plivo': Object.freeze({ same_account_as_number: true, shared: false }),
     'numbers.twilio': Object.freeze({ country: 'US' }),
+    'channel.phone-sip': Object.freeze({ carrier: 'commio', transport: 'udp', forward_mode: 'bridge' }),
     // Copying a key is an explicit yes.
     [TTS_OPENAI_ID]: Object.freeze({
       model: SPEECH_MODELS[0],

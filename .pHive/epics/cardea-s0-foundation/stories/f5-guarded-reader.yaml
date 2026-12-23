@@ -1,7 +1,12 @@
 id: f5-guarded-reader
 epic: cardea-s0-foundation
 title: 'Guarded public reader: strict parse, fail closed, per request'
-status: pending
+status: done
+ticket: PANT-2230
+proof:
+- packages/conversation/test/entries.test.ts
+- packages/conversation/test/public-entry.test.ts
+- packages/conversation/test/public-reader.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

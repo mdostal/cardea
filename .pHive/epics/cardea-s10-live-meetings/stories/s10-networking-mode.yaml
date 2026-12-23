@@ -1,0 +1,19 @@
+id: s10-networking-mode
+epic: cardea-s10-live-meetings
+title: "Networking mode: per meeting, the receptionist posts the operator's approved intro once per room and holds the contacts it finds as drafts"
+status: done
+ticket: PANT-2766
+proof:
+- apps/receptionist/test/meetings/networking/intro.test.ts
+- apps/receptionist/test/meetings/networking/live.test.ts
+- apps/receptionist/test/meetings/networking/store.test.ts
+- apps/receptionist/test/settings/meetings-protected.test.ts
+- apps/receptionist/test/adapters/meet-browser/chat-write.test.ts
+description: |
+  Shipped as PANT-2766 (pull request #356) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and the tests that prove it. `cardea meetings mode
+  <slug> <id> networking|standard` switches a meeting's mode (audited); the four protected
+  meetings.networking.* settings hold the intro text, links, ask/auto posting and whether chat
+  invitations count. Documented in docs/networking-mode.md.
+acceptance_criteria:
+- "The tests under proof, added or changed by PANT-2766, pass in scripts/verify."

@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import type { TtsAdapter } from '@cardea/conversation';
+import type { SttAdapter, TtsAdapter } from '@cardea/conversation';
 import { z } from 'zod';
 import {
   type ConversationHost,
@@ -22,6 +22,7 @@ import type { PhoneTwilioWiring } from '../phone-twilio/descriptor.js';
 import { FORWARD_TEST_LINE, phoneContact } from '../phone-twilio/handlers.js';
 import { dialOperator, proceed, whisperPrompt } from '../phone-twilio/twiml.js';
 import type { Dialect, Verbs } from './dialect.js';
+import { adapterListening, hearsPhone, unheard } from './listening.js';
 import { heldMedia } from './live-media.js';
 import { mediaBridge, type Speech } from './media.js';
 import { escapeXml, validSignature, verifiedForm, xml } from './protocol.js';
@@ -52,6 +53,11 @@ export interface PlivoWiring extends Omit<PhoneTwilioWiring, 'runtime'> {
    * afresh for each call (PANT-2785). Without one, or when it gives no WAV, the channel's own voice speaks.
    */
   tts?(): Promise<TtsAdapter | undefined>;
+  /**
+   * The receptionist's speech-to-text adapter, read afresh for each call (PANT-2932). Without one the
+   * channel's own Deepgram listener hears the call, as before.
+   */
+  stt?(): Promise<SttAdapter | undefined>;
 }
 export interface Desk {
   settings: Settings;
@@ -123,6 +129,27 @@ export async function speechOf(desk: Desk): Promise<Speech> {
     wiring.log?.warn({}, 'Plivo call speech adapter unavailable');
   }
   return desk.speech;
+}
+/**
+ * Who hears and speaks one new call on `desk`: its stt adapter listens when it has one (PANT-2932), and
+ * the channel's own listener when it has none. A listener that is set but cannot hear the call ends it
+ * with the speech failure line; its audio never goes to the channel's own listener instead.
+ */
+async function hearingOf(desk: Desk): Promise<Speech> {
+  const { wiring } = desk;
+  const voice = await speechOf(desk);
+  let stt: SttAdapter | undefined;
+  try {
+    stt = await wiring.stt?.();
+  } catch {
+    stt = unheard;
+  }
+  if (stt === undefined) return voice;
+  if (!hearsPhone(stt)) {
+    wiring.log?.warn({ adapterId: stt.id }, 'Plivo calls need a listener that takes mu-law or PCM');
+    stt = unheard;
+  }
+  return adapterListening(stt, voice, wiring.log);
 }
 /** A forward that did not reach the operator, with the message taken after it, if any. */
 export const failedForward = (call: Call, messageAfter?: MessageAfterForward): EndHow => ({
@@ -463,7 +490,7 @@ export function plivoChannel(
     } catch {
       return busy;
     }
-    const voice = await speechOf(desk);
+    const voice = await hearingOf(desk);
     if (full(self) || full(desk) || calls.has(id) || desk.calls.has(id)) return busy;
     const ticket = randomBytes(24).toString('hex');
     let settle!: Call['settle'];

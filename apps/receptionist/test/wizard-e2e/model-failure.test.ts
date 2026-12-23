@@ -44,7 +44,7 @@ describe('why the model did not answer (PANT-2524)', () => {
         `To change the model or its key: cardea settings wizard ${SLUG} llm)`,
     ]);
     // The caller hears what they heard before, and the note comes before it.
-    expect(out.indexOf(notes[0] as string)).toBeLessThan(out.findIndex((line) => line.includes('did not catch that')));
+    expect(out.indexOf(notes[0] as string)).toBeLessThan(out.findIndex((line) => line.includes('took me too long')));
     expect(out.join('\n')).toContain('message taken');
     expect(out.join('\n')).not.toContain(MODEL_KEY);
   });
@@ -87,7 +87,7 @@ describe('why the model did not answer (PANT-2524)', () => {
     // What the caller heard, not only what the log says (PANT-2780): the apology, then the message line.
     await waitFor(() => relay.spoken().length >= 2);
     expect(relay.spoken()).toEqual([
-      'Sorry, I did not catch that. Could you say it again?',
+      'Sorry, that took me too long. Could you say it once more?',
       expect.stringMatching(/^I am having trouble right now, so I will take a message for .+\.$/),
     ]);
     await call.hangUp();

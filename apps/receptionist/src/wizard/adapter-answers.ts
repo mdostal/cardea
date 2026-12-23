@@ -16,6 +16,7 @@ import {
   slotMinutesProblem,
 } from '../adapters/booking/google/index.js';
 import { routing } from '../adapters/channel/phone-plivo/descriptor.js';
+import { PHONE_SIP_ID, SipSettingsSchema, splitList } from '../adapters/channel/phone-sip/descriptor.js';
 import { SAME_ACCOUNT_FIELD } from '../adapters/channel/phone-twilio/descriptor.js';
 import {
   EMBEDDINGS_REUSE_FIELD,
@@ -38,8 +39,11 @@ export type TranslatedSettings =
   | {
       ok: true;
       settings: Record<string, unknown>;
-      /** Protected values this adapter takes from another adapter's answers: its own name, and the answers key of the value. */
-      copies?: readonly { name: string; from: string }[];
+      /**
+       * Protected values this adapter takes from another adapter's answers: its own name, and the answers
+       * key of the value. An optional one is left out when that value was not given.
+       */
+      copies?: readonly { name: string; from: string; optional?: boolean }[];
     }
   | { ok: false; reason: string };
 
@@ -160,6 +164,22 @@ const bookingGoogle: AdapterAnswers = (own) => {
   };
 };
 
+/** An adapter that asks nothing and stores no settings. */
+const noSettings: AdapterAnswers = () => ({ ok: true, settings: {} });
+
+/** The SIP trunk step asks the numbers as one line of text; the stored settings hold them as a list. */
+const phoneSip: AdapterAnswers = (own) => {
+  const parsed = SipSettingsSchema.safeParse({
+    carrier: own.carrier,
+    trunkHost: own.trunk_host,
+    numbers: splitList(typeof own.numbers === 'string' ? own.numbers : undefined),
+    transport: own.transport,
+    ...(own.forward_mode === undefined ? {} : { forwardMode: own.forward_mode }),
+  });
+  if (!parsed.success) return { ok: false, reason: 'Check the SIP trunk host and numbers (+E.164, comma separated).' };
+  return { ok: true, settings: parsed.data };
+};
+
 export const ADAPTER_ANSWERS: Readonly<Record<string, AdapterAnswers>> = Object.freeze({
   'llm.openai': llm,
   'llm.anthropic': llm,
@@ -186,9 +206,19 @@ export const ADAPTER_ANSWERS: Readonly<Record<string, AdapterAnswers>> = Object.
     const parsed = routing(own);
     if (!parsed.success || own[SAME_ACCOUNT_FIELD] !== true)
       return { ok: false, reason: 'Check Plivo routing and confirm use of the number account token.' };
-    return { ok: true, settings: parsed.data, copies: [{ name: 'AUTH_TOKEN', from: 'numbers.plivo.AUTH_TOKEN' }] };
+    return {
+      ok: true,
+      settings: parsed.data,
+      copies: [
+        { name: 'AUTH_TOKEN', from: 'numbers.plivo.AUTH_TOKEN' },
+        // The Deepgram key asked by stt.deepgram also gives the line its default voice (PANT-2932).
+        { name: 'DEEPGRAM_API_KEY', from: 'stt.deepgram.DEEPGRAM_API_KEY', optional: true },
+      ],
+    };
   },
   'channel.phone-twilio': phoneTwilio,
+  'numbers.sip-trunk': noSettings,
+  [PHONE_SIP_ID]: phoneSip,
   [NUMBERS_TWILIO_ID]: numbersTwilio,
   [LIVEKIT_RUNTIME_ID]: livekit,
   [GEMINI_LIVE_RUNTIME_ID]: geminiLive,
