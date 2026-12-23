@@ -19,17 +19,18 @@ export function registerCommands(program: Command): void {
   const provider = {
     flags: '--provider <provider>',
     field: 'provider',
-    description: 'host.ovh-us (default), host.hetzner or host.ionos',
+    description: 'host.ovh-us (default), host.hetzner, host.ionos or host.vultr',
   };
   const region = {
     flags: '--region <region>',
     field: 'region',
-    description: 'US-EAST-VA (default) or US-WEST-OR; a Hetzner location such as ash; an IONOS location such as us/las',
+    description:
+      'US-EAST-VA (default) or US-WEST-OR; a Hetzner location such as ash; an IONOS location such as us/las; a Vultr region such as ewr',
   };
   const serviceName = {
     name: 'service',
     field: 'service',
-    description: 'OVH US service name, Hetzner server ID or IONOS data center ID',
+    description: 'OVH US service name, Hetzner server ID, IONOS data center ID or Vultr instance ID',
   };
   registerOperationCommand(host, hostQuote, { name: 'quote', options: [provider, region] });
   registerOperationCommand(host, hostRent, {
@@ -41,7 +42,7 @@ export function registerCommands(program: Command): void {
       {
         flags: '--plan <plan>',
         field: 'plan',
-        description: 'Plan from host quote (Hetzner server type or IONOS Cube template)',
+        description: 'Plan from host quote (Hetzner server type, IONOS Cube template or Vultr plan ID)',
       },
       { flags: '--ssh-id <id>', field: 'sshKey', description: 'Hetzner project SSH key ID' },
       {

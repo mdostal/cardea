@@ -271,6 +271,19 @@ checks:
     evidence: null
     claims:
       - IONOS
+  - id: host-rent-vultr
+    title: Rent a Vultr instance
+    criterion: >-
+      List Vultr plans and monthly prices without a key and compare one with Vultr's pricing page,
+      then with a real Vultr API key approve one rental, log in as root with the registered key,
+      inspect the instance and delete it.
+    where: docs/where-it-runs.md (Vultr)
+    tickets: [PANT-3032]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - Vultr
 
   - id: sip-trunk-calls
     title: A call over a real SIP trunk
