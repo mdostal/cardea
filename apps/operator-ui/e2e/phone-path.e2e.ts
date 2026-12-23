@@ -239,7 +239,7 @@ it('S12.14: a code from a real terminal signs the phone in, a push opens its app
   const relay = await call.connect();
   await waitFor(() => relay.isOpen());
   const asking = Date.now();
-  relay.say('I am Riley Sample from Example Publishing, please put me through to the operator.');
+  relay.say('I am Riley Sample from Example Publishing, it is about a book design project. Please put me through.');
   await waitFor(() => relay.spoken().some((line) => line.startsWith('Please hold on while I fetch ')));
   const sessionId = (await phone.live())[0]?.session_id ?? '';
   await until(async () => pushService.sent.length > before);
