@@ -200,6 +200,12 @@ export const MEETING_RECAP_LINE = 'Everything you told me is in my notes for the
 /** Said after the recap, before it ends the meeting for everybody (D104). */
 export const MEETING_CLOSING_LINE = 'Goodbye, everyone. I am ending the call now, unless there is something else.';
 
+/**
+ * Said instead, hosting, when the model ends the call while others are still there besides whoever said goodbye: it
+ * ends the call for everybody only when one of them agrees (PANT-3323).
+ */
+export const MEETING_END_FOR_ALL_QUESTION = 'Shall I end the call for everyone?';
+
 /** Its last words when somebody answers that. */
 export const MEETING_ENDING_LINE = 'Thank you. Goodbye.';
 

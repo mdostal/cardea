@@ -1,0 +1,23 @@
+id: s10-meeting-endings
+epic: cardea-s10-live-meetings
+title: End meetings with several guests, and label every rent order
+status: done
+ticket: PANT-3323
+depends_on:
+- s10-meeting-goodbye
+description: |
+  Follows PANT-3307. "Wait" holds back a request to leave once. Hosting, one
+  guest's goodbye ends the call for everybody only when nobody else is left or
+  another guest agrees, and the receptionist says it ends the call only where it
+  can. On a dial-in the line closes soon after its leaving line. Each host rent
+  order carries its own name, shown when the answer is lost, and the next rent
+  warns while an order's outcome is unknown.
+acceptance_criteria:
+- Wait holds back a request to leave once; asked again, it goes.
+- Hosting, with others there a goodbye asks whether to end the call for everyone; only another person's yes, or nobody left, ends it.
+- Where it cannot end the call for everybody, a model end only leaves and does not say it ends the call.
+- On a dial-in it leaves about five seconds after its leaving line is over, whatever is said.
+- Each rent order is named cardea-<slug>-<id>; a lost answer names it, and a repeated rent warns about it before approval.
+proof:
+- apps/receptionist/test/meetings/behaviour.endings.test.ts
+- apps/receptionist/test/settings/where-vultr.test.ts
