@@ -3,16 +3,30 @@
 // (the version before, kept until the next update). scripts/install and `cardea where move` both lay
 // an install out this way. Every step is one sh script on a HostShell: this machine, or the server of
 // a move over SSH, so the same steps serve both. The steps never print a secret: none reaches them.
+//
+// What makes a step safe to interrupt or repeat lives in the install folder, not in this process:
+//   update.lock             a folder: one update at a time (a manual apply and the timer share it)
+//   update-journal          an update between its stop and its end: the next apply finishes it first
+//   update-backup/pending   the databases in update-backup were copied and not yet put back or let go
+//   update-backup/swapped   the code swap began: restoreCode puts app.old back
 import type { HostResult, HostShell } from '../where/host.js';
 
 /** One step on the target; throws an UpdateStepError naming it when it fails. */
 export interface UpdateTarget {
   /** Where it is, for messages. */
   readonly where: string;
+  /** Takes the update lock; false when another update holds it (a lock older than three hours is stale). */
+  lock(): Promise<boolean>;
+  unlock(): Promise<void>;
+  /** The journal an interrupted update left, as written. */
+  readJournal(): Promise<string | undefined>;
+  writeJournal(text: string): Promise<void>;
+  /** Ends an update that is over: lets go of the backup and the swap marker, then the journal. */
+  finish(): Promise<void>;
   /** Unpacks the archive into app.new and builds it there, beside the running version. */
   stage(archive: Uint8Array, version: string): Promise<void>;
   stop(): Promise<void>;
-  /** Copies every database of the home aside (the service is stopped). */
+  /** Copies every database of the home aside (the service is stopped); refuses while an earlier copy is pending. */
   backupData(): Promise<void>;
   /** Puts app.new in place of app, keeping app as app.old. */
   swap(version: string): Promise<void>;
@@ -21,9 +35,9 @@ export interface UpdateTarget {
   start(): Promise<void>;
   /** True once the started service answers its health check. */
   healthy(): Promise<boolean>;
-  /** Puts app.old back in place of app. */
+  /** Puts app.old back in place of app, when the swap began; nothing otherwise. */
   restoreCode(): Promise<void>;
-  /** Puts the databases copied by backupData back. */
+  /** Puts the databases copied by backupData back, when they are pending; never deletes the copy. */
   restoreData(): Promise<void>;
   /** Removes app.new after a failed build. */
   discardStaged(): Promise<void>;
@@ -51,6 +65,9 @@ export interface TargetPlan {
   image?: (version: string) => string;
   healthy(): Promise<boolean>;
 }
+
+/** A lock older than this was left by an update that was killed; every step times out well before. */
+const STALE_LOCK_MINUTES = 180;
 
 const DATABASES = "-type f \\( -name '*.db' -o -name '*.db-wal' -o -name '*.db-shm' -o -name '*.db-journal' \\)";
 
@@ -86,6 +103,41 @@ export function shellTarget(plan: TargetPlan): UpdateTarget {
   const imageLine = (version: string) => (plan.image === undefined ? '' : `Image=${plan.image(version)}`);
   return {
     where: plan.shell.where,
+    async lock() {
+      const result = await run(
+        'taking the update lock',
+        [
+          'if mkdir update.lock 2>/dev/null; then echo taken; exit 0; fi',
+          `if [ -n "$(find update.lock -maxdepth 0 -mmin +${STALE_LOCK_MINUTES} 2>/dev/null)" ]; then`,
+          '  rm -rf update.lock',
+          '  if mkdir update.lock 2>/dev/null; then echo taken; fi',
+          'fi',
+        ].join('\n'),
+      );
+      return result.stdout.trim() === 'taken';
+    },
+    async unlock() {
+      await run('letting go of the update lock', 'rm -rf update.lock');
+    },
+    async readJournal() {
+      const result = await run('reading the update journal', 'if [ -f update-journal ]; then cat update-journal; fi');
+      const text = result.stdout.trim();
+      return text === '' ? undefined : text;
+    },
+    async writeJournal(text) {
+      await run(
+        'writing the update journal',
+        'umask 077\ncat > update-journal.new\nmv update-journal.new update-journal',
+        '',
+        new TextEncoder().encode(text),
+      );
+    },
+    async finish() {
+      await run(
+        'ending the update',
+        'rm -f update-backup/pending update-backup/swapped\nrm -rf update-restore\nrm -f update-journal',
+      );
+    },
     async stage(archive, version) {
       await run(
         'building the new version',
@@ -109,16 +161,29 @@ export function shellTarget(plan: TargetPlan): UpdateTarget {
       await run(
         'backing up the databases',
         [
+          // A pending copy is the only one of databases an earlier update changed: never overwrite it.
+          'if [ -f update-backup/pending ]; then',
+          '  echo "update-backup holds databases an earlier update has not put back" >&2',
+          '  exit 1',
+          'fi',
           'rm -rf update-backup',
           'mkdir -m 700 update-backup',
           `(cd "$h" && find . ${DATABASES} -print) > update-backup/files`,
           '(cd "$h" && tar -cf - -T -) < update-backup/files > update-backup/data.tar',
           'if [ -n "$q" ] && [ -f "$q" ]; then grep "^Image=" "$q" > update-backup/image || true; fi',
+          ': > update-backup/pending',
         ].join('\n'),
       );
     },
     async swap(version) {
-      const lines = ['[ -d app.new ]', 'rm -rf app.old', 'if [ -d app ]; then mv app app.old; fi', 'mv app.new app'];
+      const lines = [
+        '[ -d app.new ]',
+        'rm -rf app.old',
+        // Marked before the first move: an interruption anywhere after it is undone by restoreCode.
+        ': > update-backup/swapped',
+        'if [ -d app ]; then mv app app.old; fi',
+        'mv app.new app',
+      ];
       if (plan.quadlet !== undefined) {
         lines.push(
           `sed "s|^Image=.*|${imageLine(version)}|" "$q" > "$q.new"`,
@@ -137,12 +202,15 @@ export function shellTarget(plan: TargetPlan): UpdateTarget {
     healthy: () => plan.healthy(),
     async restoreCode() {
       const lines = [
+        'if [ ! -f update-backup/swapped ]; then exit 0; fi',
+        // app.old exists from the first move of the swap on; before it, app is still the old code.
         'if [ -d app.old ]; then',
         '  rm -rf app.failed',
         '  if [ -d app ]; then mv app app.failed; fi',
         '  mv app.old app',
         '  rm -rf app.failed',
         'fi',
+        'rm -rf app.new',
       ];
       if (plan.quadlet !== undefined) {
         lines.push(
@@ -154,16 +222,27 @@ export function shellTarget(plan: TargetPlan): UpdateTarget {
           'fi',
         );
       }
+      lines.push('rm -f update-backup/swapped');
       await run('putting the old version back', lines.join('\n'));
     },
     async restoreData() {
       await run(
         'putting the old databases back',
         [
-          '[ -f update-backup/data.tar ]',
-          'cd "$h"',
-          `find . ${DATABASES} -exec rm -f {} +`,
-          'tar -xpf "$b/update-backup/data.tar"',
+          'if [ ! -f update-backup/pending ]; then exit 0; fi',
+          // Extracted beside and checked before a live database is touched; data.tar itself stays.
+          'rm -rf update-restore',
+          'mkdir -m 700 update-restore',
+          'tar -xpf update-backup/data.tar -C update-restore',
+          'while IFS= read -r f; do',
+          '  if [ ! -f "update-restore/$f" ]; then echo "the backup lacks $f" >&2; exit 1; fi',
+          'done < update-backup/files',
+          `(cd "$h" && find . ${DATABASES} -exec rm -f {} +)`,
+          '(cd update-restore && tar -cf - -T -) < update-backup/files | (cd "$h" && tar -xpf -)',
+          'while IFS= read -r f; do',
+          '  if [ ! -f "$h/$f" ]; then echo "$f did not go back" >&2; exit 1; fi',
+          'done < update-backup/files',
+          'rm -rf update-restore',
         ].join('\n'),
       );
     },

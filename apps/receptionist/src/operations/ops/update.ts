@@ -12,6 +12,7 @@
 // - `update.quiet` reads whether a restart now would interrupt anything.
 // - `update.migrate` and `update.auto` are what an update and the hourly timer run.
 import { z } from 'zod';
+import { APPLY_OUTCOMES } from '../../update/engine.js';
 import { MEETING_WINDOW_MINUTES, UPDATE_MODES, UPDATE_TOKEN_NAME, type UpdateServices } from '../../update/services.js';
 import { parseSource } from '../../update/source.js';
 import { OperationError } from '../registry.js';
@@ -81,7 +82,7 @@ export const updateCheckOperation: Operation<typeof checkInput, typeof checkOutp
 
 const applyInput = z.strictObject({ host });
 const applyOutput = z.strictObject({
-  outcome: z.enum(['current', 'refused', 'waiting', 'build_failed', 'updated', 'rolled_back', 'rollback_failed']),
+  outcome: z.enum(APPLY_OUTCOMES),
   from: z.string(),
   to: z.string().optional(),
   reason: z.string().optional(),
