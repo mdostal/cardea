@@ -1,11 +1,7 @@
 // PANT-3265: captions cut "you sound pretty good, to be honest." in two. The second piece gets no reply of
 // its own, but it stopped the reply to the first, so the meeting heard nothing.
 import { expect, it } from 'vitest';
-import {
-  CLOSING_QUIET_MS,
-  createMeetingBehaviour,
-  LEAVING_HOLD_MS,
-} from '../../src/meetings/behaviour/behaviour.js';
+import { CLOSING_QUIET_MS, createMeetingBehaviour, LEAVING_HOLD_MS } from '../../src/meetings/behaviour/behaviour.js';
 import { MEETING_STILL_HERE_LINE } from '../../src/meetings/behaviour/lines.js';
 import { startTextSession } from '../../src/meetings/text-session.js';
 import { createScriptedConversation } from '../support/scripted-conversation.js';
@@ -67,7 +63,13 @@ it('a voice in the silence after its leaving line holds it before its caption ar
   const conversation = await behaviour
     .wrap({ begin: async () => scripted })
     .begin({ channelSessionRef: 'fixture', contact });
-  const session = startTextSession({ media, conversation, contact, timers: clock, mayInterrupt: behaviour.mayInterrupt });
+  const session = startTextSession({
+    media,
+    conversation,
+    contact,
+    timers: clock,
+    mayInterrupt: behaviour.mayInterrupt,
+  });
   await session.announced;
   media.hear('Please leave the meeting.');
   await settle();

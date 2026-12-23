@@ -50,7 +50,8 @@ export function createScreeningPolicy(config: ScreeningConfig, answering?: Answe
  * said they were dropping off. With the stance `meeting` it takes part instead: no screening question is
  * asked, only an opted-in appointment request may pass, and the notice says whether a name is already recorded.
  * With the stance `host` (PANT-3281) it runs the meeting: ending its part and taking a message pass too, and
- * nobody is put through.
+ * nobody is put through. Its end is held back while `proposeEnd` returns true: the meeting then asks first
+ * whether there is anything else, and ends the call itself after a short quiet (PANT-3307).
  *
  * `stance` as a function is `meetings.stance` `auto`: read at every use, so that a meeting that grows from one
  * other person to several changes from the host's rules and gate to the guest's, both at once.
