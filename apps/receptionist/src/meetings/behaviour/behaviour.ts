@@ -360,11 +360,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         yield* closeCall(turn, signal);
         return;
       }
-      if (wantsEnd) {
-        inner.noteExchange?.({ party: turn });
-        yield* answer('That is for the host to do.');
-        return;
-      }
+      // Without host controls the model can still end its own participation.
+      // Filter any unsupported room-wide promise before passing on its reply.
       // Decided already (the operator was asked to come): nothing is answered, and nothing is counted.
       if (inner.outcome() !== undefined) return;
       if (onlyAddressed() && !isAddressed(text, names.receptionistName, last, clock.now())) {
