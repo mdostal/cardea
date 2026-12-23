@@ -1,0 +1,170 @@
+// Where an update is applied (PANT-3318): an installed Cardea laid out as `<base>/app` (the code that
+// runs) beside `<base>/app.new` (the next version, built before anything stops) and `<base>/app.old`
+// (the version before, kept until the next update). scripts/install and `cardea where move` both lay
+// an install out this way. Every step is one sh script on a HostShell: this machine, or the server of
+// a move over SSH, so the same steps serve both. The steps never print a secret: none reaches them.
+import type { HostResult, HostShell } from '../where/host.js';
+
+/** One step on the target; throws an UpdateStepError naming it when it fails. */
+export interface UpdateTarget {
+  /** Where it is, for messages. */
+  readonly where: string;
+  /** Unpacks the archive into app.new and builds it there, beside the running version. */
+  stage(archive: Uint8Array, version: string): Promise<void>;
+  stop(): Promise<void>;
+  /** Copies every database of the home aside (the service is stopped). */
+  backupData(): Promise<void>;
+  /** Puts app.new in place of app, keeping app as app.old. */
+  swap(version: string): Promise<void>;
+  /** Runs the new version's migrations on every database; throws naming those that failed. */
+  migrate(version: string): Promise<void>;
+  start(): Promise<void>;
+  /** True once the started service answers its health check. */
+  healthy(): Promise<boolean>;
+  /** Puts app.old back in place of app. */
+  restoreCode(): Promise<void>;
+  /** Puts the databases copied by backupData back. */
+  restoreData(): Promise<void>;
+  /** Removes app.new after a failed build. */
+  discardStaged(): Promise<void>;
+}
+
+export class UpdateStepError extends Error {
+  override name = 'UpdateStepError';
+}
+
+export interface TargetPlan {
+  shell: HostShell;
+  /** The install folder: absolute, or relative to the home folder of the user on that host. */
+  base: string;
+  /** The Cardea home: absolute, or relative to the install folder. */
+  home: string;
+  /** sh run in the install folder to build app.new; "$3" is the version. */
+  build: string;
+  /** sh run in the install folder after the swap; "$3" is the version, "$h" the home. */
+  migrate: string;
+  stop: string;
+  start: string;
+  /** The Podman Quadlet file whose Image= line follows the code, when the service is a container. */
+  quadlet?: string;
+  /** The image of a version, for that Image= line. */
+  image?: (version: string) => string;
+  healthy(): Promise<boolean>;
+}
+
+const DATABASES = "-type f \\( -name '*.db' -o -name '*.db-wal' -o -name '*.db-shm' -o -name '*.db-journal' \\)";
+
+const PRELUDE = ['set -e', 'cd "$HOME"', 'cd -- "$1"', 'b=$(pwd)', 'h=$(cd -- "$2" && pwd)'].join('\n');
+
+function detail(result: HostResult): string {
+  const text = (result.stderr.trim() || result.stdout.trim()).split('\n').slice(-3).join(' ').slice(0, 400);
+  return text === '' ? '' : `: ${text}`;
+}
+
+/** The steps of one install, as sh scripts on its shell. */
+export function shellTarget(plan: TargetPlan): UpdateTarget {
+  const run = async (what: string, body: string, version = '', input?: Uint8Array): Promise<HostResult> => {
+    const script = `${PRELUDE}\n${body}`;
+    const result = await plan.shell.run(
+      ['sh', '-c', script, 'cardea-update', plan.base, plan.home, version, plan.quadlet ?? ''],
+      input === undefined ? { timeoutMs: 30 * 60_000 } : { input, timeoutMs: 30 * 60_000 },
+    );
+    if (result.code !== 0) {
+      throw new UpdateStepError(`${what} failed on ${plan.shell.where} (exit ${result.code})${detail(result)}`);
+    }
+    return result;
+  };
+  const imageLine = (version: string) => (plan.image === undefined ? '' : `Image=${plan.image(version)}`);
+  return {
+    where: plan.shell.where,
+    async stage(archive, version) {
+      await run(
+        'building the new version',
+        [
+          'rm -rf app.new update.tar.gz',
+          'umask 077',
+          'cat > update.tar.gz',
+          'mkdir app.new',
+          'tar -xzf update.tar.gz -C app.new',
+          'rm -f update.tar.gz',
+          plan.build,
+        ].join('\n'),
+        version,
+        archive,
+      );
+    },
+    async stop() {
+      await run('stopping the service', plan.stop);
+    },
+    async backupData() {
+      await run(
+        'backing up the databases',
+        [
+          'rm -rf update-backup',
+          'mkdir -m 700 update-backup',
+          `(cd "$h" && find . ${DATABASES} -print) > update-backup/files`,
+          '(cd "$h" && tar -cf - -T -) < update-backup/files > update-backup/data.tar',
+          'if [ -n "$4" ] && [ -f "$4" ]; then grep "^Image=" "$4" > update-backup/image || true; fi',
+        ].join('\n'),
+      );
+    },
+    async swap(version) {
+      const lines = [
+        '[ -d app.new ]',
+        'rm -rf app.old',
+        'if [ -d app ]; then mv app app.old; fi',
+        'mv app.new app',
+      ];
+      if (plan.quadlet !== undefined) {
+        lines.push(
+          `sed "s|^Image=.*|${imageLine(version)}|" "$4" > "$4.new"`,
+          'mv "$4.new" "$4"',
+          'systemctl --user daemon-reload',
+        );
+      }
+      await run('putting the new version in place', lines.join('\n'), version);
+    },
+    async migrate(version) {
+      await run('migrating the databases', plan.migrate, version);
+    },
+    async start() {
+      await run('starting the service', plan.start);
+    },
+    healthy: () => plan.healthy(),
+    async restoreCode() {
+      const lines = [
+        'if [ -d app.old ]; then',
+        '  rm -rf app.failed',
+        '  if [ -d app ]; then mv app app.failed; fi',
+        '  mv app.old app',
+        '  rm -rf app.failed',
+        'fi',
+      ];
+      if (plan.quadlet !== undefined) {
+        lines.push(
+          'if [ -s update-backup/image ]; then',
+          '  old=$(cat update-backup/image)',
+          '  sed "s|^Image=.*|$old|" "$4" > "$4.new"',
+          '  mv "$4.new" "$4"',
+          '  systemctl --user daemon-reload',
+          'fi',
+        );
+      }
+      await run('putting the old version back', lines.join('\n'));
+    },
+    async restoreData() {
+      await run(
+        'putting the old databases back',
+        [
+          '[ -f update-backup/data.tar ]',
+          'cd "$h"',
+          `find . ${DATABASES} -exec rm -f {} +`,
+          'tar -xpf "$b/update-backup/data.tar"',
+        ].join('\n'),
+      );
+    },
+    async discardStaged() {
+      await run('removing the unfinished build', 'rm -rf app.new update.tar.gz');
+    },
+  };
+}
