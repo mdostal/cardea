@@ -383,13 +383,14 @@ describe('PANT-3021: the wizard lists them after the built choices', () => {
     output.on('data', (chunk: Buffer) => {
       screen += chunk.toString('utf8');
     });
-    input.end(['3', 'Netcup', 'host.netcup', '1'].map((line) => `${line}\n`).join(''));
+    input.end(['4', 'Netcup', 'host.netcup', '1'].map((line) => `${line}\n`).join(''));
     const prompter = createLinePrompter({ input, output });
     expect(await prompter.ask(field, () => undefined)).toBe('host.ovh-us');
     expect(screen).toContain('  1. OVH (United States)');
-    expect(screen).toContain('  2. IONOS');
+    expect(screen).toContain('  2. Hetzner');
+    expect(screen).toContain('  3. IONOS');
     expect(screen).toContain('  -  Netcup (planned, PANT-3028)');
-    expect(screen).not.toContain('  3. ');
+    expect(screen).not.toContain('  4. ');
     expect(screen).toContain('Netcup is planned, not built yet (PANT-3028)');
   });
 });

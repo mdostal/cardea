@@ -1,7 +1,11 @@
 id: s16-host-stance
 epic: cardea-s16-conversation-and-intake
 title: A meeting the receptionist hosts is a conversation, not note-taking
-status: pending
+status: done
+ticket: PANT-3281
+proof:
+- apps/receptionist/test/meetings/behaviour.stance.test.ts
+- apps/receptionist/test/screening/host-stance.test.ts
 complexity: high
 methodology: bdd
 depends_on: []

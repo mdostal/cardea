@@ -2,8 +2,8 @@ id: s14-01-hidden-seat
 epic: cardea-s14-proven-live
 title: 'Hidden seat: joiner Chrome runs on a display Cardea owns (gamescope headless / Xvfb / existing), never the
   operator''s screen'
-status: pending
-ticket: PANT-3218
+status: dropped
+reason: "Built before this plan merged; PANT-3218 is recorded in story s13-hidden-seat."
 methodology: bdd
 complexity: medium
 depends_on: []

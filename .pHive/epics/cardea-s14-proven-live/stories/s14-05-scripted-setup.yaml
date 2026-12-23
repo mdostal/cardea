@@ -2,7 +2,9 @@ id: s14-05-scripted-setup
 epic: cardea-s14-proven-live
 title: 'Scripted setup with terminal approvals: `cardea setup apply <answers.yaml>` covers calendar, meetings,
   joiner, booking and secrets'
-status: pending
+status: done
+proof:
+- apps/receptionist/test/control/setup-apply.test.ts
 ticket: PANT-3222
 methodology: bdd
 complexity: medium

@@ -1,6 +1,6 @@
 name: cardea-s16-conversation-and-intake
 title: Calls that hold a conversation, a judge that raises them, and an intake call that sets everything up
-status: planned
+status: in_progress
 target_codebase: .
 methodology: bdd
 depends_on_epic: cardea-s10-live-meetings

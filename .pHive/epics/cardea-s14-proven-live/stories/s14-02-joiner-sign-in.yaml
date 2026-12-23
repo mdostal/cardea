@@ -1,8 +1,8 @@
 id: s14-02-joiner-sign-in
 epic: cardea-s14-proven-live
 title: Joiner sign-in with a bound secret and a status check before every join
-status: pending
-ticket: PANT-3219
+status: dropped
+reason: "Built before this plan merged; PANT-3219 is recorded in story s13-joiner-sign-in."
 methodology: bdd
 complexity: high
 depends_on:

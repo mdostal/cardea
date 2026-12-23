@@ -1,7 +1,11 @@
 id: s16-closing
 epic: cardea-s16-conversation-and-intake
 title: 'Close a call properly: notice it is over, recap, say goodbye, end it'
-status: pending
+status: done
+ticket: PANT-3283
+proof:
+- apps/receptionist/test/meetings/behaviour.leave-rules.test.ts
+- apps/receptionist/test/adapters/meet-browser/clear-room.test.ts
 complexity: high
 methodology: bdd
 depends_on:

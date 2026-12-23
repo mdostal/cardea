@@ -1,7 +1,11 @@
 id: s16-short-opening
 epic: cardea-s16-conversation-and-intake
 title: Short opening, and a one-line hello for people who arrive
-status: pending
+status: done
+ticket: PANT-3285
+proof:
+- apps/receptionist/test/meetings/behaviour.opening.test.ts
+- apps/receptionist/test/meetings/opening-line.test.ts
 complexity: low
 methodology: bdd
 depends_on: []

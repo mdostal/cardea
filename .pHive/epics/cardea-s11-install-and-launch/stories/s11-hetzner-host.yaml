@@ -1,0 +1,8 @@
+id: s11-hetzner-host
+epic: cardea-s11-install-and-launch
+title: "Hetzner server provider for the host capability"
+status: done
+ticket: PANT-3031
+proof:
+- apps/receptionist/test/settings/hetzner.test.ts
+description: "Recorded with the merge; pull request 421 carries the plan and the verify output."

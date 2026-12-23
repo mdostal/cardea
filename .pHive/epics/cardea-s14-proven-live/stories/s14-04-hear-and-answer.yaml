@@ -2,8 +2,8 @@ id: s14-04-hear-and-answer
 epic: cardea-s14-proven-live
 title: 'Hear and answer in meetings through the voice runtime (Gemini Live path), on top of PR #229''s remote-audio
   ears'
-status: pending
-ticket: PANT-3221
+status: dropped
+reason: "Built before this plan merged; PANT-3221 is recorded in story s10-meeting-gemini."
 methodology: bdd
 complexity: high
 depends_on:

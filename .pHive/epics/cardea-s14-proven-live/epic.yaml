@@ -1,6 +1,6 @@
 name: cardea-s14-proven-live
 title: 'Proven live: joins what it books, hears and answers, scripted tests and a real Meet live check'
-status: planned
+status: in_progress
 ticket: PANT-3217
 target_codebase: .
 methodology: bdd

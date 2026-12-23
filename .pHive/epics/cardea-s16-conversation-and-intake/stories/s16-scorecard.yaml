@@ -1,7 +1,10 @@
 id: s16-scorecard
 epic: cardea-s16-conversation-and-intake
 title: Score every call from 0 to 100 in eight areas
-status: pending
+status: done
+ticket: PANT-3286
+proof:
+- apps/receptionist/test/calls/judge.test.ts
 complexity: high
 methodology: bdd
 depends_on: []

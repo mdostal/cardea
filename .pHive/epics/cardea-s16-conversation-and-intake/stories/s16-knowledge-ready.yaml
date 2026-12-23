@@ -1,7 +1,10 @@
 id: s16-knowledge-ready
 epic: cardea-s16-conversation-and-intake
 title: 'No call without something to say: load company knowledge and check before joining'
-status: pending
+status: done
+ticket: PANT-3284
+proof:
+- apps/receptionist/test/knowledge/draft.test.ts
 complexity: high
 methodology: bdd
 depends_on: []

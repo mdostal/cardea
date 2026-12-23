@@ -2,8 +2,8 @@ id: s14-06-doctor-preflight
 epic: cardea-s14-proven-live
 title: 'Doctor preflight for meetings: Chrome, seat display, sign-in, Calendar API enabled, OAuth redirect, calendar
   linkage, voice key'
-status: pending
-ticket: PANT-3223
+status: dropped
+reason: "Built before this plan merged; PANT-3223 is recorded in story s13-meetings-doctor."
 methodology: bdd
 complexity: medium
 depends_on:
