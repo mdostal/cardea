@@ -4,6 +4,9 @@
 // draft came from a conversation and are data; only the edits a person typed, and the fixed rules below,
 // decide what is created. Every protected setting a card holds is listed, so it is applied only after a
 // person confirms the whole batch at the terminal (D41).
+import { DEFAULT_MEMORY_ADAPTER, TYPE_PRESETS } from '../settings/presets.js';
+import { REACH_BROWSER_VOICE_KEY, REACH_PHONE_KEY } from '../wizard/steps/reach.js';
+import { RECORDING_AUDIO_KEY } from '../wizard/steps/recording.js';
 import { SOUND_KEY } from '../wizard/steps/sound.js';
 import { answerOf, type Checklist, given } from './checklist.js';
 import { type DraftView, draftsOf, openQuestionsOf } from './draft.js';
@@ -39,6 +42,8 @@ export interface IntakeEdit {
   audience?: Audience;
   /** Let it answer callers; a draft never does on its own. */
   answering?: boolean;
+  /** Record call audio; off unless a person turns it on here. */
+  recording?: boolean;
 }
 
 export interface PlannedReceptionist {
@@ -53,6 +58,9 @@ export interface PlannedReceptionist {
   levels: string[];
   audience?: Audience;
   answering: boolean;
+  recording: boolean;
+  /** The memory adapter it starts on; a team type has no preset, so it gets the built-in one. */
+  memory: string;
   /** Whether everything read back was agreed to. */
   confirmed: boolean;
   /** Every answer that applies to it; `assumed` ones nobody said. */
@@ -95,18 +103,24 @@ function card(list: Checklist, draft: DraftView, edit: IntakeEdit | undefined): 
   const edited = Object.keys(edit ?? {}).filter((key) => key !== 'id' && key !== 'skip');
   const audience = edit?.audience ?? audienceOf(list, draft);
   const sound = edit?.sound ?? answers[SOUND_KEY];
+  const type = answers.type ?? 'full';
   return {
     id: draft.id,
     label: draft.label,
     slug: edit?.slug ?? draft.slug,
     brand: edit?.brand ?? answers.brand ?? (draft.label.trim() || BRAND_FALLBACK),
     blurb: edit?.blurb ?? answers.blurb ?? '',
-    type: answers.type ?? 'full',
+    type,
     ...(sound === undefined ? {} : { sound }),
     booking: edit?.booking ?? draft.setup.booking?.mode ?? 'off',
     levels: edit?.levels ?? draft.levels,
     ...(audience === undefined ? {} : { audience }),
     answering: edit?.answering ?? false,
+    // The interview does not ask about recording: the card says it is off, and a person may turn it on.
+    recording: edit?.recording ?? false,
+    memory:
+      (TYPE_PRESETS as Readonly<Record<string, { memory: string | null } | undefined>>)[type]?.memory ??
+      DEFAULT_MEMORY_ADAPTER,
     confirmed: draft.confirmed,
     items: draft.items,
     edited,
@@ -173,6 +187,24 @@ export function planIntake(
   };
 }
 
+/**
+ * The setup answers a card's receptionist is made with. How callers reach it is a connection asked after
+ * the batch (D105), so both ways start off here, as does recording unless the card turns it on.
+ */
+export function creationAnswersOf(one: PlannedReceptionist): Record<string, string | boolean> {
+  return {
+    slug: one.slug,
+    brand: one.brand,
+    blurb: one.blurb,
+    type: one.type,
+    ...(one.sound === undefined ? {} : { [SOUND_KEY]: one.sound }),
+    [RECORDING_AUDIO_KEY]: one.recording,
+    'adapters.memory': one.memory,
+    [REACH_PHONE_KEY]: false,
+    [REACH_BROWSER_VOICE_KEY]: false,
+  };
+}
+
 /** The settings a card changes after its receptionist is made, in the order they are set. All but answering off are protected. */
 export function settingsOf(one: PlannedReceptionist): { key: string; value: string }[] {
   return [
@@ -210,7 +242,7 @@ export function nextOf(connection: Connection, slug: string): string {
 /** Their words as one line of plain text: no control or direction characters reach the terminal. */
 const line = (text: string): string =>
   JSON.stringify(text).replace(
-    /[\u007f-\u009f -‮⁦-⁩]/gu,
+    /[\u007f-\u009f\u2028-\u202e\u2066-\u2069]/gu,
     (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`,
   );
 
@@ -223,6 +255,8 @@ export function planText(plan: IntakePlan): string {
     out.push('', `[${one.id}] ${one.slug}${one.confirmed ? '' : ' (not all of the read-back was agreed to)'}`);
     out.push(`  brand: ${line(one.brand)}`, `  blurb: ${line(one.blurb)}`, `  type: ${one.type}`);
     if (one.sound !== undefined) out.push(`  sound: ${one.sound}`);
+    out.push(`  memory: ${one.memory}`);
+    out.push(`  recording: ${one.recording ? 'call audio recorded, callers told' : 'off, a transcript only'}`);
     out.push('  protected, applied only on your yes:');
     for (const { key, value } of settingsOf(one)) out.push(`    ${key} -> ${value}`);
     if (!one.answering) out.push('    answering stays off');

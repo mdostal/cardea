@@ -49,7 +49,11 @@ export function registerCommands(program: Command): void {
     ],
     options: [{ flags: '--to <file>', field: 'to', description: 'write the draft to this new file' }],
   });
-  registerOperationCommand(intake, intakeReviewOperation, { name: 'review', arguments: [slug, name], options: [edits] });
+  registerOperationCommand(intake, intakeReviewOperation, {
+    name: 'review',
+    arguments: [slug, name],
+    options: [edits],
+  });
   registerOperationCommand(intake, intakeApplyOperation, { name: 'apply', arguments: [slug, name], options: [edits] });
   registerOperationCommand(intake, intakeRemoveOperation, { name: 'remove', arguments: [slug, name] });
 }

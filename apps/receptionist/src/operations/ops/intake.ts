@@ -12,6 +12,7 @@ import {
   CONNECTIONS,
   type Connection,
   connectionTitle,
+  creationAnswersOf,
   IntakeEditError,
   type IntakePlan,
   nextOf,
@@ -22,7 +23,7 @@ import {
 import { draftFile, draftsOf, NEEDS_A_PERSON, openQuestionsOf } from '../../intake/draft.js';
 import { INTAKE_NAME, INTAKE_NAME_RULE, type Interview } from '../../intake/store.js';
 import type { Slug } from '../../store/slug.js';
-import { SOUND_KEY, SOUNDS } from '../../wizard/steps/sound.js';
+import { SOUNDS } from '../../wizard/steps/sound.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
 import { maySeeSensitive, type Operation, type OperationContext } from '../types.js';
 import { blurbField, brandField, slugField } from './fields.js';
@@ -225,9 +226,14 @@ const editField = z.strictObject({
   blurb: blurbField.optional(),
   sound: z.enum(SOUNDS).optional(),
   booking: z.enum(BOOKING_MODES).optional(),
-  levels: z.array(z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/)).min(1).max(16).optional(),
+  levels: z
+    .array(z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/))
+    .min(1)
+    .max(16)
+    .optional(),
   audience: z.enum(AUDIENCES).optional(),
   answering: z.boolean().optional(),
+  recording: z.boolean().optional(),
 });
 const planInput = z.strictObject({
   slug: slugField,
@@ -294,6 +300,8 @@ const reviewOutput = z.strictObject({
       levels: z.array(z.string()),
       audience: z.enum(AUDIENCES).nullable(),
       answering: z.boolean(),
+      recording: z.boolean(),
+      memory: z.string(),
       confirmed: z.boolean(),
       answers: z.array(answer),
       edited: z.array(z.string()),
@@ -333,6 +341,8 @@ export const intakeReviewOperation: Operation<typeof planInput, typeof reviewOut
         levels: one.levels,
         audience: one.audience ?? null,
         answering: one.answering,
+        recording: one.recording,
+        memory: one.memory,
         confirmed: one.confirmed,
         answers: one.items.map(({ item, state, value, quote }) => ({ item, state, value, quote: quote ?? null })),
         edited: one.edited,
@@ -383,14 +393,7 @@ export const intakeApplyOperation: Operation<typeof planInput, typeof applyOutpu
       throw new OperationError(`${one.slug} stopped: ${reason} Created so far: ${made}.`);
     };
     for (const one of plan.receptionists) {
-      const answers = {
-        slug: one.slug,
-        brand: one.brand,
-        blurb: one.blurb,
-        type: one.type,
-        ...(one.sound === undefined ? {} : { [SOUND_KEY]: one.sound }),
-      };
-      const made = await ctx.services.createReceptionist(ctx.home, setupRequest(ctx, answers));
+      const made = await ctx.services.createReceptionist(ctx.home, setupRequest(ctx, creationAnswersOf(one)));
       if (!made.ok) stop(one, made.reason);
       created.push({ id: one.id, slug: one.slug });
       for (const { key, value } of settingsOf(one)) {
