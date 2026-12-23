@@ -91,6 +91,8 @@ export interface CallRecord extends CallSummary {
   audio_recording_id: string | null;
   /** Further recordings of the same call, one for each time the operator started it again. */
   more_audio_recording_ids: string[];
+  /** Milliseconds from the start of the call to the start of its audio recording; null when none was kept. */
+  audio_lead_ms: number | null;
   memory: string | null;
   sensitive_withheld: boolean;
   summary?: string | null;

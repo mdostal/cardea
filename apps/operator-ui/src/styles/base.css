@@ -382,6 +382,42 @@ textarea.field {
   color: inherit;
 }
 
+.transcript .when {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+}
+
+.transcript .when .at {
+  margin-bottom: 0;
+}
+
+.transcript .play {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.transcript li.playing {
+  outline: 2px solid var(--color-primary);
+  outline-offset: var(--space-1);
+  border-radius: var(--radius-small);
+}
+
+.call-recording {
+  margin: 0 0 var(--space-3);
+}
+
+.call-recording audio {
+  width: 100%;
+}
+
 .transcript .cardea .who {
   display: block;
   font: var(--weight-medium) var(--scale-xs) / var(--lh-snug) var(--font-mono);

@@ -40,12 +40,14 @@ export function callRecord(row: CallSummary, turns: number): CallRecord {
     transcript_stopped_at_turn: null,
     audio_recording_id: null,
     more_audio_recording_ids: [],
+    audio_lead_ms: null,
     memory: null,
     sensitive_withheld: false,
     summary: null,
     transcript: Array.from({ length: turns }, (_, idx) => ({
       idx,
       role: idx % 2 === 0 ? ('assistant' as const) : ('party' as const),
+      at_ms: null,
     })),
   };
 }
