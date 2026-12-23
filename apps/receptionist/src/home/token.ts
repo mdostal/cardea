@@ -397,10 +397,10 @@ export function setUiSessionPush(
 export function uiPushSubscriptions(
   home: HomePath,
   now: Date = new Date(),
-): Array<{ id: string; subscription: UiPushSubscription }> {
+): Array<{ id: string; receptionists: readonly string[]; subscription: UiPushSubscription }> {
   return parseUiSessions(readPrivateFile(home, UI_SESSIONS_FILE))
     .filter((s) => isLive(s, now) && s.push !== undefined)
-    .map((s) => ({ id: s.id, subscription: s.push as UiPushSubscription }));
+    .map((s) => ({ id: s.id, receptionists: [...s.receptionists], subscription: s.push as UiPushSubscription }));
 }
 
 /**
