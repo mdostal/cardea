@@ -1463,7 +1463,15 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { role: 'studio', audience: 'outside', default_assistant: 'front' },
     output: {
       status: 'stored',
-      role: { role: 'studio', audience: 'outside', default_assistant: 'front', allowed: [], derived: false },
+      role: {
+        role: 'studio',
+        audience: 'outside',
+        default_assistant: 'front',
+        allowed: [],
+        derived: false,
+        pick: 'one',
+        mix: null,
+      },
       warning: null,
     },
   },

@@ -6,6 +6,7 @@ import { pickAssistant, pickByWeight, type RolePairing, seededRandom } from '../
 import { assistantForCall, readAssistants, writeAssistant, writePairing } from '../../src/assistants/store.js';
 import { recordCall } from '../../src/calls/sqlite-store.js';
 import type { ScreeningOutcome } from '../../src/contracts/index.js';
+import { assistantsCompareOperation } from '../../src/operations/ops/assistants.js';
 import { ReceptionistStores } from '../../src/store/receptionist-store.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { type SettingsHome, settingsHome } from '../settings/helpers.js';
@@ -265,9 +266,7 @@ describe('the comparison', () => {
           enoughCalls: false,
         },
       ]);
-      expect(all.verdict).toBe(
-        `Too few calls to tell: ada has 3, bo has 1; each needs at least ${COMPARE_MIN_CALLS}.`,
-      );
+      expect(all.verdict).toBe(`Too few calls to tell: ada has 3, bo has 1; each needs at least ${COMPARE_MIN_CALLS}.`);
       // Only the calls the mix picked for.
       expect((await compareAssistants(store, 'studio', { fromMixOnly: true })).assistants[0]?.calls).toBe(2);
       expect((await compareAssistants(store, 'studio', { since: '2026-12-01T13:30:00.000Z' })).verdict).toMatch(
@@ -323,5 +322,6 @@ describe('the operations', () => {
     );
     expect(refused.code).not.toBe(0);
     expect(await run('assistants', 'compare', 'studio')).toMatch(/No calls/);
+    expect(assistantsCompareOperation.description).toContain(`under ${COMPARE_MIN_CALLS} per assistant`);
   });
 });

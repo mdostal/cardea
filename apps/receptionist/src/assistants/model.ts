@@ -247,7 +247,8 @@ export function pickAssistant(
   if (resolved.refused) return { assistant: resolved.assistant, from: 'default', refused: resolved.requested };
   if (opts.requested !== undefined) return { assistant: resolved.assistant, from: 'requested' };
   const mix = pairing.mix;
-  if (mix === undefined || mixProblem(pairing) !== null) return { assistant: pairing.defaultAssistant, from: 'default' };
+  if (mix === undefined || mixProblem(pairing) !== null)
+    return { assistant: pairing.defaultAssistant, from: 'default' };
   if (mix.keepPerContact && opts.kept !== undefined && (mix.weights[opts.kept] ?? 0) > 0) {
     return { assistant: opts.kept, from: 'returning' };
   }

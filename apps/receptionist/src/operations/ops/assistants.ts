@@ -246,9 +246,7 @@ const pairingOut = z.strictObject({
   /** `one`: the default answers. `mix`: picked by weight for each call (PANT-3359). */
   pick: z.enum(['one', 'mix']),
   /** The mix: each assistant's weight, and whether a person meets the same one again. Null with `one`. */
-  mix: z
-    .strictObject({ weights: z.record(z.string(), z.number().int()), keep_per_contact: z.boolean() })
-    .nullable(),
+  mix: z.strictObject({ weights: z.record(z.string(), z.number().int()), keep_per_contact: z.boolean() }).nullable(),
 });
 
 function pairingView(p: RolePairing): z.infer<typeof pairingOut> {
@@ -355,7 +353,9 @@ function assignSummary(input: PairInput): string {
       ? ''
       : ` Mix by weight (${Object.entries(mix.weights)
           .map(([a, w]) => `${a} ${w}`)
-          .join(', ')}), ${mix.keepPerContact ? 'the same person meets the same assistant again' : 'picked anew each call'}.`;
+          .join(
+            ', ',
+          )}), ${mix.keepPerContact ? 'the same person meets the same assistant again' : 'picked anew each call'}.`;
   return `Pair role ${input.role} (${input.audience}) with assistant ${input.default_assistant}${others.length === 0 ? '' : `, also allowing ${others.join(', ')}`}.${mixed}`;
 }
 
@@ -461,7 +461,7 @@ const compareOutput = z.strictObject({
 
 export const assistantsCompareOperation: Operation<typeof compareInput, typeof compareOutput> = {
   name: 'assistants.compare',
-  description: `Compare how each assistant does on a role's calls: calls, average score (0 to 100) and how many are scored, outcomes (forwarded, message taken, ended), average length, hang-ups, and how many calls the mix picked for. Says when there are too few calls to tell (under ${COMPARE_MIN_CALLS} per assistant). from_mix_only keeps the calls the mix picked for.`,
+  description: `Compare how each assistant does on a role's calls: calls, average score (0 to 100) and how many are scored, outcomes (forwarded, message taken, ended), average length, hang-ups, and how many calls the mix picked for. Says when there are too few calls to tell (under 20 per assistant). from_mix_only keeps the calls the mix picked for.`,
   input: compareInput,
   output: compareOutput,
   surfaces: { cli: true, api: true, mcp: true },

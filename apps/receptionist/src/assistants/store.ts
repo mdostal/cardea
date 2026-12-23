@@ -12,14 +12,14 @@ import { openStore, type Store } from '../store/sqlite.js';
 import { INSTANCE_DB, REGISTRY_APPLICATION_ID, REGISTRY_MIGRATIONS } from '../store/system-store.js';
 import {
   type Assistant,
+  type AssistantFrom,
   allowedAssistants,
   mixProblem,
   type Personality,
   personalitySchema,
+  pickAssistant,
   type RoleAudience,
   type RoleMix,
-  type AssistantFrom,
-  pickAssistant,
   type RolePairing,
 } from './model.js';
 
@@ -188,7 +188,10 @@ export function writeAssistant(home: HomePath, assistant: Omit<Assistant, 'deriv
       }
     }
     const current = await state(store);
-    const assistants = [...current.assistants.filter((a) => a.slug !== assistant.slug), { ...assistant, derived: false }];
+    const assistants = [
+      ...current.assistants.filter((a) => a.slug !== assistant.slug),
+      { ...assistant, derived: false },
+    ];
     for (const pairing of current.pairings) {
       const look = mixVoiceProblem(pairing, assistants);
       if (look !== null) throw new AssistantsError('bad_mix', `${pairing.role}: ${look}.`);
@@ -308,7 +311,15 @@ export async function writePairing(
        on conflict (receptionist_id) do update set audience = excluded.audience,
          default_assistant = excluded.default_assistant, allowed_json = excluded.allowed_json,
          pick = excluded.pick, mix_json = excluded.mix_json, updated_at = excluded.updated_at`,
-      [row.id, next.audience, next.defaultAssistant, JSON.stringify(allowed), mix === null ? 'default' : 'mix', mix, now],
+      [
+        row.id,
+        next.audience,
+        next.defaultAssistant,
+        JSON.stringify(allowed),
+        mix === null ? 'default' : 'mix',
+        mix,
+        now,
+      ],
     );
   });
 }
@@ -380,7 +391,6 @@ async function pickFromMix(
   }
   return picked;
 }
-
 
 /**
  * The assistant for one call of `role`. `requested` comes only from what brought the call, never from what is

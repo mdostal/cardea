@@ -2,7 +2,6 @@
 // operations; no logic here.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
-import { OperationError } from '../../operations/registry.js';
 import {
   assistantsCompareOperation,
   assistantsListOperation,
@@ -12,6 +11,7 @@ import {
   rolesShowOperation,
   rolesTemplatesOperation,
 } from '../../operations/ops/assistants.js';
+import { OperationError } from '../../operations/registry.js';
 
 const repeat = (value: string, previous: unknown): string[] => [
   ...(Array.isArray(previous) ? (previous as string[]) : []),
@@ -68,7 +68,9 @@ export function registerCommands(program: Command): void {
   });
   registerOperationCommand(assistants, assistantsCompareOperation, {
     name: 'compare',
-    arguments: [{ name: 'role', field: 'role', description: 'one role (receptionist slug); all without it', optional: true }],
+    arguments: [
+      { name: 'role', field: 'role', description: 'one role (receptionist slug); all without it', optional: true },
+    ],
     options: [
       { flags: '--since <time>', field: 'since', description: 'only calls from this ISO time on' },
       {
@@ -100,7 +102,7 @@ export function registerCommands(program: Command): void {
       {
         flags: '--weight <assistant=number>',
         field: 'weights',
-        description: 'with --pick mix, an assistant\'s weight from 1 to 100 (repeat; absent weighs all the same)',
+        description: "with --pick mix, an assistant's weight from 1 to 100 (repeat; absent weighs all the same)",
         parse: weight,
       },
       {
