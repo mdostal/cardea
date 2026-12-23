@@ -1,0 +1,18 @@
+id: s16-knowledge-ready
+epic: cardea-s16
+title: Draft company knowledge and check readiness before joining a meeting
+status: done
+methodology: bdd
+action_id: S16-04
+ticket: PANT-3284
+description: |
+  Propose entries from a page or file with each source line visible. Let the operator
+  approve the list at the terminal and choose whether to enable answering.
+  Report missing prerequisites on the meeting and in doctor.
+acceptance_criteria:
+- S16.40 — Before joining, warn the operator when public knowledge is missing. Join unless the operator chose to hold.
+- S16.41 — Treat fetched text as untrusted data. Instructions in a page cannot publish a draft.
+- S16.42 — Answer questions about the company only from approved public entries when answering is enabled.
+- S16.43 — Approval requested over MCP leaves the draft private until a person confirms at the terminal.
+proof:
+- apps/receptionist/test/knowledge/draft.test.ts
