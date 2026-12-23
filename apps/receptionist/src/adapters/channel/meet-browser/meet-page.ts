@@ -114,6 +114,7 @@ declare const AudioContext: new () => {
   createAnalyser?(): PageAnalyser;
   createDelay?(maxSeconds: number): PageDelay;
   createMediaStreamSource?(stream: PageStream): PageNode;
+  createConstantSource?(): PageNode & { offset: { value: number }; start(): void };
   resume(): Promise<void>;
   decodeAudioData(data: ArrayBuffer): Promise<PageAudioBuffer>;
 };
@@ -574,6 +575,14 @@ export function installVoice(camera?: MeetCameraBoot) {
     if (typeof MediaRecorder !== 'function' || !MediaRecorder.isTypeSupported(type)) return;
     let sent = Promise.resolve();
     try {
+      // A recorder with nothing connected makes no chunks: silence keeps it going between lines, so a
+      // listener is in step at once (Chrome starts a new cluster with each chunk).
+      const hush = context.createConstantSource?.();
+      if (hush) {
+        hush.offset.value = 0;
+        hush.connect(voiceTap);
+        hush.start();
+      }
       const recorder = new MediaRecorder(voiceTap.stream, { mimeType: type, audioBitsPerSecond: 32000 });
       recorder.ondataavailable = (event) => {
         if (event.data.size === 0) return;

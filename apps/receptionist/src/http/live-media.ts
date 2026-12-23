@@ -55,6 +55,11 @@ export function liveMediaMount(deps: {
           .header('content-disposition', 'inline')
           .send(Buffer.from(live.frame.jpeg));
       });
+      // A listener's stream lasts as long as the conversation: the listener closing ends them first.
+      const streams = new Set<() => void>();
+      app.addHook('preClose', async () => {
+        for (const end of [...streams]) end();
+      });
       app.get<{ Params: { session: string } }>(LIVE_VOICE_ROUTE, async (request, reply) => {
         const sessionId = request.params.session;
         if (!EVENT_ID_PATTERN.test(sessionId)) return reply.code(404).send({ error: 'not_found' });
@@ -67,9 +72,11 @@ export function liveMediaMount(deps: {
         const out = new PassThrough();
         let stop = () => {};
         const end = () => {
+          streams.delete(end);
           stop();
           if (!out.writableEnded) out.end();
         };
+        streams.add(end);
         stop = voice.listen({
           chunk(bytes) {
             if (out.writableEnded) return;
