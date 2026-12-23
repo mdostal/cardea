@@ -138,7 +138,7 @@ export function metadata(p: Part, s: Pick<MailSettings, 'auth_server'>): Inbound
     const value = header(p, name);
     if (value) headers[name] = oneLine(value);
   }
-  const auth = authResults(p, s.auth_server);
+  const auth = s.auth_server ? authResults(p, s.auth_server) : undefined;
   return { subject: oneLine(header(p, 'subject')), headers, ...(auth === undefined ? {} : { auth }) };
 }
 

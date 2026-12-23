@@ -5,10 +5,13 @@ import type { CardeaLink } from './link.js';
 import { type JoinCaller, phoneLeg } from './phone-leg.js';
 import { createLiveKitRuntime, LIVEKIT_CAPABILITIES, LIVEKIT_RUNTIME_ID, type RoomControl } from './runtime.js';
 import type { VoiceEnd, VoiceTimers } from './session.js';
+import type { TalkJoin } from './talk-server.js';
 
 export interface PhoneServer {
   rooms: RoomControl;
   caller(room: string): JoinCaller;
+  /** The join for a meeting bot page (`meet-` rooms, s1-livekit-meetings). */
+  page?(room: string): Promise<TalkJoin>;
 }
 
 /** Shared by the stored Plivo channel and the supervised pair for this desk only.

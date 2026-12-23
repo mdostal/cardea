@@ -1,0 +1,8 @@
+id: s6-imap
+epic: cardea-s6-mail-and-sellers
+title: "IMAP listening and drafts the operator sends"
+status: done
+ticket: PANT-2944
+proof:
+- apps/receptionist/test/adapters/channel/imap/listener.test.ts
+description: "Recorded with the merge; pull request 364 carries the plan and the verify output."

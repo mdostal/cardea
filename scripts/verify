@@ -75,6 +75,11 @@ npm run acceptance:personas
 step test
 npm run test:verify
 
+# The PANT-2789 call latency budgets, alone with one worker: a parallel suite stalls workers
+# past them (PANT-3262), so the test step checks that call without the budgets.
+step test-latency
+npm run test:latency
+
 # The real-Chrome Meet test on Cardea's hidden display (PANT-3218): after the desktop boundary test passes,
 # with one worker. Skipped (77) with the reason where there is no browser or no display program.
 check hidden-chrome optional npm run test:hidden-chrome

@@ -71,7 +71,9 @@ describe('what the opening may say about the meeting (PANT-3003)', () => {
       'I am with the front desk team, and I will find out',
     );
     // What it is and what is kept still come first.
-    expect(meetingOpening(known, NOTES_ONLY, true)).toMatch(/^Hello, this is Example Studio, an AI assistant/);
+    expect(meetingOpening(known, NOTES_ONLY, true)).toMatch(
+      /^Hello, this is the AI assistant for Example Studio\. I take notes\./,
+    );
   });
 
   it("opens with this meeting's title and the guest's company, never another entry or what is held about people", async () => {
