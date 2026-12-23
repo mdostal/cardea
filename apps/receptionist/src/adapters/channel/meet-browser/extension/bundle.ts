@@ -101,11 +101,16 @@ export function writeExtension(dir: string, port: number): ExtensionIdentity {
   const folder = resolve(dir, EXTENSION_FOLDER);
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   chmodSync(folder, 0o700);
+  writeIfChanged(join(folder, 'manifest.json'), `${JSON.stringify(manifest(state.key), null, 2)}\n`);
+  return configureWorker({ folder, id: extensionId(Buffer.from(state.key, 'base64')), token: state.token }, port);
+}
+
+/** Publish the actual listening port before launching the profile. */
+export function configureWorker({folder,id,token}: Pick<ExtensionIdentity,'folder'|'id'|'token'>, port:number): ExtensionIdentity {
   const version = createHash('sha256')
     .update(workerSource({ port, token: '', version: '' }))
     .digest('hex')
     .slice(0, 16);
-  writeIfChanged(join(folder, 'background.js'), workerSource({ port, token: state.token, version }));
-  writeIfChanged(join(folder, 'manifest.json'), `${JSON.stringify(manifest(state.key), null, 2)}\n`);
-  return { folder, id: extensionId(Buffer.from(state.key, 'base64')), token: state.token, version, port };
+  writeIfChanged(join(folder, 'background.js'), workerSource({ port, token, version }));
+  return {folder,id,token,version,port};
 }

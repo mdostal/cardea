@@ -1,11 +1,14 @@
 // PANT-3236 (D96): Cardea's end of the extension link. Only the Cardea extension's own origin with the token
 // Cardea wrote into it connects, on loopback; requests carry page call names, never code.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createServer } from 'node:net';
 import { afterEach, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { acquireBridge, BRIDGE_PATH, openBridge } from '../../../src/adapters/channel/meet-browser/extension/bridge.js';
-import type { ExtensionIdentity } from '../../../src/adapters/channel/meet-browser/extension/bundle.js';
+import { type ExtensionIdentity, writeExtension } from '../../../src/adapters/channel/meet-browser/extension/bundle.js';
 import { meetDoor } from '../../../src/adapters/channel/meet-browser/extension/door.js';
+import { testHomeRoot } from '../../support/test-home.js';
 import { installVoice } from '../../../src/adapters/channel/meet-browser/meet-page.js';
 
 const ID = 'abcdefghijklmnopabcdefghijklmnop';
@@ -148,4 +151,20 @@ it('shares one bridge per port and refuses the port to another receptionist', as
   expect((await client(identity)).opened).toBe(true);
   await second.release();
   expect((await client(identity)).opened).toBe(false);
+});
+
+it('binds simultaneous default bridges on distinct free ports and publishes each to its own worker', async () => {
+  const first = await acquireBridge(writeExtension(join(testHomeRoot(), 'first'), 0));
+  try {
+    const second = await acquireBridge(writeExtension(join(testHomeRoot(), 'second'), 0));
+    try {
+      expect(first.identity.port).not.toBe(second.identity.port);
+      for (const {identity,link} of [first,second]) {
+        expect(readFileSync(join(identity.folder,'background.js'),'utf8')).toContain(JSON.stringify({port: identity.port,token: identity.token,version: identity.version}));
+        const ext = await client(identity, 'chrome-extension://' + identity.id);
+        ext.send({ t: 'hello', token: identity.token, version: identity.version });
+        expect(await link.waitFor(5000)).toBe('connected');
+      }
+    } finally { await second.release(); }
+  } finally { await first.release(); }
 });

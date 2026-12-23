@@ -114,6 +114,7 @@ export function extensionWorker(config: WorkerConfig, CALLS: Table, RELAY: Table
   }
 
   function connect() {
+    if (!config.port) return; // Setup only. Cardea writes the bound port before starting Chrome.
     if (socket && socket.readyState <= 1) return;
     const ws = new WebSocket(`ws://127.0.0.1:${config.port}/cardea-meet`);
     socket = ws;

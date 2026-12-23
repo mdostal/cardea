@@ -76,8 +76,8 @@ export const MeetBrowserSettingsSchema = z.strictObject({
    * under test control, which Google turns away; for tests only.
    */
   google_meet_chrome: z.enum(GOOGLE_MEET_CHROME_MODES).default('attach'),
-  /** The loopback port the Cardea extension connects to Cardea on, in extension mode. One per receptionist. */
-  extension_port: z.number().int().min(1024).max(65_535).default(47_831),
+  /** The loopback port the Cardea extension connects to Cardea on, in extension mode. Omit for a free port. */
+  extension_port: z.number().int().min(1024).max(65_535).optional(),
   /**
    * What the Google Meet camera draws. `stills` (the default): the character's images for each state.
    * `character.live-face`: the character's own rigged 3D model, moved by the conversation state and the

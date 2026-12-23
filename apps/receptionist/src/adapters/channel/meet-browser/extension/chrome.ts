@@ -21,8 +21,6 @@ import { acquireBridge, type ExtensionLink, type LinkState } from './bridge.js';
 import { type ExtensionIdentity, writeExtension } from './bundle.js';
 import { extensionMeetPage } from './page.js';
 
-/** The port of the bridge unless `extension_port` says otherwise. */
-export const DEFAULT_EXTENSION_PORT = 47_831;
 const CONNECT_MS = 30_000;
 const STOP_MS = 5_000;
 
@@ -95,7 +93,7 @@ export interface ExtensionChromeOptions {
   binary?: string;
   spawn?: typeof spawn;
   connectMs?: number;
-  bridge?: (identity: ExtensionIdentity) => ReturnType<typeof acquireBridge>;
+  bridge?: (identity: ExtensionIdentity) => Promise<Pick<Awaited<ReturnType<typeof acquireBridge>>, 'link' | 'release'>>;
 }
 
 const gone = (child: ChildProcess) => child.exitCode !== null || child.signalCode !== null;

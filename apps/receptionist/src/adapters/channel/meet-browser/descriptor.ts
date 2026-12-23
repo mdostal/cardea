@@ -304,7 +304,7 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
         meet_camera: cameraMode,
         display: choice,
         display_existing_ok: existingOk,
-        extension_port: port,
+        extension_port: port = 0,
         speech,
       } = MeetBrowserSettingsSchema.parse(settings ?? {});
       const { openWire, clock = realClock, resolveVoice, env = process.env } = opts;

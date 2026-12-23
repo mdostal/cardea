@@ -2,7 +2,7 @@
 // no automation, test or debugging switch; a missing extension and a signed-out profile each tell the
 // operator what to do, in doctor as in a join. Chrome, the display and the extension link are stand-ins here.
 import { EventEmitter } from 'node:events';
-import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TtsAdapter } from '@cardea/conversation';
 import { expect, it, vi } from 'vitest';
@@ -240,4 +240,14 @@ it('doctor reports an unknown account without claiming a signed-in profile', asy
   const unknown = opened('unknown');
   expect((await doctor(unknown.open)).result).toMatchObject({ok:false, reason:expect.stringMatching(/unknown/)});
   expect(unknown.closed.count).toBe(1);
+});
+
+it('refuses a locked sign-in profile before starting Chrome even if the extension is silent', async () => {
+  const dir = desk();
+  symlinkSync('localhost-1234', join(profileOf(dir), 'SingletonLock'));
+  const browser = chrome();
+  await expect(openExtensionChrome(dir, {
+    port:0, display:display(), binary:'/usr/bin/google-chrome-stable', spawn:browser.spawn, bridge:bridge('missing').open,
+  })).rejects.toThrow(ProfileInUseError);
+  expect(browser.started).toHaveLength(0);
 });

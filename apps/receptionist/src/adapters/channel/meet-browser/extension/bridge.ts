@@ -1,11 +1,11 @@
 // Cardea's end of the extension link (D96, PANT-3236): a WebSocket on this machine's loopback only. It takes
 // one connection, from the Cardea extension's own id with the token Cardea wrote into it, and nothing else.
 // Requests name a page call from the extension's table; no code crosses this link.
-import { timingSafeEqual } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import type WebSocket from 'ws';
 import { WebSocketServer } from 'ws';
-import type { ExtensionIdentity } from './bundle.js';
+import { configureWorker, type ExtensionIdentity } from './bundle.js';
 import { callName } from './calls.js';
 
 export const BRIDGE_PATH = '/cardea-meet';
@@ -64,6 +64,18 @@ export async function openBridge(identity: ExtensionIdentity, host = '127.0.0.1'
     server.once('error', reject);
   });
   server.on('error', () => {});
+  // Keep the socket reserved throughout setup. A probe cannot steal a meeting's port.
+  if (!identity.port) {
+    try {
+      const address = server.address();
+      if (!address || typeof address === 'string') throw new Error('Missing Meet bridge port');
+      // The OS may reuse this port later. A stale worker must never present a future launch's token.
+      identity = configureWorker({...identity, token: randomBytes(32).toString('base64url')}, address.port);
+    } catch (error) {
+      server.close();
+      throw error;
+    }
+  }
 
   let socket: WebSocket | undefined;
   let version: string | undefined;
@@ -204,6 +216,7 @@ export async function openBridge(identity: ExtensionIdentity, host = '127.0.0.1'
   };
   return {
     link,
+    identity,
     async close() {
       clearInterval(ping);
       socket?.close();
@@ -217,6 +230,10 @@ const open = new Map<number, { id: string; bridge: Promise<Awaited<ReturnType<ty
 
 /** The bridge for this receptionist's extension, shared while anything holds it; `release` when done. */
 export async function acquireBridge(identity: ExtensionIdentity) {
+  if (!identity.port) {
+    const bridge = await openBridge(identity);
+    return { identity: bridge.identity, link: bridge.link, release: bridge.close };
+  }
   let entry = open.get(identity.port);
   if (entry && entry.id !== identity.id)
     throw new Error(`extension_port ${identity.port} is used by another receptionist`);
@@ -233,6 +250,7 @@ export async function acquireBridge(identity: ExtensionIdentity) {
   });
   let released = false;
   return {
+    identity: bridge.identity,
     link: bridge.link,
     async release() {
       if (released) return;
