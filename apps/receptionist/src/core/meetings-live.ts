@@ -7,6 +7,7 @@
 //
 // One receptionist's meetings only (D10): a meeting is left by the slug it was joined under.
 import { type ConversationLimits, firstNumberLimits, type Registry } from '@cardea/conversation';
+import { type TranslationSettings, TranslationSettingsSchema } from '../adapters/translation/llm/descriptor.js';
 import { meetingDuplex } from '../adapters/voice-runtime/gemini-live/meeting.js';
 import { GEMINI_LIVE_RUNTIME_ID, type GeminiLiveRuntime } from '../adapters/voice-runtime/gemini-live/runtime.js';
 import { meetingSpeakingName } from '../character/meeting-name.js';
@@ -20,6 +21,7 @@ import { newOpaqueId } from '../log/audit.js';
 import { admission, bookedGuest, bookedRoom, type GuestDecision } from '../meetings/admission.js';
 import { companyFromAddress, type MeetingAbout, speakableTitle } from '../meetings/behaviour/about.js';
 import { createMeetingBehaviour } from '../meetings/behaviour/behaviour.js';
+import { meetingLanguages } from '../meetings/behaviour/languages.js';
 import { SILENT_MS } from '../meetings/behaviour/leave-rules.js';
 import { meetingLeavingLine, meetingTakeoverLines } from '../meetings/behaviour/lines.js';
 import { permissions, type ToolRequest, type ToolResult } from '../meetings/call-tools.js';
@@ -204,6 +206,12 @@ function meetingAbout(
   };
   return Object.keys(about).length === 0 ? undefined : about;
 }
+
+/** The translation settings, when a translation adapter is chosen and its settings read (PANT-3314). */
+const translationOf = (document: SettingsDocument): TranslationSettings | undefined => {
+  const parsed = TranslationSettingsSchema.safeParse(document.adapters.translation?.settings ?? {});
+  return document.adapters.translation && parsed.success ? parsed.data : undefined;
+};
 
 const sourceOf = ({ link, dialIn }: HandWay): MeetingSource => {
   if (link !== undefined) return { manual: { link } };
@@ -482,6 +490,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       kept: () => held?.recording.kept(id),
       ...(expected?.otherAttendees === undefined ? {} : { otherAttendees: expected.otherAttendees }),
       operatorAttends: expected?.operatorAttends === true,
+      languages: meetingLanguages(translationOf(document)),
     });
     const allowed = permissions(settings.tools ?? 'default', behaviour.stance, id);
     opened.push(async () => (await conversation)?.close());

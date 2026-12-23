@@ -22,11 +22,15 @@ import { createLiveWire } from './wire.js';
 export const GEMINI_LIVE_REUSE_FIELD = 'reuse_model_account';
 
 /**
- * Live models that answer in audio only (PANT-2922, measured): Google closes a session that asks one for text
- * with code 1007, "the requested combination of response modalities (TEXT) is not supported", so the
- * `text_out` gate cannot run on them. A model not listed here is tried as asked.
+ * Live models that answer in audio only (PANT-2922 and PANT-3270, measured): Google closes a session that asks
+ * one for text with code 1007, "the requested combination of response modalities (TEXT) is not supported", so
+ * the `text_out` gate cannot run on them. A model not listed here is tried as asked.
  */
-export const AUDIO_ONLY_LIVE_MODELS: readonly string[] = Object.freeze(['gemini-3.1-flash-live-preview']);
+export const AUDIO_ONLY_LIVE_MODELS: readonly string[] = Object.freeze([
+  'gemini-3.1-flash-live-preview',
+  'gemini-3.8-live',
+  'gemini-4-live',
+]);
 
 /** Why `text_out` is refused for a model that answers in audio only. */
 export const textOutRefusal = (model: string): string =>

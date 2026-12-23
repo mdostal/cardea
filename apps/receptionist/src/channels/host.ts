@@ -238,10 +238,16 @@ const partyText = (turn: Turn): string =>
 /** What a booking needs to know about the caller, also when no screening question asks for it. */
 const BOOKING_FACTS = ['name', 'email'] as const;
 
+/**
+ * Said when the model gave no usable answer in time (PANT-3314). It was heard: the line does not claim it
+ * misheard, it says the answer was slow.
+ */
+export const HOST_APOLOGY = 'Sorry, that took me too long. Could you say it once more?';
+
 /** The engine's fixed lines, built from the operator's closing lines; none of them is model-written. */
 export function hostScriptedLines(config: ScreeningConfig): ScriptedLines {
   return Object.freeze({
-    apology: 'Sorry, that took me too long. Could you say it once more?',
+    apology: HOST_APOLOGY,
     limit: config.closingLines.limit,
     refusal: 'I cannot help with that, but I can take a message.',
     replyRedirect: 'Sorry, I am repeating myself. Could you put that another way, or shall I take a message?',

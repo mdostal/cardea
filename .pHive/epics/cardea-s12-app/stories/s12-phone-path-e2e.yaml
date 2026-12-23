@@ -1,7 +1,9 @@
 id: s12-phone-path-e2e
 epic: cardea-s12-app
 title: "A scripted run proves the phone path end to end, in verify and on a real phone"
-status: pending
+status: done   # PANT-3089; S12.15 is the live check pwa-on-a-phone, not_run until a phone run's output lands
+proof:
+- apps/operator-ui/e2e/phone-path.e2e.ts
 complexity: medium
 methodology: bdd
 depends_on:
