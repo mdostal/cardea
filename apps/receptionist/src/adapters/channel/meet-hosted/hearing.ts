@@ -24,6 +24,7 @@ const Said = z.object({
 const Moved = z.object({ participant: Participant });
 
 export interface Hearing {
+  guests(): number;
   take(event: BotEvent): void;
   stop(): void;
 }
@@ -83,6 +84,7 @@ export function createHearing(deps: {
   }
 
   return {
+    guests: () => people.size,
     take({ event, data }) {
       if (event === 'transcript.data') said(data);
       else if (event === 'participant_events.join') moved(data, true);

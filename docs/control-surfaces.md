@@ -103,6 +103,8 @@ What a browser session can never do:
 
 A phone is a browser session too: there is no `devices.*` operation and no pairing over the API or MCP (`ui pair` stays terminal only, by its exclusion in `apps/receptionist/src/operations/exclusions.ts`). `ui.sessions.list` shows for each session `installed` (reported by the app when it signed in, display only) and `push` (whether a push subscription exists; the subscription itself is never returned). `ui.sessions.revoke`, and a session's expiry, delete its push subscription in the same write.
 
+Web push (s12-push): `ui.push.key` returns the install's public VAPID key (the first call makes the pair and stores it in the secrets backend; the wizard never writes it), `ui.push.subscribe` stores a session's subscription and `ui.push.unsubscribe` deletes it. A browser reaches only its own session; the CLI and MCP name one. A push carries `{kind, id}` and nothing else. Trust boundary: the three are `POST /api/v1/operations/ui.push.{key,subscribe,unsubscribe}` on the operator listener only, behind the guards above and the `write` scope; the public listener has none of them, and the private key never leaves the secrets backend.
+
 The guards above apply to each of these calls and to the stream: Host, `Origin` and `Sec-Fetch-Site`, JSON only, the rate limit, and a fresh look at the session record on every request. A session that reaches every receptionist of the install may add one with the wizard and then reaches it too; a session limited to some may not add any.
 
 ## Messages and calls
@@ -315,7 +317,7 @@ No operation returns a token. `cardea a2a peers token <slug> <peer-id>` makes on
 
 ## Meetings
 
-The meetings of a receptionist ([meetings.md](meetings.md)). All thirty-two are on the CLI and the operator API. [Meeting contact review](meeting-contacts.md) and its follow-up packet need full MCP scope. On MCP, `meetings.list`, `meetings.show`, `meetings.chat.list`, `meetings.capture.status` and `meetings.fallback.status` are on every scope, `meetings.chat.live`, `meetings.mode`, `meetings.capture.stop`, `meetings.fallback.report` and `meetings.fallback.dismiss` need write scope, `meetings.chat.import` needs `full`, `meetings.sync`, `meetings.approve`, `meetings.join` (when `meetings.ai_clients_may_join` is true, the default) and the two `meetings.joiners` operations need `full`, and `meetings.admit`, `meetings.decline`, `meetings.intro.approve`, `meetings.intro.decline`, `meetings.leave`, `meetings.open` and `meetings.capture.start` are excluded (see [Exclusion list](#exclusion-list)).
+The meetings of a receptionist ([meetings.md](meetings.md)). All thirty-three are on the CLI and the operator API. [Meeting contact review](meeting-contacts.md) and its follow-up packet need full MCP scope. On MCP, `meetings.list`, `meetings.show`, `meetings.chat.list`, `meetings.capture.status` and `meetings.fallback.status` are on every scope, `meetings.chat.live`, `meetings.mode`, `meetings.capture.stop`, `meetings.fallback.report` and `meetings.fallback.dismiss` need write scope, `meetings.chat.import` needs `full`, `meetings.sync`, `meetings.approve`, `meetings.join` (when `meetings.ai_clients_may_join` is true, the default) and the two `meetings.joiners` operations need `full`, and `meetings.admit`, `meetings.decline`, `meetings.intro.approve`, `meetings.intro.decline`, `meetings.leave`, `meetings.open` and `meetings.capture.start` are excluded (see [Exclusion list](#exclusion-list)).
 
 | Operation | CLI | Class and scope | Notes |
 |---|---|---|---|
@@ -326,6 +328,7 @@ The meetings of a receptionist ([meetings.md](meetings.md)). All thirty-two are 
 | `meetings.approve` | `cardea meetings approve <slug> <id>` | confirmed (`--yes` on the CLI); `write` | Runs with `confirm` equal to its description. On MCP, allowed when `meetings.ai_clients_may_join` is true |
 | `meetings.decline` | `cardea meetings decline <slug> <id>` | confirmed; `write`; not on MCP | Runs with `confirm` equal to its description; the link is deleted |
 | `meetings.join` | `cardea meetings join <slug> [--from <file>]` | confirmed; `write` | Joins now, in the service that serves the API. `way_in` is the link, or the number and digits; the description to confirm names only the platform or the number. On MCP, allowed when `meetings.ai_clients_may_join` is true |
+| `meetings.tool` | `cardea meetings tool <slug> <id> <action> [--person <name>]` | confirmed, `write` | Use a host control or report an incident |
 | `meetings.admit` | `cardea meetings admit <slug> <name> [--id <id>] [--deny or --expect]` | confirmed, `write`, excluded from MCP | Admit, deny or allow one future knock |
 | `meetings.leave` | `cardea meetings leave <slug> <id> [--handed-over]` | plain; `write`; not on MCP | Leaves now; asking again changes nothing |
 | `meetings.joiners.add` | `cardea meetings joiners add <slug> <adapter> [--settings <file>]` | approval-required; `admin` | Only a pending approval (`202`). Its secrets are typed, and what it needs is started, at the terminal by the person who runs `cardea approve <id>` |

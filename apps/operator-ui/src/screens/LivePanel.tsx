@@ -10,8 +10,11 @@
 // outcome card takes their place when the call ends.
 //
 // A meeting is a call like any other here, with a bar above it that says so and leaves it (j3-meetings-ui).
+//
+// `/live/:id` opens with that session selected: a handover push lands here (s12-push). While the caller
+// waits for the operator a note says so; when nobody took the call in time, it says a message was taken.
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'wouter';
+import { Link, useParams } from 'wouter';
 import { createEventStore, type EventStore, useEvents } from '../api/events';
 import type { CallSummary } from '../api/operations';
 import { useSelection, useServices } from '../app/services';
@@ -21,7 +24,7 @@ import { LiveTranscript, PendingThoughts } from '../live/LiveTranscript';
 import { MeetingBar } from '../live/MeetingBar';
 import { OutcomeCard } from '../live/OutcomeCard';
 import { RecordingToggle } from '../live/RecordingToggle';
-import { liveSessions, reduceEvents, selectSession } from '../live/reduce';
+import { liveSessions, reduceEvents, type SessionView, selectSession } from '../live/reduce';
 import { SessionSwitcher } from '../live/SessionSwitcher';
 import { TakeoverBar } from '../live/TakeoverBar';
 import { outcomeText } from '../live/text';
@@ -74,6 +77,21 @@ function Quiet({ slug }: { slug: string | null }) {
   );
 }
 
+const HANDOVER_NOTES: Partial<Record<NonNullable<SessionView['handover']>, string>> = {
+  waiting: 'The caller asked for you and is waiting. Take over to talk to them.',
+  message_taken: 'Nobody took the call in time, so the receptionist took a message.',
+};
+
+function HandoverNote({ view }: { view: SessionView }) {
+  const note = view.handover === null ? undefined : HANDOVER_NOTES[view.handover];
+  if (note === undefined) return null;
+  return (
+    <p className="handover-note" role="status" data-handover={view.handover}>
+      {note}
+    </p>
+  );
+}
+
 export interface LivePanelProps {
   /** The clock for the elapsed time; tests pass a fake one. */
   now?: Clock;
@@ -88,7 +106,11 @@ export function LivePanel({ now, store: given }: LivePanelProps) {
   useLiveStream(store, slug);
   const events = useEvents(store);
   const state = useMemo(() => reduceEvents(events), [events]);
-  const [chosen, setChosen] = useState<string | null>(null);
+  const { id } = useParams<{ id?: string }>();
+  const [chosen, setChosen] = useState<string | null>(id ?? null);
+  useEffect(() => {
+    if (id) setChosen(id);
+  }, [id]);
   const view = selectSession(state, chosen);
   const live = liveSessions(state);
   const [showTranslations, setShowTranslations] = useState(true);
@@ -102,6 +124,7 @@ export function LivePanel({ now, store: given }: LivePanelProps) {
         <div className="live" data-session={view.session.id}>
           <SessionSwitcher live={live} selected={view.session.id} onSelect={setChosen} />
           <LiveHeader key={view.session.id} view={view} now={now} />
+          <HandoverNote view={view} />
           {slug && !view.outcome ? <RecordingToggle key={`r-${view.session.id}`} slug={slug} view={view} /> : null}
           {translated ? (
             <label className="translation-switch">

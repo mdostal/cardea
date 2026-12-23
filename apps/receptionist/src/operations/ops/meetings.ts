@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { MeetingPlatformSchema } from '../../contracts/meeting.js';
 import { untrusted } from '../../control/untrusted.js';
 import { guestConfirmation, guestKey } from '../../meetings/admission.js';
+import { confirmation } from '../../meetings/call-tools.js';
 import { joinFixOf } from '../../meetings/join-fixes.js';
 import { type MissingPiece, READY_PIECES } from '../../meetings/readiness.js';
 import { MEETING_STORE_STATES, type StoredMeeting } from '../../meetings/store.js';
@@ -336,6 +337,32 @@ export const meetingsAdmitOperation: Operation<typeof guestInput, typeof actionO
   },
 };
 
+const toolInput = z.strictObject({
+  ...oneInput.shape,
+  action: z.enum(['end_for_all', 'remove_recorders', 'remove_person', 'disruption', 'overstay']),
+  person: z.string().trim().min(1).max(120).optional(),
+});
+const toolOutput = z.strictObject({ result: z.enum(['removed', 'warned', 'ended', 'cleared']) });
+export const meetingsToolOperation: Operation<typeof toolInput, typeof toolOutput> = {
+  name: 'meetings.tool',
+  description:
+    'Use a host control or report disruption or overstay for a warning, then removal on repetition. Display names do not prove identity.',
+  input: toolInput,
+  output: toolOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  confirm: { required: () => true, describe: (input) => confirmation(input.slug, input), scriptable: true },
+  async handler(ctx, { slug, ...input }) {
+    const result = await meetingsOf(ctx).tool?.(ctx.home, slug, input, changedBy(ctx));
+    if (!result || result === 'unavailable')
+      throw new RefusedOperationError(
+        'Host control unavailable. Check the meeting, permission and exact participant name.',
+      );
+    return { result };
+  },
+};
 const leaveInput = z.strictObject({ ...oneInput.shape, handed_over: z.boolean().default(false) });
 
 /** Leaves a meeting in progress, or stops a join under way. */
@@ -477,6 +504,7 @@ export const MEETINGS_OPERATIONS = [
   meetingsDeclineOperation,
   meetingsJoinOperation,
   meetingsAdmitOperation,
+  meetingsToolOperation,
   meetingsLeaveOperation,
   meetingsOpenOperation,
   meetingsJoinersAddOperation,

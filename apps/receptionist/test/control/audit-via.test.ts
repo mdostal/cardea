@@ -374,6 +374,22 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { id: 'ui_0123456789abcdef' },
     output: { revoked: true, id: 'ui_0123456789abcdef' },
   },
+  'ui.push.key': {
+    input: {},
+    output: { public_key: `B${'A'.repeat(86)}` },
+  },
+  'ui.push.subscribe': {
+    input: {
+      session: 'ui_0123456789abcdef',
+      endpoint: 'https://push.example.test/send/1',
+      keys: { p256dh: `B${'A'.repeat(86)}`, auth: 'A'.repeat(22) },
+    },
+    output: { subscribed: true, session: 'ui_0123456789abcdef' },
+  },
+  'ui.push.unsubscribe': {
+    input: { session: 'ui_0123456789abcdef' },
+    output: { unsubscribed: true, session: 'ui_0123456789abcdef' },
+  },
   'receptionist.backup': {
     input: { slug: 'studio', to: '/tmp/backups' },
     output: {
@@ -788,6 +804,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       lines: [],
       next: 'cardea channels list studio',
     },
+  },
+  'meetings.tool': {
+    input: { slug: 'studio', id: 'meeting-1', action: 'remove_recorders' },
+    output: { result: 'cleared' },
   },
   'meetings.admit': {
     input: { slug: 'studio', id: 'meeting-1', name: 'Guest' },

@@ -129,6 +129,7 @@ describe('a hosted meeting (PANT-3281)', () => {
       settings: { 'meetings.stance': 'host' },
       decisions: [{ say: 'Thank you, goodbye.', action: { type: 'end', reason: 'caller_request' } }],
     });
+    h.hosting();
     await h.arrive();
     await h.say('That was everything, you can end the call now.');
     // It asks first whether there is anything else, and ends it for everybody after the quiet (PANT-3307).

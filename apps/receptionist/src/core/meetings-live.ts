@@ -7,6 +7,7 @@
 //
 // One receptionist's meetings only (D10): a meeting is left by the slug it was joined under.
 import { type ConversationLimits, firstNumberLimits, type Registry } from '@cardea/conversation';
+import { type TranslationSettings, TranslationSettingsSchema } from '../adapters/translation/llm/descriptor.js';
 import { meetingDuplex } from '../adapters/voice-runtime/gemini-live/meeting.js';
 import { GEMINI_LIVE_RUNTIME_ID, type GeminiLiveRuntime } from '../adapters/voice-runtime/gemini-live/runtime.js';
 import { meetingSpeakingName } from '../character/meeting-name.js';
@@ -20,8 +21,10 @@ import { newOpaqueId } from '../log/audit.js';
 import { admission, bookedGuest, bookedRoom, type GuestDecision } from '../meetings/admission.js';
 import { companyFromAddress, type MeetingAbout, speakableTitle } from '../meetings/behaviour/about.js';
 import { createMeetingBehaviour } from '../meetings/behaviour/behaviour.js';
+import { meetingLanguages } from '../meetings/behaviour/languages.js';
 import { SILENT_MS } from '../meetings/behaviour/leave-rules.js';
 import { meetingAnnouncement, meetingLeavingLine, meetingTakeoverLines } from '../meetings/behaviour/lines.js';
+import { permissions, type ToolRequest, type ToolResult } from '../meetings/call-tools.js';
 import type { MeetingSource } from '../meetings/contact.js';
 import { dialInCountries, type JoinerKinds, joinerChoices, meetingSpeech, openJoiners } from '../meetings/joiners.js';
 import { type AttachedIntro, attachIntroDrop } from '../meetings/networking/live.js';
@@ -98,6 +101,7 @@ export interface LiveMeetings {
   /** Reads one receptionist's calendar now; `stopped` when this service does not watch it. */
   sync(slug: Slug): Promise<SyncOutcome>;
   join(slug: Slug, wanted: HandJoin, by: ChangeBy): Promise<MeetingActionResult>;
+  tool?(slug: Slug, input: ToolRequest, by: ChangeBy): Promise<ToolResult>;
   admit(slug: Slug, decision: GuestDecision, by: ChangeBy): Promise<MeetingActionResult>;
   leave(slug: Slug, meeting: { id: string; handedOver: boolean }, by: ChangeBy): Promise<MeetingActionResult>;
   /** Answers the intro waiting in a meeting `slug` is in now (PANT-2766). */
@@ -204,6 +208,12 @@ function meetingAbout(
   };
   return Object.keys(about).length === 0 ? undefined : about;
 }
+
+/** The translation settings, when a translation adapter is chosen and its settings read (PANT-3314). */
+const translationOf = (document: SettingsDocument): TranslationSettings | undefined => {
+  const parsed = TranslationSettingsSchema.safeParse(document.adapters.translation?.settings ?? {});
+  return document.adapters.translation && parsed.success ? parsed.data : undefined;
+};
 
 const sourceOf = ({ link, dialIn }: HandWay): MeetingSource => {
   if (link !== undefined) return { manual: { link } };
@@ -475,6 +485,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       settings.stance === 'auto' &&
       (organisedByAccount(invitation?.organiser, settings) ||
         (target.link !== undefined && (await bookedRoom(store, target.link).catch(() => false))));
+    const offers = new Set<string>();
     const behaviour = createMeetingBehaviour({
       names,
       clock,
@@ -487,7 +498,9 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       kept: () => held?.recording.kept(id),
       ...(expected?.otherAttendees === undefined ? {} : { otherAttendees: expected.otherAttendees }),
       operatorAttends: expected?.operatorAttends === true,
+      languages: meetingLanguages(translationOf(document)),
     });
+    const allowed = permissions(settings.tools ?? 'default', behaviour.stance, id);
     opened.push(async () => (await conversation)?.close());
     const host: ConversationHost = {
       async begin(init) {
@@ -512,6 +525,11 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
               }),
             runtimeAudioRecording: recorder !== undefined,
             meeting: {
+              offers: (tool, on) => {
+                if (on) offers.add(tool);
+                else offers.delete(tool);
+              },
+              allowed,
               facts: () => ({ id, leaveReason }),
               // An interview may hear a password before code takes it out of the text: its sound is never kept.
               recordAudio: intake === undefined && settings.record_audio,
@@ -562,6 +580,8 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       }),
     );
     const run = createMeetingRunner({
+      offers: (tool) => offers.has(tool),
+      allowed,
       // An interview needs code between the voice and the model, so it hears captions and speaks by TTS.
       ...(intake !== undefined
         ? {}
@@ -576,6 +596,8 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
           }),
       onRuntimeEvent: (id, event) => runtimeEventSink(live.bus, id)(event),
       onKnocks: guests.poll,
+      waitForPeople: settings.wait_for_people,
+      expectedGuests: expected?.otherAttendees ?? 0,
       scopeId: slug,
       receptionistName,
       answersFor,
@@ -606,7 +628,15 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         held.intro = attachIntroDrop({
           meetingId: id,
           slug,
-          media,
+          media: media.sendChat
+            ? {
+                ...media,
+                sendChat: async (line) => {
+                  if (!allowed('send_chat')) throw new Error('Chat disabled');
+                  await media.sendChat?.(line);
+                },
+              }
+            : media,
           bus: live.bus,
           networking: async () => (await networking.mode(id)) === 'networking',
           config: async () => {
@@ -835,6 +865,15 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       return { ok: true, id, state, changed };
     },
 
+    async tool(slug, input, by) {
+      const held = runs.get(input.id);
+      if (!held || held.slug !== slug || held.leaving || !held.run.tool) return 'unavailable';
+      await auditMeeting(held.store, held.store.receptionistId, input.action, input.id, by);
+      const result = await held.run.tool(input).catch(() => 'unavailable' as const);
+      if (result === 'removed' || result === 'warned')
+        await auditMeeting(held.store, held.store.receptionistId, result, input.id, by);
+      return result;
+    },
     async intro(slug, { id, answer }, by) {
       const held = runs.get(id);
       const drop = held?.slug === slug ? held.intro?.drop : undefined;

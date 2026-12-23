@@ -45,6 +45,14 @@ export type MeetingForward = { reached: 'yes'; over: Promise<void> } | { reached
 
 export type PolicyReason = (typeof POLICY_REASONS)[number];
 
+removePerson: fn<(name: string) => Promise<void>>().optional(),
+
+removeRecorders: fn<(onlyIfAlone?: boolean) => Promise<void>>().optional(),
+
+endRoom: fn<(clear: boolean) => Promise<'empty' | 'not_confirmed'>>().optional(),
+
+canEndForAll: fn<() => Promise<boolean>>().optional(),
+
 onState: fn<(cb: (signal: MeetingStateSignal) => void) => void>(),
 
 onPeople: fn<(cb: (others: number) => void) => void>().optional(),
@@ -52,6 +60,8 @@ onPeople: fn<(cb: (others: number) => void) => void>().optional(),
 close: fn<() => Promise<void>>(),
 
 pauseRoomSound: fn<(paused: boolean) => void>().optional(),
+
+guests: fn<() => number | undefined>().optional(),
 
 onUtterance: fn<(cb: (utterance: MeetingUtterance) => void) => void>(),
 
@@ -67,9 +77,9 @@ onRoom: fn<(cb: (signal: MeetingRoomSignal) => void) => void>().optional(),
 
 sendChat: fn<(text: string) => Promise<void>>().optional(),
 
-canEndForAll: fn<() => Promise<boolean>>().optional(),
-
 onHearing: fn<(cb: (sample: MeetingHearingSample) => void) => void>().optional(),
+
+welcomeMedia: fn<() => TextMeetingMedia>().optional(),
 
 attach: fn<(conversation: LiveConversation, contact: ContactRef) => Promise<void>>(),
 

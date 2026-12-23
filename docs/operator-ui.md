@@ -150,7 +150,29 @@ The browser's permission prompt opens only from the "Turn on call notifications"
 (`src/notify/AlertSwitch.tsx`, on the install page; the settings screen and the empty live panel embed
 it when their stories land), never on load. Denied, plain http and no Notification API each show a
 line saying why, and the banner still works. Alerts arrive while the app is open or in the
-background with its stream connected; push to a closed app is out of scope.
+background with its stream connected; a closed app is reached by web push (below).
+
+## Web push
+
+The own browser's card on Devices has "Turn push on" (s12-push). It asks for notification permission,
+reads the install's public VAPID key (`ui.push.key`), subscribes with the browser's push service and
+stores the subscription (`ui.push.subscribe`); "Turn push off" drops it (`ui.push.unsubscribe`). The
+key pair lives in the secrets backend.
+
+A push body is exactly `{kind, id}`, so the lock screen shows a fixed line per kind and never caller
+text. `public/notify-sw.js` checks the kind and the id and opens the screen for the kind with the item
+selected:
+
+| Kind | Opens |
+| --- | --- |
+| `approval` | `/approvals/<id>` |
+| `handover` | `/live/<session>` (stays on screen until tapped) |
+| `booking` | `/calls/<id>` (until a bookings screen exists) |
+| `message` | `/messages/<id>` |
+
+Each kind is switched on or off in settings (`push.approval`, `push.handover`, `push.booking`,
+`push.message`). On Live, a handover shows a note while the caller waits and another when nobody took
+the call in time and the receptionist took a message instead (see `docs/takeover.md`).
 
 ## Approvals
 

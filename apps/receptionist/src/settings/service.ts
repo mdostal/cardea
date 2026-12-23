@@ -7,6 +7,7 @@
 // (for a slug, the adapters to resolve and the settings revision), the start check that blocks only
 // the receptionist whose stored settings name an adapter this build does not have, and the answer
 // rules inside `response_rules`, whose widening needs a person (D41).
+
 import { userInfo } from 'node:os';
 import type { Registry, ResolverChoice } from '@cardea/conversation';
 import { isSupportedCountry } from 'libphonenumber-js';
@@ -36,6 +37,7 @@ import {
 } from '../channels/autonomy.js';
 import { isChannel } from '../channels/kind.js';
 import { type InstalledCharacter, readInstalledCharacter } from '../character/store.js';
+import { PUSH_KINDS } from '../contracts/push.js';
 import { OFFER_KINDS, type OfferKind } from '../contracts/screening.js';
 import { SECRETS_CAPABILITY } from '../core/adapters.js';
 import type { HomePath } from '../home/resolve.js';
@@ -52,6 +54,7 @@ import {
   writeAudit,
 } from '../log/audit.js';
 import { redact } from '../log/redact.js';
+import { validRules } from '../meetings/call-tools.js';
 import { joinsByLinkOnly } from '../meetings/joiners.js';
 import type {
   AnswerRuleSettings,
@@ -150,6 +153,8 @@ import {
   describeIssues,
   effectiveRepliesHold,
   elevationOf,
+  HANDOVER_WAIT_SECONDS,
+  handoverWaitSecondsOf,
   INTRO_LINKS_MAX,
   INTRO_POST,
   INTRO_TEXT_MAX,
@@ -178,6 +183,7 @@ import {
   type PronunciationMap,
   parseSettingsDocument,
   pronunciationsOf,
+  pushKindOn,
   RECALL_LIMITS,
   REPLIES_EXPIRE_DAYS,
   RETENTION_DAYS_MAX,
@@ -678,7 +684,8 @@ const meetingWord = <
     | 'say_title'
     | 'when_not_ready'
     | 'few_entries_ok'
-    | 'greet_arrivals',
+    | 'greet_arrivals'
+    | 'wait_for_people',
 >(
   key: K,
   allowed: string,
@@ -956,6 +963,31 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     write: (document, value) => ({ ...document, identity: { self_pairing: value } }),
     raises: (from, to) => !from && to,
   } satisfies Settable<boolean>,
+  // Push notifications to the operator's browsers (s12-push), one switch per kind; the body never holds caller text.
+  ...Object.fromEntries(
+    PUSH_KINDS.map((kind) => [
+      `push.${kind}`,
+      {
+        allowed: 'true or false',
+        parse: bool,
+        read: (document: SettingsDocument) => pushKindOn(document, kind),
+        write: (document: SettingsDocument, value: boolean) => ({
+          ...document,
+          push: { ...document.push, [kind]: value },
+        }),
+      } satisfies Settable<boolean>,
+    ]),
+  ),
+  'handover.wait_seconds': {
+    allowed: `a whole number from ${HANDOVER_WAIT_SECONDS.min} to ${HANDOVER_WAIT_SECONDS.max}`,
+    parse: (value) => {
+      if (!/^[1-9][0-9]{0,2}$/.test(value)) return INVALID;
+      const n = Number(value);
+      return n >= HANDOVER_WAIT_SECONDS.min && n <= HANDOVER_WAIT_SECONDS.max ? n : INVALID;
+    },
+    read: handoverWaitSecondsOf,
+    write: (document, value) => ({ ...document, handover: { wait_seconds: value } }),
+  } satisfies Settable<number>,
   // An explicit grant replaces owner-only access.
   'knowledge.levels': {
     allowed: 'comma-separated knowledge level ids or none',
@@ -1099,6 +1131,12 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'meetings.record_audio': meetingWord('record_audio', 'true or false', bool),
   'meetings.hearing': meetingWord('hearing', MEETING_STT.join(' or '), oneOf(MEETING_STT)),
   'meetings.listen': meetingWord('listen', MEETING_LISTEN.join(' or '), oneOf(MEETING_LISTEN)),
+  'meetings.tools': {
+    allowed: 'comma-separated [host/|meeting/|screen/|@id/]tool=on|off, or default',
+    parse: (value) => (validRules(value) ? value : INVALID),
+    read: (document) => document.meetings?.tools ?? 'default',
+    write: (document, value) => withMeetings(document, { tools: value }),
+  } satisfies Settable<string>,
   'meetings.stance': meetingWord('stance', MEETING_STANCE.join(', '), oneOf(MEETING_STANCE)),
   'meetings.opening_line': meetingText('opening_line', MEETING_OPENING_LINE_MAX),
   'meetings.display_name': meetingText('display_name', MEETING_DISPLAY_NAME_MAX),
@@ -1109,6 +1147,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'meetings.when_not_ready': meetingWord('when_not_ready', WHEN_NOT_READY.join(' or '), oneOf(WHEN_NOT_READY)),
   'meetings.few_entries_ok': meetingWord('few_entries_ok', 'true or false', bool),
   'meetings.greet_arrivals': meetingWord('greet_arrivals', 'true or false', bool),
+  'meetings.wait_for_people': meetingWord('wait_for_people', 'true or false', bool),
   // Networking mode's intro (PANT-2766): operator text posted to a meeting chat, and whether it waits for the operator.
   'meetings.networking.intro_text': {
     allowed: `1 to ${INTRO_TEXT_MAX} characters on one line, or none`,
@@ -1529,6 +1568,7 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.record_audio', value: meetings.record_audio },
     { setting: 'meetings.hearing', value: meetings.hearing },
     { setting: 'meetings.listen', value: meetings.listen },
+    { setting: 'meetings.tools', value: meetings.tools ?? 'default' },
     { setting: 'meetings.stance', value: meetings.stance },
     {
       setting: 'meetings.dial_in.allowed_countries',
@@ -1545,6 +1585,7 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.when_not_ready', value: meetings.when_not_ready },
     { setting: 'meetings.few_entries_ok', value: meetings.few_entries_ok },
     { setting: 'meetings.greet_arrivals', value: meetings.greet_arrivals },
+    { setting: 'meetings.wait_for_people', value: meetings.wait_for_people },
     { setting: 'meetings.networking.intro_text', value: meetings.networking.intro_text ?? 'none' },
     { setting: 'meetings.networking.intro_links', value: list(meetings.networking.intro_links) },
     { setting: 'meetings.networking.intro_post', value: meetings.networking.intro_post },
@@ -1628,6 +1669,8 @@ function view(
     { setting: 'notices.include_summary', value: document.notices?.include_summary ?? false },
     { setting: 'identity.self_pairing', value: document.identity?.self_pairing ?? false },
     { setting: 'contacts_sink.auto_send', value: document.contacts_sink?.auto_send ?? false },
+    ...PUSH_KINDS.map((kind) => ({ setting: `push.${kind}`, value: pushKindOn(document, kind) })),
+    { setting: 'handover.wait_seconds', value: handoverWaitSecondsOf(document) },
     {
       setting: 'knowledge.levels',
       value: document.knowledge?.levels === undefined ? 'owner default' : document.knowledge.levels.join(',') || 'none',

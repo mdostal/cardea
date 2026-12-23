@@ -1,7 +1,11 @@
 id: s12-push
 epic: cardea-s12-app
 title: "Push for approvals, handovers, bookings and messages, with a handover that never depends on it"
-status: pending
+status: done   # PANT-2706
+proof:
+- apps/receptionist/test/events/push-notify.test.ts
+- apps/receptionist/test/settings/push-kinds.test.ts
+- apps/receptionist/test/handover/handover-fallback.test.ts
 complexity: medium
 methodology: bdd
 depends_on:
@@ -10,7 +14,7 @@ wave: S12-W3
 action_id: S12-03
 ticket: PANT-2706
 description: |
-  WHAT. Send web push to signed-in browser sessions that subscribed, when an approval is pending, a live conversation asks for the operator (handover), a booking arrives or a message waits. Push keys (VAPID) are made by the wizard and kept in the secrets backend. A push body is `{kind, id}` and nothing else; tapping it opens the screen for that kind with the item selected (Approvals, Live, Calls or Inbox; a route gains an `:id` where it lacks one, and bookings open in Calls until a bookings screen exists), and the screen fetches the details from the install. Push goes through a `push` port with a `webpush` adapter and a fake push service for tests.
+  WHAT. Send web push to signed-in browser sessions that subscribed, when an approval is pending, a live conversation asks for the operator (handover), a booking arrives or a message waits. Push keys (VAPID) are made on this machine the first time a browser asks for the public key (`ui.push.key`, which every subscription needs first) and kept in the secrets backend; the wizard writes only the secrets the operator gives it, so its rollback and secret-isolation guarantees stay as they were. A push body is `{kind, id}` and nothing else; tapping it opens the screen for that kind with the item selected (Approvals, Live, Calls or Inbox; a route gains an `:id` where it lacks one, and bookings open in Calls until a bookings screen exists), and the screen fetches the details from the install. Push goes through a `push` port with a `webpush` adapter and a fake push service for tests.
   A handover never waits on push alone (D92 point 6): the receptionist tells the caller it is fetching the operator, waits at most `handover.wait_seconds` (default 20, a setting) for a paired device to take the conversation, and otherwise takes a message, as it does when a forward fails. The push that went out then opens a screen saying a message was taken.
   WHY. D77, D92. Replanned by PANT-2809 from grill round 1 (s12 H3): delivery is best effort, and a lost handover push must not leave a caller on a silent line.
 

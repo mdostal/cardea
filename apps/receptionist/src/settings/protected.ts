@@ -56,6 +56,7 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'meetings.display_name': 'meetings',
   'meetings.ai_clients_may_join': 'meetings',
   // Picks which fixed rules text a meeting runs under, and `screen` gives the model its actions back (D41).
+  'meetings.tools': 'meetings',
   'meetings.stance': 'meetings',
   // Says this meeting's invitation title aloud in the opening (PANT-3003).
   'meetings.say_title': 'meetings',
@@ -63,6 +64,7 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'meetings.when_not_ready': 'meetings',
   'meetings.few_entries_ok': 'meetings',
   'meetings.greet_arrivals': 'meetings',
+  'meetings.wait_for_people': 'meetings',
   // Networking mode's intro: operator text and links posted to a meeting chat, and whether it waits (PANT-2766).
   'meetings.networking.intro_text': 'meetings',
   'meetings.networking.intro_links.add': 'meetings',

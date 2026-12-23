@@ -11,6 +11,7 @@ import { removeMeetingBotEnvFile } from '../character/voice.js';
 import { askService } from '../home/ask-service.js';
 import type { HomePath } from '../home/resolve.js';
 import { guestConfirmation } from '../meetings/admission.js';
+import { confirmation } from '../meetings/call-tools.js';
 import { type CheckedJoiner, checkedJoiner } from '../meetings/joiner-check.js';
 import { type JoinerKinds, linkJoiner, usableWays } from '../meetings/joiners.js';
 import { createMeetingNetworkingStore, type MeetingMode } from '../meetings/networking/store.js';
@@ -351,6 +352,15 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       });
     },
 
+    async tool(home, slug, input, by) {
+      const live = liveOf(home);
+      if (live) return live.tool?.(slug, input, by) ?? 'unavailable';
+      const answer = await asked(home, 'meetings.tool', { slug, ...input, confirm: confirmation(slug, input) });
+      if (answer.ok)
+        for (const result of ['removed', 'warned', 'ended', 'cleared'] as const)
+          if (answer.data.result === result) return result;
+      return 'unavailable';
+    },
     async admit(home, slug, decision, by) {
       const live = liveOf(home);
       if (live) return live.admit(slug, decision, by);
