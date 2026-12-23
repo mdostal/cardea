@@ -111,6 +111,7 @@ describe('bringing the operator in by link (J3.85)', () => {
     const [stopped] = await home.say('Please stop recording.');
     expect(stopped).toContain('I have stopped the recording.');
     expect(await home.say('Never mind. Please leave the meeting.')).toEqual([LEAVING]);
+    await home.pass(5000);
     expect(await home.over()).toEqual(['ended', 'asked_to_leave']);
     expect((await home.record()).call).toMatchObject({ leave_reason: 'asked_to_leave', outcome: { kind: 'ended' } });
   });

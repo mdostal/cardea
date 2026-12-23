@@ -3,8 +3,14 @@
 // say they are dropping off, answers a question about recording from its setting, says so when it went
 // deaf, and reads a name back once. Placeholder names; the model is scripted.
 import { afterEach, describe, expect, it } from 'vitest';
-import { DEAF_NOTICE_MS } from '../../src/meetings/behaviour/behaviour.js';
-import { MEETING_DEAF_LINE, meetingNameReadBack, meetingRecordingAnswer } from '../../src/meetings/behaviour/lines.js';
+import { CLOSING_QUIET_MS, DEAF_NOTICE_MS } from '../../src/meetings/behaviour/behaviour.js';
+import {
+  MEETING_CLOSING_LINE,
+  MEETING_DEAF_LINE,
+  MEETING_STILL_HERE_LINE,
+  meetingNameReadBack,
+  meetingRecordingAnswer,
+} from '../../src/meetings/behaviour/lines.js';
 import { STOP_ACKNOWLEDGEMENT } from '../../src/recording/host.js';
 import {
   FILLERS_RULES_SUFFIX,
@@ -96,6 +102,54 @@ describe('the receptionist takes part in a meeting (PANT-2716)', () => {
     expect(await h.say('The colours look off on page two.')).toEqual(['What colour would you like instead?']);
     expect(await h.say('Red, I think, for the title.')).toEqual([]);
     expect(h.modelRequests()).toHaveLength(4);
+  });
+
+  it('hosting, it checks before a model end and goes on when somebody has something else (PANT-3307)', async () => {
+    h = await behaviourHome({ settings: { 'meetings.stance': 'host' }, decisions: [GOODBYE, talk('I have that.')] });
+    h.hosting();
+    await h.arrive();
+    expect((await h.say('That concludes the review.')).join(' ')).toContain(MEETING_CLOSING_LINE);
+    await h.pass(CLOSING_QUIET_MS - 1_000);
+    expect(await h.say('Wait, hold on. Please note the new deadline.')).toEqual(['I have that.']);
+    await h.pass(CLOSING_QUIET_MS + 2_000);
+    expect(h.link.leaveCalls).toHaveLength(0);
+    await h.leave();
+  });
+
+  it('hosting, it ends the call for everybody after an unanswered check (PANT-3307)', async () => {
+    h = await behaviourHome({ settings: { 'meetings.stance': 'host' }, decisions: [GOODBYE] });
+    h.hosting();
+    await h.arrive();
+    await h.say('That concludes the review.');
+    expect(h.link.leaveCalls).toHaveLength(0);
+    await h.pass(CLOSING_QUIET_MS + 2_000);
+    expect(await h.over()).toEqual(['ended', 'asked_to_end']);
+    expect(h.link.leaveCalls.map(({ reason }) => reason)).toEqual(['asked_to_end']);
+  });
+
+  it('hears an unnamed hold on after an explicit group goodbye', async () => {
+    h = await behaviourHome({ settings: { 'meetings.listen': 'addressed' } });
+    await h.arrive();
+    h.media().holdSpeech = true;
+    await h.say('Please leave the meeting.');
+    h.media().holdSpeech = false;
+    expect(await h.say('Hold on.')).toEqual([MEETING_STILL_HERE_LINE]);
+    expect(h.media().interrupts).toBe(1);
+    await h.pass(6000);
+    expect(h.link.leaveCalls).toHaveLength(0);
+  });
+
+  it('asked to leave, it goes after the quiet, and talk that is not "wait" keeps it only so long (PANT-3307)', async () => {
+    h = await behaviourHome();
+    await h.arrive();
+    await h.say('Please leave the meeting.');
+    expect(h.link.leaveCalls).toHaveLength(0);
+    for (let i = 0; i < 6; i += 1) {
+      await h.say('The proofs come back on Friday.');
+      await h.pass(3_000);
+    }
+    expect(await h.over()).toEqual(['ended', 'asked_to_leave']);
+    expect(h.link.leaveCalls).toHaveLength(1);
   });
 
   it('stays when people say they are dropping off: no goodbye, no end', async () => {

@@ -136,6 +136,8 @@ export interface MeetingPath {
    * a function where that changes while the meeting runs (`meetings.stance` `auto`, PANT-3281).
    */
   stance?: MeetingStance | (() => 'host' | 'meeting');
+  /** A host model's `end`, held back so that it first asks whether there is anything else (PANT-3307). */
+  proposeEnd?(): boolean;
   /** Puts the meeting's rules around the engine's conversations (meetings/behaviour). */
   wrap(host: ConversationHost): ConversationHost;
 }
@@ -456,6 +458,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     const onChange = deps.live === undefined ? undefined : recordingReports(deps.live.bus);
     const sessions = createRecordingSessions({
       warn,
+      clock,
       onAudioFailed: (sessionId) =>
         onChange?.({ sessionId, from: 'recording', to: 'transcript_only', reason: 'carrier_failed' }),
     });
@@ -889,6 +892,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
                 policy: meetingScreeningPolicy(
                   (mode) => meeting.openingLine(mode),
                   meeting.stance ?? 'meeting',
+                  meeting.proposeEnd,
                   meeting.allowed,
                 ),
               }),

@@ -843,10 +843,12 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             leaveWith(rule);
             return;
           }
-          // It said that it ends the call now, and nobody had anything else. A person who took over decides instead.
-          if (deps.holds?.(sessionNow()) !== true && behaviour.dueToEnd(session?.speaking())) {
-            endedWith = 'asked_to_end';
-            leaveWith('asked_to_end');
+          // It said that it ends the call now, or that it leaves, and nobody had anything else or said "wait". A
+          // person who took over decides on ending the call instead; asked to leave, it leaves all the same.
+          const ending = behaviour.dueToEnd(session?.speaking(), deps.holds?.(sessionNow()) === true);
+          if (ending !== undefined) {
+            endedWith = ending;
+            leaveWith(ending);
             return;
           }
           // Between rooms nobody is listening to what it is.

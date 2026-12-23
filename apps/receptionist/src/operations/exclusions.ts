@@ -42,6 +42,14 @@ export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
       'prints a pairing code that grants a browser a session; API: a session must be granted at the terminal, ' +
       'never by a network caller; MCP: a model client must never see or hand out a sign-in code',
   },
+  // PANT-3320: `cardea setup browser` (setup is the alias of init), the first setup in the browser; it starts
+  // the service and prints a pairing code.
+  {
+    command: 'init browser',
+    reason:
+      'owns the process like start and prints a pairing code like ui pair; API: a session must be granted at the terminal, ' +
+      'never by a network caller; MCP: a model client must never see or hand out a sign-in code',
+  },
   // c4-a2a-exposure: the token of another agent, made and shown once.
   {
     command: 'a2a peers token',

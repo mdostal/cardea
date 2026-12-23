@@ -371,6 +371,17 @@ textarea.field {
   white-space: pre-wrap;
 }
 
+.transcript .at {
+  display: block;
+  font: var(--weight-regular) var(--scale-xs) / var(--lh-snug) var(--font-mono);
+  color: var(--color-muted);
+  margin-bottom: var(--space-1);
+}
+
+.transcript .cardea .at {
+  color: inherit;
+}
+
 .transcript .cardea .who {
   display: block;
   font: var(--weight-medium) var(--scale-xs) / var(--lh-snug) var(--font-mono);
@@ -792,6 +803,19 @@ textarea.field {
 .shell-top .mark {
   width: var(--space-8);
   height: var(--space-8);
+}
+
+/* The sign-in screen has no top bar: without a size of its own the mark fills the card. */
+.sign-in .brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--weight-bold) var(--scale-xl) / var(--lh-tight) var(--font-heading);
+}
+
+.sign-in .mark {
+  width: var(--space-12);
+  height: var(--space-12);
 }
 
 .shell-top select.field {
@@ -1665,6 +1689,14 @@ textarea.field {
 /* Try it now (PANT-3007): the short conversation after the browser wizard set up a receptionist. */
 .try-it {
   margin-top: var(--space-4);
+}
+
+/* The finished page after the browser wizard created a receptionist (PANT-3321). */
+.finished-commands {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
 }
 
 .try-lines {

@@ -8,6 +8,8 @@ import type { ConversationState, DecisionAction } from '@cardea/conversation';
 import { afterEach, describe, expect, it } from 'vitest';
 import { loadConvoScript } from '../../src/channels/scripted.js';
 import { CHATTINESS } from '../../src/contracts/index.js';
+import { CLOSING_QUIET_MS } from '../../src/meetings/behaviour/behaviour.js';
+import { MEETING_CLOSING_LINE } from '../../src/meetings/behaviour/lines.js';
 import { createStanceKeeper, decideStance } from '../../src/meetings/behaviour/stance.js';
 import { isDeadEnd, withoutEcho } from '../../src/meetings/behaviour/turns.js';
 import { organisedByAccount } from '../../src/meetings/people.js';
@@ -127,10 +129,13 @@ describe('a hosted meeting (PANT-3281)', () => {
       settings: { 'meetings.stance': 'host' },
       decisions: [{ say: 'Thank you, goodbye.', action: { type: 'end', reason: 'caller_request' } }],
     });
+    h.hosting();
     await h.arrive();
     await h.say('That was everything, you can end the call now.');
-    expect((await h.over())?.[0]).toBe('ended');
-    expect(h.spoken().join(' ')).toContain('Thank you, goodbye.');
+    // It asks first whether there is anything else, and ends it for everybody after the quiet (PANT-3307).
+    expect(h.spoken().join(' ')).toContain(MEETING_CLOSING_LINE);
+    await h.pass(CLOSING_QUIET_MS + 2_000);
+    expect(await h.over()).toEqual(['ended', 'asked_to_end']);
 
     h.script([messageTaken()]);
     await h.inviteAgain({ uid: 'event-0002@example.com' });

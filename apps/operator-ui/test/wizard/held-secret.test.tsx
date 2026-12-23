@@ -4,6 +4,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { FINISHED_TITLE } from '../../src/wizard/Finished';
 import { HELD_CARD_TITLE, HELD_NOTE, heldWhat } from '../../src/wizard/HeldSecret';
 import { Wizard } from '../../src/wizard/Wizard';
 import { fakeServices } from '../support/render';
@@ -103,8 +104,10 @@ describe('a calendar link chosen in the browser', () => {
     expect(within(box).getByText(/set up at the terminal later/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Next' }));
     await user.click(await screen.findByRole('button', { name: 'Create the receptionist' }));
-    expect(await screen.findByText(/Applied\./)).toBeTruthy();
-    expect(await screen.findByText(/cardea settings wizard front-desk calendar/)).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: FINISHED_TITLE })).toBeTruthy();
+    expect(
+      screen.getByText('calendar: not set up. Set it up at the terminal: cardea settings wizard front-desk calendar'),
+    ).toBeTruthy();
     const added = seen.find((request) => request.name === 'receptionist.add');
     expect(Object.keys(added?.body ?? {})).not.toContain('access');
   });

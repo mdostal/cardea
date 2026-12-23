@@ -1088,6 +1088,13 @@ export function meetPage(page: Page, capture = false) {
       await hangup.or(denied).or(signIn).first().waitFor({ timeout: 300000 });
       if (await denied.isVisible()) return 'not_admitted';
       if (await signIn.isVisible()) return 'sign_in_required';
+      // Invited accounts can see Leave call before a host lets them in.
+      const lobby = page.getByText(/^please wait until a meeting host brings you into the call/i).first();
+      if (await lobby.isVisible()) {
+        if (!/ask to join/i.test(knock)) waiting();
+        await lobby.waitFor({ state: 'hidden', timeout: 300000 });
+        if ((await denied.isVisible()) || !(await hangup.isVisible())) return 'not_admitted';
+      }
       admitted = true;
       await recoverMic();
       // It is in the meeting: captions that cannot be turned on yet are tried again while it reads them.
