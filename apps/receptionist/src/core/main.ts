@@ -122,6 +122,7 @@ import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
 import { claimReport, reportText, yesterday } from '../triage/report.js';
 import { readTunnelStatus } from '../tunnel/status.js';
+import { createUpdateServices } from '../update/services.js';
 import { createWhereServices } from '../where/services.js';
 import { createSetupServices } from '../wizard/setup.js';
 import { openAccountMemory } from './account-memory.js';
@@ -330,6 +331,8 @@ export function instanceServices(
   });
   // Where Cardea runs: this machine's user service, a move over SSH, the local model's check call.
   const where = createWhereServices({ open: mechanism.open, adapters: mechanism.registry, env, version });
+  // Cardea checking for, verifying and installing its own releases (PANT-3318).
+  const update = createUpdateServices({ version, env });
   // The trusted https address a phone reaches the operator listener on (D92).
   const operatorAddress = createOperatorAddressService({
     store: systemStoreSettings,
@@ -349,6 +352,7 @@ export function instanceServices(
       mnemosyneSpaces: () => mnemosyneSpacesHere(env),
     }),
     where,
+    update,
     operatorAddress,
     async finishPhoneSetup(home, slug, by) {
       const outcome = await phone.finish(home, slug, by);

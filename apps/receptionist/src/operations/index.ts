@@ -97,6 +97,7 @@ import { talkEndOperation, talkSayOperation, talkStartOperation, talkVoiceOperat
 import { tokenRotateOperation } from './ops/token.js';
 import { tryEndOperation, trySayOperation, tryStartOperation } from './ops/try.js';
 import { uiSessionsListOperation, uiSessionsRevokeOperation } from './ops/ui.js';
+import { UPDATE_OPERATIONS } from './ops/update.js';
 import { usageListOperation } from './ops/usage.js';
 import { WHERE_OPERATIONS } from './ops/where.js';
 import { wizardNextOperation, wizardStackOperation } from './ops/wizard.js';
@@ -219,6 +220,7 @@ export const ALL_OPERATIONS = [
   meetingsSyncOperation,
   ...HANDOVER_OPERATIONS,
   ...WHERE_OPERATIONS,
+  ...UPDATE_OPERATIONS,
   ...OPERATOR_ADDRESS_OPERATIONS,
   ...DESK_OPERATIONS,
 ] as const;

@@ -240,6 +240,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('phone', 'start-hook.ts'),
       join('phone', 'stored.ts'),
       READER,
+      // Stores the `update.*` install settings: mode, window, source, failed (PANT-3318).
+      join('update', 'services.ts'),
       join('wizard', 'apply.ts'),
       join('wizard', 'calendar-read.ts'),
       join('wizard', 'setup.ts'),

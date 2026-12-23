@@ -128,6 +128,8 @@ write_launcher() {
   fi
   {
     printf '#!/usr/bin/env bash\n%s\n' "$LAUNCHER_MARK"
+    # An update killed between its two folder moves leaves app.old and no app: put app.old back first.
+    printf '(cd %q && if [ ! -d app ] && [ -d app.old ] && [ -f update-backup/swapped ]; then mv app.old app; fi) 2>/dev/null || true\n' "$(dirname "$app")"
     printf 'exec %q %q "$@"\n' "$node/node" "$app/apps/receptionist/dist/cli/main.js"
   } >"$target.tmp"
   chmod 0755 "$target.tmp"
