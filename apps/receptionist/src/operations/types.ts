@@ -32,6 +32,7 @@ import type { MeetingStateEntry, MeetingStoreState, MeetingTarget, StoredMeeting
 import type { SyncFailure } from '../meetings/sync-state.js';
 import type { HandWay } from '../meetings/ways.js';
 import type { OperatorAddressService } from '../operator-address/service.js';
+import type { PlayOptions, RecordingPlay } from '../recording/playback.js';
 import type { ImproveBy, ImproveStore } from '../settings/improve-store.js';
 import type { Slug } from '../store/slug.js';
 import type { ReceptionistState } from '../store/system-store.js';
@@ -534,6 +535,11 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    * closes it. Absent in a stub, where those operations fail naming why.
    */
   dataHandling?(home: HomePath, slug: Slug): Promise<DataHandlingAccess>;
+  /**
+   * Streams the audio of one phone call from its carrier, nothing copied to disk (s7-recording-playback).
+   * Absent in a stub, where `calls.recording` fails naming why.
+   */
+  recordingPlayback?(home: HomePath, slug: Slug, callId: string, opts?: PlayOptions): Promise<RecordingPlay>;
   /** The contact book of one receptionist (`contacts.sink.*`, D81). The caller closes it. Absent in a stub. */
   contactsSink?(home: HomePath, slug: Slug): Promise<ContactsSinkAccess>;
   /** Operator-side per-caller account memory (`memory.account.*`). Absent in a stub. */

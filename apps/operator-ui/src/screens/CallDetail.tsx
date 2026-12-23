@@ -6,7 +6,9 @@
 // The transcript and summary are caller-derived: they arrive only in the envelope's `untrusted` part
 // and are drawn only through `UntrustedText`. A token without `read_sensitive` sees the fixed
 // "may not read transcripts" line instead, with the outcome and counters still shown. A forward names
-// its target by id through `targetLabel`, so no target's number reaches the page.
+// its target by id through `targetLabel`, so no target's number reaches the page. A call recorded with
+// audio has a player and a play button on each timed line (`records/Playback`); one kept as text only
+// says "Transcript only".
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'wouter';
 import { OperationError } from '../api/client';
@@ -23,6 +25,7 @@ import { CallReviewPanel } from '../records/CallReview';
 import { CallScorePanel } from '../records/CallScore';
 import { ComparisonPanel } from '../records/Comparison';
 import { NotesPanel } from '../records/Notes';
+import { recordingOffset, usePlayback } from '../records/Playback';
 import {
   counterLabel,
   duration,
@@ -161,6 +164,32 @@ function useCaller(
   return caller;
 }
 
+/** The transcript with the call's recording: a player, and a play button on each line with a time. */
+function PlayableTranscript({ slug, call, turns }: { slug: string; call: CallRecord; turns: readonly StreamEvent[] }) {
+  const { playAt, time, player } = usePlayback(slug, call.id, call.audio_lead_ms);
+  const playingSeq = useMemo(() => {
+    if (time === null) return null;
+    let found: number | null = null;
+    let reached = -1;
+    for (const turn of turns) {
+      const atMs = turn.data.atMs;
+      if (typeof atMs !== 'number') continue;
+      const offset = recordingOffset(atMs, call.audio_lead_ms);
+      if (offset <= time && offset >= reached) {
+        found = turn.seq;
+        reached = offset;
+      }
+    }
+    return found;
+  }, [time, turns, call.audio_lead_ms]);
+  return (
+    <>
+      {player}
+      <Transcript events={turns} playback={{ onPlay: playAt, playingSeq }} />
+    </>
+  );
+}
+
 function isRecord(call: CallRecord | CallSummary): call is CallRecord {
   return 'rules_hash' in call;
 }
@@ -197,6 +226,7 @@ export function CallDetail({ id }: { id: string }) {
   const outcome = outcomeDetail(call.outcome);
   const summary = untrustedAt(loaded.untrusted, 'call.summary');
   const record = isRecord(call) ? call : null;
+  const audible = record !== null && record.recording_mode === 'audio' && record.audio_recording_id !== null;
 
   return (
     <section aria-labelledby="screen-title" className="call-detail" data-call={call.id}>
@@ -259,7 +289,12 @@ export function CallDetail({ id }: { id: string }) {
       ) : (
         <>
           {record?.transcript === null ? <p className="muted">No transcript was stored for this call.</p> : null}
-          <Transcript events={turns} />
+          {record && !audible ? <p className="small muted transcript-only">Transcript only</p> : null}
+          {record && audible && slug ? (
+            <PlayableTranscript key={`${slug}:${record.id}`} slug={slug} call={record} turns={turns} />
+          ) : (
+            <Transcript events={turns} />
+          )}
           {record?.transcript_stopped_at_turn != null ? (
             <p className="small muted">
               Recording stopped at turn {record.transcript_stopped_at_turn}; later turns were not stored.

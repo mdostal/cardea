@@ -34,6 +34,8 @@ export interface StartListenersOptions {
   ui?: OperatorUiMount;
   /** The operator address check route (D92), for the operator listener only. */
   addressCheck?: OperatorRouteMount;
+  /** Recording playback (s7-recording-playback), for the operator listener only. */
+  recordings?: OperatorRouteMount;
   control?: FastifyPluginAsync;
 }
 
@@ -72,6 +74,7 @@ export async function startListeners(opts: StartListenersOptions): Promise<Liste
     ...(opts.events === undefined ? {} : { events: { streams: opts.events } }),
     ...(opts.ui === undefined ? {} : { ui: opts.ui }),
     ...(opts.addressCheck === undefined ? {} : { addressCheck: opts.addressCheck }),
+    ...(opts.recordings === undefined ? {} : { recordings: opts.recordings }),
   });
   if (config.public === undefined) {
     await operator.listen(config.operator);
