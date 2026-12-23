@@ -1,4 +1,9 @@
 ticket: PANT-3025
+status: done
+proof:
+- apps/receptionist/test/adapters/channel/phone-sip/calls.test.ts
+- apps/receptionist/test/safety-run/replay.test.ts
+- apps/receptionist/test/wizard-e2e/sip-trunk.test.ts
 title: Answer and forward a call over a SIP trunk
 plan:
   - Use LiveKit SIP (livekit-sip) for the SIP side, not a new SIP stack (D29, D33). It shares Redis with the server.
