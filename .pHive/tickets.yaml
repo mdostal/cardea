@@ -356,3 +356,6 @@ tickets:
   PANT-3358:
     kind: fix
     why: "Renting at OVH in setup is a walkthrough with links, takes the three keys of OVH's own key page, and checks them and the payment method before ordering; proved by apps/receptionist/test/adapters/host-ovh-keys.test.ts."
+  PANT-3361:
+    kind: plan
+    why: "Planned the meeting picture and the character in the live view, and characters managed in the UI with Flayr linking, in cardea-s20-live-picture-and-characters and proposed D112."
