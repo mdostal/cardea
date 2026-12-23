@@ -1,7 +1,7 @@
 // PANT-3339 (D108): an inside role answers the team only. It is never given a public line: a phone number or a
 // text channel open to guests is refused, and a role that has one is not made inside. Whatever reaches it anyway
 // is not verified as inside, so an unknown caller gets only what a guest may hear. Invented text only.
-import { firstNumberLimits } from '@cardea/conversation';
+import { firstNumberLimits, type KnowledgeNodeInput } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { createSqliteGraphStorage } from '../../src/adapters/memory/builtin/index.js';
 import { createAccountsProvider } from '../../src/answers/accounts-provider.js';
@@ -60,8 +60,13 @@ function reach(home: { number?: string; channels?: ChannelRow[] } = {}) {
       carrierOwns: async () => false,
     },
     channels: {
-      list: async (_h, s) => ({ ok: true, receptionist: s, channels: home.channels ?? [], labels: {} }),
-      audience: async (_h, input) => {
+      list: async (_h: unknown, s: string) => ({
+        ok: true,
+        receptionist: s,
+        channels: home.channels ?? [],
+        labels: {},
+      }),
+      audience: async (_h: unknown, input: { slug: string; adapter: string; audience: string }) => {
         calls.push(`audience ${input.slug} ${input.adapter} ${input.audience}`);
         return { ok: true, receptionist: input.slug, adapter: input.adapter, changed: true, revision: 1, lines: [] };
       },
@@ -148,17 +153,18 @@ describe('the wall for one conversation (PANT-3339)', () => {
     const stores = new ReceptionistStores(h.home, system);
     try {
       const graph = createSqliteGraphStorage(await stores.get(slug('team')));
-      for (const node of [
+      const nodes: (KnowledgeNodeInput & { props: Record<string, string> })[] = [
         { ...HOURS, props: {} },
         {
           id: 'kn-launch',
           kind: 'info',
           title: 'Opening hours launch',
           body: LAUNCH,
-          visibility: 'private' as const,
+          visibility: 'private',
           props: { level: 'receptionist' },
         },
-      ]) {
+      ];
+      for (const node of nodes) {
         await graph.putNode({
           ...node,
           provenance: 'operator',
@@ -250,7 +256,13 @@ describe('no public line for an inside role (PANT-3339)', () => {
   });
 
   it('does not make a role inside while it has a phone number or serves guests', async () => {
-    const guests: ChannelRow = { adapter: 'channel.slack', kind: 'message', audience: 'guests', state: 'not_started' };
+    const guests: ChannelRow = {
+      adapter: 'channel.slack',
+      kind: 'message',
+      audience: 'guests',
+      state: 'not_started',
+      sessions_today: 0,
+    };
     const lines = reach({ number: '+12025550143', channels: [guests] });
     const h = await settingsHome({ services: lines.services });
     await ok(h, ['assistants', 'set', 'bo', '--name', 'Bo']);
