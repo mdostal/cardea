@@ -1,7 +1,7 @@
 id: s13-recovery
 epic: cardea-s13-meetings-you-attend
 title: Distinguish removal from connection loss
-status: pending
+status: done
 methodology: bdd
 depends_on:
 - s13-fallback
@@ -17,3 +17,6 @@ acceptance_criteria:
   in the event stream.
 references:
 - ../docs/plan.md
+proof:
+- apps/receptionist/test/meetings/runner.rejoin.test.ts
+- apps/receptionist/test/adapters/meet-browser/lost.test.ts
