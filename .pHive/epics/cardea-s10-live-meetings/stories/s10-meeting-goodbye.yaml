@@ -1,22 +1,25 @@
 id: s10-meeting-goodbye
 epic: cardea-s10-live-meetings
-title: Let participants interrupt a meeting goodbye
+title: Let participants hold back a meeting goodbye
 status: done
 ticket: PANT-3307
 depends_on:
 - s10-meeting-stance
 - s10-meet-ears
 description: |
-  A model may propose closing a meeting. The receptionist checks for more
-  requests before committing to leave. Operator stops and hard limits still apply.
+  Built on dev's closing (PANT-3281): hosting, the model's own end goes through
+  the same check as a wrap-up, and ends the call for everybody after the quiet.
+  Asked to leave, it goes after a short quiet unless somebody says wait or hold
+  on. Operator stops and hard limits still apply.
 acceptance_criteria:
-- A proposed end allows five seconds for another request before goodbye.
-- Wait or hold on cancels a goodbye, including after an explicit leave request.
-- Voice onset during the pause cancels departure before a transcript arrives.
-- A Google Meet host chooses to end for everyone. A guest leaves individually.
-- An invited account remains waiting until the host lobby clears.
+- Hosting, a model end says it ends the call unless there is something else, and ends it for everybody after five quiet seconds.
+- Wait or hold on keeps it, also after an explicit leave request and said over its leaving line.
+- Talk that is not wait keeps it at most 15 seconds after a leave request.
+- Voice onset during the quiet holds the end back before a transcript arrives.
+- An invited account remains waiting until the Meet host lobby clears.
 proof:
 - apps/receptionist/test/meetings/behaviour.stance.test.ts
 - apps/receptionist/test/meetings/behaviour.scraps.test.ts
+- apps/receptionist/test/screening/host-stance.test.ts
 - apps/receptionist/test/adapters/meet-browser-barge-in.test.ts
 - apps/receptionist/test/adapters/meet-browser-chrome-join.test.ts
