@@ -13,6 +13,8 @@ import { openSystemStore } from '../../src/store/system-store.js';
 import { prepareServer } from '../../src/where/bootstrap.js';
 import { fakeHost } from '../support/fake-host.js';
 import { fakeOvh, OVH_KEYS, service } from '../support/fake-ovh.js';
+import { ACCOUNT_KEY, alphaAnswers, request } from '../wizard/setup-support.js';
+import { fakeServer, SERVER, whereHome } from './where-harness.js';
 
 // The hidden prompts answered with the three values OVH's key page shows (PANT-3358).
 const keyAnswers: Record<string, string> = {
@@ -20,8 +22,6 @@ const keyAnswers: Record<string, string> = {
   ovhApplicationSecret: OVH_KEYS.applicationSecret,
   ovhConsumerKey: OVH_KEYS.consumerKey,
 };
-import { ACCOUNT_KEY, alphaAnswers, request } from '../wizard/setup-support.js';
-import { fakeServer, SERVER, whereHome } from './where-harness.js';
 
 /** An invented carrier key, typed at setup on this machine; it must never reach the server. */
 const HANDED = 'test-account-key-0000-never-on-the-server';
