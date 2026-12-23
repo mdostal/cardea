@@ -34,6 +34,63 @@ export interface ReceptionistSummary {
   level: string;
 }
 
+/** One setup interview as `intake.list` returns it (S16). */
+export interface IntakeHead {
+  name: string;
+  state: 'open' | 'finished';
+  started_at: string;
+  updated_at: string;
+  sessions: number;
+  receptionists: number;
+}
+
+/** One answer on a card; the value and quote are in `untrusted`. `assumed`: nobody said it. */
+export interface IntakeAnswer {
+  item: string;
+  state: 'known' | 'assumed';
+}
+
+/** One receptionist card of `intake.review` (S16-10). Label, brand and blurb are in `untrusted`. */
+export interface IntakeCard {
+  id: string;
+  slug: string;
+  type: string;
+  sound: string | null;
+  booking: 'off' | 'hold' | 'book';
+  levels: string[];
+  audience: 'outside' | 'inside' | null;
+  answering: boolean;
+  recording: boolean;
+  memory: string;
+  confirmed: boolean;
+  answers: IntakeAnswer[];
+  edited: string[];
+  open_questions: string[];
+}
+
+/** A connection the drafts need, in the order the wizard asks it (D105). */
+export interface IntakeConnection {
+  connection: 'calendar' | 'reach' | 'mail' | 'contacts';
+  title: string;
+  why: string;
+  connected: boolean;
+  next?: string | null;
+}
+
+/** What a person changed on one card; anything left out stays as drafted. */
+export interface IntakeEdit {
+  id: string;
+  skip?: boolean;
+  slug?: string;
+  brand?: string;
+  blurb?: string;
+  booking?: 'off' | 'hold' | 'book';
+  levels?: string[];
+  audience?: 'outside' | 'inside';
+  answering?: boolean;
+  recording?: boolean;
+}
+
 /** One entry of `approvals.list` (the operation behind `cardea approvals list`, f6b-approvals). */
 export interface PendingApprovalEntry {
   id: string;
@@ -804,6 +861,22 @@ export interface Operations {
   };
   'receptionist.list': { input: Record<string, never>; output: { receptionists: ReceptionistSummary[] } };
   'approvals.list': { input: Record<string, never>; output: { approvals: PendingApprovalEntry[] } };
+  'intake.list': { input: { slug: string }; output: { interviews: IntakeHead[] } };
+  'intake.review': {
+    input: { slug: string; name: string; edits?: IntakeEdit[] };
+    output: {
+      interview: IntakeHead;
+      receptionists: IntakeCard[];
+      skipped: string[];
+      connections: IntakeConnection[];
+      open_questions: string[];
+      needs_a_person: string[];
+    };
+  };
+  'intake.apply': {
+    input: { slug: string; name: string; edits?: IntakeEdit[] };
+    output: { created: { id: string; slug: string }[]; skipped: string[]; connections: IntakeConnection[]; next: string };
+  };
   'calls.list': { input: { slug: string; limit?: number }; output: { calls: CallSummary[] } };
   'calls.show': { input: { slug: string; id: string }; output: { call: CallRecord } };
   'calls.compare': {
