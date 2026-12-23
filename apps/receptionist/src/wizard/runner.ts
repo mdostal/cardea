@@ -124,7 +124,10 @@ export interface WizardRunOptions {
    * guide (PANT-3360). Left out (tests, scripts), nothing is checked.
    */
   checkKeys?: typeof globalThis.fetch;
-  /** Where an interactive run keeps its answers after every step, so a run left part way picks up there (PANT-3360). */
+  /**
+   * Where an interactive run keeps its answers after every step, so a run left part way picks up there
+   * (PANT-3360). The caller clears it once setup has ended.
+   */
   progress?: SetupProgress;
 }
 
@@ -455,9 +458,7 @@ async function runInteractive(opts: WizardRunOptions, prompter: WizardPrompter):
     const plan = planFor(opts, answers);
     const step = plan.steps.find((candidate) => !visited.has(candidate.id));
     if (step === undefined || step.id === APPLY_STEP_ID) {
-      const finished = await finish(opts, answers, secrets, plan.steps, (lines) => prompter.say(lines));
-      if (finished.ok) opts.progress?.clear();
-      return finished;
+      return finish(opts, answers, secrets, plan.steps, (lines) => prompter.say(lines));
     }
     visited.add(step.id);
     opts.progress?.write(keptAnswers(answers), progressTitle(step));

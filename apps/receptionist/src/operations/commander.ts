@@ -64,8 +64,9 @@ export interface CliRuntime {
    * out and returns them with the protected values typed at the masked prompt. Without it, or with
    * `--yes`, a setup command asks nothing and takes its answers from the flags alone. `scope` is set
    * for `settings wizard`: the answers then name a receptionist of `home` and one capability of it.
+   * `home` is the home the command works on, where setup keeps its progress between runs (PANT-3360).
    */
-  collect?(answers: Answers, scope?: CollectScope): Promise<CollectedSetup>;
+  collect?(answers: Answers, scope?: CollectScope, home?: HomePath): Promise<CollectedSetup>;
   /**
    * Opens a stored receptionist for a terminal conversation (`cardea talk <slug>`); cli/main.ts
    * supplies it from the composition root. Absent, `talk` needs `--config`.
@@ -312,8 +313,8 @@ export function registerOperationCommand(parent: Command, wrapped: AnyOperation,
       ) {
         const answers = operation.setup.answers(input);
         const collected = await (operation.setup.wizard === undefined
-          ? runtime.collect(answers)
-          : runtime.collect(answers, { wizard: operation.setup.wizard, home }));
+          ? runtime.collect(answers, undefined, home)
+          : runtime.collect(answers, { wizard: operation.setup.wizard, home }, home));
         if (!collected.ok) throw new OperationError(collected.reason);
         input = operation.setup.input(collected.answers);
         secrets = collected.secrets;
